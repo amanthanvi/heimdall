@@ -367,6 +367,27 @@ have landed.
     stops before touching W4-RF1's files.
 - **W4-RF1 also carries W4-T1's two review fixes** (W4T-1 and W4T-2, test only), so the wave
   has one review-fix commit.
+- **W4C-3, ruled:** a request that moves one covered policy past an in-force delivered cutoff
+  doesn't lift the revision. The request stays held, or is refused as stale, and its next action
+  names the existing whole-effect lift. The other policies keep their cutoffs. ADR-0012 §7.4's
+  amendment states this rule (W4-RF2).
+- **U6b (`support bundle`, Opus) integrated.** GPT reviews it (W4U), and Grok cross-checks it
+  (W4G). The rulings:
+  1. **No files in a stopped home.** The doctor pass and `heimdall doctor` open the store
+     quiescent when no runtime holds the instance lock, and read-only otherwise, through one
+     helper. A lost race falls back to the read-only open, and never reports false damage. Tests
+     check that a stopped home's state directory stays byte-identical, and the bundle tests lose
+     their two-file exemption. In W4-RF1, item 9.
+  2. **No `--yes` in 1.0.** Writing a bundle needs the owner present, and non-interactive callers
+     use `--preview`. The help and `limitations.md` say so (W4-RF1 item 10).
+  3. **A declared schema for `support bundle --json`'s data,** additive and promoted in M07's P.
+     The `--include-identifiers` help and `BundleIdentifiers::Included`'s doc say that labels and
+     key comments stay placeholders (W4-RF1 item 10).
+  4. **`AGENTS.md`** names `support bundle` among the commands that need `HEIMDALL_TEST_SSH_HOME`
+     (W4-RF1 item 10).
+  5. **The page-token key:** W4's test plants a `meta` row of that name, because M07's
+     `bbe92261` is not yet on `m08/w4`. Once main has both W4 and M07's W10, a test over the
+     real key replaces it. The orchestrator lands it with P.
 
 **H13's reader side and M07.** H13 is one change, owned by U2b-2. Its readers today are M07's:
 - the TUI's request paths (`crates/heimdall/src/tui/worker.rs`, `tui/m05.rs`, `tui/m07.rs`);

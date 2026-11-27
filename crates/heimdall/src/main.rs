@@ -52,6 +52,8 @@ mod state_cmd;
 mod run_m05;
 mod service_cmd;
 mod setup_cmd;
+// ⟨M08 U6b⟩ `support bundle` (ADR-0014 §5.1, H1).
+mod support_cmd;
 mod testcfg;
 mod tui;
 mod uninstall_cmd;

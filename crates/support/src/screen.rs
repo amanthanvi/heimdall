@@ -168,6 +168,27 @@ impl IdentKind {
         IdentKind::HeimdallId,
     ];
 
+    /// ⟨M08 U6b⟩ The kinds identifier inclusion may write as they are (m08-plan U6b, "identifier
+    /// inclusion never exports a word-like value typed as an identifier, unless its type is an
+    /// enumerated identifier kind"): a user name, a host name, an alias, a path, a fingerprint
+    /// and a Heimdall ID. A label and a key comment are names the owner wrote freely, so they
+    /// can be word-like secrets the checks cannot recognize: with `--include-identifiers` they
+    /// stay pseudonyms.
+    pub const INCLUDABLE: [IdentKind; 6] = [
+        IdentKind::User,
+        IdentKind::Host,
+        IdentKind::Alias,
+        IdentKind::Path,
+        IdentKind::Fingerprint,
+        IdentKind::HeimdallId,
+    ];
+
+    /// Whether this kind is one of [`IdentKind::INCLUDABLE`].
+    #[must_use]
+    pub fn includable(self) -> bool {
+        Self::INCLUDABLE.contains(&self)
+    }
+
     /// The placeholder prefix: a pseudonym is `<prefix>-<n>`, `n` counting from 1 per kind.
     #[must_use]
     pub fn prefix(self) -> &'static str {

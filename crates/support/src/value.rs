@@ -8,7 +8,7 @@
 //! |---|---|
 //! | [`Code`] | itself, when it passes [`crate::screen::screen_code`] |
 //! | [`Safe`] | itself: a number, a boolean, a duration, a timestamp, a version, a build identifier, a count |
-//! | [`Ident`] | a pseudonym `<kind>-<n>` (or, with identifier inclusion, the value) when it passes [`crate::screen::screen_identifier`] |
+//! | [`Ident`] | a pseudonym `<kind>-<n>` (or, with identifier inclusion and a kind in [`crate::IdentKind::INCLUDABLE`], the value) when it passes [`crate::screen::screen_identifier`] |
 //! | [`Secret`] | never: it holds no text |
 //! | [`FreeText`] | never: it holds no text |
 //!
@@ -122,7 +122,8 @@ pub enum Safe {
 
 /// A public identifier (spec §13.6): a user name, host name, alias, label, path,
 /// fingerprint, key comment or Heimdall ID. Written as a pseudonym, or with identifier
-/// inclusion as the value, and only when it passes the identifier checks.
+/// inclusion as the value when its kind may be included ([`crate::IdentKind::includable`]),
+/// and only when it passes the identifier checks.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Ident {
     kind: IdentKind,

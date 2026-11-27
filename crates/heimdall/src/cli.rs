@@ -1875,11 +1875,11 @@ pub fn dispatch(cli: Cli) -> ExitCode {
         Some(Command::State(StateCommand::Reset)) => return crate::state_cmd::reset(&ctx),
         Some(Command::State(StateCommand::Repair)) => return crate::state_cmd::repair(&ctx),
         Some(Command::State(StateCommand::Status)) => return crate::state_cmd::status(&ctx),
-        // ⟨rev7⟩ ADR-0014 H1, H3, U0-Q7: skeletons, whatever their flags (the ruling on
-        // ASK-H3), before any runtime contact, home creation or file read.
-        Some(Command::Support(_)) => {
-            return crate::rev7_cmd::not_available(&ctx);
-        }
+        // ⟨M08 U6b⟩ ADR-0014 §5.1, H1: the support bundle, before any runtime contact (it
+        // never starts or asks the runtime).
+        Some(Command::Support(command)) => return crate::support_cmd::run(&ctx, command),
+        // ⟨rev7⟩ U0-Q7: a skeleton, whatever its flags (the ruling on ASK-H3), before any
+        // runtime contact, home creation or file read.
         Some(Command::Inspect { ref subject, .. }) if subject == "request" => {
             return crate::rev7_cmd::not_available(&ctx);
         }

@@ -93,7 +93,9 @@ pub const PREVIEW_END: &str = "<<< bundle bytes end";
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Options {
     /// Write the real value, instead of a pseudonym, for fields typed as public
-    /// identifiers that pass the identifier checks (`--include-identifiers`). It never
+    /// identifiers of a kind that may be included ([`IdentKind::INCLUDABLE`]: user, host,
+    /// alias, path, fingerprint, Heimdall ID) that pass the identifier checks
+    /// (`--include-identifiers`). Labels and key comments stay pseudonyms. It never
     /// applies to free text or secrets, and a value that fails a check is still withheld.
     pub include_identifiers: bool,
 }
@@ -181,8 +183,9 @@ impl fmt::Debug for Bundle {
 
 /// The pseudonyms of one bundle and the values they stand for. It stays on the machine,
 /// in a file beside the bundle ([`InverseMap::file_bytes`]); the bundle never contains it.
-/// With identifier inclusion it holds only the identifiers that were still pseudonymized
-/// (none, today). Its `Debug` output shows only the number of entries.
+/// With identifier inclusion it holds only the identifiers that were still pseudonymized:
+/// the labels and key comments ([`IdentKind::includable`]). Its `Debug` output shows only
+/// the number of entries.
 pub struct InverseMap {
     entries: Vec<InverseEntry>,
     file: Vec<u8>,
@@ -395,13 +398,14 @@ impl Collector {
     }
 
     /// Screen an identifier (in both modes, so a failing value reaches neither the bundle
-    /// nor the inverse map), then pseudonymize it or, with inclusion, write it.
+    /// nor the inverse map), then pseudonymize it or, with inclusion and a kind that may be
+    /// included ([`IdentKind::includable`]), write it.
     fn ident(&mut self, path: &str, id: &Ident) -> Option<Json> {
         if let Err(why) = screen_identifier(id.kind(), id.value()) {
             self.withhold(path, why);
             return None;
         }
-        if self.include_identifiers {
+        if self.include_identifiers && id.kind().includable() {
             return Some(Json::String(id.value().to_owned()));
         }
         let key = (id.kind(), id.value().to_owned());
@@ -812,9 +816,14 @@ fn preview_text(
     pseudonyms: usize,
 ) -> String {
     let identifiers = if include_identifiers {
-        "Identifiers: real values, for the identifier fields that passed the secret \
-         checks (identifier inclusion is on); a value that failed a check is withheld."
-            .to_owned()
+        format!(
+            "Identifiers: real values for the user names, host names, aliases, paths, \
+             fingerprints and Heimdall IDs that passed the secret checks (identifier \
+             inclusion is on); a value that failed a check is withheld. Labels and key \
+             comments are still replaced, by {pseudonyms} placeholders; the inverse map that \
+             resolves them is written beside the bundle, is not part of it, and must not be \
+             sent."
+        )
     } else {
         format!(
             "Identifiers: replaced by {pseudonyms} placeholders such as host-1 and user-1. \
