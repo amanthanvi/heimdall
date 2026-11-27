@@ -1266,3 +1266,97 @@ fn runner_effect_applied_after_the_backup_is_adopted_not_resent() {
         Ok(())
     });
 }
+
+#[test]
+fn restore_keeps_a_cutoff_that_fired_after_the_backup() {
+    use crate::ext_effects::{
+        AppliedRecord, EffectAck, EffectKey, PolicyRevisionKind, PolicyRevisionRecord,
+    };
+    use heimdall_contract::ids::EffectId;
+    use heimdall_contract::remote::EffectTarget;
+    use heimdall_contract::trust::PolicyTarget;
+
+    let home = Home::new();
+    let key = EffectKey {
+        producer: ClientId::from_random_bytes([3; 16]),
+        effect: EffectId::parse("eff_01").unwrap(),
+        target: EffectTarget::PolicyCutoff {
+            scope: PolicyTarget::All,
+            at: at(900),
+            revision: 1,
+        },
+    };
+    let scope_key = crate::ext_effects::scope_key(&PolicyTarget::All).unwrap();
+    let mut revision = PolicyRevisionRecord {
+        scope_key: scope_key.clone(),
+        scope: PolicyTarget::All,
+        producer: key.producer.clone(),
+        revision: 1,
+        runner_seq: 0,
+        kind: PolicyRevisionKind::Cutoff,
+        effect: key.effect.clone(),
+        received_at: at(10),
+        cutoff_at: Some(at(900)),
+        fired_uncertain_at: None,
+        in_force: true,
+    };
+    let write_effect = |tx: &mut Txn<'_>, revision: &PolicyRevisionRecord, fired| {
+        let stored = tx.record_remote_policy_revision(revision)?;
+        tx.record_remote_effect_ack(&EffectAck {
+            key: key.clone(),
+            applied_at: at(10),
+            record: AppliedRecord::PolicyRevision {
+                scope_key: scope_key.clone(),
+                runner_seq: stored.record().runner_seq,
+                policies: Vec::new(),
+                cutoff_at: revision.cutoff_at,
+                fired,
+            },
+        })
+    };
+    home.write(|tx| write_effect(tx, &revision, false));
+    let backup = home.backup("before-fire.db");
+    revision.cutoff_at = Some(at(800));
+    revision.fired_uncertain_at = Some(at(20));
+    home.write(|tx| {
+        write_effect(tx, &revision, true)?;
+        assert!(tx.lift_remote_policy_revision(&scope_key, &key.producer, 1)?);
+        Ok(())
+    });
+
+    home.restore(&backup).unwrap();
+    let (stored, ack) = home.read(|tx| {
+        Ok((
+            tx.remote_policy_revision(&scope_key, &key.producer, 1)?
+                .unwrap(),
+            tx.remote_effect_ack(&key)?.unwrap(),
+        ))
+    });
+    assert_eq!(
+        (stored.fired_uncertain_at, stored.cutoff_at, stored.in_force),
+        (Some(at(20)), Some(at(800)), true),
+        "restore must preserve the fired hold and earlier cutoff"
+    );
+    assert!(matches!(
+        ack.record,
+        AppliedRecord::PolicyRevision { fired: true, cutoff_at: Some(cutoff), .. }
+            if cutoff == at(800)
+    ));
+}
+
+#[test]
+fn restore_keeps_the_maximum_time_high_water_mark() {
+    let home = Home::new();
+    home.write(|tx| tx.raise_high_water_mark(at(20)));
+    let older = home.backup("before-later-reading.db");
+    home.write(|tx| tx.raise_high_water_mark(at(60)));
+    let newer = home.backup("after-later-reading.db");
+
+    home.restore(&older).unwrap();
+    assert_eq!(home.read(|tx| tx.high_water_mark()), Some(at(60)));
+
+    let other = Home::new();
+    other.write(|tx| tx.raise_high_water_mark(at(40)));
+    other.restore(&newer).unwrap();
+    assert_eq!(other.read(|tx| tx.high_water_mark()), Some(at(60)));
+}

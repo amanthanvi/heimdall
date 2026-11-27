@@ -103,6 +103,7 @@ fn assess_in(
     let tolerance_used = dtime::accepted_tolerance(&input);
     Ok(match status {
         TimeStatus::Safe => Some(SafeNow {
+            authority_wall: dtime::next_high_water(high_water, now.wall),
             anchor: now,
             sync,
             tolerance_used,

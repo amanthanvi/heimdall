@@ -38,12 +38,12 @@
 //! runner's own order (`runner_seq`); two controllers' equal revision numbers are two rows
 //! and neither replaces the other. The acknowledgement is written only in a transaction that
 //! finds the record the effect names (the tombstone, or the revision row written in that same
-//! transaction), and is returned only after that commit.
+//! transaction), and is returned only after that commit. A cutoff's standing policy writes,
+//! revision and acknowledgement commit together under the narrowing protocol.
 //!
 //! **Redelivery converges.** A redelivered effect is applied again, idempotently (the local
 //! narrowing is a no-op the second time; a cutoff is re-judged against the time now, so a
-//! replay under uncertainty still fires), and answers the acknowledgement as recorded. A
-//! crash between the apply and the acknowledgement is repaired by the redelivery.
+//! replay under uncertainty still fires), and answers the acknowledgement as recorded.
 //!
 //! **A cutoff that fired under uncertain time stays fired** (ADR-0012 §7.4, ruling of
 //! 2026-11-21). The instant it fired at is written into the runner's policies, so a later
@@ -79,7 +79,7 @@ use heimdall_contract::managed::ComponentResidual;
 use heimdall_contract::remote::{EffectTarget, Role};
 use heimdall_contract::request::{PolicyAction, RevokeRequest};
 use heimdall_contract::trust::PolicyTarget;
-use heimdall_domain::policy::{AuthorityGeneration, StandingPolicy};
+use heimdall_domain::policy::AuthorityGeneration;
 use heimdall_domain::revocation::{RevocationCause, Tombstone};
 use heimdall_domain::time::Clock;
 use heimdall_store::ext_effects::{
@@ -114,7 +114,7 @@ pub enum NowBound {
 /// `rollback`. The gate accepts no wall reading, and records no attended confirmation, more
 /// than `rollback` below the mark (after a reboot, none below it at all), and the mark only
 /// rises (`heimdall_domain::time::gate`, `next_high_water`). With no mark, no reading was ever
-/// accepted and nothing bounds the first one: the floor is then the Unix epoch.
+/// accepted and nothing bounds the first one, so use the earliest representable instant.
 #[must_use]
 pub fn trusted_floor(high_water: Option<Timestamp>, rollback: Duration) -> Timestamp {
     match high_water {
@@ -122,7 +122,7 @@ pub fn trusted_floor(high_water: Option<Timestamp>, rollback: Duration) -> Times
             .ok()
             .and_then(|r| mark.checked_sub(r).ok())
             .unwrap_or(Timestamp::MIN),
-        None => Timestamp::UNIX_EPOCH,
+        None => Timestamp::MIN,
     }
 }
 
@@ -278,29 +278,6 @@ fn unmatched_capped(
     acked
 }
 
-/// The runner's policies a cutoff scope names (as the local targeted forms resolve it).
-fn policies_of(
-    tx: &mut Txn<'_>,
-    scope: &PolicyTarget,
-) -> heimdall_store::Result<Vec<StandingPolicy>> {
-    Ok(match scope {
-        PolicyTarget::Policy { policy_id } => tx.policy(policy_id)?.into_iter().collect(),
-        PolicyTarget::Profile { profile } => tx
-            .policies()?
-            .into_iter()
-            .filter(|p| p.profile == *profile)
-            .collect(),
-        PolicyTarget::Workspace { workspace } => tx
-            .policies()?
-            .into_iter()
-            .filter(|p| p.workspace.as_ref() == Some(workspace))
-            .collect(),
-        PolicyTarget::All => tx.policies()?,
-        // A scope this build does not know names nothing here (refused before: no key).
-        _ => Vec::new(),
-    })
-}
-
 impl RunnerSync {
     /// The runner's sync service over its store, its operations and its clock.
     #[must_use]
@@ -408,10 +385,7 @@ impl RunnerSync {
                 scope,
                 at,
                 revision,
-            } => {
-                self.apply_cutoff(side, caller, &key, scope, *at, *revision)
-                    .await?
-            }
+            } => self.apply_cutoff(side, &key, scope, *at, *revision).await?,
             _ => {
                 return Err(refused(
                     Code::UsageError,
@@ -646,7 +620,6 @@ impl RunnerSync {
     async fn apply_cutoff(
         &self,
         side: &dyn RunnerSide,
-        caller: &Caller,
         key: &EffectKey,
         scope: &PolicyTarget,
         at: Timestamp,
@@ -670,46 +643,6 @@ impl RunnerSync {
         let uncertain = matches!(now_bound, NowBound::Uncertain { .. });
         let apply = cutoff_apply(owner_at, &now_bound);
 
-        let s = scope.clone();
-        let policies = self.read(move |tx| policies_of(tx, &s)).await?;
-        let mut applied = Vec::new();
-        for p in policies {
-            // Only ever shorten: a policy whose cutoff is already at or before the instant is
-            // left as it is (`min(existing, at)`), so nothing here can ask for a widening.
-            if p.cutoff_at.is_some_and(|c| c <= apply.instant) {
-                applied.push(p.id);
-                continue;
-            }
-            // The targeted form, naming exactly this policy: with trusted time it also ends
-            // the grants whose bound the cutoff has passed in the same commit (the durable
-            // apply), as a cutoff asked at the runner does.
-            let action = PolicyAction::Cutoff {
-                policy_id: None,
-                at: apply.instant,
-                target: Some(PolicyTarget::Policy {
-                    policy_id: p.id.clone(),
-                }),
-            };
-            match self.operations.policy(caller, action).await {
-                Ok(_) => applied.push(p.id),
-                // Removed meanwhile: nothing left to cut off.
-                Err(e) if e.code == Code::NotFound => {}
-                Err(e) => {
-                    // A concurrent local cutoff may have got there first (the request then
-                    // reads as a widening and is not applied): fine when the policy's cutoff
-                    // is now at or before the instant, an error otherwise.
-                    let id = p.id.clone();
-                    let now_cut = self
-                        .read(move |tx| Ok(tx.policy(&id)?.and_then(|p| p.cutoff_at)))
-                        .await?;
-                    if now_cut.is_some_and(|c| c <= apply.instant) {
-                        applied.push(p.id);
-                    } else {
-                        return Err(e);
-                    }
-                }
-            }
-        }
         let now = self.clock.wall();
         let row = PolicyRevisionRecord {
             scope_key: scope_key.clone(),
@@ -728,46 +661,41 @@ impl RunnerSync {
             fired_uncertain_at: (uncertain && apply.fired).then_some(apply.instant),
             in_force: true,
         };
-        let ack = EffectAck {
-            key: key.clone(),
-            applied_at: now,
-            record: AppliedRecord::PolicyRevision {
-                scope_key,
-                runner_seq: 0,
-                policies: applied,
-                cutoff_at: Some(owner_at),
-                fired: apply.fired,
-            },
-        };
+        let key = key.clone();
         let capped = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let flag = Arc::clone(&capped);
-        let acked = self.acknowledge(ack, move |tx, ack| {
-            // ⟨M08 W4 SEC-3b, R2⟩ As for a pause.
-            if tx.unmatched_revision_capped(&row)? {
-                flag.store(true, std::sync::atomic::Ordering::SeqCst);
-                return Err(heimdall_store::StoreError::GenerationConflict(
-                    "unmatched revisions at their limit".to_owned(),
-                ));
-            }
-            let stored = tx.record_remote_policy_revision(&row)?;
-            let was_fired = tx.remote_effect_ack(&ack.key)?.is_some_and(|a| {
-                matches!(a.record, AppliedRecord::PolicyRevision { fired: true, .. })
-            });
-            if let AppliedRecord::PolicyRevision {
-                runner_seq,
-                cutoff_at,
-                fired,
-                ..
-            } = &mut ack.record
-            {
-                *runner_seq = stored.record().runner_seq;
-                *cutoff_at = stored.record().cutoff_at;
-                // Once fired, always reported fired.
-                *fired = *fired || was_fired;
-            }
-            Ok(())
-        });
-        unmatched_capped(&capped, acked.await)
+        let acked = self
+            .operations
+            .apply_delivered_cutoff(scope.clone(), apply.instant, move |tx, policies| {
+                // The same commit protects the policy cutoffs, fire marker and reply from
+                // interruption. A failure here rolls back all of them.
+                if tx.unmatched_revision_capped(&row)? {
+                    flag.store(true, std::sync::atomic::Ordering::SeqCst);
+                    return Err(heimdall_store::StoreError::GenerationConflict(
+                        "unmatched revisions at their limit".to_owned(),
+                    ));
+                }
+                let stored = tx.record_remote_policy_revision(&row)?;
+                let prior = tx.remote_effect_ack(&key)?;
+                let was_fired = prior.as_ref().is_some_and(|a| {
+                    matches!(a.record, AppliedRecord::PolicyRevision { fired: true, .. })
+                });
+                let ack = EffectAck {
+                    key,
+                    applied_at: prior.map_or(now, |a| a.applied_at),
+                    record: AppliedRecord::PolicyRevision {
+                        scope_key,
+                        runner_seq: stored.record().runner_seq,
+                        policies,
+                        cutoff_at: stored.record().cutoff_at,
+                        fired: apply.fired || was_fired,
+                    },
+                };
+                tx.record_remote_effect_ack(&ack)?;
+                Ok(ack)
+            })
+            .await;
+        unmatched_capped(&capped, acked)
     }
 
     /// The runner's authority report (ADR-0012 §7.4 step 3) for a paired owner controller.
@@ -900,7 +828,7 @@ mod tests {
         );
     }
 
-    /// ⟨SEC-4, S3-01⟩ The floor: the mark less the rollback tolerance; the epoch with no mark.
+    /// ⟨SEC-4, S3-01⟩ The floor: the mark less the rollback tolerance.
     #[test]
     fn the_trusted_floor_is_the_mark_less_the_rollback_tolerance() {
         let mark = t("2026-11-21T09:59:10Z");
@@ -910,14 +838,15 @@ mod tests {
         );
         assert_eq!(trusted_floor(Some(mark), Duration::ZERO), mark);
         assert_eq!(
-            trusted_floor(None, Duration::from_secs(5)),
-            Timestamp::UNIX_EPOCH
-        );
-        assert_eq!(
             trusted_floor(Some(mark), Duration::MAX),
             Timestamp::MIN,
             "a tolerance too large to subtract bounds nothing"
         );
+    }
+
+    #[test]
+    fn the_trusted_floor_allows_the_earliest_first_reading() {
+        assert_eq!(trusted_floor(None, Duration::from_secs(5)), Timestamp::MIN);
     }
 
     #[test]

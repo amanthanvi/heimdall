@@ -1745,10 +1745,7 @@ fn expiry_cause_in(
     let deadline = grant_bound(g, &ancestors, None);
     let origin = tx.grant_origin(&g.id)?;
     let context = crate::policy_context::grant_context(origin.as_ref());
-    let policies = match &origin {
-        Some(o) => tx.policies_for(&o.profile, &g.environment)?,
-        None => Vec::new(),
-    };
+    let policies = crate::policy_context::grant_policies(tx, &g.environment, origin.as_ref())?;
     let Some(cutoff) = merged_policy(&policies, &context)
         .and_then(|p| p.cutoff_at)
         .filter(|c| *c < deadline)
@@ -12199,9 +12196,8 @@ impl Operations {
                 "this policy action is not available in this build",
             ));
         }
-        // ⟨M06 W5 `w5l`⟩ A local `resume` or `clear_cutoff` of one policy this runner does
-        // not hold, while a delivered effect of exactly that policy is in force, is the
-        // lift of that effect (`stop_m05`): a widening decided like any other.
+        // A local `resume`, `clear_cutoff` or later cutoff that releases a delivered
+        // effect uses a targeted decision whose basis names the lift (`stop_m05`).
         if let Some(lift) = self.delivered_lift_form(caller, &req).await? {
             return self.policy_targeted(caller, lift).await;
         }
@@ -12285,7 +12281,7 @@ impl Operations {
                 }
                 if widening {
                     // ⟨M06 W5 `w5u`; ADR-0012 §7.4 ⟨2026-11-23⟩⟩ A paired session's
-                    // `resume` or `clear_cutoff` whose approval would lift a delivered
+                    // `resume`, `clear_cutoff` or later cutoff whose approval would lift a delivered
                     // effect is refused now, with no record (`role_insufficient`).
                     if paired {
                         let ids = std::iter::once(pid.clone()).collect();

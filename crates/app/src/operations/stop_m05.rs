@@ -65,7 +65,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use heimdall_contract::envelope::{EffectStatus, reason};
-use heimdall_contract::ids::{BindingId, DecisionId, EnvironmentId, GrantId, OperationId, WorkId};
+use heimdall_contract::ids::{
+    BindingId, DecisionId, EnvironmentId, GrantId, OperationId, PolicyId, WorkId,
+};
 use heimdall_contract::request::{
     PolicyAction, Request, RequiredCapabilities, RevokeData, RevokeRequest, Verdict,
 };
@@ -88,7 +90,7 @@ use heimdall_domain::workspace::{
     BindingContext, DecisionBasis, DeliveredLift, PolicyChangeCause, WorkStop,
 };
 use heimdall_store::Txn;
-use heimdall_store::ext_effects::PolicyRevisionKind;
+use heimdall_store::ext_effects::{PolicyRevisionKind, PolicyRevisionRecord};
 
 use super::narrowing::{NarrowingKind, SetReader};
 use super::{
@@ -295,15 +297,19 @@ fn delivered_lifts(
         .remote_policy_revisions()?
         .into_iter()
         .filter(|r| r.in_force && r.kind == kind && r.scope_key == key)
-        .map(|r| DeliveredLift {
-            scope_key: r.scope_key,
-            kind: lift_kind(r.kind).to_owned(),
-            controller: r.producer,
-            revision: r.revision,
-            effect: r.effect,
-            delivered_at: r.received_at,
-        })
+        .map(lift_from_revision)
         .collect())
+}
+
+fn lift_from_revision(row: PolicyRevisionRecord) -> DeliveredLift {
+    DeliveredLift {
+        scope_key: row.scope_key,
+        kind: lift_kind(row.kind).to_owned(),
+        controller: row.producer,
+        revision: row.revision,
+        effect: row.effect,
+        delivered_at: row.received_at,
+    }
 }
 
 /// The token of a delivered effect's kind in a [`DeliveredLift`].
@@ -337,7 +343,7 @@ fn lifts_in_force(
 }
 
 /// ⟨M06 W5 `w5s`, M06-W5-R01; ADR-0012 §7.4 ⟨2026-11-22⟩ "The in-force flag"⟩ The delivered
-/// effects in force that applying `action` (a `resume` or a `clear_cutoff`) to the stored
+/// effects in force that applying `action` (a `resume`, `clear_cutoff` or a later cutoff) to the stored
 /// policies `ids` would release ([`heimdall_store::Txn::lifted_if`]): a pause or cutoff of
 /// **any** scope whose policies the change leaves unblocked (the policy's own delivered
 /// pause on a runner that holds it, or a profile's cutoff lifted by `clear-cutoff
@@ -348,31 +354,70 @@ fn implied_lifts(
     tx: &mut Txn<'_>,
     action: &PolicyAction,
     ids: &BTreeSet<heimdall_contract::ids::PolicyId>,
-) -> heimdall_store::Result<Vec<DeliveredLift>> {
+) -> heimdall_store::Result<Result<Vec<DeliveredLift>, OpError>> {
+    if ids.is_empty() {
+        return Ok(Ok(Vec::new()));
+    }
+    if let PolicyAction::Cutoff { at, .. } = action {
+        return later_cutoff_lifts(tx, ids, *at);
+    }
     if !matches!(
         action,
         PolicyAction::Resume { .. } | PolicyAction::ClearCutoff { .. }
-    ) || ids.is_empty()
-    {
-        return Ok(Vec::new());
+    ) {
+        return Ok(Ok(Vec::new()));
     }
     let mut after = tx.policies()?;
     for p in after.iter_mut().filter(|p| ids.contains(&p.id)) {
         // `resume` and `clear_cutoff` do not read the instant.
         apply_change(action, p, Timestamp::MIN);
     }
-    Ok(tx
+    Ok(Ok(tx
         .lifted_if(&after)?
         .into_iter()
-        .map(|r| DeliveredLift {
-            scope_key: r.scope_key,
-            kind: lift_kind(r.kind).to_owned(),
-            controller: r.producer,
-            revision: r.revision,
-            effect: r.effect,
-            delivered_at: r.received_at,
-        })
-        .collect())
+        .map(lift_from_revision)
+        .collect()))
+}
+
+/// Moving past a delivered cutoff releases its hold only as a whole. Consider the
+/// scoped policies with a cutoff. A coalesced row keeps the earliest instant, but a
+/// policy first covered by a later delivery can still carry that delivery's later cutoff.
+fn later_cutoff_lifts(
+    tx: &mut Txn<'_>,
+    ids: &BTreeSet<heimdall_contract::ids::PolicyId>,
+    at: Timestamp,
+) -> heimdall_store::Result<Result<Vec<DeliveredLift>, OpError>> {
+    let mut lifts = Vec::new();
+    for row in tx.remote_policy_revisions()? {
+        let Some(held_at) = row
+            .cutoff_at
+            .into_iter()
+            .chain(row.fired_uncertain_at)
+            .min()
+        else {
+            continue;
+        };
+        if !row.in_force || row.kind != PolicyRevisionKind::Cutoff || at <= held_at {
+            continue;
+        }
+        let (moving, staying) = resolve_target(tx, &row.scope)?
+            .into_iter()
+            .filter(|p| p.cutoff_at.is_some())
+            .fold((false, false), |(moving, staying), p| {
+                let selected = ids.contains(&p.id) && p.cutoff_at.is_some_and(|cutoff| at > cutoff);
+                (moving || selected, staying || !selected)
+            });
+        if moving && staying {
+            return Ok(Err(stale(&format!(
+                "the delivered cutoff of {} (revision {}) must be lifted as a whole; request an attended `clear_cutoff` for that scope on this runner",
+                row.scope_key, row.revision,
+            ))));
+        }
+        if moving {
+            lifts.push(lift_from_revision(row));
+        }
+    }
+    Ok(Ok(lifts))
 }
 
 /// `more` added to `lifts`, each effect once (keyed by scope, controller and revision).
@@ -390,7 +435,7 @@ fn same_lift(a: &DeliveredLift, b: &DeliveredLift) -> bool {
 }
 
 /// ⟨M06 W5 `w5s`, M06-W5-R01⟩ Inside `decide`'s transaction, before an **approval** of a
-/// `resume` or `clear_cutoff` record (targeted or not) is completed: every delivered effect
+/// `resume`, `clear_cutoff` or later cutoff record (targeted or not) is completed: every delivered effect
 /// the approval would lift now must be one the record names (its basis's `lifts`, shown to
 /// the owner as `lifted_effects`). ⟨M06 W5 `w5u`, the rulings of 2026-11-23⟩ One it does
 /// not name (the state changed after the decision was issued: an effect delivered since, or
@@ -412,7 +457,9 @@ pub(super) fn lift_binding(
     if verdict == Verdict::Deny
         || !matches!(
             action,
-            PolicyAction::Resume { .. } | PolicyAction::ClearCutoff { .. }
+            PolicyAction::Resume { .. }
+                | PolicyAction::ClearCutoff { .. }
+                | PolicyAction::Cutoff { .. }
         )
     {
         return Ok(Ok(()));
@@ -426,7 +473,11 @@ pub(super) fn lift_binding(
             Vec::new(),
         ),
     };
-    let unnamed: Vec<String> = implied_lifts(tx, action, &ids)?
+    let lifts = match implied_lifts(tx, action, &ids)? {
+        Ok(lifts) => lifts,
+        Err(e) => return Ok(Err(e)),
+    };
+    let unnamed: Vec<String> = lifts
         .into_iter()
         .filter(|l| !named.iter().any(|n| same_lift(n, l)))
         .map(|l| {
@@ -446,7 +497,7 @@ pub(super) fn lift_binding(
     })
 }
 
-/// ⟨M06 W5 `w5u`; ADR-0012 §7.4 ⟨2026-11-23⟩⟩ A paired session's `resume` or `clear_cutoff`
+/// ⟨M06 W5 `w5u`; ADR-0012 §7.4 ⟨2026-11-23⟩⟩ A paired session's `resume`, `clear_cutoff` or later cutoff
 /// of the stored policies `ids` whose approval would lift a delivered effect in force
 /// ([`implied_lifts`]) is refused at request time, before any record is written:
 /// `CAPABILITY_UNAVAILABLE` / `role_insufficient` (only the runner's local owner lifts a
@@ -459,10 +510,17 @@ pub(super) fn paired_lift_refusal(
     action: &PolicyAction,
     ids: &BTreeSet<heimdall_contract::ids::PolicyId>,
 ) -> heimdall_store::Result<Option<OpError>> {
-    if implied_lifts(tx, action, ids)?.is_empty() {
+    let lifts = match implied_lifts(tx, action, ids)? {
+        Ok(lifts) => lifts,
+        Err(e) => return Ok(Some(e)),
+    };
+    if lifts.is_empty() {
         return Ok(None);
     }
-    let command = if matches!(action, PolicyAction::ClearCutoff { .. }) {
+    let command = if matches!(
+        action,
+        PolicyAction::ClearCutoff { .. } | PolicyAction::Cutoff { .. }
+    ) {
         "heimdall access cutoff --clear"
     } else {
         "heimdall access resume"
@@ -720,12 +778,88 @@ fn targeted_view(
 }
 
 impl Operations {
+    /// Apply a runner-delivered cutoff, then record its revision and acknowledgement in
+    /// the same narrowing transaction. The caller authenticates the producing controller
+    /// before entering this path. An empty scope still records the effect.
+    ///
+    /// # Errors
+    /// A narrowing or store failure, including a refusal from `record`.
+    pub async fn apply_delivered_cutoff<R, F>(
+        &self,
+        scope: PolicyTarget,
+        instant: Timestamp,
+        record: F,
+    ) -> Result<R, OpError>
+    where
+        R: Send + 'static,
+        F: FnOnce(&mut Txn<'_>, Vec<PolicyId>) -> heimdall_store::Result<R> + Send + 'static,
+    {
+        let action = PolicyAction::Cutoff {
+            policy_id: None,
+            target: Some(scope.clone()),
+            at: instant,
+        };
+        let gate = self.inner.timegate.in_txn();
+        let requested_at = gate.clock().wall();
+        let own = self.environment().clone();
+        let adapters = self.adapter_infos();
+        let retention = self.retention();
+        let narrowed = self
+            .narrow(
+                NarrowingKind::Cutoff,
+                requested_at,
+                target_reader(action.clone()),
+                move |tx, emit, ctx| {
+                    let assessed = gate.check(tx)?;
+                    let now = assessed
+                        .as_ref()
+                        .map_or_else(|_| gate.clock().wall(), |s| s.wall());
+                    let set = target_set(tx, &action)?;
+                    let mut applied = Vec::new();
+                    for mut p in resolve_target(tx, &scope)? {
+                        // A delivery can only shorten, including after a concurrent local edit.
+                        if change_of(&action, &p) == Change::Narrows {
+                            apply_change(&action, &mut p, now);
+                            write_revision(
+                                tx,
+                                emit,
+                                &mut p,
+                                PolicyChangeCause::Narrowing,
+                                true,
+                                now,
+                            )?;
+                        }
+                        applied.push(p.id);
+                    }
+                    let recorded = record(tx, applied)?;
+                    shorten_anchors_in(tx, &set)?;
+                    let mut ended = Ended::default();
+                    if let Ok(safe) = &assessed {
+                        for g in &set {
+                            ended.extend(end_in(
+                                tx, emit, &own, &adapters, &gate, g, safe, None, retention,
+                            )?);
+                        }
+                    }
+                    ctx.destroy = ended
+                        .withdrawn
+                        .iter()
+                        .flat_map(|(_, all)| all.iter().cloned())
+                        .collect();
+                    Ok((recorded, ended))
+                },
+            )
+            .await?;
+        let (recorded, ended) = narrowed.value;
+        self.complete_withdrawals(ended).await;
+        Ok(recorded)
+    }
+
     /// ⟨M06 W5 `w5l`; ADR-0012 §7.4 ⟨2026-11-22⟩ "The in-force flag"⟩ The targeted form of
     /// a local owner's `resume` or `clear_cutoff` that names **one policy this runner does
     /// not hold** while a delivered pause or cutoff of exactly that policy is still in
-    /// force: the same action with the target `policy`, which [`Self::policy_targeted`]
-    /// then treats as the lift of that delivered effect. `None` in every other case (the
-    /// request is answered as before: `NOT_FOUND` for an unknown policy).
+    /// force, or a widening of a stored policy that lifts a delivered effect. Use the
+    /// `policy` target so [`Self::policy_targeted`] binds the decision to the lift.
     pub(super) async fn delivered_lift_form(
         &self,
         caller: &Caller,
@@ -759,23 +893,37 @@ impl Operations {
                     }),
                 },
             ),
+            PolicyAction::Cutoff {
+                policy_id: Some(id),
+                at,
+                target: None,
+            } => (
+                id.clone(),
+                PolicyAction::Cutoff {
+                    policy_id: None,
+                    at: *at,
+                    target: Some(PolicyTarget::Policy {
+                        policy_id: id.clone(),
+                    }),
+                },
+            ),
             _ => return Ok(None),
         };
         let action = targeted.clone();
         let lifts = self
             .write(move |tx, _| {
                 Ok(if tx.policy(&policy_id)?.is_none() {
-                    delivered_lift(tx, &action)?
+                    Ok(delivered_lift(tx, &action)?)
                 } else {
                     // ⟨M06 W5 `w5s`, M06-W5-R01⟩ A policy this runner holds: the targeted
                     // form too when widening it lifts a delivered effect (its own
                     // delivered pause, or a cutoff delivered for its profile), so the
                     // record names every effect its approval lifts.
                     let ids = std::iter::once(policy_id).collect();
-                    !implied_lifts(tx, &action, &ids)?.is_empty()
+                    implied_lifts(tx, &action, &ids)?.map(|lifts| !lifts.is_empty())
                 })
             })
-            .await?;
+            .await??;
         Ok(lifts.then_some(targeted))
     }
 
@@ -820,45 +968,41 @@ impl Operations {
                         Err(_) => gate.clock().wall(),
                     };
                     let policies = resolve_target(tx, &target)?;
+                    let widened: BTreeMap<_, _> = policies
+                        .iter()
+                        .filter(|p| change_of(&action, p) == Change::Widens)
+                        .map(|p| (p.id.clone(), p.revision))
+                        .collect();
+                    let widened_ids = widened.keys().cloned().collect();
                     // ⟨M06 W5 `w5l`, `w5m` L1⟩ The local owner's targeted `resume` or
                     // `clear_cutoff` also lifts the delivered effects of exactly this scope
                     // that are in force ([`delivered_lifts`]), whatever policies the target
                     // resolves to now (none; one added after the effect; others than the
                     // ones it applied to). That is a widening, decided like any other. A
                     // paired session's request lifts nothing.
-                    let mut lifted = if local {
-                        delivered_lifts(tx, &action)?
+                    let lifted = if local {
+                        let implied = match implied_lifts(tx, &action, &widened_ids)? {
+                            Ok(lifts) => lifts,
+                            Err(e) => return Ok((Err(e), Ended::default())),
+                        };
+                        union_lifts(delivered_lifts(tx, &action)?, implied)
                     } else {
+                        if let Some(e) = paired_lift_refusal(tx, &action, &widened_ids)? {
+                            return Ok((Err(e), Ended::default()));
+                        }
                         Vec::new()
                     };
                     let lifts = !lifted.is_empty();
-                    // ⟨M06 W5 `w5u`⟩ A paired session's request whose approval would lift
-                    // a delivered effect is refused now, with no record.
-                    if !local {
-                        let ids = policies
-                            .iter()
-                            .filter(|p| change_of(&action, p) == Change::Widens)
-                            .map(|p| p.id.clone())
-                            .collect();
-                        if let Some(e) = paired_lift_refusal(tx, &action, &ids)? {
-                            return Ok((Err(e), Ended::default()));
-                        }
-                    }
                     if policies.is_empty() && !lifts {
                         return Ok((Err(target_empty()), Ended::default()));
                     }
                     // The set, read before anything is written (the commit's own re-read).
                     let set = target_set(tx, &action)?;
-                    let mut widened: BTreeMap<_, _> = BTreeMap::new();
                     let mut after = Vec::new();
                     let mut applied = false;
                     for mut p in policies {
                         match change_of(&action, &p) {
-                            Change::Unchanged => after.push((p, false)),
-                            Change::Widens => {
-                                widened.insert(p.id.clone(), p.revision);
-                                after.push((p, false));
-                            }
+                            Change::Unchanged | Change::Widens => after.push((p, false)),
                             Change::Narrows => {
                                 apply_change(&action, &mut p, now);
                                 write_revision(
@@ -934,15 +1078,6 @@ impl Operations {
                     };
                     if let Err(u) = &assessed {
                         return Ok((Err(uncertain(u).with_effect(effect)), ended));
-                    }
-                    // ⟨M06 W5 `w5s`, M06-W5-R01⟩ And every other delivered effect in force
-                    // that widening exactly these policies releases ([`implied_lifts`])
-                    // (any scope: a pause delivered for one of them, a cutoff delivered for
-                    // their profile), so the approval names each one it lifts. A paired
-                    // session's request that would lift one was refused above.
-                    if local {
-                        let ids = widened.keys().cloned().collect();
-                        lifted = union_lifts(lifted, implied_lifts(tx, &action, &ids)?);
                     }
                     let basis = DecisionBasis::Targeted {
                         policies: widened,

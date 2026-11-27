@@ -70,6 +70,8 @@ use crate::error::OpError;
 pub struct SafeNow {
     /// The accepted observation.
     pub anchor: TimeAnchor,
+    /// The accepted wall time for authority checks, at least the persisted high-water mark.
+    pub authority_wall: Timestamp,
     /// Sync report at the time of acceptance (for evidence).
     pub sync: SyncStatus,
     /// How far the accepted wall time may lag the truth
@@ -79,10 +81,11 @@ pub struct SafeNow {
 }
 
 impl SafeNow {
-    /// Wall time of the accepted observation.
+    /// Wall time for authority checks. An accepted clock correction cannot make an
+    /// already reached cutoff pending again. Grant budgets use the raw [`Self::anchor`].
     #[must_use]
     pub fn wall(&self) -> Timestamp {
-        self.anchor.wall
+        self.authority_wall
     }
 }
 
@@ -105,6 +108,7 @@ impl std::fmt::Debug for TimeGate {
 /// Everything one gate pass looked at, and its verdict.
 struct Assessment {
     now: TimeAnchor,
+    high_water: Option<Timestamp>,
     sync: SyncStatus,
     previous: Option<TimeAnchor>,
     status: TimeStatus,
@@ -169,6 +173,7 @@ impl TxnGate {
         let tolerance = dtime::accepted_tolerance(&input);
         Ok(Assessment {
             now,
+            high_water,
             sync,
             previous,
             status,
@@ -202,6 +207,7 @@ impl TxnGate {
         };
         let safe = (status == TimeStatus::Safe).then(|| SafeNow {
             anchor: a.now.clone(),
+            authority_wall: dtime::next_high_water(a.high_water, a.now.wall),
             sync: a.sync,
             tolerance_used: a.tolerance,
         });
@@ -219,13 +225,14 @@ impl TxnGate {
             TimeStatus::Safe => {
                 // R2: the mark advances on every Safe pass; the anchor is re-based
                 // only as next_runtime_anchor says.
-                txn.raise_high_water_mark(a.now.wall)?;
+                let authority_wall = txn.raise_high_water_mark(a.now.wall)?;
                 let next = dtime::next_runtime_anchor(a.previous.as_ref(), &a.now, a.sync);
                 if a.previous.as_ref() != Some(&next) {
                     txn.set_runtime_anchor(&next)?;
                 }
                 Ok(Ok(SafeNow {
                     anchor: a.now,
+                    authority_wall,
                     sync: a.sync,
                     tolerance_used: a.tolerance,
                 }))

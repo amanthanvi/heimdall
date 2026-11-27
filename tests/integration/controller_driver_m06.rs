@@ -865,6 +865,425 @@ async fn a_cutoff_fired_under_uncertain_time_stays_fired_and_says_why() {
     );
 }
 
+#[tokio::test]
+async fn w4c3_targeted_cutoff_requires_a_named_lift() {
+    moving_a_delivered_cutoff_later_requires_a_named_lift(true).await;
+}
+
+#[tokio::test]
+async fn w4c3_legacy_cutoff_requires_a_named_lift() {
+    moving_a_delivered_cutoff_later_requires_a_named_lift(false).await;
+}
+
+async fn moving_a_delivered_cutoff_later_requires_a_named_lift(targeted: bool) {
+    use heimdall_app::{Attendance, Caller};
+    use heimdall_contract::ids::DecisionId;
+    use heimdall_contract::request::{
+        DecideRequest, InspectRequest, InspectSubject, InteractionMode, Verdict,
+    };
+    use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
+
+    {
+        let r = rig().await;
+        let now = r.ops.timegate().check().await.unwrap().wall();
+        let initial = now
+            .checked_sub(jiff::SignedDuration::from_secs(20))
+            .unwrap();
+        let later = plus(now, HOUR);
+        let owner = Caller {
+            context: CallerContext::local(PrincipalRef::UnixUser { uid: 501 }, ClientRole::Owner),
+            attendance: Attendance::Attended { since: now },
+            interaction: InteractionMode::Interactive,
+        };
+        let mut p = r.policy();
+        p.revision.0 += 1;
+        p.cutoff_at = Some(initial);
+        r.w.store
+            .transaction(|tx| tx.upsert_policy(&p, true))
+            .unwrap();
+        let scope = PolicyTarget::Policy {
+            policy_id: p.id.clone(),
+        };
+        let action = PolicyAction::Cutoff {
+            policy_id: (!targeted).then_some(p.id.clone()),
+            target: targeted.then_some(scope.clone()),
+            at: later,
+        };
+        let decision = |err: OpError| {
+            assert_eq!(err.code, Code::ApprovalRequired);
+            DecideRequest {
+                decision_id: DecisionId::parse(err.next.decision_ref.as_deref().unwrap()).unwrap(),
+                verdict: Verdict::Approve,
+            }
+        };
+        let stale = decision(r.ops.policy(&owner, action.clone()).await.unwrap_err());
+
+        // The delivered cutoff is already enforced by the standing policy's earlier
+        // instant. Delivery adds a hold without rewriting the policy's revision.
+        let e = effect(44);
+        let ack = r
+            .deliver(
+                &controller_b(),
+                &e,
+                &EffectTarget::PolicyCutoff {
+                    scope,
+                    at: initial,
+                    revision: 1,
+                },
+            )
+            .await
+            .unwrap();
+        assert!(matches!(
+            ack.record,
+            AppliedRecord::PolicyRevision { fired: true, .. }
+        ));
+        assert_eq!(r.policy().revision, p.revision);
+        let refused = r.ops.decide(&owner, stale).await.unwrap_err();
+        assert_eq!(refused.code, Code::DecisionStale, "targeted={targeted}");
+        assert_eq!(r.policy().cutoff_at, Some(initial));
+
+        let fresh = decision(r.ops.policy(&owner, action).await.unwrap_err());
+        let view = r
+            .ops
+            .inspect(
+                &owner,
+                InspectRequest {
+                    subject: InspectSubject::Decisions,
+                    preview: None,
+                    cwd: None,
+                    redact: false,
+                },
+            )
+            .await
+            .unwrap();
+        let pending = view.data["decisions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["decision_id"] == fresh.decision_id.as_str())
+            .unwrap();
+        let lifts = pending["lifted_effects"].as_array().unwrap();
+        assert_eq!(lifts.len(), 1);
+        assert_eq!(lifts[0]["effect"], e.as_str());
+        r.ops.decide(&owner, fresh).await.unwrap();
+        assert_eq!(r.policy().cutoff_at, Some(later));
+        let rows =
+            r.w.store
+                .transaction(|tx| tx.remote_policy_revisions())
+                .unwrap();
+        assert!(!rows[0].in_force);
+    }
+}
+
+#[tokio::test]
+async fn w4c3_one_policy_cannot_lift_a_shared_cutoff() {
+    one_policy_cannot_lift_a_shared_cutoff(false).await;
+}
+
+#[tokio::test]
+async fn w4c3_one_policy_cannot_lift_a_coalesced_cutoff() {
+    one_policy_cannot_lift_a_shared_cutoff(true).await;
+}
+
+async fn one_policy_cannot_lift_a_shared_cutoff(coalesced: bool) {
+    use heimdall_app::{Attendance, Caller};
+    use heimdall_contract::ids::PolicyId;
+    use heimdall_contract::request::InteractionMode;
+    use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
+
+    let r = rig().await;
+    let now = r.ops.timegate().check().await.unwrap().wall();
+    let owner = Caller {
+        context: CallerContext::local(PrincipalRef::UnixUser { uid: 501 }, ClientRole::Owner),
+        attendance: Attendance::Attended { since: now },
+        interaction: InteractionMode::Interactive,
+    };
+    let mut other = r.policy();
+    other.id = PolicyId::parse("other-policy").unwrap();
+    let add_other = || {
+        r.w.store
+            .transaction(|tx| tx.upsert_policy(&other, false))
+            .unwrap()
+    };
+    let deliver = async |n, at, revision| {
+        r.deliver(
+            &controller_b(),
+            &effect(n),
+            &EffectTarget::PolicyCutoff {
+                scope: PolicyTarget::All,
+                at,
+                revision,
+            },
+        )
+        .await
+        .unwrap();
+    };
+    if !coalesced {
+        add_other();
+    }
+    deliver(48, now, 1).await;
+    let other_cut = if coalesced {
+        add_other();
+        r.w.clock.advance(MINUTE);
+        let at = r.w.clock.wall();
+        deliver(49, at, 2).await;
+        at
+    } else {
+        now
+    };
+
+    let err = r
+        .ops
+        .policy(
+            &owner,
+            PolicyAction::Cutoff {
+                policy_id: Some(other.id.clone()),
+                target: None,
+                at: plus(now, HOUR),
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, Code::DecisionStale);
+    assert!(err.message.contains("lifted as a whole"));
+    r.w.store
+        .transaction(|tx| {
+            let rows = tx.remote_policy_revisions()?;
+            assert_eq!(rows.len(), 1);
+            assert!(rows[0].in_force);
+            assert_eq!(tx.policy(&policy_id())?.unwrap().cutoff_at, Some(now));
+            assert_eq!(tx.policy(&other.id)?.unwrap().cutoff_at, Some(other_cut));
+            Ok(())
+        })
+        .unwrap();
+    if coalesced {
+        // The second policy's actual cutoff is later than the coalesced row's instant.
+        // Moving it between those instants still narrows it and requires no lift.
+        let earlier = plus(now, Duration::from_secs(30));
+        let applied = r
+            .ops
+            .policy(
+                &owner,
+                PolicyAction::Cutoff {
+                    policy_id: Some(other.id.clone()),
+                    target: None,
+                    at: earlier,
+                },
+            )
+            .await
+            .expect("an earlier cutoff must remain available");
+        assert_eq!(applied.code, Code::Ok);
+        r.w.store
+            .transaction(|tx| {
+                assert!(tx.remote_policy_revisions()?[0].in_force);
+                assert_eq!(tx.policy(&other.id)?.unwrap().cutoff_at, Some(earlier));
+                Ok(())
+            })
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn w4c4_interruption_after_cutoff_commit_keeps_the_fire_on_redelivery() {
+    use heimdall_app::operations::narrowing::{
+        HookFuture, NarrowingHook, NarrowingKind, NarrowingPoint,
+    };
+    use heimdall_store::ext_effects::EffectKey;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    use tokio::sync::Notify;
+
+    struct AfterCommit(Notify, AtomicBool);
+    impl NarrowingHook for AfterCommit {
+        fn at(&self, kind: NarrowingKind, point: NarrowingPoint) -> HookFuture<'_> {
+            Box::pin(async move {
+                if kind == NarrowingKind::Cutoff
+                    && matches!(point, NarrowingPoint::Reported(_))
+                    && !self.1.swap(true, Ordering::SeqCst)
+                {
+                    self.0.notify_one();
+                    std::future::pending::<()>().await;
+                }
+            })
+        }
+    }
+
+    let r = Arc::new(rig().await);
+    let initial = r.ops.timegate().check().await.unwrap().wall();
+    r.make_time_uncertain().await;
+    let cutoff = EffectTarget::PolicyCutoff {
+        scope: PolicyTarget::All,
+        at: plus(initial, HOUR),
+        revision: 1,
+    };
+    let hook = Arc::new(AfterCommit(Notify::new(), AtomicBool::new(false)));
+    r.ops.set_narrowing_hook(hook.clone());
+    let applying = {
+        let r = r.clone();
+        let cutoff = cutoff.clone();
+        tokio::spawn(async move { r.deliver(&controller_b(), &effect(45), &cutoff).await })
+    };
+    tokio::time::timeout(Duration::from_secs(5), hook.0.notified())
+        .await
+        .unwrap();
+    applying.abort();
+    assert!(applying.await.unwrap_err().is_cancelled());
+    let fire = r.policy().cutoff_at.expect("policy commit was durable");
+    let (first_fire, first_ack) =
+        r.w.store
+            .transaction(|tx| {
+                Ok((
+                    tx.remote_policy_revisions()?
+                        .first()
+                        .and_then(|row| row.fired_uncertain_at),
+                    tx.remote_effect_ack(&EffectKey {
+                        producer: controller_b(),
+                        effect: effect(45),
+                        target: cutoff.clone(),
+                    })?,
+                ))
+            })
+            .unwrap();
+
+    r.w.clock.set_wall(initial);
+    r.ops.timegate().check().await.unwrap();
+    let ack = r
+        .deliver(&controller_b(), &effect(45), &cutoff)
+        .await
+        .unwrap();
+    assert!(
+        matches!(
+            ack.record,
+            AppliedRecord::PolicyRevision { fired: true, .. }
+        ),
+        "safe redelivery lost the durable fire"
+    );
+    let rows =
+        r.w.store
+            .transaction(|tx| tx.remote_policy_revisions())
+            .unwrap();
+    assert_eq!(rows[0].fired_uncertain_at, Some(fire));
+    assert_eq!(
+        first_fire,
+        Some(fire),
+        "the marker committed with the policies"
+    );
+    assert!(matches!(
+        first_ack.unwrap().record,
+        AppliedRecord::PolicyRevision { fired: true, .. }
+    ));
+}
+
+#[tokio::test]
+async fn w4c6_a_reached_cutoff_stays_reached_during_a_tolerated_rollback() {
+    let r = rig().await;
+    let initial = r.ops.timegate().check().await.unwrap().wall();
+    let cutoff = plus(initial, MINUTE);
+    let ack = r
+        .deliver(
+            &controller_b(),
+            &effect(46),
+            &EffectTarget::PolicyCutoff {
+                scope: PolicyTarget::All,
+                at: cutoff,
+                revision: 1,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        ack.record,
+        AppliedRecord::PolicyRevision { fired: false, .. }
+    ));
+    r.w.clock.advance(MINUTE);
+    let reached = r.ops.timegate().check().await.unwrap().wall();
+    assert!(r.policy().blocks_activation_at(reached).is_some());
+    r.w.clock.set_wall(
+        cutoff
+            .checked_sub(jiff::SignedDuration::from_secs(5))
+            .unwrap(),
+    );
+    let corrected = r
+        .ops
+        .timegate()
+        .check()
+        .await
+        .expect("the correction is tolerated");
+    assert_eq!(corrected.anchor.wall, r.w.clock.wall());
+    let renewed = r
+        .ops
+        .timegate()
+        .anchor_grant(&r.w.grant, &corrected, plus(cutoff, MINUTE))
+        .await
+        .unwrap();
+    assert_eq!(
+        renewed.budget_end,
+        corrected.anchor.continuous + MINUTE,
+        "the grant budget still uses the raw observation and the rollback allowance"
+    );
+    assert!(
+        r.policy().blocks_activation_at(corrected.wall()).is_some(),
+        "the accepted rollback made a reached cutoff pending again"
+    );
+}
+
+#[tokio::test]
+async fn w4c7_another_workspaces_fire_does_not_explain_a_grant_expiry() {
+    use heimdall_contract::event::{EventFilter, EventType};
+    use heimdall_contract::ids::{PolicyId, WorkspaceId};
+
+    let r = rig().await;
+    let initial = r.ops.timegate().check().await.unwrap().wall();
+    let cut = plus(initial, MINUTE);
+    let mut personal = r.policy();
+    personal.revision.0 += 1;
+    personal.cutoff_at = Some(cut);
+    let mut other = r.policy();
+    other.id = PolicyId::parse("other-policy").unwrap();
+    let workspace = WorkspaceId::from_random_bytes([2; 16]);
+    other.workspace = Some(workspace.clone());
+    r.w.store
+        .transaction(|tx| {
+            tx.upsert_policy(&personal, true)?;
+            tx.upsert_policy(&other, false)
+        })
+        .unwrap();
+    r.ops.tick().await.unwrap();
+
+    r.make_time_uncertain().await;
+    r.deliver(
+        &controller_b(),
+        &effect(47),
+        &EffectTarget::PolicyCutoff {
+            scope: PolicyTarget::Workspace { workspace },
+            at: plus(initial, HOUR),
+            revision: 1,
+        },
+    )
+    .await
+    .unwrap();
+    r.w.clock.set_wall(initial);
+    r.w.clock.advance(MINUTE);
+    r.ops.tick().await.unwrap();
+    assert_eq!(r.grant_state(), GrantState::Expired);
+    let page =
+        r.w.store
+            .transaction(|tx| tx.events_after(&r.w.env, 0, &EventFilter::default(), 500))
+            .unwrap();
+    let expired = page
+        .events
+        .iter()
+        .find(|e| {
+            e.event_type == EventType::CredentialLifecycle
+                && e.payload["grant_id"] == r.w.grant.as_str()
+                && e.payload["event"] == "expired"
+        })
+        .unwrap();
+    assert_eq!(expired.payload["cause"], "policy_cutoff");
+}
+
 /// ⟨M08 W4 SEC-4, S3-01⟩ A cutoff that fired under uncertain time stays fired after the
 /// runner's wall clock, which was **ahead**, is corrected to safe time: no trusted reading
 /// after the correction finds the fired instant in the future, so readiness, activation, the

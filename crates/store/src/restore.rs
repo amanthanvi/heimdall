@@ -95,6 +95,7 @@ use heimdall_stategen::{
 use rusqlite::OptionalExtension as _;
 use rusqlite::types::Value;
 
+use crate::ext_effects::{AppliedRecord, EffectAck, PolicyRevisionRecord};
 use crate::fence::{RequestFence, restored_before_completion};
 use crate::layout::DB_FILE;
 use crate::{
@@ -882,6 +883,73 @@ fn put_row(tx: &rusqlite::Transaction<'_>, table: &str, row: &Row, on_key: OnKey
     Ok(tx.execute(&sql, params.as_slice())? > 0)
 }
 
+/// Restoring a backup cannot undo a fire, a shortening, or a hold in either generation.
+fn carry_policy_revision(tx: &mut Txn<'_>, row: &Row) -> Result<()> {
+    let stored = text(row, "record_json").ok_or_else(|| codec::doc_error("missing revision"))?;
+    let carried: PolicyRevisionRecord = codec::parse_doc(&stored)?;
+    let Some(mut staged) =
+        tx.remote_policy_revision(&carried.scope_key, &carried.producer, carried.revision)?
+    else {
+        put_row(&tx.tx, "remote_policy_revisions", row, OnKey::Keep)?;
+        return Ok(());
+    };
+    let reheld = !staged.in_force && carried.in_force;
+    staged.in_force |= carried.in_force;
+    staged.cutoff_at = staged.cutoff_at.into_iter().chain(carried.cutoff_at).min();
+    staged.fired_uncertain_at = staged
+        .fired_uncertain_at
+        .into_iter()
+        .chain(carried.fired_uncertain_at)
+        .min();
+    tx.tx.execute(
+        "UPDATE remote_policy_revisions SET record_json = ?4,
+             lifted_at = CASE WHEN ?5 THEN NULL ELSE lifted_at END,
+             lift_confirmed_at = CASE WHEN ?5 THEN NULL ELSE lift_confirmed_at END
+         WHERE scope_key = ?1 AND producer = ?2 AND revision = ?3",
+        rusqlite::params![
+            staged.scope_key,
+            staged.producer.as_str(),
+            codec::int(staged.revision)?,
+            codec::doc(&staged)?,
+            reheld,
+        ],
+    )?;
+    Ok(())
+}
+
+/// Keep the replaced store's newer enforcement report, combining sticky cutoff evidence
+/// with the backup's acknowledgement and retaining the first apply time.
+fn carry_effect_ack(tx: &mut Txn<'_>, mut row: Row) -> Result<()> {
+    let stored = text(&row, "ack_json").ok_or_else(|| codec::doc_error("missing effect ack"))?;
+    let mut carried: EffectAck = codec::parse_doc(&stored)?;
+    if let Some(staged) = tx.remote_effect_ack(&carried.key)? {
+        carried.applied_at = carried.applied_at.min(staged.applied_at);
+        if let (
+            AppliedRecord::PolicyRevision {
+                cutoff_at, fired, ..
+            },
+            AppliedRecord::PolicyRevision {
+                cutoff_at: prior,
+                fired: was_fired,
+                ..
+            },
+        ) = (&mut carried.record, staged.record)
+        {
+            *cutoff_at = cutoff_at.iter().copied().chain(prior).min();
+            *fired |= was_fired;
+        }
+        for (name, value) in &mut row {
+            match name.as_str() {
+                "applied_at" => *value = Value::Text(codec::ts(carried.applied_at)),
+                "ack_json" => *value = Value::Text(codec::doc(&carried)?),
+                _ => {}
+            }
+        }
+    }
+    put_row(&tx.tx, "remote_effect_acks", &row, OnKey::Update)?;
+    Ok(())
+}
+
 /// What the carry-forward took from the replaced generation, for the report.
 #[derive(Debug, Default)]
 struct Carried {
@@ -1135,15 +1203,15 @@ fn carry_forward(tx: &mut Txn<'_>, old: &Replaced) -> Result<Carried> {
             }
         }
     }
-    let staged: &rusqlite::Transaction<'_> = &tx.tx;
     // The runner's effect ledger and delivered policy revisions (narrowings compose), and the
     // controller's outbox: what was delivered or acknowledged there is a fact here.
-    for row in old_rows(old, staged, "remote_effect_acks", "1")? {
-        put_row(staged, "remote_effect_acks", &row, OnKey::Keep)?;
+    for row in old_rows(old, &tx.tx, "remote_effect_acks", "1")? {
+        carry_effect_ack(tx, row)?;
     }
-    for row in old_rows(old, staged, "remote_policy_revisions", "1")? {
-        put_row(staged, "remote_policy_revisions", &row, OnKey::Keep)?;
+    for row in old_rows(old, &tx.tx, "remote_policy_revisions", "1")? {
+        carry_policy_revision(tx, &row)?;
     }
+    let staged: &rusqlite::Transaction<'_> = &tx.tx;
     for row in old_rows(old, staged, "remote_effect_outbox", "state <> 'pending'")? {
         put_row(staged, "remote_effect_outbox", &row, OnKey::Update)?;
     }
@@ -1167,6 +1235,10 @@ fn carry_forward(tx: &mut Txn<'_>, old: &Replaced) -> Result<Carried> {
     }
     if old.meta(RUNNER_TIME_SOURCE)?.is_none() {
         tx.delete_meta(RUNNER_TIME_SOURCE)?;
+    }
+    // The replaced generation can have accepted a later time than the backup.
+    if let Some(mark) = old.meta("high_water_mark")? {
+        tx.raise_high_water_mark(codec::parse_ts(&mark)?)?;
     }
     let trusted: Vec<String> = {
         let mut stmt = tx
