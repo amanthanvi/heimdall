@@ -125,6 +125,33 @@ impl OpError {
         self
     }
 
+    /// ⟨rev7; M07 W10 Q3; ADR-0006 §19.5 Q3⟩ Attach `reason` with the `next.action` the
+    /// reason table gives it under this error's code
+    /// ([`heimdall_contract::reasons::NEXT_ACTIONS`], else the code's default), so the
+    /// emitted action never disagrees with `schema show reasons`. The rest of `next` is
+    /// kept.
+    #[must_use]
+    pub fn with_table_reason(mut self, reason: &str) -> Self {
+        let code = self.code.as_str();
+        let action = heimdall_contract::reasons::NEXT_ACTIONS
+            .iter()
+            .find(|(r, c, _)| *r == reason && *c == code)
+            .map_or_else(|| self.code.default_next_action(), |(_, _, a)| *a);
+        self.next.action = action.to_owned();
+        self.reason = Some(reason.to_owned());
+        self
+    }
+
+    /// ⟨rev7; M07 W10 Q3; ADR-0006 §19.5 Q3⟩ `CAPABILITY_UNAVAILABLE`, reason
+    /// `decision_denied`, effect `none`, next `none`: the person denied the decision this
+    /// operation waited on. Stop; do not ask again.
+    #[must_use]
+    pub fn decision_denied(message: &str) -> Self {
+        OpError::new(Code::CapabilityUnavailable, message.to_owned())
+            .with_table_reason(heimdall_contract::envelope::reason::DECISION_DENIED)
+            .with_effect(EffectStatus::None)
+    }
+
     /// ⟨M02⟩ ADR-0007 §12.26 item 4: attach the configuration entries the refusal
     /// concerns (`data.error.entries`).
     #[must_use]
@@ -389,6 +416,11 @@ impl OpError {
                 "the credential adapter dependency spoke an unsupported protocol",
             ),
         };
+        // ⟨M07 W10 Q3; ruled 2026-11-29⟩ No reason here: the port's `CapabilityUnavailable`
+        // also carries managed-driver, issuer (`IssuerError::Refused`) and unattended refusals,
+        // for which "ask for less" (`mechanism_minimum_unmet`, `narrow_request`) is wrong
+        // advice; they read as the code's defaults. `mechanism_minimum_unmet` is set only where
+        // the request's minimum is compared and unmet.
         OpError::new(code, msg).with_resource(resource_kind, None)
     }
 
@@ -409,10 +441,12 @@ impl OpError {
                 "the delegation is broader or longer than its parent",
             )
             .with_resource("binding", None),
+            // ⟨M07 W10 Q3⟩ "Ask for less".
             Denial::CapabilityUnavailable { .. } => OpError::new(
                 Code::CapabilityUnavailable,
                 "the requested minimum capability cannot be met",
-            ),
+            )
+            .with_table_reason(heimdall_contract::envelope::reason::MECHANISM_MINIMUM_UNMET),
             Denial::RoleForbidden => OpError::new(
                 Code::CapabilityUnavailable,
                 "this caller's role may only request already-allowed work",
@@ -648,6 +682,49 @@ mod tests {
         let dest =
             OpError::from_adapter_for(&AdapterError::Unavailable(secret.into()), "destination");
         assert_eq!(dest.code, Code::DestinationUnreachable);
+    }
+
+    /// ⟨M07 W10 Q3; ADR-0006 §19.5 Q3⟩ A minimum the mechanism cannot meet is
+    /// `mechanism_minimum_unmet` ("ask for less") and a denied decision `decision_denied`
+    /// (stop, do not ask again), each with the next action of the reason table.
+    #[test]
+    fn the_q3_reasons_carry_the_table_next_action() {
+        let table = |e: &OpError| {
+            let reason = e.reason.as_deref().unwrap();
+            heimdall_contract::reasons::rows()
+                .into_iter()
+                .find(|r| r.reason == reason && r.code == e.code.as_str())
+                .map(|r| r.next_action)
+                .unwrap()
+        };
+        let minimum = [OpError::from_denial(&Denial::CapabilityUnavailable {
+            required: heimdall_contract::request::RequiredCapabilities::default(),
+        })];
+        for e in &minimum {
+            assert_eq!(e.code, Code::CapabilityUnavailable);
+            assert_eq!(e.reason.as_deref(), Some("mechanism_minimum_unmet"));
+            assert_eq!(e.next.action, table(e));
+            assert_eq!(e.next.action, "narrow_request");
+            assert_eq!(e.effect_status, EffectStatus::None);
+        }
+        let denied = OpError::decision_denied("the owner denied it");
+        assert_eq!(denied.code, Code::CapabilityUnavailable);
+        assert_eq!(denied.reason.as_deref(), Some("decision_denied"));
+        assert_eq!(denied.next.action, table(&denied));
+        assert_eq!(denied.next.action, "none");
+        assert_eq!(denied.effect_status, EffectStatus::None);
+        // Another code keeps its own defaults and gains no reason.
+        assert_eq!(OpError::from(AdapterError::ProviderLocked).reason, None);
+        // ⟨ruled 2026-11-29⟩ The port's `CapabilityUnavailable` also carries an issuer's refusal
+        // (`managed::driver`, `IssuerError::Refused`), the managed driver's and the unattended
+        // refusals: Q3 adds no reason there, so it answers the code's defaults, as before.
+        let refused = OpError::from(AdapterError::CapabilityUnavailable);
+        assert_eq!(refused.code, Code::CapabilityUnavailable);
+        assert_eq!(refused.reason, None);
+        assert_eq!(
+            refused.next.action,
+            Code::CapabilityUnavailable.default_next_action()
+        );
     }
 
     /// ADR-0007 §12.26 item 4: the refused lines travel in `data.error.entries`, and

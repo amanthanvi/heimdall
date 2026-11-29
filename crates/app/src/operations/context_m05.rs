@@ -1093,11 +1093,8 @@ pub(super) fn on_waiting(
         )? {
             Some(Ok(Extension::Pending { decision, .. })) => OnWaiting::Decision(decision),
             Some(Ok(Extension::Cooldown { decision, .. })) => OnWaiting::Denied(Box::new(
-                OpError::new(
-                    Code::CapabilityUnavailable,
-                    "the owner denied the requested additional authority",
-                )
-                .with_resource("decision", Some(decision.to_string())),
+                OpError::decision_denied("the owner denied the requested additional authority")
+                    .with_resource("decision", Some(decision.to_string())),
             )),
             Some(Err(e)) => OnWaiting::Denied(Box::new(e)),
             _ => OnWaiting::Normal,

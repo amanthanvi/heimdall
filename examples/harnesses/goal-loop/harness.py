@@ -574,6 +574,9 @@ TRANSITIONS = (
     Row(("pending_provider",), "PROVIDER_LOCKED", "interact", "failed", CODE),
     # refusals: report them, never look for another way in
     Row(REQUESTING, "CAPABILITY_UNAVAILABLE", "narrow_request", "failed", CODE),
+    # the person said no (`decision_denied`, next `none`; ADR-0006 §19.5 Q3): report it,
+    # never ask again
+    Row(REQUESTING, "CAPABILITY_UNAVAILABLE", "none", "failed", CODE),
     Row(REQUESTING, "POLICY_PAUSED", "owner_decision", "failed", CODE),
     Row(REQUESTING, "POLICY_CUTOFF", "owner_decision", "failed", CODE),
     Row(REQUESTING, "REQUEST_CONFLICT", "new_request_id", "failed", CODE),

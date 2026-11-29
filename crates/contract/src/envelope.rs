@@ -1036,9 +1036,11 @@ pub mod reason {
 
     // --- ⟨rev7⟩ revision 7 (ADR-0013 D2, D6, D8, D12, D13, D19, D20, D21; ADR-0014 H4, H10,
     // H13, H14; the contract owner's rulings on U0-Q3, Q5, Q6, Q8 and D20) -----------------
-    // **Declared, not emitted:** each joins an emitter in its own later change (U3, U2b).
-    // `route_undetermined` (M03) and `controller_dependency` / `dependency_provenance_unknown`
-    // (M06, the unattended launch refusal of U0-Q4) already exist and are not repeated.
+    // **Declared, not emitted:** each joins an emitter in its own later change (U3, U2b),
+    // except `mechanism_minimum_unmet`, `decision_denied` and `probes_unavailable`, emitted
+    // since M07 W10 (U0-Q3; ADR-0006 §19.5 Q3). `route_undetermined` (M03) and
+    // `controller_dependency` / `dependency_provenance_unknown` (M06, the unattended launch
+    // refusal of U0-Q4) already exist and are not repeated.
 
     /// ⟨rev7⟩ `USAGE_ERROR`: a page token that is malformed, tampered with, or issued for
     /// another reader, environment, query or sort (ADR-0013 §6.2, D21).

@@ -1070,11 +1070,9 @@ pub(super) fn decision_apply(
             emit.op(tx, &op)?;
             put_journal(tx, &op.id, &journal, now)?;
         } else {
-            let err = OpError::new(
-                Code::CapabilityUnavailable,
+            let err = OpError::decision_denied(
                 "the owner denied the foreign removal; nothing remote was touched",
-            )
-            .with_effect(EffectStatus::None);
+            );
             settle_failed(tx, emit, &mut op, &err, now, retention)?;
         }
         return Ok(Ok(Vec::new()));
@@ -1088,11 +1086,7 @@ pub(super) fn decision_apply(
     let mut updated = enrollment.clone();
     updated.updated_at = now;
     if verdict == Verdict::Deny {
-        let err = OpError::new(
-            Code::CapabilityUnavailable,
-            "the owner denied the enrollment decision",
-        )
-        .with_effect(EffectStatus::None);
+        let err = OpError::decision_denied("the owner denied the enrollment decision");
         if enrollment.state == EnrollmentState::Planned {
             move_record(
                 tx,

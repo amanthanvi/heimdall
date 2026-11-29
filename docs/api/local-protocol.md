@@ -182,6 +182,21 @@ receives `APPROVAL_REQUIRED`. Hand the decision reference to the owner to
 review and approve in an attended client. Use the original request ID with
 the same parameters to retrieve its recorded result.
 
+`CAPABILITY_UNAVAILABLE` (effect `none`) tells a client why in `data.error.reason`,
+and `next.action` is the one the reason table (`schema show reasons`) gives it
+(ADR-0006 §19.5 Q3):
+
+| Reason | Situation | `next.action` | What a client does |
+| --- | --- | --- | --- |
+| `mechanism_minimum_unmet` | no configured mechanism, or the prepared credential, meets the request's minimums (`required_capabilities`) | `narrow_request` | ask for less, or report it |
+| `decision_denied` | the person denied the decision the operation waited on | `none` | stop and report it; never ask again |
+| `route_undetermined` | no route to the destination could be determined | `narrow_request` | report it; do not look for another route |
+| `probes_unavailable` | M06's confirming probe cannot run on this device (a limited-role join or a policy recheck from a Windows controller) | `narrow_request` | run it from a macOS or Linux owner controller, or report it |
+
+A more specific reason, such as `projection_pending`, `lock_continuity_unverified` or
+`controller_dependency`, keeps its own entry in the table. A client that meets another
+reason uses the code's defaults.
+
 Use the [code table][codes] for code defaults. Exit classes are a CLI
 convention. IPC sends envelopes.
 

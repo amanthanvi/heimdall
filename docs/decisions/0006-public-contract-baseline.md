@@ -2808,6 +2808,23 @@ dropped records retried without its epoch could run again).
 - **Q3:** reasons under `CAPABILITY_UNAVAILABLE`: `mechanism_minimum_unmet`, `decision_denied`,
   `route_undetermined` (exists), and `probes_unavailable` (the refused confirming probe, named from
   its emission site `heimdall_app::remote_env::probes_unavailable`). Emitters are U3.
+  Emitted (M07 W10, 2026-11-29), each with effect `none` and the reason table's next action
+  (`OpError::with_table_reason`): `mechanism_minimum_unmet` (next `narrow_request`) where no
+  more specific reason applies to an unmet minimum (the authority denial, a resolution that
+  met no mechanism, the prepared credential's check before activation; not the adapter port's
+  `CapabilityUnavailable`, which also carries issuer, managed-driver and unattended refusals
+  and so carries no reason, ruled 2026-11-29: in 1.0 those refusals read as
+  `CAPABILITY_UNAVAILABLE`'s defaults, next `narrow_request` as before; specific advice for
+  them is post-1.0); `decision_denied` (next `none`) for every denied local decision an operation
+  waited on (additional authority, a projection change, a declaration, a foreign removal, an
+  enrollment, and an extension in its cooldown); `probes_unavailable` (next `narrow_request`)
+  for the join's and the recheck's refusal. Reasons already emitted at those sites
+  (`projection_pending`, `driver_unavailable`, `lock_continuity_unverified`,
+  `lock_revokes_chosen`, `interaction_required`) are unchanged. The runner's own denial of
+  a remote widening (`heimdall_remote::widening`) carries `decision_denied` too. A denial
+  stored before this change replays as stored, byte for byte (no reason, next
+  `narrow_request`): a reader treats a missing reason as its code's defaults (ruled
+  2026-11-29).
 - **Q4:** `LaunchProvenance` with M06's four values (`runner_managed`, `independently_managed`,
   `controller_dependency`, `unknown`); the unattended refusal already carries its reasons
   (`controller_dependency`, `dependency_provenance_unknown`). Attachment to the run record is U3.

@@ -202,6 +202,12 @@ field written `=VALUE` is that fixed value.
   code. Nothing is retried. Where the answer was to a request (`access ensure`, `run`),
   that request is left uncertain and remembered: see "Requests answered with a code no
   row covers".
+- **A refusal** of a request ends its goal in `failed(code)`, and H2 never looks for
+  another way in. `CAPABILITY_UNAVAILABLE` has two rows (ADR-0006 §19.5 Q3): next
+  `narrow_request`, for example a minimum the mechanism cannot meet
+  (`mechanism_minimum_unmet`), and next `none`, the person denied the decision the
+  request waited on (`decision_denied`). H2 narrows nothing and asks nothing again in
+  either case.
 - **An observation** (`operation wait`) is read by the typed `state` of the
   operation's view, `data.state`. `OPERATION_STATES` in `harness.py` is the one table
   of the published states (`OperationState` in

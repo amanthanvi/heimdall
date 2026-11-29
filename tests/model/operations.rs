@@ -683,6 +683,19 @@ async fn a19_denied_decision_fails_the_operation_and_its_grant() {
         .ensure(&attended(501), approval_req("req-c", "work-c"))
         .await);
     assert_eq!(replay.code, Code::CapabilityUnavailable);
+    // ⟨M07 W10 Q3; ADR-0006 §19.5 Q3⟩ The person said no: `decision_denied`, next `none`
+    // (stop, do not ask again) as the reason table says, and no effect.
+    assert_eq!(
+        replay.reason.as_deref(),
+        Some(heimdall_contract::envelope::reason::DECISION_DENIED)
+    );
+    let table = heimdall_contract::reasons::rows()
+        .into_iter()
+        .find(|r| r.reason == "decision_denied" && r.code == "CAPABILITY_UNAVAILABLE")
+        .map(|r| r.next_action);
+    assert_eq!(Some(replay.next.action.as_str()), table);
+    assert_eq!(replay.next.action, "none");
+    assert_eq!(replay.effect_status, EffectStatus::None);
     assert_eq!(w.effects(), 0);
 }
 

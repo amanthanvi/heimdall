@@ -1981,6 +1981,7 @@ async fn a_device_whose_sessions_run_no_probes_says_why_and_sends_nothing() {
             format!("{PROBES_NOT_ON_WINDOWS}: {PROBES_UNAVAILABLE_JOIN}")
         );
         assert!(!e.message.contains("inconclusive") && !e.message.contains("try again"));
+        probes_unavailable_reason(&e);
         assert!(w.sessions.sent().is_empty(), "{role:?}: nothing was sent");
         assert!(w.registry.list().unwrap().is_empty(), "nothing recorded");
     }
@@ -2003,7 +2004,23 @@ async fn a_device_whose_sessions_run_no_probes_says_why_and_sends_nothing() {
         e.message,
         format!("{PROBES_NOT_ON_WINDOWS}: {PROBES_UNAVAILABLE_RECHECK}")
     );
+    probes_unavailable_reason(&e);
     assert!(w.sessions.sent().is_empty(), "no re-check was sent");
+}
+
+/// ⟨M07 W10 Q3; ADR-0006 §19.5 Q3⟩ The join's and the recheck's refusal carry
+/// `probes_unavailable` and the next action the reason table gives it.
+fn probes_unavailable_reason(e: &OpError) {
+    assert_eq!(
+        e.reason.as_deref(),
+        Some(reason::PROBES_UNAVAILABLE),
+        "{e:?}"
+    );
+    let table = heimdall_contract::reasons::rows()
+        .into_iter()
+        .find(|r| r.reason == reason::PROBES_UNAVAILABLE && r.code == "CAPABILITY_UNAVAILABLE")
+        .map(|r| r.next_action);
+    assert_eq!(Some(e.next.action.as_str()), table, "{e:?}");
 }
 
 /// ⟨rev6.3; ADR-0006 §18.7 item 4⟩ `transport rotate`'s announcement goes to every recorded

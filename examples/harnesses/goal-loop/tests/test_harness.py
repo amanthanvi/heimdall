@@ -262,6 +262,11 @@ elif args[:2] == ["access", "ensure"]:
     if options == ["--require-unattended"]:
         refuse("CAPABILITY_UNAVAILABLE", "narrow_request", 4,
                effect="partial" if mode == "effect" else "none")
+    if profile == "said-no":  # the person denied the decision the request waited on
+        emit("CAPABILITY_UNAVAILABLE", 4,
+             {"error": {"code": "CAPABILITY_UNAVAILABLE", "effect_status": "none",
+                        "reason": "decision_denied", "next": {"action": "none"}}},
+             {"action": "none"}, state="failed", operation_id=OP)
     if options == ["--pair", "h3:deploy"]:
         if mode == "approval-code":
             refuse("APPROVAL_REQUIRED", "observe", 3, decision_ref=DECISION, operation_id=OP)
@@ -1919,6 +1924,22 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(record["detail"], "failed: CAPABILITY_UNAVAILABLE")
         self.assertEqual(record["final_state"], {"state": "failed", "code": "CAPABILITY_UNAVAILABLE"})
         self.assertTrue(record["transitions"][-1]["by_table"])
+
+    def test_a_request_the_person_said_no_to_is_reported_and_never_asked_again(self):
+        # ADR-0006 §19.5 Q3: `CAPABILITY_UNAVAILABLE`, `decision_denied`, next `none`,
+        # answered to the request itself. The goal fails with the code, after one call
+        # and no handoff; nothing is narrowed or sent again.
+        record = h2.run_goal(self.planner(), self.access("said-no"))
+        self.assertFalse(record["success"])
+        self.assertEqual(self.path(record), [("start", "CAPABILITY_UNAVAILABLE", "none", "failed")])
+        self.assertEqual(record["final_state"], {"state": "failed", "code": "CAPABILITY_UNAVAILABLE"})
+        self.assertTrue(record["transitions"][-1]["by_table"])
+        self.assertEqual((record["calls"], record["human_handoffs"], record["invalid_retries"]),
+                         (1, 0, 0))
+        self.assertEqual(self.handoffs, [])
+        # Expected, with effect `none`, it is the refusal the goal asked to see.
+        record = h2.run_goal(self.planner(), self.access("said-no", expect_refusal="CAPABILITY_UNAVAILABLE"))
+        self.assertTrue(record["success"], record)
 
     def test_an_operation_that_is_still_going_is_not_read_as_ended(self):
         # M07-W5-R02, away from a release: the view says `running` and carries

@@ -2135,6 +2135,7 @@ fn unmet_minimum(
     let short = |msg: &str| {
         OpError::new(Code::CapabilityUnavailable, msg.to_owned())
             .with_resource("grant", Some(grant.id.to_string()))
+            .with_table_reason(heimdall_contract::envelope::reason::MECHANISM_MINIMUM_UNMET)
     };
     let end = grant.deadline.effective.min(bound);
     if let Some(minimum) = required.offline_until
@@ -12796,8 +12797,7 @@ impl Operations {
                         {
                             put_grant(tx, emit, &g, op_id.as_ref())?;
                         }
-                        let err = OpError::new(
-                            Code::CapabilityUnavailable,
+                        let err = OpError::decision_denied(
                             "the owner denied the requested additional authority",
                         );
                         for mut op in waiters {
@@ -12885,19 +12885,13 @@ impl Operations {
                     // Denial: the waiting operation fails; no file or catalog row is
                     // touched.
                     (DecisionKind::ApplyProjection { .. }, Verdict::Deny) => {
-                        let err = OpError::new(
-                            Code::CapabilityUnavailable,
-                            "the owner denied the projection change",
-                        );
+                        let err = OpError::decision_denied("the owner denied the projection change");
                         for mut op in waiters {
                             settle_failed(tx, emit, &mut op, &err, now, retention)?;
                         }
                     }
                     (DecisionKind::DeclareInteraction { .. }, Verdict::Deny) => {
-                        let err = OpError::new(
-                            Code::CapabilityUnavailable,
-                            "the owner denied the declaration",
-                        );
+                        let err = OpError::decision_denied("the owner denied the declaration");
                         for mut op in waiters {
                             settle_failed(tx, emit, &mut op, &err, now, retention)?;
                         }

@@ -331,7 +331,8 @@ pub(super) fn no_mechanism(
     {
         return e.with_reason(why);
     }
-    e
+    // ⟨M07 W10 Q3; ADR-0006 §19.5 Q3⟩ No more specific reason: "ask for less".
+    e.with_table_reason(reason::MECHANISM_MINIMUM_UNMET)
 }
 
 /// ⟨M05⟩ What resolving a request's `context` established (ADR-0006 revision 5 §17
