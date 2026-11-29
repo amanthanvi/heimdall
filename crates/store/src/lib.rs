@@ -311,6 +311,8 @@ const REQUIRED_TABLES: &[&str] = &[
     "transport_keys",
     // schema version 10 (M06 wave 2: the runner-local widening records; ADR-0012 §3.10)
     "remote_widening",
+    // schema version 11 (M06 wave 3: paired clients' Iroh endpoint IDs; ⟨W4-RF4b, W4A-5⟩)
+    "remote_client_endpoints",
     // schema version 12 (M06 wave 4: the controller's lift acknowledgements; ADR-0006 §18.8)
     "remote_lift_acks",
     // schema version 14 (revision 7: the request fences; ADR-0014 H9, §3.6)
@@ -330,6 +332,9 @@ const REQUIRED_COLUMNS: &[(&str, &str)] = &[
     ("grants", "origin_json"),
     ("grants", "is_live"), // schema version 15 (M08 GRANT-LIVE)
     ("bindings", "context_json"),
+    // schema version 11 (M06 wave 3: Iroh admission; ⟨W4-RF4b, review W4A-5⟩)
+    ("remote_invitations", "iroh_admission"),
+    ("remote_clients", "iroh_admission"),
     // schema version 13 (M06 wave 5: the widening record's origin; ADR-0006 §18.9 item 8)
     ("remote_widening", "origin"),
     ("remote_widening", "delta_digest"),

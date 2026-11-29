@@ -41,17 +41,15 @@ const CASE: &str = "lift";
 /// The runner's local owner on a terminal: `heimdall --json <args…>`, typing `yes`.
 pub(crate) fn at_runner(j: &Journey, args: &[&str]) -> (i32, Value) {
     let path = |p: &std::path::Path| p.to_string_lossy().into_owned();
-    on_terminal(
-        &j.runner.home,
-        &[
-            ("HOME", path(&j.runner.account)),
-            ("HEIMDALL_HOME", path(&j.runner.home)),
-            ("HEIMDALL_TEST_SSH_HOME", path(&j.runner.account)),
-            ("HEIMDALL_TEST_TIME_SYNC", "synchronized".to_owned()),
-        ],
-        args,
-        Some("yes"),
-    )
+    let mut env = vec![
+        ("HOME", path(&j.runner.account)),
+        ("HEIMDALL_HOME", path(&j.runner.home)),
+        ("HEIMDALL_TEST_SSH_HOME", path(&j.runner.account)),
+        ("HEIMDALL_TEST_TIME_SYNC", "synchronized".to_owned()),
+    ];
+    // ⟨M08 W4-RF4b⟩ The runner's fixture key stores, as every runner command names them.
+    env.extend(j.runner.store_env());
+    on_terminal(&j.runner.home, &env, args, Some("yes"))
 }
 
 /// How [`ensure`] waits for a request the runner admitted (`ACCEPTED`).

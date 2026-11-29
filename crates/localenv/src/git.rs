@@ -26,6 +26,11 @@
 //! observation must not touch (on Windows a UNC share, a remote drive or a device path)
 //! is never read, and once the scan meets one no Git query runs at all, because Git opens
 //! every include it can reach as any query starts ([`GitGlobalObservation::remote_path`]).
+//! On Windows the same holds for a file reached through a link (a symbolic link or a
+//! junction) whose target names such a path, or through links that cannot be resolved
+//! within [`crate::fs::LINK_HOPS`] ([`crate::fs::read_passive`]). Local links are followed.
+//! Known limit: the first query, `git var GIT_CONFIG_SYSTEM`, names the system file only
+//! after Git has read it and its includes (`docs/user/limitations.md`).
 //!
 //! Per origin, the count is the larger of the two sources' counts; an entry reached
 //! through `includeIf` is `conditional`.
@@ -64,11 +69,13 @@ use heimdall_contract::doctor::{
 use heimdall_contract::setup::{GitFileResolution, GitGlobalFileKind};
 use heimdall_sshconf::edit;
 use heimdall_sshconf::gitedit;
+use heimdall_sshconf::include::SourceError;
 use heimdall_sshconf::render::{self, Newline, RenderError, RenderPath};
 use sha2::{Digest, Sha256};
 
 use crate::clients::{ClientInventory, ClientKind, git_bundled_ssh, hex, search_path};
 use crate::env::{Env, Platform};
+use crate::fs::PassiveReadError;
 use crate::local_query::{
     LOCAL_QUERY_OUTPUT_BYTES, LOCAL_QUERY_TIMEOUT, LocalQueries, Spec, run_contained,
 };
@@ -147,7 +154,8 @@ pub struct GitGlobalObservation {
     pub unreadable: Vec<String>,
     /// ⟨W4A-2⟩ A file the static scan reached (the system file, a global file or an
     /// include) is on a path a passive observation must not touch (on Windows a UNC
-    /// share, a remote drive or a device path). Heimdall read nothing there and ran no Git
+    /// share, a remote drive or a device path), or is reached through a link that names
+    /// one or cannot be resolved (Windows). Heimdall read nothing there and ran no Git
     /// query for this observation, because Git opens every include it can reach as any
     /// query starts. `unreadable` names the file, so the item is `not_applicable`
     /// (`git_config_unreadable`). A caller asks Git nothing more for this configuration.
@@ -440,6 +448,15 @@ impl Walk<'_> {
         }
     }
 
+    /// ⟨W4A-2⟩ A file that is not passive-safe (`why`): it is not read, and from now on Git
+    /// is asked nothing ([`GitGlobalObservation::remote_path`]).
+    fn refuse_remote(&mut self, path: &Path, why: &str) {
+        let d = self.display(path);
+        self.unreadable
+            .push(format!("{d} ({why}: not read, and Git not asked)"));
+        self.remote = true;
+    }
+
     fn file(
         &mut self,
         path: &Path,
@@ -454,18 +471,21 @@ impl Walk<'_> {
             return;
         }
         if !(self.allows)(path) {
-            let d = self.display(path);
-            self.unreadable.push(format!(
-                "{d} (on a remote path: not read, and Git not asked)"
-            ));
-            self.remote = true;
-            return;
+            return self.refuse_remote(path, "on a remote path");
         }
-        let read = match crate::fs::read_bounded(path, GIT_WALK_FILE_BYTES) {
+        let read = match crate::fs::read_passive(path, GIT_WALK_FILE_BYTES) {
             Ok(r) => r,
             // Git skips a missing global file and a missing include target.
-            Err(heimdall_sshconf::include::SourceError::NotFound) => return,
-            Err(_) => {
+            Err(PassiveReadError::Source(SourceError::NotFound)) => return,
+            // ⟨W4A-2⟩ On Windows, a link on the way to the file names a remote path, or
+            // could not be resolved: Git would open the file through the same links.
+            Err(PassiveReadError::Remote) => {
+                return self.refuse_remote(path, "on a remote path through a link");
+            }
+            Err(PassiveReadError::LinksUnresolved) => {
+                return self.refuse_remote(path, "behind links Heimdall could not resolve");
+            }
+            Err(PassiveReadError::Source(_)) => {
                 let d = self.display(path);
                 self.unreadable.push(d);
                 return;
@@ -818,7 +838,7 @@ pub fn managed_include_present(env: &Env, managed: &Path, windows: bool) -> bool
                     return false;
                 }
             }
-            Err(heimdall_sshconf::include::SourceError::NotFound) => {}
+            Err(SourceError::NotFound) => {}
             Err(_) => return false,
         }
     }

@@ -723,6 +723,18 @@ mod tests {
         }
         assert_eq!(finding::ALL.len(), 40);
         assert!(!seen.contains("inherited_identities"), "withdrawn in r2");
+        // ⟨W4B-8⟩ The later milestones' findings share the namespace: unique across every
+        // list, snake_case. The rollback preview's moved Git block is one of them, so a
+        // setup plan's finding code is one of `finding`'s values.
+        for code in finding::M03.iter().chain(finding::M04).chain(finding::M08) {
+            assert!(
+                code.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b == b'_' || b.is_ascii_digit()),
+                "{code}"
+            );
+            assert!(seen.insert(*code), "duplicate {code}");
+        }
+        assert!(finding::M08.contains(&"git_block_moved"));
     }
 
     #[test]

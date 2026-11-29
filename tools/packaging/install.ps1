@@ -286,6 +286,7 @@ function Require-Stopped {
     $live = @(Live-FromCur)
     if ($live.Count -gt 0) {
         Say "a process started from $cur is running (pid $($live -join ' ')). Stop it first: heimdall service stop"
+        Say "(heimdall service stop --preview lists what stopping interrupts, and changes nothing)"
         Die "(-AssumeStopped does not override this: the process is there). Nothing was changed."
     }
     if ($AssumeStopped) { Say "-AssumeStopped: not asking the installed executable whether a runtime is running"; return }
@@ -293,7 +294,8 @@ function Require-Stopped {
         'none' { return }
         'running' {
             Say "a Heimdall runtime is running. Stop it first: heimdall service stop"
-            Say "stopping interrupts new connections until it starts again; open sessions keep running"
+            Say "stopping interrupts new connections until it starts again; open sessions keep running."
+            Say "To see what it would interrupt, run first: heimdall service stop --preview (it changes nothing)"
             Die "(docs\operations\update-and-rollback.md lists what else). Nothing was changed."
         }
         default {

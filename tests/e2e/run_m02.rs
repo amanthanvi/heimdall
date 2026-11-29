@@ -143,6 +143,10 @@ impl Rig {
         } else {
             env.push(("PATH".into(), "/usr/bin:/bin".into()));
         }
+        // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+        env.extend(
+            heimdall_testkit::home::fixture_store_env(self.path()).map(|(k, v)| (k.into(), v)),
+        );
         env
     }
 
@@ -3347,6 +3351,11 @@ mod a11 {
                     g.join(".gitconfig").into_os_string(),
                 ),
             ]);
+            // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+            env.extend(
+                heimdall_testkit::home::fixture_store_env(&self.home.root)
+                    .map(|(k, v)| (k.into(), v)),
+            );
             env
         }
 

@@ -2244,7 +2244,7 @@ const RESIDUE: &[(RemainingArtifactKind, RemainingArtifactSensitivity, &str)] = 
         (
             Log,
             Identifiers,
-            "Heimdall's log (redacted diagnostics; no secrets or key material); removed by `heimdall uninstall --purge-state` when it is in the state directory, otherwise by hand",
+            "Heimdall's log (redacted diagnostics; no secrets or key material); removed by `heimdall uninstall --purge-state` when it is in the state directory or beside it, otherwise by hand",
         ),
     ]
 };
@@ -2384,8 +2384,9 @@ fn remaining(ctx: &Ctx, dirs: &[PathBuf], purged: bool) -> Vec<RemainingArtifact
     }
     if let Ok(paths) = ctx.paths() {
         // ⟨W4B-3; ADR-0014 §3.4, "logs"⟩ Heimdall's logs, whatever was purged: a purge deletes
-        // them when they are in the state directory (the Unix default layout), and they stay
-        // elsewhere.
+        // them in the state directory (the Unix default layout) and beside it (the log
+        // directory anchored as a third root: `HEIMDALL_HOME` and Windows), so after a purge
+        // what is listed was kept (the report names why).
         for log in entries(&paths.log_dir) {
             push(&mut out, RemainingArtifactKind::Log, &log);
         }
@@ -2521,7 +2522,8 @@ struct Discard {
     /// ⟨W4B-3; ADR-0014 §3.4⟩ The migration backups the purge deletes, as displayed.
     migration_backups: Vec<String>,
     /// ⟨W4B-3; ADR-0014 §3.4⟩ Heimdall's logs, as displayed, and whether the purge deletes
-    /// them (they are in the state directory, the Unix default layout) or they stay.
+    /// them (they are in the state directory, the Unix default layout, or beside it, the
+    /// `HEIMDALL_HOME` and Windows layouts) or they stay.
     logs: (Vec<String>, bool),
     /// Conflict files and non-empty quarantine directories: never removed by a purge
     /// (their presence makes it refuse), listed so the owner sees what stays.
@@ -2585,7 +2587,7 @@ impl Discard {
                             .iter()
                             .map(|l| shown(l, &home))
                             .collect(),
-                        paths.log_dir == state_dir.join("log"),
+                        crate::purge_sweep::purge_deletes_logs(state_dir, &paths.log_dir),
                     )
                 },
             ),
@@ -2665,7 +2667,7 @@ impl Discard {
             }
             (logs, false) => {
                 out.push_str(&format!(
-                    "  Logs, kept (they are outside the state directory, which is all a purge deletes; remove them by hand) ({}):\n",
+                    "  Logs, kept (they are neither in the state directory nor beside it, where a purge deletes them; remove them by hand) ({}):\n",
                     logs.len()
                 ));
                 for l in logs {
@@ -2786,7 +2788,12 @@ async fn recover_quarantine(
     top: Option<&Path>,
 ) -> Result<Vec<PathBuf>, Outcome> {
     use heimdall_runtime::service::STATE_DB_FILE;
-    if !crate::purge_sweep::leftovers_present(&paths.state_dir, &paths.runtime_dir, STATE_DB_FILE) {
+    if !crate::purge_sweep::leftovers_present(
+        &paths.state_dir,
+        &paths.runtime_dir,
+        &paths.log_dir,
+        STATE_DB_FILE,
+    ) {
         return Ok(Vec::new());
     }
     let refuse = |why: String| {
@@ -2797,8 +2804,12 @@ async fn recover_quarantine(
                 .into_envelope(),
         ))
     };
-    let Ok(anchors) = crate::purge_sweep::Anchors::open(&paths.state_dir, &paths.runtime_dir, top)
-    else {
+    let Ok(anchors) = crate::purge_sweep::Anchors::open(
+        &paths.state_dir,
+        &paths.runtime_dir,
+        &paths.log_dir,
+        top,
+    ) else {
         return Err(refuse(format!(
             "{QUARANTINE_FOUND} could not be restored: {}",
             ROOTS_REFUSED.trim_start_matches("--purge-state refused: ")
@@ -3327,6 +3338,8 @@ async fn uninstall_after_recovery<P: Prompter>(
     let mut renamed_back: Vec<PathBuf> = Vec::new();
     let mut kept: Vec<PathBuf> = Vec::new();
     let mut bundle_now = None;
+    // ⟨W4B-3⟩ Why the purge kept the logs beside the state directory, when it did.
+    let mut logs_kept: Option<String> = None;
     if purge && retried.is_err() {
         unavailable = Some(RETRY_NOT_MADE);
     } else if purge {
@@ -3335,7 +3348,12 @@ async fn uninstall_after_recovery<P: Prompter>(
         let end = purge_after_stop(
             stopped,
             complete && absent,
-            (&paths.state_dir, &paths.runtime_dir, trusted_top.as_deref()),
+            (
+                &paths.state_dir,
+                &paths.runtime_dir,
+                &paths.log_dir,
+                trusted_top.as_deref(),
+            ),
             (&confirmed, &own),
             args,
             LOCK_WAIT,
@@ -3352,11 +3370,12 @@ async fn uninstall_after_recovery<P: Prompter>(
             end => end,
         };
         match end {
-            PurgeEnd::Purged(Ok(())) => {
+            PurgeEnd::Purged(Ok(()), logs) => {
                 purged = true;
+                logs_kept = logs;
                 left = remaining(ctx, &dirs, purged);
             }
-            PurgeEnd::Purged(Err(e)) => {
+            PurgeEnd::Purged(Err(e), _) => {
                 stuck = Some((QUARANTINE_PARTIAL, e.stuck));
                 renamed_back = e.restored;
             }
@@ -3395,6 +3414,9 @@ async fn uninstall_after_recovery<P: Prompter>(
     }
     if purge {
         with_swept(&mut out, &paths.state_dir, &paths.runtime_dir);
+    }
+    if let Some(why) = &logs_kept {
+        with_logs_kept(&mut out, &paths.log_dir, why);
     }
     if let Some(now) = changed {
         return with_kept(
@@ -3763,8 +3785,13 @@ enum PurgeEnd {
     /// Refused under the lock, nothing deleted: the bundle no longer passes its check.
     Bundle(Outcome),
     /// Every check passed under the lock; the deletion's own result (⟨audit C1⟩ on a
-    /// failure part-way, the entries left at quarantine names).
-    Purged(Result<(), crate::purge_sweep::QuarantineError>),
+    /// failure part-way, the entries left at quarantine names), and ⟨W4B-3⟩ why the logs
+    /// beside the state directory were kept, when they were
+    /// ([`crate::purge_sweep::Anchors::logs_kept`]).
+    Purged(
+        Result<(), crate::purge_sweep::QuarantineError>,
+        Option<String>,
+    ),
     /// ⟨ADR-0008 §17.34 item 1⟩ Refused, nothing deleted, but these entries could not be
     /// renamed back from quarantine (their exact paths).
     Stuck(Vec<PathBuf>),
@@ -3789,13 +3816,17 @@ const LOCK_FAILED: &str = "--purge-state refused: this installation's instance l
 /// lock can still be held briefly; a lock still held at the end is a replacement.
 const LOCK_WAIT: Duration = Duration::from_secs(10);
 
+/// The directories a purge sweeps: `<state>`, `<run>`, ⟨W4B-3⟩ the layout's log
+/// directory, and the debug-only trusted top.
+type PurgeDirs<'a> = (&'a Path, &'a Path, &'a Path, Option<&'a Path>);
+
 /// ⟨ADR-0008 §17.31 item 1 (W5-C01)⟩ The purge's last step. Not attempted while the
 /// rollback is incomplete (`ready` false); refused, deleting nothing, unless the
 /// runtime's stop was confirmed (`stopped`); otherwise [`purge_locked`].
 async fn purge_after_stop(
     stopped: bool,
     ready: bool,
-    dirs: (&Path, &Path, Option<&Path>),
+    dirs: PurgeDirs<'_>,
     (confirmed, own): (&Inventory, &OwnChanges),
     args: &UninstallArgs,
     wait: Duration,
@@ -3833,7 +3864,7 @@ async fn purge_after_stop(
 /// schedule a competing start-up there; the command passes a no-op (no test variable
 /// reaches it).
 async fn purge_locked(
-    (state_dir, runtime_dir, top): (&Path, &Path, Option<&Path>),
+    (state_dir, runtime_dir, log_dir, top): PurgeDirs<'_>,
     confirmed: &Inventory,
     own: &OwnChanges,
     args: &UninstallArgs,
@@ -3844,7 +3875,10 @@ async fn purge_locked(
     // ⟨§17.33 item 10 (audit B3)⟩ One anchored `<state>` (and `<run>`) for the lock, the
     // final read, the bundle check and the deletion. ⟨M08 U2b-1⟩ With the store's family
     // where the pointer names it (the current generation), anchored too.
-    let Ok(mut anchors) = crate::purge_sweep::Anchors::open(state_dir, runtime_dir, top) else {
+    // ⟨W4B-3⟩ The log directory beside `<state>` too, anchored as a third root, or its logs
+    // kept with the reason.
+    let Ok(mut anchors) = crate::purge_sweep::Anchors::open(state_dir, runtime_dir, log_dir, top)
+    else {
         return PurgeEnd::Unavailable(ROOTS_REFUSED);
     };
     let lock = match anchored_lock(&anchors, wait).await {
@@ -3919,7 +3953,7 @@ async fn purge_locked(
     // flat family, the intent and the pointer (last).
     let deleted = deleted.and_then(|()| anchors.remove_layout());
     drop(lock);
-    PurgeEnd::Purged(deleted)
+    PurgeEnd::Purged(deleted, anchors.logs_kept().map(str::to_owned))
 }
 
 /// The final read's checks on the quarantined database: `None` when they pass, else the
@@ -3963,6 +3997,16 @@ fn with_swept(out: &mut Outcome, state_dir: &Path, runtime_dir: &Path) {
     }
     out.human.push_str(&format!(
         "Purge roots: state {state}, runtime {run} (files a runtime left under another runtime directory are not swept)\n"
+    ));
+}
+
+/// ⟨W4B-3; ADR-0014 §3.4⟩ The purge kept the logs beside the state directory (`log_dir`)
+/// because the directory failed a check (`why`): the human text names the reason. The logs
+/// themselves are listed under what remains (`log`).
+fn with_logs_kept(out: &mut Outcome, log_dir: &Path, why: &str) {
+    out.human.push_str(&format!(
+        "Logs kept in {}: {why}; nothing in it was deleted. Remove the logs by hand\n",
+        shown(log_dir, &home())
     ));
 }
 
@@ -4283,7 +4327,7 @@ mod tests {
         outside.logs = (vec!["~/hh/log/heimdall.log".to_owned()], false);
         assert!(
             outside.text().contains(
-                "Logs, kept (they are outside the state directory, which is all a purge deletes; remove them by hand) (1):"
+                "Logs, kept (they are neither in the state directory nor beside it, where a purge deletes them; remove them by hand) (1):"
             ),
             "{}",
             outside.text()
@@ -5202,6 +5246,12 @@ mod tests {
         state.parent().unwrap_or(state).join("run")
     }
 
+    /// ⟨W4B-3⟩ The log directory beside a test's state directory (the `HEIMDALL_HOME`
+    /// layout).
+    fn log_of(state: &Path) -> PathBuf {
+        state.parent().unwrap_or(state).join("log")
+    }
+
     /// The purge's last step after a confirmed stop, with a bounded lock wait; a refusal
     /// that restored the recovery copy (⟨§17.36 item 1⟩ [`PurgeEnd::Kept`]) is answered by
     /// its inner end ([`purge_kept`] keeps the wrapper).
@@ -5232,7 +5282,7 @@ mod tests {
         block_on(purge_after_stop(
             true,
             true,
-            (state, &run_of(state), state.parent()),
+            (state, &run_of(state), &log_of(state), state.parent()),
             (confirmed, &OwnChanges::default()),
             &plain_purge(),
             wait,
@@ -5293,7 +5343,7 @@ mod tests {
             let end = block_on(purge_after_stop(
                 stopped,
                 true,
-                (&state, &run_of(&state), state.parent()),
+                (&state, &run_of(&state), &log_of(&state), state.parent()),
                 (&confirmed, &OwnChanges::default()),
                 &plain_purge(),
                 Duration::from_millis(200),
@@ -5401,7 +5451,7 @@ mod tests {
             tried.as_ref().is_err_and(|e| e.contains("AlreadyRunning")),
             "a start-up got past the lock the purge holds: {tried:?}"
         );
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge ran");
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)), "the purge ran");
         assert!(!db.exists(), "the database was deleted");
         assert!(!state.join("backups").exists(), "the backups were deleted");
         assert!(state.join("service.lock").exists(), "the lock file is kept");
@@ -5604,7 +5654,7 @@ mod tests {
             PurgeEnd::Unavailable(m) => format!("unavailable: {m}"),
             PurgeEnd::Stuck(p) => format!("stuck: {p:?}"),
             PurgeEnd::Changed(_) => "changed".to_owned(),
-            PurgeEnd::Purged(r) => format!("purged: {:?}", r.as_ref().err().map(|e| &e.stuck)),
+            PurgeEnd::Purged(r, _) => format!("purged: {:?}", r.as_ref().err().map(|e| &e.stuck)),
             _ => "other".to_owned(),
         };
         let tried = tried.unwrap_or_else(|| panic!("the pause point was not reached: {shown}"));
@@ -5612,7 +5662,7 @@ mod tests {
             tried.as_ref().is_err_and(|e| e.contains("AlreadyRunning")),
             "a start-up got past the lock the purge holds: {tried:?}"
         );
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge ran");
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)), "the purge ran");
         for name in layout
             .into_iter()
             .chain(["state.db-wal", "state.db-shm", "backups"])
@@ -5700,7 +5750,10 @@ mod tests {
         release
             .join()
             .unwrap_or_else(|_| panic!("the holder thread panicked"));
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge waited");
+        assert!(
+            matches!(end, PurgeEnd::Purged(Ok(()), _)),
+            "the purge waited"
+        );
         assert!(!db_of(&state2).exists());
     }
 
@@ -5747,7 +5800,7 @@ mod tests {
             Some(true),
             "a replacement took the lock between the final read and the deletion"
         );
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))));
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)));
     }
 
     // --- ADR-0008 §17.32 item 1 (W5-D01): the final comparison covers every recovery record
@@ -8106,7 +8159,7 @@ mod tests {
         let end = block_on(purge_after_stop(
             true,
             true,
-            (&state, &run_of(&state), state.parent()),
+            (&state, &run_of(&state), &log_of(&state), state.parent()),
             (&confirmed, &own),
             &plain_purge(),
             Duration::from_millis(300),
@@ -8206,7 +8259,7 @@ mod tests {
         let keep = run.join("unrelated.txt");
         std::fs::write(&keep, b"x").unwrap_or_else(|e| panic!("{e}"));
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge ran");
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)), "the purge ran");
         for p in &paths {
             assert!(!p.exists(), "{} survived the purge", p.display());
         }
@@ -8232,6 +8285,112 @@ mod tests {
         assert!(refused_whole(&end), "refused");
         assert!(elsewhere.join("keep").exists(), "the link was not followed");
         assert!(db_of(&state).exists(), "nothing else was deleted");
+    }
+
+    /// How a purge ended, for a failure message.
+    fn end_shown(end: &PurgeEnd) -> String {
+        match end {
+            PurgeEnd::Unavailable(m) => format!("unavailable: {m}"),
+            PurgeEnd::Stuck(p) => format!("stuck: {p:?}"),
+            PurgeEnd::Changed(_) => "changed".to_owned(),
+            PurgeEnd::Purged(r, logs) => format!(
+                "purged: {:?}, logs kept: {logs:?}",
+                r.as_ref().err().map(|e| (&e.cause, &e.stuck))
+            ),
+            _ => "other".to_owned(),
+        }
+    }
+
+    /// ⟨W4B-3⟩ The log directory beside a test's state directory, owner-only as
+    /// `Paths::ensure` makes it (on Windows `state_dir` already made it), holding two logs
+    /// and a directory of rotated ones.
+    fn logs_beside(state: &Path) -> (PathBuf, Vec<PathBuf>) {
+        let log = log_of(state);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt as _;
+            std::fs::DirBuilder::new()
+                .mode(0o700)
+                .create(&log)
+                .unwrap_or_else(|e| panic!("{e}"));
+        }
+        let logs = vec![
+            log.join("heimdall.log"),
+            log.join("runner-downgrade-unrecorded.log"),
+            log.join("rotated").join("heimdall.log.1"),
+        ];
+        std::fs::create_dir(log.join("rotated")).unwrap_or_else(|e| panic!("{e}"));
+        for l in &logs {
+            std::fs::write(l, b"redacted diagnostics").unwrap_or_else(|e| panic!("{e}"));
+        }
+        (log, logs)
+    }
+
+    /// ⟨W4B-3; ADR-0014 §3.4, the last row⟩ In the `HEIMDALL_HOME` layout, which the
+    /// Windows default shares, the logs are in `<home>/log`, beside the state directory.
+    /// The purge anchors that directory as a third root and deletes every entry in it
+    /// with the rest of the state; the Discard prompt says they are deleted.
+    #[test]
+    fn a_heimdall_home_purge_deletes_the_logs_beside_the_state_directory() {
+        let (_d, state, confirmed) = state_dir();
+        let (log, logs) = logs_beside(&state);
+        assert!(crate::purge_sweep::purge_deletes_logs(&state, &log));
+        let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
+        let PurgeEnd::Purged(Ok(()), logs_kept) = &end else {
+            panic!("the purge did not run: {}", end_shown(&end));
+        };
+        assert_eq!(logs_kept, &None, "the logs were kept");
+        for l in &logs {
+            assert!(!l.exists(), "{} survived the purge", l.display());
+        }
+        assert!(entries(&log).is_empty(), "{:?}", entries(&log));
+        assert!(!db_of(&state).exists(), "the state was not purged");
+    }
+
+    /// ⟨W4B-3⟩ A log directory beside the state directory that is a link (on Windows a
+    /// junction) is refused as a root and never followed: the state is purged, the logs
+    /// and the link's target are kept as they were, and the reason is named.
+    #[test]
+    fn a_log_directory_that_is_a_link_is_refused_and_its_logs_kept() {
+        let (d, state, confirmed) = state_dir();
+        let elsewhere = d.path().join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap_or_else(|e| panic!("{e}"));
+        let keep = elsewhere.join("heimdall.log");
+        std::fs::write(&keep, b"redacted diagnostics").unwrap_or_else(|e| panic!("{e}"));
+        let log = log_of(&state);
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&elsewhere, &log).unwrap_or_else(|e| panic!("{e}"));
+        #[cfg(windows)]
+        {
+            std::fs::remove_dir(&log).unwrap_or_else(|e| panic!("{e}"));
+            let made = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(&log)
+                .arg(&elsewhere)
+                .stdout(std::process::Stdio::null())
+                .status()
+                .unwrap_or_else(|e| panic!("{e}"));
+            assert!(made.success(), "the junction fixture");
+        }
+        let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
+        let PurgeEnd::Purged(Ok(()), Some(why)) = &end else {
+            panic!("expected a purge that kept the logs: {}", end_shown(&end));
+        };
+        let named = if cfg!(windows) {
+            "reparse point"
+        } else {
+            "a link"
+        };
+        assert!(why.contains(named), "{why}");
+        assert!(!db_of(&state).exists(), "the state was not purged");
+        assert!(keep.exists(), "the link was followed");
+        assert!(
+            std::fs::symlink_metadata(&log).is_ok_and(|m| m.file_type().is_symlink()),
+            "the link itself was removed"
+        );
+        let mut out = report(true, true, true, None, Vec::new(), Vec::new());
+        with_logs_kept(&mut out, &log, why);
+        assert!(out.human.contains(why.as_str()), "{}", out.human);
     }
 
     // --- ADR-0008 §17.33 items 4-5 (W5-E04, W5-E06): the anchored sweep ---------------
@@ -8339,7 +8498,7 @@ mod tests {
             "the stale socket exists"
         );
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge ran");
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)), "the purge ran");
         assert!(
             std::fs::symlink_metadata(&mux).is_err(),
             "the mux path was cleared"
@@ -8366,7 +8525,7 @@ mod tests {
     /// Refused with nothing deleted: before the lock (the anchoring) or by the sweep.
     #[cfg(unix)]
     fn refused_whole(end: &PurgeEnd) -> bool {
-        matches!(end, PurgeEnd::Unavailable(_) | PurgeEnd::Purged(Err(_)))
+        matches!(end, PurgeEnd::Unavailable(_) | PurgeEnd::Purged(Err(_), _))
     }
 
     /// `uninstall_purge_refuses_a_replaced_common_parent` (ADR-0008 §17.33 item 10,
@@ -8601,7 +8760,7 @@ mod tests {
         });
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
         FINAL_READ_HOOK.with(|h| *h.borrow_mut() = None);
-        assert!(!matches!(end, PurgeEnd::Purged(_)), "purged");
+        assert!(!matches!(end, PurgeEnd::Purged(..)), "purged");
         // Refused before any recovery copy was written (§17.36 item 1): the family stays
         // whole in its quarantine directory, its `-wal` byte for byte.
         assert!(
@@ -8676,7 +8835,7 @@ mod tests {
         let bytes = std::fs::read(&db).unwrap_or_else(|e| panic!("{e}"));
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
         FINAL_READ_HOOK.with(|h| *h.borrow_mut() = None);
-        assert!(!matches!(end, PurgeEnd::Purged(_)), "purged");
+        assert!(!matches!(end, PurgeEnd::Purged(..)), "purged");
         // The planted log is not the purge's own file, so the unit is never restored
         // beside it (§17.35 item 1): the database stays whole in its quarantine
         // directory, reported, its bytes (record 7) intact.
@@ -8806,7 +8965,7 @@ mod tests {
             use std::os::unix::fs::PermissionsExt as _;
             let _ = std::fs::set_permissions(u, std::fs::Permissions::from_mode(0o700));
         }
-        let PurgeEnd::Purged(Err(e)) = &end else {
+        let PurgeEnd::Purged(Err(e), _) = &end else {
             panic!("the deletion could not succeed");
         };
         let copy = unit.map(|u| u.join(crate::purge_sweep::UNIT_COPY));
@@ -9094,7 +9253,7 @@ mod tests {
             },
             || purge_kept(&state, &confirmed, Duration::from_millis(300), || {}),
         );
-        assert!(!matches!(end, PurgeEnd::Purged(_)));
+        assert!(!matches!(end, PurgeEnd::Purged(..)));
         assert!(
             !companion(&db, "-wal").exists(),
             "an old WAL reached the replacement"
@@ -9173,7 +9332,7 @@ mod tests {
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
         FINAL_READ_HOOK.with(|h| *h.borrow_mut() = None);
         assert!(
-            !matches!(end, PurgeEnd::Purged(_)),
+            !matches!(end, PurgeEnd::Purged(..)),
             "unvalidated journal was accepted"
         );
         let kept = if db.exists() {
@@ -9271,7 +9430,7 @@ mod tests {
                     crate::purge_sweep::FAIL_UNLINK.with(|f| *f.borrow_mut() = Some(name.into()));
                     let end = purge();
                     crate::purge_sweep::FAIL_UNLINK.with(|f| *f.borrow_mut() = None);
-                    assert!(matches!(end, PurgeEnd::Purged(Err(_))), "{name}");
+                    assert!(matches!(end, PurgeEnd::Purged(Err(_), _)), "{name}");
                 }
                 let top = state.parent().map(Path::to_path_buf);
                 block_on(recover_quarantine(&paths_of(&state), top.as_deref())).unwrap_or_else(
@@ -9820,7 +9979,7 @@ mod tests {
                 matches!(wrote.borrow().as_ref(), Some(Ok(()))),
                 "the overwrite ran"
             );
-            let PurgeEnd::Purged(Err(e)) = end else {
+            let PurgeEnd::Purged(Err(e), _) = end else {
                 panic!("the purge deleted the originals behind an overwritten copy")
             };
             let u =
@@ -9841,7 +10000,7 @@ mod tests {
                 "the held copy was opened for writing: {:?}",
                 wrote.borrow()
             );
-            assert!(matches!(end, PurgeEnd::Purged(Ok(()))));
+            assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)));
             assert!(!db.exists());
             assert!(crate::purge_sweep::tests::unit_dir(&state).is_none());
             let _ = &bytes;

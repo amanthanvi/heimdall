@@ -989,12 +989,18 @@ mod driver_e2e {
                     "internal".into(),
                     "issuer".into(),
                 ],
-                env: vec![
+                // ⟨M08 W4-RF4b; AGENTS.md⟩ With the scratch key stores (the issuer's,
+                // K_mgmt's and K_iroh's) in the account's scratch home.
+                env: [
                     env("HOME", account.as_os_str()),
                     env("HEIMDALL_HOME", home.as_os_str()),
                     env("HEIMDALL_TEST_SSH_HOME", account.as_os_str()),
-                    env("HEIMDALL_TEST_SECRET_STORE", "scratch".as_ref()),
-                ],
+                ]
+                .into_iter()
+                .chain(
+                    heimdall_testkit::home::fixture_store_env(account).map(|(k, v)| (k.into(), v)),
+                )
+                .collect(),
             },
             Arc::new(heimdall_runtime::platform::process_start_time),
         ));

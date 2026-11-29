@@ -110,6 +110,8 @@ impl Out {
 }
 
 /// Run the binary with a cleared environment, stdin closed, both streams scanned.
+/// ⟨M08 W4-RF4b; AGENTS.md⟩ Every run names scratch key stores in the scratch `account`
+/// home (`extra_env` may name others).
 fn run(home: &Path, account: &Path, args: &[&str], extra_env: &[(&str, &str)]) -> Out {
     let mut cmd = Command::new(bin());
     cmd.args(args)
@@ -117,6 +119,7 @@ fn run(home: &Path, account: &Path, args: &[&str], extra_env: &[(&str, &str)]) -
         .env("HEIMDALL_HOME", home)
         .env("HOME", account)
         .env("GIT_CONFIG_NOSYSTEM", "1")
+        .envs(heimdall_testkit::home::fixture_store_env(account))
         .stdin(Stdio::null());
     if cfg!(windows) {
         for k in ["SystemRoot", "PATH", "TEMP", "TMP"] {

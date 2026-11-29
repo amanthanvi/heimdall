@@ -99,18 +99,24 @@ impl SecondInstallation {
     }
 
     /// The environment of the binary under test for this installation: exactly
-    /// `HEIMDALL_HOME`, `HEIMDALL_TEST_SSH_HOME` and `HEIMDALL_TEST_SECRET_STORE=scratch`
-    /// (add the rest of the test configuration as the test needs).
+    /// `HEIMDALL_HOME`, `HEIMDALL_TEST_SSH_HOME`, `HEIMDALL_TEST_SECRET_STORE=scratch` and
+    /// ⟨M08 W4-RF4b⟩ the K_mgmt and K_iroh fixture stores in this installation's scratch
+    /// root ([`crate::home::fixture_key_store_env`]), so no key store of the account is
+    /// reached (add the rest of the test configuration as the test needs).
     #[must_use]
     pub fn env(&self) -> Vec<(OsString, OsString)> {
-        vec![
+        let mut env: Vec<(OsString, OsString)> = vec![
             ("HEIMDALL_HOME".into(), self.home.clone().into_os_string()),
             (
                 "HEIMDALL_TEST_SSH_HOME".into(),
                 self.ssh_home.clone().into_os_string(),
             ),
             ("HEIMDALL_TEST_SECRET_STORE".into(), "scratch".into()),
-        ]
+        ];
+        env.extend(
+            crate::home::fixture_key_store_env(&self.root).map(|(k, v)| (OsString::from(k), v)),
+        );
+        env
     }
 
     /// `destination add <alias> --hostname … --port … --account … --identity … --id

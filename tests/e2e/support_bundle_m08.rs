@@ -194,9 +194,22 @@ impl World {
         &self,
         fill: impl FnOnce(&mut heimdall_store::Txn<'_>) -> heimdall_store::Result<()>,
     ) -> (Store, PathBuf) {
+        let (store, db, _lock) = self.store_held(fill);
+        (store, db)
+    }
+
+    /// [`Self::store`], and the instance lock it took, still held. ⟨M08 W4-RF4b, item 9⟩ A
+    /// test that needs the lock held after the store is made keeps this one rather than
+    /// taking it again: the lock is `flock`, so a sibling test's child, between its `fork`
+    /// and its `exec`, shares the released lock's open file description and holds the lock
+    /// on, and a second `try_acquire` here could fail with `AlreadyRunning`.
+    fn store_held(
+        &self,
+        fill: impl FnOnce(&mut heimdall_store::Txn<'_>) -> heimdall_store::Result<()>,
+    ) -> (Store, PathBuf, heimdall_runtime::InstanceLock) {
         let paths = self.paths();
         paths.ensure().unwrap();
-        let _lock = heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir).unwrap();
+        let lock = heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir).unwrap();
         let opened = heimdall_runtime::state_store::open_locked(
             &paths.state_dir,
             Arc::new(NoFaults),
@@ -204,7 +217,7 @@ impl World {
         )
         .unwrap();
         opened.store.transaction(fill).unwrap();
-        (opened.store, opened.db)
+        (opened.store, opened.db, lock)
     }
 
     /// `heimdall <args>` in the scratch environment (stdin closed), waited for at most two
@@ -1611,10 +1624,11 @@ fn neither_doctor_nor_the_bundle_holds_the_instance_lock_at_its_prompt() {
 #[test]
 fn an_on_demand_start_refused_by_the_instance_lock_says_so_at_once() {
     let w = World::new();
-    let (store, _db) = w.store(|_| Ok(()));
+    // ⟨M08 W4-RF4b, item 9⟩ The lock the store was made under, held on without a gap
+    // ([`World::store_held`]).
+    let (store, _db, held) = w.store_held(|_| Ok(()));
     drop(store);
     let paths = w.paths();
-    let held = heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir).unwrap();
     let started = Instant::now();
     let out = w.heimdall(&["--json", "access", "pause", "pol"]);
     let waited = started.elapsed();

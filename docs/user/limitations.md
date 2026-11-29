@@ -163,6 +163,13 @@ Short, and meant to be read once.
   link.** If the path in a worktree's `.git` file, or in the back-link Git keeps for it, passes
   through a symbolic link or a junction, Heimdall does not follow it, because a link can lead to
   a network share. That worktree is then not treated as part of its main checkout's workspace.
+- **Git reads the system Git file, and the files it includes, itself.** Before `doctor` or a
+  setup preview asks Git anything, Heimdall reads your global Git files and the files they
+  include. When one of them is on a remote path, or on Windows is reached through a link that
+  leads to one, Heimdall reads nothing there and runs no Git at all. The system Git file (the
+  one your Git installation or your administrator keeps) is different: Git reads it, and every
+  file it includes, each time it starts, as it does for every Git command you run. So if that
+  file includes a file on a network share, Heimdall's first Git query reaches the share.
 - **What was not run before this release:** see the release notes. Rows that needed
   machines or accounts that were not available are listed there as not run, not as passed.
 - **A restore stops when the state it would replace holds a record it cannot read.** If a

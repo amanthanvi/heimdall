@@ -72,6 +72,8 @@ fn run(home: &Path, account: &Path, args: &[&str]) -> Out {
         .env("HEIMDALL_HOME", home)
         .env("HOME", account)
         .env("GIT_CONFIG_NOSYSTEM", "1")
+        // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+        .envs(heimdall_testkit::home::fixture_store_env(account))
         .stdin(Stdio::null());
     if cfg!(windows) {
         for k in ["SystemRoot", "PATH", "TEMP", "TMP"] {

@@ -112,12 +112,14 @@ live_from_cur() {
 require_stopped() {
     live=$(live_from_cur | tr '\n' ' ')
     [ -z "$live" ] || die "a process started from $cur is running (pid ${live% }). Stop it first: heimdall service stop
+install: (heimdall service stop --preview lists what stopping interrupts, and changes nothing)
 install: (--assume-stopped does not override this: the process is there). Nothing was changed."
     [ "$assume_stopped" = no ] || { say "--assume-stopped: not asking the installed executable whether a runtime is running"; return 0; }
     case "$(runtime_state)" in
         none) ;;
         running) die "a Heimdall runtime is running. Stop it first: heimdall service stop
-install: stopping interrupts new connections until it starts again; open sessions keep running
+install: stopping interrupts new connections until it starts again; open sessions keep running.
+install: To see what it would interrupt, run first: heimdall service stop --preview (it changes nothing)
 install: (docs/operations/update-and-rollback.md lists what else). Nothing was changed." ;;
         *) die "cannot tell whether a Heimdall runtime is running: the installed executable did not answer
 install: 'no runtime is running'. Run: heimdall service status  and  heimdall service stop

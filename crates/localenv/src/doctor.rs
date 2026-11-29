@@ -1828,7 +1828,7 @@ impl Doctor<'_> {
                 None,
                 if obs.remote_path {
                     format!(
-                        "{} Git configuration file(s) or include(s) could not be read: at least one is on a remote path, which Heimdall does not read, so it asked Git nothing either",
+                        "{} Git configuration file(s) or include(s) could not be read: at least one is on a remote path, or behind a link Heimdall could not resolve, which Heimdall does not read, so it asked Git nothing either",
                         obs.unreadable.len()
                     )
                 } else {

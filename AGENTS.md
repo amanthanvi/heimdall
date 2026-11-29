@@ -76,7 +76,12 @@ Before planning, reviewing, testing or recording a wave, read
   when its sidecar declares that exact `\\.\pipe\heimdall-<token>-<kind>` name (never
   `-control` or `-issuer`) with the runtime's PID and start time, the variable equals
   that name byte for byte, and the pipe's server is that process. It refuses the
-  variable in every other case and spelling, as it refuses the system agent pipe.
+  variable in every other case and spelling, as it refuses the system agent pipe. On
+  Windows, while any `run`/`connect` test variable is set (`testcfg::LAUNCH_ENV`,
+  `HEIMDALL_TEST_SSH_HOME` included), a debug `heimdall` refuses to start the in-box client
+  for `connect` (or the TUI's connect action) without `HEIMDALL_TEST_PINNED_CLIENT`, refuses
+  the TUI, doctor's live probes and `environment` commands without `HEIMDALL_TEST_SSH_HOME`,
+  and always refuses enrollment.
 - Work that `heimdall run` or `connect` launches on a runner gets the account's real
   `HOME`, `USER` and `SHELL` from the account database (ADR-0012 §4), with no debug
   redirect; on the devbox that is the owner's account. So in tests, every `ssh` inside
