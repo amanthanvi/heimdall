@@ -425,6 +425,7 @@ async fn the_login_entry_setup_item_previews_applies_rolls_back_and_refuses() {
                     redact: false,
                     select: None,
                     page: None,
+                    request_id: None,
                 },
             )
             .await

@@ -1109,22 +1109,12 @@ async fn equivalent_work_is_single_flight_with_separate_references() {
     assert_eq!(refs.len(), 2);
     // Releasing one reference keeps the shared grant for the other.
     w.ops
-        .release(
-            &owner(501),
-            ReleaseRequest {
-                binding_id: a.binding_id.clone(),
-            },
-        )
+        .release(&owner(501), ReleaseRequest::binding(a.binding_id.clone()))
         .await
         .unwrap();
     assert_eq!(w.grant(&a.grant_id).state, GrantState::Active);
     w.ops
-        .release(
-            &owner(501),
-            ReleaseRequest {
-                binding_id: b.binding_id.clone(),
-            },
-        )
+        .release(&owner(501), ReleaseRequest::binding(b.binding_id.clone()))
         .await
         .unwrap();
     assert_eq!(w.grant(&a.grant_id).state, GrantState::Released);
@@ -1350,7 +1340,7 @@ proptest! {
                     }
                     Life::Release(i) => {
                         if let Some((_, b, _)) = grants.get(usize::from(i)) {
-                            let _ = w.ops.release(&owner(501), ReleaseRequest { binding_id: b.clone() }).await;
+                            let _ = w.ops.release(&owner(501), ReleaseRequest::binding(b.clone())).await;
                         }
                     }
                     Life::Bind(i) => {
@@ -1490,7 +1480,7 @@ proptest! {
             let all: Vec<EnsureData> = by_grant.values().flatten().map(|(_, d)| d.clone()).collect();
             for (d, release) in all.iter().zip(releases.iter().cycle()) {
                 if *release {
-                    w.ops.release(&owner(501), ReleaseRequest { binding_id: d.binding_id.clone() }).await.unwrap();
+                    w.ops.release(&owner(501), ReleaseRequest::binding(d.binding_id.clone())).await.unwrap();
                 }
             }
             w.clock.advance(61 * MINUTE);

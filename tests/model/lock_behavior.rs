@@ -884,6 +884,7 @@ async fn linux_revoke_on_lock_labelled_signal_unverified() {
         redact: false,
         select: None,
         page: None,
+        request_id: None,
     };
     // A `continue` grant carries nothing; a `revoke_on_lock` one is labelled, once.
     let c = w

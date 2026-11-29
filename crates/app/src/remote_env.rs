@@ -1650,6 +1650,7 @@ impl<'a> RemoteEnvController<'a> {
                         redact: false,
                         select: None,
                         page: None,
+                        request_id: None,
                     },
                 )))
                 .await?,

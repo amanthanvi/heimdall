@@ -159,7 +159,8 @@ fields and the shape of every referenced object.
 | Show or wait for an operation | `{"op":"observe","kind":"operation","operation_id":"…"}`. Add positive `wait_ms` for a bounded wait. Expiration of a wait does not cancel the operation. |
 | Read a snapshot or event page | `{"op":"observe","kind":"events","filter":{}}`. Supply `cursor` to request an event page, and optionally `limit`. |
 | Cancel an operation | `{"op":"cancel","operation_id":"…"}` |
-| Drop a consumer reference | `{"op":"release","binding_id":"…"}` |
+| Drop a consumer reference | `{"op":"release","binding_id":"…"}`, or `{"op":"release","request_id":"…"}` to release the binding your request under that ID made (see below). |
+| Find what became of a request | `{"op":"inspect","subject":"request","request_id":"…"}` (see below). |
 | Revoke a grant and its descendants | `{"op":"revoke","grant_id":"…","request_id":"…"}`. Read local application and pending remote effects from the result. |
 
 The [envelope schema][envelope-schema] carries `schema_version`, optional
@@ -262,7 +263,48 @@ Residual in 1.0: keys are per caller and kind. Apart from the marked launch
 pairing, reusing an ID under another kind (for example `revoke` after
 `ensure`) is not detected, before or after the record is purged. That is
 caller error with no authority effect: each kind's request is checked on
-its own. Mint a fresh ID per logical request.
+its own. Mint a fresh ID per logical request. If you do reuse an ID across
+kinds, `inspect request` answers the most recently created of its records
+(ties by operation ID), and `release --request-id` selects that same record;
+if that record is a raw `bind`, the release is refused
+(`request_made_no_binding`) and you release the binding by its ID.
+Both are still the caller's error, not a feature to rely on.
+
+`inspect request` (`{"op":"inspect","subject":"request","request_id":"…"}`,
+CLI `heimdall inspect request <REQUEST_ID>`, under `operations/1`) tells you
+what became of a request from its idempotency record ([ADR-0006 §19.5
+Q7][q7-ruling]). `data` is a `RequestView`: `state` (`in_progress`,
+`completed` or `not_found`), `operation_id` when the request made one, `code`
+when it completed, and `request_epoch`. It is scoped to your exact caller
+identity (principal, role and paired client). Another caller's ID answers
+`not_found`, as does an ID never received or one past retention: the answer
+cannot tell these apart. For a launch, it answers the launch `bind`'s record
+if there is one, else the first step's. Otherwise it answers the request's one
+record. `completed` means the record settled. For a launch, that means its
+`bind` settled, not that the launched command ran. A request fenced by a
+restore answers `completed` with `code: REQUEST_STALE`: send a new request
+with a new ID. Only `inspect request` takes `request_id`, and it takes no
+other parameter.
+
+A request sent to a remote environment is keyed only at the runner, so
+`inspect request` on the controller answers `not_found` for it in 1.0. To
+resume such a request, retry it with the **same** request ID: the runner
+replays it. Never mint a new ID to resume a request; a new ID is new work.
+
+`{"op":"release","request_id":"…"}` (CLI `heimdall access release
+--request-id <REQUEST_ID>`) releases the binding your request under that ID
+made: for a launch, its first step's binding; for an `ensure` or `delegate`,
+its binding. Exactly one of `binding_id` and `request_id` is given. The ID is
+a selector, not the release's own key, so it takes no `request_epoch`.
+Release only narrows your own binding. Every refusal is `NOT_FOUND` with
+effect `none`. No record, or another caller's: no reason, so the answer is
+no oracle. A request still running: reason `request_in_progress`, next
+`observe` with its `operation_id`; release once it settles. A request that
+made no binding (it completed without one, its first step failed or was
+fenced, or it is of a kind that makes none, a raw `bind` included): reason
+`request_made_no_binding`, next `fix_request`; release that binding by its
+ID. A release that is repeated, by either form,
+answers `already_released` and does nothing else.
 
 ## Events, snapshots and subscriptions
 
@@ -428,6 +470,7 @@ envelope shapes.
 [baseline]: ../decisions/0006-public-contract-baseline.md#2-local-ipc-spec-132-117-plan-3-g08-ipc-authentication-design
 [idempotency]: ../decisions/0006-public-contract-baseline.md#7-idempotency-spec-114-primitives-draft-5-domainidempotency
 [q2-ruling]: ../decisions/0006-public-contract-baseline.md#195-rulings-applied-u0-q1-to-q14
+[q7-ruling]: ../decisions/0006-public-contract-baseline.md#195-rulings-applied-u0-q1-to-q14
 [events]: ../decisions/0006-public-contract-baseline.md#8-events-and-cursors-spec-115-112-contractevent-appevents
 [versioning]: ../decisions/0006-public-contract-baseline.md#9-schema-versioning-spec-112-133-plan-45
 [freeze]: ../decisions/0013-public-contract-freeze.md#8-ipc-authentication-design-r07

@@ -158,6 +158,9 @@ pub const NEXT_ACTIONS: &[(&str, &str, &str)] = &[
     // D19). The one documented exception is a reply that does not fit after dispatch: it keeps
     // its operation's true effect and reference, with next `observe`.
     (reason::RESPONSE_TOO_LARGE, "USAGE_ERROR", "narrow_request"),
+    // ⟨rev7; M07 W10 Q7⟩ A release selector whose request is still running: observe it, do
+    // not fix the request.
+    (reason::REQUEST_IN_PROGRESS, "NOT_FOUND", "observe"),
     // ⟨rev7; U0-Q3⟩ The person said no: stop, do not ask again.
     (reason::DECISION_DENIED, "CAPABILITY_UNAVAILABLE", "none"),
     // ⟨rev7; ADR-0014 H10⟩ Only the owner's reauthorization or a new local decision reopens.

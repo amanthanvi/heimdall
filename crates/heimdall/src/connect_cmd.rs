@@ -1540,6 +1540,7 @@ mod route_tests {
                         redact: false,
                         select: None,
                         page: Some(PageRequest::default()),
+                        request_id: None,
                     },
                 )
                 .await

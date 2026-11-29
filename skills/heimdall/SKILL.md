@@ -12,7 +12,9 @@ nothing.** Heimdall decides every request, and the person approves anything new 
 their own terminal.
 
 Always pass `--json --non-interactive`, and give every request that changes something
-its own `--request-id`. Reuse that same ID when you retry the same request.
+its own `--request-id`. Reuse that same ID when you retry the same request. To resume a
+request sent to a remote environment, retry it with the same request ID (the remote
+side replays it); never mint a new ID to resume one.
 
 ## The six groups
 

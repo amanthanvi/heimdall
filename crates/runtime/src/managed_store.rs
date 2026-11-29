@@ -1024,6 +1024,7 @@ mod tests {
             created_at: t0(),
             released_at: None,
             state: BindingState::Active,
+            request_id: None,
         }
     }
 

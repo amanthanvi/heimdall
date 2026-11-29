@@ -452,6 +452,7 @@ impl World {
                     redact: false,
                     select: None,
                     page: None,
+                    request_id: None,
                 },
             )
             .await
@@ -472,6 +473,7 @@ impl World {
                     redact: false,
                     select: None,
                     page: None,
+                    request_id: None,
                 },
             )
             .await

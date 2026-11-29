@@ -784,6 +784,127 @@ async fn status_answers_over_a_settled_history_past_the_answer_budget() {
     stop_test_runtime(&home, &root, serving).await;
 }
 
+/// ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `heimdall inspect request <REQUEST_ID>` answers the caller's
+/// own request (`RequestView`) and an unknown ID `not_found`; `heimdall access release
+/// --request-id` of a request that made no binding is refused, effect `none`.
+#[tokio::test(flavor = "current_thread")]
+async fn inspect_request_and_release_by_request_id_answer_json() {
+    use heimdall_contract::canonical::RequestHash;
+    use heimdall_contract::envelope::EffectStatus;
+    use heimdall_contract::ids::{EnvironmentId, OperationId};
+    use heimdall_contract::{Code, OperationState};
+    use heimdall_domain::idempotency::{IdempotencyKey, IdempotencyRecord};
+    use heimdall_domain::operation::{EffectClass, OperationKind, OperationRecord};
+    use heimdall_store::{NoFaults, Store};
+
+    let home = cli_scratch();
+    let root = home.root.join("heimdall");
+    let paths = Paths::under(&root);
+    paths.ensure().unwrap();
+    let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+    let op_id = OperationId::from_random_bytes([0x71; 16]);
+    Store::open(&db, Arc::new(NoFaults))
+        .unwrap()
+        .transaction(|tx| {
+            let at = "2026-11-01T00:00:00Z".parse().unwrap();
+            let key = IdempotencyKey {
+                caller: owner(&root).context,
+                kind: OperationKind::Catalog,
+                request_id: RequestId::parse("q7-cli").unwrap(),
+            };
+            let op = OperationRecord {
+                id: op_id.clone(),
+                kind: OperationKind::Catalog,
+                environment: EnvironmentId::from_random_bytes([7; 16]),
+                key: key.clone(),
+                request_hash: RequestHash([0x71; 32]),
+                effect_class: EffectClass::Local,
+                state: OperationState::Succeeded,
+                code: Some(Code::Ok),
+                effect_status: EffectStatus::Applied,
+                result: None,
+                created_at: at,
+                updated_at: at,
+                cancellation: None,
+                recovery: Default::default(),
+            };
+            tx.insert_operation(
+                &op,
+                &IdempotencyRecord {
+                    key,
+                    request_hash: op.request_hash,
+                    operation_id: op.id.clone(),
+                    created_at: at,
+                    expires_at: None,
+                },
+            )
+        })
+        .unwrap();
+    let serving = test_runtime(&home, &root, "0").await;
+    let found = cli_output(
+        &home,
+        cli(&home, &root, &["--json", "inspect", "request", "q7-cli"]),
+    )
+    .await;
+    verify(
+        &home,
+        &found,
+        found.status.success(),
+        "inspect request answers",
+    );
+    let found = json(&home, &found, &found.stdout);
+    assert_eq!(found["code"], "OK");
+    assert_eq!(
+        found["data"],
+        serde_json::json!({
+            "state": "completed",
+            "operation_id": op_id.as_str(),
+            "code": "OK",
+            "request_epoch": 0,
+        })
+    );
+    let absent = cli_output(
+        &home,
+        cli(&home, &root, &["--json", "inspect", "request", "q7-none"]),
+    )
+    .await;
+    verify(
+        &home,
+        &absent,
+        absent.status.success(),
+        "an unknown ID answers",
+    );
+    let absent = json(&home, &absent, &absent.stdout);
+    assert_eq!(
+        absent["data"],
+        serde_json::json!({"state": "not_found", "request_epoch": 0})
+    );
+    let release = cli_output(
+        &home,
+        cli(
+            &home,
+            &root,
+            &["--json", "access", "release", "--request-id", "q7-cli"],
+        ),
+    )
+    .await;
+    verify(
+        &home,
+        &release,
+        release.status.code() == Some(2),
+        "a release by a request that made no binding is refused NOT_FOUND",
+    );
+    let release = json(&home, &release, &release.stdout);
+    assert_eq!(release["code"], "NOT_FOUND");
+    assert_eq!(
+        release["data"]["error"]["reason"],
+        "request_made_no_binding"
+    );
+    assert_eq!(release["data"]["error"]["effect_status"], "none");
+    assert_eq!(release["data"]["error"]["next"]["action"], "fix_request");
+    stop_test_runtime(&home, &root, serving).await;
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn cli_sync_wait_explains_itself() {
     const NOTICE: &str = "Ctrl-C stops waiting but does not cancel the request.";

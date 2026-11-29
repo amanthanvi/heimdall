@@ -312,6 +312,7 @@ pub(super) async fn inspect_environments(p: &Process, as_caller: &Caller) -> ser
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await
@@ -740,9 +741,7 @@ async fn one_binding_per_container_environment_busy_continue_and_replacement_at_
         p.ops
             .release(
                 &caller(),
-                heimdall_contract::request::ReleaseRequest {
-                    binding_id: b.clone(),
-                },
+                heimdall_contract::request::ReleaseRequest::binding(b.clone()),
             )
             .await
             .unwrap_or_else(|e| panic!("release: {} {}", e.code, e.message));

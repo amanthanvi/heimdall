@@ -8,7 +8,7 @@
 //! never revokes credentials (ADR-0006 §13.2 baseline: release ≠ revoke).
 
 use heimdall_contract::Timestamp;
-use heimdall_contract::ids::{BindingId, EnvironmentId, GrantId, ProfileId, WorkId};
+use heimdall_contract::ids::{BindingId, EnvironmentId, GrantId, ProfileId, RequestId, WorkId};
 use serde::{Deserialize, Serialize};
 
 use crate::principal::CallerContext;
@@ -53,6 +53,12 @@ pub struct BindingRecord {
     pub released_at: Option<Timestamp>,
     /// State.
     pub state: BindingState,
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ The request ID of the request that created it,
+    /// under [`Self::owner`]'s idempotency namespace, set at creation. It outlives that
+    /// request's idempotency record. Omitted when absent, so every binding written before the
+    /// field existed decodes and re-encodes byte-identically (no migration).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<RequestId>,
 }
 
 /// Result of a release (store `Txn::release_binding`).
@@ -109,6 +115,7 @@ mod tests {
             created_at: "2026-10-02T00:00:00Z".parse().unwrap(),
             released_at: None,
             state: BindingState::Active,
+            request_id: None,
         };
         assert!(may_act_on(&b, &owner));
         assert!(!may_act_on(&b, &other));

@@ -116,12 +116,7 @@ fn shared(bound: &Completed<EnsureData>) -> bool {
 
 async fn release(p: &Process, binding: &BindingId) {
     p.ops
-        .release(
-            &caller(),
-            ReleaseRequest {
-                binding_id: binding.clone(),
-            },
-        )
+        .release(&caller(), ReleaseRequest::binding(binding.clone()))
         .await
         .unwrap_or_else(|e| panic!("release: {} {}", e.code, e.message));
 }

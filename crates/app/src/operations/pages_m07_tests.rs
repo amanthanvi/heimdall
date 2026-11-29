@@ -176,6 +176,7 @@ fn whole(subject: InspectSubject) -> InspectRequest {
         redact: false,
         select: None,
         page: None,
+        request_id: None,
     }
 }
 
@@ -1784,6 +1785,7 @@ async fn connection_projection_and_enrollment_pages_read_only_limit_plus_one_row
         created_at: t0(),
         released_at: None,
         state: BindingState::Active,
+        request_id: None,
     };
     let ca = CaFingerprint::parse(&format!("SHA256:{}", "C".repeat(43))).unwrap();
     let mut connections = Vec::new();

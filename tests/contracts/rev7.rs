@@ -484,6 +484,11 @@ const INLINE: &[(&str, Needs)] = &[
         r#"{"op":"inspect","subject":"policies","page":{}}"#,
         &[PAGES, TRUSTED],
     ),
+    // ⟨M07 W10 Q7⟩ Served under `operations/1` alone.
+    (
+        r#"{"op":"inspect","subject":"request","request_id":"req-0401"}"#,
+        NONE,
+    ),
     // the primitives
     (
         r#"{"op":"delegate","parent_binding_id":"binding_0123456789abcdef0123456789abcdef","scope":[{"destination":"dest-1","account":"deploy"}],"work_id":"work-43","request_id":"req-0401"}"#,
@@ -506,6 +511,8 @@ const INLINE: &[(&str, Needs)] = &[
         r#"{"op":"release","binding_id":"binding_0123456789abcdef0123456789abcdef"}"#,
         NONE,
     ),
+    // ⟨M07 W10 Q7⟩ The selector form.
+    (r#"{"op":"release","request_id":"req-0401"}"#, NONE),
     // policy: the M01 actions, the M03 actions, then revision 5's forms and actions.
     (
         r#"{"op":"policy","action":"pause","policy_id":"p"}"#,
@@ -833,7 +840,7 @@ fn every_request_form_declares_its_required_capabilities() {
     assert!(missing.is_empty(), "forms with no row: {missing:?}");
     let unknown: Vec<_> = covered.difference(&forms).collect();
     assert!(unknown.is_empty(), "rows for no schema form: {unknown:?}");
-    assert_eq!(forms.len(), 114, "the request schema's forms");
+    assert_eq!(forms.len(), 115, "the request schema's forms");
 }
 
 /// ⟨M07 W10 S2-08⟩ The primitive index (ADR-0013 §9) states the capabilities the session gate

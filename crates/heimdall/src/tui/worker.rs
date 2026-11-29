@@ -330,6 +330,7 @@ fn traversed(subject: InspectSubject) -> bool {
                 | InspectSubject::Issuer
                 | InspectSubject::Workspace
                 | InspectSubject::Export
+                | InspectSubject::Request
         )
 }
 
@@ -341,6 +342,7 @@ fn inspect(subject: InspectSubject) -> Request {
         redact: false,
         select: None,
         page: None,
+        request_id: None,
     })
 }
 
@@ -913,6 +915,7 @@ impl State {
                     redact: false,
                     select: None,
                     page: None,
+                    request_id: None,
                 }),
             ));
         }

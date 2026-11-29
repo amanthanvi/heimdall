@@ -1,7 +1,7 @@
 //! ⟨rev7⟩ What became of a request (the contract owner's ruling on U0-Q7): the read-only
 //! primitive `heimdall inspect request <REQUEST_ID>`, answered from the idempotency record.
-//! **Standalone, not served:** the CLI form answers "not available in this build" and the
-//! wire form (an `inspect` subject) lands with its emitter (U3).
+//! ⟨M07 W10 Q7⟩ Served: the wire form is `inspect` subject `request` with
+//! `InspectRequest::request_id` (ADR-0006 §19.5 Q7, which says which record answers).
 //!
 //! It is scoped to the caller's own idempotency namespace: another caller's request ID
 //! answers `not_found`, so the view is no oracle. `not_found` covers a request never received

@@ -344,9 +344,7 @@ async fn a_paired_owner_is_scoped_to_its_own_client_on_every_path() {
         .ops
         .release(
             &Caller::unattended(a.clone()),
-            ReleaseRequest {
-                binding_id: binding.clone(),
-            },
+            ReleaseRequest::binding(binding.clone()),
         )
         .await;
     assert!(release.is_err(), "{release:?}");
@@ -528,9 +526,7 @@ async fn a_paired_owner_is_scoped_to_its_own_client_on_every_path() {
         .ops
         .release(
             &Caller::unattended(local.clone()),
-            ReleaseRequest {
-                binding_id: binding.clone(),
-            },
+            ReleaseRequest::binding(binding.clone()),
         )
         .await;
     assert!(released.is_ok(), "{released:?}");

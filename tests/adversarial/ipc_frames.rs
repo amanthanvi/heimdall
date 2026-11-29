@@ -134,6 +134,7 @@ fn request_frame(seq: u64) -> Vec<u8> {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             }),
             request_epoch: None,
         },

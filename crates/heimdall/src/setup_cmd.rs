@@ -145,6 +145,7 @@ pub(crate) async fn inspect<S: Session>(
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         }))
         .await;
     if env.code.is_success() {
@@ -2353,6 +2354,7 @@ mod tests {
                     redact: false,
                     select: None,
                     page: None,
+                    request_id: None,
                 }))
                 .await;
             let entry = listing.data["decisions"]

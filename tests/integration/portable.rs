@@ -281,6 +281,7 @@ impl Inst {
                     redact,
                     select: None,
                     page: None,
+                    request_id: None,
                 },
             )
             .await;
@@ -671,6 +672,7 @@ async fn policies_view(a: &Inst) -> PoliciesView {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await
@@ -823,6 +825,7 @@ async fn a18_export_has_no_authority_or_secrets() {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await);
@@ -846,6 +849,7 @@ async fn a18_export_has_no_authority_or_secrets() {
         redact: false,
         select: None,
         page: None,
+        request_id: None,
     };
     let e = err(a
         .ops
@@ -1902,6 +1906,7 @@ async fn set_default_profile_set_read_clear_and_never_moves_a_binding() {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await

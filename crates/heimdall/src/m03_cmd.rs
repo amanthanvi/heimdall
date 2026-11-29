@@ -610,6 +610,7 @@ pub(crate) async fn fetch_lock_disclosure_text<S: crate::cli::Session>(
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         ))
         .await;

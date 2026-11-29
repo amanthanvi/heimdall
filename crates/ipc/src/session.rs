@@ -2630,6 +2630,7 @@ mod tests {
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         })
     }
 

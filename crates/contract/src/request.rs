@@ -400,6 +400,10 @@ pub enum InspectSubject {
     /// ⟨M05⟩ A portable bundle of catalog intent (`crate::project::PortableBundle`),
     /// redacted when the request says `redact`.
     Export,
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ What became of the request named by
+    /// [`InspectRequest::request_id`] (`crate::request_state::RequestView`), from the caller's
+    /// own idempotency records. Served under `operations/1`.
+    Request,
 }
 
 impl InspectSubject {
@@ -441,6 +445,11 @@ pub struct InspectRequest {
     /// (`USAGE_ERROR` / `selector_invalid`). Omitted when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<crate::page::PageRequest>,
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ The request ID subject `request` looks up, with
+    /// that subject only (any other use is `USAGE_ERROR`). Omitted when absent, so every
+    /// earlier request is byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<RequestId>,
 }
 
 impl InspectRequest {
@@ -969,11 +978,31 @@ pub struct CancelRequest {
     pub operation_id: OperationId,
 }
 
-/// `release` request (drops this consumer's reference; primitives-draft §4.6).
+/// `release` request (drops this consumer's reference; primitives-draft §4.6). ⟨rev7; M07
+/// W10 Q7; ADR-0006 §19.5 Q7⟩ Exactly one of `binding_id` and `request_id` is present.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ReleaseRequest {
-    /// Binding reference to release.
-    pub binding_id: BindingId,
+    /// Binding reference to release. Every earlier request names it, so its wire form is
+    /// unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binding_id: Option<BindingId>,
+    /// ⟨rev7; M07 W10 Q7⟩ A selector, not the release's own request ID: release the binding
+    /// the caller's own request under this ID made (a launch's: its first step's binding; an
+    /// `ensure` or `delegate`'s: its binding). The release is not keyed under it and takes no
+    /// request epoch. Omitted when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<RequestId>,
+}
+
+impl ReleaseRequest {
+    /// A release of `binding_id` (the form every earlier request has).
+    #[must_use]
+    pub fn binding(binding_id: BindingId) -> Self {
+        ReleaseRequest {
+            binding_id: Some(binding_id),
+            request_id: None,
+        }
+    }
 }
 
 /// `revoke` request (spec §6.7).

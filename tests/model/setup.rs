@@ -2181,6 +2181,7 @@ async fn inspect_destinations_lists_the_catalog_with_alias_and_definition() {
                         redact: false,
                         select: None,
                         page: None,
+                        request_id: None,
                     },
                 )
                 .await
@@ -2264,6 +2265,7 @@ async fn inspect_profiles_lists_the_catalog_definitions() {
                         redact: false,
                         select: None,
                         page: None,
+                        request_id: None,
                     },
                 )
                 .await

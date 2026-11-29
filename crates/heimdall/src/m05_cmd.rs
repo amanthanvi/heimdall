@@ -161,6 +161,7 @@ pub(crate) async fn workspace<S: Session>(s: &mut S, cwd: &str) -> Result<Worksp
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         },
     )
     .await?;
@@ -180,6 +181,7 @@ async fn policies<S: Session>(s: &mut S) -> Result<PoliciesView, Outcome> {
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         },
     )
     .await?;
@@ -199,6 +201,7 @@ async fn policy_items<S: Session>(
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         },
     )
     .await?;
@@ -250,6 +253,7 @@ async fn personal_delta<S: Session>(
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         },
     )
     .await?;
@@ -281,6 +285,7 @@ async fn pending_extension<S: Session>(
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         },
     )
     .await?;

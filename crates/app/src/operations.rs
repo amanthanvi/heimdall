@@ -298,6 +298,8 @@ mod remote_m06;
 mod runner_m06;
 // ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1, §6.2): `inspect`'s `select` and `page`, and page tokens.
 mod pages_m07;
+// ⟨rev7; M07 W10 Q7⟩ `inspect request` and `release --request-id`'s selector.
+mod request_view_m07;
 pub use bind_connection_m03::{dedicated_at_bind, verified_client_image};
 pub use ca_issuance_m03::MANAGED_CERTIFICATE;
 pub use login_entry_m04::login_resource_id;
@@ -9004,6 +9006,8 @@ impl Operations {
                     created_at: now,
                     released_at: None,
                     state: BindingState::Active,
+                    // ⟨M07 W10 Q7⟩ Shown to its exact caller in `inspect bindings`.
+                    request_id: Some(op.key.request_id.clone()),
                 };
                 tx.insert_binding(&binding)?;
                 // ⟨M05⟩ ADR-0011 §5.1: the binding pins its context once.
@@ -9695,6 +9699,18 @@ impl Operations {
         caller: &Caller,
         req: InspectRequest,
     ) -> OpResult<serde_json::Value> {
+        // ⟨rev7; M07 W10 Q7⟩ `request_id` goes with subject `request` alone, which takes no
+        // other parameter.
+        let request_subject = req.subject == InspectSubject::Request;
+        if request_subject != req.request_id.is_some()
+            || (request_subject && (req.preview.is_some() || req.cwd.is_some() || req.redact))
+        {
+            return Err(OpError::new(
+                Code::UsageError,
+                "inspect request takes a request ID and nothing else; no other subject takes one",
+            )
+            .with_effect(EffectStatus::None));
+        }
         if req.uses_pages_form() {
             return self.inspect_form(caller, req).await;
         }
@@ -9952,7 +9968,7 @@ impl Operations {
                                     // bindings are not live.
                                     continue;
                                 }
-                                bindings.push(serde_json::json!({
+                                let mut item = serde_json::json!({
                                     "binding_id": b.id,
                                     "grant_id": b.grant,
                                     "work_id": b.work_id,
@@ -9960,7 +9976,17 @@ impl Operations {
                                     "profile_revision": b.profile_revision,
                                     "state": b.state,
                                     "created_at": b.created_at,
-                                }));
+                                });
+                                // ⟨rev7; M07 W10 Q7⟩ The creating request's ID, to its exact
+                                // caller only (the idempotency namespace, role included):
+                                // shown exactly when `inspect request` finds it.
+                                if b.owner == ctx
+                                    && let Some(rid) = &b.request_id
+                                    && let serde_json::Value::Object(map) = &mut item
+                                {
+                                    map.insert("request_id".to_owned(), serde_json::json!(rid));
+                                }
+                                bindings.push(item);
                             }
                         }
                         if visible {
@@ -10286,6 +10312,18 @@ impl Operations {
             .map_err(|_| internal("the workspace could not be rendered"))?,
             // ⟨M05⟩ U7: `inspect export` (ADR-0011 §2.4 I4), owner role only: a bundle
             // for any other role would read as a valid empty one, so it is refused.
+            // ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ What became of the caller's own request
+            // (`RequestView`, `request_view_m07`).
+            InspectSubject::Request => {
+                let Some(rid) = req.request_id.clone() else {
+                    return Err(internal("inspect request without a request ID"));
+                };
+                let view = self
+                    .write(move |tx, _| request_view_m07::read_view(tx, &ctx, &rid, now))
+                    .await?;
+                serde_json::to_value(view)
+                    .map_err(|_| internal("the request view could not be rendered"))?
+            }
             InspectSubject::Export => {
                 if !ctx.is_owner() {
                     return Err(OpError::new(
@@ -11473,7 +11511,8 @@ impl Operations {
     ) -> OpResult<serde_json::Value> {
         let now = self.narrowing_now().await;
         let ctx = caller.context.clone();
-        let bid = req.binding_id.clone();
+        let bid = self.release_target(&ctx, &req, now).await?;
+        let released_bid = bid.clone();
         let r = self
             .write(move |tx, emit| {
                 let Some(binding) = tx.binding(&bid)? else {
@@ -11489,6 +11528,7 @@ impl Operations {
                             "binding_id": bid,
                             "outcome": null,
                         }),
+                        false,
                         false,
                     )));
                 }
@@ -11538,22 +11578,27 @@ impl Operations {
                         "grant_state": grant_state,
                     }),
                     slots_cleared,
+                    matches!(outcome, ReleaseOutcome::Released { .. }),
                 )))
             })
             .await?;
-        let (value, managed_released) = r?;
+        let (value, managed_released, released_now) = r?;
         // ⟨§17.22 item 10 (W4-R08)⟩ The released managed binding's endpoint, listing
         // and files go now, after the commit; its slots' files follow in the
         // supervisor's ended-binding pass (the `clearing` row is the obligation). K_env
         // is destroyed only with the last reference (below).
         if managed_released {
-            self.after_binding_release_m03(&req.binding_id).await;
+            self.after_binding_release_m03(&released_bid).await;
         }
         // ⟨M03⟩ wave 4 (U10-C; ADR-0008 D7 item 7): the release of a managed grant's
         // last reference destroys K_env, removes its files and closes its owned
         // connections (masters; dedicated ones by the policy), after the commit and
-        // outside every gate. No tombstone, no cascade.
-        if value.get("grant_state").and_then(serde_json::Value::as_str) == Some("released")
+        // outside every gate. No tombstone, no cascade. ⟨M07 W10 Q7⟩ Only for the release
+        // that dropped the reference now: a repeated release (`already_released`) of a
+        // binding whose grant has ended runs no cleanup again (no key destruction, no
+        // adapter revoke).
+        if released_now
+            && value.get("grant_state").and_then(serde_json::Value::as_str) == Some("released")
             && let Some(gid) = value
                 .get("grant_id")
                 .and_then(serde_json::Value::as_str)
@@ -11562,6 +11607,32 @@ impl Operations {
             self.after_release_m03(&gid, now).await;
         }
         Ok(Completed::ok(Code::Ok, value))
+    }
+
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ The binding a release names: its `binding_id`,
+    /// or the binding the caller's own request under its `request_id` made (a selector, never
+    /// the release's own key; `request_view_m07::release_target`). Exactly one of the two.
+    async fn release_target(
+        &self,
+        ctx: &CallerContext,
+        req: &ReleaseRequest,
+        now: Timestamp,
+    ) -> Result<BindingId, OpError> {
+        match (&req.binding_id, &req.request_id) {
+            (Some(b), None) => Ok(b.clone()),
+            (None, Some(rid)) => {
+                let (ctx, rid) = (ctx.clone(), rid.clone());
+                let selected = self
+                    .write(move |tx, _| request_view_m07::select(tx, &ctx, &rid, now))
+                    .await?;
+                request_view_m07::release_target(selected.as_ref())
+            }
+            _ => Err(OpError::new(
+                Code::UsageError,
+                "a release names a binding or a request ID, exactly one",
+            )
+            .with_effect(EffectStatus::None)),
+        }
     }
 
     /// `revoke` (tombstone before acknowledgment; cascade; residual from the
@@ -15684,6 +15755,7 @@ mod tests {
             created_at: now,
             released_at: None,
             state: heimdall_domain::binding::BindingState::Active,
+            request_id: None,
         };
         let policy = ConnectionPolicyReport {
             existing: ExistingConnectionsMode::Strict,

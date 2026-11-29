@@ -2680,6 +2680,7 @@ mod tests {
             created_at: t0(),
             released_at: None,
             state: heimdall_domain::binding::BindingState::Active,
+            request_id: None,
         };
         store
             .transaction(|tx| {
@@ -3144,6 +3145,7 @@ mod tests {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             })
         };
         let listed = d
@@ -3498,6 +3500,7 @@ mod tests {
                     redact: false,
                     select: None,
                     page: None,
+                    request_id: None,
                 }),
             )
             .await;
@@ -3671,6 +3674,7 @@ mod tests {
                     redact: false,
                     select: None,
                     page: None,
+                    request_id: None,
                 }),
             )
             .await

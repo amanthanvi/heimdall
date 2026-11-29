@@ -2815,7 +2815,51 @@ dropped records retried without its epoch could run again).
 - **Q7:** `inspect request <REQUEST_ID>` (`RequestView`: `state` `in_progress` | `completed` |
   `not_found`, `operation_id?`, `code?`, `request_epoch`), scoped to the caller's own namespace;
   `access release --request-id` and the repeated-release statement (`already_released`, no other
-  effect); `inspect bindings`' `request_id` for its own caller only. U3.
+  effect); `inspect bindings`' `request_id` for its own caller only. U3. Served (M07 W10,
+  2026-11-29), under `operations/1` (no new capability):
+  - **Scope.** The caller's exact idempotency namespace: the key's caller, role included. The
+    ownership check (and with it the local owner's global access) never applies, so the view is
+    no oracle. Another caller's ID, a never-received ID and one past retention (purged or not)
+    all answer `not_found`, with the current epoch, and cannot be told apart. The lookup is one
+    primary-key read per journaled kind (and per fence digest), never a scan.
+  - **Which record.** With the marked launch pairing (an `ensure` or `delegate` under X with
+    `launch_step`): the launch `bind`'s record under X if there is one, else the marked first
+    step's. Otherwise the most recently created record under X (its stored `created_at`), ties
+    broken by operation ID: one record for a single-kind request, and for the Q2 residual (reuse
+    under another kind, a caller error) the latest. `state`, `code` and `operation_id` come from
+    that one record; `request_epoch` is that record's own (a record carried across a restore
+    keeps its epoch). `completed` means the record settled; for a launch, that its `bind`
+    settled, not that the launched command ran.
+  - **A fenced key** (a restore's or repair's fence, `REQUEST_STALE` /
+    `restored_before_completion`) answers `completed` with `code: REQUEST_STALE` and the fence's
+    epoch, with the carried record's `operation_id` when there is one; once the fence answers as
+    an expired key it is `not_found`.
+  - **A forwarded request** (a controller's request sent to a remote environment, keyed only at
+    the runner) answers `not_found` on the controller in 1.0. It is resumed by retrying with the
+    same request ID, which the runner replays; a new ID is never minted to resume. A controller
+    fallback is a post-1.0 addition.
+  - **`access release --request-id X` is a selector**, not the release's own request ID: it
+    releases the binding the caller's request under X made (a launch's: its first step's
+    binding, the one its `bind` names; an `ensure`'s or `delegate`'s: its binding), by the same
+    record rule. Release stays unjournaled (`Request::request_id()` is none for it) and takes
+    **no `--request-epoch`**: an exception to H13's rule that every command with `--request-id`
+    has `--request-epoch`, because release only narrows, and only the caller's own binding, so
+    a stale selector at worst ends that caller's own binding and never widens anything. No
+    record, or another caller's: `NOT_FOUND` ("not found, or not visible"). A record in
+    progress: `NOT_FOUND`, reason `request_in_progress`, next `observe` with its
+    `operation_id` (a caller whose request still runs is not told to fix it). A record of a kind
+    that makes no binding (a raw `bind` naming a binding by ID included: it names a binding the
+    request did not make, and the refusal fails in the narrowing direction; release that binding
+    by its ID), or a first step that failed, was cancelled, is fenced or completed without a
+    binding: `NOT_FOUND`, reason `request_made_no_binding`, next `fix_request` (ruled
+    2026-11-29: the parallel of a release naming an unknown binding; the code table is
+    frozen). Effect `none` in every refusal. Found: released as by
+    binding ID; a second release is `already_released` with no other effect, and a managed
+    binding's repeated release runs no cleanup again (no key destruction, no adapter revoke).
+  - **`inspect bindings`' `request_id`**: set on the binding record at creation (optional, no
+    migration; it outlives the request's 7-day retention), shown only when the binding's owner is
+    exactly the reading caller, so it is shown exactly when `inspect request` would find it.
+    Bindings made before this change carry none.
 - **Q8:** §19.4. **Q9:** catalog alias uniqueness is case-insensitive at write
   (`CONFIG_CONFLICT` / `alias_collision`); a write that keeps a destination's own stored alias
   byte for byte is allowed; existing pairs are reported by `doctor` (U1b, reading

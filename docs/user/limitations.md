@@ -75,7 +75,7 @@ Short, and meant to be read once.
     refuse at about 1,300 policies. Remove the saved policies you no longer use: run `heimdall
     project untrust` in each workspace you no longer trust.
   - A harness or script that runs `heimdall inspect bindings` reads every live binding, and
-    refuses at about 1,600 of them. Release the bindings you are done with.
+    refuses at about 1,200 of them. Release the bindings you are done with.
   - `setup status`, `connect` and `run`'s pre-launch check, uninstall and the TUI's
     projection state read the record of every file Heimdall projects. A retired key file's
     record is deleted once Heimdall confirms the file gone, so replacing keys does not grow

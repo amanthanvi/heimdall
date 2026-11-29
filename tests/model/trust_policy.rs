@@ -697,6 +697,7 @@ async fn an_approved_create_resumes_the_covered_waiter_without_a_second_decision
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await
@@ -727,6 +728,7 @@ async fn an_approved_create_resumes_the_covered_waiter_without_a_second_decision
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await

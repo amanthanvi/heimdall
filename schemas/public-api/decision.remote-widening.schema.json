@@ -2157,6 +2157,17 @@
           "description": "⟨M05⟩ Revision 5: `export` redacts host names, addresses and labels. Omitted when\nfalse.",
           "type": "boolean"
         },
+        "request_id": {
+          "description": "⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ The request ID subject `request` looks up, with\nthat subject only (any other use is `USAGE_ERROR`). Omitted when absent, so every\nearlier request is byte-identical.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequestId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "select": {
           "description": "⟨rev7⟩ ADR-0013 §6.1 (D2): a point lookup of 1 to 64 items of a list subject\n([`crate::page::Select`]), answered as a [`crate::page::Selection`]. Needs `pages/1`;\nomitted when absent, so every earlier request is byte-identical.",
           "anyOf": [
@@ -2259,6 +2270,11 @@
           "description": "⟨M05⟩ A portable bundle of catalog intent (`crate::project::PortableBundle`),\nredacted when the request says `redact`.",
           "type": "string",
           "const": "export"
+        },
+        {
+          "description": "⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ What became of the request named by\n[`InspectRequest::request_id`] (`crate::request_state::RequestView`), from the caller's\nown idempotency records. Served under `operations/1`.",
+          "type": "string",
+          "const": "request"
         }
       ]
     },
@@ -3658,17 +3674,32 @@
       ]
     },
     "ReleaseRequest": {
-      "description": "`release` request (drops this consumer's reference; primitives-draft §4.6).",
+      "description": "`release` request (drops this consumer's reference; primitives-draft §4.6). ⟨rev7; M07\nW10 Q7; ADR-0006 §19.5 Q7⟩ Exactly one of `binding_id` and `request_id` is present.",
       "type": "object",
       "properties": {
         "binding_id": {
-          "description": "Binding reference to release.",
-          "$ref": "#/$defs/BindingId"
+          "description": "Binding reference to release. Every earlier request names it, so its wire form is\nunchanged.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BindingId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "request_id": {
+          "description": "⟨rev7; M07 W10 Q7⟩ A selector, not the release's own request ID: release the binding\nthe caller's own request under this ID made (a launch's: its first step's binding; an\n`ensure` or `delegate`'s: its binding). The release is not keyed under it and takes no\nrequest epoch. Omitted when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequestId"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
-      },
-      "required": [
-        "binding_id"
-      ]
+      }
     },
     "RemoteEnvironmentPin": {
       "description": "The controller's record of one paired runner environment: the authoritative document of\na `remote_environment_pins` row (ADR-0012 §7.5: a changed host key or environment ID is\n`held`, never silently re-pinned).",

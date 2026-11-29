@@ -272,6 +272,7 @@ async fn a_controller_reaches_a_real_runner_through_its_management_line() {
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         }))
         .await
         .unwrap();
@@ -455,6 +456,7 @@ async fn a_controller_reaches_a_real_runner_through_its_management_line() {
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         }))
         .await
         .unwrap();

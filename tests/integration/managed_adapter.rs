@@ -4385,12 +4385,7 @@ async fn release_destroys_key_without_tombstone() {
     let d = w.drive(&data, "tok", Stage::Materialize).await;
     let files = d.prepared.unwrap().materialized.unwrap();
     w.ops
-        .release(
-            &owner(),
-            ReleaseRequest {
-                binding_id: data.binding_id.clone(),
-            },
-        )
+        .release(&owner(), ReleaseRequest::binding(data.binding_id.clone()))
         .await
         .unwrap_or_else(|e| panic!("release: {} {}", e.code, e.message));
     // D7 item 7 (the cleanup U10 runs after release; fixture here): K_env destroyed,
@@ -4413,6 +4408,95 @@ async fn release_destroys_key_without_tombstone() {
     assert_eq!(
         w.residual(std::slice::from_ref(&gid)),
         Some(w.grant(&gid).deadline.effective)
+    );
+    w.finish(&[gid]).await;
+}
+
+/// ⟨M07 W10 Q7⟩ The managed effects with a count of `destroy` calls (K_env destruction).
+struct CountingEffects {
+    inner: ManagedEffectsImpl,
+    destroys: AtomicUsize,
+}
+
+#[async_trait]
+impl ManagedEffects for CountingEffects {
+    async fn generate_key(
+        &self,
+        grant: &GrantId,
+        token: &str,
+    ) -> Result<KeyRegistration, AdapterError> {
+        self.inner.generate_key(grant, token).await
+    }
+    async fn install(
+        &self,
+        grant: &GrantId,
+        entry: &IssuanceEntry,
+        cert: &str,
+    ) -> Result<(), AdapterError> {
+        self.inner.install(grant, entry, cert).await
+    }
+    async fn destroy(&self, grants: &[GrantId]) -> Result<(), AdapterError> {
+        self.destroys.fetch_add(1, Ordering::SeqCst);
+        self.inner.destroy(grants).await
+    }
+    fn materialize(
+        &self,
+        binding: &BindingId,
+        files: &MaterializeSpec,
+    ) -> Result<heimdall_app::ports::MaterializedFiles, AdapterError> {
+        self.inner.materialize(binding, files)
+    }
+    fn clear(&self, binding: &BindingId, generation: u64) -> Result<(), AdapterError> {
+        self.inner.clear(binding, generation)
+    }
+}
+
+/// ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ A repeated release of a managed binding whose grant ended
+/// with its first release (`already_released`) runs no cleanup again: no K_env destruction
+/// and no adapter `revoke`. The first release ran both.
+#[tokio::test]
+async fn a_repeated_release_of_an_ended_managed_grant_runs_no_cleanup_again() {
+    let w = World::new().await;
+    let data = w.ensure("rerelease", &[h1()]).await;
+    let gid = data.grant_id.clone();
+    let _ = w.drive(&data, "tok", Stage::Materialize).await;
+    let counting = Arc::new(CountingEffects {
+        inner: w.effects.clone(),
+        destroys: AtomicUsize::new(0),
+    });
+    w.ops
+        .set_managed_wiring(heimdall_app::managed::ManagedWiring {
+            effects: Some(counting.clone()),
+            ..heimdall_app::managed::ManagedWiring::default()
+        });
+    let caller = owner();
+    let release = || {
+        w.ops
+            .release(&caller, ReleaseRequest::binding(data.binding_id.clone()))
+    };
+    let first = release()
+        .await
+        .unwrap_or_else(|e| panic!("release: {} {}", e.code, e.message));
+    assert_eq!(first.data["outcome"]["outcome"], "released");
+    assert_eq!(first.data["grant_state"], "released");
+    let revokes = w.wrapped.revokes.load(Ordering::SeqCst);
+    let destroys = counting.destroys.load(Ordering::SeqCst);
+    assert!(revokes >= 1, "the first release runs the adapter's cleanup");
+    assert!(destroys >= 1, "the first release destroys K_env");
+    let second = release()
+        .await
+        .unwrap_or_else(|e| panic!("second release: {} {}", e.code, e.message));
+    assert_eq!(second.data["outcome"]["outcome"], "already_released");
+    assert_eq!(second.data["grant_state"], "released");
+    assert_eq!(
+        w.wrapped.revokes.load(Ordering::SeqCst),
+        revokes,
+        "no adapter call on the repeat"
+    );
+    assert_eq!(
+        counting.destroys.load(Ordering::SeqCst),
+        destroys,
+        "no key destruction on the repeat"
     );
     w.finish(&[gid]).await;
 }

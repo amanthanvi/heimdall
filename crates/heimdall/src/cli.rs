@@ -286,7 +286,7 @@ pub enum Command {
         /// Subject: capabilities|environments|profiles|destinations|bindings|grants|operations|decisions
         /// (also identities|projections), or `request` with a request ID.
         subject: String,
-        // ⟨rev7⟩ U0-Q7: `inspect request <REQUEST_ID>` (a skeleton until its unit lands).
+        // ⟨rev7⟩ U0-Q7: `inspect request <REQUEST_ID>` (M07 W10 Q7).
         /// With `request`: the request ID whose state to show.
         #[arg(value_name = "REQUEST_ID")]
         id: Option<String>,
@@ -793,7 +793,14 @@ pub enum AccessCommand {
     /// Drop this consumer's reference to a binding.
     Release {
         /// Binding ID.
-        binding_id: String,
+        #[arg(required_unless_present = "request_id", conflicts_with = "request_id")]
+        binding_id: Option<String>,
+        // ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ A selector, not this release's own request
+        // ID, so it takes no `--request-epoch`.
+        /// Release the binding your request under this request ID made (a `run`'s or
+        /// `connect`'s, or an `ensure`'s) instead of naming the binding.
+        #[arg(long)]
+        request_id: Option<String>,
     },
     // spec §6.7.
     /// Revoke a grant and its descendants.
@@ -2101,12 +2108,9 @@ pub fn dispatch(cli: Cli) -> ExitCode {
         Some(Command::Service(ServiceCommand::Stop { preview: false })) => {
             return service_cmd::stop(&ctx);
         }
-        // ⟨rev7⟩ ADR-0014 H1, H3, U0-Q7, Q8: skeletons, whatever their flags (the ruling on
+        // ⟨rev7⟩ ADR-0014 H1, H3, Q8: skeletons, whatever their flags (the ruling on
         // ASK-H3), before any runtime contact, home creation or file read.
         Some(Command::Support(_) | Command::State(_)) => {
-            return crate::rev7_cmd::not_available(&ctx);
-        }
-        Some(Command::Inspect { ref subject, .. }) if subject == "request" => {
             return crate::rev7_cmd::not_available(&ctx);
         }
         // M02 commands: each handler owns its command (all wired in wave 4).
@@ -2314,13 +2318,24 @@ async fn run_client(ctx: &Ctx, command: Command) -> Result<Done, Done> {
             for_duration,
             require,
         } => {
-            // ⟨rev7⟩ Only `inspect request` takes an ID (answered before this, in `dispatch`).
-            if id.is_some() {
-                return Err(Done::of(usage("only `inspect request` takes an ID")));
-            }
             let subject: InspectSubject =
                 serde_json::from_value(serde_json::Value::String(subject))
                     .map_err(|_| Done::of(usage("unknown inspect subject")))?;
+            // ⟨rev7; M07 W10 Q7⟩ Only `inspect request` takes an ID, and it needs one; it takes
+            // no preview.
+            let request_id = match (subject, id) {
+                (InspectSubject::Request, Some(id)) if preview.is_none() => {
+                    Some(parse("request ID", RequestId::parse, &id)?)
+                }
+                (InspectSubject::Request, Some(_)) => {
+                    return Err(Done::of(usage("inspect request takes no --preview")));
+                }
+                (InspectSubject::Request, None) => {
+                    return Err(Done::of(usage("inspect request needs a request ID")));
+                }
+                (_, Some(_)) => return Err(Done::of(usage("only `inspect request` takes an ID"))),
+                (_, None) => None,
+            };
             let preview = match preview {
                 None => {
                     if require.any() {
@@ -2352,6 +2367,7 @@ async fn run_client(ctx: &Ctx, command: Command) -> Result<Done, Done> {
                     redact: false,
                     select: None,
                     page: None,
+                    request_id,
                 }),
             )
             .await
@@ -2427,6 +2443,7 @@ async fn status(ctx: &Ctx) -> Result<Done, Done> {
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         })
     };
     let ops = client.request(inspect(InspectSubject::Operations)).await;
@@ -2518,9 +2535,19 @@ async fn access(ctx: &Ctx, command: AccessCommand) -> Result<Done, Done> {
         AccessCommand::Allow(_) | AccessCommand::Stop(_) | AccessCommand::DefaultProfile(_) => {
             Err(Done::of(usage("unsupported command")))
         }
-        AccessCommand::Release { binding_id } => {
-            let binding_id = parse("binding ID", BindingId::parse, &binding_id)?;
-            one(ctx, true, Request::Release(ReleaseRequest { binding_id })).await
+        AccessCommand::Release {
+            binding_id,
+            request_id,
+        } => {
+            let req = ReleaseRequest {
+                binding_id: binding_id
+                    .map(|b| parse("binding ID", BindingId::parse, &b))
+                    .transpose()?,
+                request_id: request_id
+                    .map(|r| parse("request ID", RequestId::parse, &r))
+                    .transpose()?,
+            };
+            one(ctx, true, Request::Release(req)).await
         }
         AccessCommand::Revoke {
             grant_id,
@@ -3736,7 +3763,13 @@ mod tests {
         use clap::CommandFactory as _;
         fn walk(cmd: &clap::Command, path: &mut Vec<String>, found: &mut Vec<String>) {
             let ids: Vec<&str> = cmd.get_arguments().map(|a| a.get_id().as_str()).collect();
-            if ids.contains(&"request_id") {
+            // ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ The one exception: `access release
+            // --request-id` is a selector of the caller's own binding, not the release's own
+            // request ID, so it has no `--request-epoch`.
+            if path.join(" ") == "access release" {
+                assert!(ids.contains(&"request_id"), "{path:?}");
+                assert!(!ids.contains(&REQUEST_EPOCH_ARG), "{path:?}");
+            } else if ids.contains(&"request_id") {
                 found.push(path.join(" "));
                 assert!(
                     ids.contains(&REQUEST_EPOCH_ARG),

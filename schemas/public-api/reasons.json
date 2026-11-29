@@ -727,6 +727,16 @@
       "reason": "remove_outcome_unknown"
     },
     {
+      "code": "NOT_FOUND",
+      "next_action": "observe",
+      "reason": "request_in_progress"
+    },
+    {
+      "code": "NOT_FOUND",
+      "next_action": "fix_request",
+      "reason": "request_made_no_binding"
+    },
+    {
       "code": "USAGE_ERROR",
       "next_action": "narrow_request",
       "reason": "response_too_large"

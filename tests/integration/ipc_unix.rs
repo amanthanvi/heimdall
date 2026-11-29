@@ -85,6 +85,7 @@ fn inspect() -> Request {
         redact: false,
         select: None,
         page: None,
+        request_id: None,
     })
 }
 

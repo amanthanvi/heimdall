@@ -83,6 +83,7 @@ async fn export_flow(ctx: &Ctx, a: &ExportArgs) -> Result<Exported, Outcome> {
             redact: a.redact,
             select: None,
             page: None,
+            request_id: None,
         }))
         .await;
     if !env.code.is_success() {

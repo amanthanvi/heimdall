@@ -290,6 +290,7 @@ async fn inspect(
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         }))
         .await;
     if env.code.is_success() {

@@ -212,6 +212,7 @@ fn pages_request(
         redact: false,
         select,
         page,
+        request_id: None,
     })
 }
 
@@ -263,6 +264,7 @@ pub(crate) fn traversal_of(subject: InspectSubject) -> InspectRequest {
         redact: false,
         select: None,
         page: None,
+        request_id: None,
     }
 }
 

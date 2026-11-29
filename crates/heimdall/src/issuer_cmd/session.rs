@@ -256,6 +256,7 @@ impl OwnerSession for WireSession<'_> {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             }));
             crate::m03_cmd::lock_disclosure_text(&capabilities)
         } else {

@@ -1118,6 +1118,15 @@ pub mod reason {
     /// ⟨rev7⟩ `REQUEST_STALE`: a request ID the ledger fenced at a restore or a repair; it is
     /// never executed again (ADR-0014 §3.6 step 4; U0-Q5, Q8).
     pub const RESTORED_BEFORE_COMPLETION: &str = "restored_before_completion";
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `NOT_FOUND` (next `fix_request`, effect
+    /// `none`): `access release --request-id` names a request that made no binding to release
+    /// (it completed without one, failed at its first step, is of a kind that makes none, or
+    /// is a raw `bind` naming a binding by ID). Release the binding by its ID.
+    pub const REQUEST_MADE_NO_BINDING: &str = "request_made_no_binding";
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `NOT_FOUND` (next `observe` with its
+    /// `operation_id`, effect `none`): `access release --request-id` names a request still in
+    /// progress, so it has no binding to release yet.
+    pub const REQUEST_IN_PROGRESS: &str = "request_in_progress";
 
     /// ⟨rev7⟩ Revision 7's reasons under the codes of the table, each `(reason, code)`.
     pub const REV7: &[(&str, Code)] = &[
@@ -1156,6 +1165,9 @@ pub mod reason {
         // joined the code table with its emitter (the ruling on ASK-CODE).
         (RESTORE_EPOCH_STALE, Code::RequestStale),
         (RESTORED_BEFORE_COMPLETION, Code::RequestStale),
+        // ⟨M07 W10 Q7⟩ The release selector's refusals (ADR-0006 §19.5 Q7).
+        (REQUEST_MADE_NO_BINDING, Code::NotFound),
+        (REQUEST_IN_PROGRESS, Code::NotFound),
     ];
 
     /// ⟨rev7⟩ The two resync reasons that are not error reasons: `subscriber_lagged` (a live

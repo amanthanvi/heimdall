@@ -127,9 +127,7 @@ impl Operations {
                 continue;
             }
             let caller = Caller::unattended(binding.owner.clone());
-            let request = ReleaseRequest {
-                binding_id: binding.id.clone(),
-            };
+            let request = ReleaseRequest::binding(binding.id.clone());
             match self.release_if_held_by(&caller, request, holder).await {
                 Ok(done)
                     if serde_json::from_value::<ReleaseOutcome>(done.data["outcome"].clone())

@@ -321,12 +321,7 @@ async fn delegated_parent(
 
 async fn release(p: &Process, binding: &BindingId) -> serde_json::Value {
     p.ops
-        .release(
-            &caller(),
-            ReleaseRequest {
-                binding_id: binding.clone(),
-            },
-        )
+        .release(&caller(), ReleaseRequest::binding(binding.clone()))
         .await
         .unwrap()
         .data

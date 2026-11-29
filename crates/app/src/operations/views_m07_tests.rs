@@ -102,6 +102,7 @@ async fn whole(ops: &Operations, who: &Caller, subject: InspectSubject) -> Value
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await
@@ -470,6 +471,7 @@ fn select_page_items(
         redact: false,
         select,
         page,
+        request_id: None,
     }
 }
 

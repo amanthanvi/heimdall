@@ -2837,6 +2837,7 @@ mod tests {
             created_at: ts("2026-10-01T00:00:00Z"),
             released_at: None,
             state: heimdall_domain::binding::BindingState::Active,
+            request_id: None,
         }
     }
 

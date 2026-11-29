@@ -382,6 +382,7 @@ fn is_list(subject: &InspectSubject) -> bool {
             | InspectSubject::Issuer
             | InspectSubject::Workspace
             | InspectSubject::Export
+            | InspectSubject::Request
     )
 }
 
@@ -409,7 +410,8 @@ fn listing(subject: &InspectSubject, data: &serde_json::Value) -> Option<Listing
         InspectSubject::Capabilities
         | InspectSubject::Issuer
         | InspectSubject::Workspace
-        | InspectSubject::Export => return None,
+        | InspectSubject::Export
+        | InspectSubject::Request => return None,
     };
     Some(Listing { key, id, alias })
 }

@@ -341,6 +341,32 @@ impl Txn<'_> {
         Ok(out)
     }
 
+    /// ⟨M07 W10 Q7⟩ The epoch the request under `key` was bound to at receipt
+    /// (`idempotency.request_epoch`), if `key` has a record: `inspect request`'s
+    /// `request_epoch`. A record carried across a restore keeps its own epoch.
+    ///
+    /// # Errors
+    /// A database error, or a malformed value.
+    pub fn idempotency_request_epoch(
+        &mut self,
+        key: &IdempotencyKey,
+    ) -> Result<Option<RestoreEpoch>> {
+        let epoch: Option<i64> = self
+            .tx
+            .query_row(
+                "SELECT request_epoch FROM idempotency
+                 WHERE caller_json = ?1 AND kind = ?2 AND request_id = ?3",
+                rusqlite::params![
+                    codec::doc(&key.caller)?,
+                    key.kind.as_str(),
+                    key.request_id.as_str()
+                ],
+                |r| r.get(0),
+            )
+            .optional()?;
+        epoch.map(|e| codec::uint(e).map(RestoreEpoch)).transpose()
+    }
+
     /// The epoch a decision reference was minted under, if the decision is recorded.
     ///
     /// # Errors

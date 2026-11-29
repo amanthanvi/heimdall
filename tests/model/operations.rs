@@ -1143,6 +1143,7 @@ async fn a19_uncertain_time_stops_activation_but_passive_reads_continue_with_a_w
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await);
@@ -1168,6 +1169,7 @@ async fn a19_inspect_reports_capabilities_decisions_and_previews_without_effects
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await);
@@ -1194,6 +1196,7 @@ async fn a19_inspect_reports_capabilities_decisions_and_previews_without_effects
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await);
@@ -1617,9 +1620,7 @@ async fn a29_another_principals_binding_is_not_found_or_not_owner() {
         .ops
         .release(
             &foreign,
-            ReleaseRequest {
-                binding_id: done.data.binding_id.clone(),
-            },
+            ReleaseRequest::binding(done.data.binding_id.clone()),
         )
         .await);
     assert_eq!(rel.code, Code::CapabilityUnavailable);
@@ -1844,9 +1845,7 @@ async fn release_is_idempotent_and_the_last_reference_releases_without_revoking(
         .ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: done.data.binding_id.clone(),
-            },
+            ReleaseRequest::binding(done.data.binding_id.clone()),
         )
         .await);
     assert_eq!(first.data["outcome"]["outcome"], "released");
@@ -1855,9 +1854,7 @@ async fn release_is_idempotent_and_the_last_reference_releases_without_revoking(
         .ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: done.data.binding_id.clone(),
-            },
+            ReleaseRequest::binding(done.data.binding_id.clone()),
         )
         .await);
     assert_eq!(second.data["outcome"]["outcome"], "already_released");
@@ -1872,9 +1869,9 @@ async fn release_is_idempotent_and_the_last_reference_releases_without_revoking(
         .ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: heimdall_contract::ids::BindingId::from_random_bytes([3; 16]),
-            },
+            ReleaseRequest::binding(heimdall_contract::ids::BindingId::from_random_bytes(
+                [3; 16],
+            )),
         )
         .await);
     assert_eq!(unknown.code, Code::NotFound);
@@ -2181,9 +2178,7 @@ async fn u10_a07_releasing_a_parent_with_a_live_child_keeps_it_active_until_the_
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(
@@ -2204,9 +2199,7 @@ async fn u10_a07_releasing_a_parent_with_a_live_child_keeps_it_active_until_the_
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: child.binding_id.clone(),
-            },
+            ReleaseRequest::binding(child.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&child.grant_id).state, GrantState::Released);
@@ -3186,6 +3179,7 @@ async fn pc4d_inspect(w: &World) -> (usize, usize) {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await);
@@ -3529,9 +3523,7 @@ async fn g02_a_revoked_child_frees_its_parent_without_revoking_it() {
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&parent.grant_id).state, GrantState::Active);
@@ -4209,9 +4201,7 @@ async fn r136_3_a_child_entering_revoking_releases_its_parent_reference() {
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&parent.grant_id).state, GrantState::Active);
@@ -4264,9 +4254,7 @@ async fn r136_3_an_expired_child_releases_its_parent_reference() {
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&parent.grant_id).state, GrantState::Active);
@@ -4444,9 +4432,7 @@ async fn r136_6_cutoff_direction_and_narrowing_under_uncertain_time() {
         .ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: b.binding_id.clone(),
-            },
+            ReleaseRequest::binding(b.binding_id.clone()),
         )
         .await);
     assert_eq!(rl.data["grant_state"], "released");
@@ -5122,9 +5108,7 @@ async fn r139_2_a_parent_kept_alive_by_its_child_revalidates_after_an_unrelated_
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&parent.grant_id).state, GrantState::Active);
@@ -5528,6 +5512,7 @@ async fn r1310_view(w: &World, grant: &heimdall_contract::ids::GrantId) -> serde
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await);
@@ -9627,6 +9612,7 @@ async fn r1320_1_a_pending_cleanup_intent_is_visible_until_its_call_is_made() {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await);
@@ -11592,6 +11578,7 @@ mod m02_integration {
             redact: false,
             select: None,
             page: None,
+            request_id: None,
         }
     }
 
@@ -15007,6 +14994,7 @@ mod u0b_phase2 {
                     redact: false,
                     select: None,
                     page: None,
+                    request_id: None,
                 },
             )
             .await);
@@ -15853,6 +15841,7 @@ mod wave0_fail_closed {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             }))
             .await;
         assert_eq!(inspect.code, Code::Ok);
@@ -15885,6 +15874,7 @@ async fn inspect_operations(w: &World) -> Completed<serde_json::Value> {
                 redact: false,
                 select: None,
                 page: None,
+                request_id: None,
             },
         )
         .await)
@@ -16642,4 +16632,440 @@ async fn w0_r03b_equal_delegations_in_a_managed_environment_coalesce() {
             .len(),
         1
     );
+}
+
+// =================================================================================
+// ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `inspect request`, `release --request-id`, and
+// `inspect bindings`' `request_id`
+// =================================================================================
+
+mod q7_request_view {
+    use super::*;
+    use heimdall_contract::lifecycle::RestoreEpoch;
+    use heimdall_contract::request::{InspectRequest, InspectSubject, LaunchBinding};
+    use heimdall_store::fence::{RequestFence, ledger_digest, restored_before_completion};
+
+    fn rid(s: &str) -> RequestId {
+        RequestId::parse(s).unwrap()
+    }
+
+    fn inspect_request(id: &str) -> InspectRequest {
+        InspectRequest {
+            subject: InspectSubject::Request,
+            preview: None,
+            cwd: None,
+            redact: false,
+            select: None,
+            page: None,
+            request_id: Some(rid(id)),
+        }
+    }
+
+    async fn view(w: &World, caller: &Caller, id: &str) -> serde_json::Value {
+        ok(w.ops.inspect(caller, inspect_request(id)).await).data
+    }
+
+    fn by_request(id: &str) -> ReleaseRequest {
+        ReleaseRequest {
+            binding_id: None,
+            request_id: Some(rid(id)),
+        }
+    }
+
+    /// A launch's first step: an `ensure` with `launch_step`.
+    fn launch_ensure(id: &str, work: &str) -> EnsureRequest {
+        EnsureRequest {
+            launch_step: true,
+            ..ensure_req(id, work, &[("h1", "deploy")])
+        }
+    }
+
+    /// The launch `bind` of `binding` under `id`.
+    fn launch_bind(binding: &heimdall_contract::ids::BindingId, id: &str) -> BindRequest {
+        BindRequest {
+            binding_id: binding.clone(),
+            form: BindForm::Launch(LaunchBinding {
+                executable: if cfg!(windows) {
+                    r"C:\fixture\bin\tool.exe".into()
+                } else {
+                    "/opt/fixture/bin/tool".into()
+                },
+                holder: None,
+            }),
+            request_id: rid(id),
+        }
+    }
+
+    fn revoke(grant: &heimdall_contract::ids::GrantId, id: &str) -> RevokeRequest {
+        RevokeRequest {
+            grant_id: Some(grant.clone()),
+            request_id: rid(id),
+            target: None,
+        }
+    }
+
+    fn expect(view: &serde_json::Value, state: &str, op: &OperationId, code: &str) {
+        assert_eq!(view["state"], state, "{view}");
+        assert_eq!(view["operation_id"], op.as_str(), "{view}");
+        assert_eq!(view["code"], code, "{view}");
+        assert_eq!(view["request_epoch"], 0, "{view}");
+    }
+
+    fn not_found(view: &serde_json::Value, epoch: u64) {
+        assert_eq!(
+            view,
+            &serde_json::json!({"state": "not_found", "request_epoch": epoch})
+        );
+    }
+
+    /// A completed launch (`run`: the marked first step, then the launch `bind` of its
+    /// binding, both under X) answers the bind's record, and `release --request-id X` releases
+    /// the first step's binding (the one the bind named); a second release is
+    /// `already_released` with no other effect.
+    #[tokio::test]
+    async fn a_completed_launch_answers_its_bind_and_releases_its_binding() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let first = ok(w.ops.ensure(&me, launch_ensure("q7-run", "q7-run-w")).await);
+        w.clock.advance(MINUTE);
+        let bind = ok(w
+            .ops
+            .bind(&me, launch_bind(&first.data.binding_id, "q7-run"))
+            .await);
+        let bind_op = bind.operation_id.clone().unwrap();
+        assert_ne!(Some(&bind_op), first.operation_id.as_ref());
+        let v = view(&w, &me, "q7-run").await;
+        expect(&v, "completed", &bind_op, bind.code.as_str());
+        let released = ok(w.ops.release(&me, by_request("q7-run")).await);
+        assert_eq!(released.data["binding_id"], first.data.binding_id.as_str());
+        assert_eq!(released.data["outcome"]["outcome"], "released");
+        let again = ok(w.ops.release(&me, by_request("q7-run")).await);
+        assert_eq!(again.data["binding_id"], first.data.binding_id.as_str());
+        assert_eq!(again.data["outcome"]["outcome"], "already_released");
+        // Release is never revoke, by ID or by binding.
+        assert!(w.fake.revocations.lock().unwrap().is_empty());
+        // The release is not keyed under X: the view still answers the bind.
+        expect(
+            &view(&w, &me, "q7-run").await,
+            "completed",
+            &bind_op,
+            bind.code.as_str(),
+        );
+    }
+
+    /// A run interrupted between its steps (the first step under X, no bind) answers the first
+    /// step's record, and its binding is the one a release by X releases.
+    #[tokio::test]
+    async fn an_interrupted_launch_answers_and_releases_its_first_step() {
+        let mut w = World::new().await;
+        let me = unattended(501);
+        let first = ok(w.ops.ensure(&me, launch_ensure("q7-cut", "q7-cut-w")).await);
+        w.restart().await;
+        let op = first.operation_id.clone().unwrap();
+        expect(
+            &view(&w, &me, "q7-cut").await,
+            "completed",
+            &op,
+            first.code.as_str(),
+        );
+        let released = ok(w.ops.release(&me, by_request("q7-cut")).await);
+        assert_eq!(released.data["binding_id"], first.data.binding_id.as_str());
+        assert_eq!(released.data["outcome"]["outcome"], "released");
+    }
+
+    /// The cross-kind residual (a caller error, ADR-0006 §19.5 Q2): `ensure X`, then `revoke X`.
+    /// The view answers the most recently created record; with equal creation times, the
+    /// greater operation ID. A release by X then names the revoke, which made no binding:
+    /// refused, effect `none`, nothing released.
+    #[tokio::test]
+    async fn the_cross_kind_residual_answers_the_most_recent_record() {
+        let w = World::new().await;
+        let me = unattended(501);
+        // Later by creation time.
+        let e = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-x", "q7-x-w", &[("h1", "deploy")]))
+            .await);
+        w.clock.advance(MINUTE);
+        let r = ok(w.ops.revoke(&me, revoke(&e.data.grant_id, "q7-x")).await);
+        let r_op = r.operation_id.clone().unwrap();
+        expect(
+            &view(&w, &me, "q7-x").await,
+            "completed",
+            &r_op,
+            r.code.as_str(),
+        );
+        let refused = err(w.ops.release(&me, by_request("q7-x")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.reason.as_deref(), Some("request_made_no_binding"));
+        assert_eq!(refused.next.action, "fix_request");
+        assert_eq!(refused.effect_status, EffectStatus::None);
+        let binding = w.bindings_for("q7-x-w");
+        assert_eq!(
+            binding[0].state,
+            heimdall_domain::binding::BindingState::Active
+        );
+        // Equal creation times: the greater operation ID.
+        let e = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-tie", "q7-tie-w", &[("h1", "deploy")]))
+            .await);
+        let r = ok(w.ops.revoke(&me, revoke(&e.data.grant_id, "q7-tie")).await);
+        let (e_op, r_op) = (e.operation_id.unwrap(), r.operation_id.unwrap());
+        let (latest, code) = if r_op > e_op {
+            (r_op, r.code)
+        } else {
+            (e_op, e.code)
+        };
+        expect(
+            &view(&w, &me, "q7-tie").await,
+            "completed",
+            &latest,
+            code.as_str(),
+        );
+    }
+
+    /// The view is scoped to the caller's exact namespace: another principal (the local owner
+    /// with its global access included), or the same principal in another role, answers
+    /// `not_found`, and a release by X from either is `NOT_FOUND`, effect `none`.
+    #[tokio::test]
+    async fn another_callers_request_id_is_not_found() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let first = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-mine", "q7-mine-w", &[("h1", "deploy")]))
+            .await);
+        let op = first.operation_id.clone().unwrap();
+        expect(
+            &view(&w, &me, "q7-mine").await,
+            "completed",
+            &op,
+            first.code.as_str(),
+        );
+        for other in [unattended(502), limited(501)] {
+            not_found(&view(&w, &other, "q7-mine").await, 0);
+            let refused = err(w.ops.release(&other, by_request("q7-mine")).await);
+            assert_eq!(refused.code, Code::NotFound);
+            assert_eq!(refused.effect_status, EffectStatus::None);
+        }
+        // Never received.
+        not_found(&view(&w, &me, "q7-never").await, 0);
+        let refused = err(w.ops.release(&me, by_request("q7-never")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.effect_status, EffectStatus::None);
+        assert_eq!(
+            w.bindings_for("q7-mine-w")[0].state,
+            heimdall_domain::binding::BindingState::Active
+        );
+    }
+
+    /// A request awaiting approval is `in_progress` with no code, and a release by its ID is
+    /// `NOT_FOUND` / `request_in_progress`, next `observe` its operation (it made no binding
+    /// yet); a fenced one is `request_made_no_binding`. A fenced key (a restore's `REQUEST_STALE` fence, here a
+    /// fixture fence row) is `completed` with `REQUEST_STALE` and the fence's epoch, whether its
+    /// record was carried (here: the waiting request) or not, and a release by it is refused.
+    /// A found record answers its own epoch, `not_found` the current one.
+    #[tokio::test]
+    async fn in_progress_and_fenced_requests() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let waiting = err(w
+            .ops
+            .ensure(&me, approval_req("q7-wait", "q7-wait-w"))
+            .await);
+        let wait_op = waiting.operation_id.clone().unwrap();
+        let v = view(&w, &me, "q7-wait").await;
+        assert_eq!(
+            v,
+            serde_json::json!({
+                "state": "in_progress",
+                "operation_id": wait_op.as_str(),
+                "request_epoch": 0,
+            })
+        );
+        let refused = err(w.ops.release(&me, by_request("q7-wait")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.reason.as_deref(), Some("request_in_progress"));
+        assert_eq!(refused.next.action, "observe");
+        assert_eq!(refused.next.operation_id.as_ref(), Some(&wait_op));
+        assert_eq!(refused.effect_status, EffectStatus::None);
+        let done = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-old", "q7-old-w", &[("h1", "deploy")]))
+            .await);
+        // The fences, and the epoch raised past them (as a restore does).
+        w.store
+            .transaction(|tx| {
+                for id in ["q7-wait", "q7-gone"] {
+                    tx.insert_request_fence(&RequestFence {
+                        key_digest: ledger_digest(&me.context, "ensure", &rid(id))?,
+                        epoch: RestoreEpoch(1),
+                        answer: restored_before_completion(),
+                        created_at: t0(),
+                        settlement: None,
+                    })?;
+                }
+                tx.raise_restore_epoch_for_test(RestoreEpoch(2))
+            })
+            .unwrap();
+        let v = view(&w, &me, "q7-wait").await;
+        assert_eq!(
+            v,
+            serde_json::json!({
+                "state": "completed",
+                "operation_id": wait_op.as_str(),
+                "code": "REQUEST_STALE",
+                "request_epoch": 1,
+            })
+        );
+        let v = view(&w, &me, "q7-gone").await;
+        assert_eq!(
+            v,
+            serde_json::json!({"state": "completed", "code": "REQUEST_STALE", "request_epoch": 1})
+        );
+        for id in ["q7-wait", "q7-gone"] {
+            let refused = err(w.ops.release(&me, by_request(id)).await);
+            assert_eq!(refused.code, Code::NotFound);
+            assert_eq!(refused.reason.as_deref(), Some("request_made_no_binding"));
+            assert_eq!(refused.next.action, "fix_request");
+            assert_eq!(refused.effect_status, EffectStatus::None);
+        }
+        // The fence is the caller's own: another caller still sees nothing.
+        not_found(&view(&w, &unattended(502), "q7-gone").await, 2);
+        // A record from before the raise keeps its epoch; `not_found` answers the current one.
+        let op = done.operation_id.clone().unwrap();
+        expect(
+            &view(&w, &me, "q7-old").await,
+            "completed",
+            &op,
+            done.code.as_str(),
+        );
+        not_found(&view(&w, &me, "q7-never").await, 2);
+    }
+
+    /// A first step that failed made no binding: a release by its ID is refused, effect
+    /// `none`; the view answers it `completed` with its code.
+    #[tokio::test]
+    async fn a_failed_first_step_is_refused_a_release() {
+        let w = World::with(Setup {
+            script: vec![FakeStep::Fail(
+                heimdall_app::ports::AdapterError::Unavailable("fixture".into()),
+            )],
+            ..Setup::default()
+        })
+        .await;
+        let me = unattended(501);
+        let failed = err(w
+            .ops
+            .ensure(&me, launch_ensure("q7-fail", "q7-fail-w"))
+            .await);
+        let op = failed.operation_id.clone().unwrap();
+        assert_eq!(w.op(&op).state, OperationState::Failed);
+        let v = view(&w, &me, "q7-fail").await;
+        assert_eq!(v["state"], "completed");
+        assert_eq!(v["operation_id"], op.as_str());
+        assert_eq!(v["code"], failed.code.as_str());
+        let refused = err(w.ops.release(&me, by_request("q7-fail")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.reason.as_deref(), Some("request_made_no_binding"));
+        assert_eq!(refused.next.action, "fix_request");
+        assert_eq!(refused.effect_status, EffectStatus::None);
+    }
+
+    /// A kind that makes no binding (a `revoke` alone under X) is refused a release by X
+    /// (`NOT_FOUND` / `request_made_no_binding`), effect `none`; a release naming both or neither of a binding and a request ID is
+    /// `USAGE_ERROR`; `inspect` takes a request ID with subject `request` alone.
+    #[tokio::test]
+    async fn the_usage_refusals() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let e = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-e", "q7-e-w", &[("h1", "deploy")]))
+            .await);
+        ok(w.ops.revoke(&me, revoke(&e.data.grant_id, "q7-rev")).await);
+        let refused = err(w.ops.release(&me, by_request("q7-rev")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.reason.as_deref(), Some("request_made_no_binding"));
+        assert_eq!(refused.next.action, "fix_request");
+        assert_eq!(refused.effect_status, EffectStatus::None);
+        for req in [
+            ReleaseRequest {
+                binding_id: None,
+                request_id: None,
+            },
+            ReleaseRequest {
+                binding_id: Some(e.data.binding_id.clone()),
+                request_id: Some(rid("q7-e")),
+            },
+        ] {
+            let refused = err(w.ops.release(&me, req).await);
+            assert_eq!(refused.code, Code::UsageError);
+            assert_eq!(refused.effect_status, EffectStatus::None);
+        }
+        let mut no_id = inspect_request("q7-e");
+        no_id.request_id = None;
+        let mut other_subject = inspect_request("q7-e");
+        other_subject.subject = InspectSubject::Operations;
+        let mut with_preview = inspect_request("q7-e");
+        with_preview.redact = true;
+        for req in [no_id, other_subject, with_preview] {
+            let refused = err(w.ops.inspect(&me, req).await);
+            assert_eq!(refused.code, Code::UsageError);
+        }
+        assert_eq!(
+            w.bindings_for("q7-e-w")[0].state,
+            heimdall_domain::binding::BindingState::Active
+        );
+    }
+
+    /// `inspect bindings` shows a binding's `request_id` to its exact caller only: the local
+    /// owner of another principal (global access) and the same principal in another role list
+    /// the binding without it. A binding written without the field (every binding before it
+    /// existed) reads, and re-encodes byte-identically.
+    #[tokio::test]
+    async fn bindings_show_their_request_id_to_their_own_caller_only() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let e = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-b", "q7-b-w", &[("h1", "deploy")]))
+            .await);
+        let bid = e.data.binding_id.as_str();
+        let bindings = |caller: Caller| {
+            let w = &w;
+            async move {
+                let req = InspectRequest {
+                    request_id: None,
+                    subject: InspectSubject::Bindings,
+                    ..inspect_request("q7-b")
+                };
+                ok(w.ops.inspect(&caller, req).await).data["bindings"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|b| b["binding_id"] == bid)
+                    .cloned()
+                    .expect("listed")
+            }
+        };
+        assert_eq!(bindings(unattended(501)).await["request_id"], "q7-b");
+        for other in [unattended(502), limited(501)] {
+            let item = bindings(other).await;
+            assert!(item.get("request_id").is_none(), "{item}");
+        }
+        assert_eq!(
+            w.bindings_for("q7-b-w")[0].request_id.as_ref(),
+            Some(&rid("q7-b"))
+        );
+        // The pre-field document shape.
+        let mut old = w.bindings_for("q7-b-w")[0].clone();
+        old.request_id = None;
+        let text = serde_json::to_string(&old).unwrap();
+        assert!(!text.contains("request_id"), "{text}");
+        let decoded: heimdall_domain::binding::BindingRecord = serde_json::from_str(&text).unwrap();
+        assert_eq!(decoded.request_id, None);
+        assert_eq!(serde_json::to_string(&decoded).unwrap(), text);
+    }
 }
