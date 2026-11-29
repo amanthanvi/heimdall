@@ -24,6 +24,10 @@ Short, and meant to be read once.
 - **A sleeping or powered-off machine does no work.** Locking the screen does not stop
   approved background work; sleep, logout and reboot each behave as the status view says.
 - **Uninstalling does not remove lines on remote hosts.** Remove enrollments first.
+- **Uninstalling a remote runner leaves its management lines in the account's
+  `~/.ssh/authorized_keys`.** Uninstall names each one (the line's number and its key's
+  fingerprint) and never edits the file; remove the lines by hand. Removing them automatically
+  is planned for after 1.0.
 - **Direct aliases using your fixed identity use the catalog key when one is
   approved.** Until then, your own `known_hosts` verifies the host, and doctor
   identifies that trust source. Managed credentials and required jump hops need
@@ -155,6 +159,10 @@ Short, and meant to be read once.
   the route unreadable, and other commands say why. If `SystemDrive` is also set to a network
   share, Heimdall's request to Windows for that folder can reach the share before Heimdall
   rejects the answer.
+- **On Windows, a linked Git worktree is recognized only when its pointers pass through no
+  link.** If the path in a worktree's `.git` file, or in the back-link Git keeps for it, passes
+  through a symbolic link or a junction, Heimdall does not follow it, because a link can lead to
+  a network share. That worktree is then not treated as part of its main checkout's workspace.
 - **What was not run before this release:** see the release notes. Rows that needed
   machines or accounts that were not available are listed there as not run, not as passed.
 - **A restore stops when the state it would replace holds a record it cannot read.** If a

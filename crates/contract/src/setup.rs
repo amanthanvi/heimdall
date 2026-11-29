@@ -763,6 +763,8 @@ pub enum RemainingArtifactKind {
     PreviousBinary,
     /// A Heimdall Git include block the owner moved to the other global Git file.
     GitBlockMoved,
+    /// ⟨W4B-3⟩ A file in Heimdall's log directory: redacted diagnostics (ADR-0014 §3.4, "logs").
+    Log,
 }
 
 /// The kind of information an artifact left by uninstall may contain (ADR-0014 §3.4).

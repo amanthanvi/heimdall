@@ -42,8 +42,8 @@
 //! - every operation that was not terminal is closed as stale: `failed`, with the answer
 //!   `REQUEST_STALE` / `restored_before_completion`. None resumes;
 //! - every paired management client that is not revoked is held as `client`
-//!   (`client_quarantined_after_restore`): not admitted until the owner reauthorizes it at this
-//!   machine;
+//!   (`client_quarantined_after_restore`): not admitted again; in 1.0 the owner revokes it and
+//!   invites the device again (reauthorization is post-1.0);
 //! - every invitation pending or consumed in the backup is held as `invitation`
 //!   (`invitation_void_after_restore`);
 //! - exposure and admission state is disabled: every K_iroh reference withdrawn (marked
@@ -550,6 +550,23 @@ fn open_quiet(path: &Path) -> Option<rusqlite::Connection> {
     .ok()
 }
 
+/// ⟨W4B-3⟩ Whether `name` is a migration backup's file name: `state.db.v<N>.backup`, or with
+/// `.<n>` after it (the name alone; [`is_own_backup`] also checks where the file is).
+#[must_use]
+pub fn is_migration_backup_name(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix(&format!("{DB_FILE}.v")) else {
+        return false;
+    };
+    let (version, tail) = rest.split_once('.').unwrap_or((rest, ""));
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    let suffix_ok = match tail.strip_prefix("backup") {
+        Some("") => true,
+        Some(more) => more.strip_prefix('.').is_some_and(digits),
+        None => false,
+    };
+    digits(version) && suffix_ok
+}
+
 /// Whether `backup` is under one of this installation's own backup names: a migration backup
 /// (`state.db.v<N>.backup`, or with `.<n>` after it) in the state directory `state_dir` itself
 /// (a flat store's) or directly in one of its generation directories. Paths are compared after
@@ -565,20 +582,11 @@ pub fn is_own_backup(state_dir: &Path, backup: &Path) -> bool {
     let (Ok(file), Ok(root)) = (backup.canonicalize(), state_dir.canonicalize()) else {
         return false;
     };
-    let Some(name) = file.file_name().and_then(|n| n.to_str()) else {
-        return false;
-    };
-    let Some(rest) = name.strip_prefix(&format!("{DB_FILE}.v")) else {
-        return false;
-    };
-    let (version, tail) = rest.split_once('.').unwrap_or((rest, ""));
-    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
-    let suffix_ok = match tail.strip_prefix("backup") {
-        Some("") => true,
-        Some(more) => more.strip_prefix('.').is_some_and(digits),
-        None => false,
-    };
-    if !digits(version) || !suffix_ok {
+    if !file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(is_migration_backup_name)
+    {
         return false;
     }
     let Some(parent) = file.parent() else {
@@ -1446,7 +1454,10 @@ fn sanitize(
         }
         out.payload.operations_closed.push(op.id);
     }
-    // Paired management clients: quarantined until reauthorized.
+    // Paired management clients: quarantined. ⟨M08 W4-RF4, review W4A-8⟩ The client's own row
+    // stays `active`, so this hold row is the refusal (the hello's hold check), not a reason
+    // beside one; the invitations' holds below are the same. 1.0 has no reauthorization: the
+    // owner revokes the client and invites the device again.
     for client in tx.remote_clients()? {
         if client.state != crate::ext_m06::ClientState::Revoked {
             tx.put_hold(HoldKind::Client, client.client.as_str(), epoch, now)?;

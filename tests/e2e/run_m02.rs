@@ -2750,10 +2750,15 @@ fn git_run_malformed_caller_git_config_count_injects_nothing() {
 /// caller is this account's SID, the marker child is the fixture hook's `touch`, a run
 /// record of a launch is `launching`, `spawned`, `exited`, and the pre-check pause is a
 /// named pipe this test serves (the CLI's `File::open` of the pause path connects to
-/// it, as it opens the FIFO on Unix). `connect`'s verified client is
-/// `%SystemRoot%\System32\OpenSSH\ssh.exe`, so the stub client and the wrapper are
-/// copies of this test executable ([`child`]) at that path under a scratch
-/// `SystemRoot`, given to the CLI only. The fixture sshd is the harness's WSL sshd: the
+/// it, as it opens the FIFO on Unix). `connect`'s verified client is the in-box
+/// `%SystemRoot%\System32\OpenSSH\ssh.exe`, which the product finds through the system
+/// directory and never through a redirected `SystemRoot` (SEC-2). So the stub client and
+/// the wrapper are copies of this test executable ([`child`]) that the CLI launches in its
+/// place through the debug pinned-client redirect (`HEIMDALL_TEST_PINNED_CLIENT`; only the
+/// program path changes). ⟨M08 W4-RF4; J74-1⟩ Job 74 found these cases still redirecting
+/// through a scratch `SystemRoot`, which launched the real in-box client; a debug Windows
+/// `connect` now refuses to start the selected client under the test configuration without
+/// the redirect (`testcfg::inbox_client_guard`). The fixture sshd is the harness's WSL sshd: the
 /// destination's account is the one it authenticates (`LoopbackSshd::account`), and a
 /// remote path is the WSL form (`/mnt/<drive>/…`) of the same scratch file.
 mod a11 {
@@ -3960,6 +3965,31 @@ mod a11 {
     /// * an `IdentityAgent` override behind each (placed before Heimdall's block, so it
     ///   is the value ssh obtains first): `interaction_unknown`.
     ///
+    /// ⟨M08 W4-RF4; J74-1⟩ Windows: under the test configuration `connect` never starts the
+    /// client it selects (the in-box `ssh.exe`, which reads this account's own configuration)
+    /// without the pinned redirect. It answers `USAGE_ERROR`, naming
+    /// `HEIMDALL_TEST_PINNED_CLIENT`, before it reads anything. The alias is unknown, so
+    /// without the guard `connect` answers `NOT_FOUND` and starts nothing either: the revert
+    /// proof is safe to run.
+    #[cfg(windows)]
+    #[test]
+    fn connect_refuses_the_in_box_client_without_the_pinned_redirect() {
+        let (w, _id) = World::single(true);
+        let out = w.run_cli(
+            &os(&["--json", "--non-interactive", "connect", "hm-no-such-alias"]),
+            &[],
+        );
+        let env = out.envelope();
+        assert_eq!(env["code"], "USAGE_ERROR", "{env}");
+        assert_eq!(out.code(), Some(2), "{}", out.stderr);
+        assert!(
+            env["data"]["error"]["message"]
+                .as_str()
+                .is_some_and(|m| m.contains("HEIMDALL_TEST_PINNED_CLIENT")),
+            "{env}"
+        );
+    }
+
     /// `run` gains the entry after `bind` (during the pre-check pause); `connect` meets
     /// it in place. Nothing is launched (no marker, the stub client never runs), and the
     /// agent is never contacted. Control: the base configuration launches both.
@@ -4285,24 +4315,29 @@ mod a11 {
         }
     }
 
-    /// The verified client under a scratch `%SystemRoot%` (Windows, ADR-0004 E6): a copy
-    /// of this test executable at `<root>\System32\OpenSSH\ssh.exe` running the
-    /// [`child`] client `plan`; the CLI gets `SystemRoot=<root>` and the plan.
+    /// The verified client in place (Windows, ADR-0004 E6; ⟨J74-1⟩): a copy of this test
+    /// executable at `<root>\System32\OpenSSH\ssh.exe` running the [`child`] client `plan`,
+    /// which `connect` launches in place of the in-box client through the debug
+    /// pinned-client redirect. The CLI gets `HEIMDALL_TEST_PINNED_CLIENT=<that copy>` and the
+    /// plan; its `SystemRoot` stays the real one.
     #[cfg(windows)]
-    fn client_at_system_root(w: &World, dir: &str, plan: &str) -> Vec<(&'static str, OsString)> {
-        let root = w.home.root.join(dir);
-        child::install(&root.join("System32").join("OpenSSH"), "ssh");
+    fn pinned_client_copy(w: &World, dir: &str, plan: &str) -> Vec<(&'static str, OsString)> {
+        let openssh = w.home.root.join(dir).join("System32").join("OpenSSH");
+        child::install(&openssh, "ssh");
         let plan_file = w.home.root.join(format!("{dir}.plan"));
         std::fs::write(&plan_file, plan).unwrap();
         vec![
-            ("SystemRoot", root.into_os_string()),
+            (
+                "HEIMDALL_TEST_PINNED_CLIENT",
+                openssh.join("ssh.exe").into_os_string(),
+            ),
             (child::CLIENT_PLAN, plan_file.into_os_string()),
         ]
     }
 
     /// A stub `ssh` that records its arguments (NUL-terminated, in `<root>/ssh-args`)
-    /// and prints the 256 byte values: first on `PATH` (Unix), or the verified client
-    /// under a scratch `SystemRoot` (Windows, [`client_at_system_root`]).
+    /// and prints the 256 byte values: first on `PATH` (Unix), or the pinned copy that
+    /// stands in for the verified client (Windows, [`pinned_client_copy`]).
     fn stub_client(w: &World) -> ClientInPlace {
         let bytes: Vec<u8> = (0..=255u8).collect();
         std::fs::write(w.home.root.join("bytes"), bytes).unwrap();
@@ -4338,7 +4373,7 @@ mod a11 {
                 w.home.root.join("bytes").display()
             );
             ClientInPlace {
-                env: client_at_system_root(w, "stub-root", &plan),
+                env: pinned_client_copy(w, "stub-root", &plan),
                 executable_suffix: "stub-root/System32/OpenSSH/ssh.exe",
             }
         }
@@ -4653,8 +4688,8 @@ mod a11 {
     /// The verified client for `connect_reaches_the_fixture_sshd_through_the_verified_client`:
     /// a wrapper that adds only the scratch isolation arguments before its own and a
     /// remote `cat` after them, then runs the real ssh. Unix: an `exec` script first on
-    /// `PATH`; Windows: the [`child`] wrapper under a scratch `SystemRoot`, which gives
-    /// the real client the real `SystemRoot` back.
+    /// `PATH`; Windows: the [`child`] wrapper as the pinned copy ([`pinned_client_copy`]),
+    /// which starts the real client with the real `SystemRoot`.
     fn wrapper_client(s: &SshWorld) -> ClientInPlace {
         #[cfg(unix)]
         {
@@ -4693,7 +4728,7 @@ mod a11 {
             }
             plan.push_str("--\ncat\n");
             ClientInPlace {
-                env: client_at_system_root(&s.w, "wrapper-root", &plan),
+                env: pinned_client_copy(&s.w, "wrapper-root", &plan),
                 executable_suffix: "wrapper-root/System32/OpenSSH/ssh.exe",
             }
         }

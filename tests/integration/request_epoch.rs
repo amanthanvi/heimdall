@@ -1045,6 +1045,8 @@ async fn an_unrecorded_decision_reference_is_stale_once_the_epoch_is_above_zero(
         let error = error_of(&env).error;
         assert!(!error.retryable);
         assert_eq!(error.next.action, "fix_request");
+        // ⟨W4A-4⟩ Nothing is purged on a controller's store: the one cause is the restore.
+        assert!(!error.message.contains("purged"), "{}", error.message);
     }
     assert_eq!(
         rig.footprint(),
@@ -1058,6 +1060,44 @@ async fn an_unrecorded_decision_reference_is_stale_once_the_epoch_is_above_zero(
     let recorded = owner.request(decide(&current_id, "deny")).await.unwrap();
     assert_eq!(recorded.code, Code::Ok, "{recorded:?}");
     assert_eq!(recorded.request_epoch, Some(RestoreEpoch(1)));
+    running.stop().await;
+}
+
+/// ⟨W4A-4⟩ H13 on a runner: once the restore epoch is above 0, an unrecorded `dec_` reference
+/// can be one raised before the restore, or a paired record R4 settled and purged after the
+/// retention period. The answer stays `DECISION_STALE` / `restore_epoch_stale`, next
+/// `fix_request`, and its message names both causes.
+#[tokio::test]
+async fn on_a_runner_an_unrecorded_decision_reference_names_both_causes() {
+    let rig = Rig::new();
+    let store = rig.store();
+    init_runner(&store).unwrap();
+    store
+        .transaction(|tx| tx.raise_restore_epoch_for_test(RestoreEpoch(1)))
+        .unwrap();
+    drop(store);
+    let running = rig.start(None).await;
+    let mut owner = attended(&running.control).await;
+    let unknown = DecisionId::from_random_bytes([0xef; 16]);
+    let request: Request = serde_json::from_value(serde_json::json!({
+        "op": "decide", "decision_id": unknown, "verdict": "approve",
+    }))
+    .unwrap();
+    let env = owner.request(request.clone()).await.unwrap();
+    assert_refused(
+        &env,
+        &Code::DecisionStale,
+        reason::RESTORE_EPOCH_STALE,
+        &request,
+        RestoreEpoch(1),
+    );
+    let error = error_of(&env).error;
+    assert_eq!(error.next.action, "fix_request");
+    assert_eq!(
+        error.message,
+        "this decision is not recorded on this runner: it was raised before the state was \
+         restored, or it was settled and purged after the retention period; request it again"
+    );
     running.stop().await;
 }
 

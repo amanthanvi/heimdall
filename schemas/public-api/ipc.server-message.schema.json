@@ -1315,6 +1315,11 @@
           "description": "A Heimdall Git include block the owner moved to the other global Git file.",
           "type": "string",
           "const": "git_block_moved"
+        },
+        {
+          "description": "⟨W4B-3⟩ A file in Heimdall's log directory: redacted diagnostics (ADR-0014 §3.4, \"logs\").",
+          "type": "string",
+          "const": "log"
         }
       ]
     },

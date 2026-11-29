@@ -87,9 +87,10 @@ use std::path::Path;
 /// The state database's file and its SQLite companions, under `<state>`.
 const DB_SUFFIXES: [&str; 4] = ["", "-wal", "-shm", "-journal"];
 
-/// The trees under `<state>` the purge deletes: the snapshots and the pair slots
-/// (`heimdall_localenv::projection::content::managed_slot_paths`).
-const STATE_TREES: [&str; 2] = ["backups", "managed"];
+/// The trees under `<state>` the purge deletes: the snapshots, the pair slots
+/// (`heimdall_localenv::projection::content::managed_slot_paths`) and ⟨W4B-3; ADR-0014 §3.4⟩
+/// the log directory when it is `<state>/log` (the Unix default layout; `Paths::log_dir`).
+const STATE_TREES: [&str; 3] = ["backups", "managed", "log"];
 
 /// The trees under `<run>` the purge deletes: the binding directories
 /// (`heimdall_credential::endpoints::BINDING_DIR`), ⟨M04⟩ the container environments' stable
@@ -908,6 +909,7 @@ mod imp {
         /// the pointer last), each removed relative to the anchored `<state>` without
         /// following a link. Nothing in the flat layout.
         pub(super) fn remove_layout(&mut self) -> Result<(), super::QuarantineError> {
+            self.remove_flat_backups()?;
             if self.family.take().is_none() {
                 return Ok(());
             }
@@ -927,6 +929,33 @@ mod imp {
                 }
             }
             let _ = rustix::fs::fsync(&self.state.fd);
+            Ok(())
+        }
+
+        /// ⟨W4B-3; ADR-0014 §3.4⟩ The pre-release flat layout's migration backups at the top
+        /// of `<state>` (`state.db.v<N>.backup*`), in either layout: each regular file of a
+        /// backup's name, removed relative to the anchored `<state>` without following a link.
+        /// Anything else at such a name is left, and uninstall lists what remains.
+        fn remove_flat_backups(&self) -> Result<(), super::QuarantineError> {
+            let fail = |cause| super::QuarantineError {
+                cause,
+                stuck: Vec::new(),
+                restored: Vec::new(),
+            };
+            for name in list(&self.state.fd).map_err(fail)? {
+                if !name
+                    .to_str()
+                    .is_some_and(heimdall_store::restore::is_migration_backup_name)
+                    || !matches!(
+                        kind(&self.state.fd, &name),
+                        Ok(Some((FileType::RegularFile, ..)))
+                    )
+                {
+                    continue;
+                }
+                rustix::fs::unlinkat(&self.state.fd, name.as_os_str(), AtFlags::empty())
+                    .map_err(|e| fail(e.into()))?;
+            }
             Ok(())
         }
 
@@ -2484,6 +2513,7 @@ mod imp {
         /// last. The family directory's pins are released first (a pinned directory cannot
         /// be removed). A reparse point is never followed: it refuses, and is left.
         pub(super) fn remove_layout(&mut self) -> Result<(), super::QuarantineError> {
+            self.remove_flat_backups()?;
             if self.family.take().is_none() {
                 return Ok(());
             }
@@ -2511,6 +2541,39 @@ mod imp {
                         stuck,
                         restored: Vec::new(),
                     });
+                }
+            }
+            Ok(())
+        }
+
+        /// ⟨W4B-3; ADR-0014 §3.4⟩ The pre-release flat layout's migration backups at the top
+        /// of `<state>` (`state.db.v<N>.backup*`), in either layout: each regular file of a
+        /// backup's name below the held `<state>`, a reparse point never followed or removed.
+        /// Anything else at such a name is left, and uninstall lists what remains.
+        fn remove_flat_backups(&self) -> Result<(), super::QuarantineError> {
+            let fail = |cause| super::QuarantineError {
+                cause,
+                stuck: Vec::new(),
+                restored: Vec::new(),
+            };
+            for entry in std::fs::read_dir(&self.state).map_err(fail)? {
+                let entry = entry.map_err(fail)?;
+                let name = entry.file_name();
+                if !name
+                    .to_str()
+                    .is_some_and(heimdall_store::restore::is_migration_backup_name)
+                {
+                    continue;
+                }
+                let path = self.state.join(&name);
+                match std::fs::symlink_metadata(&path) {
+                    Ok(m)
+                        if m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0
+                            && m.is_file() =>
+                    {
+                        std::fs::remove_file(&path).map_err(fail)?;
+                    }
+                    _ => {}
                 }
             }
             Ok(())
@@ -3917,6 +3980,41 @@ pub(crate) mod tests {
         }
         std::fs::write(state.join("state.db"), b"db").unwrap_or_else(|e| panic!("{e}"));
         (d, state, run)
+    }
+
+    /// ⟨W4B-3; ADR-0014 §3.4, lines 118 and 126⟩ The purge deletes Heimdall's logs when they
+    /// are in the state directory (`<state>/log`, the Unix default layout), and a pre-release
+    /// flat-layout migration backup at the top of `<state>` (`state.db.v<N>.backup*`, which
+    /// §3.4 counts with the migration backups a purge removes). Another file there is kept.
+    #[cfg(unix)]
+    #[test]
+    fn the_purge_deletes_the_state_logs_and_flat_migration_backups() {
+        let (d, state, run) = roots();
+        std::fs::create_dir(state.join("log")).unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(state.join("log").join("heimdall.log"), b"redacted")
+            .unwrap_or_else(|e| panic!("{e}"));
+        let backups = ["state.db.v9.backup", "state.db.v12.backup.1"];
+        for name in backups {
+            std::fs::write(state.join(name), b"old state").unwrap_or_else(|e| panic!("{e}"));
+        }
+        std::fs::write(state.join("state.db.v9.notes"), b"keep").unwrap_or_else(|e| panic!("{e}"));
+        let mut anchors =
+            Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        anchors
+            .purge("state.db", || {})
+            .unwrap_or_else(|e| panic!("{e}"));
+        anchors.remove_layout().unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(
+            !state.join("log").exists(),
+            "the state directory's logs survived the purge"
+        );
+        for name in backups {
+            assert!(!state.join(name).exists(), "{name} survived the purge");
+        }
+        assert!(
+            state.join("state.db.v9.notes").exists(),
+            "a file that is not a migration backup was deleted"
+        );
     }
 
     /// `uninstall_purge_link_between_passes_deletes_nothing` (ADR-0008 §17.33 item 10,

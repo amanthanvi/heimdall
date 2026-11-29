@@ -408,9 +408,20 @@ impl<'a> Builder<'a> {
 
     // --- plan inputs (ADR-0007 §12.18 item 3) ---------------------------------------------
 
-    /// Read `path` ([`read_file`]) and note its base as a plan input.
+    /// [`read_file`], with the file named in its refusal (⟨W4B-2⟩: the display form findings
+    /// use, `~` for the account's home).
+    fn read_named(&self, path: &Path) -> Result<Option<Vec<u8>>, PreviewError> {
+        read_file(path).map_err(|e| match e {
+            PreviewError::Unavailable(why) => {
+                PreviewError::Unavailable(format!("{}: {why}", self.display(path)))
+            }
+            other => other,
+        })
+    }
+
+    /// Read `path` ([`Self::read_named`]) and note its base as a plan input.
     fn read(&mut self, role: FileRole, path: &Path) -> Result<Option<Vec<u8>>, PreviewError> {
-        let bytes = read_file(path)?;
+        let bytes = self.read_named(path)?;
         self.note(role, path, bytes.as_deref());
         Ok(bytes)
     }
@@ -778,7 +789,7 @@ impl<'a> Builder<'a> {
                     Ok(after) => steps.push({
                         self.user_now = Some(bytes.clone());
                         self.user_after = Some(after.clone());
-                        self.p_now = read_file(&p_path)?;
+                        self.p_now = self.read_named(&p_path)?;
                         self.ssh_all_affected = true;
                         self.removal_splice(FileRole::UserSsh, &user, &bytes, &after, only)?
                     }),
@@ -851,7 +862,7 @@ impl<'a> Builder<'a> {
     fn repair_consent(&mut self, before: &[u8], after: &[u8]) -> Result<(), PreviewError> {
         self.user_now = Some(before.to_vec());
         self.user_after = Some(after.to_vec());
-        self.p_now = read_file(&self.config.managed_ssh_path())?;
+        self.p_now = self.read_named(&self.config.managed_ssh_path())?;
         self.ssh_all_affected = true;
         self.ssh_repair = true;
         Ok(())
@@ -1066,7 +1077,7 @@ impl<'a> Builder<'a> {
             }
             Ok(_) => {}
         }
-        let Ok(bytes) = read_file(user).map(Option::unwrap_or_default) else {
+        let Ok(bytes) = self.read_named(user).map(Option::unwrap_or_default) else {
             self.manual(manual_reason::UNMANAGEABLE_FILE);
             return Ok(None);
         };
@@ -1141,7 +1152,9 @@ impl<'a> Builder<'a> {
         let Some(recorded) = self.recorded(role, path) else {
             return Ok(false);
         };
-        Ok(read_file(path)?.is_some_and(|b| Sha256Hex::of(&b) != recorded))
+        Ok(self
+            .read_named(path)?
+            .is_some_and(|b| Sha256Hex::of(&b) != recorded))
     }
 
     // --- the Git item -------------------------------------------------------------------
@@ -1446,7 +1459,7 @@ impl<'a> Builder<'a> {
         let (global, bytes) = match self.recorded_include_file() {
             // A file that is gone holds no block: P_git alone is removed.
             Some(path) => {
-                let bytes = read_file(&path)?.unwrap_or_default();
+                let bytes = self.read_named(&path)?.unwrap_or_default();
                 (path, bytes)
             }
             None => match self.search_b_git(obs.file.as_ref().map(|f| f.path.as_path()))? {
@@ -1547,8 +1560,16 @@ impl<'a> Builder<'a> {
             {
                 continue;
             }
-            let Some(other_bytes) = read_file(&other)? else {
-                continue;
+            // ⟨W4B-2⟩ Best-effort: a file Heimdall never wrote that cannot be read never
+            // blocks P_git's removal; it is named, and its block left to the owner.
+            let other_bytes = match read_file(&other) {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => continue,
+                Err(PreviewError::Unavailable(why)) => {
+                    self.unchecked_other_git_file(&other, &why);
+                    continue;
+                }
+                Err(other) => return Err(other),
             };
             let moved = gitedit::find_blocks(&other_bytes);
             if moved.is_empty() {
@@ -1561,7 +1582,7 @@ impl<'a> Builder<'a> {
             let other_display = self.display(&other);
             let recorded_display = self.display(recorded);
             self.findings.push(Finding {
-                code: heimdall_contract::lifecycle::residue_kind::GIT_BLOCK_MOVED.to_owned(),
+                code: finding::GIT_BLOCK_MOVED.to_owned(),
                 severity: FindingSeverity::Warning,
                 subject: ResourceRef {
                     kind: "projection".to_owned(),
@@ -1587,6 +1608,33 @@ impl<'a> Builder<'a> {
             });
         }
         Ok(())
+    }
+
+    /// ⟨W4B-2⟩ The other global Git file could not be read for [`Self::report_moved_git_block`]:
+    /// a `git_config_unreadable` warning names it. Whether a block was moved there is
+    /// unknown; the rollback still removes P_git alone and never edits that file.
+    fn unchecked_other_git_file(&mut self, other: &Path, why: &str) {
+        let other_display = self.display(other);
+        self.findings.push(Finding {
+            code: finding::GIT_CONFIG_UNREADABLE.to_owned(),
+            severity: FindingSeverity::Warning,
+            subject: ResourceRef {
+                kind: "projection".to_owned(),
+                id: Some("git".to_owned()),
+            },
+            level: ProbeLevel::Static,
+            provenance: None,
+            message: format!(
+                "{other_display} could not be read ({why}), so whether Heimdall's Git include \
+                 block was moved there is unknown; rollback removes Heimdall's managed Git file \
+                 and never edits {other_display}"
+            ),
+            next: NextAction {
+                action: "review_config".to_owned(),
+                ..NextAction::default()
+            },
+            reason: None,
+        });
     }
 
     /// Whether `blocks` of the global file `bytes` are B_git as Heimdall renders it for
@@ -1660,7 +1708,7 @@ impl<'a> Builder<'a> {
     /// created).
     fn locate_b_git(&self, resolved: &Path) -> Result<BGitSearch, PreviewError> {
         if let Some(path) = self.recorded_include_file()
-            && let Some(bytes) = read_file(&path)?
+            && let Some(bytes) = self.read_named(&path)?
             && !gitedit::find_blocks(&bytes).is_empty()
         {
             return Ok(BGitSearch::At(path, bytes));
@@ -1697,7 +1745,7 @@ impl<'a> Builder<'a> {
         let files = crate::git::global_files(&self.config.env);
         let mut holding: Vec<(PathBuf, Vec<u8>, usize)> = Vec::new();
         for path in files.xdg.into_iter().chain(files.home) {
-            if let Some(bytes) = read_file(&path)? {
+            if let Some(bytes) = self.read_named(&path)? {
                 let blocks = gitedit::find_blocks(&bytes).len();
                 if blocks > 0 {
                     holding.push((path, bytes, blocks));
@@ -1705,7 +1753,7 @@ impl<'a> Builder<'a> {
             }
         }
         Ok(match holding.len() {
-            0 => match read_file(resolved)? {
+            0 => match self.read_named(resolved)? {
                 Some(bytes) => BGitSearch::At(resolved.to_path_buf(), bytes),
                 None => BGitSearch::Nothing,
             },
@@ -2141,7 +2189,7 @@ impl<'a> Builder<'a> {
         has_sections: bool,
     ) -> Result<Option<FileStep>, PreviewError> {
         let path = self.config.host_pins_path();
-        if !has_sections && read_file(&path)?.is_none() {
+        if !has_sections && self.read_named(&path)?.is_none() {
             return Ok(None);
         }
         let rendered = render::rendered_pin_file(pins)
@@ -2428,7 +2476,7 @@ impl<'a> Builder<'a> {
         role: FileRole,
         path: &Path,
     ) -> Result<Option<FileStep>, PreviewError> {
-        let Some(current) = read_file(path)? else {
+        let Some(current) = self.read_named(path)? else {
             return Ok(None);
         };
         self.change(role, path, Some(&current), None);

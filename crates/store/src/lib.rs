@@ -338,6 +338,11 @@ const REQUIRED_COLUMNS: &[(&str, &str)] = &[
     ("decisions", "restore_epoch"),
     ("remote_effect_outbox", "restore_epoch"),
     ("idempotency", "request_epoch"),
+    // schema version 18 (M08 W4 history bounds; ⟨W4-RF4, review W4A-5⟩)
+    ("tombstones", "producer"),
+    ("remote_policy_revisions", "lifted_at"),
+    ("remote_policy_revisions", "lift_confirmed_at"),
+    ("remote_effect_outbox", "lift_seen_at"),
 ];
 
 const LIVE_GRANTS_SQL: &str =

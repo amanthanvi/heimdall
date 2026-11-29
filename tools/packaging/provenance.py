@@ -12,7 +12,9 @@ Usage (`build-release.sh` calls these in this order):
                                (after the build: copies exactly the executable cargo reported
                                for heimdall, refused unless it is the expected path in this
                                repository's target directory; the copy's digest is checked)
-    provenance.py stage-payload --stage DIR
+    provenance.py stage-payload --stage DIR [--commit C]
+                               (with the build commit, a finalized matrix's release notes
+                               name it and the tested commit: the candidate flow, W4B-5)
     provenance.py check-wsl-helper --archive FILE --index FILE --commit C [--features F]
                                [--candidate] [--out FILE --receipt FILE]
     provenance.py build-record --target T [--features F] --commit C --time ISO --clean yes|no
@@ -751,6 +753,15 @@ def make_record(a, compiled_names):
         "outputs": outputs}
     if "wsl_helper" in a:
         record["wsl_helper"] = a["wsl_helper"]
+    # ⟨M08 W4-RF4; ruling on W4B-5⟩ A finalized matrix in the stage names the tested commit:
+    # the record names it beside its own (`commit`, the tested commit's child).
+    payload = runpy.run_path(os.path.join(REPO, "tools", "packaging", "release_payload.py"))
+    matrix = os.path.join(stage, payload["MATRIX"])
+    if os.path.isfile(matrix):
+        with open(matrix, "rb") as fh:
+            tested = payload["tested_commit"](fh.read())
+        if tested:
+            record["tested_commit"] = tested
     return record
 
 
@@ -957,6 +968,16 @@ def self_test():
         compiled_names = {"heimdall", "linked"}
         rec = make_record(inputs, compiled_names)
         check("record lists executables only", [o["path"] for o in rec["outputs"]] == ["heimdall"])
+        # ⟨M08 W4-RF4; ruling on W4B-5⟩ A finalized matrix in the stage names the tested commit,
+        # which the record then names beside its own commit; a draft names none.
+        check("a stage without a finalized matrix names no tested commit", "tested_commit" not in rec)
+        matrix = os.path.join(stage, "docs", "compatibility", "matrix.md")
+        os.makedirs(os.path.dirname(matrix), exist_ok=True)
+        with open(matrix, "w", encoding="utf-8") as fh:
+            fh.write("# Compatibility matrix\n\nCandidate build: `" + "c" * 40 + "`.\n")
+        check("a finalized matrix's tested commit is in the record",
+              make_record(inputs, compiled_names).get("tested_commit") == "c" * 40)
+        os.remove(matrix)
         # W2-6: two records of the same inputs, built at different times, are byte-identical,
         # and the build times appear only in the external copy.
         first = json.dumps(make_record(dict(inputs, started="2026-01-01T10:00:00Z", finished="2026-01-01T10:05:00Z"), compiled_names), indent=1, sort_keys=True)
@@ -1241,7 +1262,7 @@ def main(argv):
         elif cmd == "stage-payload":
             need(opts, "stage")
             payload = runpy.run_path(os.path.join(REPO, "tools", "packaging", "release_payload.py"))
-            payload["stage"](Path(opts["stage"]))
+            payload["stage"](Path(opts["stage"]), opts.get("commit"))
             return 0
         elif cmd == "check-wsl-helper":
             need(opts, "archive", "index", "commit")

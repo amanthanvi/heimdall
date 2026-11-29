@@ -24,6 +24,7 @@ use heimdall_store::FaultHook;
 use heimdall_store::layout::stategen::generations::{
     CURRENT, GENERATIONS, INTENT, MIGRATIONS, RECORD,
 };
+use heimdall_store::layout::stategen::ledger::LEDGER;
 use heimdall_store::layout::stategen::{Fs, Kind, Point, RealFs, Startup, StateDir};
 use heimdall_store::layout::{self, Opened};
 
@@ -269,12 +270,14 @@ pub fn repair_locked(
 }
 
 /// Check paths before reading the selector and before SQLite opens the selected family.
+/// The root's files include the request ledger (⟨W4A-3⟩), which the runtime reads and
+/// appends to from the state directory, outside every generation.
 fn check_state_entries(
     root: &Path,
     fs: &dyn Fs,
     check: &StateAclCheck<'_>,
 ) -> Result<(), ServiceError> {
-    for name in [CURRENT, INTENT] {
+    for name in [CURRENT, INTENT, LEDGER] {
         check_state_file(fs, &root.join(name), check)?;
     }
     let state = StateDir::new(fs, root);
@@ -379,8 +382,12 @@ mod tests {
         let db = first.db.clone();
         let record = first.current.dir.join(RECORD);
         drop(first);
+        // ⟨W4A-3⟩ The request ledger, which the runtime reads and appends to from the state
+        // directory (here present but empty).
+        let ledger = state.join(LEDGER);
+        std::fs::write(&ledger, b"").unwrap();
 
-        for path in [db, state.join(CURRENT), record, state.join(INTENT)] {
+        for path in [db, state.join(CURRENT), record, state.join(INTENT), ledger] {
             let check = |candidate: &Path| {
                 Ok(if candidate == path {
                     Verdict::ForeignAce
@@ -392,7 +399,8 @@ mod tests {
                 open_locked_with_checks(state, &PlatformFs, Arc::new(NoFaults), t0(), Some(&check));
             assert!(
                 matches!(result, Err(ServiceError::Config(ref e)) if crate::paths::is_state_dir_unsafe(e)),
-                "a served state file with a widened DACL was opened"
+                "a served state file with a widened DACL was opened: {}",
+                path.display()
             );
         }
     }
@@ -420,6 +428,40 @@ mod tests {
         assert!(
             matches!(result, Err(ServiceError::Config(ref e)) if crate::paths::is_state_dir_unsafe(e)),
             "a state database with a widened DACL reached SQLite"
+        );
+    }
+
+    /// ⟨W4A-3⟩ The request ledger gets the owner-only check the database gets: a ledger whose
+    /// DACL grants another account access (here an explicit entry for Everyone) is refused
+    /// before the store opens, so the runtime never reads or appends to it.
+    #[cfg(windows)]
+    #[test]
+    fn windows_widened_request_ledger_dacl_is_refused_at_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = crate::Paths::under(&dir.path().join("hh"));
+        paths.ensure().unwrap();
+        let state = paths.state_dir.as_path();
+        drop(open_locked(state, Arc::new(NoFaults), t0()).unwrap());
+        let ledger = state.join(LEDGER);
+        std::fs::write(&ledger, b"").unwrap();
+        // The control: the ledger as created in the state directory is owner-only.
+        drop(open_locked(state, Arc::new(NoFaults), t0()).unwrap());
+
+        let status = std::process::Command::new("icacls.exe")
+            .arg(&ledger)
+            .args(["/grant", "*S-1-1-0:(W)"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(
+            status.success(),
+            "could not widen the fixture ledger's DACL"
+        );
+        let result = open_locked(state, Arc::new(NoFaults), t0());
+        assert!(
+            matches!(result, Err(ServiceError::Config(ref e)) if crate::paths::is_state_dir_unsafe(e)),
+            "a request ledger with a widened DACL was served"
         );
     }
 

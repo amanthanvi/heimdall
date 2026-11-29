@@ -7,6 +7,9 @@ record behind it is removed (m08-plan U8, the claim audit).**
 
 ## What this is
 - Version, commit, date. Stable, or a named preview: decided at M09, not here.
+- Two commits: the archive's, and the tested commit the evidence was recorded at, which is
+  the archive commit's parent (the archive's commit changes only the matrix). Packaging adds
+  them to the archive's copy of these notes, in a closing "This build" section.
 
 ## Artifacts and how to verify them
 - One archive per platform; `SHA256SUMS` in the repository; `docs/operations/install.md`.

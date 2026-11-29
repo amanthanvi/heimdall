@@ -45,6 +45,16 @@ impl Scratch {
         Paths::under(&self.dir.path().join("hh")).state_dir
     }
 
+    /// The state directory, created as the product creates it (`Paths::ensure`: mode `0700`,
+    /// or the protected owner-only DACL on Windows). ⟨M08 W4-RF4, J74-2⟩ A plain
+    /// `create_dir_all` inherits TEMP's ACL on Windows, which the store rightly refuses
+    /// (`StateDirUnsafe`).
+    fn ensured_state_dir(&self) -> PathBuf {
+        let paths = Paths::under(&self.dir.path().join("hh"));
+        paths.ensure().unwrap();
+        paths.state_dir
+    }
+
     /// `heimdall --json --non-interactive <args>` in the scratch environment, waited for at
     /// most a minute (then killed).
     fn heimdall(&self, args: &[&str]) -> Output {
@@ -648,8 +658,7 @@ fn tree(dir: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8>> {
 #[test]
 fn status_chores_leave_the_stopped_store_byte_identical() {
     let scratch = Scratch::new();
-    let state = scratch.state_dir();
-    std::fs::create_dir_all(&state).unwrap();
+    let state = scratch.ensured_state_dir();
     drop(
         heimdall_runtime::state_store::open_locked(
             &state,
@@ -672,8 +681,7 @@ fn status_chores_leave_the_stopped_store_byte_identical() {
 fn state_status_reports_healthy_and_damaged_state_without_writes() {
     use heimdall_store::layout::stategen::ledger::{LEDGER, RECORD_LEN};
     let scratch = Scratch::new();
-    let state = scratch.state_dir();
-    std::fs::create_dir_all(&state).unwrap();
+    let state = scratch.ensured_state_dir();
     let opened = heimdall_runtime::state_store::open_locked(
         &state,
         Arc::new(NoFaults),
@@ -719,7 +727,8 @@ fn state_status_reports_healthy_and_damaged_state_without_writes() {
     assert!(human.status.success());
     let human = String::from_utf8(human.stdout).unwrap();
     assert!(
-        human.contains("State is corrupt") && human.contains("Request ledger is damaged"),
+        human.contains("State could not be read: it is damaged")
+            && human.contains("Request ledger is damaged"),
         "{human}"
     );
     assert!(tree(&state) == before, "state status changed damaged state");
@@ -734,8 +743,7 @@ fn restored_store(scratch: &Scratch) -> (heimdall_contract::ids::EnvironmentId, 
     };
     use heimdall_contract::remote::Role;
     use heimdall_store::ext_transport::{TransportKeyRecord, TransportKeyState};
-    let state = scratch.state_dir();
-    std::fs::create_dir_all(&state).unwrap();
+    let state = scratch.ensured_state_dir();
     let at: heimdall_contract::Timestamp = "2026-11-27T09:00:00Z".parse().unwrap();
     let _lock = heimdall_runtime::InstanceLock::try_acquire(&state).unwrap();
     let opened =

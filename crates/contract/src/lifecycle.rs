@@ -97,12 +97,15 @@ pub mod residue_kind {
     pub const PREVIOUS_BINARY: &str = "previous_binary";
     /// A Heimdall include block the owner moved to the other global Git file.
     pub const GIT_BLOCK_MOVED: &str = "git_block_moved";
-    /// Every kind, in ADR-0014 §7 H6's order.
+    /// ⟨W4B-3⟩ A file in Heimdall's log directory (ADR-0014 §3.4, "logs").
+    pub const LOG: &str = "log";
+    /// Every kind, in ADR-0014 §7 H6's order, then the ones added since.
     pub const ALL: &[&str] = &[
         MIGRATION_BACKUP,
         EARLIER_STORE_GENERATION,
         PREVIOUS_BINARY,
         GIT_BLOCK_MOVED,
+        LOG,
     ];
 }
 

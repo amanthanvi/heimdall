@@ -68,6 +68,16 @@ Use `--candidate` or `-Candidate` for a finalized candidate. Replace the U7b pla
 `LICENSE` and `SECURITY.md` first. These checks also run when passing `--candidate` directly
 to the verifier. The D01 `strict_disconnect` and D07 client overrides are pending rulings.
 
+**The candidate flow** (ruling on W4B-5). Test at a commit X. Commit the finalized matrix
+(`matrix.py --write --candidate X`) as X+1, a commit that changes only the matrix slot. Package
+from X+1. Under `--candidate` the verifier refuses the archive unless:
+1. the slot's `Candidate build:` SHA is X+1's first parent;
+2. the diff from that parent to X+1 touches only `tools/packaging/compatibility-matrix.md`;
+3. every label other than `not-tested` cites records whose `build_commit` is that SHA.
+
+The build record names both commits (`commit`, and `tested_commit` from the staged matrix), and
+the staged release notes end with a "This build" section naming both.
+
 The rebuild comparison uses the selected commit's `build-release.sh`, with a private
 temporary checkout for each build. It compares the archive files, reports the zero-based
 compressed offset and the first affected tar member and offset when applicable, and removes

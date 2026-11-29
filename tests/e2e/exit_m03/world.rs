@@ -915,8 +915,13 @@ impl World {
     }
 
     /// ⟨M05⟩ Run the binary on a terminal and type the next of `answers` at each new
-    /// `[y/N]: ` prompt it shows (`no` once they run out, which the caller's assertions
+    /// `[y/N]:` prompt it shows (`no` once they run out, which the caller's assertions
     /// then see), until it exits.
+    ///
+    /// ⟨M08 W4-RF4, J74-3⟩ The prompt is matched without its trailing space, as
+    /// [`World::confirm`] matches it: ConPTY may paint a line without its trailing blank
+    /// (job 74 rendered `setup apply`'s approval prompt as `… [y/N]:`), and a match on
+    /// `[y/N]: ` then never answered, so the CLI refused when its prompt timed out.
     pub fn confirm_answers(&self, args: &[&str], answers: &[&str]) -> Out {
         let mut cmd = TerminalCommand::new(bin())
             .args(args)
@@ -933,7 +938,7 @@ impl World {
             if term.try_wait().is_some() {
                 break term.wait(Duration::from_secs(10)).unwrap_or(-1);
             }
-            if term.text().matches("[y/N]: ").count() > answered {
+            if term.text().matches("[y/N]:").count() > answered {
                 let answer = answers.get(answered).copied().unwrap_or("no");
                 term.send(format!("{answer}\r").as_bytes()).unwrap();
                 answered += 1;

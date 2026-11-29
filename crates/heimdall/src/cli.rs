@@ -1706,7 +1706,7 @@ pub enum StateCommand {
     /// (read-only).
     Status,
     /// Restore identity and configuration from a backup of this installation. It recovers
-    /// no access: grants end, policies pause, paired clients need reauthorization.
+    /// no access: grants end, policies pause, paired clients are revoked and invited again.
     Restore {
         /// The backup file.
         #[arg(long, value_name = "FILE")]

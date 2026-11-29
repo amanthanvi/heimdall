@@ -1121,12 +1121,33 @@ impl Txn<'_> {
         )
     }
 
-    /// ⟨M08 W4 SEC-3b, R4⟩ Purge every settled widening record decided at or before `now` −
-    /// `retention` (the time the retention pass's time gate accepted): its side row, then its
-    /// decision, leaving an expired-key marker of its key until 30 days after its retention
-    /// ended (`heimdall_domain::idempotency::marker_until`). A pending record, and an approved
-    /// one with no recorded result (`OUTCOME_UNKNOWN`), are never purged. The number purged.
+    /// ⟨W4A-4⟩ Whether this is a runner's store: its own environment is a remote runner's
+    /// (`heimdall_runtime::paired::init_runner`), as [`Txn::prune_runner_history`] decides it.
+    /// R4's purge runs only here, and H13's answer names it here.
+    pub fn is_runner_store(&mut self) -> Result<bool> {
+        use heimdall_domain::environment::EnvironmentKind;
+        Ok(match self.self_environment()? {
+            Some(id) => self
+                .environment(&id)?
+                .is_some_and(|e| e.kind == EnvironmentKind::RemoteRunner),
+            None => false,
+        })
+    }
+
+    /// ⟨M08 W4 SEC-3b, R4⟩ Purge every settled paired widening record decided at or before
+    /// `now` − `retention` (the time the retention pass's time gate accepted): its side row,
+    /// then its decision, leaving an expired-key marker of its key until 30 days after its
+    /// retention ended (`heimdall_domain::idempotency::marker_until`). A pending record, and an
+    /// approved one with no recorded result (`OUTCOME_UNKNOWN`), are never purged. The number
+    /// purged.
+    ///
+    /// ⟨W4A-4⟩ Only a runner's store is purged ([`Txn::is_runner_store`]), and only paired
+    /// records (`origin = 'paired'` in `remote_widening`): every other store, and every local
+    /// decision on any store, is never purged (ADR-0006 §7.4, R4).
     pub fn purge_settled_widening(&mut self, now: Timestamp, retention: Duration) -> Result<usize> {
+        if !self.is_runner_store()? {
+            return Ok(0);
+        }
         type Row = (
             String,
             Option<String>,
@@ -1141,7 +1162,7 @@ impl Txn<'_> {
                 "SELECT w.decision_id, w.client_id, w.request_kind, w.request_id, w.result_json,
                         d.state, d.decided_at
                  FROM remote_widening w JOIN decisions d ON d.id = w.decision_id
-                 WHERE d.state <> ?1 AND d.decided_at IS NOT NULL",
+                 WHERE w.origin = 'paired' AND d.state <> ?1 AND d.decided_at IS NOT NULL",
             )?;
             let rows = stmt.query_map([codec::enum_str(&DecisionState::Pending)?], |r| {
                 Ok((

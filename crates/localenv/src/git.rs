@@ -22,6 +22,11 @@
 //!   it in `unreadable` (the item is then `not_applicable`, `git_config_unreadable`).
 //!   A missing include file is skipped, as Git skips it.
 //!
+//! ⟨W4A-2⟩ The global files are scanned before any query runs. A file on a path a passive
+//! observation must not touch (on Windows a UNC share, a remote drive or a device path)
+//! is never read, and once the scan meets one no Git query runs at all, because Git opens
+//! every include it can reach as any query starts ([`GitGlobalObservation::remote_path`]).
+//!
 //! Per origin, the count is the larger of the two sources' counts; an entry reached
 //! through `includeIf` is `conditional`.
 //!
@@ -140,6 +145,13 @@ pub struct GitGlobalObservation {
     /// Files the walk could not read (display form); the item is then
     /// `not_applicable` (`git_config_unreadable`).
     pub unreadable: Vec<String>,
+    /// ⟨W4A-2⟩ A file the static scan reached (the system file, a global file or an
+    /// include) is on a path a passive observation must not touch (on Windows a UNC
+    /// share, a remote drive or a device path). Heimdall read nothing there and ran no Git
+    /// query for this observation, because Git opens every include it can reach as any
+    /// query starts. `unreadable` names the file, so the item is `not_applicable`
+    /// (`git_config_unreadable`). A caller asks Git nothing more for this configuration.
+    pub remote_path: bool,
 }
 
 impl GitGlobalObservation {
@@ -413,6 +425,11 @@ struct Walk<'a> {
     files: usize,
     found: Vec<Occurrence>,
     unreadable: Vec<String>,
+    /// Whether a path is safe to read passively (production:
+    /// [`crate::fs::allows_passive_path`]; a test's model of a remote path otherwise).
+    allows: &'a dyn Fn(&Path) -> bool,
+    /// ⟨W4A-2⟩ A file was refused as not passive-safe (a remote path).
+    remote: bool,
 }
 
 impl Walk<'_> {
@@ -434,6 +451,14 @@ impl Walk<'_> {
         if depth > GIT_WALK_DEPTH || self.files >= GIT_WALK_FILES {
             let d = self.display(path);
             self.unreadable.push(d);
+            return;
+        }
+        if !(self.allows)(path) {
+            let d = self.display(path);
+            self.unreadable.push(format!(
+                "{d} (on a remote path: not read, and Git not asked)"
+            ));
+            self.remote = true;
             return;
         }
         let read = match crate::fs::read_bounded(path, GIT_WALK_FILE_BYTES) {
@@ -871,6 +896,26 @@ fn observe(
     managed: Option<&Path>,
     bound: Duration,
 ) -> GitGlobalObservation {
+    observe_with(
+        env,
+        clients,
+        queries,
+        managed,
+        bound,
+        &crate::fs::allows_passive_path,
+    )
+}
+
+/// [`observe`] with the passive-path classifier given (`allows`): production passes
+/// [`crate::fs::allows_passive_path`], a test a model of a remote path.
+fn observe_with(
+    env: &Env,
+    clients: &ClientInventory,
+    queries: LocalQueries,
+    managed: Option<&Path>,
+    bound: Duration,
+    allows: &dyn Fn(&Path) -> bool,
+) -> GitGlobalObservation {
     let git = clients.selected(ClientKind::Git).map(|c| c.path.clone());
     let home = git_home(env);
     let env_overrides: Vec<&'static str> = GIT_ENV_OVERRIDES
@@ -883,24 +928,46 @@ fn observe(
         files: 0,
         found: Vec::new(),
         unreadable: Vec::new(),
+        allows,
+        remote: false,
     };
     if home.is_none() {
         walk.unreadable.push("Git home (HOME unset)".to_owned());
     }
-    // Static scan: the system file, then the global files in read order.
-    match system_file(env, git.as_deref(), queries, bound) {
+    // Static scan. ⟨W4A-2⟩ The global files come first, before any Git query: Git opens
+    // every include it can reach as any query starts (`git var` and `git config
+    // --no-includes` too), so once the scan has met a file on a remote path Git is asked
+    // nothing more, and the system file's path then comes from the environment alone, as
+    // with local queries off. The system file is scanned as soon as its path is known;
+    // its occurrences stay first, as Git reads it first. Residual: `git var` names the
+    // system file only after reading it, and its includes, so an include on a remote path
+    // in the system file is reached by that query before the scan can refuse it.
+    for root in &global_files(env).roots() {
+        walk.file(root, GitScope::Global, 0, false, &mut Vec::new());
+    }
+    let global = std::mem::take(&mut walk.found);
+    let ask = if walk.remote {
+        LocalQueries::Disabled
+    } else {
+        queries
+    };
+    match system_file(env, git.as_deref(), ask, bound) {
         Ok(Some(path)) => walk.file(&path, GitScope::System, 0, false, &mut Vec::new()),
         Ok(None) => {}
         Err(why) => walk.unreadable.push(why),
     }
-    for root in &global_files(env).roots() {
-        walk.file(root, GitScope::Global, 0, false, &mut Vec::new());
-    }
+    let remote_path = walk.remote;
+    let ask = if remote_path {
+        LocalQueries::Disabled
+    } else {
+        queries
+    };
     let mut occurrences = walk.found;
+    occurrences.extend(global);
     let mut unreadable = walk.unreadable;
     // The local queries of §5.6.
     let mut queried: Vec<Occurrence> = Vec::new();
-    if let (Some(git), LocalQueries::Enabled) = (git.as_deref(), queries) {
+    if let (Some(git), LocalQueries::Enabled) = (git.as_deref(), ask) {
         for (flag, scope) in [
             ("--system", GitScope::System),
             ("--global", GitScope::Global),
@@ -956,6 +1023,7 @@ fn observe(
         env_overrides,
         default_ssh,
         unreadable,
+        remote_path,
     }
 }
 
@@ -1322,5 +1390,117 @@ mod tests {
             ("GIT_CONFIG_GLOBAL", home.join("other").into_os_string()),
         ]);
         assert!(resolve_global_file(&redirected).is_none());
+    }
+
+    /// A scratch Git home whose `.gitconfig` includes `remote.conf`, with every Git
+    /// process the observation starts traced to a file (`GIT_TRACE`).
+    struct TracedHome {
+        dir: tempfile::TempDir,
+        env: Env,
+        inventory: ClientInventory,
+    }
+
+    impl TracedHome {
+        fn new() -> Self {
+            let git = heimdall_testkit::home::find_program("git").expect("git on PATH");
+            let dir = tempfile::tempdir().unwrap();
+            let home = dir.path().join("home");
+            std::fs::create_dir_all(&home).unwrap();
+            std::fs::write(home.join(".gitconfig"), "[include]\n\tpath = remote.conf\n").unwrap();
+            std::fs::write(home.join("remote.conf"), "[core]\n\tsshCommand = hidden\n").unwrap();
+            let mut path = vec![git.parent().unwrap().to_path_buf()];
+            if cfg!(unix) {
+                path.extend([PathBuf::from("/usr/bin"), PathBuf::from("/bin")]);
+            }
+            let mut vars: Vec<(std::ffi::OsString, std::ffi::OsString)> = vec![
+                ("PATH".into(), std::env::join_paths(path).unwrap()),
+                ("HOME".into(), home.clone().into_os_string()),
+                (
+                    "XDG_CONFIG_HOME".into(),
+                    home.join(".config").into_os_string(),
+                ),
+                ("GIT_CONFIG_NOSYSTEM".into(), "1".into()),
+                (
+                    "GIT_TRACE".into(),
+                    dir.path().join("trace").into_os_string(),
+                ),
+            ];
+            // Windows programs need `SystemRoot` (a machine-wide value).
+            if cfg!(windows)
+                && let Some(root) = std::env::var_os("SystemRoot")
+            {
+                vars.push(("SystemRoot".into(), root));
+            }
+            let inventory = ClientInventory {
+                candidates: vec![crate::clients::ClientCandidate {
+                    kind: ClientKind::Git,
+                    path: git,
+                    source: crate::clients::ClientSource::Path,
+                    version: None,
+                    identity: None,
+                    sha256: None,
+                    selected: true,
+                }],
+            };
+            Self {
+                dir,
+                env: Env::from_vars(vars),
+                inventory,
+            }
+        }
+
+        fn observe(&self, allows: &dyn Fn(&Path) -> bool) -> GitGlobalObservation {
+            observe_with(
+                &self.env,
+                &self.inventory,
+                LocalQueries::Enabled,
+                None,
+                LOCAL_QUERY_TIMEOUT,
+                allows,
+            )
+        }
+
+        /// Whether any Git process ran since the trace was last cleared.
+        fn git_ran(&self) -> bool {
+            let trace = self.dir.path().join("trace");
+            let ran = std::fs::read(&trace).is_ok_and(|t| !t.is_empty());
+            let _ = std::fs::remove_file(&trace);
+            ran
+        }
+    }
+
+    /// ⟨W4A-2⟩ Doctor passivity: when the static scan reaches a file on a remote path (on
+    /// Windows, an include on a UNC share or a remote drive; here an include the model
+    /// classifies as remote), Heimdall reads nothing there and starts no Git process for
+    /// the observation, because Git opens every include it can reach as any query starts
+    /// (`git var` and `git config --no-includes` included). The observation is incomplete
+    /// (`git_config_unreadable`), and its unreadable list names the include. The control
+    /// shows that the trace sees the queries when nothing is remote.
+    #[test]
+    fn a_remote_include_is_not_read_and_no_git_query_runs() {
+        let h = TracedHome::new();
+        let local = h.observe(&|_| true);
+        assert!(h.git_ran(), "the control: Git's queries are traced");
+        assert_eq!(
+            local.not_applicable_reason(),
+            Some("git_ssh_command_present")
+        );
+        assert!(!local.remote_path);
+
+        let remote = |p: &Path| p.file_name() != Some(std::ffi::OsStr::new("remote.conf"));
+        let obs = h.observe(&remote);
+        assert!(
+            !h.git_ran(),
+            "a Git query ran although an include is on a remote path"
+        );
+        assert_eq!(obs.not_applicable_reason(), Some("git_config_unreadable"));
+        assert!(obs.remote_path);
+        assert!(
+            obs.unreadable
+                .iter()
+                .any(|u| u.contains("remote.conf") && u.contains("remote path")),
+            "{:?}",
+            obs.unreadable
+        );
     }
 }

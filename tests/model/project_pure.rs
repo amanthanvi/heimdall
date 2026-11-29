@@ -75,6 +75,12 @@ struct MemFs {
     reads: RefCell<BTreeMap<PathBuf, usize>>,
     refused_path: Option<PathBuf>,
     canonicalizations: RefCell<Vec<PathBuf>>,
+    /// ⟨W4A-1⟩ Roots of a remote namespace (a share): `allows_local_path` refuses their
+    /// paths, as the runtime's classifier refuses UNC text on Windows.
+    remote_roots: Vec<PathBuf>,
+    /// ⟨W4A-1⟩ Every link this filesystem was made to follow into a remote root, by any
+    /// call: what opening through the link would have contacted.
+    remote_contacts: RefCell<Vec<PathBuf>>,
 }
 
 impl MemFs {
@@ -216,6 +222,9 @@ impl MemFs {
                             if hops > 40 {
                                 return Err(io::Error::other("symlink loop"));
                             }
+                            if self.is_remote(target) {
+                                self.remote_contacts.borrow_mut().push(candidate.clone());
+                            }
                             if target.is_absolute() {
                                 resolved = root_of(target).ok_or_else(not_found)?;
                             }
@@ -233,6 +242,13 @@ impl MemFs {
             }
         }
         Ok(resolved)
+    }
+
+    /// Whether `path` (a link target, or a path a caller passes) names a remote root.
+    fn is_remote(&self, path: &Path) -> bool {
+        self.remote_roots
+            .iter()
+            .any(|root| path.starts_with(root) || root_of(path).as_deref() == Some(root.as_path()))
     }
 
     /// `lstat` resolution: parents resolved, the last component not followed.
@@ -340,7 +356,14 @@ fn components(path: &Path) -> Vec<String> {
 
 impl FsView for MemFs {
     fn allows_local_path(&self, path: &Path) -> bool {
-        self.refused_path.as_deref() != Some(path)
+        self.refused_path.as_deref() != Some(path) && !self.is_remote(path)
+    }
+
+    /// ⟨W4A-1⟩ Windows keeps the production default (`true`). Elsewhere a link can reach a
+    /// remote namespace only in a fixture that declares one.
+    #[cfg(not(windows))]
+    fn links_can_reach_remote(&self) -> bool {
+        !self.remote_roots.is_empty()
     }
 
     fn kind(&self, path: &Path) -> io::Result<Option<FsKind>> {
@@ -1530,6 +1553,108 @@ fn remote_git_worktree_pointers_are_not_canonicalized() {
                 "passive observation canonicalized a remote pointer"
             );
         }
+    }
+}
+
+/// ⟨W4A-1⟩ S4-03 through a link: a pointer whose path passes through a link to a share is
+/// refused before anything is opened through the link. On Windows a symbolic link or a
+/// junction can name `\\server\share`, and opening a path through it contacts the share,
+/// which a text check of the pointer cannot see. The observer sees each component with
+/// `kind` (no-follow) from the root down, refuses the link, and never canonicalizes, reads
+/// or identifies a path through it. The fake records every link any call makes it follow
+/// into the share. Both pointer files are covered: the worktree's `.git` (a relative
+/// pointer through a link inside the worktree) and the entry's back-link (an absolute one
+/// through a link beside it). Windows runs this under the production default; elsewhere
+/// the fake declares its share a remote namespace, so the same walk runs.
+#[test]
+fn a_worktree_pointer_through_a_link_to_a_share_opens_nothing_through_the_link() {
+    let (share, share_root) = if cfg!(windows) {
+        (r"\\?\UNC\server\share\", r"\\server\share\")
+    } else {
+        ("/net/server/share", "/net/server/share")
+    };
+    let on_share = |rest: &str| {
+        if cfg!(windows) {
+            format!("{share}{}", rest.replace('/', "\\"))
+        } else {
+            format!("{share}/{rest}")
+        }
+    };
+    let shared = |fs: &mut MemFs| {
+        fs.remote_roots.push(PathBuf::from(share));
+        if !cfg!(windows) {
+            fs.dir("/net").dir("/net/server");
+        }
+        fs.dir(share)
+            .dir(&on_share("proj"))
+            .dir(&on_share("proj/.git"))
+            .dir(&on_share("proj/.git/worktrees"))
+            .dir(&on_share("proj/.git/worktrees/wt"))
+            .file(
+                &on_share("proj/.git/worktrees/wt/gitdir"),
+                b"/work/wt/.git\n",
+            )
+            .dir(&on_share("wt"))
+            .file(
+                &on_share("wt/.git"),
+                b"gitdir: /work/proj/.git/worktrees/wt\n",
+            );
+    };
+
+    // The control: with the share declared, a pointer with no link on its path still
+    // verifies, and nothing reaches the share.
+    let mut fs = worktree_fs();
+    shared(&mut fs);
+    assert!(matches!(
+        observe(&fs, "/work/wt").git,
+        Some(GitObservation::LinkedWorktree { verified: true, .. })
+    ));
+    assert!(fs.remote_contacts.borrow().is_empty());
+
+    let share_proj = if cfg!(windows) {
+        format!("{share_root}proj")
+    } else {
+        format!("{share_root}/proj")
+    };
+    for (link, target, file, text, local_calls) in [
+        (
+            "/work/wt/lnk",
+            share_proj.as_str(),
+            "/work/wt/.git",
+            "gitdir: lnk/.git/worktrees/wt\n",
+            1,
+        ),
+        (
+            "/work/lnk",
+            share_root,
+            "/work/proj/.git/worktrees/wt/gitdir",
+            "/work/lnk/wt/.git\n",
+            2,
+        ),
+    ] {
+        let mut fs = worktree_fs();
+        shared(&mut fs);
+        fs.symlink(link, target).file(file, text.as_bytes());
+        assert!(
+            matches!(
+                observe(&fs, "/work/wt").git,
+                Some(GitObservation::LinkedWorktree {
+                    verified: false,
+                    ..
+                })
+            ),
+            "{file}: a pointer through a link to a share verified"
+        );
+        assert_eq!(
+            *fs.remote_contacts.borrow(),
+            Vec::<PathBuf>::new(),
+            "{file}: passive observation opened a path through a link to a share"
+        );
+        assert_eq!(
+            fs.canonicalizations.borrow().len(),
+            local_calls,
+            "{file}: passive observation canonicalized a pointer through a link"
+        );
     }
 }
 

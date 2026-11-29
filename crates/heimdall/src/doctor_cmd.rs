@@ -178,6 +178,16 @@ pub(crate) async fn doctor_with<P: Prompter>(
     contact: RuntimeContact,
 ) -> Outcome {
     let wants_real_tree = REAL_TREE.iter().any(|l| request.levels.contains(l));
+    // ⟨M08 W4-RF4; J74-1⟩ A real-tree probe's client carries the scratch `-F` only under
+    // `HEIMDALL_TEST_SSH_HOME` (Windows debug builds: `testcfg::inbox_client_guard`).
+    if wants_real_tree
+        && let Err(m) = crate::testcfg::inbox_client_guard(
+            &|n| std::env::var_os(n),
+            crate::testcfg::InboxLaunch::ScratchConfig,
+        )
+    {
+        return usage(&m);
+    }
     // ADR-0007 §12.31 item 2 (Q02): a skipped authorization never authorizes. The run is
     // given the flag only when the step authorized; otherwise it runs without it (so no
     // real-tree level can run, whatever its own pass sees) and every real-tree record is
@@ -1829,10 +1839,15 @@ fn runner_forced_command_moved_findings(
                 path_display: ak_display.clone(),
                 line: u32::try_from(idx + 1).unwrap_or(u32::MAX),
             }),
+            // ⟨W4B-12⟩ The repair is the controller's: `remote init` needs the owner client
+            // and key that only a controller's bootstrap passes.
             message: format!(
                 "a runner management line in {ak_display} points to {old}, which is not this \
-                 executable ({now}); Heimdall left authorized_keys untouched. Update the runner's \
-                 management entry with `heimdall remote init`"
+                 executable ({now}); Heimdall left authorized_keys untouched. On the controller, \
+                 run `heimdall environment add --destination <destination> --account <account> \
+                 --runner-program <path> --runner-home <path> --runner-sha256 <sha256>` with \
+                 this executable's path as `--runner-program`, to write the management line \
+                 again"
             ),
             next: NextAction {
                 action: "owner_decision".to_owned(),
@@ -2818,27 +2833,135 @@ mod tests {
 
         // Runner forced command in authorized_keys (ManagementLine::render format, plus a
         // foreign line without the `heimdall-mgmt:` marker that must be ignored).
+        // ⟨M08 W4-RF4, J74-4⟩ A management line names POSIX paths only
+        // (`heimdall_remote::line::check_abs_path`), and a runner is a Unix account:
+        // `remote init` cannot render its line on Windows ("the forced command's paths are not
+        // from the permitted character set"). So the moved line below is found on Unix. On
+        // Windows the old executable's path is Windows-shaped: the renderer refuses it, and a
+        // line naming it, which Heimdall never writes, is not reported. Before J74-4 this test
+        // put a Windows path into the line and expected a finding.
+        #[cfg(windows)]
+        let old = dir.path().join("old-bin").join("heimdall.exe");
+        let old_text = old.display().to_string();
         let ak = dir.path().join("authorized_keys");
-        let ak_content = format!(
-            "restrict,command=\"exec \\\"{}\\\" remote serve --client cl_1 --home \\\"/tmp/h\\\"\" ssh-ed25519 AAAA test heimdall-mgmt:cl_1\n\
-             restrict,command=\"exec \\\"{}\\\" remote serve --client foreign --home \\\"/tmp/h\\\"\" ssh-ed25519 AAAA foreign-comment\n",
-            old.display(),
-            old.display()
-        );
+        let ak_line = |client: &str, comment: &str| {
+            format!(
+                "restrict,command=\"exec \\\"{old_text}\\\" remote serve --client {client} --home \\\"/tmp/h\\\"\" ssh-ed25519 AAAA {comment}\n"
+            )
+        };
+        let ak_content =
+            ak_line("cl_1", "test heimdall-mgmt:cl_1") + &ak_line("foreign", "foreign-comment");
         std::fs::write(&ak, &ak_content).unwrap_or_else(|e| panic!("{e}"));
         let rff = runner_forced_command_moved_findings(&ak, dir.path(), &current, false);
-        assert_eq!(rff.len(), 1);
-        assert_eq!(rff[0].code, finding::EXECUTABLE_MOVED);
-        assert_eq!(rff[0].provenance.as_ref().map(|p| p.line), Some(1));
-        assert!(
-            rff[0].message.contains("heimdall remote init"),
-            "{}",
-            rff[0].message
-        );
+        #[cfg(windows)]
+        {
+            assert!(
+                heimdall_remote::line::ServeCommand::new(&old_text, "/tmp/h").is_err(),
+                "a Windows path is never in a management line"
+            );
+            assert!(rff.is_empty(), "{rff:?}");
+        }
+        #[cfg(not(windows))]
+        {
+            assert!(
+                heimdall_remote::line::ServeCommand::new(&old_text, "/tmp/h").is_ok(),
+                "the line above is one Heimdall renders: {old_text}"
+            );
+            assert_eq!(rff.len(), 1);
+            assert_eq!(rff[0].code, finding::EXECUTABLE_MOVED);
+            assert_eq!(rff[0].provenance.as_ref().map(|p| p.line), Some(1));
+            assert!(
+                rff[0].message.contains("heimdall environment add")
+                    && rff[0].message.contains("--runner-program <path>")
+                    && !rff[0].message.contains("remote init"),
+                "{}",
+                rff[0].message
+            );
+        }
         assert_eq!(
             std::fs::read_to_string(&ak).unwrap_or_default(),
             ak_content,
             "doctor must never rewrite authorized_keys"
+        );
+    }
+
+    /// ⟨M08 W4-RF4; H5, ADR-0014 §3.2 item 12⟩ Windows: with a WSL distribution recorded, a
+    /// WSL helper missing beside this executable is `executable_moved`, naming where it was
+    /// expected and the reinstall; with the helper there, or with no state or no WSL
+    /// distribution, there is none. Native Windows only.
+    #[cfg(windows)]
+    #[test]
+    fn a_missing_wsl_helper_beside_the_executable_is_a_finding_when_wsl_is_in_use() {
+        assert!(
+            std::env::var_os(crate::testcfg::WSL_HELPER_ENV).is_none(),
+            "the helper redirect would replace the path under test"
+        );
+        let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let exe_dir = dir.path().join("bin");
+        std::fs::create_dir_all(&exe_dir).unwrap_or_else(|e| panic!("{e}"));
+        let current = exe_dir.join("heimdall.exe");
+        std::fs::write(&current, b"current").unwrap_or_else(|e| panic!("{e}"));
+        let mut ctx = tty();
+        ctx.home = Some(dir.path().join("home"));
+        assert!(
+            wsl_helper_moved_finding(&ctx, dir.path(), &current, false).is_none(),
+            "no state, no finding"
+        );
+        let paths = ctx.paths().unwrap_or_else(|e| panic!("{e:?}"));
+        paths.ensure().unwrap_or_else(|e| panic!("{e}"));
+        let db =
+            heimdall_store::layout::db_path(&paths.state_dir).unwrap_or_else(|e| panic!("{e}"));
+        drop(
+            Store::open(&db, std::sync::Arc::new(heimdall_store::NoFaults))
+                .unwrap_or_else(|e| panic!("{e}")),
+        );
+        assert!(
+            wsl_helper_moved_finding(&ctx, dir.path(), &current, false).is_none(),
+            "no WSL distribution, no finding"
+        );
+        let store = Store::open(&db, std::sync::Arc::new(heimdall_store::NoFaults))
+            .unwrap_or_else(|e| panic!("{e}"));
+        let record = heimdall_domain::environment::WslDistributionRecord {
+            guid: heimdall_contract::environment::DistributionGuid::parse(
+                "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0",
+            )
+            .unwrap_or_else(|e| panic!("{e:?}")),
+            name: "scratch".to_owned(),
+            mode_a: true,
+            mode_b: None,
+            cleanup_pending: false,
+            account: None,
+            namespace: None,
+            updated_at: heimdall_contract::Timestamp::now(),
+        };
+        store
+            .transaction(|tx| tx.put_wsl_distribution(&record))
+            .unwrap_or_else(|e| panic!("{e}"));
+        drop(store);
+        let f = wsl_helper_moved_finding(&ctx, dir.path(), &current, false)
+            .unwrap_or_else(|| panic!("a missing WSL helper with Mode A recorded is a finding"));
+        assert_eq!(f.code, finding::EXECUTABLE_MOVED);
+        assert_eq!(f.severity, FindingSeverity::Problem);
+        assert_eq!(f.subject.id.as_deref(), Some("wsl_helper"));
+        assert!(
+            f.message.contains("linux-x86_64") && f.message.contains("install.ps1"),
+            "{}",
+            f.message
+        );
+        let redacted = wsl_helper_moved_finding(&ctx, dir.path(), &current, true)
+            .unwrap_or_else(|| panic!("expected the redacted finding"));
+        assert!(
+            !redacted.message.contains("linux-x86_64") && redacted.message.contains("<redacted>"),
+            "{}",
+            redacted.message
+        );
+        let helper = exe_dir.join("linux-x86_64").join("heimdall");
+        std::fs::create_dir_all(helper.parent().unwrap_or(&exe_dir))
+            .unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(&helper, b"helper").unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            wsl_helper_moved_finding(&ctx, dir.path(), &current, false).is_none(),
+            "the helper is beside the executable: no finding"
         );
     }
 }

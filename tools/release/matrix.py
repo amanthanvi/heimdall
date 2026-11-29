@@ -21,7 +21,15 @@ PACKAGE_TITLE = "# Compatibility matrix\n\n"
 CANDIDATE = re.compile(r"[0-9a-f]{40}")
 RECORD_ID = re.compile(r"[a-z0-9][a-z0-9-]*\.json")
 LABELS = {"verified", "supported-with-limitations", "experimental", "unsupported", "not-tested"}
+SUPPORT = {"verified", "supported-with-limitations"}
+# ⟨M08 W4-RF4; ruling on W4B-6⟩ The account kinds a row and its evidence name (ADR-0014 §4.8:
+# a fresh account on a developer machine never closes a clean-machine row).
+ACCOUNT_KINDS = ("clean-machine", "fresh-account", "developer")
 STATUSES = ("blocked", "not_started", "in_progress", "implemented_unverified", "verified")
+# ⟨M08 W4-RF4; ruling on W4B-10⟩ The statuses a gate override may state with no record behind
+# it: none of them claims progress.
+NO_CLAIM = ("blocked", "not_started", "deferred_with_decision")
+PENDING = re.compile(r"(blocked|not_started|deferred_with_decision): \S")
 COLUMNS = (
     "#", "Environment", "Client", "Provider / signer", "Mechanism", "Label",
     "Gate evidence", "Versions and record start", "Record", "Limitation",
@@ -79,6 +87,26 @@ def version_values(record, prefixes):
                 yield version
 
 
+def support_matches_row(row, bindings, records):
+    """⟨M08 W4-RF4; ruling on W4B-6⟩ A support label's evidence is from the row's own platform
+    and account kind: the row declares both (`platform`, a prefix of an observation's
+    `platform`, and `account`), and every binding selects one observation (a `platform`
+    selector) whose `platform` begins with the row's and whose `account` is the row's."""
+    platform, account = row.get("platform"), row.get("account")
+    if not isinstance(platform, str) or not platform or account not in ACCOUNT_KINDS:
+        raise ValueError("a support label needs the row's platform and account kind "
+                         f"(`platform`, and `account`: one of {', '.join(ACCOUNT_KINDS)})")
+    for binding in bindings:
+        name = binding["record"]
+        if "platform" not in binding:
+            raise ValueError(f"{name}: a support label's binding needs a `platform` selector")
+        selected = selected_subrow(records.get(name), binding["platform"])
+        if not str(selected.get("platform", "")).startswith(platform):
+            raise ValueError(f"{name}: the selected observation is not on the row's platform {platform}")
+        if selected.get("account") != account:
+            raise ValueError(f"{name}: the selected observation's account kind is not the row's ({account})")
+
+
 def documented_limit(document, heading):
     # Use one named, top-level bullet. A removed or ambiguous source fails the check.
     blocks = re.split(r"(?m)^- ", document)[1:]
@@ -87,6 +115,30 @@ def documented_limit(document, heading):
         raise ValueError(f"one limitations.md bullet must begin with {heading!r}")
     excerpt = matches[0].split("\n\n", 1)[0].strip()
     return f"{excerpt} (`docs/user/limitations.md`)"
+
+
+def check_gate_overrides(row, status):
+    """⟨M08 W4-RF4; ruling on W4B-10⟩ A row's `draft_gate` is a status of the evidence
+    vocabulary, and one that claims progress (`in_progress`, `implemented_unverified`,
+    `verified`) never states more than the cited records show (`status`: their aggregate, or
+    `None` when the row cites none). A `pending` text begins with a status that claims nothing
+    (`blocked: `, `not_started: ` or `deferred_with_decision: `) and then gives its reason."""
+    draft_gate = row.get("draft_gate")
+    if draft_gate is not None:
+        if draft_gate not in (*STATUSES, "deferred_with_decision"):
+            raise ValueError(f"draft_gate {draft_gate!r} is not an evidence status")
+        if draft_gate not in NO_CLAIM and (
+            status not in STATUSES or STATUSES.index(draft_gate) > STATUSES.index(status)
+        ):
+            raise ValueError(
+                f"draft_gate {draft_gate!r} states more than the cited records show ({status})"
+            )
+    pending = row.get("pending")
+    if pending is not None and not (isinstance(pending, str) and PENDING.match(pending)):
+        raise ValueError(
+            "pending must begin with `blocked: `, `not_started: ` or "
+            "`deferred_with_decision: ` and give its reason"
+        )
 
 
 def evidence_fields(row, records, limits, candidate):
@@ -132,6 +184,7 @@ def evidence_fields(row, records, limits, candidate):
 
     # Baseline gate and plan gaps can describe missing inputs without an evidence
     # record. They never supply the product-support label.
+    check_gate_overrides(row, status if statuses else None)
     gate = status
     if not candidate:
         gate = row.get("draft_gate", "; ".join(dict.fromkeys(statuses)) or status)
@@ -139,10 +192,12 @@ def evidence_fields(row, records, limits, candidate):
         gate = row["pending"]
 
     label = row.get("candidate_label", "not-tested") if candidate else "not-tested"
-    if label in {"verified", "supported-with-limitations"} and (
+    if label in SUPPORT and (
         not statuses or any(status != "verified" for status in statuses)
     ):
         raise ValueError("claimed support needs verified evidence for this combination")
+    if label in SUPPORT:
+        support_matches_row(row, bindings, records)
     if not excerpts:
         heading = row.get("limit", "What was not run before this release:")
         excerpts.append(documented_limit(limits, heading))
@@ -262,7 +317,65 @@ def self_test():
             else:
                 if error or count != 1:
                     raise ValueError(f"self-test {name}: unexpected acceptance")
-    print("matrix_rows_cite_existing_records self-test: 4 cases, 0 failed")
+        # ⟨M08 W4-RF4; ruling on W4B-6⟩ A support label needs evidence from the row's own
+        # platform and account kind.
+        observed = {"rows": [
+            {"platform": "windows-11-x86_64 (clean VM)", "status": "verified", "account": "clean-machine"},
+            {"platform": "macos-arm64 (developer Mac)", "status": "verified", "account": "fresh-account"},
+        ]}
+        (root / "journey.json").write_text(json.dumps(dict(fixture, observed_result=observed)),
+                                           encoding="utf-8")
+        limits = "- **What was not run before this release:** fixture.\n"
+        base = {"id": "W", "environment": "Windows x86-64, clean VM", "client": "c", "provider": "p",
+                "mechanism": "m", "candidate_label": "verified", "platform": "windows-11",
+                "account": "clean-machine",
+                "candidate": [{"record": "journey.json", "platform": "windows-11"}]}
+        support = (
+            ("the row's own platform and account kind", base, None),
+            ("another platform's observation",
+             dict(base, candidate=[{"record": "journey.json", "platform": "macos"}]),
+             "not on the row's platform"),
+            ("another account kind", dict(base, account="fresh-account"), "account kind is not the row's"),
+            ("a binding without a platform selector", dict(base, candidate=[{"record": "journey.json"}]),
+             "needs a `platform` selector"),
+            ("a row without its platform", {k: v for k, v in base.items() if k != "platform"},
+             "needs the row's platform"),
+        )
+        # ⟨M08 W4-RF4; ruling on W4B-10⟩ The gate overrides: draft rows (no candidate commit).
+        draft = {k: v for k, v in base.items() if k not in ("candidate", "candidate_label")}
+        draft["draft"] = [{"record": "valid.json"}]
+        gates = (
+            ("a draft_gate that claims nothing", dict(draft, draft_gate="blocked"), None),
+            ("a draft_gate the records support", dict(draft, draft_gate="verified"), None),
+            ("a draft_gate outside the vocabulary", dict(draft, draft_gate="blokced"),
+             "is not an evidence status"),
+            ("a draft_gate above the records",
+             dict(draft, draft_gate="verified", draft=[{"record": "journey.json", "platform": "linux"}]),
+             "states more than the cited records show"),
+            ("a draft_gate that claims progress with no record",
+             dict(draft, draft_gate="in_progress", draft=[]), "states more than the cited records show"),
+            ("a pending text with its status", dict(draft, draft=[], pending="blocked: B15, no VM"), None),
+            ("a pending text that claims progress", dict(draft, draft=[], pending="verified: on the PC"),
+             "pending must begin with"),
+            ("a pending text with no reason", dict(draft, draft=[], pending="blocked:"),
+             "pending must begin with"),
+        )
+        (root / "journey.json").write_text(json.dumps(dict(
+            fixture, observed_result={"rows": [dict(observed["rows"][0], platform="linux-x86_64",
+                                                    status="blocked")]},
+        )), encoding="utf-8")
+        records = Records(root)
+        for name, row, error in gates:
+            try:
+                evidence_fields(row, records, limits, None)
+            except ValueError as exc:
+                if not error or error not in str(exc):
+                    raise ValueError(f"self-test {name}: {exc}") from exc
+            else:
+                if error:
+                    raise ValueError(f"self-test {name}: unexpected acceptance")
+    cases = 4 + len(support) + len(gates)
+    print(f"matrix_rows_cite_existing_records self-test: {cases} cases, 0 failed")
 
 
 def check_file(path, markdown, expected, records, candidate=None):

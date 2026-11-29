@@ -470,7 +470,11 @@ classify(record, marker, hash, now)`).
     leaving an expired-key marker of its caller-namespaced key until `marker_until`: a replay
     of the key is `REQUEST_EXPIRED` until then (`Txn::purge_settled_widening`,
     `widening::submit_bound`). An approved record with no result (`OUTCOME_UNKNOWN`) is never
-    purged.
+    purged. ⟨2026-11-29, M08 W4-RF4; ruling on W4A-4⟩ The purge runs only on a runner's store,
+    and only on paired records (those whose `remote_widening` side row is `paired`): a local
+    widening record (`route add`, `transport enable`), on any store, and every decision on
+    every other store, is never purged. On a runner after a restore, this purge is the second
+    reason a decision reference can be unrecorded (§19.3, H13's unrecorded references).
   - **The caps, and the override.** What has no authority effect on the runner is capped,
     with `BACKPRESSURE` and nothing recorded past a cap: bare tombstones (256 per producer, 1,024
     in total), in-force revisions whose scope matches nothing on the runner (256 per producer),
@@ -2805,7 +2809,7 @@ release --request-id` arrive with their checks); H11 (M08 U3c), H12 and H15 (U2b
 | H3, Q8 | `state status|restore|reset|repair` skeletons; `StateStatus`, `RestoreReport`, `ResetReport`, `RepairReport`; §19.4's authority rule | same | U2b |
 | H4, H10 | `state_corrupt`, `state_newer_than_build`, `state_restored_authority_ended`, `client_quarantined_after_restore`, `invitation_void_after_restore`, `exposure_disabled_after_restore`; one event type `state_restored` (declared by name; `EventType` gains it with its emitter) with `StateRestoredPayload` | `envelope::reason::REV7`, `contract::lifecycle` | U2b |
 | H5 | `executable_moved` (a name) | `contract::lifecycle` | U2b |
-| H6 | `migration_backup`, `earlier_store_generation`, `previous_binary`, `git_block_moved` (names; `RemainingArtifactKind` gains them with their emitters) | `contract::lifecycle::residue_kind` | U2b |
+| H6 | `migration_backup`, `earlier_store_generation`, `previous_binary`, `git_block_moved` (names; `RemainingArtifactKind` gains them with their emitters); ⟨2026-11-29, M08 W4-RF4; ruling on W4B-3⟩ `log`, a file in Heimdall's log directory (ADR-0014 §3.4's "logs"); ⟨2026-11-29, M08 W4-RF4; review W4B-8⟩ `git_block_moved` is also the rollback preview's finding code, registered in `contract::doctor::finding::M08` | `contract::lifecycle::residue_kind` | U2b |
 | H7 | `BuildProvenance` | `contract::lifecycle` | U3 |
 | H8 | — (§19.1) | — | M08 candidate |
 | H9 | Migration 0014 | `crates/store/migrations/0014_restore_epoch.sql` | U2b writers |
@@ -2869,9 +2873,15 @@ steady state.
 U2b-3a-F, option A).** Once the restore epoch is above 0, a `dec_` reference with no recorded
 decision answers `DECISION_STALE` / `restore_epoch_stale` (effect `none`, next `fix_request`),
 never `NOT_FOUND`, and writes nothing. Every decision minted under the current epoch is recorded
-in the current generation and decision records are never purged (§7.4), so an unrecorded
-reference cannot be current. A recorded decision keeps its existing answers, and at epoch 0 an
-unrecorded reference keeps `NOT_FOUND`. The post-1.0 alternative (option B) is to carry the
+in the current generation, and decision records are never purged on any store except a
+runner's, where R4 purges settled paired widening records after the retention period (§7.4,
+R4). So an unrecorded reference cannot be a current decision that can still be decided.
+⟨2026-11-29, M08 W4-RF4; ruling on W4A-4⟩ On a runner it is either a decision raised before the
+restore or a paired record R4 settled and purged. Both mean the reference cannot be decided and
+the request must be made again, so the answer is the same, and its message names both causes:
+"this decision is not recorded on this runner: it was raised before the state was restored, or
+it was settled and purged after the retention period; request it again". A recorded decision
+keeps its existing answers, and at epoch 0 an unrecorded reference keeps `NOT_FOUND`. The post-1.0 alternative (option B) is to carry the
 restore epoch in the `dec_` ID format.
 
 **H13's `access release` request IDs (orchestrator ruling, 2026-11-26; M08 W4 U2b-3a,

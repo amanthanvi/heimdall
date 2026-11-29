@@ -519,8 +519,15 @@ pub mod finding {
     /// §3.4).
     pub const EXECUTABLE_MOVED: &str = crate::lifecycle::EXECUTABLE_MOVED;
 
-    /// ⟨M08⟩ The findings M08 adds (ADR-0014 H5); [`ALL`] stays M02's list.
-    pub const M08: &[&str] = &[EXECUTABLE_MOVED];
+    /// ⟨M08 U2b-4; W4-RF4, review W4B-8⟩ The rollback preview's warning that Heimdall's Git
+    /// include block was moved to the other global Git file, which the rollback leaves for the
+    /// owner to remove (ADR-0014 §3.4). The same token is the residue kind uninstall lists
+    /// (`crate::lifecycle::residue_kind::GIT_BLOCK_MOVED`).
+    pub const GIT_BLOCK_MOVED: &str = crate::lifecycle::residue_kind::GIT_BLOCK_MOVED;
+
+    /// ⟨M08⟩ The findings M08 adds (ADR-0014 H5; ⟨W4-RF4⟩ U2b-4's moved Git block); [`ALL`]
+    /// stays M02's list.
+    pub const M08: &[&str] = &[EXECUTABLE_MOVED, GIT_BLOCK_MOVED];
 }
 
 /// How a probe level ended.

@@ -423,8 +423,11 @@ def release_feature_set(label):
     return set(filter(None, re.split(r"[\s,]+", match.group(1) or "")))
 
 
-def verify(src, target=None, forbid=(), index=None, allow_exact=(), candidate=False, inspected=None):
-    """Return the list of failures for `src` (empty when it passes)."""
+def verify(src, target=None, forbid=(), index=None, allow_exact=(), candidate=False, inspected=None,
+           binding=None):
+    """Return the list of failures for `src` (empty when it passes). `binding`: the candidate
+    flow's check (`release_payload.candidate_binding` over this checkout's Git and evidence
+    unless given; the self-test gives its own)."""
     failures = []
     fail = failures.append
     if index is not None:
@@ -568,6 +571,11 @@ def verify(src, target=None, forbid=(), index=None, allow_exact=(), candidate=Fa
         elif release_target and set(executables) != {"heimdall"}:
             fail("release must contain exactly the platform's heimdall executable")
         PAYLOAD["check"](Path(root), files, release_target, candidate, fail)
+        # ⟨M08 W4-RF4; ruling on W4B-5⟩ A candidate's matrix, build record and release notes
+        # are bound to the tested commit and to the archive's own commit, its child.
+        if candidate:
+            for problem in (binding or PAYLOAD["candidate_binding"])(Path(root), rec):
+                fail(problem)
         if not failures and inspected is not None:
             inspected(Path(root), rec)
     return failures
@@ -860,7 +868,7 @@ def self_test():
             nonlocal checks, bad
             checks += 1
             root = _tree(tmp, f"payload-{checks}", files)
-            got = verify(root, candidate=candidate)
+            got = verify(root, candidate=candidate, binding=lambda *_: [])
             if (not got) != (expected is None) or (expected and not any(expected in g for g in got)):
                 bad += 1
                 print(f"self-test FAILED: {label}: {got}")
@@ -897,6 +905,62 @@ def self_test():
             if code != expected or (expected and "still a placeholder" not in output):
                 bad += 1
                 print("self-test FAILED: placeholder matrix CLI check")
+        # ⟨M08 W4-RF4; ruling on W4B-5⟩ The candidate flow's binding: the tested commit X is
+        # the build commit's first parent, the build commit changes only the matrix slot, every
+        # cited record is at X, and the build record and release notes name both commits.
+        tool = runpy.run_path(str(PAYLOAD["REPO"] / "tools" / "release" / "matrix.py"))
+        tested, built = "c" * 40, "d" * 40
+        evidence = Path(tmp) / "binding-evidence"
+        evidence.mkdir()
+        fixture = {"case_id": "A31", "status": "verified", "requirement_ids": [],
+                   "build_commit": tested, "artifact_digest": None, "environment": "fixture",
+                   "provider_versions": ["fixture ssh 9.6"], "started_at": "2026-11-26T12:00:00Z",
+                   "commands_or_harness": "fixture", "observed_result": "fixture result",
+                   "evidence_paths": [], "limitations": ["fixture limitation"]}
+        for name, record in (("at-x", fixture), ("elsewhere", dict(fixture, build_commit="e" * 40))):
+            (evidence / f"{name}.json").write_text(json.dumps(record), encoding="utf-8")
+
+        def matrix(cited, sha=tested):
+            row = f"| R1 | Fixture OS | SSH | Agent | Sign | verified | verified | SSH 9.6 | `{cited}.json` | Limit |"
+            return "\n".join(["# Compatibility matrix", "", tool["BEGIN"], "",
+                              f"Candidate build: `{sha}`.", "", tool["HEADER"], tool["SEPARATOR"], row,
+                              "", tool["END"], ""]).encode()
+
+        def git(parent=tested, changed=(PAYLOAD["SLOT"],)):
+            def run(*args):
+                if args[:3] == ("rev-parse", "--verify", "--quiet") and args[3] == f"{built}^1":
+                    return f"{parent}\n" if parent else None
+                if args[:3] == ("diff", "--name-only", "--no-renames") and args[4] == built:
+                    return "".join(f"{c}\n" for c in changed)
+                return None
+            return run
+
+        notes = PAYLOAD["build_section"](built, tested).encode()
+        good = {PAYLOAD["MATRIX"]: matrix("at-x"), PAYLOAD["NOTES"]: notes}
+        record = {"commit": built, "tested_commit": tested}
+        for label, files, rec, run, expected in (
+            ("a bound candidate", good, record, git(), None),
+            ("the tested commit is not the first parent", good, record, git(parent="f" * 40),
+             "is not the first parent"),
+            ("a root build commit", good, record, git(parent=None), "is not the first parent"),
+            ("the build commit changes more than the matrix", good, record,
+             git(changed=(PAYLOAD["SLOT"], "crates/heimdall/src/main.rs")), "changes more than the matrix slot"),
+            ("a cited record from another build", dict(good, **{PAYLOAD["MATRIX"]: matrix("elsewhere")}),
+             record, git(), "build_commit differs"),
+            ("a matrix with no candidate build", dict(good, **{PAYLOAD["MATRIX"]: PAYLOAD["MATRIX_MARKER"]}),
+             record, git(), "names no candidate build"),
+            ("a build record without the tested commit", good, {"commit": built}, git(),
+             "does not name the tested commit"),
+            ("release notes without the archive's commit",
+             dict(good, **{PAYLOAD["NOTES"]: PAYLOAD["build_section"]("a" * 40, tested).encode()}),
+             record, git(), "does not name both"),
+        ):
+            checks += 1
+            root = Path(_tree(tmp, f"binding-{checks}", files))
+            got = PAYLOAD["candidate_binding"](root, rec, git=run, evidence=evidence)
+            if (not got) != (expected is None) or (expected and not any(expected in g for g in got)):
+                bad += 1
+                print(f"self-test FAILED: {label}: {got}")
     print(f"verify_artifact self-test: {len(cases) + 15 + checks} cases, {bad} failed")
     return 1 if bad else 0
 

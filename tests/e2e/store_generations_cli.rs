@@ -410,9 +410,36 @@ struct ChildGuard(Option<std::process::Child>);
 impl Drop for ChildGuard {
     fn drop(&mut self) {
         if let Some(mut child) = self.0.take() {
+            // ⟨M08 W4-RF4, J74-5⟩ A child given a pipe for stdin is ended by closing it, then
+            // waited for. On Windows `heimdall run` waits for its own child, which inherits that
+            // pipe and ends at its end; killing `heimdall run` instead would leave that child
+            // running with the scratch directory as its current directory, so the directory
+            // could not be removed (job 74 found it left behind, empty).
+            if child.stdin.take().is_some() {
+                let deadline = Instant::now() + Duration::from_secs(10);
+                while Instant::now() < deadline {
+                    if matches!(child.try_wait(), Ok(Some(_))) {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            }
             let _ = child.kill();
             let _ = child.wait();
         }
+    }
+}
+
+/// ⟨M08 W4-RF4, J74-5⟩ A scratch login-entry key, `HKCU\Software\HeimdallTest\<unique>`,
+/// deleted when the test that made it ends, pass or fail (with `HKCU\Software\HeimdallTest`
+/// when that is then empty: `delete_scratch_key`).
+#[cfg(windows)]
+struct ScratchKey(String);
+
+#[cfg(windows)]
+impl Drop for ScratchKey {
+    fn drop(&mut self) {
+        let _ = heimdall_runtime::autostart::windows::delete_scratch_key(&self.0);
     }
 }
 
@@ -547,17 +574,21 @@ fn stop_preview_lists_what_stopping_interrupts() {
         run_cmd.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
         run_cmd.args(["/bin/sleep", "30"]);
     }
+    // ⟨M08 W4-RF4, J74-5⟩ On Windows `heimdall run` starts its child rather than becoming it,
+    // so the child is `sort.exe` reading the pipe this test holds: it ends when the test
+    // closes the pipe (`ChildGuard`), pass or fail, and never outlives the scratch directory.
     #[cfg(windows)]
     {
         let windows = std::env::var_os("SystemRoot").expect("SystemRoot");
-        let ping = std::path::PathBuf::from(&windows).join("System32/PING.EXE");
+        let sort = std::path::PathBuf::from(&windows).join("System32/sort.exe");
         run_cmd
             .env("SystemRoot", &windows)
             .env("PATH", std::path::PathBuf::from(&windows).join("System32"))
             .env("USERPROFILE", root.join("account"))
             .env("TEMP", root)
             .env("TMP", root)
-            .args([ping.to_str().unwrap(), "127.0.0.1", "-n", "31"]);
+            .stdin(Stdio::piped())
+            .args([sort.to_str().unwrap()]);
     }
     let run_guard = ChildGuard(Some(run_cmd.spawn().unwrap()));
 
@@ -746,6 +777,8 @@ fn moved_executable_is_a_doctor_finding_and_never_a_silent_break() {
         "Software\\HeimdallTest\\moved-exe-{}",
         std::process::id()
     ));
+    #[cfg(windows)]
+    let _login_key = ScratchKey(login_root.to_string_lossy().into_owned());
 
     let old_exe = scratch.dir.path().join("old-install/heimdall");
     let token = installation_token(&paths.state_dir);
@@ -932,8 +965,15 @@ fn uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairin
         .unwrap();
     }
 
-    // 2. Plant a migration backup beside the store.
+    // ⟨W4B-9⟩ Beside the genuine earlier generation: a generation directory with no operation
+    // record (a staged leftover's shape) and a stray file. Neither is an earlier generation.
+    let generations = paths.state_dir.join("generations");
+    std::fs::create_dir(generations.join("g-unfinished")).unwrap();
+    std::fs::write(generations.join("stray-file"), b"not a generation").unwrap();
+
+    // 2. Plant a migration backup beside the store, and (⟨W4B-3⟩) a log in the log directory.
     std::fs::write(paths.state_dir.join("state.db.v12.backup"), b"old-state").unwrap();
+    std::fs::write(paths.log_dir.join("heimdall.log"), b"redacted diagnostics").unwrap();
 
     // 3. Plant a moved Git include block in the XDG global Git config under scratch SSH home.
     let xdg_git = scratch.dir.path().join("ssh-home/.config/git/config");
@@ -952,7 +992,7 @@ fn uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairin
     //    the current generation's store.
     let remote_env = EnvironmentId::from_random_bytes([91; 16]);
     let remote_client = ClientId::from_random_bytes([92; 16]);
-    {
+    let runner_env = {
         let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
         let store = Store::open(&db, Arc::new(NoFaults)).unwrap();
         store
@@ -996,7 +1036,26 @@ fn uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairin
                 Ok(())
             })
             .unwrap();
-    }
+        // ⟨W4B-4⟩ The store is the runner's (`remote init`'s marker): its own environment ID is
+        // the one a controller revokes the client under.
+        heimdall_runtime::paired::init_runner(&store).unwrap()
+    };
+
+    // 4b. ⟨W4B-4⟩ The runner account's authorized_keys: a line of the owner's own, then the
+    //     client's management line. Both keys are generated for this run, and only their
+    //     public halves are written.
+    let own_key = heimdall_credential::cert::SecretCaKey::generate().unwrap();
+    let mgmt_key = heimdall_credential::cert::SecretCaKey::generate().unwrap();
+    let (own_public, mgmt_public) = (
+        own_key.public_openssh().unwrap().trim().to_owned(),
+        mgmt_key.public_openssh().unwrap().trim().to_owned(),
+    );
+    let keys_file = scratch.dir.path().join("ssh-home/.ssh/authorized_keys");
+    let keys_text = format!(
+        "{own_public} owner@laptop\nrestrict,command=\"exec \\\"/opt/heimdall/bin/heimdall\\\" remote serve --client {c} --home \\\"/srv/runner/hh\\\"\" {mgmt_public} heimdall-mgmt:{c}\n",
+        c = remote_client.as_str(),
+    );
+    std::fs::write(&keys_file, &keys_text).unwrap();
 
     // 5. Run uninstall through the copied real binary (JSON and human).
     let json_out = scratch.run_bin(&copied_bin, &["uninstall"], true, &[]);
@@ -1060,6 +1119,7 @@ fn uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairin
         (residue_kind::EARLIER_STORE_GENERATION, "authority_records"),
         (residue_kind::PREVIOUS_BINARY, "public"),
         (residue_kind::GIT_BLOCK_MOVED, "identifiers"),
+        (residue_kind::LOG, "identifiers"),
     ] {
         let item = remaining
             .iter()
@@ -1069,6 +1129,23 @@ fn uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairin
             });
         assert_eq!(item["sensitivity"], expected_sensitivity, "{expected_kind}");
     }
+    // ⟨W4B-9⟩ Only the generation with its operation record is listed as an earlier one.
+    let earlier: Vec<&str> = remaining
+        .iter()
+        .filter(|r| r["kind"] == residue_kind::EARLIER_STORE_GENERATION)
+        .filter_map(|r| r["path_display"].as_str())
+        .collect();
+    assert_eq!(
+        earlier.len(),
+        1,
+        "a record-less entry was listed as an earlier generation: {earlier:?}"
+    );
+    assert!(
+        earlier
+            .iter()
+            .all(|p| !p.ends_with("g-unfinished") && !p.ends_with("stray-file")),
+        "{earlier:?}"
+    );
 
     let pairings = &env["data"]["remote_pairings"];
     let envs = pairings["environments"].as_array().unwrap();
@@ -1083,16 +1160,49 @@ fn uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairin
         }),
         "missing paired remote environment: {pairings}"
     );
+    // ⟨W4B-4⟩ The client's removal is the controller's command, with both values filled in.
+    let revoke = format!(
+        "heimdall environment revoke-client {} {}",
+        runner_env.as_str(),
+        remote_client.as_str()
+    );
     let clients = pairings["clients"].as_array().unwrap();
     assert!(
         clients.iter().any(|c| {
             c["client_id"] == remote_client.as_str()
-                && c["command"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .contains("heimdall environment revoke-client")
+                && c["command"] == revoke.as_str()
+                && c["run_on"] == "controller"
         }),
-        "missing paired remote client: {pairings}"
+        "missing paired remote client, or its command is not the controller's `{revoke}`: {pairings}"
+    );
+    // ⟨W4B-4⟩ The management line left in authorized_keys is named (file, line, fingerprint),
+    // and no key material is shown.
+    let keys = &pairings["authorized_keys"];
+    assert!(
+        keys["path_display"]
+            .as_str()
+            .is_some_and(|p| p.starts_with('~') && p.ends_with("authorized_keys")),
+        "the management lines' file is not named: {pairings}"
+    );
+    let mgmt_fingerprint = mgmt_key.fingerprint().unwrap();
+    assert_eq!(
+        keys["lines"],
+        serde_json::json!([{
+            "line": 2,
+            "client_id": remote_client.as_str(),
+            "key_fingerprint": mgmt_fingerprint.as_str(),
+        }]),
+        "{pairings}"
+    );
+    let key_material = |out: &[u8]| {
+        let out = String::from_utf8_lossy(out);
+        [&own_public, &mgmt_public]
+            .iter()
+            .any(|k| out.contains(k.split_whitespace().nth(1).unwrap()))
+    };
+    assert!(
+        !key_material(&json_out.stdout),
+        "uninstall printed key material"
     );
     assert!(
         pairings["note"]
@@ -1105,7 +1215,13 @@ fn uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairin
     // Human output also names each residue kind, its sensitivity, and the remote pairings.
     let human_out = scratch.run_bin(&copied_bin, &["uninstall"], false, &[]);
     assert!(human_out.status.success(), "{human_out:?}");
+    assert!(
+        !key_material(&human_out.stdout),
+        "uninstall printed key material"
+    );
     let human = String::from_utf8_lossy(&human_out.stdout);
+    let on_controller = format!("on the controller, run `{revoke}`");
+    let line_named = format!("line 2: client {}", remote_client.as_str());
     for needle in [
         residue_kind::MIGRATION_BACKUP,
         residue_kind::EARLIER_STORE_GENERATION,
@@ -1115,7 +1231,12 @@ fn uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairin
         remote_client.as_str(),
         "heimdall environment remove",
         "offline target",
+        &on_controller,
+        &line_named,
+        mgmt_fingerprint.as_str(),
     ] {
         assert!(human.contains(needle), "missing `{needle}` in:\n{human}");
     }
+    // Uninstall never edits authorized_keys.
+    assert_eq!(std::fs::read_to_string(&keys_file).unwrap(), keys_text);
 }

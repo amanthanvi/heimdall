@@ -1851,8 +1851,9 @@ impl PairedRunner {
             )),
             Ok((false, true)) => Some(refuse(
                 reason::CLIENT_QUARANTINED_AFTER_RESTORE,
-                "this client was quarantined when the runner's state was restored: it is not \
-                 admitted until the runner's owner reauthorizes it at the runner",
+                "this client was quarantined when the runner's state was restored, and it is not \
+                 admitted again: the runner's owner revokes it and invites this device again \
+                 (`heimdall environment revoke-client`, then `heimdall environment invite`)",
             )),
             Ok((false, false)) => None,
             Err(_) => Some(

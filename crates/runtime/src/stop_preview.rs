@@ -8,7 +8,6 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
 
 use heimdall_contract::ids::OperationId;
 use heimdall_contract::issuer::CaState;
@@ -30,6 +29,36 @@ pub enum StopPreviewError {
     /// The runtime advertisement failed its trust check.
     #[error("the runtime advertisement is not trusted: {0:?}")]
     UntrustedAdvertisement(std::io::ErrorKind),
+    /// ⟨W4B-1⟩ A runtime is running and its store could not be read, so what stopping it would
+    /// interrupt is unknown: no preview is answered (never counts from an unread store).
+    #[error("a runtime is running and its state could not be read: {0}")]
+    StateUnreadable(StateUnreadable),
+}
+
+/// ⟨W4B-1⟩ Why the store of a running runtime could not be read for the preview.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum StateUnreadable {
+    /// The store's schema is not this build's: `newer` than this build supports
+    /// (`state_newer_than_build`), or older (the runtime runs an earlier build, and this build
+    /// would migrate the store when it serves it).
+    #[error("its schema is {} than this build's", if *newer { "newer" } else { "older" })]
+    OtherVersion {
+        /// Whether the store is newer than this build.
+        newer: bool,
+    },
+    /// The state is missing, damaged, busy or unreadable (the store's redacted reason).
+    #[error("{0}")]
+    Unreadable(String),
+}
+
+impl StateUnreadable {
+    fn of(e: &StoreError) -> Self {
+        match e {
+            StoreError::NewerSchema { .. } => Self::OtherVersion { newer: true },
+            StoreError::OlderSchema { .. } => Self::OtherVersion { newer: false },
+            other => Self::Unreadable(other.to_string()),
+        }
+    }
 }
 
 /// Collect a complete, read-only [`StopPreview`] for `paths`.
@@ -39,7 +68,9 @@ pub enum StopPreviewError {
 ///
 /// # Errors
 /// [`StopPreviewError::UntrustedAdvertisement`] when `instance.json` is present but fails
-/// the owner/format trust check.
+/// the owner/format trust check. ⟨W4B-1⟩ [`StopPreviewError::StateUnreadable`] when a runtime
+/// is running and its store cannot be read: what stopping it would interrupt is unknown. With
+/// no runtime running, stopping interrupts nothing, and the preview says so whatever the store.
 pub fn collect(paths: &Paths) -> Result<StopPreview, StopPreviewError> {
     let running = match InstanceInfo::read_valid(&paths.runtime_dir) {
         Ok(Some(_)) => true,
@@ -58,22 +89,37 @@ pub fn collect(paths: &Paths) -> Result<StopPreview, StopPreviewError> {
         migration_backups,
         issuer_key_access: None,
     };
-    if !paths.state_dir.is_dir() {
-        return Ok(preview);
+    match read_store(paths, running, &mut preview) {
+        Err(why) if running => Err(StopPreviewError::StateUnreadable(why)),
+        _ => Ok(preview),
     }
-    let Ok(db) = heimdall_store::layout::db_path(&paths.state_dir) else {
-        return Ok(preview);
-    };
+}
+
+/// Read the installation's store into `preview` (read only); `Err` when there is no store to
+/// read or it cannot be read.
+fn read_store(
+    paths: &Paths,
+    running: bool,
+    preview: &mut StopPreview,
+) -> Result<(), StateUnreadable> {
+    if !paths.state_dir.is_dir() {
+        return Err(StateUnreadable::Unreadable(
+            "the state directory is missing".to_owned(),
+        ));
+    }
+    let db =
+        heimdall_store::layout::db_path(&paths.state_dir).map_err(|e| StateUnreadable::of(&e))?;
     if std::fs::symlink_metadata(&db).is_err() {
-        return Ok(preview);
+        return Err(StateUnreadable::Unreadable(
+            "the state database is missing".to_owned(),
+        ));
     }
     read_family_no_write(&db, |opened| {
-        let Ok(store) = opened else {
-            return;
-        };
-        let _ = store.transaction(|tx| populate_from_txn(tx, running, &mut preview));
-    });
-    Ok(preview)
+        let store = opened.map_err(|e| StateUnreadable::of(&e))?;
+        store
+            .transaction(|tx| populate_from_txn(tx, running, preview))
+            .map_err(|e| StateUnreadable::of(&e))
+    })
 }
 
 /// Populate `preview` inside one read-only store transaction.
@@ -258,8 +304,9 @@ pub fn count_migration_backups(state_dir: &Path) -> u64 {
 ///   (`mode=ro&readonly_shm=1`).
 /// * No `-wal`: `Store::open_read_only_quiescent` in place (`mode=ro&immutable=1`).
 /// * `-wal` present without `-shm`: copies `db` and `db-wal` into a private owner-only
-///   scratch directory in `std::env::temp_dir()`, opens the copy read-only, and removes
-///   the scratch directory before returning.
+///   scratch directory in `std::env::temp_dir()` (`platform::private_scratch_dir`: mode
+///   `0700`, or the protected owner-only DACL on Windows), opens the copy read-only, and
+///   removes the scratch directory before returning.
 fn read_family_no_write<T>(db: &Path, read: impl FnOnce(Result<Store, StoreError>) -> T) -> T {
     let with = |sfx: &str| {
         let mut p = db.as_os_str().to_owned();
@@ -274,7 +321,8 @@ fn read_family_no_write<T>(db: &Path, read: impl FnOnce(Result<Store, StoreError
     if !has_wal {
         return read(Store::open_read_only_quiescent(db, Arc::new(NoFaults)));
     }
-    let scratch = scratch_dir();
+    // ⟨W4B-11⟩ Owner-only on every platform (`platform::private_scratch_dir`).
+    let scratch = crate::platform::private_scratch_dir("hm-stop-preview");
     let copied = scratch.as_ref().map_err(|_| ()).and_then(|dir| {
         let copy = dir.join("state.db");
         std::fs::copy(db, &copy).map_err(|_| ())?;
@@ -291,21 +339,6 @@ fn read_family_no_write<T>(db: &Path, read: impl FnOnce(Result<Store, StoreError
         let _ = std::fs::remove_dir_all(dir);
     }
     out
-}
-
-fn scratch_dir() -> std::io::Result<PathBuf> {
-    use std::hash::BuildHasher as _;
-    let tag = std::hash::RandomState::new().hash_one((std::process::id(), Instant::now()));
-    let dir =
-        std::env::temp_dir().join(format!("hm-stop-preview-{}-{tag:016x}", std::process::id()));
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt as _;
-        std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
-    }
-    #[cfg(not(unix))]
-    std::fs::create_dir(&dir)?;
-    Ok(dir)
 }
 
 #[cfg(test)]
@@ -767,5 +800,106 @@ mod tests {
                 offline_backup_recorded: true,
             })
         );
+    }
+
+    /// ⟨W4B-1; the W4B reviewer's probe, kept⟩ ADR-0014 §3.2 item 2: the stop preview is
+    /// complete. A live runtime serves a store this build cannot read (here a store one schema
+    /// version older than this build, as the next release's executable sees it before its
+    /// update migrates the store). The preview must not report that stopping interrupts
+    /// nothing: it refuses, saying the state could not be read.
+    #[cfg(unix)]
+    #[test]
+    fn the_preview_of_a_store_it_cannot_read_is_refused() {
+        use std::io::{Seek as _, SeekFrom, Write as _};
+        use std::os::unix::fs::PermissionsExt as _;
+
+        use heimdall_ipc::{EndpointKind, EndpointPaths};
+
+        let home = tempfile::tempdir().unwrap();
+        let paths = Paths::under(home.path());
+        paths.ensure().unwrap();
+        {
+            let _lock = crate::InstanceLock::try_acquire(&paths.state_dir).unwrap();
+            let opened = crate::state_store::open_locked(
+                &paths.state_dir,
+                Arc::new(NoFaults),
+                Timestamp::now(),
+            )
+            .unwrap();
+            let self_env = crate::paired::init_runner(&opened.store).unwrap();
+            let now = Timestamp::now();
+            opened
+                .store
+                .transaction(|tx| {
+                    tx.insert_managed_environment(&ManagedEnvironment {
+                        environment: EnvironmentId::from_random_bytes([7; 16]),
+                        controller: self_env.clone(),
+                        realization: EnvironmentRealization::Container {
+                            label: "probe".into(),
+                            dir_tag: "0123456789abcdef".into(),
+                        },
+                        state: ManagedState::Active,
+                        created_at: now,
+                        updated_at: now,
+                    })
+                })
+                .unwrap();
+            drop(opened);
+        }
+        // A live advertisement: this test process, with both of its endpoints listening.
+        let endpoints = EndpointPaths::for_runtime(&paths.runtime_dir, "");
+        let mut listeners = Vec::new();
+        for kind in [EndpointKind::Control, EndpointKind::Signing] {
+            let path = endpoints.path(kind).to_path_buf();
+            listeners.push(std::os::unix::net::UnixListener::bind(&path).unwrap());
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        InstanceInfo {
+            pid: std::process::id(),
+            started_at: InstanceInfo::current_started_at().unwrap(),
+            version: "probe".into(),
+            control_endpoint: endpoints.control.to_string_lossy().into_owned(),
+            signing_endpoint: endpoints.signing.to_string_lossy().into_owned(),
+        }
+        .write(&paths.runtime_dir)
+        .unwrap();
+
+        let readable = collect(&paths).unwrap();
+        assert!(readable.running);
+        assert_eq!(readable.environment_endpoints.len(), 1, "{readable:?}");
+        assert!(
+            readable.remote.iter().any(|r| r.kind == "runner"),
+            "{readable:?}"
+        );
+
+        // The same store as a build one schema version newer reads it (SQLite header:
+        // user_version).
+        let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+        let mut file = std::fs::OpenOptions::new().write(true).open(&db).unwrap();
+        file.seek(SeekFrom::Start(60)).unwrap();
+        file.write_all(&(heimdall_store::SCHEMA_VERSION - 1).to_be_bytes())
+            .unwrap();
+        drop(file);
+
+        let unread = collect(&paths);
+        if let Ok(p) = &unread {
+            assert!(
+                !(p.running
+                    && p.environment_endpoints.is_empty()
+                    && p.remote.is_empty()
+                    && p.open_operations == 0
+                    && p.held_bindings == 0
+                    && p.in_memory_keys == 0),
+                "the preview reported that stopping interrupts nothing, for a store it could not read"
+            );
+        }
+        assert_eq!(
+            unread,
+            Err(StopPreviewError::StateUnreadable(
+                StateUnreadable::OtherVersion { newer: false }
+            )),
+            "the preview of an unreadable store was not refused"
+        );
+        drop(listeners);
     }
 }

@@ -535,6 +535,9 @@ pub fn stop_preview(ctx: &Ctx) -> ExitCode {
                 ),
             );
         }
+        Err(heimdall_runtime::stop_preview::StopPreviewError::StateUnreadable(why)) => {
+            return fail(ctx, preview_state_unreadable(&why));
+        }
     };
     let human = stop_preview_lines(&preview);
     let data = match serde_json::to_value(&preview) {
@@ -552,6 +555,39 @@ pub fn stop_preview(ctx: &Ctx) -> ExitCode {
     let env = Envelope::ok(data);
     output::emit_rendered(&env, ctx.json, &human);
     ExitCode::Success
+}
+
+/// ⟨W4B-1⟩ `service stop --preview` when a runtime is running and its store cannot be read:
+/// `STATE_UNAVAILABLE` (reason `state_newer_than_build` for a store newer than this build), no
+/// list, and the reason. What stopping would interrupt is unknown, so nothing is listed as if it
+/// were complete. A store of another schema is the usual case: an update's new executable, or
+/// `heimdall.previous`, asked about the runtime the installed executable runs.
+fn preview_state_unreadable(
+    why: &heimdall_runtime::stop_preview::StateUnreadable,
+) -> Envelope<ErrorData> {
+    use heimdall_runtime::stop_preview::StateUnreadable;
+    let remedy = match why {
+        StateUnreadable::OtherVersion { .. } => {
+            "ask with the executable the runtime runs (`heimdall service status` names its \
+             version)"
+        }
+        StateUnreadable::Unreadable(_) => "retry, or check the state with `heimdall state status`",
+    };
+    let error = heimdall_app::OpError::new(
+        Code::StateUnavailable,
+        format!(
+            "a runtime is running, but its state could not be read ({why}): what stopping it \
+             would interrupt is unknown, so nothing is listed. To see the list, {remedy}. \
+             Nothing was changed."
+        ),
+    )
+    .with_effect(EffectStatus::None);
+    match why {
+        StateUnreadable::OtherVersion { newer: true } => error
+            .with_reason(heimdall_contract::envelope::reason::STATE_NEWER_THAN_BUILD)
+            .into_envelope(),
+        _ => error.into_envelope(),
+    }
 }
 
 /// Human summary of a [`heimdall_contract::lifecycle::StopPreview`].

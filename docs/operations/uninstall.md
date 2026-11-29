@@ -11,11 +11,20 @@ removes the login entry if you enabled one, stops the runtime, and lists what re
 
 - **Remote enrollments are listed first.** Remove them (`unenrollment.md`), or acknowledge
   leaving them with `--keep-remote-enrollments`.
+- **On a remote runner, each paired client is listed** with the command that revokes it, which
+  you run on a controller: `heimdall environment revoke-client <ENVIRONMENT> <CLIENT>`, with
+  both values filled in. Uninstall also names the management lines it leaves in the runner
+  account's `~/.ssh/authorized_keys`: the file, each line's number and its key's fingerprint.
+  It never edits that file. A line's key can still log in to run its forced command until you
+  remove the line by hand; each one ends `heimdall-mgmt:<client>`.
 - **Your own SSH setup is preserved.** Lines Heimdall did not write are never changed. If
   you edited a file Heimdall manages, uninstall keeps your version and reports the conflict.
 - **The state is kept by default.** `heimdall uninstall --purge-state` deletes it after
   showing what will be discarded and asking. It refuses while remote enrollments remain,
-  unless you supply a current recovery bundle with `--bundle <file>`.
+  unless you supply a current recovery bundle with `--bundle <file>`. The purge also deletes
+  the state's migration backups, and Heimdall's logs when they are in the state directory
+  (the default on Linux and macOS). Logs elsewhere (on Windows, or under `HEIMDALL_HOME`)
+  stay, and are listed.
 - **What can remain, and is listed:** state backups, earlier state generations, the previous
   executable, conflict copies, logs, and on macOS a keychain item Heimdall cannot delete
   without a system prompt.

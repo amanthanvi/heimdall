@@ -355,6 +355,22 @@ pub(super) async fn drive<S: Session>(s: &mut S, op: &OperationId, mode: DriveMo
                 Some("reconcile"),
             ));
         }
+        // ⟨M08 W4-RF4; J74-1⟩ Windows debug builds: under the run/connect test configuration a
+        // step's client (the in-box ssh.exe, with the step's pins and alias only) is never
+        // started (`testcfg::inbox_client_guard`).
+        if let Err(m) = crate::testcfg::inbox_client_guard(
+            &|n| std::env::var_os(n),
+            crate::testcfg::InboxLaunch::Unisolated,
+        ) {
+            return Outcome::of(op_error(
+                Code::UsageError,
+                m,
+                op,
+                EffectStatus::None,
+                None,
+                Some("reconcile"),
+            ));
+        }
         let tty = tty_mode(&step);
         if tty == TtyMode::Interactive {
             if super::REFUSE_UNHELD_INTERACTIVE_IDENTITY

@@ -1764,6 +1764,13 @@ impl Doctor<'_> {
             Some(p) => observe_global_for(&ctx.env, inventory, q, p),
             None => observe_global(&ctx.env, inventory, q),
         };
+        // ⟨W4A-2⟩ The scan met a file on a remote path: Git is asked nothing more, since any
+        // query would open that file as it starts (passive doctor reaches no share).
+        let q = if obs.remote_path {
+            LocalQueries::Disabled
+        } else {
+            q
+        };
         let own = std::mem::take(&mut obs.own_values);
         let own = match &p_git {
             Some(p)
@@ -1798,7 +1805,7 @@ impl Doctor<'_> {
             );
         }
         if let [own] = own.as_slice() {
-            self.git_user_value_shadowed(inventory, own, &obs.values);
+            self.git_user_value_shadowed(inventory, q, own, &obs.values);
         }
         if obs.file.is_none() && ctx.env.get("GIT_CONFIG_GLOBAL").is_some() {
             self.add(
@@ -1819,10 +1826,17 @@ impl Doctor<'_> {
                 subject("config", Some("git")),
                 ProbeLevel::Static,
                 None,
-                format!(
-                    "{} Git configuration file(s) or include(s) could not be read within the bounds",
-                    obs.unreadable.len()
-                ),
+                if obs.remote_path {
+                    format!(
+                        "{} Git configuration file(s) or include(s) could not be read: at least one is on a remote path, which Heimdall does not read, so it asked Git nothing either",
+                        obs.unreadable.len()
+                    )
+                } else {
+                    format!(
+                        "{} Git configuration file(s) or include(s) could not be read within the bounds",
+                        obs.unreadable.len()
+                    )
+                },
                 "review_config",
                 None,
             );
@@ -1875,6 +1889,7 @@ impl Doctor<'_> {
     fn git_user_value_shadowed(
         &mut self,
         inventory: &ClientInventory,
+        queries: LocalQueries,
         own: &GitValueObservation,
         user: &[GitValueObservation],
     ) {
@@ -1894,8 +1909,7 @@ impl Doctor<'_> {
             return;
         };
         if shadowed.is_empty()
-            || winning_origin(&self.ctx.env, inventory, self.request.local_queries).as_deref()
-                != Some(own_origin)
+            || winning_origin(&self.ctx.env, inventory, queries).as_deref() != Some(own_origin)
         {
             return;
         }

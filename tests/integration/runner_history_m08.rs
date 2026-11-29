@@ -900,6 +900,124 @@ async fn widening_records_lapse_and_are_purged_into_markers() {
     assert!(submit(&records, &client, &invite(1, 0), generation, now).is_ok());
 }
 
+/// ⟨W4A-4⟩ A settled local widening record, the form `route add` and `transport enable` take
+/// (no client, a delta digest), denied at `at` with its result recorded.
+fn settled_local_widening(r: &Rig, n: u8, at: Timestamp) -> heimdall_contract::ids::DecisionId {
+    use heimdall_domain::decision::{DecisionKind, DecisionRecord, RemoteWidening, WideningOrigin};
+    let id = heimdall_contract::ids::DecisionId::from_random_bytes([n; 16]);
+    let record = DecisionRecord {
+        id: id.clone(),
+        kind: DecisionKind::RemoteWidening(Box::new(RemoteWidening {
+            origin: WideningOrigin::Local,
+            client: None,
+            request_kind: "transport.enable".into(),
+            request_id: heimdall_contract::ids::RequestId::parse(&format!("local{n}")).unwrap(),
+            request: serde_json::from_str(r#"{"op":"transport","action":"disable"}"#).unwrap(),
+            invite: None,
+            exposure: None,
+        })),
+        generation: AuthorityGeneration(r.w.generation()),
+        created_at: at,
+        expires_at: plus(at, Duration::from_secs(15 * 60)),
+        state: DecisionState::Pending,
+        decided_at: None,
+    };
+    let refused = serde_json::json!({"denied": true});
+    r.w.store
+        .transaction(|tx| {
+            tx.insert_remote_widening(&record, &"ab".repeat(32), Some(&"cd".repeat(32)))?;
+            tx.settle_remote_widening(&id, DecisionState::Denied, at, Some(&refused))
+                .map(drop)
+        })
+        .unwrap();
+    id
+}
+
+fn decision_state(r: &Rig, id: &heimdall_contract::ids::DecisionId) -> Option<DecisionState> {
+    r.w.store
+        .transaction(|tx| tx.decision(id))
+        .unwrap()
+        .map(|d| d.state)
+}
+
+/// ⟨W4A-4⟩ R4 purges only a runner's paired widening records: on a runner, a settled local
+/// widening record survives the retention pass that purges a settled paired one beside it
+/// (ADR-0006 §7.4, "decisions are never purged" except R4's).
+#[tokio::test]
+async fn a_runners_settled_local_widening_record_survives_the_retention_pass() {
+    let r = managed_rig().await;
+    let records = StoreWidening::new(r.w.store.clone());
+    let now = r.w.clock.wall();
+    let generation = AuthorityGeneration(r.w.generation());
+    let (done, _) = submit(&records, &client(0x45), &invite(1, 0), generation, now).unwrap();
+    let Submitted::Created(paired) = done else {
+        panic!("created")
+    };
+    let refused = serde_json::json!({"denied": true});
+    r.w.store
+        .transaction(|tx| {
+            tx.settle_remote_widening(&paired, DecisionState::Denied, now, Some(&refused))
+                .map(drop)
+        })
+        .unwrap();
+    let local = settled_local_widening(&r, 0x71, now);
+    r.w.clock.advance(RETENTION + DAY);
+    tick(&r).await;
+    assert_eq!(
+        decision_state(&r, &paired),
+        None,
+        "the control: the pass purged the settled paired record"
+    );
+    assert_eq!(
+        decision_state(&r, &local),
+        Some(DecisionState::Denied),
+        "the retention pass purged a runner's local decision"
+    );
+}
+
+/// ⟨W4A-4⟩ R4 runs only on a runner's store: on a store whose own environment is a controller's
+/// native session, the retention pass purges no widening record. A settled local one survives,
+/// and so does a paired one the pass itself lapsed (the control: the pass ran on this store).
+#[tokio::test]
+async fn a_controllers_settled_local_widening_record_survives_the_retention_pass() {
+    let w = world();
+    w.store
+        .transaction(|tx| {
+            let mut e = tx.environment(&w.env)?.unwrap();
+            e.kind = heimdall_domain::environment::EnvironmentKind::NativeSession;
+            tx.upsert_environment(&e)
+        })
+        .unwrap();
+    let r = managed_rig_with(w, Limits::default()).await;
+    let records = StoreWidening::new(r.w.store.clone());
+    let now = r.w.clock.wall();
+    let generation = AuthorityGeneration(r.w.generation());
+    let (done, _) = submit(&records, &client(0x46), &invite(1, 0), generation, now).unwrap();
+    let Submitted::Created(paired) = done else {
+        panic!("created")
+    };
+    let local = settled_local_widening(&r, 0x72, now);
+    r.w.clock.advance(Duration::from_secs(20 * 60));
+    tick(&r).await;
+    assert_eq!(
+        decision_state(&r, &paired),
+        Some(DecisionState::Expired),
+        "the control: the pass lapsed the pending paired record"
+    );
+    r.w.clock.advance(RETENTION + DAY);
+    tick(&r).await;
+    assert_eq!(
+        decision_state(&r, &local),
+        Some(DecisionState::Denied),
+        "the retention pass purged a controller's local decision"
+    );
+    assert_eq!(
+        decision_state(&r, &paired),
+        Some(DecisionState::Expired),
+        "the retention pass purged a widening record on a store that is not a runner's"
+    );
+}
+
 // --- R5: the report ---------------------------------------------------------------------------
 
 /// ⟨R5⟩ A report over its budget is refused whole (`USAGE_ERROR` / `response_too_large`): the

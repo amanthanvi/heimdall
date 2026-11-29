@@ -381,7 +381,13 @@ fn status_lines(report: &StateStatus) -> String {
     let mut human = format!("Current generation: {generation}\nSchema version: {schema}\n");
     human.push_str(match report.health {
         StateHealth::Ok => "State is healthy.\n",
-        StateHealth::Corrupt => "State is corrupt.\n",
+        // ⟨M08 W4-RF4, review W4A-6⟩ The read is not lock-aware: a runtime writing the store
+        // while it is read can look like damage.
+        StateHealth::Corrupt => {
+            "State could not be read: it is damaged, or a running runtime wrote it during the \
+             read. If one is running, stop it (`heimdall service stop`) and check again before \
+             you repair or reset.\n"
+        }
         StateHealth::NewerThanBuild => "State is newer than this build.\n",
         _ => "State health is unknown.\n",
     });
@@ -411,6 +417,81 @@ pub(crate) fn restore(ctx: &Ctx, backup: &Path) -> ExitCode {
         ctx,
         restore_with(ctx, backup, &mut Terminal, Timestamp::now()),
     )
+}
+
+/// ⟨M08 W4-RF4; review A, in scope by the rulings⟩ Why `backup` is refused as a restore's
+/// source before it is read: a file another account can write could be that account's, or
+/// change between the check and the copy. **Unix:** not owned by this account, or group- or
+/// world-writable. **Windows:** no access-control list, an owner other than this account, or
+/// an entry granting write to another principal; `SYSTEM` and `BUILTIN\Administrators`
+/// aside, which ADR-0010 §1 excludes from its claims. The reason and the remedy; `None` when
+/// the file is this account's alone to write, or cannot be read (the restore's own read then
+/// refuses it).
+fn writable_by_another_account(backup: &Path) -> Option<(&'static str, &'static str)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let meta = std::fs::metadata(backup).ok()?;
+        if meta.uid() != heimdall_ipc::unix::current_uid() {
+            return Some((
+                "it is owned by another account",
+                "copy it to a file of your own (`cp`), and restore from the copy",
+            ));
+        }
+        if meta.mode() & 0o022 != 0 {
+            return Some((
+                "it is group- or world-writable",
+                "make it writable by you alone (`chmod go-w <file>`)",
+            ));
+        }
+        None
+    }
+    #[cfg(windows)]
+    {
+        use heimdall_runtime::platform::state_dir_acl::{
+            ADMINISTRATORS_SID, AceKind, INHERIT_ONLY_ACE, SYSTEM_SID, dacl_facts,
+        };
+        // FILE_WRITE_DATA, FILE_APPEND_DATA, FILE_WRITE_EA, FILE_WRITE_ATTRIBUTES, DELETE,
+        // WRITE_DAC, WRITE_OWNER, GENERIC_ALL, GENERIC_WRITE.
+        const WRITE: u32 = 0x0002
+            | 0x0004
+            | 0x0010
+            | 0x0100
+            | 0x0001_0000
+            | 0x0004_0000
+            | 0x0008_0000
+            | 0x1000_0000
+            | 0x4000_0000;
+        const REMEDY: &str = "remove the other entries (`icacls <file> /inheritance:r /grant:r \
+             %USERNAME%:F`)";
+        let facts = dacl_facts(backup).ok()?;
+        let me = heimdall_ipc::windows::current_user_sid().ok()?;
+        let excluded = |sid: &str| sid == me || sid == SYSTEM_SID || sid == ADMINISTRATORS_SID;
+        if !facts.dacl_present {
+            return Some((
+                "it has no access-control list, which grants everyone access",
+                REMEDY,
+            ));
+        }
+        if !excluded(&facts.owner_sid) {
+            return Some((
+                "it is owned by another principal",
+                "copy it to a file of your own, and restore from the copy",
+            ));
+        }
+        if facts.aces.iter().any(|a| {
+            a.kind == AceKind::Allow
+                && a.flags & INHERIT_ONLY_ACE == 0
+                && a.mask & WRITE != 0
+                && !excluded(&a.sid)
+        }) {
+            return Some((
+                "its access-control list lets another principal write it",
+                REMEDY,
+            ));
+        }
+        None
+    }
 }
 
 /// `heimdall state reset`.
@@ -595,6 +676,22 @@ pub(crate) async fn restore_with<T: TypedLine>(
         Ok(x) => x,
         Err(o) => return o,
     };
+    // ⟨M08 W4-RF4⟩ Before the backup is read: a file another account can write is never
+    // restored from ([`writable_by_another_account`]).
+    if let Some((why, remedy)) = writable_by_another_account(backup) {
+        return Outcome::of(output::error_value(
+            heimdall_app::OpError::new(
+                Code::UsageError,
+                format!(
+                    "the backup {} can be written by another account ({why}), so it was not read \
+                     and nothing was changed: {remedy}, then run the restore again",
+                    backup.display()
+                ),
+            )
+            .with_effect(EffectStatus::None)
+            .into_envelope(),
+        ));
+    }
     let plan = match heimdall_runtime::state_store::plan_restore(&paths.state_dir, backup) {
         Ok(p) => p,
         Err(e) => return refused("restore", &e),
@@ -1136,6 +1233,101 @@ mod tests {
         assert_eq!(report.generation.operation, GenerationOperation::Restore);
         assert_eq!(report.generation.restore_epoch, RestoreEpoch(1));
         assert!(report.carried_forward && report.ledger_readable);
+    }
+
+    /// ⟨M08 W4-RF4⟩ A backup another account can write is refused before it is read, naming
+    /// the file and the remedy, and nothing changes. Unix: group-writable, then
+    /// world-writable. The control: the same file, writable by its owner alone, restores.
+    #[cfg(unix)]
+    #[test]
+    fn restore_refuses_a_backup_another_account_can_write() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let h = home();
+        let backup = h.home.join("backup.db");
+        Store::open_read_only(
+            &layout::db_path(&h.paths.state_dir).unwrap(),
+            Arc::new(NoFaults),
+        )
+        .unwrap()
+        .vacuum_into(&backup)
+        .unwrap();
+        let before = snapshot(&h.paths.state_dir);
+        for mode in [0o620, 0o602] {
+            std::fs::set_permissions(&backup, std::fs::Permissions::from_mode(mode)).unwrap();
+            let out = run(restore_with(
+                &ctx(&h, true),
+                &backup,
+                &mut Script(vec!["restore"]),
+                t0(),
+            ));
+            assert_eq!(out.env.code, Code::UsageError, "{mode:o}: {:?}", out.env);
+            let message = out.env.data["error"]["message"].as_str().unwrap();
+            assert!(
+                message.contains(&backup.display().to_string()) && message.contains("chmod go-w"),
+                "{message}"
+            );
+            assert_eq!(snapshot(&h.paths.state_dir), before, "nothing changed");
+        }
+        std::fs::set_permissions(&backup, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let out = run(restore_with(
+            &ctx(&h, true),
+            &backup,
+            &mut Script(vec!["restore"]),
+            t0(),
+        ));
+        assert_eq!(out.exit, ExitCode::Success, "{:?}", out.env);
+    }
+
+    /// ⟨M08 W4-RF4⟩ Windows: a backup whose access-control list grants another principal
+    /// (`Everyone`) write is refused before it is read, naming the file and the remedy, and
+    /// nothing changes; with that entry removed, the same file restores.
+    #[cfg(windows)]
+    #[test]
+    fn windows_restore_refuses_a_backup_another_principal_can_write() {
+        let h = home();
+        let backup = h.home.join("backup.db");
+        Store::open_read_only(
+            &layout::db_path(&h.paths.state_dir).unwrap(),
+            Arc::new(NoFaults),
+        )
+        .unwrap()
+        .vacuum_into(&backup)
+        .unwrap();
+        let icacls = PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+            .join("System32")
+            .join("icacls.exe");
+        let acl = |args: &[&str]| {
+            let status = std::process::Command::new(&icacls)
+                .arg(&backup)
+                .args(args)
+                .stdout(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            assert!(status.success(), "icacls {args:?}");
+        };
+        acl(&["/grant", "*S-1-1-0:(W)"]);
+        let before = snapshot(&h.paths.state_dir);
+        let out = run(restore_with(
+            &ctx(&h, true),
+            &backup,
+            &mut Script(vec!["restore"]),
+            t0(),
+        ));
+        assert_eq!(out.env.code, Code::UsageError, "{:?}", out.env);
+        let message = out.env.data["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains(&backup.display().to_string()) && message.contains("icacls"),
+            "{message}"
+        );
+        assert_eq!(snapshot(&h.paths.state_dir), before, "nothing changed");
+        acl(&["/remove:g", "*S-1-1-0"]);
+        let out = run(restore_with(
+            &ctx(&h, true),
+            &backup,
+            &mut Script(vec!["restore"]),
+            t0(),
+        ));
+        assert_eq!(out.exit, ExitCode::Success, "{:?}", out.env);
     }
 
     /// The restore is attended, and refuses another environment's backup with nothing changed.

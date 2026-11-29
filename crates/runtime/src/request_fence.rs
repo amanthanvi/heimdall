@@ -10,8 +10,12 @@
 //!    `decide` on a recorded decision minted under another epoch is refused `DECISION_STALE`,
 //!    reason `restore_epoch_stale`. Once the restore epoch is above 0, an unrecorded `dec_`
 //!    reference is refused `DECISION_STALE` / `restore_epoch_stale` too (never `NOT_FOUND`):
-//!    every decision minted under the current epoch is recorded in this generation and decisions
-//!    are never purged, so an unrecorded reference cannot be current. At epoch 0 an unrecorded
+//!    every decision minted under the current epoch is recorded in this generation, and
+//!    decision records are never purged on any store except a runner's, where R4 purges
+//!    settled paired widening records after the retention period (ADR-0006 §7.4). So an
+//!    unrecorded reference cannot be a current decision that can still be decided: on a
+//!    controller it was raised before the restore; on a runner it was that, or a paired record
+//!    settled and purged, and the message says both (⟨W4A-4⟩). At epoch 0 an unrecorded
 //!    reference keeps `NOT_FOUND`, and a recorded decision keeps its existing answers.
 //! 3. **The fence** (step 4, lookup). A request that carries a request ID is keyed by the
 //!    digest of its full idempotency key (`heimdall_store::fence::ledger_digest`: principal,
@@ -544,22 +548,34 @@ impl RequestFence {
         // epoch is above 0, an unrecorded reference is stale too (option A, ruling of
         // 2026-11-26: never `NOT_FOUND`).
         if let Some(id) = decision {
-            let minted = self
+            let epoch = self.epoch;
+            // ⟨W4A-4⟩ On a runner an unrecorded reference can also be a paired record R4
+            // settled and purged after the retention period: the answer is the same, and its
+            // message names both causes.
+            let (minted, runner) = self
                 .store
-                .transaction(|tx| tx.decision_restore_epoch(&id))
+                .transaction(|tx| {
+                    let minted = tx.decision_restore_epoch(&id)?;
+                    let runner = minted.is_none() && epoch.0 > 0 && tx.is_runner_store()?;
+                    Ok((minted, runner))
+                })
                 .map_err(|_| state_unavailable())?;
             let stale = match minted {
-                Some(e) => e != self.epoch,
-                None => self.epoch.0 > 0,
+                Some(e) => e != epoch,
+                None => epoch.0 > 0,
             };
             if stale {
-                return Err(OpError::new(
-                    Code::DecisionStale,
+                let message = if runner {
+                    "this decision is not recorded on this runner: it was raised before the state \
+                     was restored, or it was settled and purged after the retention period; \
+                     request it again"
+                } else {
                     "this decision was raised before the state was restored: it can no longer \
-                     be approved or denied",
-                )
-                .with_reason(reason::RESTORE_EPOCH_STALE)
-                .with_effect(EffectStatus::None));
+                     be approved or denied"
+                };
+                return Err(OpError::new(Code::DecisionStale, message)
+                    .with_reason(reason::RESTORE_EPOCH_STALE)
+                    .with_effect(EffectStatus::None));
             }
         }
         let Some(digest) = digest else {

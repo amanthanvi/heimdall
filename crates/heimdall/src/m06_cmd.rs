@@ -1264,6 +1264,20 @@ pub(crate) async fn verify_projected_helper_aliases(ctx: &Ctx) -> Vec<(String, S
     if aliases.is_empty() {
         return Vec::new();
     }
+    // ⟨M08 W4-RF4; J74-1⟩ The check's client carries the scratch `-F` only under
+    // `HEIMDALL_TEST_SSH_HOME` (Windows debug builds: `testcfg::inbox_client_guard`): refused,
+    // nothing is started and every alias is reported unreadable.
+    if crate::testcfg::inbox_client_guard(
+        &|n| std::env::var_os(n),
+        crate::testcfg::InboxLaunch::ScratchConfig,
+    )
+    .is_err()
+    {
+        return aliases
+            .into_iter()
+            .map(|a| (a.alias, "unreadable".to_owned()))
+            .collect();
+    }
     let config = crate::testcfg::launch_hooks(&|n| std::env::var_os(n))
         .ok()
         .and_then(|h| seam_ssh_config(&h));
@@ -1312,6 +1326,15 @@ fn route_connect(ctx: &Ctx, args: &crate::cli::PlannedArgs) -> ExitCode {
             return ExitCode::Usage;
         }
     };
+    // ⟨M08 W4-RF4; J74-1⟩ The alias check's client carries the scratch `-F` only under
+    // `HEIMDALL_TEST_SSH_HOME` (Windows debug builds: `testcfg::inbox_client_guard`).
+    if let Err(m) = crate::testcfg::inbox_client_guard(
+        &|n| std::env::var_os(n),
+        crate::testcfg::InboxLaunch::ScratchConfig,
+    ) {
+        output::diagnostic(&format!("heimdall route connect: {m}"));
+        return ExitCode::Usage;
+    }
     // ⟨M08 U2b-1⟩ The store the pointer names. A corrupt layout names none: an empty path,
     // which every read-only open refuses.
     let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap_or_default();
@@ -2908,6 +2931,14 @@ struct Wiring {
 /// The ports; `write`: the command writes the controller's records ([`record_writes`]:
 /// directly under the instance lock held for its whole run, or through the running runtime).
 async fn wiring(ctx: &Ctx, write: bool) -> Result<Wiring, OpError> {
+    // ⟨M08 W4-RF4; J74-1⟩ The bootstrap's and its host-key preflight's client carries the
+    // scratch `-F` only under `HEIMDALL_TEST_SSH_HOME` ([`bootstrap_test_config`]; Windows
+    // debug builds: `testcfg::inbox_client_guard`). Before anything is written.
+    crate::testcfg::inbox_client_guard(
+        &|n| std::env::var_os(n),
+        crate::testcfg::InboxLaunch::ScratchConfig,
+    )
+    .map_err(|m| usage(&m))?;
     let paths = ctx.paths().map_err(|e| {
         OpError::new(Code::UsageError, e.data.error.message.clone()).with_effect(EffectStatus::None)
     })?;

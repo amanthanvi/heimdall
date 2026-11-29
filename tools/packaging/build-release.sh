@@ -183,7 +183,7 @@ mkdir -p "$stage"
 py stage-exe --target "$target" ${offline[@]+"${offline[@]}"} --build-messages "$messages" \
     --expect "$repo/target/$target/release/heimdall" --out "$stage/heimdall" || exit 1
 
-py stage-payload --stage "$stage" || exit 1
+py stage-payload --stage "$stage" --commit "$commit" || exit 1
 # The owner-supplied legal and disclosure files are required for candidate verification.
 missing=()
 for f in LICENSE SECURITY.md; do

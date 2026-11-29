@@ -13285,10 +13285,11 @@ impl Operations {
             .await?;
             // ⟨M08 W4 SEC-3b; ADR-0006 §7.4 and ADR-0012 §7.4 as amended 2026-11-27, R1 to
             // R4⟩ On the same accepted time: a pending paired widening record past its deadline
-            // lapses, a settled one past its retention is purged into its marker, and a
-            // runner's authority history is pruned (`Txn::prune_runner_history`: only a
-            // runner's store, and no known tombstone of a grant whose key or certificate the
-            // runner's signer still holds, nor any when it cannot say).
+            // lapses, a settled paired one past its retention is purged into its marker
+            // (`Txn::purge_settled_widening`: ⟨W4A-4⟩ only a runner's store, and never a local
+            // record), and a runner's authority history is pruned (`Txn::prune_runner_history`:
+            // only a runner's store, and no known tombstone of a grant whose key or certificate
+            // the runner's signer still holds, nor any when it cannot say).
             let retention = self.retention();
             let live = self.runner_grants().and_then(|r| r.live_grants());
             self.write(move |tx, emit| {

@@ -194,7 +194,7 @@ if (Test-Path "$here\install.ps1") { Copy-Item "$here\install.ps1" (Join-Path $s
 function Py { & python -I $provenance @args; if ($LASTEXITCODE -ne 0) { exit 1 } }
 $feat = @(); if ($featureList) { $feat = @("--features", $featureList) }
 $off = @(); if ($Offline) { $off = @("--offline") }
-Py stage-payload --stage $stage
+Py stage-payload --stage $stage --commit $commit
 Py sbom --target $target @feat @off --commit $commit --time $commitTime --tool $sbomTool --build-messages $messages --out (Join-Path $stage "heimdall-$target.cdx.json")
 Py notices --target $target @feat @off --out (Join-Path $stage "THIRD-PARTY-NOTICES.txt")
 Py build-record --target $target @feat @off --build-messages $messages --commit $commit --time $commitTime --clean $clean --flags $flagsText --signature "none (unsigned)" --helper-receipt $receipt --stage $stage --out (Join-Path $stage "BUILD-RECORD.json")
