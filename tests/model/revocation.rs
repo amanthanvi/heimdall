@@ -1616,7 +1616,13 @@ async fn decide_as(w: &World, d: &DecisionId, verdict: Verdict) -> OpResult<serd
 }
 
 fn dec_of(e: &OpError) -> DecisionId {
-    DecisionId::parse(e.next.decision_ref.as_deref().expect("decision_ref")).unwrap()
+    let Some(d) = e.next.decision_ref.as_deref() else {
+        panic!(
+            "no decision_ref: code {:?}, message {:?}",
+            e.code, e.message
+        );
+    };
+    DecisionId::parse(d).unwrap()
 }
 
 fn op_of(w: &World, id: &OperationId) -> heimdall_domain::operation::OperationRecord {
@@ -4126,15 +4132,29 @@ async fn shared_n(w: &World, tag: &str, n: usize) -> (Vec<OperationId>, Decision
     let mut first: Option<DecisionId> = None;
     for i in 1..=n {
         w.clock.advance(Duration::from_secs(1));
-        let e = w
-            .ensure(
-                &format!("req-{tag}-{i}"),
-                &work,
-                &["h1", "h3"],
-                shared_until(),
-            )
-            .await
-            .unwrap_err();
+        let rid = format!("req-{tag}-{i}");
+        // ⟨M08 W4⟩ On a loaded host the request's `max_wait` can end before its decision
+        // opens: it answers `Accepted` (still in progress). Retry the same request id,
+        // bounded like `settled`, until the decision it waits on is named.
+        let mut e = None;
+        for _ in 0..200 {
+            let r = w
+                .ensure(&rid, &work, &["h1", "h3"], shared_until())
+                .await
+                .unwrap_err();
+            if r.next.decision_ref.is_none()
+                && matches!(
+                    r.code,
+                    Code::Accepted | Code::ServiceUnavailable | Code::TimeUncertain
+                )
+            {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                continue;
+            }
+            e = Some(r);
+            break;
+        }
+        let e = e.unwrap_or_else(|| panic!("{rid} never named its decision"));
         let d = dec_of(&e);
         assert_eq!(first.get_or_insert(d.clone()), &d, "one shared decision");
         ops.push(e.operation_id.clone().unwrap());

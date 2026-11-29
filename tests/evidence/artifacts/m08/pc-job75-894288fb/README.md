@@ -30,3 +30,15 @@ and its named rows were checked from `tests.txt`.
 **A coverage gap:** `purge_sweep::tests::the_purge_deletes_the_state_logs_and_flat_migration_backups`
 is `#[cfg(unix)]` (`purge_sweep.rs:4153`). So Windows' `remove_flat_backups` has no native test. On
 Windows it is compiled and linted only, not verified.
+
+**The bundle's digests:**
+- **The bundle itself:** `s1-harness.txt` carries the redacted bundle, base64-encoded, between its
+  `-----BEGIN HEIMDALL M02 WINDOWS BUNDLE-----` and `-----END …-----` markers. Its own line is
+  `sha256-gzip: 4d04786e9f06d5573e13019135118430fe69e1ab812a28a20a89a30ee875dc9c`.
+- **`s1-bundle.json`** (not copied here): sha256
+  `d14ab77960ae1dcef09ff680902a68e7a95a869bdbabd5ed8386d292817095cf`.
+- **The re-import:** the bundle can be re-imported from `s1-harness.txt` with
+  `tests/native/m02/import-windows-bundle.py --bundle s1-harness.txt --label exit-894288fb --commit 894288fb1b6143b55f7e3d3cceb3da9717d745ec --artifacts-root <scratch>`.
+  A dry run into a scratch root exited 0: 6 files and 3,923 test results, with no canary, SID or
+  non-loopback-IP refusal. The artifact digest is
+  `eba932dd5eb84fbc4b8dd3a8baadb4fe5252c4512e8cd62cf3099ba5247d1825`.
