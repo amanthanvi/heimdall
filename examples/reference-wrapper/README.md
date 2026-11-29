@@ -57,6 +57,13 @@ with `Disconnected`. A wait cannot be interrupted before its timeout.
 `Client.request` returns the server envelope. Classify it with `code_defaults`,
 then read the operation state and actual effect from the result as needed.
 Successful replies to the wrapper's requests must carry a `data` object.
+Keep the pair: an answer to a request that changes something carries its
+`request_id` and `request_epoch`. To retry that request, send the same
+`request_id` with `request(kind, request_epoch=<the answer's request_epoch>, ...)`.
+A request under an epoch older than the runtime's (a restore in between) is
+`REQUEST_STALE` and never runs: send it as new work with a new ID. A kept
+epoch is never sent to a runtime without `request-epoch/1`; the client answers
+`SCHEMA_UNSUPPORTED` locally and sends nothing.
 A successful destinations inspection must carry an array at `data.items`.
 An event page (`request("events", cursor=...)`) returns `data.events`,
 `data.cursor` and `data.more`. A page answered `RESYNC_REQUIRED` names its

@@ -12,7 +12,8 @@ nothing.** Heimdall decides every request, and the person approves anything new 
 their own terminal.
 
 Always pass `--json --non-interactive`, and give every request that changes something
-its own `--request-id`. Reuse that same ID when you retry the same request. To resume a
+its own `--request-id`. Retry the same request with that ID and the answer's
+`request_epoch` (`--request-epoch`): keep the pair. To resume a
 request sent to a remote environment, retry it with the same request ID (the remote
 side replays it); never mint a new ID to resume one.
 
@@ -67,7 +68,13 @@ Stop your own work. `release` drops your binding. `revoke` ends a grant and
 everything delegated from it: use it only on grants your own work holds.
 
     heimdall --json access release <binding-id>
+    heimdall --json access release --request-id <request-id>
     heimdall --json --non-interactive access revoke <grant-id> --request-id <request-id>
+
+`--request-id` releases the binding your own request under that ID made. To learn
+what became of a request (`in_progress`, `completed` or `not_found`), ask by its ID:
+
+    heimdall --json inspect request <request-id>
 
 ## Deciding what to do next
 

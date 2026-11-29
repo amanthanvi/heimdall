@@ -289,6 +289,16 @@ intent, work ID, scope and capability requirements. Delivery preferences
 such as wait and interaction do not change the hash. The runtime owns the
 canonical hash and settles a journaled request under the original key.
 
+Keep the pair. Every answer to a request that changes something carries the
+`request_id` it was sent under and the `request_epoch` (the restore epoch) it
+was bound to. A retry sends both unchanged: the frame's `request_epoch`, or
+the CLI's `--request-id` with `--request-epoch`. A request sent under an
+epoch older than the runtime's current one (a restore happened in between) is
+`REQUEST_STALE` / `restore_epoch_stale` and never runs: send it as new work,
+with a new ID. Without a kept epoch, the runtime binds the request to its
+current epoch (the hello's `restore_epoch`); a kept epoch is only sent to a
+runtime that offers `request-epoch/1`.
+
 The same key and parameters return the existing operation or recorded
 result. Changed parameters give `REQUEST_CONFLICT`. An expired key or retained
 expiry marker gives `REQUEST_EXPIRED`. Pending and unresolved keys stay
