@@ -467,6 +467,99 @@ have landed.
   - **`integration_projection_git` failed once under load** (4 of 47, `git_config_unreadable`), in
     RF1b's focused run, while both build slots were busy. Run alone, and in the full `localenv`
     rerun, it passed. If it fails in the gate, it is diagnosed, not called load.
+  - **Rulings on RF3b's questions:**
+    - **An inherited deadline is refused.** A delegation with no `--until` takes its parent's
+      deadline, and is refused "exceeds the maximum window" when the parent got the full window a
+      few seconds earlier, with a tolerated rollback in between. The refusal is kept, with no cap: a
+      delegation is new authority, bounded by the raw reading. The remedy is `--until` or a retry.
+    - **No test accessor for the mark.** `comparison_wall()` is the only read path.
+    - **Pause acknowledgements aren't merged.** A pause covers one policy, so no route shrinks.
+    - **A decision's policy list is fixed at request time.** The approval re-reads coverage
+      (`lift_binding`), so a later coalesced delivery makes a partial clear `DECISION_STALE`.
+    - **The W4-candidate PC job adds named rows** for the start path: RF3b item 7's on-demand lock
+      report, and RF1b's lock refusal.
+- **The joint re-check of RF1b, RF3 and RF3b** (Grok via Cursor, `W4J-R`, at `b986c486`): 8 fixed,
+  0 partly fixed, 0 not fixed, and no new findings.
+  - **Its revert proofs:** the R1 partial clear, the coverage union, and RF3 item 6. Item 6's proof
+    shows the effect ID, a grant ID and a scope ID each refused, with nothing stored.
+  - **W4R-03 is closed.**
+  - **Every W4 review fix has a cross-family re-check.** RF1, RF1b, RF3 and RF3b were all written
+    by Opus, and Grok re-checked them all. So M09-T03's contingency for naming them as same-family
+    only no longer applies.
+- **The W4 candidate devbox batch passed at `b986c486`** (`devbox-w4cand`): all 15 steps passed, A20
+  serially included. The devbox's free space dipped to 2.9 GB while the files were staged, so later
+  devbox batches stage at most about 900 MB, or run `e2e_tui_m07` as a batch of its own.
+- **The devbox batch passed again at `894288fb`** (`devbox-w4cand2`), after RF4 and RF4b changed Unix
+  paths. It ran the same 15 steps plus two new ones:
+  - `d15`: the bin's `purge_sweep::` (30) and `uninstall_cmd::` (83) tests, including the Unix
+    flat-backups purge test that has no Windows counterpart;
+  - `d16`: the `heimdall-localenv` `fs::` (9) and `git::` (5) tests.
+
+  All 19 steps passed. Staged, it came to 1.2 GB, so it ran as two batches of about 600 MB each,
+  one after the other. The free space stayed above 3.3 GB, and the owner's ssh/git digest was
+  unchanged.
+- **M07's W10 Q7 (`inspect request <ID>`) reads a fenced key** (in `request_fences`, answered
+  `REQUEST_STALE` / `restored_before_completion`) as `state: completed`, `code: REQUEST_STALE`. M08's fence
+  writers (U2b-3a and U2b-3b) keep that reading true: a fenced key is never answered `in_progress` or
+  `not_found`. M07's Q2/Q7 lines in the dispatch, store and remote files are brokered at the main
+  merge.
+- **A flake in `e2e_support_bundle`, once, at `dce7c931`, under load.**
+  - **What failed:** `an_on_demand_start_refused_by_the_instance_lock_says_so_at_once`, at the test's own
+    setup `InstanceLock::try_acquire(..).unwrap()`, which got `AlreadyRunning` before `heimdall` ran.
+  - **The mechanism:** `World::store` takes and drops the same lock a moment earlier. The lock is
+    `flock`, and a sibling test that spawns through `fork` with a `pre_exec` hook shares that open file
+    description until its exec closes the CLOEXEC copy.
+  - **The reruns:** three, each 16 of 16 passed, at a load average of about 12 to 16.
+  - **The fix:** RF4b item 9 (test-only). The test holds the lock from its setup onward.
+- **PC job 74 at `b986c486`: FAIL** (3,840 passed, 13 failed, 52 ignored). It was routed into RF4 and RF4b.
+  - **J74-1, a test-isolation breach (blocking).**
+    - **What happened:** `e2e_run_m02`'s `a11::connect_*` and `t01_*` tests (5) pointed `connect` at a
+      stub through a scratch `SystemRoot`. Since SEC-2 (S4-05), the product ignores a redirected
+      `SystemRoot`, so those tests started the real in-box `ssh.exe`. It ran with fixture aliases,
+      under the owner's account and configuration.
+    - **The outcome:** it failed with "Could not resolve hostname", so **no connection was made**.
+    - **What changed (RF4):** those tests moved to the `HEIMDALL_TEST_PINNED_CLIENT` seam. A debug build
+      now refuses, fail-closed, to start the in-box client under the `run`/`connect` test variables
+      without that redirect.
+  - **The other findings, all fixed in RF4:**
+    - J74-2: `e2e_request_epoch` under the default TEMP. A test helper now makes the directory owner-only.
+    - J74-3: `e5`/`u5`.
+    - J74-4: the Windows-shaped forced-command path for H5.
+    - J74-5: test residue.
+- **PC job 75 at `894288fb`, the candidate run of record: PASS.**
+  - **The harness:** 152 binaries, 3,872 passed, 0 failed, 52 ignored.
+  - **The named rows:** every named W4, RF4 and RF4b row is `ok`. That includes the pinned-redirect
+    `connect` tests and the guard's own test.
+  - **The other steps:** the link walk ran for real, with Developer Mode on. The installer self-test
+    passed under both 5.1 and `pwsh`. All eight SEC-2 rows and the payload test passed.
+  - **Residue:** none (J74-5 closed).
+  - **A coverage gap:** the flat-backups purge test is `#[cfg(unix)]`, so on Windows
+    `remove_flat_backups` is compiled and linted only.
+  - The record is in `tests/evidence/artifacts/m08/pc-job75-894288fb/`.
+- **a26 (`a26_iroh_through_a_projected_alias`) broke at `5de6f273` (SEC-2) and is fixed test-only.**
+  SEC-2's S4-01 gives a managed catalog alias the host-trust directives, so the world's own `setup apply`
+  writes the catalog pin file, through P's recorded transaction. The test's old `!pin_file.exists()`
+  assertion before its own `setup apply` contradicted ADR-0007 §2's amendment ("The catalog pin file is
+  their sole trust source"). `tools/validation/check.sh` missed it because it doesn't build or run the
+  `iroh` feature. The fix asserts what S4-01 guarantees: the destination's pin is there from the world's
+  apply, a route add and approval leave the alias block and the pin file's bytes unchanged, and the pin
+  survives `setup apply`. The rc.1 matrix's `--features iroh` run is what catches this class of break
+  from now on.
+- **`a26_iroh_routes_trust` is a known intermittent that predates W4: a 1.0 defect on the pre-rc list.**
+  - **Frequency:** at `e7fdb6d5` (W4's merge base with main), 2 failures in 6 runs. On W4 (`dac3ce85` to
+    `894288fb`), 9 in 17. The symptom is the same on both: the direct-route failover login ends in
+    `Permission denied (publickey)` at `a26.rs:694`/`695`. W4 also tripped at `:816`/`:834` (failover
+    after the admission refusal) and once at `:168` ("no live session over Iroh").
+  - **What the diagnostics showed** (temporary, in a scratch worktree, not landed): the fixture sshd
+    accepted the grant certificate (`Postponed publickey`) and the client then closed without a
+    signature. `ManagedSigner::refuse` was never reached. The `job-a26-local` binding's signing
+    endpoint listed no identities at that moment, nor 30 s later. Meanwhile the dialing runner's store
+    had the grant and both bindings `active`.
+  - **Not yet settled:** whether the endpoint's runtime was unreachable or live with an empty signing
+    table, and whether `:168` is the same mechanism. The endpoint belongs to the dialing runner (from
+    its `access ensure`), not to the serving runner the test stops.
+  - **Routing (orchestrator ruling):** this is the managed signing path, which is a 1.0 path. Because
+    main fails too, it doesn't hold W4. It must be green, or `deferred_with_decision`, before rc.1.
 
 **H13's reader side and M07.** H13 is one change, owned by U2b-2. Its readers today are M07's:
 - the TUI's request paths (`crates/heimdall/src/tui/worker.rs`, `tui/m05.rs`, `tui/m07.rs`);

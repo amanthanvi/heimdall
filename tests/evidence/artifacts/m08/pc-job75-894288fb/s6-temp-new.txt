@@ -1,0 +1,3 @@
+new TEMP entries since step 0: 2
+  2659e7db-7786-4076-aab4-97a89bb8c858.tmp kind=file created=12:51:09.145
+  53a7fca5-1ba8-4d64-9dec-31de853cc5eb.tmp kind=file created=12:50:49.327

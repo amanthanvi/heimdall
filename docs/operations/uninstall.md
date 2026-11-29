@@ -22,9 +22,11 @@ removes the login entry if you enabled one, stops the runtime, and lists what re
 - **The state is kept by default.** `heimdall uninstall --purge-state` deletes it after
   showing what will be discarded and asking. It refuses while remote enrollments remain,
   unless you supply a current recovery bundle with `--bundle <file>`. The purge also deletes
-  the state's migration backups, and Heimdall's logs when they are in the state directory
-  (the default on Linux and macOS). Logs elsewhere (on Windows, or under `HEIMDALL_HOME`)
-  stay, and are listed.
+  the state's migration backups and Heimdall's logs, in the state directory or beside it (on
+  Windows and under `HEIMDALL_HOME`). A log directory that fails the purge's checks stays; the
+  report lists it and says why. The emptied log directory itself remains:
+  `$XDG_STATE_HOME/heimdall/log` (by default `~/.local/state/heimdall/log`) on Linux and macOS,
+  `<HEIMDALL_HOME>/log` under `HEIMDALL_HOME`, and `%LOCALAPPDATA%\heimdall\log` on Windows.
 - **What can remain, and is listed:** state backups, earlier state generations, the previous
   executable, conflict copies, logs, and on macOS a keychain item Heimdall cannot delete
   without a system prompt.

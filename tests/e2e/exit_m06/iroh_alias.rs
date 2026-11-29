@@ -171,6 +171,19 @@ pub(crate) fn journey() {
     let target = w.pairs[0].sshd.clone();
     let account = w.pairs[0].account.clone();
     let pin_file = w.hh.join("config").join("keys").join("host_pins");
+    // ⟨S4-01⟩ The world's own `setup apply` already rendered the managed alias with the
+    // catalog host-trust directives, so the pin file exists from that recorded apply and
+    // holds the destination's pin. What a route change must not do is touch either.
+    let alias_at_start = alias_block(&w, ALIAS);
+    let pins_at_start =
+        std::fs::read(&pin_file).expect("S4-01: the world's apply wrote the pin file");
+    let dest_pin = format!("hm-dest-{DEST} ");
+    assert!(
+        String::from_utf8_lossy(&pins_at_start)
+            .lines()
+            .any(|l| l.starts_with(&dest_pin)),
+        "S4-01: the managed alias's pin is in the catalog pin file"
+    );
 
     // dialer-key: the controller's own endpoint key (a minimal dialer needs no decision).
     let enabled = ok(&w, &["--json", "transport", "enable"]);
@@ -267,8 +280,13 @@ pub(crate) fn journey() {
     // projected: nothing until `setup apply`, which shows the helper first.
     let before = alias_block(&w, ALIAS);
     assert!(
-        !before.iter().any(|l| l.contains("ProxyCommand")) && !pin_file.exists(),
+        !before.iter().any(|l| l.contains("ProxyCommand")) && before == alias_at_start,
         "the route changed P without a setup apply: {before:?}"
+    );
+    assert_eq!(
+        std::fs::read(&pin_file).ok(),
+        Some(pins_at_start),
+        "the route changed the pin file without a setup apply"
     );
     let applied = w.confirm_answers(&["setup", "apply"], &["yes"]);
     assert_eq!(applied.code, 0, "{}", w.redact(&applied.stdout));
@@ -290,7 +308,13 @@ pub(crate) fn journey() {
             .any(|l| l.trim() == format!("HostKeyAlias hm-dest-{DEST}")),
         "{block:?}"
     );
-    assert!(pin_file.exists());
+    assert!(
+        std::fs::read_to_string(&pin_file)
+            .unwrap()
+            .lines()
+            .any(|l| l.starts_with(&dest_pin)),
+        "the applied helper alias keeps the destination's catalog pin"
+    );
     observe(
         "projected",
         "after_route_add=p_unchanged setup_apply_diff_shows=ProxyCommand_route_connect \
