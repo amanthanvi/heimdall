@@ -878,6 +878,30 @@ fn restore_pauses_policies_with_the_earlier_cutoff() {
     });
 }
 
+/// ⟨M08 W4-RF3, W4C-R1's route enumeration⟩ A policy removed after the backup is not
+/// re-added by restoring the backup: the only way a removed policy's ID can come back (a
+/// new policy always gets a fresh ID), so a covered policy cannot return without its cutoff.
+/// The kept one is cut off at the restore time as usual.
+#[test]
+fn restore_keeps_a_policy_removed_after_the_backup_removed() {
+    let home = Home::new();
+    home.write(|tx| {
+        tx.upsert_policy(&policy(1), false)?;
+        tx.upsert_policy(&policy(2), false).map(drop)
+    });
+    let backup = home.backup("backup.db");
+    home.write(|tx| tx.delete_policy(&policy(1).id).map(drop));
+    home.restore(&backup).unwrap();
+    home.read(|tx| {
+        assert!(
+            tx.policy(&policy(1).id)?.is_none(),
+            "a removed policy came back"
+        );
+        assert_eq!(tx.policy(&policy(2).id)?.unwrap().cutoff_at, Some(at(3600)));
+        Ok(())
+    });
+}
+
 /// The page tokens' key never travels: a backup holding one restores without it, and the
 /// replaced generation's is not carried either.
 #[test]
@@ -1359,4 +1383,86 @@ fn restore_keeps_the_maximum_time_high_water_mark() {
     other.write(|tx| tx.raise_high_water_mark(at(40)));
     other.restore(&newer).unwrap();
     assert_eq!(other.read(|tx| tx.high_water_mark()), Some(at(60)));
+}
+
+/// ⟨M08 W4-RF3, W4C-R5⟩ The carry-forward keeps failing closed on a row of the replaced
+/// generation it cannot read (skipping it could drop the stricter row). Its error names the
+/// row's kind and says that the earlier generation is untouched: the restore stopped before
+/// the switch, and the served generation is still the one it was.
+#[test]
+fn restore_names_an_unreadable_carried_row_and_leaves_the_earlier_generation() {
+    use crate::ext_effects::{
+        AppliedRecord, EffectAck, EffectKey, PolicyRevisionKind, PolicyRevisionRecord,
+    };
+    use heimdall_contract::ids::EffectId;
+    use heimdall_contract::remote::EffectTarget;
+    use heimdall_contract::trust::PolicyTarget;
+
+    for (kind, damage) in [
+        (
+            "delivered policy revision",
+            "UPDATE remote_policy_revisions SET record_json = '{'",
+        ),
+        (
+            "effect acknowledgement",
+            "UPDATE remote_effect_acks SET ack_json = '{'",
+        ),
+        (
+            "time high-water mark",
+            "UPDATE meta SET value = 'not a time' WHERE key = 'high_water_mark'",
+        ),
+    ] {
+        let home = Home::new();
+        let key = EffectKey {
+            producer: ClientId::from_random_bytes([3; 16]),
+            effect: EffectId::parse("eff_01").unwrap(),
+            target: EffectTarget::PolicyCutoff {
+                scope: PolicyTarget::All,
+                at: at(900),
+                revision: 1,
+            },
+        };
+        let scope_key = crate::ext_effects::scope_key(&PolicyTarget::All).unwrap();
+        home.write(|tx| {
+            let stored = tx.record_remote_policy_revision(&PolicyRevisionRecord {
+                scope_key: scope_key.clone(),
+                scope: PolicyTarget::All,
+                producer: key.producer.clone(),
+                revision: 1,
+                runner_seq: 0,
+                kind: PolicyRevisionKind::Cutoff,
+                effect: key.effect.clone(),
+                received_at: at(10),
+                cutoff_at: Some(at(900)),
+                fired_uncertain_at: None,
+                in_force: true,
+            })?;
+            tx.record_remote_effect_ack(&EffectAck {
+                key: key.clone(),
+                applied_at: at(10),
+                record: AppliedRecord::PolicyRevision {
+                    scope_key: scope_key.clone(),
+                    runner_seq: stored.record().runner_seq,
+                    policies: Vec::new(),
+                    cutoff_at: Some(at(900)),
+                    fired: false,
+                },
+            })?;
+            tx.raise_high_water_mark(at(20))?;
+            Ok(())
+        });
+        let backup = home.backup("before-damage.db");
+        home.write(|tx| {
+            assert_eq!(tx.tx.execute(damage, [])?, 1, "{kind}");
+            Ok(())
+        });
+        let served = home.pointer();
+
+        let text = home.restore(&backup).unwrap_err().to_string();
+        assert!(
+            text.contains(kind) && text.contains("the earlier generation is untouched"),
+            "{kind}: {text}"
+        );
+        assert_eq!(home.pointer(), served, "{kind}: the restore switched");
+    }
 }

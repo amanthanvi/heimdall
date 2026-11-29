@@ -33,7 +33,7 @@ use heimdall_contract::{Code, Timestamp};
 use heimdall_domain::issuance::{CertificateBounds, IssuanceState};
 use heimdall_domain::operation::enrollment_stage;
 use heimdall_domain::scope::AccessPair;
-use heimdall_domain::time::TimeStatus;
+use heimdall_domain::time::{Instants, TimeStatus};
 use heimdall_domain::verification::{
     VerificationCheck, VerificationEntry, VerificationPurpose, VerificationRefusal,
     VerifyingOperation, check,
@@ -167,7 +167,7 @@ fn run_check(
     bounds: &CertificateBounds,
     subject_registered: bool,
     time: TimeStatus,
-    now: Timestamp,
+    now: Instants,
     max_validity: std::time::Duration,
 ) -> Result<(), VerificationRefusal> {
     check(&VerificationCheck {
@@ -196,7 +196,7 @@ pub(crate) fn verification_check_read_only(
     entry: &VerificationEntry,
     subject_registered: bool,
     time: TimeStatus,
-    now: Timestamp,
+    now: Instants,
     max_validity: std::time::Duration,
 ) -> heimdall_store::Result<Result<(), VerificationRefusal>> {
     // The enrollment the operation's own verification authority names (§17.21
@@ -298,7 +298,7 @@ impl Operations {
                     purpose: req.purpose,
                     bounds,
                     state: IssuanceState::Reserved,
-                    reserved_at: now,
+                    reserved_at: now.base,
                     settled_at: None,
                     void_reason: None,
                 };
@@ -368,9 +368,9 @@ impl Operations {
                         Err(refused) => Err(refused),
                     };
                 Ok(Ok(match verdict {
-                    Ok(()) => Ok(tx.publish_verification(&entry_id, now)?),
+                    Ok(()) => Ok(tx.publish_verification(&entry_id, now.base)?),
                     Err(refused) => {
-                        tx.void_verification(&entry_id, refused, now)?;
+                        tx.void_verification(&entry_id, refused, now.base)?;
                         Err(refused)
                     }
                 }))
@@ -408,7 +408,7 @@ impl Operations {
                         "the verification entry is not reserved",
                     )));
                 }
-                Ok(Ok(tx.void_verification(&entry_id, reason, now)?))
+                Ok(Ok(tx.void_verification(&entry_id, reason, now.base)?))
             })
             .await?;
         self.inner.managed_ops.settle_verification(id);

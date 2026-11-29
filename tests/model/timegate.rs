@@ -891,7 +891,7 @@ async fn safe_persists_anchor_and_mark_atomically() {
     let first = m.gate.check().await.unwrap();
     let p = m.persisted();
     assert_eq!(p.runtime_anchor, Some(first.anchor.clone()));
-    assert_eq!(p.high_water, Some(first.wall()));
+    assert_eq!(p.high_water, Some(first.comparison_wall()));
 
     m.clock.advance(10 * MINUTE);
     let before = m.persisted();
@@ -902,13 +902,13 @@ async fn safe_persists_anchor_and_mark_atomically() {
     scan_error(&e);
     assert_eq!(m.persisted(), before, "neither anchor nor mark moved");
     assert_eq!(before.runtime_anchor, Some(first.anchor.clone()));
-    assert_eq!(before.high_water, Some(first.wall()));
+    assert_eq!(before.high_water, Some(first.comparison_wall()));
 
     let second = m.gate.check().await.unwrap();
     let p = m.persisted();
     assert_eq!(p.runtime_anchor, Some(second.anchor.clone()));
-    assert_eq!(p.high_water, Some(second.wall()));
-    assert_eq!(second.wall(), shift(t0(), 20 * 60));
+    assert_eq!(p.high_water, Some(second.comparison_wall()));
+    assert_eq!(second.comparison_wall(), shift(t0(), 20 * 60));
 }
 
 /// R2: an unsynchronized `Safe` pass advances the mark but keeps the anchor.

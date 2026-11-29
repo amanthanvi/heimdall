@@ -427,6 +427,30 @@ have landed.
     secret-exclusion path.
   - **If GPT is back before the candidate review,** it adds a scoped verification of item 11.
     Otherwise, M09-T03's release-candidate re-check covers it.
+- **W4-RF3 (Opus, the fallback author) integrated:** W4C-R1 to R5, the W4C-6 split, and the
+  runner's ingress screen for co-controller IDs (RF1's W4R-03 question). The rulings on its
+  questions:
+  - **Blocking, in W4-RF3b:** a redelivery could shrink the recorded coverage. So coverage only
+    grows: prior ∪ current, in `apply_cutoff` and `carry_effect_ack`. The whole-effect clear lifts
+    every recorded policy that still exists. A deleted one doesn't block the clear and doesn't count
+    as staying.
+  - **A coalesced row's coverage** is the union over its acknowledgements.
+  - **Paired sessions** apply the narrowing part before the lift refusal; ADR-0012 §7.4 notes it.
+  - **The time rule:** new authority is bounded by the raw reading, and existing authority is never
+    withdrawn by a rollback within tolerance. So re-validating an existing grant uses the mark, and
+    a new request's window bound uses the raw reading.
+  - **`valid_after` from the raw reading** is accepted.
+  - **Tightened in RF3b:** `From<Timestamp> for Instants` is removed, and `SafeNow.mark` becomes
+    private.
+  - **No reason token for the ingress refusal in 1.0.** Its message names the field.
+  - **The scope stretches** are accepted.
+- **Cursor's Gemini quota is out until 2026-12-24.** The re-checks run on Grok via Cursor.
+- **The RF1 re-check (Grok via Cursor, W4F-R):** 24 fixed, 1 partly fixed, 0 not fixed. It ran the
+  revert proofs of W4U-01 to 03 itself, and its open pass over the bundle's secret-exclusion path
+  found nothing. Its one nit, W4F-R-1, goes to RF3b.
+  - **W4R-03 is closed by RF3 item 6, pending the joint re-check.** That re-check confirms by name
+    that an off-form ID in any of the three fields is refused at `deliver_effect` with nothing
+    stored, with its revert proof.
 
 **H13's reader side and M07.** H13 is one change, owned by U2b-2. Its readers today are M07's:
 - the TUI's request paths (`crates/heimdall/src/tui/worker.rs`, `tui/m05.rs`, `tui/m07.rs`);

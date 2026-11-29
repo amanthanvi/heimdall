@@ -320,9 +320,11 @@ impl Operations {
         let own = self.environment().clone();
         let decided = self
             .write(move |tx, emit| {
-                // A decision's lifetime is measured on accepted time only (G10).
-                let now = match gate.check(tx)? {
-                    Ok(s) => s.wall(),
+                // A decision's lifetime is measured on accepted time only (G10). ⟨M08 W4-RF3,
+                // W4C-R4⟩ A pending record is live at the comparison instant; a new record's
+                // `created_at` and `expires_at` come from the raw reading.
+                let (now, base) = match gate.check(tx)? {
+                    Ok(s) => (s.comparison_wall(), s.base_wall()),
                     Err(u) => return Ok(Err(uncertain(&u))),
                 };
                 if let Some(refusal) = in_use_refusal(tx, &own, &realization)? {
@@ -350,8 +352,8 @@ impl Operations {
                         disclosures,
                     },
                     generation: current,
-                    created_at: now,
-                    expires_at: plus(now, lifetime),
+                    created_at: base,
+                    expires_at: plus(base, lifetime),
                     state: DecisionState::Pending,
                     decided_at: None,
                 };

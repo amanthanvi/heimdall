@@ -74,7 +74,7 @@ use heimdall_app::{OpError, Operations};
 use heimdall_contract::Timestamp;
 use heimdall_contract::code::Code;
 use heimdall_contract::envelope::{EffectStatus, reason};
-use heimdall_contract::ids::{ClientId, EffectId, GrantId, PolicyId, RequestId};
+use heimdall_contract::ids::{ClientId, EffectId, GrantId, PolicyId, RequestId, WorkspaceId};
 use heimdall_contract::managed::ComponentResidual;
 use heimdall_contract::remote::{EffectTarget, Role};
 use heimdall_contract::request::{PolicyAction, RevokeRequest};
@@ -211,6 +211,24 @@ fn refused(code: Code, message: &str) -> OpError {
     OpError::new(code, message).with_effect(EffectStatus::None)
 }
 
+/// ⟨M08 W4-RF3, item 6; the orchestrator's ruling on W4R-03⟩ Whether the IDs a delivered effect
+/// carries that a runtime generates (the effect's own ID, a revoke's grant ID, a workspace
+/// scope's ID) are each in the form it generates: `<prefix>_<32 lowercase hex>`
+/// ([`heimdall_app::remote_ingress::is_generated_id`], the check of the other peer-ID ingress
+/// screens). Owner-named IDs (a policy's, a profile's) are not generated and are not screened.
+fn generated_ids(effect: &EffectId, target: &EffectTarget) -> bool {
+    use heimdall_app::remote_ingress::is_generated_id;
+    let target_ok = match target {
+        EffectTarget::GrantRevoke { grant, .. } => is_generated_id(grant.as_str(), GrantId::PREFIX),
+        EffectTarget::PolicyCutoff {
+            scope: PolicyTarget::Workspace { workspace },
+            ..
+        } => is_generated_id(workspace.as_str(), WorkspaceId::PREFIX),
+        _ => true,
+    };
+    target_ok && is_generated_id(effect.as_str(), EffectId::PREFIX)
+}
+
 /// ⟨M08 W4 SEC-3b; ADR-0012 §7.4 as amended 2026-11-27 (the override)⟩ A delivered effect
 /// that would add history with no authority effect on this runner, past its cap: refused
 /// `BACKPRESSURE`, nothing applied or recorded. It stays in the controller's outbox, so that
@@ -331,7 +349,8 @@ impl RunnerSync {
     async fn now_bound(&self, side: &dyn RunnerSide) -> Result<NowBound, OpError> {
         let gate = self.operations.timegate();
         Ok(match gate.check().await {
-            Ok(safe) => NowBound::Trusted(safe.wall()),
+            // ⟨M08 W4-RF3, W4C-R4⟩ Only "has the owner's instant been reached?" (`cutoff_apply`).
+            Ok(safe) => NowBound::Trusted(safe.comparison_wall()),
             Err(_) => {
                 let rollback = gate.policy().max_tolerated_rollback;
                 let mark = self.read(|tx| tx.high_water_mark()).await?;
@@ -367,6 +386,15 @@ impl RunnerSync {
             return Err(refused(
                 Code::UsageError,
                 "this effect target is not supported by this build",
+            ));
+        }
+        // ⟨M08 W4-RF3, item 6⟩ A co-controller's IDs are screened here, at the runner's
+        // ingress, before anything is applied or stored (the delivering controller keeps the
+        // effect in its outbox).
+        if !generated_ids(effect, target) {
+            return Err(refused(
+                Code::UsageError,
+                "an ID in this effect is not in the form a runtime generates; nothing was applied",
             ));
         }
         let key = EffectKey {

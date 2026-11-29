@@ -354,10 +354,12 @@ impl Operations {
                 "this catalog action is not supported by this runtime",
             ));
         };
+        // ⟨M08 W4-RF3, W4C-R4⟩ Admission classifies a key at the comparison instant and
+        // records the operation at the raw reading.
         let now = if narrowing(&action) {
-            self.local_narrowing_now().await
+            self.local_narrowing_instants().await
         } else {
-            self.timegate().check().await?.wall()
+            self.timegate().check().await?.instants()
         };
         let hash = catalog_hash(self.environment(), &req, &action)?;
         let key = IdempotencyKey {
@@ -400,7 +402,8 @@ impl Operations {
         caller: &Caller,
     ) -> OpResult<serde_json::Value> {
         let id2 = id.clone();
-        let now = self.local_narrowing_now().await;
+        // ⟨M08 W4-RF3, W4C-R4⟩ Whether a decision is still live: the comparison instant.
+        let now = self.local_narrowing_instants().await.comparison;
         let (op, pending) = self
             .local_write(move |tx, _| {
                 let op = tx.operation(&id2)?;
@@ -440,7 +443,7 @@ impl Operations {
                         return Err(e);
                     }
                     let id2 = id.clone();
-                    let now = self.local_narrowing_now().await;
+                    let now = self.local_narrowing_instants().await.comparison;
                     let (state, fresh) = self
                         .local_write(move |tx, _| {
                             let state = tx.operation(&id2)?.map(|o| o.state);
@@ -511,7 +514,10 @@ pub(crate) async fn drive(ops: &Operations, id: &OperationId) -> Result<(), OpEr
     let retention = ops.local_retention();
     let lifetime = ops.limits().decision_lifetime;
     let validity = ops.limits().declaration_validity;
-    let now = ops.local_narrowing_now().await;
+    // ⟨M08 W4-RF3, W4C-R4⟩ Expiry and liveness at the comparison instant; record times
+    // from the raw reading (`now`).
+    let at = ops.local_narrowing_instants().await;
+    let now = at.base;
     let own = ops.environment().clone();
     let id = id.clone();
     // ⟨rev7, review U0-R01⟩ A store conflict inside the action rolls its transaction back
@@ -532,8 +538,8 @@ pub(crate) async fn drive(ops: &Operations, id: &OperationId) -> Result<(), OpEr
                 // a declaration whose decision left `pending` without its deadline passing
                 // (stale after a generation move) gets a fresh one below, as the setup
                 // driver does, bound to the identity's current fingerprint and endpoint.
-                if local_expire_awaiting(tx, emit, &mut op, now, retention)?
-                    || pending_declaration(tx, &op.id, now)?.is_some()
+                if local_expire_awaiting(tx, emit, &mut op, at, retention)?
+                    || pending_declaration(tx, &op.id, at.comparison)?.is_some()
                 {
                     return Ok(());
                 }
@@ -608,6 +614,7 @@ pub(crate) async fn drive(ops: &Operations, id: &OperationId) -> Result<(), OpEr
             }
             let ctx = ActionCtx {
                 now,
+                reached: at.comparison,
                 decision: &decision,
                 lifetime,
                 validity,
@@ -866,7 +873,10 @@ fn route_checks(
 
 /// What an action's transaction needs besides the store.
 struct ActionCtx<'a> {
+    /// ⟨M08 W4-RF3, W4C-R4⟩ The raw safe reading: the time every record of the action carries.
     now: Timestamp,
+    /// The comparison instant: whether an approval's validity has run out.
+    reached: Timestamp,
     decision: &'a DecisionId,
     lifetime: std::time::Duration,
     /// How long an approved declaration lasts (`Limits::declaration_validity`).
@@ -1434,7 +1444,7 @@ fn declare(
             .with_resource("identity", Some(identity.to_string())),
         )));
     }
-    if approval.valid_until <= now {
+    if approval.valid_until <= ctx.reached {
         return Ok(Step::Refused(Box::new(OpError::new(
             Code::DecisionStale,
             "the approved declaration has already lapsed; declare again",

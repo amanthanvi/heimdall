@@ -1578,7 +1578,15 @@ mod u8b {
             GrantState::Expired,
             "expired at the budget end although the wall clock reads 30 s before the bound"
         );
-        assert!(svc.operations().timegate().check().await.unwrap().wall() < at(3600));
+        assert!(
+            svc.operations()
+                .timegate()
+                .check()
+                .await
+                .unwrap()
+                .comparison_wall()
+                < at(3600)
+        );
         scan_events(&svc);
     }
 

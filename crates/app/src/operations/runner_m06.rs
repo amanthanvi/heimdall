@@ -44,6 +44,7 @@ use heimdall_domain::grant::GrantSnapshot;
 use heimdall_domain::operation::{EffectReceipt, OperationKind, OperationRecord, ResolvedIntent};
 use heimdall_domain::principal::CallerContext;
 use heimdall_domain::scope::AccessPair;
+use heimdall_domain::time::Instants;
 use heimdall_store::Txn;
 
 use super::{
@@ -162,7 +163,7 @@ pub(super) fn attach_in(
     kind: OperationKind,
     work: &WorkId,
     issued: &[GrantId],
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<bool> {
     if kind != OperationKind::Ensure || issued.is_empty() {
         return Ok(false);
@@ -221,7 +222,10 @@ pub(super) fn attach_in(
     }
     tx.set_recovery_intent(&op.id, &intent)?;
     for stage in [EnsureStage::Coalesce, EnsureStage::Reconcile] {
-        tx.append_stage_receipt(&op.id, &receipt(stage, now, EffectReceipt::NotAttempted))?;
+        tx.append_stage_receipt(
+            &op.id,
+            &receipt(stage, now.base, EffectReceipt::NotAttempted),
+        )?;
     }
     Ok(true)
 }

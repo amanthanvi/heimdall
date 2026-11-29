@@ -57,8 +57,8 @@ use heimdall_contract::Code;
 use heimdall_contract::Timestamp;
 use heimdall_contract::ids::{DecisionId, GrantId};
 use heimdall_domain::time::{
-    self as dtime, Admission, AttendedTimeConfirmation, Clock, GateInput, GrantAnchor, SyncStatus,
-    TimeAnchor, TimePolicy, TimeStatus, TimeSync, TimeUncertainty,
+    self as dtime, Admission, AttendedTimeConfirmation, Clock, GateInput, GrantAnchor, Instants,
+    SyncStatus, TimeAnchor, TimePolicy, TimeStatus, TimeSync, TimeUncertainty,
 };
 use heimdall_store::{Store, Txn};
 
@@ -66,12 +66,19 @@ use crate::error::OpError;
 
 /// A `Safe` observation accepted by the gate; the only way to obtain a `now` for
 /// admission, issuance or signing.
+///
+/// ⟨M08 W4-RF3, W4C-R4; the W4C-6 split⟩ It gives two wall times, and a caller picks one
+/// explicitly: [`Self::comparison_wall`] (at least the high-water mark) only to ask whether
+/// an instant has been reached, and [`Self::base_wall`] (the raw reading) for every instant
+/// it computes or records. So an accepted clock correction neither makes a reached cutoff
+/// pending again nor moves a new deadline, expiry, bound or record time later.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SafeNow {
-    /// The accepted observation.
+    /// The accepted observation (its `wall` is [`Self::base_wall`]).
     pub anchor: TimeAnchor,
-    /// The accepted wall time for authority checks, at least the persisted high-water mark.
-    pub authority_wall: Timestamp,
+    /// The accepted wall time raised to the persisted high-water mark
+    /// ([`Self::comparison_wall`]). Never a base for a new instant.
+    pub mark: Timestamp,
     /// Sync report at the time of acceptance (for evidence).
     pub sync: SyncStatus,
     /// How far the accepted wall time may lag the truth
@@ -81,11 +88,31 @@ pub struct SafeNow {
 }
 
 impl SafeNow {
-    /// Wall time for authority checks. An accepted clock correction cannot make an
-    /// already reached cutoff pending again. Grant budgets use the raw [`Self::anchor`].
+    /// The wall time for "has it been reached?" comparisons only (a cutoff, a deadline, an
+    /// expiry, a validity start): at least the persisted high-water mark, so an accepted
+    /// clock correction cannot make an already reached instant pending again.
     #[must_use]
-    pub fn wall(&self) -> Timestamp {
-        self.authority_wall
+    pub fn comparison_wall(&self) -> Timestamp {
+        self.mark
+    }
+
+    /// The wall time every new instant is computed from or recorded at (a relative
+    /// deadline, a window's end, a decision's `created_at` and `expires_at`, a record's
+    /// time, a validity bound): the raw accepted reading, so an accepted clock correction
+    /// never lengthens anything. Grant budgets use the raw [`Self::anchor`] too.
+    #[must_use]
+    pub fn base_wall(&self) -> Timestamp {
+        self.anchor.wall
+    }
+
+    /// Both wall times, for a pure function that needs the two roles
+    /// ([`heimdall_domain::time::Instants`]).
+    #[must_use]
+    pub fn instants(&self) -> Instants {
+        Instants {
+            comparison: self.comparison_wall(),
+            base: self.base_wall(),
+        }
     }
 }
 
@@ -207,7 +234,7 @@ impl TxnGate {
         };
         let safe = (status == TimeStatus::Safe).then(|| SafeNow {
             anchor: a.now.clone(),
-            authority_wall: dtime::next_high_water(a.high_water, a.now.wall),
+            mark: dtime::next_high_water(a.high_water, a.now.wall),
             sync: a.sync,
             tolerance_used: a.tolerance,
         });
@@ -225,14 +252,14 @@ impl TxnGate {
             TimeStatus::Safe => {
                 // R2: the mark advances on every Safe pass; the anchor is re-based
                 // only as next_runtime_anchor says.
-                let authority_wall = txn.raise_high_water_mark(a.now.wall)?;
+                let mark = txn.raise_high_water_mark(a.now.wall)?;
                 let next = dtime::next_runtime_anchor(a.previous.as_ref(), &a.now, a.sync);
                 if a.previous.as_ref() != Some(&next) {
                     txn.set_runtime_anchor(&next)?;
                 }
                 Ok(Ok(SafeNow {
                     anchor: a.now,
-                    authority_wall,
+                    mark,
                     sync: a.sync,
                     tolerance_used: a.tolerance,
                 }))

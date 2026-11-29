@@ -141,8 +141,9 @@ fn install_check_in(
     }
     let ctx = grant_context(tx, &g)?;
     let bound = bound_of(tx, &g, ctx.profile.as_ref())?;
-    let now = safe.wall();
-    if dtime::is_expired(now, bound)
+    // ⟨M08 W4-RF3, W4C-R4⟩ Reached bounds at the comparison instant.
+    let now = safe.instants();
+    if dtime::is_expired(now.comparison, bound)
         || entry.bounds.valid_before > bound
         || (g.state != GrantState::Preparing
             && ops.gate.admission(tx, grant, &safe)? != Admission::Open)
@@ -620,21 +621,27 @@ impl Operations {
             let tombstoned = tx.denied_ancestor(&gid)?.is_some();
             let bound = bound_of(tx, &g, Some(&origin.profile))?;
             g.deadline.effective = g.deadline.effective.min(bound);
-            let (time, admission, now) = match gate.check(tx)? {
+            // ⟨M08 W4-RF3, W4C-R4⟩ Eligibility judges reached bounds at the comparison
+            // instant; the time the stages start from (a validity start) is the raw reading.
+            let (time, admission, now, base) = match gate.check(tx)? {
                 Ok(safe) => {
-                    let now = safe.wall();
+                    let now = safe.comparison_wall();
                     if !tombstoned && !dtime::is_expired(now, bound) {
                         super::first_validation_anchor(tx, &gate, &gid, &safe, bound)?;
                     }
-                    (TimeStatus::Safe, gate.admission(tx, &gid, &safe)?, now)
+                    (
+                        TimeStatus::Safe,
+                        gate.admission(tx, &gid, &safe)?,
+                        now,
+                        safe.base_wall(),
+                    )
                 }
                 // Not accepted: the rule refuses (`time_not_accepted`, or an earlier
                 // rule); the wall reading is not trusted for anything else.
-                Err(u) => (
-                    TimeStatus::Uncertain(u),
-                    Admission::NeedsAnchor,
-                    clock.wall(),
-                ),
+                Err(u) => {
+                    let wall = clock.wall();
+                    (TimeStatus::Uncertain(u), Admission::NeedsAnchor, wall, wall)
+                }
             };
             let read = StoreRead {
                 source: GrantSource::Store,
@@ -644,7 +651,7 @@ impl Operations {
             };
             Ok(eligible(&g, &origin, &time, &admission, lock, &read)
                 .ok()
-                .map(|()| (g, now)))
+                .map(|()| (g, base)))
         })
         .await
     }

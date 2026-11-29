@@ -1642,7 +1642,7 @@ impl Verify {
             bounds: &self.bounds,
             subject_registered: self.subject_registered,
             time: self.time,
-            now: self.now,
+            now: self.now.into(),
             max_validity: Duration::from_secs(300),
             entries_in_attempt: self.entries,
             attempts: self.attempts,

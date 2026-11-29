@@ -1710,9 +1710,14 @@ async fn a_cutoff_delivered_after_the_decision_was_issued_makes_its_approval_sta
 
 // --- ⟨M06 W5 `w5w`, M06-W5-RC01⟩ removing or narrowing a policy never lifts a delivered effect ---
 
-/// `pol` and `pol-b` in one profile; controller A delivers `scope`'s cutoff (cutting both)
-/// and the runner's attended owner clears `pol-b` only (an approved decision that, with
-/// `pol` still cut, names no lift). The flag is in force and B is blocked.
+/// `pol` and `pol-b` in one profile; controller A delivers `scope`'s cutoff (cutting both),
+/// and then `pol-b` alone carries no cutoff, with `pol` still cut. The flag is in force and B
+/// is blocked.
+///
+/// ⟨M08 W4-RF3, W4C-R1⟩ The runner's attended owner can no longer clear `pol-b` alone: that
+/// lifts only part of the delivered cutoff, and is refused (`DECISION_STALE`). A store an
+/// earlier build wrote can still hold that state (an approved clear of `pol-b` that named no
+/// lift), so it is written directly.
 async fn cutoff_of_two_policies_one_cleared(
     scope: PolicyTarget,
 ) -> (
@@ -1733,19 +1738,31 @@ async fn cutoff_of_two_policies_one_cleared(
     let mut s = r.session(&controller_a());
     a.resync(&mut s).await.unwrap();
     assert_eq!(in_force(&r), vec![true]);
-    let decision = pending_of(
-        &r,
-        PolicyAction::ClearCutoff {
-            policy_id: Some(pol_b.clone()),
-            target: None,
-        },
-    )
-    .await;
-    assert_eq!(
-        lifted_effects_shown(&r, &decision).await,
-        serde_json::Value::Null
+    let refused = r
+        .ops
+        .policy(
+            &runner_owner(&r),
+            PolicyAction::ClearCutoff {
+                policy_id: Some(pol_b.clone()),
+                target: None,
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code, Code::DecisionStale, "{}", refused.message);
+    assert!(
+        refused.message.contains("must be lifted as a whole"),
+        "{}",
+        refused.message
     );
-    approve(&r, &decision).await.unwrap();
+    r.w.store
+        .transaction(|tx| {
+            let mut p = tx.policy(&pol_b)?.unwrap();
+            p.revision.0 += 1;
+            p.cutoff_at = None;
+            tx.upsert_policy(&p, false)
+        })
+        .unwrap();
     assert!(r.policy().cutoff_at.is_some(), "`pol` is still cut");
     assert_eq!(
         in_force(&r),

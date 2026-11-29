@@ -113,6 +113,7 @@ use heimdall_domain::projection::{
 use heimdall_domain::resource::{
     ManagedResource, OwnerRef, ResourceGeneration, ResourceKind, ResourceState,
 };
+use heimdall_domain::time::Instants;
 use heimdall_store::{Store, StoreError, Txn};
 
 use crate::context::Caller;
@@ -1177,7 +1178,9 @@ impl Operations {
         request_id: &RequestId,
         request: &SetupRequest,
     ) -> OpResult<serde_json::Value> {
-        let now = self.timegate().check().await?.wall();
+        // ⟨M08 W4-RF3, W4C-R4⟩ The key is classified at the comparison instant; the
+        // admission records the operation at the raw reading.
+        let now = self.timegate().check().await?.instants();
         let environment = self.environment().clone();
         let hash = setup_hash(kind, &environment, digest)?;
         let key = IdempotencyKey {
@@ -1186,7 +1189,7 @@ impl Operations {
             request_id: request_id.clone(),
         };
         // Replays and conflicting reuses first: a replay never recomputes anything.
-        match self.classify_key(&key, hash, now).await? {
+        match self.classify_key(&key, hash, now.comparison).await? {
             IdempotencyOutcome::New => {}
             IdempotencyOutcome::Replay(id) => return self.setup_respond(&id, caller).await,
             other => {
@@ -1358,7 +1361,8 @@ impl Operations {
         let op = st.op;
         match op.state {
             OperationState::AwaitingApproval => {
-                let now = self.local_narrowing_now().await;
+                // ⟨M08 W4-RF3, W4C-R4⟩ Whether a decision is still live: the comparison instant.
+                let now = self.local_narrowing_instants().await.comparison;
                 let mut pending = pending_projection_decision(self, id, now).await?;
                 if pending.is_none() {
                     // No live decision. The driver expires the operation when its
@@ -1371,7 +1375,7 @@ impl Operations {
                     {
                         return Err(e);
                     }
-                    let now = self.local_narrowing_now().await;
+                    let now = self.local_narrowing_instants().await.comparison;
                     pending = pending_projection_decision(self, id, now).await?;
                     if pending.is_none() {
                         let op = load_setup(self, id).await?.op;
@@ -1618,8 +1622,10 @@ async fn ensure_decision(
     op: &OperationRecord,
     intent: &SetupIntent,
 ) -> Result<(), OpError> {
-    let now = ops.local_narrowing_now().await;
-    if pending_projection_decision(ops, &op.id, now)
+    // ⟨M08 W4-RF3, W4C-R4⟩ Liveness and expiry at the comparison instant; the
+    // expiry's own record time from the raw reading.
+    let now = ops.local_narrowing_instants().await;
+    if pending_projection_decision(ops, &op.id, now.comparison)
         .await?
         .is_some()
     {
@@ -1644,7 +1650,7 @@ async fn ensure_decision(
 async fn expire_awaiting(
     ops: &Operations,
     id: &OperationId,
-    now: Timestamp,
+    now: Instants,
 ) -> Result<bool, OpError> {
     let id = id.clone();
     let retention = ops.local_retention();

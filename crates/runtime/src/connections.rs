@@ -1860,7 +1860,7 @@ impl ConnectionSupervisor {
         for (c, bound) in rows {
             let usable = match (bound, gate, &safe) {
                 (Some(bound), Some(gate), Some(safe)) => {
-                    !dtime::is_expired(safe.wall(), bound)
+                    !dtime::is_expired(safe.comparison_wall(), bound)
                         && matches!(gate.admission(&c.grant, safe).await, Ok(Admission::Open))
                 }
                 _ => false,

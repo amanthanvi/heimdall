@@ -395,10 +395,11 @@ fn is_root(members: &Members, id: &GrantId) -> bool {
 
 /// The commit time, read inside the commit transaction: the gate's accepted time, else
 /// the raw wall clock (as `Operations::narrowing_now`; narrowing never waits for safe
-/// time).
+/// time). ⟨M08 W4-RF3, W4C-R4⟩ A recorded instant (and the report's elapsed time, measured
+/// from a raw `requested_at`): the raw safe reading, never the high-water mark.
 pub(super) fn commit_time(gate: &TxnGate, tx: &mut Txn<'_>) -> heimdall_store::Result<Timestamp> {
     Ok(match gate.check(tx)? {
-        Ok(s) => s.wall(),
+        Ok(s) => s.base_wall(),
         Err(_) => gate.clock().wall(),
     })
 }

@@ -134,6 +134,44 @@ pub enum DeadlineError {
 /// valid RFC 3339 timestamp or duration is far shorter.
 const MAX_INTENT_LEN: usize = 128;
 
+/// ⟨M08 W4-RF3, W4C-R4; the W4C-6 split⟩ The two instants one accepted reading of time gives
+/// a caller, so that a tolerated clock correction can neither reopen a reached bound nor
+/// lengthen a new one.
+///
+/// * [`Self::comparison`] answers "has it been reached?" (a cutoff, a deadline, an expiry). It
+///   is the accepted reading raised to the persisted high-water mark ([`next_high_water`]):
+///   after a rollback the gate tolerated, a bound already reached stays reached.
+/// * [`Self::base`] is what every **new** instant is computed from (a relative deadline, a
+///   window's end, a record's time, a validity bound): the raw accepted reading, never the
+///   mark, so a correction never moves a new instant later.
+///
+/// `base <= comparison` for a reading the gate accepted; one reading that no mark raised (a
+/// controller's own clock, a test) is both ([`Self::single`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Instants {
+    /// For "has it been reached?" comparisons only: at least the high-water mark.
+    pub comparison: Timestamp,
+    /// The base of every new instant: the raw accepted reading.
+    pub base: Timestamp,
+}
+
+impl Instants {
+    /// One reading in both roles: no high-water mark raised it.
+    #[must_use]
+    pub fn single(at: Timestamp) -> Self {
+        Self {
+            comparison: at,
+            base: at,
+        }
+    }
+}
+
+impl From<Timestamp> for Instants {
+    fn from(at: Timestamp) -> Self {
+        Self::single(at)
+    }
+}
+
 /// Resolve an intent against `now`, bounded by `max_window` (spec P04 default 12 h).
 /// Absolute intents must carry an explicit offset; durations are added once to `now`.
 ///
@@ -152,11 +190,18 @@ const MAX_INTENT_LEN: usize = 128;
 ///
 /// The result is computed once at creation and persisted; retries and restarts
 /// reuse the persisted [`Deadline`] and never call this again for the same grant.
+///
+/// ⟨M08 W4-RF3, W4C-R4⟩ `now` carries both [`Instants`]: a duration is added to its
+/// [`Instants::base`], which is also `resolved_at`; "not in the future" and "at most
+/// `max_window` after now" are judged at its [`Instants::comparison`] (the latter is "has
+/// `effective − max_window` been reached?"). A plain [`Timestamp`] is one reading in both
+/// roles.
 pub fn resolve_deadline(
     intent: &DeadlineIntent,
-    now: Timestamp,
+    now: impl Into<Instants>,
     max_window: Duration,
 ) -> Result<Deadline, DeadlineError> {
+    let now = now.into();
     let max = jiff::SignedDuration::try_from(max_window).unwrap_or(jiff::SignedDuration::MAX);
     let effective = match intent {
         DeadlineIntent::Absolute(text) => parse_absolute(bounded(text)?)?,
@@ -168,19 +213,20 @@ pub fn resolve_deadline(
             if span > max {
                 return Err(DeadlineError::ExceedsMaximum);
             }
-            now.checked_add(span)
+            now.base
+                .checked_add(span)
                 .map_err(|_| DeadlineError::ExceedsMaximum)?
         }
     };
-    if effective <= now {
+    if effective <= now.comparison {
         return Err(DeadlineError::NotInFuture);
     }
-    if effective.duration_since(now) > max {
+    if effective.duration_since(now.comparison) > max {
         return Err(DeadlineError::ExceedsMaximum);
     }
     Ok(Deadline {
         intent: intent.clone(),
-        resolved_at: now,
+        resolved_at: now.base,
         effective,
     })
 }

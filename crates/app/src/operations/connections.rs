@@ -137,12 +137,12 @@ impl Operations {
                 };
                 let ctx = grant_context(tx, &g)?;
                 let bound = bound_of(tx, &g, ctx.profile.as_ref())?;
-                if dtime::is_expired(safe.wall(), bound)
+                if dtime::is_expired(safe.comparison_wall(), bound)
                     || gate.admission(tx, &grant, &safe)? != Admission::Open
                 {
                     return Ok(Err(refused::DEADLINE_PASSED));
                 }
-                if revalidate_chain(tx, &env, &adapters, &g, safe.wall())?.is_err() {
+                if revalidate_chain(tx, &env, &adapters, &g, safe.instants())?.is_err() {
                     return Ok(Err(refused::STALE_GENERATION));
                 }
                 if started.elapsed() > max {
@@ -159,7 +159,7 @@ impl Operations {
                     control_path: None,
                     generation: tx.authority_generation()?.0,
                     state: OwnedConnectionState::Up,
-                    started_at: safe.wall(),
+                    started_at: safe.base_wall(),
                 };
                 tx.insert_owned_connection(&connection)?;
                 Ok(Ok(connection))

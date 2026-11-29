@@ -86,6 +86,7 @@ use heimdall_domain::operation::{
 use heimdall_domain::policy::{PauseState, PolicyRevision, PolicySource, StandingPolicy};
 use heimdall_domain::principal::CallerContext;
 use heimdall_domain::revocation::{RevocationCause, Tombstone};
+use heimdall_domain::time::Instants;
 use heimdall_domain::workspace::{
     BindingContext, DecisionBasis, DeliveredLift, PolicyChangeCause, WorkStop,
 };
@@ -103,7 +104,7 @@ use super::{
 use crate::context::Caller;
 use crate::ensure::EnsureStage;
 use crate::error::{Completed, OpError, OpResult};
-use crate::timegate::uncertain;
+use crate::timegate::{SafeNow, uncertain};
 
 // ---------------------------------------------------------------------------------
 // Gating
@@ -350,6 +351,10 @@ fn lifts_in_force(
 /// --policy`). Empty for every other action. ⟨M06 W5 `w5w`, M06-W5-RC01⟩ These are named in
 /// the decision and cleared only when it is approved ([`apply`]); nothing clears the flag
 /// otherwise (not the report, not a removal or other narrowing).
+///
+/// ⟨M08 W4C-3; W4-RF3, W4C-R1⟩ A `clear_cutoff` or a later cutoff also goes through
+/// [`covered_cutoff_lifts`]: it names a delivered cutoff it lifts as a whole, and is refused
+/// when it would lift one only in part.
 fn implied_lifts(
     tx: &mut Txn<'_>,
     action: &PolicyAction,
@@ -358,64 +363,110 @@ fn implied_lifts(
     if ids.is_empty() {
         return Ok(Ok(Vec::new()));
     }
-    if let PolicyAction::Cutoff { at, .. } = action {
-        return later_cutoff_lifts(tx, ids, *at);
-    }
-    if !matches!(
-        action,
-        PolicyAction::Resume { .. } | PolicyAction::ClearCutoff { .. }
-    ) {
-        return Ok(Ok(Vec::new()));
-    }
-    let mut after = tx.policies()?;
-    for p in after.iter_mut().filter(|p| ids.contains(&p.id)) {
-        // `resume` and `clear_cutoff` do not read the instant.
-        apply_change(action, p, Timestamp::MIN);
-    }
-    Ok(Ok(tx
-        .lifted_if(&after)?
-        .into_iter()
-        .map(lift_from_revision)
-        .collect()))
+    let released = match action {
+        PolicyAction::Resume { .. } | PolicyAction::ClearCutoff { .. } => {
+            let mut after = tx.policies()?;
+            for p in after.iter_mut().filter(|p| ids.contains(&p.id)) {
+                // `resume` and `clear_cutoff` do not read the instant.
+                apply_change(action, p, Timestamp::MIN);
+            }
+            tx.lifted_if(&after)?
+                .into_iter()
+                .map(lift_from_revision)
+                .collect()
+        }
+        PolicyAction::Cutoff { .. } => Vec::new(),
+        _ => return Ok(Ok(Vec::new())),
+    };
+    Ok(covered_cutoff_lifts(tx, action, ids)?.map(|whole| union_lifts(released, whole)))
 }
 
-/// Moving past a delivered cutoff releases its hold only as a whole. Consider the
-/// scoped policies with a cutoff. A coalesced row keeps the earliest instant, but a
-/// policy first covered by a later delivery can still carry that delivery's later cutoff.
-fn later_cutoff_lifts(
+/// The stored policies `action` applies to: its target's, or the one policy it names.
+fn action_policies(
     tx: &mut Txn<'_>,
+    action: &PolicyAction,
+) -> heimdall_store::Result<Vec<StandingPolicy>> {
+    match target_of(action) {
+        Some(target) => resolve_target(tx, target),
+        None => Ok(match action.policy_id() {
+            Some(id) => tx.policy(id)?.into_iter().collect(),
+            None => Vec::new(),
+        }),
+    }
+}
+
+/// ⟨M08 W4C-3; W4-RF3, W4C-R1 to R3; ADR-0012 §7.4 "Coverage"⟩ A delivered cutoff in force is
+/// lifted only as a whole. What it covers is what its acknowledgements recorded
+/// ([`heimdall_store::Txn::remote_revision_coverage`]), not today's set of policies with a
+/// cutoff; a covered policy that no longer exists is not counted.
+///
+/// For each such revision, `action` (a `clear_cutoff`, or a cutoff at an instant after the
+/// revision's hold) **moves** a covered policy among `ids` that carries a cutoff when it
+/// clears it or sets it later. A covered policy that carries a cutoff **stays** when `action`
+/// does not move it and does not leave it at the request's own instant: the request's
+/// narrowed policies end at that instant too, so they never stay. Moving the whole covered set
+/// names the revision; moving part of it is refused `DECISION_STALE` and directs the owner to
+/// the attended `clear_cutoff` of the delivered scope, which names it whatever it covers
+/// ([`delivered_lifts`]) and so is never refused here. Called after a request's narrowing part
+/// is applied ([`Operations::policy_targeted`]) and again at approval ([`lift_binding`]).
+fn covered_cutoff_lifts(
+    tx: &mut Txn<'_>,
+    action: &PolicyAction,
     ids: &BTreeSet<heimdall_contract::ids::PolicyId>,
-    at: Timestamp,
 ) -> heimdall_store::Result<Result<Vec<DeliveredLift>, OpError>> {
+    let later = match action {
+        PolicyAction::Cutoff { at, .. } => Some(*at),
+        PolicyAction::ClearCutoff { .. } => None,
+        _ => return Ok(Ok(Vec::new())),
+    };
+    let scope_lifts = delivered_lifts(tx, action)?;
+    let applies_to: BTreeSet<_> = action_policies(tx, action)?
+        .into_iter()
+        .map(|p| p.id)
+        .collect();
     let mut lifts = Vec::new();
     for row in tx.remote_policy_revisions()? {
-        let Some(held_at) = row
-            .cutoff_at
-            .into_iter()
-            .chain(row.fired_uncertain_at)
-            .min()
-        else {
-            continue;
-        };
-        if !row.in_force || row.kind != PolicyRevisionKind::Cutoff || at <= held_at {
+        if !row.in_force || row.kind != PolicyRevisionKind::Cutoff {
             continue;
         }
-        let (moving, staying) = resolve_target(tx, &row.scope)?
-            .into_iter()
-            .filter(|p| p.cutoff_at.is_some())
-            .fold((false, false), |(moving, staying), p| {
-                let selected = ids.contains(&p.id) && p.cutoff_at.is_some_and(|cutoff| at > cutoff);
-                (moving || selected, staying || !selected)
-            });
-        if moving && staying {
+        if let Some(at) = later {
+            let Some(held_at) = row
+                .cutoff_at
+                .into_iter()
+                .chain(row.fired_uncertain_at)
+                .min()
+            else {
+                continue;
+            };
+            if at <= held_at {
+                continue;
+            }
+        }
+        let (mut moving, mut staying) = (false, false);
+        for id in tx.remote_revision_coverage(&row)? {
+            let Some(cutoff) = tx.policy(&id)?.and_then(|p| p.cutoff_at) else {
+                continue;
+            };
+            let moves = ids.contains(&id) && later.is_none_or(|at| at > cutoff);
+            let at_request = applies_to.contains(&id) && later.is_some_and(|at| cutoff >= at);
+            moving |= moves;
+            staying |= !moves && !at_request;
+        }
+        if !moving {
+            continue;
+        }
+        let by_scope = scope_lifts.iter().any(|l| {
+            l.scope_key == row.scope_key
+                && l.controller == row.producer
+                && l.revision == row.revision
+        });
+        if staying && !by_scope {
             return Ok(Err(stale(&format!(
                 "the delivered cutoff of {} (revision {}) must be lifted as a whole; request an attended `clear_cutoff` for that scope on this runner",
                 row.scope_key, row.revision,
             ))));
         }
-        if moving {
-            lifts.push(lift_from_revision(row));
-        }
+        lifts.push(lift_from_revision(row));
     }
     Ok(Ok(lifts))
 }
@@ -777,6 +828,43 @@ fn targeted_view(
     serde_json::to_value(result).map_err(|_| internal("the result could not be rendered"))
 }
 
+/// ⟨M08 W4-RF3, W4C-R3⟩ The refusal of a targeted request's widening part, once its
+/// narrowing part was applied: effect `partial`, and the message says what was applied (the
+/// policies the request narrowed). `e` unchanged when nothing was applied.
+fn narrowed_first(e: OpError, action: &PolicyAction, after: &[(StandingPolicy, bool)]) -> OpError {
+    const SHOWN: usize = 8;
+    let narrowed: Vec<&str> = after
+        .iter()
+        .filter(|(_, changed)| *changed)
+        .map(|(p, _)| p.id.as_str())
+        .collect();
+    if narrowed.is_empty() {
+        return e;
+    }
+    let shown = narrowed
+        .iter()
+        .take(SHOWN)
+        .copied()
+        .collect::<Vec<_>>()
+        .join(", ");
+    let more = narrowed.len().saturating_sub(SHOWN);
+    let list = if more == 0 {
+        shown
+    } else {
+        format!("{shown} and {more} more")
+    };
+    let what = match action {
+        PolicyAction::Cutoff { at, .. } => format!("the cutoff of {list} is now {at}"),
+        _ => format!("{list} narrowed"),
+    };
+    let mut e = e.with_effect(EffectStatus::Partial);
+    e.message = format!(
+        "{}; this request's narrowing part was applied: {what}",
+        e.message
+    );
+    e
+}
+
 impl Operations {
     /// Apply a runner-delivered cutoff, then record its revision and acknowledgement in
     /// the same narrowing transaction. The caller authenticates the producing controller
@@ -811,9 +899,10 @@ impl Operations {
                 target_reader(action.clone()),
                 move |tx, emit, ctx| {
                     let assessed = gate.check(tx)?;
+                    // ⟨M08 W4-RF3, W4C-R4⟩ The record instants: the raw safe reading.
                     let now = assessed
                         .as_ref()
-                        .map_or_else(|_| gate.clock().wall(), |s| s.wall());
+                        .map_or_else(|_| gate.clock().wall(), SafeNow::base_wall);
                     let set = target_set(tx, &action)?;
                     let mut applied = Vec::new();
                     for mut p in resolve_target(tx, &scope)? {
@@ -963,9 +1052,14 @@ impl Operations {
                 target_reader(req.clone()),
                 move |tx, emit, ctx| {
                     let assessed = gate.check(tx)?;
-                    let now = match &assessed {
-                        Ok(s) => s.wall(),
-                        Err(_) => gate.clock().wall(),
+                    // ⟨M08 W4-RF3, W4C-R4⟩ The high-water mark only for "has it been
+                    // reached?"; record instants from the raw safe reading.
+                    let (now, base) = match &assessed {
+                        Ok(s) => (s.comparison_wall(), s.base_wall()),
+                        Err(_) => {
+                            let wall = gate.clock().wall();
+                            (wall, wall)
+                        }
                     };
                     let policies = resolve_target(tx, &target)?;
                     let widened: BTreeMap<_, _> = policies
@@ -980,20 +1074,12 @@ impl Operations {
                     // resolves to now (none; one added after the effect; others than the
                     // ones it applied to). That is a widening, decided like any other. A
                     // paired session's request lifts nothing.
-                    let lifted = if local {
-                        let implied = match implied_lifts(tx, &action, &widened_ids)? {
-                            Ok(lifts) => lifts,
-                            Err(e) => return Ok((Err(e), Ended::default())),
-                        };
-                        union_lifts(delivered_lifts(tx, &action)?, implied)
+                    let scope_lifts = if local {
+                        delivered_lifts(tx, &action)?
                     } else {
-                        if let Some(e) = paired_lift_refusal(tx, &action, &widened_ids)? {
-                            return Ok((Err(e), Ended::default()));
-                        }
                         Vec::new()
                     };
-                    let lifts = !lifted.is_empty();
-                    if policies.is_empty() && !lifts {
+                    if policies.is_empty() && scope_lifts.is_empty() {
                         return Ok((Err(target_empty()), Ended::default()));
                     }
                     // The set, read before anything is written (the commit's own re-read).
@@ -1004,14 +1090,14 @@ impl Operations {
                         match change_of(&action, &p) {
                             Change::Unchanged | Change::Widens => after.push((p, false)),
                             Change::Narrows => {
-                                apply_change(&action, &mut p, now);
+                                apply_change(&action, &mut p, base);
                                 write_revision(
                                     tx,
                                     emit,
                                     &mut p,
                                     PolicyChangeCause::Narrowing,
                                     true,
-                                    now,
+                                    base,
                                 )?;
                                 applied = true;
                                 after.push((p, true));
@@ -1033,7 +1119,7 @@ impl Operations {
                                     &all,
                                     RevocationCause::AuthorityWithdrawn,
                                     ctx.committed_at,
-                                    now,
+                                    base,
                                     None,
                                     retention,
                                 )?;
@@ -1062,7 +1148,31 @@ impl Operations {
                         .iter()
                         .flat_map(|(_, all)| all.iter().cloned())
                         .collect();
-                    if widened.is_empty() && !lifts {
+                    let effect = if applied {
+                        EffectStatus::Partial
+                    } else {
+                        EffectStatus::None
+                    };
+                    // ⟨M08 W4-RF3, W4C-R2, R3⟩ The widening part is judged now, after the
+                    // narrowing part is applied (it is never held back by the widening part):
+                    // the request's narrowed policies end at its own instant, and a refusal
+                    // still reports what was applied. Every delivered effect the approval would
+                    // lift is named ([`implied_lifts`]); a paired session's request that would
+                    // lift one is refused, as is one that lifts a delivered cutoff only in part.
+                    let lifted = if local {
+                        match implied_lifts(tx, &action, &widened_ids)? {
+                            Ok(implied) => union_lifts(scope_lifts, implied),
+                            Err(e) => {
+                                return Ok((Err(narrowed_first(e, &action, &after)), ended));
+                            }
+                        }
+                    } else {
+                        if let Some(e) = paired_lift_refusal(tx, &action, &widened_ids)? {
+                            return Ok((Err(narrowed_first(e, &action, &after)), ended));
+                        }
+                        Vec::new()
+                    };
+                    if widened.is_empty() && lifted.is_empty() {
                         return Ok((
                             Ok(Targeted::Applied {
                                 policies: after,
@@ -1071,11 +1181,6 @@ impl Operations {
                             ended,
                         ));
                     }
-                    let effect = if applied {
-                        EffectStatus::Partial
-                    } else {
-                        EffectStatus::None
-                    };
                     if let Err(u) = &assessed {
                         return Ok((Err(uncertain(u).with_effect(effect)), ended));
                     }
@@ -1099,8 +1204,8 @@ impl Operations {
                             action: action.clone(),
                         },
                         generation: current,
-                        created_at: now,
-                        expires_at: plus(now, lifetime),
+                        created_at: base,
+                        expires_at: plus(base, lifetime),
                         state: DecisionState::Pending,
                         decided_at: None,
                     };
@@ -1567,7 +1672,9 @@ impl Operations {
         if !visible {
             return Err(OpError::new(Code::NotFound, "unknown work").with_resource("work", None));
         }
-        let now = self.narrowing_now().await;
+        // ⟨M08 W4-RF3, W4C-R4⟩ Admission classifies at the comparison instant and records
+        // at the raw reading.
+        let now = self.narrowing_instants().await;
         let target = RevokeTarget::Work {
             environment: Some(environment.clone()),
             work_id: work_id.clone(),
@@ -1851,7 +1958,7 @@ fn reusable_grant(
     op: &OperationRecord,
     work: &WorkId,
     resolved: &ResolvedIntent,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<Option<GrantId>> {
     let Some(adapter) = resolved.adapter.as_ref() else {
         return Ok(None);
@@ -1946,7 +2053,7 @@ pub(super) fn reuse_in(
     op: &OperationRecord,
     kind: OperationKind,
     work: &WorkId,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<bool> {
     if kind != OperationKind::Ensure {
         return Ok(false);
@@ -1966,11 +2073,15 @@ pub(super) fn reuse_in(
     tx.set_recovery_intent(&op.id, &intent)?;
     tx.append_stage_receipt(
         &op.id,
-        &receipt(EnsureStage::Coalesce, now, EffectReceipt::NotAttempted),
+        &receipt(EnsureStage::Coalesce, now.base, EffectReceipt::NotAttempted),
     )?;
     tx.append_stage_receipt(
         &op.id,
-        &receipt(EnsureStage::Reconcile, now, EffectReceipt::NotAttempted),
+        &receipt(
+            EnsureStage::Reconcile,
+            now.base,
+            EffectReceipt::NotAttempted,
+        ),
     )?;
     Ok(true)
 }

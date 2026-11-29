@@ -19,7 +19,7 @@ use crate::policy::{ActivationBlock, AuthorityGeneration, PolicyRevision, Standi
 use crate::principal::{CallerContext, ClientRole};
 use crate::profile::ProfileSnapshot;
 use crate::scope::Scope;
-use crate::time::{Deadline, is_expired, narrowest};
+use crate::time::{Deadline, Instants, is_expired, narrowest};
 
 /// Everything resolution may look at. Built by the application layer from the
 /// store at one consistent point; resolution itself reads nothing else.
@@ -45,8 +45,10 @@ pub struct AuthorityInput<'a> {
     pub required: &'a RequiredCapabilities,
     /// Requested deadline (already resolved once).
     pub requested_deadline: &'a Deadline,
-    /// Now.
-    pub now: Timestamp,
+    /// Now: ⟨M08 W4-RF3, W4C-R4⟩ the pause, the cutoff and the parent's deadline are judged
+    /// at [`Instants::comparison`]; the policy window ends at [`Instants::base`] plus the
+    /// window.
+    pub now: Instants,
 }
 
 /// Authority that may be exercised without a new decision.
@@ -172,8 +174,9 @@ pub enum AuthorityDecision {
 /// 5. **Intersection.** `covered = policy ∩ profile snapshot ∩ requested ∩ parent ∩
 ///    destination capability`, and empty when there is no policy for this profile,
 ///    the environment is not in the policy, or the environment lacks
-///    `automatic_activation`. `deadline = min(requested, now + policy window,
-///    parent, cutoff)`.
+///    `automatic_activation`. `deadline = min(requested, now.base + policy window,
+///    parent, cutoff)`: the window ends a span after the raw reading, never after the
+///    high-water mark.
 /// 6. **Delta.** `delta.added_scope = requested − covered` (component-wise
 ///    [`Scope::difference`]); `extra_window` is how far the requested deadline
 ///    runs past the policy window; `environment_not_covered` as in step 5. An empty
@@ -188,7 +191,9 @@ pub enum AuthorityDecision {
 /// expired binding is not extended by re-resolution (spec §6.1; A05).
 #[must_use]
 pub fn resolve_authority(input: &AuthorityInput<'_>) -> AuthorityDecision {
-    let now = input.now;
+    // ⟨M08 W4-RF3, W4C-R4⟩ "Has it been reached?" at the comparison instant; the window's
+    // end, a new instant, from the base.
+    let now = input.now.comparison;
     let requested = input.requested;
     let request_deadline = input.requested_deadline.effective;
 
@@ -242,7 +247,9 @@ pub fn resolve_authority(input: &AuthorityInput<'_>) -> AuthorityDecision {
         }
         _ => Scope::empty(),
     };
-    let window_end = input.policy.map(|p| saturating_add(now, p.max_window));
+    let window_end = input
+        .policy
+        .map(|p| saturating_add(input.now.base, p.max_window));
     let deadline = narrowest_of(hard_bound, [window_end]);
     let authority = EffectiveAuthority {
         scope: covered_scope,

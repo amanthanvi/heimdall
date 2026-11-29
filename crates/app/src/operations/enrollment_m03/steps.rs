@@ -515,10 +515,11 @@ fn held_error(reason_name: &str, msg: &str) -> OpError {
 
 impl Operations {
     /// The safe wall time (or the raw wall time when time is uncertain, with
-    /// `false`: approvals are then not valid, failing closed).
+    /// `false`: approvals are then not valid, failing closed). ⟨M08 W4-RF3, W4C-R4⟩ Its
+    /// callers ask whether an approval's validity has ended: the comparison instant.
     pub(super) async fn safe_now(&self) -> (Timestamp, bool) {
         match self.timegate().check().await {
-            Ok(s) => (s.wall(), true),
+            Ok(s) => (s.comparison_wall(), true),
             Err(_) => (self.narrowing_now().await, false),
         }
     }

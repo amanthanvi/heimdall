@@ -883,10 +883,34 @@ fn put_row(tx: &rusqlite::Transaction<'_>, table: &str, row: &Row, on_key: OnKey
     Ok(tx.execute(&sql, params.as_slice())? > 0)
 }
 
+/// ⟨M08 W4-RF3, W4C-R5⟩ A row of the replaced generation that the carry-forward cannot read
+/// stops the restore before the switch (fail closed: skipping it could drop the stricter row).
+/// The error names the row's kind and says that the earlier generation is untouched.
+fn unreadable_revision() -> StoreError {
+    codec::doc_error(
+        "the replaced generation's delivered policy revision cannot be read; the restore stopped before the switch, and the earlier generation is untouched",
+    )
+}
+
+/// As [`unreadable_revision`], for an effect acknowledgement.
+fn unreadable_ack() -> StoreError {
+    codec::doc_error(
+        "the replaced generation's effect acknowledgement cannot be read; the restore stopped before the switch, and the earlier generation is untouched",
+    )
+}
+
+/// As [`unreadable_revision`], for the time high-water mark.
+fn unreadable_mark() -> StoreError {
+    codec::doc_error(
+        "the replaced generation's time high-water mark cannot be read; the restore stopped before the switch, and the earlier generation is untouched",
+    )
+}
+
 /// Restoring a backup cannot undo a fire, a shortening, or a hold in either generation.
 fn carry_policy_revision(tx: &mut Txn<'_>, row: &Row) -> Result<()> {
-    let stored = text(row, "record_json").ok_or_else(|| codec::doc_error("missing revision"))?;
-    let carried: PolicyRevisionRecord = codec::parse_doc(&stored)?;
+    let stored = text(row, "record_json").ok_or_else(unreadable_revision)?;
+    let carried: PolicyRevisionRecord =
+        codec::parse_doc(&stored).map_err(|_| unreadable_revision())?;
     let Some(mut staged) =
         tx.remote_policy_revision(&carried.scope_key, &carried.producer, carried.revision)?
     else {
@@ -920,8 +944,8 @@ fn carry_policy_revision(tx: &mut Txn<'_>, row: &Row) -> Result<()> {
 /// Keep the replaced store's newer enforcement report, combining sticky cutoff evidence
 /// with the backup's acknowledgement and retaining the first apply time.
 fn carry_effect_ack(tx: &mut Txn<'_>, mut row: Row) -> Result<()> {
-    let stored = text(&row, "ack_json").ok_or_else(|| codec::doc_error("missing effect ack"))?;
-    let mut carried: EffectAck = codec::parse_doc(&stored)?;
+    let stored = text(&row, "ack_json").ok_or_else(unreadable_ack)?;
+    let mut carried: EffectAck = codec::parse_doc(&stored).map_err(|_| unreadable_ack())?;
     if let Some(staged) = tx.remote_effect_ack(&carried.key)? {
         carried.applied_at = carried.applied_at.min(staged.applied_at);
         if let (
@@ -1238,7 +1262,7 @@ fn carry_forward(tx: &mut Txn<'_>, old: &Replaced) -> Result<Carried> {
     }
     // The replaced generation can have accepted a later time than the backup.
     if let Some(mark) = old.meta("high_water_mark")? {
-        tx.raise_high_water_mark(codec::parse_ts(&mark)?)?;
+        tx.raise_high_water_mark(codec::parse_ts(&mark).map_err(|_| unreadable_mark())?)?;
     }
     let trusted: Vec<String> = {
         let mut stmt = tx

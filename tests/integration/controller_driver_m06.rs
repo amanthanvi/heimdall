@@ -885,7 +885,7 @@ async fn moving_a_delivered_cutoff_later_requires_a_named_lift(targeted: bool) {
 
     {
         let r = rig().await;
-        let now = r.ops.timegate().check().await.unwrap().wall();
+        let now = r.ops.timegate().check().await.unwrap().comparison_wall();
         let initial = now
             .checked_sub(jiff::SignedDuration::from_secs(20))
             .unwrap();
@@ -992,7 +992,7 @@ async fn one_policy_cannot_lift_a_shared_cutoff(coalesced: bool) {
     use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
 
     let r = rig().await;
-    let now = r.ops.timegate().check().await.unwrap().wall();
+    let now = r.ops.timegate().check().await.unwrap().comparison_wall();
     let owner = Caller {
         context: CallerContext::local(PrincipalRef::UnixUser { uid: 501 }, ClientRole::Owner),
         attendance: Attendance::Attended { since: now },
@@ -1111,7 +1111,7 @@ async fn w4c4_interruption_after_cutoff_commit_keeps_the_fire_on_redelivery() {
     }
 
     let r = Arc::new(rig().await);
-    let initial = r.ops.timegate().check().await.unwrap().wall();
+    let initial = r.ops.timegate().check().await.unwrap().comparison_wall();
     r.make_time_uncertain().await;
     let cutoff = EffectTarget::PolicyCutoff {
         scope: PolicyTarget::All,
@@ -1179,7 +1179,7 @@ async fn w4c4_interruption_after_cutoff_commit_keeps_the_fire_on_redelivery() {
 #[tokio::test]
 async fn w4c6_a_reached_cutoff_stays_reached_during_a_tolerated_rollback() {
     let r = rig().await;
-    let initial = r.ops.timegate().check().await.unwrap().wall();
+    let initial = r.ops.timegate().check().await.unwrap().comparison_wall();
     let cutoff = plus(initial, MINUTE);
     let ack = r
         .deliver(
@@ -1198,7 +1198,7 @@ async fn w4c6_a_reached_cutoff_stays_reached_during_a_tolerated_rollback() {
         AppliedRecord::PolicyRevision { fired: false, .. }
     ));
     r.w.clock.advance(MINUTE);
-    let reached = r.ops.timegate().check().await.unwrap().wall();
+    let reached = r.ops.timegate().check().await.unwrap().comparison_wall();
     assert!(r.policy().blocks_activation_at(reached).is_some());
     r.w.clock.set_wall(
         cutoff
@@ -1224,7 +1224,9 @@ async fn w4c6_a_reached_cutoff_stays_reached_during_a_tolerated_rollback() {
         "the grant budget still uses the raw observation and the rollback allowance"
     );
     assert!(
-        r.policy().blocks_activation_at(corrected.wall()).is_some(),
+        r.policy()
+            .blocks_activation_at(corrected.comparison_wall())
+            .is_some(),
         "the accepted rollback made a reached cutoff pending again"
     );
 }
@@ -1235,7 +1237,7 @@ async fn w4c7_another_workspaces_fire_does_not_explain_a_grant_expiry() {
     use heimdall_contract::ids::{PolicyId, WorkspaceId};
 
     let r = rig().await;
-    let initial = r.ops.timegate().check().await.unwrap().wall();
+    let initial = r.ops.timegate().check().await.unwrap().comparison_wall();
     let cut = plus(initial, MINUTE);
     let mut personal = r.policy();
     personal.revision.0 += 1;
@@ -1284,6 +1286,692 @@ async fn w4c7_another_workspaces_fire_does_not_explain_a_grant_expiry() {
     assert_eq!(expired.payload["cause"], "policy_cutoff");
 }
 
+/// ⟨M08 W4-RF3; the rulings on the W4-RF2 re-check⟩ W4C-R1 to W4C-R4, the re-check's probes
+/// as regression tests. A cutoff a runner has accepted stays in force until its owner lifts it
+/// as a whole (what it covers is what its acknowledgements recorded); a request's narrowing
+/// part is applied before any whole-effect refusal; and a tolerated clock correction never
+/// moves a new instant later. Disposable state only: the fixture rig's in-memory store,
+/// virtual clock and fixture IDs.
+mod w4_rf3 {
+    use heimdall_app::{Attendance, Caller};
+    use heimdall_contract::envelope::EffectStatus;
+    use heimdall_contract::ids::{DecisionId, EffectId, PolicyId, ProfileId, WorkspaceId};
+    use heimdall_contract::request::{
+        DecideRequest, InspectRequest, InspectSubject, InteractionMode, Verdict,
+    };
+    use heimdall_domain::decision::{DEFAULT_DECISION_LIFETIME, DecisionState};
+    use heimdall_domain::policy::StandingPolicy;
+    use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
+    use heimdall_store::ext_effects::EffectKey;
+
+    use super::*;
+
+    /// The W4C-3 refusal's text, which a partial clear gets too (W4C-R1).
+    const WHOLE: &str = "must be lifted as a whole; request an attended `clear_cutoff` for that scope on this runner";
+
+    fn owner(now: Timestamp) -> Caller {
+        Caller {
+            context: CallerContext::local(PrincipalRef::UnixUser { uid: 501 }, ClientRole::Owner),
+            attendance: Attendance::Attended { since: now },
+            interaction: InteractionMode::Interactive,
+        }
+    }
+
+    fn approve(err: &OpError) -> DecideRequest {
+        assert_eq!(err.code, Code::ApprovalRequired, "{err:?}");
+        DecideRequest {
+            decision_id: DecisionId::parse(err.next.decision_ref.as_deref().unwrap()).unwrap(),
+            verdict: Verdict::Approve,
+        }
+    }
+
+    fn other_id() -> PolicyId {
+        PolicyId::parse("other-policy").unwrap()
+    }
+
+    fn stored(r: &Rig, id: &PolicyId) -> StandingPolicy {
+        r.w.store.transaction(|tx| tx.policy(id)).unwrap().unwrap()
+    }
+
+    /// A copy of `pol` under `id`, with `cutoff` (and `profile`, when given), written as its
+    /// owner would add one.
+    fn add(r: &Rig, id: &PolicyId, profile: Option<ProfileId>, cutoff: Option<Timestamp>) {
+        let mut p = r.policy();
+        p.id = id.clone();
+        p.revision = heimdall_domain::policy::PolicyRevision(1);
+        p.cutoff_at = cutoff;
+        if let Some(profile) = profile {
+            p.profile = profile;
+        }
+        r.w.store
+            .transaction(|tx| tx.upsert_policy(&p, false))
+            .unwrap();
+    }
+
+    fn rows_in_force(r: &Rig) -> Vec<bool> {
+        r.w.store
+            .transaction(|tx| tx.remote_policy_revisions())
+            .unwrap()
+            .iter()
+            .map(|row| row.in_force)
+            .collect()
+    }
+
+    fn pending_decisions(r: &Rig) -> usize {
+        r.w.store
+            .transaction(|tx| tx.pending_decisions())
+            .unwrap()
+            .len()
+    }
+
+    /// Controller B's cutoff of every policy at `at`, as its session delivers it.
+    async fn deliver_cutoff(r: &Rig, n: u8, at: Timestamp, revision: u64) -> AppliedRecord {
+        r.deliver(
+            &controller_b(),
+            &effect(n),
+            &EffectTarget::PolicyCutoff {
+                scope: PolicyTarget::All,
+                at,
+                revision,
+            },
+        )
+        .await
+        .unwrap()
+        .record
+    }
+
+    /// The delivered effects the pending decision `id` names, as the owner is shown them.
+    async fn lifted_effects_of(r: &Rig, caller: &Caller, id: &DecisionId) -> serde_json::Value {
+        let view = r
+            .ops
+            .inspect(
+                caller,
+                InspectRequest {
+                    subject: InspectSubject::Decisions,
+                    preview: None,
+                    cwd: None,
+                    redact: false,
+                },
+            )
+            .await
+            .unwrap();
+        view.data["decisions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["decision_id"] == id.as_str())
+            .map(|d| d["lifted_effects"].clone())
+            .unwrap_or(serde_json::Value::Null)
+    }
+
+    fn now_of(safe: &heimdall_app::SafeNow) -> Timestamp {
+        safe.anchor.wall
+    }
+
+    /// W4C-R1, the re-check's probe as a regression: a policy an in-force delivered cutoff
+    /// covers is not reopened by clearing that policy alone and then setting a cutoff after
+    /// the delivered one. The clear is refused `DECISION_STALE` with the W4C-3 refusal's text:
+    /// nothing is applied and no decision is recorded. The later cutoff is refused as before.
+    #[tokio::test]
+    async fn w4c_r1_a_partial_clear_cannot_reopen_a_covered_policy() {
+        let r = rig().await;
+        let now = now_of(&r.ops.timegate().check().await.unwrap());
+        let caller = owner(now);
+        add(&r, &other_id(), None, None);
+        let ack = deliver_cutoff(&r, 60, now, 1).await;
+        assert!(
+            matches!(&ack, AppliedRecord::PolicyRevision { fired: true, policies, .. } if policies.len() == 2),
+            "{ack:?}"
+        );
+        assert_eq!(stored(&r, &other_id()).cutoff_at, Some(now));
+        let before = pending_decisions(&r);
+
+        let cleared = r
+            .ops
+            .policy(
+                &caller,
+                PolicyAction::ClearCutoff {
+                    policy_id: Some(other_id()),
+                    target: None,
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(cleared.code, Code::DecisionStale, "{}", cleared.message);
+        assert!(cleared.message.contains(WHOLE), "{}", cleared.message);
+        assert_eq!(cleared.effect_status, EffectStatus::None);
+        assert_eq!(pending_decisions(&r), before, "a decision was recorded");
+        assert_eq!(stored(&r, &other_id()).cutoff_at, Some(now));
+        assert_eq!(rows_in_force(&r), vec![true]);
+
+        // The probe's second step: a cutoff after the delivered one, still refused.
+        let later = r
+            .ops
+            .policy(
+                &caller,
+                PolicyAction::Cutoff {
+                    policy_id: Some(other_id()),
+                    target: None,
+                    at: plus(now, 2 * HOUR),
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(later.code, Code::DecisionStale, "{}", later.message);
+        let final_cut = stored(&r, &other_id()).cutoff_at;
+        assert!(
+            final_cut.is_some_and(|c| c <= now),
+            "a covered policy moved past the in-force delivered cutoff: {final_cut:?}, delivered {now}"
+        );
+        assert_eq!(r.policy().cutoff_at, Some(now));
+        assert_eq!(rows_in_force(&r), vec![true]);
+    }
+
+    /// W4C-R1, the targeted form and the approval re-check. A targeted `clear_cutoff` of one
+    /// covered policy is refused the same way. A `clear_cutoff` recorded before the cutoff was
+    /// delivered is refused at approval, coverage judged by what the acknowledgement recorded
+    /// (both policies, although the delivery changed neither): nothing is applied and the
+    /// record stays pending.
+    #[tokio::test]
+    async fn w4c_r1_a_targeted_partial_clear_and_its_approval_are_refused() {
+        let r = rig().await;
+        let now = now_of(&r.ops.timegate().check().await.unwrap());
+        let caller = owner(now);
+        // The owner's own earlier cutoff on both policies, then a clear of one of them asked
+        // while nothing delivered is in force: a plain widening that names nothing.
+        let earlier = now
+            .checked_sub(jiff::SignedDuration::from_secs(20))
+            .unwrap();
+        let mut p = r.policy();
+        p.revision.0 += 1;
+        p.cutoff_at = Some(earlier);
+        r.w.store
+            .transaction(|tx| tx.upsert_policy(&p, true))
+            .unwrap();
+        add(&r, &other_id(), None, Some(earlier));
+        let recorded = approve(
+            &r.ops
+                .policy(
+                    &caller,
+                    PolicyAction::ClearCutoff {
+                        policy_id: Some(other_id()),
+                        target: None,
+                    },
+                )
+                .await
+                .unwrap_err(),
+        );
+        assert!(
+            lifted_effects_of(&r, &caller, &recorded.decision_id)
+                .await
+                .is_null()
+        );
+
+        // Controller B cuts off every policy. Both already have an earlier cutoff, so neither
+        // changes; the acknowledgement records both.
+        let ack = deliver_cutoff(&r, 63, now, 1).await;
+        assert!(
+            matches!(&ack, AppliedRecord::PolicyRevision { policies, .. } if policies.len() == 2),
+            "{ack:?}"
+        );
+
+        let refused = r
+            .ops
+            .policy(
+                &caller,
+                PolicyAction::ClearCutoff {
+                    policy_id: None,
+                    target: Some(PolicyTarget::Policy {
+                        policy_id: other_id(),
+                    }),
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, Code::DecisionStale, "{}", refused.message);
+        assert!(refused.message.contains(WHOLE), "{}", refused.message);
+
+        let decision = recorded.decision_id.clone();
+        let refused = r.ops.decide(&caller, recorded).await.unwrap_err();
+        assert_eq!(refused.code, Code::DecisionStale, "{}", refused.message);
+        assert!(refused.message.contains(WHOLE), "{}", refused.message);
+        assert_eq!(stored(&r, &other_id()).cutoff_at, Some(earlier));
+        assert_eq!(r.policy().cutoff_at, Some(earlier));
+        assert_eq!(rows_in_force(&r), vec![true]);
+        let state =
+            r.w.store
+                .transaction(|tx| tx.decision(&decision))
+                .unwrap()
+                .unwrap()
+                .state;
+        assert_eq!(
+            state,
+            DecisionState::Pending,
+            "the refusal consumed the record"
+        );
+    }
+
+    /// W4C-R1, unchanged: a clear that unblocks every policy the delivered cutoff covers names
+    /// the effect, and its approval lifts it. Coverage is every policy an acknowledgement of
+    /// the row recorded, so a delivery the runner coalesced into the row counts: once the
+    /// row's first policy is gone, clearing the policy only the coalesced delivery covered is
+    /// the whole lift, and names the row.
+    #[tokio::test]
+    async fn w4c_r1_a_clear_of_the_whole_covered_set_names_the_effect() {
+        // Every covered policy, through a target that is not the delivered scope.
+        {
+            let r = rig().await;
+            let now = now_of(&r.ops.timegate().check().await.unwrap());
+            let caller = owner(now);
+            add(&r, &other_id(), None, None);
+            deliver_cutoff(&r, 64, now, 1).await;
+            let decide = approve(
+                &r.ops
+                    .policy(
+                        &caller,
+                        PolicyAction::ClearCutoff {
+                            policy_id: None,
+                            target: Some(PolicyTarget::Profile { profile: profile() }),
+                        },
+                    )
+                    .await
+                    .unwrap_err(),
+            );
+            let named = lifted_effects_of(&r, &caller, &decide.decision_id).await;
+            assert_eq!(named.as_array().map(Vec::len), Some(1), "{named}");
+            assert_eq!(named[0]["effect"], effect(64).as_str(), "{named}");
+            r.ops.decide(&caller, decide).await.unwrap();
+            assert_eq!(r.policy().cutoff_at, None);
+            assert_eq!(stored(&r, &other_id()).cutoff_at, None);
+            assert_eq!(rows_in_force(&r), vec![false]);
+        }
+        // The policy only a coalesced delivery covered.
+        {
+            let r = rig().await;
+            let now = now_of(&r.ops.timegate().check().await.unwrap());
+            let caller = owner(now);
+            deliver_cutoff(&r, 65, now, 1).await;
+            add(&r, &other_id(), None, None);
+            r.w.clock.advance(MINUTE);
+            let ack = deliver_cutoff(&r, 66, r.w.clock.wall(), 2).await;
+            assert!(
+                matches!(&ack, AppliedRecord::PolicyRevision { policies, .. } if policies.contains(&other_id())),
+                "{ack:?}"
+            );
+            assert_eq!(rows_in_force(&r), vec![true], "coalesced into one row");
+            r.ops
+                .policy(
+                    &caller,
+                    PolicyAction::Remove {
+                        policy_id: policy_id(),
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(rows_in_force(&r), vec![true], "a removal lifted it");
+            let decide = approve(
+                &r.ops
+                    .policy(
+                        &caller,
+                        PolicyAction::ClearCutoff {
+                            policy_id: Some(other_id()),
+                            target: None,
+                        },
+                    )
+                    .await
+                    .unwrap_err(),
+            );
+            let named = lifted_effects_of(&r, &caller, &decide.decision_id).await;
+            assert_eq!(
+                named.as_array().map(Vec::len),
+                Some(1),
+                "the clear does not name the cutoff it lifts: {named}"
+            );
+            assert_eq!(named[0]["effect"], effect(65).as_str(), "{named}");
+            r.ops.decide(&caller, decide).await.unwrap();
+            assert_eq!(stored(&r, &other_id()).cutoff_at, None);
+            assert_eq!(rows_in_force(&r), vec![false]);
+        }
+    }
+
+    /// W4C-R1, the route enumeration (a policy edit): editing a covered policy, by a narrowing
+    /// applied at once or by an approved widening, changes only the edited field. Its
+    /// delivered cutoff stays, and so does the delivered effect.
+    #[tokio::test]
+    async fn w4c_r1_editing_a_covered_policy_keeps_its_delivered_cutoff() {
+        let r = rig().await;
+        let now = now_of(&r.ops.timegate().check().await.unwrap());
+        let caller = owner(now);
+        deliver_cutoff(&r, 68, now, 1).await;
+        assert_eq!(r.policy().cutoff_at, Some(now));
+        let h2: BTreeSet<_> = [pair("h2")].into_iter().collect();
+        let kept = |r: &Rig, action: &PolicyAction| {
+            assert_eq!(r.policy().cutoff_at, Some(now), "{action:?}");
+            assert_eq!(rows_in_force(r), vec![true], "{action:?}");
+        };
+        // Narrowings, applied at once.
+        for action in [
+            PolicyAction::NarrowScope {
+                policy_id: policy_id(),
+                pairs: h2.clone(),
+            },
+            PolicyAction::SetMaxWindow {
+                policy_id: policy_id(),
+                max_window: "1h".into(),
+            },
+        ] {
+            r.ops
+                .policy(&caller, action.clone())
+                .await
+                .unwrap_or_else(|e| panic!("{action:?}: {e:?}"));
+            kept(&r, &action);
+        }
+        // Widenings, approved by the attended owner.
+        for action in [
+            PolicyAction::SetMaxWindow {
+                policy_id: policy_id(),
+                max_window: "2h".into(),
+            },
+            PolicyAction::ExtendScope {
+                policy_id: policy_id(),
+                pairs: h2.clone(),
+                capabilities: BTreeSet::new(),
+                environments: BTreeSet::new(),
+                background_work: None,
+            },
+        ] {
+            let decide = approve(&r.ops.policy(&caller, action.clone()).await.unwrap_err());
+            r.ops
+                .decide(&caller, decide)
+                .await
+                .unwrap_or_else(|e| panic!("{action:?}: {e:?}"));
+            kept(&r, &action);
+        }
+        assert!(r.policy().scope.pairs.contains(&pair("h2")));
+        assert_eq!(r.policy().max_window, 2 * HOUR);
+    }
+
+    /// W4C-R2, the re-check's probe as a regression: a targeted later cutoff that names the
+    /// whole-effect lift and also narrows a policy created after the delivery (not covered)
+    /// is approvable; the narrowed policy does not count as staying.
+    #[tokio::test]
+    async fn w4c_r2_a_targeted_lift_with_a_narrowing_part_is_approvable() {
+        let r = rig().await;
+        let now = now_of(&r.ops.timegate().check().await.unwrap());
+        let caller = owner(now);
+        deliver_cutoff(&r, 61, now, 1).await;
+        add(&r, &other_id(), None, None);
+        let later = plus(now, HOUR);
+        let err = r
+            .ops
+            .policy(
+                &caller,
+                PolicyAction::Cutoff {
+                    policy_id: None,
+                    target: Some(PolicyTarget::All),
+                    at: later,
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(err.effect_status, EffectStatus::Partial, "{err:?}");
+        let decide = approve(&err);
+        let named = lifted_effects_of(&r, &caller, &decide.decision_id).await;
+        assert_eq!(named.as_array().map(Vec::len), Some(1), "{named}");
+        assert_eq!(
+            stored(&r, &other_id()).cutoff_at,
+            Some(later),
+            "the narrowing part"
+        );
+        let decided = r.ops.decide(&caller, decide).await;
+        assert!(
+            decided.is_ok(),
+            "a decision that named the whole-effect lift at request time is refused at approval: {:?}",
+            decided.err().map(|e| (e.code, e.message))
+        );
+        assert_eq!(r.policy().cutoff_at, Some(later));
+        assert_eq!(rows_in_force(&r), vec![false]);
+    }
+
+    /// W4C-R3, the re-check's probe as a regression, and the rule it checks: the narrowing
+    /// part of a request is applied before any whole-effect refusal. In the probe the newer
+    /// policy is not covered, so the request moves the whole covered set (it names the lift)
+    /// and narrows the newer policy. A request that moves only part of the covered set is
+    /// refused, and its narrowing part is still applied: the answer is `partial` and says
+    /// what was applied.
+    #[tokio::test]
+    async fn w4c_r3_the_narrowing_part_is_applied_before_a_whole_effect_refusal() {
+        // The probe.
+        {
+            let r = rig().await;
+            let now = now_of(&r.ops.timegate().check().await.unwrap());
+            let caller = owner(now);
+            deliver_cutoff(&r, 62, now, 1).await;
+            add(&r, &other_id(), None, Some(plus(now, 2 * HOUR)));
+            let asked = plus(now, HOUR);
+            let err = r
+                .ops
+                .policy(
+                    &caller,
+                    PolicyAction::Cutoff {
+                        policy_id: None,
+                        target: Some(PolicyTarget::All),
+                        at: asked,
+                    },
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(
+                stored(&r, &other_id()).cutoff_at,
+                Some(asked),
+                "the narrowing part was held back: {:?} {}",
+                err.code,
+                err.message
+            );
+            assert_eq!(err.code, Code::ApprovalRequired, "{}", err.message);
+            assert_eq!(err.effect_status, EffectStatus::Partial);
+        }
+        // Only part of the covered set: `ops-policy` (another profile) stays.
+        {
+            let r = rig().await;
+            let now = now_of(&r.ops.timegate().check().await.unwrap());
+            let caller = owner(now);
+            let staying = PolicyId::parse("ops-policy").unwrap();
+            add(&r, &staying, Some(ProfileId::parse("ops").unwrap()), None);
+            deliver_cutoff(&r, 67, now, 1).await;
+            add(&r, &other_id(), None, Some(plus(now, 2 * HOUR)));
+            let before = pending_decisions(&r);
+            let asked = plus(now, HOUR);
+            let err = r
+                .ops
+                .policy(
+                    &caller,
+                    PolicyAction::Cutoff {
+                        policy_id: None,
+                        target: Some(PolicyTarget::Profile { profile: profile() }),
+                        at: asked,
+                    },
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(err.code, Code::DecisionStale, "{}", err.message);
+            assert!(err.message.contains(WHOLE), "{}", err.message);
+            assert_eq!(err.effect_status, EffectStatus::Partial, "{}", err.message);
+            assert!(
+                err.message.contains(other_id().as_str()),
+                "the answer does not say what was applied: {}",
+                err.message
+            );
+            assert_eq!(
+                stored(&r, &other_id()).cutoff_at,
+                Some(asked),
+                "the narrowing part was held back"
+            );
+            assert_eq!(r.policy().cutoff_at, Some(now));
+            assert_eq!(stored(&r, &staying).cutoff_at, Some(now));
+            assert_eq!(rows_in_force(&r), vec![true]);
+            assert_eq!(pending_decisions(&r), before, "a decision was recorded");
+        }
+    }
+
+    /// W4C-R4, the split's other side: re-validating an existing grant produces no new
+    /// instant, so its policy window is judged at the comparison instant. After a rollback the
+    /// gate tolerated, a standing-policy grant whose deadline is exactly at the window's end is
+    /// not withdrawn when a moved generation re-validates it (a guard: it passes at the base).
+    #[tokio::test]
+    async fn w4c_r4_a_tolerated_rollback_does_not_withdraw_a_grant_its_window_covers() {
+        let r = rig().await;
+        let mark = now_of(&r.ops.timegate().check().await.unwrap());
+        // The fixture grant runs two hours from `t0`; the policy's window becomes exactly that.
+        let mut p = r.policy();
+        p.revision.0 += 1;
+        p.max_window = 2 * HOUR;
+        r.w.store
+            .transaction(|tx| tx.upsert_policy(&p, true))
+            .unwrap();
+        r.w.clock.set_wall(
+            mark.checked_sub(jiff::SignedDuration::from_secs(5))
+                .unwrap(),
+        );
+        r.ops
+            .timegate()
+            .check()
+            .await
+            .expect("a rollback inside the tolerance");
+        r.ops.tick().await.unwrap();
+        // This rig configures no credential adapter, so the pass degrades the grant's mechanism;
+        // a withdrawal would leave it `revoking` or `revoked`.
+        let state = r.grant_state();
+        assert!(
+            state.permits_use(),
+            "the re-validation measured the window from the raw reading: {state:?}"
+        );
+    }
+
+    /// ⟨M08 W4-RF3, item 6; the orchestrator's ruling on W4R-03⟩ The runner screens a
+    /// co-controller's IDs at its ingress: a delivery whose effect ID, revoke grant ID or
+    /// workspace scope ID is not in the form a runtime generates is refused `USAGE_ERROR`,
+    /// effect `none`, and nothing is stored (no revision, no acknowledgement, no tombstone, no
+    /// policy change). The same cutoff with a generated effect ID applies.
+    #[tokio::test]
+    async fn item6_a_delivery_with_off_form_ids_is_refused_and_stores_nothing() {
+        let r = rig().await;
+        let now = now_of(&r.ops.timegate().check().await.unwrap());
+        let cases = [
+            (
+                EffectId::parse("eff_1").unwrap(),
+                EffectTarget::PolicyCutoff {
+                    scope: PolicyTarget::All,
+                    at: now,
+                    revision: 1,
+                },
+            ),
+            (
+                effect(69),
+                EffectTarget::GrantRevoke {
+                    grant: GrantId::parse("grant_x").unwrap(),
+                    grant_generation: 1,
+                },
+            ),
+            (
+                effect(69),
+                EffectTarget::PolicyCutoff {
+                    scope: PolicyTarget::Workspace {
+                        workspace: WorkspaceId::parse("ws_x").unwrap(),
+                    },
+                    at: now,
+                    revision: 1,
+                },
+            ),
+        ];
+        for (e, target) in &cases {
+            let refused = r.deliver(&controller_b(), e, target).await.unwrap_err();
+            assert_eq!(
+                refused.code,
+                Code::UsageError,
+                "{target:?}: {}",
+                refused.message
+            );
+            assert_eq!(refused.effect_status, EffectStatus::None, "{target:?}");
+            let key = EffectKey {
+                producer: controller_b(),
+                effect: e.clone(),
+                target: target.clone(),
+            };
+            let stored =
+                r.w.store
+                    .transaction(|tx| {
+                        Ok((
+                            tx.remote_policy_revisions()?.len(),
+                            tx.remote_effect_ack(&key)?.is_some(),
+                            tx.tombstones()?.len(),
+                        ))
+                    })
+                    .unwrap();
+            assert_eq!(stored, (0, false, 0), "{target:?}: something was stored");
+            assert_eq!(r.policy().cutoff_at, None, "{target:?}");
+        }
+        deliver_cutoff(&r, 69, now, 1).await;
+        assert_eq!(r.policy().cutoff_at, Some(now));
+    }
+
+    /// W4C-R4, the re-check's probe as a regression: after a wall-clock rollback inside the
+    /// tolerance, a decision record's `created_at` (and so its `expires_at`) is the raw safe
+    /// reading, not the high-water mark.
+    #[tokio::test]
+    async fn w4c_r4_new_decision_instants_use_the_raw_reading() {
+        let r = rig().await;
+        let start = now_of(&r.ops.timegate().check().await.unwrap());
+        let caller = owner(start);
+        r.ops
+            .policy(
+                &caller,
+                PolicyAction::Pause {
+                    policy_id: Some(policy_id()),
+                    target: None,
+                },
+            )
+            .await
+            .unwrap();
+        r.w.clock.advance(MINUTE);
+        let mark = now_of(&r.ops.timegate().check().await.unwrap());
+        r.w.clock.set_wall(
+            mark.checked_sub(jiff::SignedDuration::from_secs(5))
+                .unwrap(),
+        );
+        let raw = now_of(
+            &r.ops
+                .timegate()
+                .check()
+                .await
+                .expect("a rollback inside the tolerance"),
+        );
+        assert!(raw < mark);
+        let err = r
+            .ops
+            .policy(
+                &caller,
+                PolicyAction::Resume {
+                    policy_id: Some(policy_id()),
+                    target: None,
+                },
+            )
+            .await
+            .unwrap_err();
+        let id = approve(&err).decision_id;
+        let d =
+            r.w.store
+                .transaction(|tx| tx.decision(&id))
+                .unwrap()
+                .unwrap();
+        assert_eq!(
+            d.created_at, raw,
+            "the decision's created_at came from the mark ({mark})"
+        );
+        assert_eq!(d.expires_at, plus(raw, DEFAULT_DECISION_LIFETIME));
+    }
+}
+
 /// ⟨M08 W4 SEC-4, S3-01⟩ A cutoff that fired under uncertain time stays fired after the
 /// runner's wall clock, which was **ahead**, is corrected to safe time: no trusted reading
 /// after the correction finds the fired instant in the future, so readiness, activation, the
@@ -1295,7 +1983,7 @@ async fn cutoff_survives_clock_correction(skew: Duration) {
     use heimdall_contract::managed::DestinationClock;
 
     let r = rig().await;
-    let initial = r.ops.timegate().check().await.unwrap().wall();
+    let initial = r.ops.timegate().check().await.unwrap().comparison_wall();
     let owner_at = plus(initial, HOUR);
     r.w.clock.set_wall(plus(initial, skew));
     assert_eq!(
@@ -1324,7 +2012,7 @@ async fn cutoff_survives_clock_correction(skew: Duration) {
     // The correction (synchronization steps the clock back): time is safe again.
     r.w.clock.set_wall(initial);
     r.w.clock.advance(MINUTE);
-    let corrected = r.ops.timegate().check().await.unwrap().wall();
+    let corrected = r.ops.timegate().check().await.unwrap().comparison_wall();
     assert!(corrected < owner_at, "the owner's instant is still ahead");
     let cut = r.policy();
     assert!(
@@ -1389,7 +2077,7 @@ async fn a_cutoff_fired_under_a_fast_clock_survives_the_correction() {
 #[tokio::test]
 async fn a_cutoff_fired_under_uncertain_time_at_the_owners_instant_is_reported() {
     let r = rig().await;
-    let initial = r.ops.timegate().check().await.unwrap().wall();
+    let initial = r.ops.timegate().check().await.unwrap().comparison_wall();
     let owner_at = initial
         .checked_sub(jiff::SignedDuration::from_mins(1))
         .unwrap();
@@ -1441,7 +2129,7 @@ async fn a_cutoff_fired_under_uncertain_time_ends_an_anchored_grant_with_cutoff_
     // the grant at the initial trusted reading.
     r.w.trust(&r.w.ca_a, &controller_a());
     r.w.designate(&controller_a());
-    let initial = r.ops.timegate().check().await.unwrap().wall();
+    let initial = r.ops.timegate().check().await.unwrap().comparison_wall();
     let owner_at = plus(initial, HOUR);
     let cert_valid_before = Timestamp::from_second(plus(initial, HOUR).as_second()).unwrap();
     {
@@ -1622,7 +2310,7 @@ async fn a_cutoff_fired_under_uncertain_time_ends_an_anchored_grant_with_cutoff_
 #[tokio::test]
 async fn early_cutoff_wording_distinguishes_early_from_owners_instant() {
     let r = rig().await;
-    let initial = r.ops.timegate().check().await.unwrap().wall();
+    let initial = r.ops.timegate().check().await.unwrap().comparison_wall();
     let past_owner_at = initial
         .checked_sub(jiff::SignedDuration::from_mins(1))
         .unwrap();
@@ -2987,6 +3675,53 @@ mod grant_path {
         let mut channel = SessionChannel::new(s).unwrap();
         d.maintain(&a.pin, &mut channel, issuer, &outcome.report)
             .await
+    }
+
+    /// ⟨M08 W4-RF3, W4C-R4⟩ A relative deadline asked just after a wall-clock rollback that the
+    /// time gate tolerated ends at the raw safe reading plus the span, not at the high-water
+    /// mark plus the span: a clock correction never lengthens a deadline (spec R-AU-06).
+    #[tokio::test]
+    async fn w4c_r4_a_relative_deadline_after_a_tolerated_rollback_ends_at_raw_plus_span() {
+        let (r, _materialized) = runner_rig().await;
+        let _a = issuing_controller(&r);
+        r.ops.timegate().check().await.unwrap();
+        r.w.clock.advance(MINUTE);
+        let mark = r.ops.timegate().check().await.unwrap().anchor.wall;
+        r.w.clock.set_wall(
+            mark.checked_sub(jiff::SignedDuration::from_secs(5))
+                .unwrap(),
+        );
+        let raw = r
+            .ops
+            .timegate()
+            .check()
+            .await
+            .expect("a rollback inside the tolerance")
+            .anchor
+            .wall;
+        assert!(raw < mark);
+        let local = Caller::unattended(CallerContext {
+            principal: PrincipalRef::UnixUser { uid: 1000 },
+            role: ClientRole::Owner,
+            remote_client: None,
+        });
+        // `ensure_request` asks for one hour (`--for 1h`).
+        let mut request = ensure_request(&r, "rf3-deadline", &["h1"]);
+        request.work_id = WorkId::parse("job-rf3").unwrap();
+        let e = r.ops.ensure(&local, request).await.unwrap_err();
+        assert_eq!(e.code, Code::Accepted, "{e:?}");
+        let grant = GrantId::parse(e.resource.unwrap().id.as_deref().unwrap()).unwrap();
+        let g =
+            r.w.store
+                .transaction(|tx| tx.grant(&grant))
+                .unwrap()
+                .unwrap();
+        assert_eq!(
+            g.deadline.effective,
+            plus(raw, HOUR),
+            "the deadline was computed from the mark ({mark})"
+        );
+        assert_eq!(g.deadline.resolved_at, raw);
     }
 
     /// What this controller asks is exactly what it records: pairs and a deadline it named.

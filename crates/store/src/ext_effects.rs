@@ -1178,6 +1178,41 @@ impl Txn<'_> {
         Ok(out)
     }
 
+    /// ⟨M08 W4-RF3, W4C-R1; ADR-0012 §7.4 "Coverage"⟩ The runner's standing policies that the
+    /// delivered revision `row` covers: every policy an acknowledgement of it recorded when its
+    /// effect was applied. That is the row's own acknowledgement and each one the runner
+    /// coalesced into the row (which names the row's `runner_seq`). Not today's set of
+    /// policies with a pause or a cutoff. Each policy once, in ID order; empty when no
+    /// acknowledgement names the row. Reads only.
+    pub fn remote_revision_coverage(
+        &mut self,
+        row: &PolicyRevisionRecord,
+    ) -> Result<Vec<PolicyId>> {
+        let kind = match row.kind {
+            PolicyRevisionKind::Pause => "policy_pause",
+            PolicyRevisionKind::Cutoff => "policy_cutoff",
+        };
+        let acks: Vec<EffectAck> = self.docs(
+            "SELECT ack_json FROM remote_effect_acks
+             WHERE producer = ?1 AND target_kind = ?2 AND target_ref = ?3",
+            rusqlite::params![row.producer.as_str(), kind, row.scope_key],
+        )?;
+        let mut covered = std::collections::BTreeSet::new();
+        for ack in acks {
+            let own = ack.key.effect == row.effect && ack.key.target.generation() == row.revision;
+            if let AppliedRecord::PolicyRevision {
+                runner_seq,
+                policies,
+                ..
+            } = ack.record
+                && (own || runner_seq == row.runner_seq)
+            {
+                covered.extend(policies);
+            }
+        }
+        Ok(covered.into_iter().collect())
+    }
+
     /// ⟨M06 W5 `w5m` L1⟩ The runner's own owner lifted, by an attended decision that named
     /// it, the one delivered effect `(scope_key, producer, revision)`: clear its flag.
     /// Whether it was in force (and so cleared now); a row that does not exist or was

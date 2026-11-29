@@ -144,3 +144,10 @@ Short, and meant to be read once.
   rejects the answer.
 - **What was not run before this release:** see the release notes. Rows that needed
   machines or accounts that were not available are listed there as not run, not as passed.
+- **A restore stops when the state it would replace holds a record it cannot read.** If a
+  delivered pause or cutoff, a runner's acknowledgement of one, or the latest accepted time in
+  the current state is damaged, `heimdall state restore` says which, changes nothing (the
+  earlier generation is untouched), and every later restore over that state stops the same
+  way: skipping the record could lose a stricter cutoff, pause or clock floor. For a remote
+  runner, recover with a fresh owner through `heimdall environment add`, as in the re-pairing
+  steps above.
