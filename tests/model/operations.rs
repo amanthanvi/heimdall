@@ -3120,6 +3120,303 @@ async fn g03_cleanup_of_generation_n_never_deletes_its_replacement_created_at_th
     }
 }
 
+/// ⟨M07 W10 PC4d⟩ The projection resources of [`env_id`]: a key file's row at the
+/// path `keys/<n>.pub` with a fresh file identity, or P's.
+fn pc4d_row(
+    role: heimdall_domain::projection::FileRole,
+    path: &str,
+    ino: u64,
+    generation: u64,
+    desired: heimdall_domain::resource::ResourceState,
+) -> heimdall_domain::resource::ManagedResource {
+    use heimdall_domain::projection::{
+        FileIdentity, ProjectionLocator, Sha256Hex, projection_resource_id,
+    };
+    use heimdall_domain::resource::{
+        ManagedResource, OwnerRef, ResourceGeneration, ResourceKind, ResourceState,
+    };
+    let locator = ProjectionLocator {
+        role,
+        path: path.into(),
+        identity: FileIdentity::Unix {
+            dev: 1,
+            ino,
+            birth: Some(i128::from(ino)),
+        },
+        sha256: Sha256Hex::of(path.as_bytes()),
+    };
+    ManagedResource {
+        id: projection_resource_id(&env_id(), role, path),
+        kind: ResourceKind::ConfigProjection,
+        owner: OwnerRef::Projection {
+            environment: env_id(),
+        },
+        generation: ResourceGeneration(generation),
+        desired,
+        observed: ResourceState::Present,
+        last_operation: None,
+        locator: locator.canonical().unwrap(),
+        updated_at: t0(),
+    }
+}
+
+fn pc4d_identity(
+    r: &heimdall_domain::resource::ManagedResource,
+) -> heimdall_domain::projection::FileIdentity {
+    serde_json::from_str::<heimdall_domain::projection::ProjectionLocator>(&r.locator)
+        .unwrap()
+        .identity
+}
+
+/// The serialized size of `inspect projections` (the whole read) and its resource count.
+async fn pc4d_inspect(w: &World) -> (usize, usize) {
+    use heimdall_contract::request::{InspectRequest, InspectSubject};
+    let r = ok(w
+        .ops
+        .inspect(
+            &unattended(501),
+            InspectRequest {
+                subject: InspectSubject::Projections,
+                preview: None,
+                cwd: None,
+                redact: false,
+                select: None,
+                page: None,
+            },
+        )
+        .await);
+    (
+        serde_json::to_vec(&r.data).unwrap().len(),
+        r.data["projections"].as_array().unwrap().len(),
+    )
+}
+
+/// ⟨M07 W10 PC4d⟩ Key churn keeps the projection record bounded. Each cycle projects a
+/// new key file (`desired: present`), retires it (`desired: absent`, as setup's
+/// `hand_to_cleaner` does) and runs the supervisor's cleanup pass, which deletes the
+/// converged row in the transaction that confirms the file gone. Over 400 cycles (more
+/// retired rows than the ~360 that, kept, push a full live set's `inspect projections`
+/// past its budget, PC4c) the stored rows and the read stay exactly as they were.
+#[tokio::test]
+async fn pc4d_key_churn_leaves_no_converged_projection_row() {
+    use heimdall_domain::projection::FileRole;
+    use heimdall_domain::resource::ResourceState;
+    let w = World::new().await;
+    let cleaner = Arc::new(FakeCleaner::default());
+    let sup = supervisor_with(
+        &w,
+        &cleaner,
+        Arc::new(heimdall_app::reconcile::NoCleanupHook),
+    );
+    let p = pc4d_row(
+        FileRole::ManagedSsh,
+        "/scratch/heimdall/ssh_config",
+        1,
+        1,
+        ResourceState::Present,
+    );
+    w.store
+        .transaction(|tx| tx.put_projection_resource(&p, None))
+        .unwrap();
+    let baseline = pc4d_inspect(&w).await;
+    assert_eq!(baseline.1, 1);
+    const CYCLES: u64 = 400;
+    for cycle in 1..=CYCLES {
+        let path = format!("/scratch/heimdall/keys/SHA256_{cycle:043}.pub");
+        let live = pc4d_row(
+            FileRole::Key,
+            &path,
+            1_000 + cycle,
+            cycle,
+            ResourceState::Present,
+        );
+        let retired = heimdall_domain::resource::ManagedResource {
+            desired: ResourceState::Absent,
+            ..live.clone()
+        };
+        w.store
+            .transaction(|tx| {
+                tx.put_projection_resource(&live, None)?;
+                tx.put_projection_resource(&retired, Some((live.generation, &pc4d_identity(&live))))
+            })
+            .unwrap();
+        cleaner.install(&live.locator, cycle);
+        assert_eq!(
+            pc4d_inspect(&w).await.1,
+            2,
+            "cycle {cycle}: retired, not yet cleaned"
+        );
+        let report = sup.cleanup_pass().await.unwrap();
+        assert_eq!(report.deleted, vec![live.id.clone()], "cycle {cycle}");
+        assert_eq!(
+            cleaner.slot(&live.locator),
+            None,
+            "cycle {cycle}: the file is gone"
+        );
+        assert!(
+            w.store
+                .transaction(|tx| tx.resource(&live.id))
+                .unwrap()
+                .is_none(),
+            "cycle {cycle}: the converged row is deleted"
+        );
+        assert_eq!(pc4d_inspect(&w).await, baseline, "cycle {cycle}");
+    }
+    let rows = w
+        .store
+        .transaction(|tx| tx.projection_resources(&env_id()))
+        .unwrap();
+    assert_eq!(rows, vec![p], "only the live P remains, untouched");
+    // Nothing is left to clean.
+    let again = sup.cleanup_pass().await.unwrap();
+    assert!(again.deleted.is_empty() && again.superseded.is_empty());
+    w.events();
+}
+
+/// ⟨M07 W10 PC4d⟩ A key file re-added after its row was pruned (the same fingerprint, so the
+/// same path and resource ID) gets a new row at a newer generation and is reconciled like
+/// any other; a stale writer at the pruned row's generation and identity can neither
+/// overwrite nor delete it; and a replacement created at the cleanup executor's deletion
+/// boundary survives the executor's converged delete of the generation it planned.
+#[tokio::test]
+async fn pc4d_a_readded_key_file_is_fresh_and_stale_writers_cannot_touch_it() {
+    use heimdall_app::reconcile::{Action, CleanupPoint, plan};
+    use heimdall_domain::projection::FileRole;
+    use heimdall_domain::resource::{ManagedResource, ResourceGeneration, ResourceState};
+    use heimdall_store::StoreError;
+    let path = "/scratch/heimdall/keys/SHA256_readded.pub";
+    let w = World::new().await;
+    let cleaner = Arc::new(FakeCleaner::default());
+    let sup = supervisor_with(
+        &w,
+        &cleaner,
+        Arc::new(heimdall_app::reconcile::NoCleanupHook),
+    );
+    // Generation 3: projected, retired, cleaned and pruned.
+    let old = pc4d_row(FileRole::Key, path, 30, 3, ResourceState::Absent);
+    let old_identity = pc4d_identity(&old);
+    w.store
+        .transaction(|tx| tx.put_projection_resource(&old, None))
+        .unwrap();
+    cleaner.install(&old.locator, 3);
+    assert_eq!(
+        sup.cleanup_pass().await.unwrap().deleted,
+        vec![old.id.clone()]
+    );
+    assert!(
+        w.store
+            .transaction(|tx| tx.resource(&old.id))
+            .unwrap()
+            .is_none()
+    );
+    // Re-added at generation 5 (a later commit: the record's generations only grow).
+    let new = pc4d_row(FileRole::Key, path, 50, 5, ResourceState::Present);
+    assert_eq!(new.id, old.id, "the same path is the same resource");
+    w.store
+        .transaction(|tx| tx.put_projection_resource(&new, None))
+        .unwrap();
+    let stored = w
+        .store
+        .transaction(|tx| tx.resource(&new.id))
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored, new);
+    assert!(stored.generation > old.generation);
+    assert_eq!(
+        plan(&stored),
+        Action::None,
+        "projected and wanted: nothing to do"
+    );
+    assert!(sup.cleanup_pass().await.unwrap().deleted.is_empty());
+    // Stale writers at the pruned row's generation and identity are refused.
+    let stale = ManagedResource {
+        desired: ResourceState::Absent,
+        ..old.clone()
+    };
+    w.store
+        .transaction(|tx| {
+            assert!(matches!(
+                tx.put_projection_resource(&stale, Some((old.generation, &old_identity))),
+                Err(StoreError::GenerationConflict(_))
+            ));
+            assert!(matches!(
+                tx.put_projection_resource(&stale, None),
+                Err(StoreError::GenerationConflict(_))
+            ));
+            assert!(matches!(
+                tx.delete_projection_resource(&old.id, (old.generation, &old_identity)),
+                Err(StoreError::GenerationConflict(_))
+            ));
+            // A wanted row is never pruned, even at its own generation and identity.
+            assert!(matches!(
+                tx.delete_projection_resource(&new.id, (new.generation, &pc4d_identity(&new))),
+                Err(StoreError::GenerationConflict(_))
+            ));
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        w.store
+            .transaction(|tx| tx.resource(&new.id))
+            .unwrap()
+            .unwrap(),
+        new,
+        "the re-added row is unchanged"
+    );
+
+    // Retired again, it is reconciled and pruned like the first time.
+    let retired = ManagedResource {
+        desired: ResourceState::Absent,
+        ..new.clone()
+    };
+    w.store
+        .transaction(|tx| {
+            tx.put_projection_resource(&retired, Some((new.generation, &pc4d_identity(&new))))
+        })
+        .unwrap();
+    cleaner.install(&new.locator, 5);
+    assert_eq!(
+        sup.cleanup_pass().await.unwrap().deleted,
+        vec![new.id.clone()]
+    );
+    assert!(
+        w.store
+            .transaction(|tx| tx.resource(&new.id))
+            .unwrap()
+            .is_none()
+    );
+
+    // At the deletion boundary: generation N+1 replaces N after the guard; the executor's
+    // converged delete is bound to N and leaves N+1's row alone.
+    let w = World::new().await;
+    let cleaner = Arc::new(FakeCleaner::default());
+    let n = pc4d_row(FileRole::Key, path, 70, 7, ResourceState::Absent);
+    w.store
+        .transaction(|tx| tx.put_projection_resource(&n, None))
+        .unwrap();
+    cleaner.install(&n.locator, 7);
+    let hook = Arc::new(ReplaceAt {
+        point: CleanupPoint::Guarded,
+        store: w.store.clone(),
+        cleaner: cleaner.clone(),
+        fired: AtomicUsize::new(0),
+    });
+    let sup = supervisor_with(&w, &cleaner, hook.clone());
+    let report = sup.cleanup_pass().await.unwrap();
+    assert_eq!(hook.fired.load(Ordering::SeqCst), 1);
+    assert!(report.deleted.is_empty(), "{report:?}");
+    assert_eq!(report.superseded, vec![n.id.clone()]);
+    let survivor = w
+        .store
+        .transaction(|tx| tx.resource(&n.id))
+        .unwrap()
+        .unwrap();
+    assert_eq!(survivor.generation, ResourceGeneration(8));
+    assert_eq!(survivor.desired, ResourceState::Present);
+    assert_eq!(survivor.observed, ResourceState::Present);
+    w.events();
+}
+
 /// N06 (b): repeated `AdapterError::Unavailable` is retried only by the single
 /// supervisor executor, with `Backoff` spacing on the continuous clock (0.5 s,
 /// 1 s, 2 s, ... ), capped at `max_attempts` (8) calls, then a stable

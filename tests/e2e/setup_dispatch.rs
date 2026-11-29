@@ -1331,7 +1331,8 @@ async fn inspect_projections(s: &mut Session) -> Envelope<serde_json::Value> {
 /// cleaner (`desired: absent`) and moves none of them; the service's supervisor
 /// (`Service::supervisor`, the one `Service::run` builds, with the wired
 /// `ProjectionCleaner`) deletes each one by generation, identity and digest in its
-/// cleanup pass and records it `observed: absent`. The user file stays as the
+/// cleanup pass and, the removal converged, deletes its row (⟨M07 W10 PC4d⟩; it was
+/// recorded `observed: absent` before). The user file stays as the
 /// rollback restored it, and a second pass deletes nothing.
 #[tokio::test]
 async fn e2e_supervisor_cleaner_deletes_after_rollback_through_the_service() {
@@ -1424,12 +1425,9 @@ async fn e2e_supervisor_cleaner_deletes_after_rollback_through_the_service() {
         .as_array()
         .unwrap()
         .clone();
-    assert!(
-        after
-            .iter()
-            .all(|r| r["desired"] == "absent" && r["observed"] == "absent"),
-        "{after:?}"
-    );
+    // ⟨M07 W10 PC4d⟩ Each converged row is deleted in the pass that confirms its file
+    // gone, so none is kept as `(absent, absent)`.
+    assert!(after.is_empty(), "{after:?}");
     assert_eq!(std::fs::read(&rig.home.user_config).unwrap(), original);
     // Idempotent: the next pass finds nothing to delete.
     let again = supervisor.cleanup_pass().await.unwrap();

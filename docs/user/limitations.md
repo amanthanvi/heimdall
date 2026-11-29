@@ -76,6 +76,13 @@ Short, and meant to be read once.
     project untrust` in each workspace you no longer trust.
   - A harness or script that runs `heimdall inspect bindings` reads every live binding, and
     refuses at about 1,600 of them. Release the bindings you are done with.
+  - `setup status`, `connect` and `run`'s pre-launch check, uninstall and the TUI's
+    projection state read the record of every file Heimdall projects. A retired key file's
+    record is deleted once Heimdall confirms the file gone, so replacing keys does not grow
+    this read: it stays under about 525 KiB. Only the records of files whose removal keeps
+    failing stay, and about 360 of them beside the largest set of live files make the
+    read refuse. Fix what blocks the removal, then run `heimdall service stop` and any
+    command: the restarted runtime tries each removal again.
   - A limited runner's `environment status` reads that runner's one environment record, which
     is under 2 KiB.
 - **Only the combinations in the compatibility matrix were tested.** Others may work.

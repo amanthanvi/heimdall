@@ -10,7 +10,11 @@
 //!   guards on its generation (`reconcile::guard_cleanup`; a replacement N+1 is
 //!   `Superseded` and left alone), runs the hook again (`Guarded`), then calls the
 //!   generation-bound [`heimdall_app::ports::ResourceCleaner::delete`] and records
-//!   `observed = absent` with a generation CAS. `AdapterError::Unavailable` is
+//!   `observed = absent` with a generation CAS (⟨M07 W10 PC4d⟩ a `config_projection`
+//!   row is deleted there instead, by `Txn::delete_projection_resource` at the cleaned
+//!   generation and file identity: a converged projection row carries nothing any
+//!   reader needs, and kept it grew `inspect projections` with every retired key
+//!   file). `AdapterError::Unavailable` is
 //!   retried by this one executor with `reconcile::Backoff` **and jitter**
 //!   ([`retry_delay`]: `delay(n) * (0.5 + 0.5 * unit)` from the injectable
 //!   [`Jitter`] source, [`RandomJitter`] in production, deterministic in tests;
@@ -1448,12 +1452,27 @@ impl Supervisor {
                     ex.retries.remove(&r.id);
                     let id = r.id.clone();
                     let wall = clock.wall();
+                    let converged = projection_identity(&r);
                     let recorded = read_store(&store, move |tx| {
                         let Some(cur) = tx.resource(&id)? else {
                             return Ok(false);
                         };
                         if cur.generation != generation {
                             return Ok(false);
+                        }
+                        // ⟨M07 W10 PC4d⟩ A projection row whose removal converged here
+                        // carries nothing any reader needs: it is deleted in this
+                        // transaction, at the generation and file identity just cleaned,
+                        // instead of kept as `(absent, absent)` for good.
+                        if cur.desired == ResourceState::Absent
+                            && let Some(identity) = &converged
+                        {
+                            return match tx.delete_projection_resource(&id, (generation, identity))
+                            {
+                                Ok(()) => Ok(true),
+                                Err(heimdall_store::StoreError::GenerationConflict(_)) => Ok(false),
+                                Err(e) => Err(e),
+                            };
                         }
                         let done = ManagedResource {
                             observed: ResourceState::Absent,
@@ -2088,6 +2107,19 @@ fn wake_for(bound: Timestamp, wall: Timestamp, ends: bool) -> Option<Timestamp> 
 fn ends_at_bound(state: heimdall_contract::GrantState) -> bool {
     use heimdall_domain::lifecycle::{GrantEvent, grant_transition};
     grant_transition(state, GrantEvent::DeadlineReached).is_ok_and(|next| next != state)
+}
+
+/// ⟨M07 W10 PC4d⟩ The file identity of a `config_projection` resource owned by a
+/// projection (its locator's), or `None` for any other resource: the identity the
+/// cleanup executor's converged delete is bound to.
+fn projection_identity(r: &ManagedResource) -> Option<heimdall_domain::projection::FileIdentity> {
+    use heimdall_domain::resource::{OwnerRef, ResourceKind};
+    if r.kind != ResourceKind::ConfigProjection || !matches!(r.owner, OwnerRef::Projection { .. }) {
+        return None;
+    }
+    serde_json::from_str::<heimdall_domain::projection::ProjectionLocator>(&r.locator)
+        .ok()
+        .map(|l| l.identity)
 }
 
 /// Wait for the next committed change (`true`), or forever once the publisher is

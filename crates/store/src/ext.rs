@@ -19,7 +19,7 @@ use std::collections::BTreeSet;
 use heimdall_contract::event::Event;
 use heimdall_contract::ids::{
     BindingId, CredentialInstanceId, DecisionId, DestinationId, EnvironmentId, GrantId, IdentityId,
-    IssuanceId, OperationId, ProfileId, WorkId,
+    IssuanceId, OperationId, ProfileId, ResourceId, WorkId,
 };
 use heimdall_contract::request::Verdict;
 use heimdall_contract::{GrantState, OperationState, Timestamp};
@@ -2342,6 +2342,50 @@ impl Txn<'_> {
                 self.upsert_resource(resource, Some(generation))
             }
         }
+    }
+
+    /// ⟨M07 W10 PC4d⟩ Delete a projection resource whose removal converged: the caller
+    /// has just confirmed absent the file it names, at generation `g` with file
+    /// identity `id`. Nothing reads a converged `(desired: absent, observed: absent)`
+    /// row (a missing row reads the same everywhere), so it is deleted instead of kept,
+    /// and retired key files no longer grow `inspect projections` for good.
+    ///
+    /// A compare-and-swap as [`Txn::put_projection_resource`]'s: the row must exist, be a
+    /// `config_projection` owned by a projection, be `desired: absent`, and have the
+    /// stored generation `g` and the stored locator's file identity `id` (birth compared
+    /// on both sides). Any mismatch is a [`StoreError::GenerationConflict`] and leaves the
+    /// row unchanged, so a stale caller never deletes a re-added or replaced row.
+    pub fn delete_projection_resource(
+        &mut self,
+        resource: &ResourceId,
+        expected: (ResourceGeneration, &FileIdentity),
+    ) -> Result<()> {
+        let (generation, identity) = expected;
+        let Some(stored) = self.resource(resource)? else {
+            return Err(conflict(format!("resource {resource} does not exist")));
+        };
+        if stored.kind != ResourceKind::ConfigProjection
+            || !matches!(stored.owner, OwnerRef::Projection { .. })
+        {
+            return Err(codec::doc_error(
+                "a projection resource is a config_projection owned by a projection",
+            ));
+        }
+        let stored_locator: ProjectionLocator = codec::parse_doc(&stored.locator)?;
+        if stored.desired != ResourceState::Absent
+            || stored.generation != generation
+            || !stored_locator.identity.same_file(identity)
+        {
+            return Err(conflict(format!("resource {resource}")));
+        }
+        let n = self.tx.execute(
+            "DELETE FROM resources WHERE id = ?1 AND generation = ?2",
+            rusqlite::params![resource.as_str(), codec::int(generation.0)?],
+        )?;
+        if n != 1 {
+            return Err(conflict(format!("resource {resource}")));
+        }
+        Ok(())
     }
 
     /// The environment's projection record, if an item was ever committed.
