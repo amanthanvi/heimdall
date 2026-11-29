@@ -1169,6 +1169,50 @@ mod pty {
         asked
     }
 
+    /// ⟨M08 W4-RF1b⟩ `heimdall <args>` with the terminal as standard input: once the owner is
+    /// asked, `check` runs; then the answer is `no`, and the command must end with exit 3.
+    /// Returns what `check` returned.
+    pub(super) fn at_prompt(w: &World, args: &[&str], check: impl FnOnce() -> bool) -> bool {
+        let (master, slave) = open();
+        let mut cmd = w.command(args);
+        cmd.stdin(Stdio::from(slave))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = cmd.spawn().unwrap();
+        drop(cmd);
+        let _stdout = drain(child.stdout.take().unwrap());
+        let stderr = drain(child.stderr.take().unwrap());
+        let _echo = drain(std::fs::File::from(master.try_clone().unwrap()));
+        let started = Instant::now();
+        while !String::from_utf8_lossy(&stderr.lock().unwrap()).contains("Type 'yes' to confirm") {
+            assert!(
+                child.try_wait().unwrap().is_none(),
+                "{args:?} ended before asking"
+            );
+            assert!(
+                started.elapsed() < Duration::from_secs(120),
+                "{args:?} did not ask"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let checked = check();
+        std::fs::File::from(master).write_all(b"no\n").unwrap();
+        let started = Instant::now();
+        let status = loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                break status;
+            }
+            if started.elapsed() > Duration::from_secs(120) {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("{args:?} did not end after the answer");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(status.code(), Some(3), "{args:?} answered no");
+        checked
+    }
+
     pub(super) fn confirmed_write(w: &World, out: &Path, inverse: &Path) {
         let (master, slave) = open();
         let mut cmd = w.command(&["support", "bundle", "--out", out.to_str().unwrap()]);
@@ -1506,4 +1550,54 @@ fn the_bundles_doctor_pass_contacts_no_runtime() {
         "the doctor pass made {contacted} connections to the advertised runtime, or the issuer \
          row is not recorded as not collected: {rows}"
     );
+}
+
+/// ⟨M08 W4-RF1b, W4-RF1 question 4⟩ Neither `heimdall doctor` nor `heimdall support bundle` holds
+/// the instance lock across its prompt. In a stopped home (the lock file a runtime's start left,
+/// and no runtime holding it), each reads the store holding the lock (W4U-07); while it waits for
+/// the owner (the doctor's `--allow-config-commands` question, the bundle's write confirmation),
+/// this process can take the lock, so a runtime could start. Each is answered no: nothing runs
+/// and nothing is written.
+#[cfg(unix)]
+#[test]
+fn neither_doctor_nor_the_bundle_holds_the_instance_lock_at_its_prompt() {
+    let w = World::new();
+    let (store, _db) = w.store(|_| Ok(()));
+    drop(store);
+    std::fs::write(
+        w.root().join("ssh-home/.ssh/config"),
+        "Host lab\n    HostName 127.0.0.1\n    Port 9\n",
+    )
+    .unwrap();
+    let state_dir = w.paths().state_dir;
+    assert!(
+        state_dir.join("service.lock").exists(),
+        "the fixture left no lock file, so no read would take the lock"
+    );
+    let out = w.root().join("bundle.txt");
+    let inverse = w.root().join("bundle.txt.inverse-map.json");
+    for args in [
+        &[
+            "doctor",
+            "--allow-config-commands",
+            "--active-probe",
+            "evaluate",
+            "--alias",
+            "lab",
+        ][..],
+        &["support", "bundle", "--out", out.to_str().unwrap()],
+    ] {
+        let free = pty::at_prompt(&w, args, || {
+            heimdall_runtime::InstanceLock::try_acquire(&state_dir).is_ok()
+        });
+        assert!(
+            free,
+            "{args:?} held the instance lock while it waited for the owner"
+        );
+    }
+    assert!(
+        !out.exists() && !inverse.exists(),
+        "a bundle was written after a no"
+    );
+    no_runtime_was_started(&w);
 }

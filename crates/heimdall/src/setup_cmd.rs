@@ -1393,7 +1393,8 @@ fn held_steps(ctx: &Ctx, held: &[OperationId]) -> Vec<(OperationId, serde_json::
     let Ok(config) = crate::launch_flow::static_config(ctx, &hooks) else {
         return Vec::new();
     };
-    let Ok(store) = crate::doctor_cmd::open_store(ctx) else {
+    // ⟨M08 W4-RF1b⟩ The store as before W4-RF1: read-only, never holding the instance lock.
+    let Ok(store) = crate::doctor_cmd::open_store_read_only(ctx) else {
         return Vec::new();
     };
     let writer = heimdall_localenv::projection::LocalProjection::new(config);
@@ -2398,6 +2399,57 @@ mod tests {
         assert_eq!(created.scope.capabilities, scope.capabilities);
         assert_eq!(created.environments, scope.environments);
         assert_eq!(created.lock_behavior, scope.lock_behavior);
+    }
+
+    /// ⟨M08 W4-RF1b, W4-RF1 question 5⟩ Setup's store reads open the store as they did before
+    /// W4-RF1 ([`crate::doctor_cmd::open_store_read_only`]), never holding the instance lock, so
+    /// setup's service-start step is not refused because of one. In a stopped home (the lock
+    /// file and the store a runtime's start left, no runtime holding the lock), the doctor's
+    /// open holds the lock (a start then is refused); with setup's read open instead, the
+    /// production runtime starts, serves a client, and the read still reads.
+    #[cfg(debug_assertions)]
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn setups_store_read_never_holds_the_instance_lock_so_its_service_start_is_not_refused() {
+        let scratch = tempfile::tempdir().unwrap();
+        let ctx = Ctx {
+            json: true,
+            non_interactive: true,
+            home: Some(scratch.path().join("hm")),
+            stdin_tty: false,
+            request_epoch: None,
+        };
+        let paths = ctx.paths().unwrap();
+        paths.ensure().unwrap();
+        {
+            let _lock = heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir).unwrap();
+            heimdall_runtime::state_store::open_locked(
+                &paths.state_dir,
+                std::sync::Arc::new(heimdall_store::NoFaults),
+                heimdall_contract::Timestamp::now(),
+            )
+            .unwrap();
+        }
+        let doctors = crate::doctor_cmd::open_store_holding_instance_lock(&ctx).unwrap();
+        assert!(
+            matches!(
+                heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir),
+                Err(heimdall_runtime::instance::InstanceError::AlreadyRunning)
+            ),
+            "the doctor's open does not hold the lock, so this test shows nothing"
+        );
+        drop(doctors);
+        let setups = crate::doctor_cmd::open_store_read_only(&ctx).unwrap();
+        // `start` panics ("the runtime started") when the start is refused.
+        let runtime = InProcessRuntime::start(&ctx);
+        let served = block_on(async { crate::client::connect(&ctx, false).await.map(drop) });
+        assert!(served.is_ok(), "the started runtime does not serve");
+        assert!(
+            setups.transaction(|tx| tx.identities()).is_ok(),
+            "setup's read no longer reads"
+        );
+        runtime.stop();
+        drop(setups);
     }
 
     /// The production runtime `Service` on its own thread and executor, in the scratch

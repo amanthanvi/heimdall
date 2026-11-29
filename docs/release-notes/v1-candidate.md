@@ -21,6 +21,8 @@ record behind it is removed (m08-plan U8, the claim audit).**
 - `docs/user/limitations.md`.
 - macOS without a Developer ID signature: `docs/release-notes/m03-macos-ca-key-access.md`.
 - Linux arm64: built and statically checked only; not run on a native host.
+- A runtime start is refused while `heimdall doctor` or `heimdall support bundle` reads a stopped
+  home's state (they hold the instance lock briefly); retry when the read finishes.
 
 ## Not run before this release
 - Each row, with the machine or account it needed.

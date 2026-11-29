@@ -69,6 +69,10 @@ Short, and meant to be read once.
 
   Restore also ends every grant, pauses standing policies with a cutoff, and disables Iroh
   exposure. `heimdall state restore` lists each change.
+
+  A controller does not record a runner's report entries for grants it has no delivery record
+  of (a restored controller can lack them), and the recovery is the one above: run
+  `heimdall environment add` as a fresh owner, then revoke the old client and re-invite.
 - **A certificate request reserved just before the runtime restarts can be signed again within
   60 s of the restart,** for the same key and with the same limits. The second certificate is
   never published, and it is still counted as issued.
@@ -90,6 +94,14 @@ Short, and meant to be read once.
   that can be confirmed.** The map resolves the bundle's placeholders, so keep both files off
   shared storage, and never send the map. A write to a volume that keeps no per-file
   permissions (exFAT, some network shares) is refused before anything is written.
+- **A support bundle is written only where its two files can be put at their names without
+  replacing anything.** On a filesystem with no such rename (some network shares), the write is
+  refused and nothing is written: write the bundle to a local disk, then copy it.
+- **`heimdall doctor` and `heimdall support bundle` hold the runtime's instance lock briefly
+  while they read a stopped home's state,** so that no runtime starts under the read. A runtime
+  start in that moment is refused: `heimdall service run` says so, and a command that starts the
+  runtime on demand waits, then reports that it did not become ready in time. Retry when the
+  read finishes. Neither command holds the lock while it waits for your answer.
 - **Only the combinations in the compatibility matrix were tested.** Others may work.
 - **The Iroh transport is not in this release.** It is a preview you can build from source
   (`cargo build --features iroh`), with no support claim. Direct and jump routes work without it.

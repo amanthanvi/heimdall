@@ -1673,6 +1673,10 @@ fn source_policy_revised(
     };
     let reserved = record.prepared.as_ref().and_then(|p| p.policy_revision);
     let current = tx.policy(id)?.map(|p| p.revision.0);
+    // ⟨M08 W4-RF1b, W4R-05⟩ The revision compared is the delivered grant's, which every reserve
+    // rewrites, not the reservation's own. That is exact only because issuance is serial per pair
+    // (one reserve, sign and publish at a time). If issuance ever becomes concurrent per pair, a
+    // per-reservation column (migration 0019) is needed.
     Ok(reserved.is_none() || reserved != current)
 }
 

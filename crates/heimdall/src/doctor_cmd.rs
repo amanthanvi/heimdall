@@ -2,8 +2,10 @@
 //!
 //! The doctor runs **in this process** (`heimdall_localenv::doctor::run`): it never
 //! starts the runtime and reads the store **read-only**, never creating, migrating or
-//! repairing it (⟨M08 W4-RF1, U6b ruling 1⟩ through [`open_diagnostic`], which writes no file
-//! of the store's family into a home whose runtime is stopped). Its [`LocalContext`] is filled here (ADR-0007
+//! repairing it (⟨M08 W4-RF1, U6b ruling 1⟩ through [`open_db_holding_instance_lock`], which
+//! writes no file of the store's family into a home whose runtime is stopped, and there holds
+//! the instance lock while it reads; ⟨M08 W4-RF1b⟩ only the doctor and the support bundle open
+//! the store that way). Its [`LocalContext`] is filled here (ADR-0007
 //! §12.17 item 10): the account's SSH paths (or, in a debug build's test
 //! configuration, `HEIMDALL_TEST_SSH_HOME`, with the isolation-only client arguments
 //! `-F`, the two known-hosts files and `BatchMode`, ADR-0007 §9), this process's
@@ -123,7 +125,7 @@ pub(crate) fn run(ctx: &Ctx, args: DoctorArgs) -> ExitCode {
             Err(_) => return usage("unknown probe level").emit(ctx),
         }
     }
-    let local = match local_context(ctx) {
+    let local = match local_context(ctx, open_store_holding_instance_lock) {
         Ok(l) => l,
         Err(o) => return o.emit(ctx),
     };
@@ -140,7 +142,7 @@ pub(crate) fn run(ctx: &Ctx, args: DoctorArgs) -> ExitCode {
         redact: args.redact,
     };
     let mut local = local;
-    local.managed = managed_facts(ctx);
+    local.managed = managed_facts(ctx, open_store_holding_instance_lock);
     let mut prompt = TerminalPrompt;
     crate::setup_cmd::block(ctx, doctor(ctx, &local, request, &mut prompt))
 }
@@ -424,7 +426,7 @@ fn decline_real_tree(report: &mut DoctorReport, reason: &'static str) {
 /// `interaction_declaration_lapsed` with `recorded: true|false` (module docs).
 async fn record_lapses(ctx: &Ctx, report: &mut DoctorReport) {
     let lapsed: Vec<(String, IdentityId, u64)> = {
-        let Ok(store) = open_store(ctx) else {
+        let Ok(store) = open_store_holding_instance_lock(ctx) else {
             return;
         };
         let now = Timestamp::now();
@@ -547,15 +549,16 @@ fn isolation(paths: &SshPaths) -> Vec<OsString> {
     ]
 }
 
-/// ⟨M08 W4-RF1, U6b ruling 1 (W4U-05), W4U-07⟩ A store opened for a diagnostic read
-/// ([`open_diagnostic`]): it dereferences to the store, and holds the instance lock for as
-/// long as it lives when the open took it.
-pub(crate) struct DiagnosticStore {
+/// ⟨M08 W4-RF1, U6b ruling 1 (W4U-05), W4U-07; W4-RF1b⟩ The store opened read-only for one read
+/// ([`open_store_read_only`], or [`open_store_holding_instance_lock`] for `heimdall doctor` and
+/// the support bundle): it dereferences to the store, and holds the instance lock for as long as
+/// it lives when the open took it.
+pub(crate) struct ReadOnlyStore {
     store: Store,
     _lock: Option<heimdall_runtime::InstanceLock>,
 }
 
-impl std::ops::Deref for DiagnosticStore {
+impl std::ops::Deref for ReadOnlyStore {
     type Target = Store;
 
     fn deref(&self) -> &Store {
@@ -590,7 +593,9 @@ fn quiet(state_dir: &std::path::Path) -> Quiet {
 
 /// ⟨M08 W4-RF1, U6b ruling 1 (W4U-05), W4U-07⟩ Open `db`, the store of `state_dir`, for a
 /// diagnostic read (`heimdall doctor`, and the support bundle's doctor pass and store read)
-/// that writes nothing into a home whose runtime is stopped:
+/// that writes nothing into a home whose runtime is stopped. ⟨M08 W4-RF1b⟩ For those two only,
+/// and never across a prompt: while it holds the instance lock, a runtime start is refused
+/// (`service_cmd`'s refusal says so). Every other reader opens [`open_store_read_only`].
 ///
 /// * **a runtime holds the instance lock** (it serves the store, whose log and index exist):
 ///   the normal read-only open ([`Store::open_read_only`]);
@@ -608,17 +613,17 @@ fn quiet(state_dir: &std::path::Path) -> Quiet {
 ///
 /// # Errors
 /// The store's.
-pub(crate) fn open_diagnostic(
+pub(crate) fn open_db_holding_instance_lock(
     state_dir: &std::path::Path,
     db: &std::path::Path,
-) -> Result<DiagnosticStore, heimdall_store::StoreError> {
+) -> Result<ReadOnlyStore, heimdall_store::StoreError> {
     use heimdall_store::StoreError;
     let faults = || std::sync::Arc::new(heimdall_store::NoFaults);
-    let unlocked = |store| DiagnosticStore { store, _lock: None };
+    let unlocked = |store| ReadOnlyStore { store, _lock: None };
     match quiet(state_dir) {
         Quiet::Running => Store::open_read_only(db, faults()).map(unlocked),
         Quiet::Held(lock) => match Store::open_read_only_quiescent(db, faults()) {
-            Ok(store) => Ok(DiagnosticStore {
+            Ok(store) => Ok(ReadOnlyStore {
                 store,
                 _lock: Some(lock),
             }),
@@ -628,7 +633,7 @@ pub(crate) fn open_diagnostic(
                 | StoreError::OlderSchema { .. }
                 | StoreError::AdoptionFenced),
             ) => Err(e),
-            Err(_) => Store::open_read_only(db, faults()).map(|store| DiagnosticStore {
+            Err(_) => Store::open_read_only(db, faults()).map(|store| ReadOnlyStore {
                 store,
                 _lock: Some(lock),
             }),
@@ -641,21 +646,44 @@ pub(crate) fn open_diagnostic(
 
 /// ⟨M08 W4-RF1, W4U-07⟩ Run `read` while no runtime can start in `state_dir`: under the
 /// instance lock when no runtime holds it (taken without blocking, released after `read`).
-pub(crate) fn while_quiet<T>(state_dir: &std::path::Path, read: impl FnOnce() -> T) -> T {
+/// ⟨M08 W4-RF1b⟩ The doctor's only.
+fn while_holding_instance_lock<T>(state_dir: &std::path::Path, read: impl FnOnce() -> T) -> T {
     let lock = quiet(state_dir);
     let out = read();
     drop(lock);
     out
 }
 
+/// How a reader opens the state store ([`open_store_read_only`] or
+/// [`open_store_holding_instance_lock`]); [`local_context`]'s caller names one.
+pub(crate) type OpenStore = fn(&Ctx) -> Result<ReadOnlyStore, String>;
+
 /// The state store, opened read-only (never created, migrated or repaired), where the
-/// pointer names it (⟨M08 U2b-1⟩ `heimdall_store::layout::db_path`).
-pub(crate) fn open_store(ctx: &Ctx) -> Result<DiagnosticStore, String> {
+/// pointer names it (⟨M08 U2b-1⟩ `heimdall_store::layout::db_path`), for `heimdall doctor`
+/// and the support bundle's doctor pass **only** (⟨M08 W4-RF1b⟩): through
+/// [`open_db_holding_instance_lock`], which writes no file of the store's family into a
+/// stopped home, and there holds the instance lock for as long as the store lives (a runtime
+/// start meanwhile is refused).
+pub(crate) fn open_store_holding_instance_lock(ctx: &Ctx) -> Result<ReadOnlyStore, String> {
     let paths = ctx.paths().map_err(|_| "paths".to_owned())?;
     // ⟨M08 W4-RF1, U6b ruling 1⟩ One helper for every diagnostic read: no file of the
     // store's family is written into a stopped home.
     heimdall_store::layout::db_path(&paths.state_dir)
-        .and_then(|db| open_diagnostic(&paths.state_dir, &db))
+        .and_then(|db| open_db_holding_instance_lock(&paths.state_dir, &db))
+        .map_err(|e| e.to_string())
+}
+
+/// ⟨M08 W4-RF1b, W4-RF1 question 5⟩ The state store, opened read-only as every reader but
+/// `heimdall doctor` and the support bundle opens it (`catalog_cmd`, `setup_cmd`), with the
+/// open it had before W4-RF1: `Store::open_read_only` (never created, migrated or repaired)
+/// where the pointer names it. It **never takes the instance lock**, so a runtime can start
+/// while it is open (setup's service-start step, for one). In a home whose runtime is stopped,
+/// SQLite may create the store's log and its index, as before W4-RF1.
+pub(crate) fn open_store_read_only(ctx: &Ctx) -> Result<ReadOnlyStore, String> {
+    let paths = ctx.paths().map_err(|_| "paths".to_owned())?;
+    heimdall_store::layout::db_path(&paths.state_dir)
+        .and_then(|db| Store::open_read_only(&db, std::sync::Arc::new(heimdall_store::NoFaults)))
+        .map(|store| ReadOnlyStore { store, _lock: None })
         .map_err(|e| e.to_string())
 }
 
@@ -670,8 +698,8 @@ fn locator(e: &heimdall_contract::provider::EndpointRef) -> EndpointLocator {
 
 /// The catalog as the doctor reads it (module docs); empty when the store cannot be
 /// read (no state yet, or another schema), which the report then simply lacks.
-pub(crate) fn catalog(ctx: &Ctx, config_dir: &std::path::Path) -> Vec<CatalogAlias> {
-    let Ok(store) = open_store(ctx) else {
+fn catalog(ctx: &Ctx, config_dir: &std::path::Path, open: OpenStore) -> Vec<CatalogAlias> {
+    let Ok(store) = open(ctx) else {
         return Vec::new();
     };
     let now = Timestamp::now();
@@ -727,8 +755,11 @@ pub(crate) fn catalog(ctx: &Ctx, config_dir: &std::path::Path) -> Vec<CatalogAli
         .collect()
 }
 
-/// The doctor's [`LocalContext`] (module docs; ADR-0007 §12.17 item 10).
-pub(crate) fn local_context(ctx: &Ctx) -> Result<LocalContext, Outcome> {
+/// The doctor's [`LocalContext`] (module docs; ADR-0007 §12.17 item 10). ⟨M08 W4-RF1b⟩ `open`
+/// is how its store reads open the store: [`open_store_holding_instance_lock`] for `heimdall
+/// doctor` and the support bundle's doctor pass, [`open_store_read_only`] for every other
+/// caller.
+pub(crate) fn local_context(ctx: &Ctx, open: OpenStore) -> Result<LocalContext, Outcome> {
     let hooks = crate::testcfg::launch_hooks(&|n| std::env::var_os(n))
         .map_err(|m| crate::setup_cmd::usage(&m))?;
     let paths = ssh_paths(&hooks)?;
@@ -745,9 +776,9 @@ pub(crate) fn local_context(ctx: &Ctx) -> Result<LocalContext, Outcome> {
     );
     local.client_isolation = isolation;
     local.managed_file = Some(heimdall.config_dir.join("ssh_config"));
-    local.catalog = catalog(ctx, &heimdall.config_dir);
-    local.routes_unused = routes_unused(ctx);
-    local.alias_case_collisions = alias_case_collisions(ctx);
+    local.catalog = catalog(ctx, &heimdall.config_dir, open);
+    local.routes_unused = routes_unused(ctx, open);
+    local.alias_case_collisions = alias_case_collisions(ctx, open);
     Ok(local)
 }
 
@@ -756,11 +787,12 @@ pub(crate) fn local_context(ctx: &Ctx) -> Result<LocalContext, Outcome> {
 /// `alias_collision` report. Read from the store read-only; empty when it cannot be read.
 fn alias_case_collisions(
     ctx: &Ctx,
+    open: OpenStore,
 ) -> Vec<(
     heimdall_contract::ids::DestinationId,
     heimdall_contract::ids::DestinationId,
 )> {
-    let Ok(store) = open_store(ctx) else {
+    let Ok(store) = open(ctx) else {
         return Vec::new();
     };
     store
@@ -778,8 +810,8 @@ fn alias_case_collisions(
 /// has approved routes only the route helper can use (`heimdall_app::routes::helper_pins`
 /// is `Some`) and whose pair does not prefer managed certificates: ordinary `ssh` uses
 /// none of those routes. Read from the store read-only; empty when it cannot be read.
-fn routes_unused(ctx: &Ctx) -> std::collections::BTreeSet<String> {
-    let Ok(store) = open_store(ctx) else {
+fn routes_unused(ctx: &Ctx, open: OpenStore) -> std::collections::BTreeSet<String> {
+    let Ok(store) = open(ctx) else {
         return std::collections::BTreeSet::new();
     };
     store
@@ -807,9 +839,11 @@ fn routes_unused(ctx: &Ctx) -> std::collections::BTreeSet<String> {
 }
 
 /// The projection conflict the passive doctor reports now (ADR-0007 §12.19 item 7):
-/// `None` when there is none. Static only, no local query, no alias evaluation.
+/// `None` when there is none. Static only, no local query, no alias evaluation. ⟨M08 W4-RF1b⟩
+/// `setup repair`'s check: the store is opened [`open_store_read_only`].
 pub(crate) fn projection_conflict(ctx: &Ctx) -> Result<Option<ConflictKind>, String> {
-    let local = local_context(ctx).map_err(|_| "doctor_unavailable".to_owned())?;
+    let local =
+        local_context(ctx, open_store_read_only).map_err(|_| "doctor_unavailable".to_owned())?;
     let mut request = DoctorRequest::passive();
     request.local_queries = LocalQueries::Disabled;
     request.aliases = Some(Vec::new());
@@ -830,7 +864,9 @@ pub(crate) fn projection_conflict(ctx: &Ctx) -> Result<Option<ConflictKind>, Str
 
 /// The doctor's M03 facts (module docs), read-only: the managed aliases whose slot is
 /// free, and the managed directory trees to check. Empty when the store cannot be read.
-pub(crate) fn managed_facts(ctx: &Ctx) -> ManagedFacts {
+/// `open` is the caller's store open: [`open_store_holding_instance_lock`] for `doctor` and the
+/// bundle's doctor pass, [`open_store_read_only`] for the long-lived TUI.
+pub(crate) fn managed_facts(ctx: &Ctx, open: OpenStore) -> ManagedFacts {
     let mut facts = ManagedFacts::default();
     if let Ok(paths) = ctx.paths() {
         // `heimdall_credential::endpoints::BINDING_DIR` and the slot level of
@@ -840,8 +876,8 @@ pub(crate) fn managed_facts(ctx: &Ctx) -> ManagedFacts {
             (paths.state_dir.clone(), "managed".to_owned()),
         ];
     }
-    facts.free_slots = free_slots(ctx);
-    let (stale, inconclusive) = enrollment_facts(ctx, Timestamp::now());
+    facts.free_slots = free_slots(ctx, open);
+    let (stale, inconclusive) = enrollment_facts(ctx, Timestamp::now(), open);
     facts.stale_evidence = stale;
     facts.inconclusive_reverifications = inconclusive;
     facts
@@ -871,11 +907,12 @@ const INCONCLUSIVE_REASONS: [&str; 3] = [
 fn enrollment_facts(
     ctx: &Ctx,
     now: Timestamp,
+    open: OpenStore,
 ) -> (
     Vec<heimdall_localenv::doctor::EnrollmentFact>,
     Vec<heimdall_localenv::doctor::EnrollmentFact>,
 ) {
-    let Ok(store) = open_store(ctx) else {
+    let Ok(store) = open(ctx) else {
         return (Vec::new(), Vec::new());
     };
     store
@@ -970,10 +1007,10 @@ fn enrollment_facts_in(
 /// applied, and whose slot in this installation's environment is not held (ADR-0008
 /// D10 item 2: ordinary `ssh <alias>` then fails closed). Read-only; none when the
 /// store cannot be read or no environment was created yet.
-fn free_slots(ctx: &Ctx) -> Vec<FreeSlot> {
+fn free_slots(ctx: &Ctx, open: OpenStore) -> Vec<FreeSlot> {
     use heimdall_domain::enrollment::{PreferredMechanism, ProjectionStatus};
     use heimdall_domain::managed::SlotState;
-    let Ok(store) = open_store(ctx) else {
+    let Ok(store) = open(ctx) else {
         return Vec::new();
     };
     store
@@ -1153,7 +1190,7 @@ pub(crate) const TRANSPORT_SERVE_PORT_UNBINDABLE: &str = "transport_serve_port_u
 /// (`Txn::transport_serve_bind_failure`); `None` when there is none or the store cannot be
 /// read.
 fn transport_port_finding(ctx: &Ctx) -> Option<Finding> {
-    let store = open_store(ctx).ok()?;
+    let store = open_store_holding_instance_lock(ctx).ok()?;
     let port = store
         .transaction(|tx| tx.transport_serve_bind_failure())
         .ok()
@@ -1194,7 +1231,7 @@ pub(crate) const CUTOFF_FIRED_UNDER_UNCERTAIN_TIME: &str = "cutoff_fired_under_u
 /// One finding per cutoff this installation knows fired early under uncertain time
 /// (`heimdall_app::remote_status::early_cutoffs`); none when the store cannot be read.
 fn early_cutoff_findings(ctx: &Ctx) -> Vec<Finding> {
-    let Ok(store) = open_store(ctx) else {
+    let Ok(store) = open_store_holding_instance_lock(ctx) else {
         return Vec::new();
     };
     store
@@ -1213,7 +1250,7 @@ pub(crate) const RUNNER_REPORT_OVER_LIMIT: &str = "runner_report_over_limit";
 /// because its authority report is over its size limit
 /// (`heimdall_app::remote_status::reports_over_limit`); none when the store cannot be read.
 fn report_over_limit_findings(ctx: &Ctx) -> Vec<Finding> {
-    let Ok(store) = open_store(ctx) else {
+    let Ok(store) = open_store_holding_instance_lock(ctx) else {
         return Vec::new();
     };
     store
@@ -1289,7 +1326,7 @@ pub(crate) const RUNNER_SSH_STRICT_MODES: &str = "runner_ssh_strict_modes";
 /// (`m06_cmd::strict_modes_problems`). `None` on any other installation, when nothing is
 /// wrong, or when the store cannot be read. Nothing is changed.
 fn runner_strict_modes_finding(ctx: &Ctx) -> Option<Finding> {
-    let store = open_store(ctx).ok()?;
+    let store = open_store_holding_instance_lock(ctx).ok()?;
     if !store
         .transaction(heimdall_runtime::paired::is_runner)
         .unwrap_or(false)
@@ -1337,7 +1374,7 @@ fn runner_owner_only_finding(ctx: &Ctx) -> Option<Finding> {
     if !db.exists() {
         return None;
     }
-    let store = open_diagnostic(&paths.state_dir, &db).ok()?;
+    let store = open_db_holding_instance_lock(&paths.state_dir, &db).ok()?;
     heimdall_runtime::paired::recorded_owner_only(&store).map(runner_owner_only_finding_of)
 }
 
@@ -1382,7 +1419,7 @@ fn state_store_finding(ctx: &Ctx) -> Option<Finding> {
     let paths = ctx.paths().ok()?;
     // ⟨M08 W4-RF1, U6b ruling 1⟩ Read while no runtime can start, so a starting runtime is
     // never reported as damage.
-    let refused = while_quiet(&paths.state_dir, || {
+    let refused = while_holding_instance_lock(&paths.state_dir, || {
         crate::state_cmd::state_refusal(&paths.state_dir)
             .or_else(|| crate::state_cmd::ledger_refusal(&paths.state_dir))
     })?;
@@ -1417,7 +1454,7 @@ fn runner_downgrade_unrecorded_finding(ctx: &Ctx) -> Option<Finding> {
     // Whether the downgrade stands all the same (a later event recorded it): only a row
     // that is read and absent says it does not.
     let standing = heimdall_store::layout::db_path(&paths.state_dir)
-        .and_then(|db| open_diagnostic(&paths.state_dir, &db))
+        .and_then(|db| open_db_holding_instance_lock(&paths.state_dir, &db))
         .ok()
         .map(|store| heimdall_runtime::paired::recorded_owner_only(&store).is_some());
     Some(runner_downgrade_unrecorded_finding_of(noted, standing))
@@ -1497,7 +1534,7 @@ fn executable_moved_findings(ctx: &Ctx, local: &LocalContext, redact: bool) -> V
     {
         out.push(f);
     }
-    if open_store(ctx)
+    if open_store_holding_instance_lock(ctx)
         .and_then(|s| {
             s.transaction(heimdall_runtime::paired::is_runner)
                 .map_err(|e| e.to_string())
@@ -1814,7 +1851,7 @@ fn wsl_helper_moved_finding(
     current_exe: &std::path::Path,
     redact: bool,
 ) -> Option<Finding> {
-    let has_wsl = open_store(ctx)
+    let has_wsl = open_store_holding_instance_lock(ctx)
         .and_then(|s| {
             s.transaction(|tx| {
                 let mode_a = !tx.wsl_distributions()?.is_empty();
@@ -1889,7 +1926,7 @@ fn ca_registered_in(tx: &mut heimdall_store::Txn<'_>) -> heimdall_store::Result<
 /// Whether an issuer CA is registered in the store, read read-only (`false` when the
 /// store cannot be read).
 fn ca_registered(ctx: &Ctx) -> bool {
-    open_store(ctx)
+    open_store_holding_instance_lock(ctx)
         .and_then(|s| s.transaction(ca_registered_in).map_err(|e| e.to_string()))
         .unwrap_or(false)
 }

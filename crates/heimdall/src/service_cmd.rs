@@ -73,13 +73,32 @@ fn fail(ctx: &Ctx, env: Envelope<ErrorData>) -> ExitCode {
     finish(ctx, output::error_value(env))
 }
 
+/// ⟨M08 W4-RF1b⟩ The delay the instance lock's refusal suggests before a retry
+/// (`next.retry_after_ms`): a diagnostic read holds the lock for one store read at a time.
+const LOCK_HELD_RETRY_MS: u64 = 1_000;
+
+/// ⟨M08 W4-RF1b, W4-RF1 question 4⟩ `SERVICE_UNAVAILABLE` when the instance lock is held: by a
+/// runtime, or briefly by a running `heimdall doctor` or `heimdall support bundle` that reads
+/// a stopped home's store (it holds the lock so that no runtime starts under the read; the lock
+/// does not name its holder). The text says both, and the next action is a retry
+/// (`retry_after`, with [`LOCK_HELD_RETRY_MS`]) once that read finishes.
+fn lock_held() -> Envelope<ErrorData> {
+    heimdall_app::OpError::new(
+        Code::ServiceUnavailable,
+        "another runtime instance is already running for these directories, or a running \
+         `heimdall doctor` or `heimdall support bundle` holds the instance lock briefly while it \
+         reads the state: retry when that finishes (`heimdall service status` says whether a \
+         runtime is serving)",
+    )
+    .with_effect(EffectStatus::None)
+    .with_retry_after(LOCK_HELD_RETRY_MS)
+    .into_envelope()
+}
+
 fn service_error(e: &ServiceError) -> Envelope<ErrorData> {
     use heimdall_runtime::instance::InstanceError;
     let (code, msg) = match e {
-        ServiceError::Instance(InstanceError::AlreadyRunning) => (
-            Code::ServiceUnavailable,
-            "another runtime instance is already running for these directories".to_owned(),
-        ),
+        ServiceError::Instance(InstanceError::AlreadyRunning) => return lock_held(),
         ServiceError::Instance(InstanceError::Io(io)) => (
             Code::StateUnavailable,
             format!("the instance lock is unavailable: {}", io.kind()),
@@ -1303,5 +1322,33 @@ mod tests {
                 assert!(out.human.contains("created"), "{}", out.human);
             }
         }
+    }
+
+    /// ⟨M08 W4-RF1b, W4-RF1 question 4⟩ The instance lock's refusal says that a running
+    /// `heimdall doctor` or `heimdall support bundle` can hold the lock briefly, and its next
+    /// action is a retry once that finishes; nothing was changed.
+    #[test]
+    fn the_lock_refusal_names_the_diagnostic_reads_and_says_to_retry() {
+        let env = service_error(&ServiceError::Instance(
+            heimdall_runtime::instance::InstanceError::AlreadyRunning,
+        ));
+        assert_eq!(env.code, Code::ServiceUnavailable);
+        let message = &env.data.error.message;
+        for part in [
+            "another runtime instance is already running",
+            "a running `heimdall doctor` or `heimdall support bundle` holds the instance lock \
+             briefly",
+            "retry when that finishes",
+        ] {
+            assert!(message.contains(part), "{part:?} is not in {message:?}");
+        }
+        assert_eq!(env.data.error.effect_status, EffectStatus::None);
+        let next = env.next.expect("a next action");
+        assert_eq!(next.action, "retry_after");
+        assert_eq!(next.retry_after_ms, Some(LOCK_HELD_RETRY_MS));
+        assert_eq!(
+            env.data.error.next, next,
+            "the detail's next action is the envelope's"
+        );
     }
 }

@@ -191,8 +191,11 @@ pub(crate) fn run(ctx: &Ctx, command: SupportCommand) -> ExitCode {
 /// The doctor's static report, run exactly as `heimdall doctor` runs it without flags
 /// (`DoctorRequest::passive`: the static level, local queries on, nothing asked).
 async fn doctor_report(ctx: &Ctx) -> Option<DoctorReport> {
-    let mut local = crate::doctor_cmd::local_context(ctx).ok()?;
-    local.managed = crate::doctor_cmd::managed_facts(ctx);
+    let mut local =
+        crate::doctor_cmd::local_context(ctx, crate::doctor_cmd::open_store_holding_instance_lock)
+            .ok()?;
+    local.managed =
+        crate::doctor_cmd::managed_facts(ctx, crate::doctor_cmd::open_store_holding_instance_lock);
     let request = heimdall_localenv::doctor::DoctorRequest::passive();
     // ⟨M08 W4-RF1, W4U-06⟩ No runtime contact (ADR-0014 §5.1): what only a running runtime
     // could say (the issuer's status) is recorded as not collected ([`issuer_not_collected`]).
@@ -414,17 +417,35 @@ pub(crate) fn inverse_map_path(out: &Path) -> Option<PathBuf> {
 
 impl Target {
     /// Both names are new and their directory exists (checked before anything is read).
+    /// ⟨M08 W4-RF1b⟩ An inverse map at its name without its bundle is named in the refusal: a
+    /// write that stopped between its two renames (the map is put first) leaves it so.
     fn check(out: &Path) -> Result<Target, Outcome> {
         let Some(inverse) = inverse_map_path(out) else {
             return Err(usage("--out must name a file"));
         };
-        for path in [out, inverse.as_path()] {
-            if std::fs::symlink_metadata(path).is_ok() {
-                return Err(usage(
-                    "--out, or the inverse map beside it (<file>.inverse-map.json), names an \
-                     existing file; the support bundle never replaces one",
-                ));
-            }
+        // ⟨M08 W4-RF1b⟩ The no-replace rename takes each name as text.
+        if inverse
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .is_none()
+        {
+            return Err(usage("--out must name a file whose name is text (UTF-8)"));
+        }
+        if std::fs::symlink_metadata(out).is_ok() {
+            return Err(usage(
+                "--out, or the inverse map beside it (<file>.inverse-map.json), names an \
+                 existing file; the support bundle never replaces one",
+            ));
+        }
+        if std::fs::symlink_metadata(&inverse).is_ok() {
+            return Err(usage(&format!(
+                "the inverse map {} exists without its bundle: a support bundle write that \
+                 stopped between putting the map and then the bundle at their names leaves it so \
+                 (a hidden `.heimdall-support-….tmp` file beside it may hold the unfinished \
+                 bundle). Remove it, or choose another --out; the support bundle never replaces \
+                 a file",
+                output::quoted_field(&inverse.to_string_lossy())
+            )));
         }
         let dir = match out.parent() {
             Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
@@ -449,9 +470,12 @@ impl Target {
     ///    ([`map_owner_only`]), and a volume where they cannot be confirmed refuses the write
     ///    before the bundle is written;
     /// 2. both are read back, and must be the bytes shown;
-    /// 3. each is put at its final name without replacing anything (a hard link, which fails
-    ///    on an existing name), the map first, then the bundle, and its temporary name is
-    ///    removed;
+    /// 3. ⟨M08 W4-RF1b⟩ each is renamed to its final name without replacing anything
+    ///    ([`Temps::rename_noreplace`], `localenv`'s reviewed no-replace rename, which fails on
+    ///    an existing name), the map first, then the bundle. A filesystem without that rename
+    ///    refuses the write, and the message says to write to a local disk, then copy. A stop
+    ///    between the two renames leaves the map without its bundle; a retry to the same `--out`
+    ///    is then refused with the map's name ([`Target::check`]);
     /// 4. the directory is fsynced.
     ///
     /// Every failure says what it left (an effect of `none` when nothing is at the final
@@ -505,13 +529,31 @@ impl Target {
                 ));
             }
         }
-        if let Err(e) = std::fs::hard_link(&map_tmp, &self.inverse) {
-            return Err(nothing("the inverse map's name", e.kind()));
+        // ⟨M08 W4-RF1b⟩ A filesystem without the no-replace rename: nothing is at either name.
+        let unsupported = || {
+            refused(
+                "the support bundle could not be put at its names: this filesystem has no rename \
+                 that never replaces a file, so nothing was written; write the bundle to a local \
+                 disk, then copy it"
+                    .to_owned(),
+                EffectStatus::None,
+            )
+        };
+        if let Err(e) = temps.rename_noreplace(&self.dir, &map_tmp, &self.inverse) {
+            return Err(if heimdall_localenv::sys::rename_unsupported(&e) {
+                unsupported()
+            } else {
+                nothing("the inverse map's name", e.kind())
+            });
         }
-        if let Err(e) = std::fs::hard_link(&bundle_tmp, &self.out) {
-            // The map was put there by this call alone (the link never replaces a name).
+        if let Err(e) = temps.rename_noreplace(&self.dir, &bundle_tmp, &self.out) {
+            // The map was put there by this call alone (the rename never replaces a name).
             return Err(if std::fs::remove_file(&self.inverse).is_ok() {
-                nothing("the bundle's name", e.kind())
+                if heimdall_localenv::sys::rename_unsupported(&e) {
+                    unsupported()
+                } else {
+                    nothing("the bundle's name", e.kind())
+                }
             } else {
                 refused(
                     format!(
@@ -596,6 +638,31 @@ impl Temps {
             .and_then(|()| file.sync_all())
             .map_err(|e| TempFailure::Io(e.kind()))?;
         Ok(path)
+    }
+
+    /// ⟨M08 W4-RF1b, W4U-02⟩ Rename the temporary file `from` to `to`, both in `dir`, never
+    /// replacing a name: `localenv`'s reviewed no-replace rename
+    /// ([`heimdall_localenv::sys::rename_noreplace`]: Linux `RENAME_NOREPLACE`, macOS
+    /// `RENAME_EXCL`, Windows `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING`). An existing
+    /// `to` is `AlreadyExists`, and [`heimdall_localenv::sys::rename_unsupported`] says when the
+    /// filesystem has no such rename. Once renamed, `from` is no longer a temporary file.
+    fn rename_noreplace(&mut self, dir: &Path, from: &Path, to: &Path) -> std::io::Result<()> {
+        fn name(p: &Path) -> std::io::Result<&str> {
+            p.file_name()
+                .and_then(std::ffi::OsStr::to_str)
+                .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidInput))
+        }
+        let (from_name, to_name) = (name(from)?, name(to)?);
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsFd as _;
+            let dir = std::fs::File::open(dir)?;
+            heimdall_localenv::sys::rename_noreplace(dir.as_fd(), from_name, dir.as_fd(), to_name)?;
+        }
+        #[cfg(windows)]
+        heimdall_localenv::sys::rename_noreplace(dir, from_name, dir, to_name)?;
+        self.made.retain(|p| p != from);
+        Ok(())
     }
 
     /// Remove every temporary file; whether all are gone.
@@ -1244,11 +1311,12 @@ fn wal_present(db: &Path) -> bool {
 }
 
 /// One read of the family, then every read in one transaction. ⟨M08 W4-RF1, W4U-07⟩ Opened as
-/// every diagnostic read is ([`crate::doctor_cmd::open_diagnostic`], its integrity check
-/// included): quiescent under the instance lock, held for the read, when no runtime holds the
-/// lock; the normal read-only family read when one does.
+/// every diagnostic read is ([`crate::doctor_cmd::open_db_holding_instance_lock`], its
+/// integrity check included): quiescent under the instance lock, held for the read, when no
+/// runtime holds the lock; the normal read-only family read when one does. ⟨M08 W4-RF1b⟩ The
+/// store, and with it the lock, is dropped when this returns: never held across the prompt.
 fn read_family(state_dir: &Path, db: &Path) -> Result<StoreRead, StoreError> {
-    let store = crate::doctor_cmd::open_diagnostic(state_dir, db)?;
+    let store = crate::doctor_cmd::open_db_holding_instance_lock(state_dir, db)?;
     let read = store.transaction(|tx| {
         let counts = tx.table_counts()?;
         let by_state = tx.operation_counts()?;
@@ -3831,18 +3899,19 @@ mod tests {
         ));
         let source = production_source();
         assert_eq!(source.matches("heimdall_support::build(").count(), 1);
-        // ⟨M08 W4-RF1, W4U-02⟩ Two files are written, each to a temporary file and then
-        // linked to its name without replacing anything.
+        // ⟨M08 W4-RF1, W4U-02; W4-RF1b⟩ Two files are written, each to a temporary file and
+        // then renamed to its name without replacing anything (no hard link).
         assert_eq!(
             source.matches(".write(&self.dir, ").count(),
             2,
             "two files are written"
         );
         assert_eq!(
-            source.matches("std::fs::hard_link(").count(),
+            source.matches("temps.rename_noreplace(&self.dir, ").count(),
             2,
             "two names are taken"
         );
+        assert_eq!(source.matches("hard_link(").count(), 0, "a name is linked");
         assert_eq!(source.matches("target.write(&bundle)").count(), 1);
         let confirmed = source.find("if answer != Answer::Yes {").unwrap();
         let write = source.find("target.write(&bundle)").unwrap();
@@ -4238,6 +4307,41 @@ mod tests {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
+    /// ⟨M08 W4-RF1b, W4-RF1 question 6⟩ A write that stopped between its two renames (the map
+    /// is put at its name first) leaves the inverse map without its bundle. A retry to the same
+    /// `--out` is refused before anything is read or asked, and the refusal names the leftover
+    /// map file; nothing is written.
+    #[test]
+    fn a_retry_after_a_stop_between_the_renames_names_the_leftover_map() {
+        let scratch = Scratch::new();
+        let out = scratch.dir.path().join("bundle.txt");
+        let inverse = inverse_map_path(&out).unwrap();
+        std::fs::write(&inverse, "{}").unwrap();
+        let args = Args {
+            preview: false,
+            out: Some(out.clone()),
+            include_identifiers: false,
+        };
+        let before = scratch.snapshot();
+        let mut io = FakeIo::new(Some(base_report(serde_json::json!([]))), Answer::Yes);
+        let outcome = run_bundle(&scratch.ctx(false, true), &args, &mut io);
+        assert_eq!(outcome.exit, ExitCode::Usage);
+        assert!(
+            io.shown.is_empty() && io.asked == 0,
+            "the retry got past the name check"
+        );
+        let message = outcome.env.data["error"]["message"].as_str().unwrap();
+        let named = format!(
+            "the inverse map {} exists without its bundle",
+            output::quoted_field(&inverse.to_string_lossy())
+        );
+        assert!(
+            message.contains(&named) && message.contains("Remove it, or choose another --out"),
+            "the refusal does not name the leftover map: {message}"
+        );
+        assert!(scratch.snapshot() == before, "the refusal wrote");
+    }
+
     /// ⟨M08 W4-RF1, W4U-04⟩ The owner is told where the inverse map goes: beside the bundle,
     /// with both to be kept off shared storage.
     #[test]
@@ -4269,7 +4373,7 @@ mod tests {
         stopped_store(&paths, |_| Ok(()));
         let before = scratch.snapshot();
         let ctx = scratch.ctx(false, false);
-        let held = crate::doctor_cmd::open_store(&ctx).unwrap();
+        let held = crate::doctor_cmd::open_store_holding_instance_lock(&ctx).unwrap();
         let started = heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir);
         assert!(started.is_err(), "a runtime could start under the read");
         drop(started);
