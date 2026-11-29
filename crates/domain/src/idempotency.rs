@@ -75,8 +75,40 @@ pub struct HashInput<'a> {
     pub required_capabilities: &'a RequiredCapabilities,
     /// Parent binding for delegation.
     pub parent_binding: Option<&'a BindingId>,
-    /// Kind-specific extra fields (e.g. grant ID for revoke), canonical JSON.
+    /// Kind-specific extra fields (e.g. grant ID for revoke), canonical JSON. ⟨M07 W10 Q2⟩
+    /// A launch's first step adds `launch_step: true` here ([`with_launch_step`]).
     pub extra: serde_json::Value,
+}
+
+/// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2⟩ The key under which a launch's first step (an `ensure` or
+/// `delegate` with `launch_step`) enters [`HashInput::extra`].
+pub const LAUNCH_STEP_EXTRA: &str = "launch_step";
+
+/// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2⟩ `extra` with the launch-step marker: `launch_step: true`
+/// added when `launch_step` is set (to an object, or to a `null` extra, which becomes
+/// `{"launch_step": true}`), and `extra` unchanged otherwise. An unmarked request's hash is
+/// therefore byte-identical to the one computed before the marker existed, so every stored
+/// idempotency row replays; a marked step and a standalone request with otherwise equal
+/// fields hash differently, so a standalone request's ID reused by a launch is
+/// `REQUEST_CONFLICT`.
+#[must_use]
+pub fn with_launch_step(extra: serde_json::Value, launch_step: bool) -> serde_json::Value {
+    if !launch_step {
+        return extra;
+    }
+    let mut map = match extra {
+        serde_json::Value::Object(map) => map,
+        // Every in-tree `extra` is an object or `null`; anything else is kept beside the
+        // marker so no field is lost from the hash.
+        serde_json::Value::Null => serde_json::Map::new(),
+        other => {
+            let mut map = serde_json::Map::new();
+            map.insert("value".to_owned(), other);
+            map
+        }
+    };
+    map.insert(LAUNCH_STEP_EXTRA.to_owned(), serde_json::Value::Bool(true));
+    serde_json::Value::Object(map)
 }
 
 /// Compute the canonical request hash for an operation kind.
@@ -283,5 +315,84 @@ mod tests {
             IdempotencyOutcome::New
         );
         assert!(retention_expiry(expired_at, Duration::from_secs(1)) > expired_at);
+    }
+
+    /// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2⟩ An unmarked request hashes exactly as before the
+    /// launch-step marker existed: the expected document is written out here in the old
+    /// `HashInput` shape, not derived from the type, so a stored idempotency row written
+    /// without the field replays. A marked step and an unmarked request with otherwise equal
+    /// fields hash apart, for `ensure` (`null` or object `extra`) and `delegate` alike.
+    #[test]
+    fn an_unmarked_request_hashes_as_before_and_a_marked_step_hashes_apart() {
+        let environment = EnvironmentId::from_random_bytes([7; 16]);
+        let profile = ProfileId::parse("dev").unwrap();
+        let work = WorkId::parse("w1").unwrap();
+        let parent = BindingId::from_random_bytes([9; 16]);
+        let scope = BTreeSet::new();
+        let required = RequiredCapabilities::default();
+        let hash = |kind, extra: serde_json::Value, parent_binding: Option<&BindingId>| {
+            let profile = parent_binding.is_none().then_some(&profile);
+            let input = HashInput {
+                environment: &environment,
+                profile,
+                profile_revision: None,
+                scope: &scope,
+                deadline_intent: None,
+                work_id: Some(&work),
+                required_capabilities: &required,
+                parent_binding,
+                extra,
+            };
+            compute_hash(kind, &input).unwrap()
+        };
+        let old = |kind: &str, extra: serde_json::Value, profile: serde_json::Value, parent| {
+            heimdall_contract::canonical::request_hash(
+                kind,
+                &serde_json::json!({
+                    "environment": "env_07070707070707070707070707070707",
+                    "profile": profile,
+                    "profile_revision": null,
+                    "scope": [],
+                    "deadline_intent": null,
+                    "work_id": "w1",
+                    "required_capabilities": {},
+                    "parent_binding": parent,
+                    "extra": extra,
+                }),
+            )
+            .unwrap()
+        };
+        let connection = serde_json::json!({"connection": {"mode": "strict"}});
+        for (kind, extra, parent) in [
+            (OperationKind::Ensure, serde_json::Value::Null, None),
+            (OperationKind::Ensure, connection.clone(), None),
+            (
+                OperationKind::Delegate,
+                serde_json::Value::Null,
+                Some(&parent),
+            ),
+        ] {
+            let (profile_json, parent_json) = match parent {
+                None => (serde_json::json!("dev"), serde_json::Value::Null),
+                Some(p) => (serde_json::Value::Null, serde_json::json!(p)),
+            };
+            let unmarked = hash(kind, with_launch_step(extra.clone(), false), parent);
+            assert_eq!(
+                unmarked,
+                old(kind.as_str(), extra.clone(), profile_json, parent_json),
+                "{kind:?} {extra}"
+            );
+            let marked = hash(kind, with_launch_step(extra.clone(), true), parent);
+            assert_ne!(marked, unmarked, "{kind:?} {extra}");
+        }
+        // The marker joins the other extras; none is lost.
+        assert_eq!(
+            with_launch_step(connection, true),
+            serde_json::json!({"connection": {"mode": "strict"}, "launch_step": true})
+        );
+        assert_eq!(
+            with_launch_step(serde_json::Value::Null, true),
+            serde_json::json!({"launch_step": true})
+        );
     }
 }

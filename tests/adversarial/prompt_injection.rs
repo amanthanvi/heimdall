@@ -498,6 +498,7 @@ fn ctx_req_str(cwd: &str, rid: &str, work: &str, covered_only: bool) -> EnsureRe
         }),
         covered_only,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 

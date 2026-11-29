@@ -80,6 +80,7 @@ async fn try_job(
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         },
     )
     .await
@@ -850,6 +851,7 @@ async fn a04_default_and_profile_change_never_redirects_bindings() {
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await;

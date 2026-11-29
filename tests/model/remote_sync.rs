@@ -98,6 +98,7 @@ async fn fresh_work(r: &Rig, n: u32) -> Code {
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     };
     match r.ops.ensure(&local_owner(), request).await {
         Ok(done) => done.code,

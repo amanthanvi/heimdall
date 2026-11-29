@@ -297,6 +297,7 @@ async fn a_paired_owner_is_scoped_to_its_own_client_on_every_path() {
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await
@@ -932,6 +933,7 @@ async fn a_paired_owner_does_not_see_another_clients_open_operations() {
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await
@@ -984,6 +986,7 @@ async fn a_paired_owner_cannot_reach_another_clients_unresolved_work_stop_or_del
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await
@@ -1032,6 +1035,7 @@ async fn a_paired_owner_cannot_reach_another_clients_unresolved_work_stop_or_del
             work_id: WorkId::parse(work).unwrap(),
             request_id: RequestId::parse(rid).unwrap(),
             required_capabilities: RequiredCapabilities::default(),
+            launch_step: false,
         };
         let ops = &w.ops;
         async move { ops.delegate(&caller, req).await }

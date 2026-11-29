@@ -377,6 +377,7 @@ fn ctx_req(cwd: &Path, rid: &str, work: &str) -> EnsureRequest {
         }),
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 

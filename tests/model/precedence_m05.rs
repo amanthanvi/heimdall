@@ -345,6 +345,7 @@ impl World {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -370,6 +371,7 @@ impl World {
                     work_id: WorkId::parse(work).unwrap(),
                     request_id: RequestId::parse(rid).unwrap(),
                     required_capabilities: RequiredCapabilities::default(),
+                    launch_step: false,
                 },
             )
             .await;

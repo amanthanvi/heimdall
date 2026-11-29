@@ -556,6 +556,7 @@ impl W {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -577,6 +578,7 @@ impl W {
                     work_id: WorkId::parse(&format!("c-{tag}")).unwrap(),
                     request_id: RequestId::parse(&format!("d-{tag}")).unwrap(),
                     required_capabilities: RequiredCapabilities::default(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -1490,6 +1492,7 @@ async fn gate_set_growth_hl_interleaving_releases_and_reacquires_no_deadlock() {
                         work_id: WorkId::parse("c-l").unwrap(),
                         request_id: RequestId::parse("d-l").unwrap(),
                         required_capabilities: RequiredCapabilities::default(),
+                        launch_step: false,
                     },
                 )
                 .await
@@ -1567,6 +1570,7 @@ async fn reacquisition_round_never_grows_set() {
                         work_id: WorkId::parse("c-grow").unwrap(),
                         request_id: RequestId::parse("d-grow").unwrap(),
                         required_capabilities: RequiredCapabilities::default(),
+                        launch_step: false,
                     },
                 )
                 .await
@@ -1707,6 +1711,7 @@ async fn delegate_child(ops: &Operations, parent: &EnsureData, tag: &str) -> Ens
             work_id: WorkId::parse(&format!("c-{tag}")).unwrap(),
             request_id: RequestId::parse(&format!("d-{tag}")).unwrap(),
             required_capabilities: RequiredCapabilities::default(),
+            launch_step: false,
         },
     )
     .await
@@ -3310,6 +3315,7 @@ async fn pause_leaves_active_grant_permit_releasable_and_refuses_new_activation(
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await

@@ -296,6 +296,7 @@ async fn delegated_parent(
                 work_id: WorkId::parse(&format!("w-{tag}-child")).unwrap(),
                 request_id: RequestId::parse(&format!("r-{tag}-child")).unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await

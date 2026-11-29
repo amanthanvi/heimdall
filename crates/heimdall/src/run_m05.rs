@@ -186,10 +186,11 @@ mod tests {
             let mut env: Envelope<serde_json::Value> = async {
                 match &request {
                     Request::Ensure(e) => self.sent.push(format!(
-                        "ensure {} {} {}",
+                        "ensure {} {} {}{}",
                         e.request_id,
                         e.work_id,
-                        e.scope.len()
+                        e.scope.len(),
+                        if e.launch_step { " launch" } else { "" }
                     )),
                     other => self.sent.push(other.kind().to_owned()),
                 }
@@ -244,6 +245,8 @@ mod tests {
             context: Some(WorkContext { cwd: "/w".into() }),
             covered_only: false,
             pair_issuers: Vec::new(),
+            // As `run` sends it (⟨M07 W10 Q2⟩): every group's `ensure` keeps the marker.
+            launch_step: true,
         }
     }
 
@@ -299,10 +302,10 @@ mod tests {
             s.sent,
             [
                 "attend",
-                "ensure r w 0",
+                "ensure r w 0 launch",
                 "inspect",
                 "decide",
-                "ensure r w 0"
+                "ensure r w 0 launch"
             ]
         );
         assert!(
@@ -324,7 +327,7 @@ mod tests {
             panic!("refused");
         };
         assert_eq!(e.code, Code::InteractionRequired);
-        assert_eq!(s.sent, ["attend", "ensure r w 0", "inspect"]);
+        assert_eq!(s.sent, ["attend", "ensure r w 0 launch", "inspect"]);
         let mut s = Recorder {
             sent: Vec::new(),
             answers: vec![refusal(
@@ -339,11 +342,12 @@ mod tests {
             panic!("refused");
         };
         assert_eq!(e.code, Code::ApprovalRequired);
-        assert_eq!(s.sent, ["attend", "ensure r w 0"]);
+        assert_eq!(s.sent, ["attend", "ensure r w 0 launch"]);
     }
 
     /// ADR-0011 §5.3: each `next.groups` group is requested with its pairs, under the same
-    /// work ID, each with its own request ID.
+    /// work ID, each with its own request ID; ⟨M07 W10 Q2⟩ each marked as a launch's first
+    /// step, as its `bind` follows under that group's request ID.
     #[test]
     fn mixed_mechanisms_are_requested_group_by_group_under_one_work_id() {
         let pair = |d: &str| AccessPairRef {
@@ -378,11 +382,11 @@ mod tests {
             s.sent,
             [
                 "attend",
-                "ensure r w 0",
+                "ensure r w 0 launch",
                 "attend",
-                "ensure r.g0 w 1",
+                "ensure r.g0 w 1 launch",
                 "attend",
-                "ensure r.g1 w 2"
+                "ensure r.g1 w 2 launch"
             ]
         );
     }

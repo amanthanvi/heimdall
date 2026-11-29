@@ -537,6 +537,14 @@ pub struct EnsureRequest {
     /// earlier request and its canonical hash are unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pair_issuers: Vec<PairIssuer>,
+    /// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2; ADR-0013 §12⟩ The first step of a launch
+    /// (`run`, `connect`) whose launch `bind` follows under the same request ID. A request ID
+    /// names one request per kind; this marked step and the launch `bind` of the binding it
+    /// made are one request, and a standalone `ensure` under the same ID is another
+    /// (`REQUEST_CONFLICT`, `next: new_request_id`). Enters the canonical hash only when
+    /// true; omitted when false, so every earlier request and its hash are unchanged.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub launch_step: bool,
 }
 
 /// ⟨rev6.4; ADR-0006 §18.8 item 1⟩ One entry of [`EnsureRequest::pair_issuers`]: the CA a
@@ -918,6 +926,14 @@ pub struct DelegateRequest {
     /// Minimum enforcement the child requires.
     #[serde(default)]
     pub required_capabilities: RequiredCapabilities,
+    /// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2; ADR-0013 §12⟩ The first step of a launch
+    /// (`run --parent-binding`) whose launch `bind` follows under the same request ID. A request ID
+    /// names one request per kind; this marked step and the launch `bind` of the binding it
+    /// made are one request, and a standalone `delegate` under the same ID is another
+    /// (`REQUEST_CONFLICT`, `next: new_request_id`). Enters the canonical hash only when
+    /// true; omitted when false, so every earlier request and its hash are unchanged.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub launch_step: bool,
 }
 
 /// `observe` request (primitives-draft §4.5).

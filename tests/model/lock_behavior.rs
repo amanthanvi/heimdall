@@ -407,6 +407,7 @@ impl W {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -428,6 +429,7 @@ impl W {
                     work_id: WorkId::parse(&format!("c-{tag}")).unwrap(),
                     request_id: RequestId::parse(&format!("d-{tag}")).unwrap(),
                     required_capabilities: RequiredCapabilities::default(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -873,6 +875,7 @@ async fn linux_revoke_on_lock_labelled_signal_unverified() {
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     };
     let capabilities = heimdall_contract::request::InspectRequest {
         subject: heimdall_contract::request::InspectSubject::Capabilities,
@@ -906,6 +909,7 @@ async fn linux_revoke_on_lock_labelled_signal_unverified() {
                 work_id: WorkId::parse("c-lbl").unwrap(),
                 request_id: RequestId::parse("d-lbl").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await

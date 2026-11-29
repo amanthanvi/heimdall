@@ -388,6 +388,7 @@ fn ensure_req(request_id: &str, pairs: &[(&str, &str)]) -> EnsureRequest {
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 

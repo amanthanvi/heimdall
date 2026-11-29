@@ -532,6 +532,7 @@ impl W {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await
@@ -550,6 +551,7 @@ impl W {
                     work_id: WorkId::parse(&format!("c-{tag}")).unwrap(),
                     request_id: RequestId::parse(&format!("d-{tag}")).unwrap(),
                     required_capabilities: RequiredCapabilities::default(),
+                    launch_step: false,
                 },
             )
             .await
@@ -1033,6 +1035,7 @@ async fn model_delegation_during_cascade_and_two_cascades_in_lock_order() {
                 work_id: WorkId::parse("c-during").unwrap(),
                 request_id: RequestId::parse("d-during").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await;

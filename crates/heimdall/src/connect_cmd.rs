@@ -91,7 +91,7 @@
 //! ([`managed_launch_args`]). On Windows the launch needs U7's contained spawn, so it is
 //! refused there (fail closed).
 
-use heimdall_contract::ids::{ProfileId, WorkId};
+use heimdall_contract::ids::{ProfileId, RequestId, WorkId};
 use heimdall_contract::provider::IdentityEntrySource;
 use heimdall_contract::request::{
     AccessPairRef, BindForm, BindRequest, EnsureData, EnsureRequest, InspectSubject, LaunchBinding,
@@ -423,6 +423,37 @@ struct ManagedLaunch {
 }
 
 /// ⟨M03⟩ `connect` for a managed pair (module docs; ADR-0008 D8 item 2).
+/// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2⟩ The managed connect's first step: an `ensure` of `scope`
+/// under `request_id`, marked as the first step of a launch (`launch_step`): its launch
+/// `bind` follows under the same request ID.
+fn launch_ensure(
+    profile: ProfileId,
+    scope: std::collections::BTreeSet<AccessPairRef>,
+    request_id: RequestId,
+    work_id: WorkId,
+    interaction: heimdall_contract::request::InteractionMode,
+) -> EnsureRequest {
+    EnsureRequest {
+        profile: Some(profile),
+        profile_revision: None,
+        scope,
+        environment: None,
+        work_id,
+        until: None,
+        required_capabilities: Default::default(),
+        request_id,
+        interaction,
+        wait: WaitMode::Sync {
+            timeout_ms: ENSURE_TIMEOUT_MS,
+        },
+        connection: None,
+        context: None,
+        covered_only: false,
+        pair_issuers: Vec::new(),
+        launch_step: true,
+    }
+}
+
 struct ManagedConnect<'a> {
     alias: &'a str,
     pair: AccessPairRef,
@@ -463,24 +494,13 @@ impl ManagedConnect<'_> {
         let request_id = fresh_request_id().map_err(|d| Failure::of(d.env))?;
         let work_id =
             WorkId::parse(request_id.as_str()).map_err(|_| Failure::usage("invalid work ID"))?;
-        let request = EnsureRequest {
-            profile: Some(profile),
-            profile_revision: None,
+        let request = launch_ensure(
+            profile,
             scope,
-            environment: None,
+            request_id.clone(),
             work_id,
-            until: None,
-            required_capabilities: Default::default(),
-            request_id: request_id.clone(),
-            interaction: self.interaction,
-            wait: WaitMode::Sync {
-                timeout_ms: ENSURE_TIMEOUT_MS,
-            },
-            connection: None,
-            context: None,
-            covered_only: false,
-            pair_issuers: Vec::new(),
-        };
+            self.interaction,
+        );
         let ensured = ensure_flow(client, &mut TerminalPrompt, ctx, request, false).await;
         if ensured.env.code != Code::AccessReady {
             return Err(Failure::of(ensured.env));
@@ -954,6 +974,25 @@ async fn eligible(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    /// ⟨M07 W10 Q2⟩ The managed connect's `ensure` is marked as a launch's first step, and
+    /// the marker is on the wire: a standalone `ensure` under the same request ID is another
+    /// request (`REQUEST_CONFLICT`), while a retried connect replays it.
+    #[test]
+    fn the_managed_connect_ensure_is_marked_as_a_launch_step() {
+        let id = RequestId::parse("req-connect").unwrap();
+        let request = launch_ensure(
+            ProfileId::parse("work").unwrap(),
+            std::collections::BTreeSet::new(),
+            id.clone(),
+            WorkId::parse(id.as_str()).unwrap(),
+            heimdall_contract::request::InteractionMode::NonInteractive,
+        );
+        assert!(request.launch_step);
+        assert_eq!(request.request_id, id);
+        let wire = serde_json::to_value(Request::Ensure(request)).unwrap();
+        assert_eq!(wire["launch_step"], true, "{wire}");
+    }
     use heimdall_contract::ids::IdentityId;
     use heimdall_contract::provider::{
         Certainty, IdentityBacking, IdentityEntry, IdentityEntryKind, InteractionKind,

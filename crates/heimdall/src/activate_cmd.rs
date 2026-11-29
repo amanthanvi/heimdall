@@ -263,6 +263,7 @@ fn hook_ensure(cwd: &str, work_id: WorkId, scope: BTreeSet<AccessPairRef>) -> Op
         }),
         covered_only: true,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }))
 }
 
@@ -584,6 +585,7 @@ pub(crate) fn activate(ctx: &Ctx, a: &ActivateArgs) -> ExitCode {
         context: Some(WorkContext { cwd }),
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     };
     let done = match crate::service_cmd::current_thread() {
         Ok(rt) => rt.block_on(async {

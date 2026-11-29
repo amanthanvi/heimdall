@@ -803,6 +803,7 @@ impl Operations {
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         };
         // `ensure`'s own admission checks: the managed set and a stopped work ID, before
         // any record.

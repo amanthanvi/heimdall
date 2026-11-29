@@ -2551,6 +2551,7 @@ async fn access(ctx: &Ctx, command: AccessCommand) -> Result<Done, Done> {
                 work_id: parse("work ID", WorkId::parse, &a.work_id)?,
                 request_id: parse("request ID", RequestId::parse, &a.request_id)?,
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             };
             one(ctx, true, Request::Delegate(request)).await
         }
@@ -2681,6 +2682,7 @@ async fn ensure(ctx: &Ctx, a: EnsureArgs) -> Result<Done, Done> {
         context: None,
         covered_only: false,
         pair_issuers,
+        launch_step: false,
     };
     let is_async = a.r#async;
     let mut client = session(ctx, true).await?;
@@ -4572,6 +4574,7 @@ mod tests {
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         }
     }
 

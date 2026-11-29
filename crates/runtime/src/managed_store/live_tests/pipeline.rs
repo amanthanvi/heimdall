@@ -51,6 +51,7 @@ async fn ensure_on(
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         },
     )
     .await
@@ -786,6 +787,7 @@ async fn decision_joined_follower_gets_its_own_materialized_binding_and_both_sig
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await
@@ -1003,6 +1005,7 @@ async fn decision_joined(
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await
@@ -1324,6 +1327,7 @@ async fn ensure_in(
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         },
     )
     .await

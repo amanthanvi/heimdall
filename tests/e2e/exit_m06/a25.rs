@@ -810,6 +810,7 @@ async fn run() {
             } else {
                 Vec::new()
             },
+            launch_step: false,
         })
     };
     let viewer_issue = viewer_session

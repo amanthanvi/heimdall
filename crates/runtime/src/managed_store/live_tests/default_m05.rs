@@ -575,6 +575,7 @@ async fn unslotted_work_one(w: &World) -> heimdall_contract::request::EnsureData
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await
@@ -1104,6 +1105,7 @@ async fn approved_default_sets_an_empty_preference_and_keeps_an_existing_one() {
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await

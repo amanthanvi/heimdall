@@ -245,6 +245,25 @@ can be admitted as new work. Observe an interrupted operation and reconcile
 `OUTCOME_UNKNOWN` before considering new work. The `retryable` field does
 not authorize a replay of a remote mutation. See [ADR-0006 §7][idempotency].
 
+A request ID names one request per kind, plus the marked launch pairing
+([ADR-0006 §19.5 Q2][q2-ruling]). A launch sends two kinds under one
+ID. Its first step is an `ensure` (`run`, `connect`, run by context) or a
+`delegate` (`run --parent-binding`) with `launch_step: true`. The launch
+`bind` of the binding that step made follows under the same ID. The marked
+step and that bind are one request, and a retried launch replays its first
+step and binds. A standalone `ensure` or `delegate` under an ID that a launch
+then reuses is a different request: the marked step is `REQUEST_CONFLICT`,
+next `new_request_id`, before any effect. A client that sends a launch's
+first step itself sets `launch_step`; anything else leaves it out. A raw
+`bind` naming a binding by ID is an explicit reference and is allowed under
+any request ID.
+
+Residual in 1.0: keys are per caller and kind. Apart from the marked launch
+pairing, reusing an ID under another kind (for example `revoke` after
+`ensure`) is not detected, before or after the record is purged. That is
+caller error with no authority effect: each kind's request is checked on
+its own. Mint a fresh ID per logical request.
+
 ## Events, snapshots and subscriptions
 
 An [event][event-schema] has `schema_version`, `event_id`, `type`,
@@ -408,6 +427,7 @@ envelope shapes.
 [wrapper]: ../../examples/reference-wrapper/
 [baseline]: ../decisions/0006-public-contract-baseline.md#2-local-ipc-spec-132-117-plan-3-g08-ipc-authentication-design
 [idempotency]: ../decisions/0006-public-contract-baseline.md#7-idempotency-spec-114-primitives-draft-5-domainidempotency
+[q2-ruling]: ../decisions/0006-public-contract-baseline.md#195-rulings-applied-u0-q1-to-q14
 [events]: ../decisions/0006-public-contract-baseline.md#8-events-and-cursors-spec-115-112-contractevent-appevents
 [versioning]: ../decisions/0006-public-contract-baseline.md#9-schema-versioning-spec-112-133-plan-45
 [freeze]: ../decisions/0013-public-contract-freeze.md#8-ipc-authentication-design-r07

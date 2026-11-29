@@ -493,6 +493,7 @@ Each lands as one change, with its emitters, every in-tree reader and its golden
 | PC9 | **Every gap ends the stream** (`subscriber_lagged` used to keep it) | S1 | `ipc::session` relay; CLI `--follow` (exit 6), TUI worker, wrapper, harnesses |
 | PC10 | **Page-mode `RESYNC_REQUIRED` carries no cursor** | RC02 | `Operations::resync`; CLI, wrapper, H1 |
 | PC11 | **Write-time item bounds** (D20) | S2, RC06 | catalog writes, import, setup, enrollment; the CLI's refusals, goldens; legacy-row tests |
+| PC12 | **`launch_step` on `ensure` and `delegate`** (optional boolean, omitted when false; in the canonical hash only when true). A request ID names one request per kind, plus the marked launch pairing; the adoption of a standalone request's binding is `REQUEST_CONFLICT` (ADR-0006 §19.5 Q2) | U0-Q2: the adoption and a crashed `run` retried between its `ensure` and its `bind` sent the same frames, so the server could not tell them apart; a kind-independent request ID would refuse `run`'s own `bind` | `contract::request`, `domain::idempotency::with_launch_step`, the `ensure` and `delegate` hashes in `app`; senders `run`, `run --parent-binding`, `connect`, run by context; the generated request schemas; `e2e_run_m02` (U8's restart cases), `e2e_delegation_m05`, `integration_controller_driver_m06` (a forwarded step keeps it); `docs/api/local-protocol.md` |
 
 ## 13. Rulings recorded
 

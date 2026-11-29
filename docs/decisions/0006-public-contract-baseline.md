@@ -2784,9 +2784,27 @@ dropped records retried without its epoch could run again).
 
 - **Q1:** `APPROVAL_REQUIRED` for a session that can attend, `INTERACTION_REQUIRED` with the same
   `next.decision_ref` for one that cannot; every reader takes `decision_ref` under either code.
-- **Q2:** no binding reference on `run`; a request ID names exactly one request; adoption of the
-  `ensure` binding through a shared request ID is removed in U3 (a changing request under a used
-  request ID is `REQUEST_CONFLICT`, next `new_request_id`).
+- **Q2:** no binding reference on `run`. A request ID names one request per kind, plus the
+  marked launch pairing (amended U3, M07 W10, 2026-11-29; ADR-0013 §12):
+  - A changed request under a used request ID and kind is `REQUEST_CONFLICT`, next
+    `new_request_id`, before any effect.
+  - **The marked launch pairing.** A launch's first step, the `ensure` of `run`, `connect` and
+    run by context, or the `delegate` of `run --parent-binding`, carries `launch_step: true`.
+    It enters the canonical hash only when true and is omitted when false, so stored hashes,
+    the replay corpus and the store format are unchanged. The marked step and the launch `bind`
+    under the same request ID of the binding that step made are one request. A retried launch
+    replays its first step and binds.
+  - **Adoption is refused.** A standalone `ensure` (or `delegate`) under X, then a launch under
+    X, is two requests under one ID. The launch's marked step hashes apart from the standalone
+    one, so it is `REQUEST_CONFLICT`, next `new_request_id`, before any effect: no binding is
+    made and the standalone binding is unchanged. The reverse order conflicts the same way.
+  - **Explicit reference.** A raw IPC `bind` naming a binding by ID is reuse by explicit
+    reference and stays allowed, under any request ID.
+  - **Residual (1.0).** Request IDs are scoped per caller and kind. Apart from the marked
+    launch pairing, reuse of an ID under another kind (for example `revoke X` after
+    `ensure X`) is not detected, before or after a purge (the expired-key marker's hash
+    includes the kind). That is caller error with no authority effect: each kind's request is
+    still checked on its own. Callers mint a fresh ID per logical request.
 - **Q3:** reasons under `CAPABILITY_UNAVAILABLE`: `mechanism_minimum_unmet`, `decision_denied`,
   `route_undetermined` (exists), and `probes_unavailable` (the refused confirming probe, named from
   its emission site `heimdall_app::remote_env::probes_unavailable`). Emitters are U3.

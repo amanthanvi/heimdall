@@ -814,6 +814,7 @@ impl W {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -2267,6 +2268,7 @@ async fn signer_multi_root_countermodel_within_derived_bound() {
                     work_id: WorkId::parse("c-mr").unwrap(),
                     request_id: RequestId::parse("d-mr").unwrap(),
                     required_capabilities: RequiredCapabilities::default(),
+                    launch_step: false,
                 },
             )
             .await

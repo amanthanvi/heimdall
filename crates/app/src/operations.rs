@@ -11095,7 +11095,11 @@ impl Operations {
                 work_id: Some(&req.work_id),
                 required_capabilities: &req.required_capabilities,
                 parent_binding: Some(&req.parent_binding_id),
-                extra: serde_json::Value::Null,
+                // ⟨M07 W10 Q2⟩ Only when set (`run --parent-binding`'s first step).
+                extra: heimdall_domain::idempotency::with_launch_step(
+                    serde_json::Value::Null,
+                    req.launch_step,
+                ),
             },
         )
         .map_err(|_| OpError::new(Code::UsageError, "the request cannot be canonicalized"))?;

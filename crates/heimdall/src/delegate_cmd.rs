@@ -172,6 +172,8 @@ fn prepare(ctx: &Ctx, args: &RunArgs, hooks: &LaunchHooks) -> Result<Prepared, R
         work_id,
         request_id: request_id.clone(),
         required_capabilities: required,
+        // ⟨M07 W10 Q2⟩ The first step of a launch: its `bind` follows under this ID.
+        launch_step: true,
     };
     let rt = crate::service_cmd::current_thread()
         .map_err(|e| none(Failure::of(output::error_value(e))))?;

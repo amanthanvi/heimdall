@@ -149,6 +149,7 @@ impl World {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await
@@ -176,6 +177,7 @@ impl World {
                     work_id: WorkId::parse(&format!("w-{tag}")).unwrap(),
                     request_id: RequestId::parse(&format!("r-{tag}")).unwrap(),
                     required_capabilities: RequiredCapabilities::default(),
+                    launch_step: false,
                 },
             )
             .await
@@ -962,6 +964,7 @@ async fn a28_existing_access_child_labelled_convenience() {
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await
@@ -982,6 +985,7 @@ async fn a28_existing_access_child_labelled_convenience() {
                 work_id: WorkId::parse("w-ea-child").unwrap(),
                 request_id: RequestId::parse("r-ea-child").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await

@@ -1039,6 +1039,7 @@ impl World {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await
@@ -2541,6 +2542,7 @@ async fn child_gets_own_key_endpoint_and_subset_certificates_bounded_by_parent()
                 work_id: WorkId::parse("w-child").unwrap(),
                 request_id: RequestId::parse("r-child").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await
@@ -3940,6 +3942,7 @@ async fn revoke_cascades_to_children_destroying_their_keys() {
                 work_id: WorkId::parse("w-casc-child").unwrap(),
                 request_id: RequestId::parse("r-casc-child").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await
@@ -4804,6 +4807,7 @@ async fn projection_pending_refused_only_for_managed_only_minimums() {
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await

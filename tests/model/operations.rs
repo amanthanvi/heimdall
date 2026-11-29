@@ -475,6 +475,7 @@ fn ensure_req(request_id: &str, work: &str, pairs: &[(&str, &str)]) -> EnsureReq
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 
@@ -1645,6 +1646,7 @@ async fn a29_another_principals_binding_is_not_found_or_not_owner() {
                 work_id: WorkId::parse("child").unwrap(),
                 request_id: RequestId::parse("del-x").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await);
@@ -1895,6 +1897,7 @@ async fn delegate_creates_a_narrower_child_and_refuses_a_wider_or_longer_one() {
         work_id: WorkId::parse(&format!("child-{rid}")).unwrap(),
         request_id: RequestId::parse(rid).unwrap(),
         required_capabilities: RequiredCapabilities::default(),
+        launch_step: false,
     };
     let c = ok(w
         .ops
@@ -2072,6 +2075,7 @@ fn u10_delegate(parent: &EnsureData, rid: &str, until: &str) -> DelegateRequest 
         work_id: WorkId::parse(&format!("child-{rid}")).unwrap(),
         request_id: RequestId::parse(rid).unwrap(),
         required_capabilities: RequiredCapabilities::default(),
+        launch_step: false,
     }
 }
 
@@ -16548,6 +16552,7 @@ fn delegation(
         work_id: WorkId::parse(work).unwrap(),
         request_id: RequestId::parse(rid).unwrap(),
         required_capabilities: RequiredCapabilities::default(),
+        launch_step: false,
     }
 }
 

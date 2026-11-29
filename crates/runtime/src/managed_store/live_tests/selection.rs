@@ -232,6 +232,7 @@ async fn delegate(
                 work_id: WorkId::parse(&format!("w-{tag}")).unwrap(),
                 request_id: RequestId::parse(&format!("r-{tag}")).unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await

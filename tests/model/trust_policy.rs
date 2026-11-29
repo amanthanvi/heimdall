@@ -595,6 +595,7 @@ fn ensure_req(request_id: &str, work: &str, bits: u8) -> EnsureRequest {
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 

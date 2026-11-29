@@ -440,6 +440,7 @@ impl World {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -613,6 +614,7 @@ async fn a07_revoke_during_a_slow_prepare_denies_child_and_parent_and_ignores_th
                 work_id: WorkId::parse("child").unwrap(),
                 request_id: RequestId::parse("req-child").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await
@@ -668,6 +670,7 @@ async fn a07_revoke_during_a_slow_prepare_denies_child_and_parent_and_ignores_th
                 work_id: WorkId::parse("child-2").unwrap(),
                 request_id: RequestId::parse("req-child-2").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await;
@@ -1076,6 +1079,7 @@ async fn equivalent_work_is_single_flight_with_separate_references() {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await
@@ -1448,6 +1452,7 @@ proptest! {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 };
                 handles.push(tokio::spawn(async move { ops.ensure(&owner(501), req).await }));
             }
@@ -1585,6 +1590,7 @@ fn rq(rid: &str, work: &str, hosts: &[&str], until: Option<&str>) -> EnsureReque
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 
