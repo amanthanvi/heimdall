@@ -247,7 +247,10 @@ pub(crate) fn run(ctx: &Ctx, args: ConnectArgs) -> ExitCode {
         ),
     };
     let delta = match delta {
-        Ok(d) => d,
+        Ok(work) => {
+            meta = launch_flow::with_launch_provenance(meta, work.launch_provenance);
+            work.delta
+        }
         Err(f) => return launch_flow::fail(ctx, &mut meta, f),
     };
     if !ctx.json {
@@ -403,7 +406,7 @@ enum Checked {
     /// names (read only on a runner; empty elsewhere), and, on a runner, why the static
     /// pass could not determine its `IdentityAgent` when it could not.
     Existing {
-        agents: Vec<std::path::PathBuf>,
+        agents: Vec<(String, std::path::PathBuf)>,
         undetermined: Option<launch_flow::UndeterminedAgent>,
     },
     /// A managed pair, bound.
@@ -889,7 +892,7 @@ async fn alias_agents(
     hooks: &testcfg::LaunchHooks,
 ) -> Result<
     (
-        Vec<std::path::PathBuf>,
+        Vec<(String, std::path::PathBuf)>,
         Option<launch_flow::UndeterminedAgent>,
     ),
     Failure,
@@ -912,22 +915,24 @@ async fn alias_agents(
     Ok((agent_endpoints(&selection), undetermined))
 }
 
-/// The distinct Unix-socket endpoints of a selection, `shell`'s first.
+/// The distinct Unix-socket endpoints of a selection, `shell`'s first, each with its
+/// ⟨M07 W10 Q4⟩ `launch_provenance` name: `identity_agent:<profile>`, the first profile
+/// whose `IdentityAgent` names it (never its path).
 fn agent_endpoints(
     selection: &heimdall_launch::eligibility::FreshSelection,
-) -> Vec<std::path::PathBuf> {
-    let mut agents: Vec<std::path::PathBuf> = Vec::new();
-    for endpoint in selection.endpoint.iter().chain(
+) -> Vec<(String, std::path::PathBuf)> {
+    let mut agents: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for (profile, endpoint) in selection.endpoint.iter().map(|e| ("shell", e)).chain(
         selection
             .profiles
             .iter()
-            .filter_map(|p| p.endpoint.as_ref()),
+            .filter_map(|p| p.endpoint.as_ref().map(|e| (p.profile.as_str(), e))),
     ) {
         let socket = std::path::PathBuf::from(&endpoint.locator);
         if endpoint.kind == heimdall_contract::provider::EndpointKind::UnixSocket
-            && !agents.contains(&socket)
+            && !agents.iter().any(|(_, s)| *s == socket)
         {
-            agents.push(socket);
+            agents.push((format!("identity_agent:{profile}"), socket));
         }
     }
     agents

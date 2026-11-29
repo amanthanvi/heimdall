@@ -596,6 +596,7 @@ fn arb_record() -> impl Strategy<Value = RunRecord> {
                 reason: None,
                 operation_id: None,
                 binding_id: None,
+                launch_provenance: Vec::new(),
             },
             1 => RunRecord::Launching {
                 schema_version,
@@ -605,6 +606,7 @@ fn arb_record() -> impl Strategy<Value = RunRecord> {
                 binding_id: None,
                 pid: 1,
                 consumer_overrides: Vec::new(),
+                launch_provenance: Vec::new(),
             },
             2 => RunRecord::Spawned {
                 schema_version,

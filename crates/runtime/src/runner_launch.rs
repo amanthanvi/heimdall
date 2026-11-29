@@ -46,6 +46,7 @@ use std::path::{Path, PathBuf};
 use heimdall_app::OpError;
 use heimdall_contract::code::Code;
 use heimdall_contract::envelope::reason;
+use heimdall_contract::run_record::{LaunchProvenance, LaunchProvenanceEntry};
 
 /// The `PATH` runner work starts with (system directories only; never inherited).
 pub const CLEAN_PATH: &str = "/usr/local/bin:/usr/bin:/bin";
@@ -312,6 +313,9 @@ pub struct BoundAgent {
     pub socket: PathBuf,
     /// Whether the pair's mechanism is the managed certificate (the runner signer's).
     pub managed: bool,
+    /// ⟨M07 W10 Q4⟩ Its public name, the run records' `launch_provenance` `source`
+    /// (never a path).
+    pub name: String,
 }
 
 /// Where a reported agent came from.
@@ -334,6 +338,40 @@ pub struct AgentReport {
     pub passed: bool,
     /// What its path looks like (a diagnostic, never a claim).
     pub diagnostic: Option<&'static str>,
+    /// ⟨M07 W10 Q4⟩ Its public name: the binding's [`BoundAgent::name`], or
+    /// [`SSH_AUTH_SOCK`] for the inherited one (never a path or the variable's value).
+    pub name: String,
+}
+
+impl AgentReport {
+    /// ⟨M07 W10 Q4⟩ This report as the run records' `launch_provenance` entry.
+    #[must_use]
+    pub fn entry(&self) -> LaunchProvenanceEntry {
+        LaunchProvenanceEntry {
+            source: self.name.clone(),
+            provenance: match self.provenance {
+                DependencyProvenance::RunnerManaged => LaunchProvenance::RunnerManaged,
+                DependencyProvenance::IndependentlyManaged => {
+                    LaunchProvenance::IndependentlyManaged
+                }
+                DependencyProvenance::ControllerDependency => {
+                    LaunchProvenance::ControllerDependency
+                }
+                DependencyProvenance::Unknown => LaunchProvenance::Unknown,
+            },
+            passed: self.passed,
+        }
+    }
+}
+
+/// ⟨M07 W10 Q4⟩ The unattended refusal of [`plan_launch`], with every agent it looked at
+/// (each `passed: false`: nothing is launched).
+#[derive(Debug)]
+pub struct LaunchRefused {
+    /// The refusal ([`unattended_claim`]'s).
+    pub error: OpError,
+    /// Every agent looked at, the binding's first.
+    pub agents: Vec<AgentReport>,
 }
 
 impl DependencyProvenance {
@@ -407,14 +445,14 @@ pub fn launch_inventory(
 ///
 /// Unattended, with a binding that names an agent that is neither runner-managed nor
 /// independently managed: [`unattended_claim`]'s refusal (`controller_dependency` before
-/// `dependency_provenance_unknown`). Nothing is launched.
+/// `dependency_provenance_unknown`), with the agents it looked at. Nothing is launched.
 pub fn plan_launch(
     own_endpoints: &Path,
     bound: &[BoundAgent],
     selected: Option<&Path>,
     var: impl Fn(&str) -> Option<OsString>,
     unattended: bool,
-) -> Result<LaunchPlan, OpError> {
+) -> Result<LaunchPlan, Box<LaunchRefused>> {
     let inventory = launch_inventory(own_endpoints, bound, selected);
     let inherited = inherited_agent(&var);
     let passed = inventory.agent_socket().map(Path::to_path_buf);
@@ -453,10 +491,8 @@ pub fn plan_launch(
             provenance,
             passed: passed.as_deref() == Some(b.socket.as_path()),
             diagnostic: path_diagnostic(&b.socket),
+            name: b.name.clone(),
         });
-    }
-    if unattended && let Some(provenance) = refusal {
-        unattended_claim(provenance)?;
     }
     if let Some(candidate) = inherited.filter(|i| !seen.contains(&i.socket.as_path())) {
         agents.push(AgentReport {
@@ -465,7 +501,14 @@ pub fn plan_launch(
             // Only an inventoried signer is ever passed, and the binding names those.
             passed: false,
             diagnostic: path_diagnostic(&candidate.socket),
+            name: SSH_AUTH_SOCK.to_owned(),
         });
+    }
+    if unattended && let Some(Err(error)) = refusal.map(unattended_claim) {
+        for agent in &mut agents {
+            agent.passed = false;
+        }
+        return Err(Box::new(LaunchRefused { error, agents }));
     }
     Ok(LaunchPlan {
         environment: clean_environment(&inventory, var),
@@ -810,6 +853,7 @@ mod tests {
         let bound = [BoundAgent {
             socket: own.clone(),
             managed: true,
+            name: "binding:fixture".to_owned(),
         }];
         let forwarded = env(&[
             ("HOME", "/home/runner"),
@@ -855,12 +899,14 @@ mod tests {
                         provenance: DependencyProvenance::RunnerManaged,
                         passed: true,
                         diagnostic: None,
+                        name: "binding:fixture".to_owned(),
                     },
                     AgentReport {
                         source: AgentSource::Inherited,
                         provenance: DependencyProvenance::ControllerDependency,
                         passed: false,
                         diagnostic: Some("looks like an sshd-forwarded agent socket"),
+                        name: SSH_AUTH_SOCK.to_owned(),
                     },
                 ]
             );
@@ -891,8 +937,11 @@ mod tests {
         let fixed = [BoundAgent {
             socket: ordinary.clone(),
             managed: false,
+            name: "binding:fixture".to_owned(),
         }];
-        let e = plan_launch(own_dir, &fixed, Some(&ordinary), &none, true).unwrap_err();
+        let e = plan_launch(own_dir, &fixed, Some(&ordinary), &none, true)
+            .unwrap_err()
+            .error;
         assert_eq!(e.code, Code::CapabilityUnavailable);
         assert_eq!(
             e.reason.as_deref(),
@@ -907,8 +956,11 @@ mod tests {
         let elsewhere = [BoundAgent {
             socket: ordinary.clone(),
             managed: true,
+            name: "binding:fixture".to_owned(),
         }];
-        let e = plan_launch(own_dir, &elsewhere, Some(&ordinary), &none, true).unwrap_err();
+        let e = plan_launch(own_dir, &elsewhere, Some(&ordinary), &none, true)
+            .unwrap_err()
+            .error;
         assert_eq!(
             e.reason.as_deref(),
             Some(reason::DEPENDENCY_PROVENANCE_UNKNOWN)
@@ -917,6 +969,7 @@ mod tests {
         let squatter = [BoundAgent {
             socket: "/run/user/1000/heimdall/x.sock".into(),
             managed: false,
+            name: "binding:fixture".to_owned(),
         }];
         assert!(plan_launch(own_dir, &squatter, None, &none, true).is_err());
         // The binding names the very socket this process inherited from an SSH session.
@@ -927,9 +980,12 @@ mod tests {
         let own = BoundAgent {
             socket: "/run/user/1000/heimdall/b1.sock".into(),
             managed: true,
+            name: "binding:fixture".to_owned(),
         };
         let both = [own, fixed[0].clone()];
-        let e = plan_launch(own_dir, &both, None, &session, true).unwrap_err();
+        let e = plan_launch(own_dir, &both, None, &session, true)
+            .unwrap_err()
+            .error;
         assert_eq!(e.reason.as_deref(), Some(reason::CONTROLLER_DEPENDENCY));
         let attended = plan_launch(own_dir, &both, None, &session, false).unwrap();
         assert_eq!(
@@ -952,5 +1008,142 @@ mod tests {
             ]
         );
         assert!(value(&attended.environment, SSH_AUTH_SOCK).is_none());
+    }
+
+    /// ⟨M07 W10 Q4; ADR-0006 §19.5 Q4⟩ Every agent a launch looked at becomes a
+    /// `launch_provenance` entry named by its public name, never by its path. Reporting only:
+    /// the unattended refusals are exactly [`unattended_claim`]'s (code, reason, next, effect
+    /// and message), nothing is passed when refused, and the attended launch with the same
+    /// agents passes the same agent as before.
+    #[test]
+    fn launch_provenance_reports_every_agent_and_changes_no_refusal() {
+        use heimdall_contract::run_record::{LaunchProvenance as P, LaunchProvenanceEntry};
+        let entry = |source: &str, provenance, passed| LaunchProvenanceEntry {
+            source: source.to_owned(),
+            provenance,
+            passed,
+        };
+        let entries = |agents: &[AgentReport]| -> Vec<LaunchProvenanceEntry> {
+            agents.iter().map(AgentReport::entry).collect()
+        };
+        let own_dir = Path::new("/run/user/1000/heimdall");
+        let own = BoundAgent {
+            socket: "/run/user/1000/heimdall/b1.sock".into(),
+            managed: true,
+            name: "binding:signing_endpoint".to_owned(),
+        };
+        let pair = BoundAgent {
+            socket: "/home/runner/.ssh/agent.sock".into(),
+            managed: false,
+            name: "binding:idn_0123456789abcdef0123456789abcdef".to_owned(),
+        };
+        let forwarded = env(&[
+            ("SSH_AUTH_SOCK", "/tmp/ssh-abc/agent.7"),
+            ("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22"),
+        ]);
+        let paths = ["/run/user/1000", "/home/runner", "/tmp/ssh-abc"];
+        let no_path = |list: &[LaunchProvenanceEntry]| {
+            let text = serde_json::to_string(list).unwrap();
+            assert!(!paths.iter().any(|p| text.contains(p)), "{text}");
+        };
+
+        // runner_managed (passed) and the inherited controller_dependency (not passed).
+        let plan = plan_launch(
+            own_dir,
+            std::slice::from_ref(&own),
+            Some(&own.socket),
+            &forwarded,
+            true,
+        )
+        .unwrap();
+        let got = entries(&plan.agents);
+        assert_eq!(
+            got,
+            [
+                entry("binding:signing_endpoint", P::RunnerManaged, true),
+                entry(SSH_AUTH_SOCK, P::ControllerDependency, false),
+            ]
+        );
+        no_path(&got);
+
+        // controller_dependency: the binding names the socket inherited from an SSH session.
+        let session = env(&[
+            ("SSH_AUTH_SOCK", "/home/runner/.ssh/agent.sock"),
+            ("SSH_CLIENT", "192.0.2.1 50000 22"),
+        ]);
+        let both = [own.clone(), pair.clone()];
+        let refused = plan_launch(own_dir, &both, None, &session, true).unwrap_err();
+        assert_eq!(
+            refused.error,
+            unattended_claim(DependencyProvenance::ControllerDependency).unwrap_err()
+        );
+        assert_eq!(
+            refused.error.reason.as_deref(),
+            Some(reason::CONTROLLER_DEPENDENCY)
+        );
+        let got = entries(&refused.agents);
+        assert_eq!(
+            got,
+            [
+                entry("binding:signing_endpoint", P::RunnerManaged, false),
+                entry(
+                    "binding:idn_0123456789abcdef0123456789abcdef",
+                    P::ControllerDependency,
+                    false
+                ),
+            ]
+        );
+        no_path(&got);
+        // Attended, the same agents: launched, and the same (empty) set passed as before.
+        let attended = plan_launch(own_dir, &both, None, &session, false).unwrap();
+        assert!(attended.agents.iter().all(|a| !a.passed));
+        assert!(value(&attended.environment, SSH_AUTH_SOCK).is_none());
+
+        // dependency_provenance_unknown, with an inherited agent beside it: both reported.
+        let ordinary = env(&[("SSH_AUTH_SOCK", "/tmp/ssh-abc/agent.7")]);
+        let refused =
+            plan_launch(own_dir, std::slice::from_ref(&pair), None, &ordinary, true).unwrap_err();
+        assert_eq!(
+            refused.error,
+            unattended_claim(DependencyProvenance::Unknown).unwrap_err()
+        );
+        assert_eq!(
+            refused.error.reason.as_deref(),
+            Some(reason::DEPENDENCY_PROVENANCE_UNKNOWN)
+        );
+        let got = entries(&refused.agents);
+        assert_eq!(
+            got,
+            [
+                entry(
+                    "binding:idn_0123456789abcdef0123456789abcdef",
+                    P::Unknown,
+                    false
+                ),
+                entry(SSH_AUTH_SOCK, P::Unknown, false),
+            ]
+        );
+        no_path(&got);
+        let attended =
+            plan_launch(own_dir, std::slice::from_ref(&pair), None, &ordinary, false).unwrap();
+        assert!(attended.agents.iter().all(|a| !a.passed));
+
+        // independently_managed: no product record verifies a local signer yet (module docs),
+        // so no launch produces it; the mapping is total.
+        let report = AgentReport {
+            source: AgentSource::Binding,
+            provenance: DependencyProvenance::IndependentlyManaged,
+            passed: true,
+            diagnostic: None,
+            name: "binding:idn_fedcba9876543210fedcba9876543210".to_owned(),
+        };
+        assert_eq!(
+            report.entry(),
+            entry(
+                "binding:idn_fedcba9876543210fedcba9876543210",
+                P::IndependentlyManaged,
+                true
+            )
+        );
     }
 }

@@ -30,7 +30,7 @@ use std::path::Path;
 use heimdall_contract::Code;
 use heimdall_contract::ids::{BindingId, OperationId};
 use heimdall_contract::request::ConsumerOverride;
-use heimdall_contract::run_record::RunRecord;
+use heimdall_contract::run_record::{LaunchProvenanceEntry, RunRecord};
 use heimdall_contract::version::SchemaVersion;
 
 /// Why the side channel cannot be used.
@@ -68,6 +68,7 @@ pub struct SideChannel {
     protocol: Protocol,
     operation_id: Option<OperationId>,
     binding_id: Option<BindingId>,
+    launch_provenance: Vec<LaunchProvenanceEntry>,
     failed: bool,
 }
 
@@ -133,6 +134,14 @@ impl SideChannel {
         self
     }
 
+    /// ⟨M07 W10 Q4⟩ The agents runner work's launch looked at, which the `launching` and
+    /// `prelaunch_failed` records this channel writes report (`launch_provenance`;
+    /// reporting only). A `prelaunch_failed` record reports each with `passed: false`:
+    /// nothing was launched.
+    pub fn set_launch_provenance(&mut self, entries: Vec<LaunchProvenanceEntry>) {
+        self.launch_provenance = entries;
+    }
+
     /// Write one record as one NDJSON line (a file write is followed by fsync).
     ///
     /// # Errors
@@ -176,6 +185,14 @@ impl SideChannel {
             reason: reason.map(str::to_owned),
             operation_id: self.operation_id.clone(),
             binding_id: self.binding_id.clone(),
+            launch_provenance: self
+                .launch_provenance
+                .iter()
+                .map(|e| LaunchProvenanceEntry {
+                    passed: false,
+                    ..e.clone()
+                })
+                .collect(),
         };
         self.write(&record)
     }
@@ -206,6 +223,7 @@ impl SideChannel {
             binding_id: self.binding_id.clone(),
             pid: std::process::id(),
             consumer_overrides: consumer_overrides.to_vec(),
+            launch_provenance: self.launch_provenance.clone(),
         };
         self.write(&record)
     }
@@ -243,6 +261,7 @@ impl SideChannel {
             protocol,
             operation_id: None,
             binding_id: None,
+            launch_provenance: Vec::new(),
             failed: false,
         }
     }
@@ -422,6 +441,7 @@ mod tests {
             binding_id: Some(binding()),
             pid: 4242,
             consumer_overrides: vec![git_local()],
+            launch_provenance: Vec::new(),
         };
         assert_eq!(line(&launching), example("launching"));
         let failed = RunRecord::PrelaunchFailed {
@@ -431,6 +451,7 @@ mod tests {
             reason: Some("not_found".to_owned()),
             operation_id: Some(op()),
             binding_id: Some(binding()),
+            launch_provenance: Vec::new(),
         };
         assert_eq!(line(&failed), example("prelaunch-failed"));
         let spawned = RunRecord::Spawned {
@@ -455,6 +476,7 @@ mod tests {
             binding_id: None,
             pid: 7,
             consumer_overrides: Vec::new(),
+            launch_provenance: Vec::new(),
         };
         assert_eq!(
             line(&launching),
@@ -468,6 +490,7 @@ mod tests {
             reason: None,
             operation_id: None,
             binding_id: None,
+            launch_provenance: Vec::new(),
         };
         assert_eq!(
             line(&failed),
@@ -508,6 +531,7 @@ mod tests {
             binding_id: None,
             pid: 7,
             consumer_overrides: overrides,
+            launch_provenance: Vec::new(),
         };
         assert_eq!(
             line(&launching),
@@ -540,6 +564,7 @@ mod tests {
                     setting: "core.sshCommand".to_owned(),
                     source: OverrideSource::GitScope { scope },
                 }],
+                launch_provenance: Vec::new(),
             };
             assert!(
                 line(&record).contains(&format!("\"scope\":\"{wire}\"")),
@@ -558,6 +583,7 @@ mod tests {
             binding_id: None,
             pid: 1,
             consumer_overrides: Vec::new(),
+            launch_provenance: Vec::new(),
         };
         let text = line(&launching);
         assert_eq!(text.matches('\n').count(), 1);
@@ -765,6 +791,7 @@ mod tests {
                 binding_id: None,
                 pid: std::process::id(),
                 consumer_overrides: Vec::new(),
+                launch_provenance: Vec::new(),
             }]
         );
         assert_eq!(
@@ -801,7 +828,106 @@ mod tests {
                 reason: Some("fallback_identity_interaction".to_owned()),
                 operation_id: Some(op()),
                 binding_id: Some(binding()),
+                launch_provenance: Vec::new(),
             }]
         );
+    }
+
+    /// ⟨M07 W10 Q4; ADR-0006 §19.5 Q4⟩ The channel's `launch_provenance` goes into the
+    /// `launching` record as set and into `prelaunch_failed` with nothing passed; a record
+    /// written before the field existed (no `launch_provenance`) still reads, and a record
+    /// without entries encodes as before.
+    #[test]
+    fn launch_provenance_is_reported_and_old_records_still_read() {
+        use heimdall_contract::run_record::{LaunchProvenance, LaunchProvenanceEntry};
+        let entries = vec![
+            LaunchProvenanceEntry {
+                source: "binding:signing_endpoint".to_owned(),
+                provenance: LaunchProvenance::RunnerManaged,
+                passed: true,
+            },
+            LaunchProvenanceEntry {
+                source: "SSH_AUTH_SOCK".to_owned(),
+                provenance: LaunchProvenance::ControllerDependency,
+                passed: false,
+            },
+        ];
+        let dir = Scratch::new();
+        let path = dir.path().join("meta.ndjson");
+        let mut channel = SideChannel::create_exclusive(&path)
+            .unwrap()
+            .with_ids(Some(op()), None);
+        channel.set_launch_provenance(entries.clone());
+        channel.write_launching("/bin/sh", &[]).unwrap();
+        channel.write_launch_failed(127, "exec_error").unwrap();
+        drop(channel);
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert!(
+            lines[0].ends_with(
+                "\"consumer_overrides\":[],\"launch_provenance\":[\
+                 {\"source\":\"binding:signing_endpoint\",\"provenance\":\"runner_managed\",\
+                 \"passed\":true},\
+                 {\"source\":\"SSH_AUTH_SOCK\",\"provenance\":\"controller_dependency\",\
+                 \"passed\":false}]}"
+            ),
+            "{}",
+            lines[0]
+        );
+        let records: Vec<RunRecord> = lines
+            .iter()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        match &records[..] {
+            [
+                RunRecord::Launching {
+                    launch_provenance: launching,
+                    ..
+                },
+                RunRecord::PrelaunchFailed {
+                    launch_provenance: failed,
+                    ..
+                },
+            ] => {
+                assert_eq!(*launching, entries);
+                let unpassed: Vec<LaunchProvenanceEntry> = entries
+                    .iter()
+                    .map(|e| LaunchProvenanceEntry {
+                        passed: false,
+                        ..e.clone()
+                    })
+                    .collect();
+                assert_eq!(*failed, unpassed);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(
+            classify(&records, RunPlatform::Unix),
+            LaunchClassification::NotLaunched {
+                code: Some(Code::LaunchFailed),
+                reason: Some("exec_error".to_owned()),
+            }
+        );
+        // Lines written before the field existed (the shape of the committed examples).
+        let old_launching = "{\"type\":\"launching\",\"schema_version\":\"1\",\"attempt\":1,\
+             \"executable\":\"/bin/sh\",\"pid\":7,\"consumer_overrides\":[]}";
+        let old_failed = "{\"type\":\"prelaunch_failed\",\"schema_version\":\"1\",\
+             \"code\":\"CAPABILITY_UNAVAILABLE\",\"exit_code\":4,\
+             \"reason\":\"controller_dependency\"}";
+        for old in [old_launching, old_failed] {
+            let record: RunRecord = serde_json::from_str(old).unwrap();
+            match &record {
+                RunRecord::Launching {
+                    launch_provenance, ..
+                }
+                | RunRecord::PrelaunchFailed {
+                    launch_provenance, ..
+                } => assert!(launch_provenance.is_empty()),
+                other => panic!("{other:?}"),
+            }
+            // And it encodes back to the same bytes: an empty list is omitted.
+            assert_eq!(line(&record), format!("{old}\n"));
+        }
     }
 }

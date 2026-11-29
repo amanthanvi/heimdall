@@ -303,12 +303,13 @@ fn prepare(ctx: &Ctx, args: &RunArgs, hooks: &LaunchHooks) -> Result<Prepared, R
         // ⟨M06 W5⟩ On a remote runner the worker starts from the clean environment, still
         // without the locators `confine` keeps out (`launch_flow::runner_work`).
         let managed = bound_data.credential_mechanism == launch_flow::MANAGED_CERTIFICATE;
-        let delta = launch_flow::runner_work(ctx, &bound_data.consumer, managed, delta, &env)
+        let work = launch_flow::runner_work(ctx, &bound_data.consumer, managed, delta, &env)
             .map_err(|f| (f, Some(ids.clone())))?;
         Ok(Prepared {
             program,
             args: owned_args,
-            delta,
+            delta: work.delta,
+            launch_provenance: work.launch_provenance,
             operation: ids.0,
             binding: ids.1,
             contained,

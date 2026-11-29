@@ -39,6 +39,7 @@ use heimdall_contract::provider::{
 use heimdall_contract::request::{
     ConsumerOverride, InspectRequest, InspectSubject, InteractionMode, OverrideSource, Request,
 };
+use heimdall_contract::run_record::LaunchProvenanceEntry;
 use heimdall_contract::{Code, ExitCode};
 use heimdall_domain::projection::ProjectionRecord;
 use heimdall_launch::LaunchFailure;
@@ -65,6 +66,9 @@ pub(crate) struct Failure {
     pub(crate) env: Envelope<serde_json::Value>,
     /// The exit status.
     pub(crate) exit: ExitCode,
+    /// ⟨M07 W10 Q4⟩ The agents runner work's refused launch looked at, which the
+    /// `prelaunch_failed` record reports (reporting only; empty for every other failure).
+    pub(crate) launch_provenance: Vec<LaunchProvenanceEntry>,
 }
 
 impl Failure {
@@ -72,7 +76,11 @@ impl Failure {
     pub(crate) fn of(env: Envelope<serde_json::Value>) -> Failure {
         let reason = reason_of(&env);
         let exit = env.code.exit_code_for_reason(reason.as_deref());
-        Failure { env, exit }
+        Failure {
+            env,
+            exit,
+            launch_provenance: Vec::new(),
+        }
     }
 
     /// A new error.
@@ -146,6 +154,7 @@ impl Failure {
         Failure {
             env: output::error_value(env),
             exit: ExitCode::InteractionRequired,
+            launch_provenance: Vec::new(),
         }
     }
 }
@@ -211,6 +220,9 @@ pub(crate) fn report(ctx: &Ctx, env: &Envelope<serde_json::Value>) {
 pub(crate) fn fail(ctx: &Ctx, meta: &mut Option<SideChannel>, failure: Failure) -> ExitCode {
     if let Some(channel) = meta.as_mut() {
         let reason = reason_of(&failure.env);
+        if !failure.launch_provenance.is_empty() {
+            channel.set_launch_provenance(failure.launch_provenance.clone());
+        }
         let _ = channel.write_prelaunch_failed(
             failure.env.code.clone(),
             failure.exit.as_i32(),
@@ -776,7 +788,12 @@ pub(crate) fn installation_is_runner(
 ///   (`controller_dependency`, or `unknown` for any other, an ordinary local path included),
 ///   never with its path;
 /// * an override that said the caller's `SSH_AUTH_SOCK` stays in force is dropped: it does
-///   not.
+///   not;
+/// * ⟨M07 W10 Q4⟩ every agent looked at is returned as a `launch_provenance` entry for the
+///   run records (reporting only), named `binding:<identity_id>` for an agent a pair names
+///   (the pair's `identity`; the first pair, when several name one agent),
+///   `binding:signing_endpoint` for the integration's signing endpoint that no pair names,
+///   and `SSH_AUTH_SOCK` for the inherited one. A refusal carries them too.
 ///
 /// # Errors
 /// The installation's kind cannot be read (`STATE_UNAVAILABLE`); or nobody is present
@@ -789,10 +806,10 @@ pub(crate) fn runner_work(
     managed: bool,
     delta: EnvDelta,
     env: &Env,
-) -> Result<EnvDelta, Failure> {
+) -> Result<RunnerWork, Failure> {
     use heimdall_runtime::runner::launch::{BoundAgent, SSH_AUTH_SOCK};
     let Some(paths) = installation_is_runner(ctx)? else {
-        return Ok(delta);
+        return Ok(RunnerWork::unchanged(delta));
     };
     let mut bound: Vec<BoundAgent> = consumer
         .pairs
@@ -802,6 +819,7 @@ pub(crate) fn runner_work(
             (endpoint.kind == EndpointKind::UnixSocket).then(|| BoundAgent {
                 socket: std::path::PathBuf::from(&endpoint.locator),
                 managed: p.mechanism == MANAGED_CERTIFICATE,
+                name: format!("binding:{}", p.identity),
             })
         })
         .collect();
@@ -818,6 +836,7 @@ pub(crate) fn runner_work(
         bound.push(BoundAgent {
             socket: socket.clone(),
             managed,
+            name: SIGNING_ENDPOINT_SOURCE.to_owned(),
         });
     }
     let selected = delta
@@ -833,7 +852,8 @@ pub(crate) fn runner_work(
 /// existing-access alias on a runner. `agents` are the agent endpoints the alias's own
 /// configuration names (never runner-managed: the runner signer's endpoints belong to
 /// bindings), so none is passed, each is reported, and an unattended launch that depends on
-/// one is refused. Not a runner (`runner` is `None`): the launch is unchanged.
+/// one is refused. Not a runner (`runner` is `None`): the launch is unchanged. ⟨M07 W10 Q4⟩
+/// Each agent comes with its `launch_provenance` name (`identity_agent:<profile>`).
 ///
 /// ⟨ADR-0012 §4 item 5 "An undetermined `IdentityAgent`" ⟨2026-11-22⟩⟩ `undetermined`
 /// names the alias and why the static pass cannot determine its `IdentityAgent`
@@ -847,22 +867,25 @@ pub(crate) fn runner_work(
 pub(crate) fn runner_work_unbound(
     ctx: &Ctx,
     runner: Option<&heimdall_runtime::Paths>,
-    agents: &[std::path::PathBuf],
+    agents: &[(String, std::path::PathBuf)],
     undetermined: Option<&UndeterminedAgent>,
     env: &Env,
-) -> Result<EnvDelta, Failure> {
+) -> Result<RunnerWork, Failure> {
     let Some(paths) = runner else {
-        return Ok(EnvDelta::default());
+        return Ok(RunnerWork::unchanged(EnvDelta::default()));
     };
     if let Some(refusal) = undetermined.and_then(|u| u.refusal(!ctx.interactive())) {
         return Err(refusal);
     }
     let bound: Vec<heimdall_runtime::runner::launch::BoundAgent> = agents
         .iter()
-        .map(|socket| heimdall_runtime::runner::launch::BoundAgent {
-            socket: socket.clone(),
-            managed: false,
-        })
+        .map(
+            |(name, socket)| heimdall_runtime::runner::launch::BoundAgent {
+                socket: socket.clone(),
+                managed: false,
+                name: name.clone(),
+            },
+        )
         .collect();
     clean_launch(ctx, paths, &bound, None, EnvDelta::default(), env)
 }
@@ -953,6 +976,41 @@ impl UndeterminedAgent {
     }
 }
 
+/// ⟨M07 W10 Q4⟩ The `launch_provenance` name of a binding's signing endpoint that no pair
+/// names ([`runner_work`]).
+pub(crate) const SIGNING_ENDPOINT_SOURCE: &str = "binding:signing_endpoint";
+
+/// ⟨M07 W10 Q4⟩ What [`runner_work`] hands to the launch: the child's environment delta and
+/// the agents the run records report (`launch_provenance`; empty when the installation is
+/// not a runner).
+pub(crate) struct RunnerWork {
+    /// The environment delta.
+    pub(crate) delta: EnvDelta,
+    /// The agents the launch looked at.
+    pub(crate) launch_provenance: Vec<LaunchProvenanceEntry>,
+}
+
+impl RunnerWork {
+    /// Not a runner: `delta` unchanged, nothing reported.
+    fn unchanged(delta: EnvDelta) -> RunnerWork {
+        RunnerWork {
+            delta,
+            launch_provenance: Vec::new(),
+        }
+    }
+}
+
+/// The side channel with the agents its records report (`launch_provenance`).
+pub(crate) fn with_launch_provenance(
+    meta: Option<SideChannel>,
+    entries: Vec<LaunchProvenanceEntry>,
+) -> Option<SideChannel> {
+    meta.map(|mut m| {
+        m.set_launch_provenance(entries);
+        m
+    })
+}
+
 /// The clean launch of runner work over the agents the launch names ([`runner_work`]).
 fn clean_launch(
     ctx: &Ctx,
@@ -961,8 +1019,8 @@ fn clean_launch(
     selected: Option<&Path>,
     delta: EnvDelta,
     env: &Env,
-) -> Result<EnvDelta, Failure> {
-    use heimdall_runtime::runner::launch::{AgentSource, SSH_AUTH_SOCK, plan_launch};
+) -> Result<RunnerWork, Failure> {
+    use heimdall_runtime::runner::launch::{AgentReport, AgentSource, SSH_AUTH_SOCK, plan_launch};
     let plan = plan_launch(
         &paths.runtime_dir,
         bound,
@@ -970,11 +1028,17 @@ fn clean_launch(
         |name| env.get(name).map(std::ffi::OsStr::to_os_string),
         !ctx.interactive(),
     )
-    .map_err(|e| {
-        Failure::of(output::error_value(
-            e.with_effect(EffectStatus::None).into_envelope(),
-        ))
+    .map_err(|refused| {
+        let mut f = Failure::of(output::error_value(
+            refused
+                .error
+                .with_effect(EffectStatus::None)
+                .into_envelope(),
+        ));
+        f.launch_provenance = refused.agents.iter().map(AgentReport::entry).collect();
+        f
     })?;
+    let launch_provenance = plan.agents.iter().map(AgentReport::entry).collect();
     for agent in plan.agents.iter().filter(|a| !a.passed) {
         let source = match agent.source {
             AgentSource::Binding => "an agent of this binding",
@@ -990,18 +1054,23 @@ fn clean_launch(
         ));
     }
     let kept_out = delta.unset;
-    Ok(EnvDelta {
-        set: plan
-            .environment
-            .into_iter()
-            .filter(|(name, _)| !kept_out.contains(name))
-            .collect(),
-        unset: env.iter().map(|(name, _)| name.to_os_string()).collect(),
-        overrides: delta
-            .overrides
-            .into_iter()
-            .filter(|o| !(o.setting == SSH_AUTH_SOCK && o.source == OverrideSource::Environment))
-            .collect(),
+    Ok(RunnerWork {
+        delta: EnvDelta {
+            set: plan
+                .environment
+                .into_iter()
+                .filter(|(name, _)| !kept_out.contains(name))
+                .collect(),
+            unset: env.iter().map(|(name, _)| name.to_os_string()).collect(),
+            overrides: delta
+                .overrides
+                .into_iter()
+                .filter(|o| {
+                    !(o.setting == SSH_AUTH_SOCK && o.source == OverrideSource::Environment)
+                })
+                .collect(),
+        },
+        launch_provenance,
     })
 }
 

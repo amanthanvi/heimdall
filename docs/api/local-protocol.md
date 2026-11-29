@@ -197,6 +197,43 @@ A more specific reason, such as `projection_pending`, `lock_continuity_unverifie
 `controller_dependency`, keeps its own entry in the table. A client that meets another
 reason uses the code's defaults.
 
+**Launch provenance (run records; ADR-0006 §19.5 Q4).** `heimdall run`, `run
+--parent-binding` and `connect` write run records to `--meta-fd` or `--meta-file`, not
+to this protocol. On a remote runner, their `launching` and `prelaunch_failed` records
+carry `launch_provenance`. This is a list of `{source, provenance, passed}` with one entry
+per agent the launch looked at, the binding's agents first. Elsewhere the list is empty and
+is omitted. Records written before the field existed have no list, and they read as an
+empty one. The field only reports: what is refused and what is passed are unchanged.
+
+- `provenance` is `runner_managed` (the runner's own signer), `independently_managed` (a
+  local signer verified as independent of any controller; nothing records one yet),
+  `controller_dependency` (an agent inherited from the SSH session that started the
+  runner's process) or `unknown` (anything else, an ordinary local path included).
+- `source` names the agent, never by its socket or pipe path and never by the variable's
+  value:
+  - `SSH_AUTH_SOCK` is the agent the launching process inherited.
+  - `binding:<identity_id>` is an agent a pair of the binding names, by the pair's
+    `identity` as `consumer.pairs[].identity` and `inspect identities` show it. When
+    several pairs name one agent, the first pair is used.
+  - `binding:signing_endpoint` is the binding's signing endpoint when no pair names it.
+    This is the runner signer's endpoint of a managed binding.
+  - `identity_agent:<profile>` is, for `connect` to an existing-access alias, an agent the
+    alias's own `IdentityAgent` names. `<profile>` is the first built-in invocation profile
+    that names it, one of the fixed set `shell`, `exec`, `subsystem:sftp`; never a
+    user-chosen label.
+- `passed` says whether the work gets the agent in `SSH_AUTH_SOCK`. It is always `false` in
+  `prelaunch_failed`, because nothing was launched.
+- The list is empty when the refusal precedes planning: a `connect` refused for an
+  undetermined `IdentityAgent` writes `prelaunch_failed` without entries in 1.0.
+- An unattended launch refused with `CAPABILITY_UNAVAILABLE` / `controller_dependency` or
+  `dependency_provenance_unknown` writes `prelaunch_failed` with that code and reason.
+  Its entries show which agent caused the refusal: the binding's entry with that provenance.
+  A client reports that agent and does not retry the work unattended. For
+  `controller_dependency`, the work needs an agent that does not come from the
+  controller's session. For `unknown`, the agent's custody must be established first. An
+  entry for the inherited `SSH_AUTH_SOCK` never causes a refusal: that agent is never
+  passed.
+
 Use the [code table][codes] for code defaults. Exit classes are a CLI
 convention. IPC sends envelopes.
 

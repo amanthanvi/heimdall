@@ -2828,6 +2828,32 @@ dropped records retried without its epoch could run again).
 - **Q4:** `LaunchProvenance` with M06's four values (`runner_managed`, `independently_managed`,
   `controller_dependency`, `unknown`); the unattended refusal already carries its reasons
   (`controller_dependency`, `dependency_provenance_unknown`). Attachment to the run record is U3.
+  Emitted (M07 W10, 2026-11-29). The `launching` and `prelaunch_failed` records of runner work
+  carry `launch_provenance`, a list of `LaunchProvenanceEntry {source, provenance, passed}`
+  with one entry per agent the launch looked at, the binding's agents first. It is filled from
+  `heimdall_runtime::runner_launch`'s reports: `plan_launch` returns them with its unattended
+  refusal too. The list is omitted when empty, and a record without it reads as an empty list.
+  The field is reporting only: what is refused and what is passed, and the refusal's code,
+  reason, next and effect, are unchanged, and the stderr line stays. `passed` is `false` in
+  every `prelaunch_failed` entry. `source` grammar:
+  - `SSH_AUTH_SOCK` names the agent the launching process inherited.
+  - A binding can name more than one agent, so a binding's agents use `binding:<id>`. The CLI
+    collects one per pair endpoint plus the signing endpoint (`crates/heimdall/src/
+    launch_flow.rs` `runner_work`), and `plan_launch` reports each distinct one. `<id>` is the
+    pair's `identity` (`consumer.pairs[].identity`, as `inspect identities` shows it; the first
+    pair when several name one agent), or `signing_endpoint` for the binding's signing endpoint
+    that no pair names.
+  - `connect` to an existing-access alias has no binding. Its alias's agents are
+    `identity_agent:<profile>`, by the first built-in invocation profile whose `IdentityAgent`
+    names that agent; `<profile>` is one of the closed set `shell`, `exec`, `subsystem:sftp`
+    (`heimdall_launch::eligibility::required_profiles`), never a user-chosen label and never a
+    command (`exec:<command>` is never a source).
+  - A source is never a socket or pipe path, and never the variable's value: fixed tokens and
+    public IDs only, because run records travel (support bundles, pasted output).
+  - `passed` is always `false` in `prelaunch_failed`: work that never started received nothing.
+  - The list is empty when the refusal precedes planning (a `connect` refused for an
+    undetermined `IdentityAgent`) in 1.0; entries there are post-1.0.
+
 - **Q5, Q6:** §19.3.
 - **Q7:** `inspect request <REQUEST_ID>` (`RequestView`: `state` `in_progress` | `completed` |
   `not_found`, `operation_id?`, `code?`, `request_epoch`), scoped to the caller's own namespace;

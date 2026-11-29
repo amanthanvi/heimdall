@@ -138,7 +138,10 @@ pub(crate) fn run_with(
                         .unwrap_or_default()
                 }),
                 delta: prepared.delta,
-                meta: launch_flow::with_ids(meta, prepared.operation, prepared.binding),
+                meta: launch_flow::with_launch_provenance(
+                    launch_flow::with_ids(meta, prepared.operation, prepared.binding),
+                    prepared.launch_provenance,
+                ),
                 hooks,
             },
         ),
@@ -159,6 +162,9 @@ pub(crate) struct Prepared {
     /// user's arguments unchanged.
     pub(crate) args: Option<Vec<OsString>>,
     pub(crate) delta: EnvDelta,
+    /// ⟨M07 W10 Q4⟩ The agents runner work's launch looked at, which the `launching` record
+    /// reports (`launch_flow::runner_work`; empty on any other installation).
+    pub(crate) launch_provenance: Vec<heimdall_contract::run_record::LaunchProvenanceEntry>,
     pub(crate) operation: Option<heimdall_contract::ids::OperationId>,
     pub(crate) binding: Option<heimdall_contract::ids::BindingId>,
     /// ⟨M03⟩ Windows: the contained launch of the verified `ssh` (module docs).
@@ -465,12 +471,13 @@ fn prepare(ctx: &Ctx, args: &RunArgs, hooks: &LaunchHooks) -> Result<Prepared, R
         // ⟨M06 W5⟩ On a remote runner the work starts from the clean environment
         // (`launch_flow::runner_work`); on any other installation the delta is unchanged.
         let managed = bound_data.credential_mechanism == launch_flow::MANAGED_CERTIFICATE;
-        let delta = launch_flow::runner_work(ctx, &consumer, managed, delta, &env)
+        let work = launch_flow::runner_work(ctx, &consumer, managed, delta, &env)
             .map_err(|f| (f, Some(ids.clone())))?;
         Ok(Prepared {
             program,
             args: owned_args,
-            delta,
+            delta: work.delta,
+            launch_provenance: work.launch_provenance,
             operation: ids.0,
             binding: ids.1,
             contained,
@@ -639,8 +646,10 @@ mod contained {
         prepared: Prepared,
         meta: Option<heimdall_launch::meta::SideChannel>,
     ) -> ExitCode {
-        let meta =
-            launch_flow::with_ids(meta, prepared.operation.clone(), prepared.binding.clone());
+        let meta = launch_flow::with_launch_provenance(
+            launch_flow::with_ids(meta, prepared.operation.clone(), prepared.binding.clone()),
+            prepared.launch_provenance.clone(),
+        );
         let Some(binding) = prepared.binding.clone() else {
             let mut meta = meta;
             return launch_flow::fail(

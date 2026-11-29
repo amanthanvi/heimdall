@@ -27,6 +27,13 @@
           "type": "integer",
           "format": "int32"
         },
+        "launch_provenance": {
+          "description": "⟨rev7; M07 W10 Q4⟩ Runner work only: every agent the launch looked at, with its\nprovenance (reporting only). Nothing was launched, so no entry was passed.\nOmitted when empty (every launch that is not runner work, and a record written\nbefore the field existed).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LaunchProvenanceEntry"
+          }
+        },
         "operation_id": {
           "description": "The operation, when one was created.",
           "anyOf": [
@@ -93,6 +100,13 @@
         "executable": {
           "description": "The resolved executable.",
           "type": "string"
+        },
+        "launch_provenance": {
+          "description": "⟨rev7; M07 W10 Q4⟩ Runner work only: every agent the launch looked at, with its\nprovenance and whether the work gets it (reporting only). Omitted when empty\n(every launch that is not runner work, and a record written before the field\nexisted).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LaunchProvenanceEntry"
+          }
         },
         "operation_id": {
           "description": "The operation.",
@@ -413,6 +427,54 @@
           "type": "string",
           "const": "command"
         }
+      ]
+    },
+    "LaunchProvenance": {
+      "description": "⟨rev7⟩ Where an agent that runner work would inherit comes from (the contract owner's\nruling on U0-Q4), with M06's values (`heimdall_runtime::runner_launch`'s\n`DependencyProvenance`). ⟨M07 W10 Q4⟩ Reported in the `launching` and `prelaunch_failed`\nrecords' `launch_provenance` list (reporting only), beside the stderr line. The unattended\nrefusal carries its reason under the code it answers (`CAPABILITY_UNAVAILABLE` /\n`controller_dependency` or `dependency_provenance_unknown`).",
+      "oneOf": [
+        {
+          "description": "The runner's own agent (clean).",
+          "type": "string",
+          "const": "runner_managed"
+        },
+        {
+          "description": "An agent the runner's owner manages independently of any controller (clean).",
+          "type": "string",
+          "const": "independently_managed"
+        },
+        {
+          "description": "An agent that depends on a controller's session (refused for unattended work).",
+          "type": "string",
+          "const": "controller_dependency"
+        },
+        {
+          "description": "Undetermined (refused for unattended work).",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    },
+    "LaunchProvenanceEntry": {
+      "description": "⟨rev7⟩ One agent's provenance, as a run record reports it.",
+      "type": "object",
+      "properties": {
+        "passed": {
+          "description": "Whether the work received it.",
+          "type": "boolean"
+        },
+        "provenance": {
+          "description": "Its provenance.",
+          "$ref": "#/$defs/LaunchProvenance"
+        },
+        "source": {
+          "description": "Which agent: `SSH_AUTH_SOCK` (the one the launching process inherited), or a name\nfor an agent the binding or the alias names (docs/api/local-protocol.md, \"Launch\nprovenance\"). Never a socket or pipe path, and never the variable's value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "provenance",
+        "passed"
       ]
     },
     "OperationId": {
