@@ -216,17 +216,25 @@ fn refused(code: Code, message: &str) -> OpError {
 /// scope's ID) are each in the form it generates: `<prefix>_<32 lowercase hex>`
 /// ([`heimdall_app::remote_ingress::is_generated_id`], the check of the other peer-ID ingress
 /// screens). Owner-named IDs (a policy's, a profile's) are not generated and are not screened.
-fn generated_ids(effect: &EffectId, target: &EffectTarget) -> bool {
+/// ⟨M08 W4-RF3b, item 6⟩ `None` when they are; otherwise the name of the first field that is
+/// not (the effect's own ID first), for the refusal. The name only, never the value.
+fn off_form_id(effect: &EffectId, target: &EffectTarget) -> Option<&'static str> {
     use heimdall_app::remote_ingress::is_generated_id;
-    let target_ok = match target {
-        EffectTarget::GrantRevoke { grant, .. } => is_generated_id(grant.as_str(), GrantId::PREFIX),
+    if !is_generated_id(effect.as_str(), EffectId::PREFIX) {
+        return Some("the effect ID");
+    }
+    match target {
+        EffectTarget::GrantRevoke { grant, .. }
+            if !is_generated_id(grant.as_str(), GrantId::PREFIX) =>
+        {
+            Some("the grant ID")
+        }
         EffectTarget::PolicyCutoff {
             scope: PolicyTarget::Workspace { workspace },
             ..
-        } => is_generated_id(workspace.as_str(), WorkspaceId::PREFIX),
-        _ => true,
-    };
-    target_ok && is_generated_id(effect.as_str(), EffectId::PREFIX)
+        } if !is_generated_id(workspace.as_str(), WorkspaceId::PREFIX) => Some("the scope ID"),
+        _ => None,
+    }
 }
 
 /// ⟨M08 W4 SEC-3b; ADR-0012 §7.4 as amended 2026-11-27 (the override)⟩ A delivered effect
@@ -390,11 +398,15 @@ impl RunnerSync {
         }
         // ⟨M08 W4-RF3, item 6⟩ A co-controller's IDs are screened here, at the runner's
         // ingress, before anything is applied or stored (the delivering controller keeps the
-        // effect in its outbox).
-        if !generated_ids(effect, target) {
+        // effect in its outbox). ⟨M08 W4-RF3b, item 6⟩ The refusal names the field, and carries
+        // no reason token (one is post-1.0).
+        if let Some(field) = off_form_id(effect, target) {
             return Err(refused(
                 Code::UsageError,
-                "an ID in this effect is not in the form a runtime generates; nothing was applied",
+                &format!(
+                    "{field} in this effect is not in the form a runtime generates; nothing was \
+                     applied"
+                ),
             ));
         }
         let key = EffectKey {
@@ -708,9 +720,9 @@ impl RunnerSync {
                 let was_fired = prior.as_ref().is_some_and(|a| {
                     matches!(a.record, AppliedRecord::PolicyRevision { fired: true, .. })
                 });
-                let ack = EffectAck {
+                let mut ack = EffectAck {
                     key,
-                    applied_at: prior.map_or(now, |a| a.applied_at),
+                    applied_at: prior.as_ref().map_or(now, |a| a.applied_at),
                     record: AppliedRecord::PolicyRevision {
                         scope_key,
                         runner_seq: stored.record().runner_seq,
@@ -719,6 +731,12 @@ impl RunnerSync {
                         fired: apply.fired || was_fired,
                     },
                 };
+                // ⟨M08 W4-RF3b; ADR-0012 §7.4 "Coverage"⟩ A redelivery records the policies
+                // recorded before and those it applied to now: a scope that holds fewer
+                // policies now (a workspace reconciled since) never shrinks the coverage.
+                if let Some(prior) = &prior {
+                    ack.record.keep_recorded_coverage(&prior.record);
+                }
                 tx.record_remote_effect_ack(&ack)?;
                 Ok(ack)
             })

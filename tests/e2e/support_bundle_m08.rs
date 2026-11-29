@@ -1601,3 +1601,44 @@ fn neither_doctor_nor_the_bundle_holds_the_instance_lock_at_its_prompt() {
     );
     no_runtime_was_started(&w);
 }
+
+/// ⟨M08 W4-RF3b, item 7⟩ An effectful command that starts the runtime on demand while a
+/// diagnostic read holds the instance lock (this process holds it, standing in for a running
+/// `heimdall doctor` or `heimdall support bundle` reading the stopped store) reports the lock's
+/// refusal as soon as the runtime it spawned exits on it: `SERVICE_UNAVAILABLE` (exit 5),
+/// effect `none`, the lock's text and `retry_after` (1000 ms). Before, the client waited the
+/// start's 30 s and said "the runtime did not become ready in time". No runtime serves.
+#[test]
+fn an_on_demand_start_refused_by_the_instance_lock_says_so_at_once() {
+    let w = World::new();
+    let (store, _db) = w.store(|_| Ok(()));
+    drop(store);
+    let paths = w.paths();
+    let held = heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir).unwrap();
+    let started = Instant::now();
+    let out = w.heimdall(&["--json", "access", "pause", "pol"]);
+    let waited = started.elapsed();
+    drop(held);
+    let env = envelope(&out);
+    assert_eq!(out.status.code(), Some(5), "{}", env["data"]["error"]);
+    assert_eq!(env["code"], "SERVICE_UNAVAILABLE");
+    let error = &env["data"]["error"];
+    assert_eq!(error["effect_status"], "none");
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("holds the instance lock briefly while it reads the state"),
+        "not the lock's refusal (waited {waited:?}): {message}"
+    );
+    assert_eq!(env["next"]["action"], "retry_after", "{}", env["next"]);
+    assert_eq!(env["next"]["retry_after_ms"], 1000, "{}", env["next"]);
+    assert!(
+        waited < Duration::from_secs(30),
+        "the client waited the start's timeout: {waited:?}"
+    );
+    assert!(
+        heimdall_runtime::instance::InstanceInfo::read_valid(&paths.runtime_dir)
+            .unwrap()
+            .is_none(),
+        "a runtime serves"
+    );
+}

@@ -77,8 +77,10 @@ pub struct SafeNow {
     /// The accepted observation (its `wall` is [`Self::base_wall`]).
     pub anchor: TimeAnchor,
     /// The accepted wall time raised to the persisted high-water mark
-    /// ([`Self::comparison_wall`]). Never a base for a new instant.
-    pub mark: Timestamp,
+    /// ([`Self::comparison_wall`]). Never a base for a new instant. ⟨M08 W4-RF3b, item 5⟩ Not
+    /// public: only the gate's own observations in this crate set it, so no caller outside
+    /// it can build or change a comparison instant; [`Self::comparison_wall`] reads it.
+    pub(crate) mark: Timestamp,
     /// Sync report at the time of acceptance (for evidence).
     pub sync: SyncStatus,
     /// How far the accepted wall time may lag the truth

@@ -1368,6 +1368,77 @@ fn restore_keeps_a_cutoff_that_fired_after_the_backup() {
     ));
 }
 
+/// ⟨M08 W4-RF3b, item 1⟩ A cutoff's recorded coverage only grows across a restore too: the
+/// backup's acknowledgement records P and Q, and the replaced generation's records neither (an
+/// earlier build's redelivery after the workspace was reconciled). The restored
+/// acknowledgement records both, so the whole-effect rule still holds for them.
+#[test]
+fn restore_keeps_every_policy_either_generation_recorded_as_covered() {
+    use crate::ext_effects::{
+        AppliedRecord, EffectAck, EffectKey, PolicyRevisionKind, PolicyRevisionRecord,
+    };
+    use heimdall_contract::ids::{EffectId, PolicyId, WorkspaceId};
+    use heimdall_contract::remote::EffectTarget;
+    use heimdall_contract::trust::PolicyTarget;
+
+    let home = Home::new();
+    let scope = PolicyTarget::Workspace {
+        workspace: WorkspaceId::from_random_bytes([4; 16]),
+    };
+    let key = EffectKey {
+        producer: ClientId::from_random_bytes([3; 16]),
+        effect: EffectId::parse("eff_01").unwrap(),
+        target: EffectTarget::PolicyCutoff {
+            scope: scope.clone(),
+            at: at(10),
+            revision: 1,
+        },
+    };
+    let scope_key = crate::ext_effects::scope_key(&scope).unwrap();
+    let revision = PolicyRevisionRecord {
+        scope_key: scope_key.clone(),
+        scope,
+        producer: key.producer.clone(),
+        revision: 1,
+        runner_seq: 0,
+        kind: PolicyRevisionKind::Cutoff,
+        effect: key.effect.clone(),
+        received_at: at(10),
+        cutoff_at: Some(at(10)),
+        fired_uncertain_at: None,
+        in_force: true,
+    };
+    let both = vec![
+        PolicyId::parse("ws-p").unwrap(),
+        PolicyId::parse("ws-q").unwrap(),
+    ];
+    let write_ack = |tx: &mut Txn<'_>, policies: Vec<PolicyId>| {
+        let stored = tx.record_remote_policy_revision(&revision)?;
+        tx.record_remote_effect_ack(&EffectAck {
+            key: key.clone(),
+            applied_at: at(10),
+            record: AppliedRecord::PolicyRevision {
+                scope_key: scope_key.clone(),
+                runner_seq: stored.record().runner_seq,
+                policies,
+                cutoff_at: Some(at(10)),
+                fired: true,
+            },
+        })
+    };
+    home.write(|tx| write_ack(tx, both.clone()));
+    let backup = home.backup("before-redelivery.db");
+    home.write(|tx| write_ack(tx, Vec::new()));
+
+    home.restore(&backup).unwrap();
+    let ack = home.read(|tx| Ok(tx.remote_effect_ack(&key)?.unwrap()));
+    assert!(
+        matches!(&ack.record, AppliedRecord::PolicyRevision { policies, .. } if *policies == both),
+        "the restore dropped a covered policy: {:?}",
+        ack.record
+    );
+}
+
 #[test]
 fn restore_keeps_the_maximum_time_high_water_mark() {
     let home = Home::new();

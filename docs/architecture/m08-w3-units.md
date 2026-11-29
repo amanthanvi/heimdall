@@ -451,6 +451,22 @@ have landed.
   - **W4R-03 is closed by RF3 item 6, pending the joint re-check.** That re-check confirms by name
     that an off-form ID in any of the three fields is refused at `deliver_effect` with nothing
     stored, with its revert proof.
+- **W4-RF1b and W4-RF3b (Opus) integrated.** In the RF1b integration, `doctor_cmd::managed_facts`
+  takes the caller's open. `doctor` and the bundle pass the lock-holding open, and the TUI passes
+  `open_store_read_only` (one call in M07's `tui/worker.rs`; W10 expects the conflict).
+  - **RF3b:**
+    - recorded coverage only grows, at redelivery and restore, with a revert proof;
+    - the whole-effect clear lifts every covered policy that still exists;
+    - a new request's window bound uses the raw reading;
+    - `From<Timestamp> for Instants` is removed;
+    - the on-demand start reports the diagnostic lock at once;
+    - the no-rename seam is debug-only;
+    - the UTF-8 `--out` refusal names its cause;
+    - W4F-R-1 is fixed.
+  - **The joint re-check** of RF1b, RF3 and RF3b runs at this tip, on Grok via Cursor.
+  - **`integration_projection_git` failed once under load** (4 of 47, `git_config_unreadable`), in
+    RF1b's focused run, while both build slots were busy. Run alone, and in the full `localenv`
+    rerun, it passed. If it fails in the gate, it is diagnosed, not called load.
 
 **H13's reader side and M07.** H13 is one change, owned by U2b-2. Its readers today are M07's:
 - the TUI's request paths (`crates/heimdall/src/tui/worker.rs`, `tui/m05.rs`, `tui/m07.rs`);

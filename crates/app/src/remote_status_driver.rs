@@ -471,8 +471,16 @@ pub fn forwarded_ask(
              controller records exactly the deadline it asked for",
         ));
     };
-    let deadline = heimdall_domain::time::resolve_deadline(until, now, FORWARD_MAX_WINDOW)
-        .map_err(|_| forward_usage("the deadline cannot be read, has passed, or is too far"))?;
+    // ⟨M08 W4-RF3b, item 5⟩ One reading in both roles is correct here: `now` is this
+    // controller's own clock read directly (its caller passes `clock.wall()`), not a time
+    // gate's observation, so no high-water mark raised it and its comparison instant is its
+    // base. What the runner admits is decided by the runner's own gate.
+    let deadline = heimdall_domain::time::resolve_deadline(
+        until,
+        heimdall_domain::time::Instants::single(now),
+        FORWARD_MAX_WINDOW,
+    )
+    .map_err(|_| forward_usage("the deadline cannot be read, has passed, or is too far"))?;
     Ok(ForwardedAsk {
         pairs: request.scope.clone(),
         extensions: [heimdall_domain::issuance::EXTENSION_PTY.to_owned()]

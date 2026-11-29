@@ -53,9 +53,9 @@ use heimdall_domain::lifecycle::{GrantEvent, grant_transition};
 use heimdall_domain::operation::OperationKind;
 use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
 use heimdall_domain::time::{
-    Admission, AttendedTimeConfirmation, Clock, Deadline, GateInput, GrantAnchor, SyncStatus,
-    TimeAnchor, TimePolicy, TimeStatus, TimeSync, TimeUncertainty, accepted_tolerance, admission,
-    anchor_grant, anchor_grant_with_tolerance, gate, is_expired, next_high_water,
+    Admission, AttendedTimeConfirmation, Clock, Deadline, GateInput, GrantAnchor, Instants,
+    SyncStatus, TimeAnchor, TimePolicy, TimeStatus, TimeSync, TimeUncertainty, accepted_tolerance,
+    admission, anchor_grant, anchor_grant_with_tolerance, gate, is_expired, next_high_water,
     next_runtime_anchor, resolve_deadline, shorten,
 };
 use heimdall_testkit::{ScriptedTimeSync, VirtualClock, assert_no_canary};
@@ -109,7 +109,7 @@ impl Model {
         let policy = TimePolicy::default();
         let deadline = resolve_deadline(
             &DeadlineIntent::Duration(intent.to_owned()),
-            clock.wall(),
+            Instants::single(clock.wall()),
             MAX_WINDOW,
         )
         .unwrap();
@@ -758,7 +758,7 @@ fn duration_retry_after_restart_hashes_equal_and_keeps_original_instant() {
     );
     // The replay returns the persisted deadline. Resolving again would move the
     // instant later, which is exactly what must never happen.
-    let would_be = resolve_deadline(&intent, m.clock.wall(), MAX_WINDOW).unwrap();
+    let would_be = resolve_deadline(&intent, Instants::single(m.clock.wall()), MAX_WINDOW).unwrap();
     assert!(would_be.effective > persisted.effective);
     assert_eq!(m.deadline, persisted);
     assert_eq!(m.deadline.effective, shift(t0(), 2 * 3600));
@@ -777,7 +777,7 @@ fn deadline_errors_never_echo_input() {
         DeadlineIntent::Absolute(format!("2026-10-02T10:00:00[{canary}]")),
         DeadlineIntent::Duration(format!("1h {canary}")),
     ] {
-        let err = resolve_deadline(&intent, now, MAX_WINDOW).unwrap_err();
+        let err = resolve_deadline(&intent, Instants::single(now), MAX_WINDOW).unwrap_err();
         assert_no_canary(&err.to_string());
         assert_no_canary(&format!("{err:?}"));
     }

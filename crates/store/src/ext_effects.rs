@@ -173,7 +173,9 @@ pub enum AppliedRecord {
         /// The runner-side apply order.
         runner_seq: u64,
         /// The runner's policies the effect applied to (empty: no policy of that scope
-        /// exists on the runner; the revision row is still durable).
+        /// exists on the runner; the revision row is still durable). ⟨M08 W4-RF3b⟩ It only
+        /// grows: a redelivery of the key, and a restore, keep every policy recorded before
+        /// ([`AppliedRecord::keep_recorded_coverage`]).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         policies: Vec<PolicyId>,
         /// A cutoff: the instant the row keeps (the owner's, or an earlier redelivered one).
@@ -184,6 +186,32 @@ pub enum AppliedRecord {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         fired: bool,
     },
+}
+
+impl AppliedRecord {
+    /// ⟨M08 W4-RF3b; ADR-0012 §7.4 "Coverage"⟩ Recorded coverage only grows. When this record
+    /// replaces `prior`, an earlier record of the same effect, every policy `prior` recorded
+    /// stays recorded, first, followed by each policy of this record that `prior` lacks. A
+    /// redelivery that finds fewer policies in the scope (a workspace reconciled since, a
+    /// policy removed) so never drops one from the cutoff's coverage. A grant tombstone has no
+    /// coverage, and is unchanged.
+    pub fn keep_recorded_coverage(&mut self, prior: &AppliedRecord) {
+        if let (
+            AppliedRecord::PolicyRevision { policies, .. },
+            AppliedRecord::PolicyRevision {
+                policies: recorded, ..
+            },
+        ) = (self, prior)
+        {
+            let mut grown = recorded.clone();
+            for p in policies.drain(..) {
+                if !grown.contains(&p) {
+                    grown.push(p);
+                }
+            }
+            *policies = grown;
+        }
+    }
 }
 
 /// The runner's acknowledgement of one effect (`remote_effect_acks.ack_json`, and the
@@ -1182,8 +1210,9 @@ impl Txn<'_> {
     /// delivered revision `row` covers: every policy an acknowledgement of it recorded when its
     /// effect was applied. That is the row's own acknowledgement and each one the runner
     /// coalesced into the row (which names the row's `runner_seq`). Not today's set of
-    /// policies with a pause or a cutoff. Each policy once, in ID order; empty when no
-    /// acknowledgement names the row. Reads only.
+    /// policies with a pause or a cutoff. ⟨M08 W4-RF3b⟩ A redelivery or a restore never drops
+    /// a recorded policy ([`AppliedRecord::keep_recorded_coverage`]), so coverage only grows.
+    /// Each policy once, in ID order; empty when no acknowledgement names the row. Reads only.
     pub fn remote_revision_coverage(
         &mut self,
         row: &PolicyRevisionRecord,

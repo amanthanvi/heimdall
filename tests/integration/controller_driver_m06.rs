@@ -980,6 +980,9 @@ async fn w4c3_one_policy_cannot_lift_a_shared_cutoff() {
     one_policy_cannot_lift_a_shared_cutoff(false).await;
 }
 
+/// ⟨M08 W4-RF3b, item 2⟩ Pins a coalesced row's coverage, the union over every
+/// acknowledgement naming it (`w4_rf3::w4c_r1_a_clear_of_the_whole_covered_set_names_the_effect`
+/// too).
 #[tokio::test]
 async fn w4c3_one_policy_cannot_lift_a_coalesced_cutoff() {
     one_policy_cannot_lift_a_shared_cutoff(true).await;
@@ -1556,6 +1559,11 @@ mod w4_rf3 {
     /// the row recorded, so a delivery the runner coalesced into the row counts: once the
     /// row's first policy is gone, clearing the policy only the coalesced delivery covered is
     /// the whole lift, and names the row.
+    ///
+    /// ⟨M08 W4-RF3b, item 2⟩ The orchestrator confirmed that reading: a coalesced row's
+    /// coverage is the union over every acknowledgement naming it. This test and
+    /// `w4c3_one_policy_cannot_lift_a_coalesced_cutoff` pin it: each fails when coverage counts
+    /// only the row's own acknowledgement.
     #[tokio::test]
     async fn w4c_r1_a_clear_of_the_whole_covered_set_names_the_effect() {
         // Every covered policy, through a target that is not the delivered scope.
@@ -1853,6 +1861,9 @@ mod w4_rf3 {
     /// workspace scope ID is not in the form a runtime generates is refused `USAGE_ERROR`,
     /// effect `none`, and nothing is stored (no revision, no acknowledgement, no tombstone, no
     /// policy change). The same cutoff with a generated effect ID applies.
+    ///
+    /// ⟨M08 W4-RF3b, item 6⟩ The refusal names the field that is off its form (the effect ID,
+    /// the grant ID or the scope ID), never its value; it carries no reason token.
     #[tokio::test]
     async fn item6_a_delivery_with_off_form_ids_is_refused_and_stores_nothing() {
         let r = rig().await;
@@ -1865,6 +1876,7 @@ mod w4_rf3 {
                     at: now,
                     revision: 1,
                 },
+                ("the effect ID", "eff_1"),
             ),
             (
                 effect(69),
@@ -1872,6 +1884,7 @@ mod w4_rf3 {
                     grant: GrantId::parse("grant_x").unwrap(),
                     grant_generation: 1,
                 },
+                ("the grant ID", "grant_x"),
             ),
             (
                 effect(69),
@@ -1882,9 +1895,10 @@ mod w4_rf3 {
                     at: now,
                     revision: 1,
                 },
+                ("the scope ID", "ws_x"),
             ),
         ];
-        for (e, target) in &cases {
+        for (e, target, (field, value)) in &cases {
             let refused = r.deliver(&controller_b(), e, target).await.unwrap_err();
             assert_eq!(
                 refused.code,
@@ -1893,6 +1907,12 @@ mod w4_rf3 {
                 refused.message
             );
             assert_eq!(refused.effect_status, EffectStatus::None, "{target:?}");
+            assert!(
+                refused.message.contains(field) && !refused.message.contains(value),
+                "the refusal does not name the field ({field}) alone: {}",
+                refused.message
+            );
+            assert_eq!(refused.reason, None, "{target:?}");
             let key = EffectKey {
                 producer: controller_b(),
                 effect: e.clone(),
@@ -1969,6 +1989,348 @@ mod w4_rf3 {
             "the decision's created_at came from the mark ({mark})"
         );
         assert_eq!(d.expires_at, plus(raw, DEFAULT_DECISION_LIFETIME));
+    }
+
+    /// ⟨M08 W4-RF3b; the orchestrator's rulings on W4-RF3's questions⟩ A cutoff's recorded
+    /// coverage only grows, and the whole-effect lift reaches every covered policy that still
+    /// exists, whatever its scope now. Disposable state only, as above.
+    mod rf3b {
+        use std::collections::BTreeSet;
+
+        use super::*;
+
+        /// Workspace W, the scope controller B cuts off.
+        fn ws() -> WorkspaceId {
+            WorkspaceId::from_random_bytes([0x3a; 16])
+        }
+
+        /// Workspace W', the record a reconcile of W moves W's policies to.
+        fn ws_moved() -> WorkspaceId {
+            WorkspaceId::from_random_bytes([0x3b; 16])
+        }
+
+        fn p_id() -> PolicyId {
+            PolicyId::parse("ws-p").unwrap()
+        }
+
+        fn q_id() -> PolicyId {
+            PolicyId::parse("ws-q").unwrap()
+        }
+
+        fn ids(list: &[PolicyId]) -> BTreeSet<PolicyId> {
+            list.iter().cloned().collect()
+        }
+
+        /// A copy of `pol` under `id`, in `workspace`, written as its owner would add one.
+        fn add_in(r: &Rig, id: &PolicyId, workspace: &WorkspaceId) {
+            let mut p = r.policy();
+            p.id = id.clone();
+            p.revision = heimdall_domain::policy::PolicyRevision(1);
+            p.workspace = Some(workspace.clone());
+            r.w.store
+                .transaction(|tx| tx.upsert_policy(&p, false))
+                .unwrap();
+        }
+
+        /// The owner's reconcile of `from` as it changes the policies
+        /// (`trust_m05::apply_reconcile`): each policy of `from` moves to `to`, at its next
+        /// revision.
+        fn reconcile(r: &Rig, from: &WorkspaceId, to: &WorkspaceId) {
+            r.w.store
+                .transaction(|tx| {
+                    for mut p in tx.policies()? {
+                        if p.workspace.as_ref() == Some(from) {
+                            p.workspace = Some(to.clone());
+                            p.revision.0 += 1;
+                            tx.upsert_policy(&p, false)?;
+                        }
+                    }
+                    Ok(())
+                })
+                .unwrap();
+        }
+
+        /// Controller B's cutoff of workspace W at `at` (revision 1).
+        fn ws_cutoff(at: Timestamp) -> EffectTarget {
+            EffectTarget::PolicyCutoff {
+                scope: PolicyTarget::Workspace { workspace: ws() },
+                at,
+                revision: 1,
+            }
+        }
+
+        /// The policies `record` says the effect applied to.
+        fn covered(record: &AppliedRecord) -> BTreeSet<PolicyId> {
+            match record {
+                AppliedRecord::PolicyRevision { policies, .. } => ids(policies),
+                AppliedRecord::GrantTombstone { .. } => BTreeSet::new(),
+            }
+        }
+
+        /// The policies the stored acknowledgement of B's effect `n` on `target` records.
+        fn recorded(r: &Rig, n: u8, target: &EffectTarget) -> BTreeSet<PolicyId> {
+            let key = EffectKey {
+                producer: controller_b(),
+                effect: effect(n),
+                target: target.clone(),
+            };
+            let ack =
+                r.w.store
+                    .transaction(|tx| tx.remote_effect_ack(&key))
+                    .unwrap()
+                    .unwrap();
+            covered(&ack.record)
+        }
+
+        /// The policies the pending decision `id` lists, as the owner is shown them.
+        async fn listed_of(r: &Rig, caller: &Caller, id: &DecisionId) -> BTreeSet<String> {
+            let view = r
+                .ops
+                .inspect(
+                    caller,
+                    InspectRequest {
+                        subject: InspectSubject::Decisions,
+                        preview: None,
+                        cwd: None,
+                        redact: false,
+                    },
+                )
+                .await
+                .unwrap();
+            view.data["decisions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|d| d["decision_id"] == id.as_str())
+                .and_then(|d| d["policies"].as_array())
+                .map(|listed| {
+                    listed
+                        .iter()
+                        .filter_map(|p| p["policy_id"].as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default()
+        }
+
+        /// Item 1, the regression: B's cutoff of W covers P and Q, and B's reply is lost (the
+        /// effect stays in its outbox). The owner reconciles W, so P and Q move to W'. B then
+        /// redelivers the same key, and W holds no policy any more. The acknowledgement still
+        /// records P and Q (the prior set ∪ the current one), and so a clear of P alone is a
+        /// partial lift: refused `DECISION_STALE` with the W4C-3 text, nothing applied, no
+        /// decision recorded.
+        #[tokio::test]
+        async fn a_redelivery_after_a_reconcile_keeps_the_coverage_and_a_partial_clear_is_refused()
+        {
+            let r = rig().await;
+            let now = now_of(&r.ops.timegate().check().await.unwrap());
+            let caller = owner(now);
+            add_in(&r, &p_id(), &ws());
+            add_in(&r, &q_id(), &ws());
+            let target = ws_cutoff(now);
+            let first = r
+                .deliver(&controller_b(), &effect(70), &target)
+                .await
+                .unwrap();
+            assert!(
+                matches!(
+                    first.record,
+                    AppliedRecord::PolicyRevision { fired: true, .. }
+                ),
+                "{first:?}"
+            );
+            assert_eq!(covered(&first.record), ids(&[p_id(), q_id()]));
+            // The reply is lost; the owner reconciles W; B redelivers the same key.
+            reconcile(&r, &ws(), &ws_moved());
+            let again = r
+                .deliver(&controller_b(), &effect(70), &target)
+                .await
+                .unwrap();
+            assert_eq!(rows_in_force(&r), vec![true]);
+
+            let before = pending_decisions(&r);
+            let refused = r
+                .ops
+                .policy(
+                    &caller,
+                    PolicyAction::ClearCutoff {
+                        policy_id: Some(p_id()),
+                        target: None,
+                    },
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(refused.code, Code::DecisionStale, "{}", refused.message);
+            assert!(refused.message.contains(WHOLE), "{}", refused.message);
+            assert_eq!(refused.effect_status, EffectStatus::None);
+            assert_eq!(pending_decisions(&r), before, "a decision was recorded");
+            assert_eq!(stored(&r, &p_id()).cutoff_at, Some(now));
+            assert_eq!(stored(&r, &q_id()).cutoff_at, Some(now));
+            assert_eq!(rows_in_force(&r), vec![true]);
+            // What the runner recorded, and what its reply to B said.
+            assert_eq!(
+                recorded(&r, 70, &target),
+                ids(&[p_id(), q_id()]),
+                "the redelivery shrank the recorded coverage"
+            );
+            assert_eq!(covered(&again.record), ids(&[p_id(), q_id()]), "the reply");
+        }
+
+        /// Item 1(b): after W is reconciled to W', the attended `clear_cutoff` of W (the
+        /// whole-effect lift the refusal directs the owner to) names B's effect and lists
+        /// every covered policy that still exists, P and Q, although neither is in W now. Its
+        /// approval clears both cutoffs and lifts the effect.
+        #[tokio::test]
+        async fn the_whole_effect_clear_reaches_covered_policies_reconciled_out_of_its_scope() {
+            let r = rig().await;
+            let now = now_of(&r.ops.timegate().check().await.unwrap());
+            let caller = owner(now);
+            add_in(&r, &p_id(), &ws());
+            add_in(&r, &q_id(), &ws());
+            r.deliver(&controller_b(), &effect(71), &ws_cutoff(now))
+                .await
+                .unwrap();
+            reconcile(&r, &ws(), &ws_moved());
+            let decide = approve(
+                &r.ops
+                    .policy(
+                        &caller,
+                        PolicyAction::ClearCutoff {
+                            policy_id: None,
+                            target: Some(PolicyTarget::Workspace { workspace: ws() }),
+                        },
+                    )
+                    .await
+                    .unwrap_err(),
+            );
+            let named = lifted_effects_of(&r, &caller, &decide.decision_id).await;
+            assert_eq!(named.as_array().map(Vec::len), Some(1), "{named}");
+            assert_eq!(named[0]["effect"], effect(71).as_str(), "{named}");
+            let both: BTreeSet<String> = [p_id(), q_id()]
+                .iter()
+                .map(|p| p.as_str().to_owned())
+                .collect();
+            assert_eq!(
+                listed_of(&r, &caller, &decide.decision_id).await,
+                both,
+                "the decision does not list the covered policies it unblocks"
+            );
+            r.ops.decide(&caller, decide).await.unwrap();
+            assert_eq!(stored(&r, &p_id()).cutoff_at, None, "P stayed blocked");
+            assert_eq!(stored(&r, &q_id()).cutoff_at, None, "Q stayed blocked");
+            assert_eq!(rows_in_force(&r), vec![false]);
+        }
+
+        /// Item 1(b): a covered policy that no longer exists neither stays nor blocks the
+        /// whole-effect lift. B's cutoff of W covers P and Q, and the owner removes P.
+        /// * A clear of Q alone is then the whole lift: it names the effect and lists Q only.
+        /// * After W is also reconciled to W' (Q moves), the attended `clear_cutoff` of W lists
+        ///   Q only, and its approval clears Q and lifts the effect.
+        #[tokio::test]
+        async fn a_removed_covered_policy_does_not_block_the_whole_effect_lift() {
+            for moved in [false, true] {
+                let r = rig().await;
+                let now = now_of(&r.ops.timegate().check().await.unwrap());
+                let caller = owner(now);
+                add_in(&r, &p_id(), &ws());
+                add_in(&r, &q_id(), &ws());
+                r.deliver(&controller_b(), &effect(72), &ws_cutoff(now))
+                    .await
+                    .unwrap();
+                r.ops
+                    .policy(&caller, PolicyAction::Remove { policy_id: p_id() })
+                    .await
+                    .unwrap();
+                let action = if moved {
+                    reconcile(&r, &ws(), &ws_moved());
+                    PolicyAction::ClearCutoff {
+                        policy_id: None,
+                        target: Some(PolicyTarget::Workspace { workspace: ws() }),
+                    }
+                } else {
+                    PolicyAction::ClearCutoff {
+                        policy_id: Some(q_id()),
+                        target: None,
+                    }
+                };
+                let decide = approve(&r.ops.policy(&caller, action).await.unwrap_err());
+                let named = lifted_effects_of(&r, &caller, &decide.decision_id).await;
+                assert_eq!(
+                    named.as_array().map(Vec::len),
+                    Some(1),
+                    "moved={moved}: {named}"
+                );
+                let only_q: BTreeSet<String> =
+                    std::iter::once(q_id().as_str().to_owned()).collect();
+                assert_eq!(
+                    listed_of(&r, &caller, &decide.decision_id).await,
+                    only_q,
+                    "moved={moved}"
+                );
+                r.ops.decide(&caller, decide).await.unwrap();
+                assert_eq!(stored(&r, &q_id()).cutoff_at, None, "moved={moved}");
+                assert_eq!(rows_in_force(&r), vec![false], "moved={moved}");
+            }
+        }
+
+        /// Item 3, the paired-session order (ruled: keep it): a paired session's targeted
+        /// cutoff applies its narrowing part before its lift refusal. B's cutoff of every
+        /// policy holds `pol` at `now`; `other-policy`, added after it, is cut at `now + 2h`.
+        /// Controller A's paired session asks every policy's cutoff at `now + 1h`: that
+        /// narrows `other-policy`, and would move `pol` past B's delivered cutoff, a lift only
+        /// the runner's local owner makes. The narrowing part is applied, and the refusal
+        /// (`CAPABILITY_UNAVAILABLE` / `role_insufficient`, effect `partial`) says what was
+        /// applied. Nothing widens and no decision is recorded.
+        #[tokio::test]
+        async fn a_paired_sessions_narrowing_part_is_applied_before_its_lift_refusal() {
+            let r = rig().await;
+            let now = now_of(&r.ops.timegate().check().await.unwrap());
+            deliver_cutoff(&r, 73, now, 1).await;
+            add(&r, &other_id(), None, Some(plus(now, 2 * HOUR)));
+            let before = pending_decisions(&r);
+            let asked = plus(now, HOUR);
+            let refused = r
+                .ops
+                .policy(
+                    &Rig::caller(&controller_a()),
+                    PolicyAction::Cutoff {
+                        policy_id: None,
+                        target: Some(PolicyTarget::All),
+                        at: asked,
+                    },
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(
+                stored(&r, &other_id()).cutoff_at,
+                Some(asked),
+                "the narrowing part was held back: {:?} {}",
+                refused.code,
+                refused.message
+            );
+            assert_eq!(
+                refused.code,
+                Code::CapabilityUnavailable,
+                "{}",
+                refused.message
+            );
+            assert_eq!(refused.reason.as_deref(), Some(reason::ROLE_INSUFFICIENT));
+            assert_eq!(refused.effect_status, EffectStatus::Partial);
+            assert!(
+                refused
+                    .message
+                    .contains("this request's narrowing part was applied")
+                    && refused.message.contains(other_id().as_str()),
+                "the answer does not say what was applied: {}",
+                refused.message
+            );
+            assert_eq!(
+                r.policy().cutoff_at,
+                Some(now),
+                "a paired session lifted it"
+            );
+            assert_eq!(rows_in_force(&r), vec![true]);
+            assert_eq!(pending_decisions(&r), before, "a decision was recorded");
+        }
     }
 }
 
@@ -3722,6 +4084,52 @@ mod grant_path {
             "the deadline was computed from the mark ({mark})"
         );
         assert_eq!(g.deadline.resolved_at, raw);
+    }
+
+    /// ⟨M08 W4-RF3b, item 4⟩ New authority is bounded by the raw reading. Just after a rollback
+    /// the gate tolerated, an `ensure` for the absolute deadline mark + W (W the runtime's
+    /// maximum window, 12 h here) is more than W after the raw reading, so it is refused
+    /// `USAGE_ERROR` ("exceeds the maximum window"), effect `none`, before any authority is
+    /// resolved.
+    #[tokio::test]
+    async fn w4_rf3b_an_absolute_deadline_at_the_mark_plus_the_window_is_refused() {
+        let (r, _materialized) = runner_rig().await;
+        let _a = issuing_controller(&r);
+        r.ops.timegate().check().await.unwrap();
+        r.w.clock.advance(MINUTE);
+        let mark = r.ops.timegate().check().await.unwrap().anchor.wall;
+        r.w.clock.set_wall(
+            mark.checked_sub(jiff::SignedDuration::from_secs(5))
+                .unwrap(),
+        );
+        let raw = r
+            .ops
+            .timegate()
+            .check()
+            .await
+            .expect("a rollback inside the tolerance")
+            .anchor
+            .wall;
+        assert!(raw < mark);
+        let local = Caller::unattended(CallerContext {
+            principal: PrincipalRef::UnixUser { uid: 1000 },
+            role: ClientRole::Owner,
+            remote_client: None,
+        });
+        let mut request = ensure_request(&r, "rf3b-window", &["h1"]);
+        request.work_id = WorkId::parse("job-rf3b").unwrap();
+        request.until = Some(DeadlineIntent::Absolute(plus(mark, 12 * HOUR).to_string()));
+        let e = r.ops.ensure(&local, request).await.unwrap_err();
+        assert_eq!(e.code, Code::UsageError, "{e:?}");
+        assert!(
+            e.message.contains("exceeds the maximum window"),
+            "{}",
+            e.message
+        );
+        assert_eq!(
+            e.effect_status,
+            heimdall_contract::envelope::EffectStatus::None
+        );
     }
 
     /// What this controller asks is exactly what it records: pairs and a deadline it named.

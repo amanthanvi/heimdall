@@ -38,9 +38,9 @@ use heimdall_contract::request::DeadlineIntent;
 use heimdall_contract::{Code, GrantState, Timestamp};
 use heimdall_domain::lifecycle::{GrantEvent, grant_transition};
 use heimdall_domain::time::{
-    Admission, AttendedTimeConfirmation, Clock, Deadline, GrantAnchor, SyncStatus, TimeAnchor,
-    TimePolicy, TimeStatus, TimeSync, TimeUncertainty, admission, anchor_grant, is_expired,
-    resolve_deadline,
+    Admission, AttendedTimeConfirmation, Clock, Deadline, GrantAnchor, Instants, SyncStatus,
+    TimeAnchor, TimePolicy, TimeStatus, TimeSync, TimeUncertainty, admission, anchor_grant,
+    is_expired, resolve_deadline,
 };
 use heimdall_store::{FaultAction, FaultHook, FaultPoint, Store};
 use heimdall_testkit::{ScriptedTimeSync, VirtualClock, assert_no_canary};
@@ -158,7 +158,7 @@ impl Model {
         let gate = TimeGate::new(store.clone(), clock.clone(), sync.clone(), policy);
         let deadline = resolve_deadline(
             &DeadlineIntent::Duration(intent.to_owned()),
-            clock.wall(),
+            Instants::single(clock.wall()),
             MAX_WINDOW,
         )
         .unwrap();
@@ -991,10 +991,8 @@ async fn anchor_grant_in_the_same_boot_keeps_the_minimum() {
     assert_eq!(m.grant_anchor(), original);
 
     // Same bound, accepted within a tolerance: budget cut by it, bound kept.
-    let tolerant = SafeNow {
-        tolerance_used: 30 * SECOND,
-        ..safe.clone()
-    };
+    let mut tolerant = safe.clone();
+    tolerant.tolerance_used = 30 * SECOND;
     let got = m
         .gate
         .anchor_grant(&m.grant, &tolerant, m.deadline.effective)

@@ -1687,6 +1687,7 @@ pub enum SupportCommand {
         preview: bool,
         /// The file to write (created new, owner-only). The inverse map is written beside the
         /// bundle; keep both off shared storage.
+        /// Its name must be valid UTF-8 (the files are put at their names by a rename of text).
         #[arg(long, value_name = "FILE", required_unless_present = "preview")]
         out: Option<PathBuf>,
         /// Write identifiers typed as public (aliases, host names) instead of pseudonyms;

@@ -47,7 +47,90 @@ pub(crate) const CONTENT_MAX: usize = 1 << 20;
 // (the support bundle puts its two files at their names with it): Unix takes each directory as a
 // descriptor, Windows as a path. `rename_unsupported` says whether its error means the
 // filesystem has no such rename.
-pub use fsentry::{is_unsupported as rename_unsupported, rename_noreplace};
+pub use fsentry::is_unsupported as rename_unsupported;
+
+/// ⟨M08 W4-RF1b, W4U-02⟩ `fsentry`'s reviewed no-replace rename (Linux `RENAME_NOREPLACE`, macOS
+/// `RENAME_EXCL`), public for the workspace: an existing `to` is `AlreadyExists` and is never
+/// replaced; `from` and `to` are single names in the directories given as descriptors.
+/// [`rename_unsupported`] says whether its error means the filesystem has no such rename.
+/// ⟨M08 W4-RF3b, item 8⟩ A debug build's test seam can make it fail so on this thread
+/// ([`fail_rename_noreplace_as_unsupported_for_test`]).
+///
+/// # Errors
+/// The rename's error.
+#[cfg(unix)]
+pub fn rename_noreplace(
+    from_dir: std::os::fd::BorrowedFd<'_>,
+    from: &str,
+    to_dir: std::os::fd::BorrowedFd<'_>,
+    to: &str,
+) -> std::io::Result<()> {
+    #[cfg(debug_assertions)]
+    if rename_seam::unsupported_here() {
+        return Err(rename_seam::unsupported());
+    }
+    fsentry::rename_noreplace(from_dir, from, to_dir, to)
+}
+
+/// ⟨M08 W4-RF1b, W4U-02⟩ `fsentry`'s reviewed no-replace rename (`MoveFileExW` without
+/// `MOVEFILE_REPLACE_EXISTING`), public for the workspace: an existing `to` is `AlreadyExists`
+/// and is never replaced; `from` and `to` are single names in the directories given as paths.
+/// [`rename_unsupported`] says whether its error means the volume has no such rename.
+/// ⟨M08 W4-RF3b, item 8⟩ A debug build's test seam can make it fail so on this thread
+/// ([`fail_rename_noreplace_as_unsupported_for_test`]).
+///
+/// # Errors
+/// The rename's error.
+#[cfg(windows)]
+pub fn rename_noreplace(
+    from_dir: &std::path::Path,
+    from: &str,
+    to_dir: &std::path::Path,
+    to: &str,
+) -> std::io::Result<()> {
+    #[cfg(debug_assertions)]
+    if rename_seam::unsupported_here() {
+        return Err(rename_seam::unsupported());
+    }
+    fsentry::rename_noreplace(from_dir, from, to_dir, to)
+}
+
+/// ⟨M08 W4-RF3b, item 8⟩ **Test seam, debug builds only** (it does not exist in a release
+/// build): while set on this thread, [`rename_noreplace`] fails before it renames anything,
+/// with the error a filesystem without that rename gives (`ENOTSUP`; Windows
+/// `ERROR_NOT_SUPPORTED`), which [`rename_unsupported`] recognises. It lets a caller's refusal
+/// of such a filesystem be tested on any disk. Per thread, so tests running beside it are not
+/// affected. Returns the previous setting, for the test to restore.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn fail_rename_noreplace_as_unsupported_for_test(on: bool) -> bool {
+    rename_seam::UNSUPPORTED.with(|c| c.replace(on))
+}
+
+/// The debug-only state of [`fail_rename_noreplace_as_unsupported_for_test`].
+#[cfg(debug_assertions)]
+mod rename_seam {
+    thread_local! {
+        pub(super) static UNSUPPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    pub(super) fn unsupported_here() -> bool {
+        UNSUPPORTED.with(std::cell::Cell::get)
+    }
+
+    /// The error a filesystem without a no-replace rename gives.
+    pub(super) fn unsupported() -> std::io::Error {
+        #[cfg(unix)]
+        {
+            rustix::io::Errno::NOTSUP.into()
+        }
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Foundation::ERROR_NOT_SUPPORTED;
+            std::io::Error::from_raw_os_error(i32::try_from(ERROR_NOT_SUPPORTED).unwrap_or(50))
+        }
+    }
+}
 
 /// Where identities come from (additive, W2-U4a). `WithoutBirth` is the **test-only**
 /// identity source that m02-plan U4 `git_name_transitions_crash_at_every_point_reconciles`

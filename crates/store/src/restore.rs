@@ -942,12 +942,15 @@ fn carry_policy_revision(tx: &mut Txn<'_>, row: &Row) -> Result<()> {
 }
 
 /// Keep the replaced store's newer enforcement report, combining sticky cutoff evidence
-/// with the backup's acknowledgement and retaining the first apply time.
+/// with the backup's acknowledgement and retaining the first apply time. ⟨M08 W4-RF3b⟩ The
+/// coverage is merged the same way a redelivery merges it: every policy either generation
+/// recorded stays recorded ([`AppliedRecord::keep_recorded_coverage`]).
 fn carry_effect_ack(tx: &mut Txn<'_>, mut row: Row) -> Result<()> {
     let stored = text(&row, "ack_json").ok_or_else(unreadable_ack)?;
     let mut carried: EffectAck = codec::parse_doc(&stored).map_err(|_| unreadable_ack())?;
     if let Some(staged) = tx.remote_effect_ack(&carried.key)? {
         carried.applied_at = carried.applied_at.min(staged.applied_at);
+        carried.record.keep_recorded_coverage(&staged.record);
         if let (
             AppliedRecord::PolicyRevision {
                 cutoff_at, fired, ..

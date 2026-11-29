@@ -321,6 +321,36 @@ fn lift_kind(kind: PolicyRevisionKind) -> &'static str {
     }
 }
 
+/// ⟨M08 W4-RF3b; ADR-0012 §7.4 "Coverage"⟩ The stored policies that the local owner's lift of
+/// the delivered effects `lifts` ([`delivered_lifts`]) unblocks besides its target's own: every
+/// policy a lifted revision covers ([`heimdall_store::Txn::remote_revision_coverage`]) that
+/// still exists and that `action` widens, whatever its scope now. So a policy reconciled out of
+/// the delivered workspace is still lifted by that workspace's clear. A covered policy that no
+/// longer exists is not counted. Each policy once, in coverage order.
+fn covered_by_lifts(
+    tx: &mut Txn<'_>,
+    action: &PolicyAction,
+    lifts: &[DeliveredLift],
+) -> heimdall_store::Result<Vec<StandingPolicy>> {
+    let mut out: Vec<StandingPolicy> = Vec::new();
+    for l in lifts {
+        let Some(row) = tx.remote_policy_revision(&l.scope_key, &l.controller, l.revision)? else {
+            continue;
+        };
+        for id in tx.remote_revision_coverage(&row)? {
+            if out.iter().any(|p| p.id == id) {
+                continue;
+            }
+            if let Some(p) = tx.policy(&id)?
+                && change_of(action, &p) == Change::Widens
+            {
+                out.push(p);
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Whether `action` lifts a delivered effect ([`delivered_lifts`]).
 fn delivered_lift(tx: &mut Txn<'_>, action: &PolicyAction) -> heimdall_store::Result<bool> {
     Ok(!delivered_lifts(tx, action)?.is_empty())
@@ -407,8 +437,10 @@ fn action_policies(
 /// narrowed policies end at that instant too, so they never stay. Moving the whole covered set
 /// names the revision; moving part of it is refused `DECISION_STALE` and directs the owner to
 /// the attended `clear_cutoff` of the delivered scope, which names it whatever it covers
-/// ([`delivered_lifts`]) and so is never refused here. Called after a request's narrowing part
-/// is applied ([`Operations::policy_targeted`]) and again at approval ([`lift_binding`]).
+/// ([`delivered_lifts`]) and so is never refused here (⟨M08 W4-RF3b⟩ it also unblocks every
+/// covered policy that still exists, [`covered_by_lifts`]). Called after a request's
+/// narrowing part is applied ([`Operations::policy_targeted`]) and again at approval
+/// ([`lift_binding`]).
 fn covered_cutoff_lifts(
     tx: &mut Txn<'_>,
     action: &PolicyAction,
@@ -1062,12 +1094,6 @@ impl Operations {
                         }
                     };
                     let policies = resolve_target(tx, &target)?;
-                    let widened: BTreeMap<_, _> = policies
-                        .iter()
-                        .filter(|p| change_of(&action, p) == Change::Widens)
-                        .map(|p| (p.id.clone(), p.revision))
-                        .collect();
-                    let widened_ids = widened.keys().cloned().collect();
                     // ⟨M06 W5 `w5l`, `w5m` L1⟩ The local owner's targeted `resume` or
                     // `clear_cutoff` also lifts the delivered effects of exactly this scope
                     // that are in force ([`delivered_lifts`]), whatever policies the target
@@ -1082,6 +1108,18 @@ impl Operations {
                     if policies.is_empty() && scope_lifts.is_empty() {
                         return Ok((Err(target_empty()), Ended::default()));
                     }
+                    let mut widened: BTreeMap<_, _> = policies
+                        .iter()
+                        .filter(|p| change_of(&action, p) == Change::Widens)
+                        .map(|p| (p.id.clone(), p.revision))
+                        .collect();
+                    // ⟨M08 W4-RF3b⟩ That lift unblocks every policy the lifted effects cover
+                    // that still exists, whatever its scope now ([`covered_by_lifts`]); the
+                    // decision lists them, and its approval applies the action to them.
+                    for p in covered_by_lifts(tx, &action, &scope_lifts)? {
+                        widened.entry(p.id).or_insert(p.revision);
+                    }
+                    let widened_ids = widened.keys().cloned().collect();
                     // The set, read before anything is written (the commit's own re-read).
                     let set = target_set(tx, &action)?;
                     let mut after = Vec::new();

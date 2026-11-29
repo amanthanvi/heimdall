@@ -15,9 +15,10 @@
 //! Both output names are checked before anything is collected: neither may exist.
 //!
 //! **It works when Heimdall is broken.** The runtime is never started and never asked for
-//! anything by this module (the doctor it runs reads a running runtime's issuer status only
-//! when a CA is registered, as `heimdall doctor` does). A store that will not open is reported
-//! by its integrity code only, and the rest of the bundle is still built.
+//! anything by this module. ⟨M08 W4-RF3b, item 10; W4F-R-1⟩ Its doctor pass contacts no runtime
+//! either (`RuntimeContact::Never`): what only a running runtime could say, the issuer's status,
+//! is recorded as not collected. A store that will not open is reported by its integrity code
+//! only, and the rest of the bundle is still built.
 //!
 //! **What it reads**, each read-only, each section left empty or reported by a code when its
 //! source cannot be read:
@@ -25,8 +26,9 @@
 //!   features; no commit is recorded in the build yet: ADR-0014 H7 is U3's);
 //! * the platform (`heimdall_localenv::sys`) and the selected `ssh` client's version, from the
 //!   doctor's client observation;
-//! * the doctor's static pass (`crate::doctor_cmd`, exactly as `heimdall doctor` runs it, local
-//!   queries on): its findings, its projection and Git observations and its providers;
+//! * the doctor's static pass (`crate::doctor_cmd`, as `heimdall doctor` runs it, local queries
+//!   on, but with no runtime contact): its findings, its projection and Git observations and its
+//!   providers;
 //! * the capability and claim tables of this build (`heimdall_contract::ipc::capability`,
 //!   `heimdall_domain::claims`), the claims judged against this host;
 //! * the store, **through SQLite, read-only, as a family** ([`read_store`]): the pointer is
@@ -423,13 +425,18 @@ impl Target {
         let Some(inverse) = inverse_map_path(out) else {
             return Err(usage("--out must name a file"));
         };
-        // ⟨M08 W4-RF1b⟩ The no-replace rename takes each name as text.
+        // ⟨M08 W4-RF1b⟩ The no-replace rename takes each name as text. ⟨M08 W4-RF3b, item 9⟩ The
+        // refusal says so.
         if inverse
             .file_name()
             .and_then(std::ffi::OsStr::to_str)
             .is_none()
         {
-            return Err(usage("--out must name a file whose name is text (UTF-8)"));
+            return Err(usage(
+                "--out must name a file whose name is valid UTF-8: the bundle and its inverse map \
+                 are put at their names by a rename that takes names as text; nothing was read or \
+                 written",
+            ));
         }
         if std::fs::symlink_metadata(out).is_ok() {
             return Err(usage(
@@ -4612,6 +4619,78 @@ mod tests {
         assert_eq!(outcome.env.data["error"]["effect_status"], "none");
         let message = outcome.env.data["error"]["message"].as_str().unwrap();
         assert!(message.contains("owner-only"), "{message}");
+        assert!(scratch.snapshot() == before, "something was left");
+    }
+
+    /// ⟨M08 W4-RF3b, item 9⟩ An `--out` name that is not valid UTF-8 is refused before anything
+    /// is read or written, and the refusal names the cause: the rename that puts the files at
+    /// their names takes names as text.
+    #[test]
+    fn an_out_name_that_is_not_utf8_is_refused_with_its_cause() {
+        let scratch = Scratch::new();
+        #[cfg(unix)]
+        let name = {
+            use std::os::unix::ffi::OsStrExt as _;
+            std::ffi::OsStr::from_bytes(b"bundle-\xff.txt").to_os_string()
+        };
+        #[cfg(windows)]
+        let name = {
+            use std::os::windows::ffi::OsStringExt as _;
+            // An unpaired surrogate: a name Windows accepts that is not UTF-16 text.
+            std::ffi::OsString::from_wide(&[0x62, 0xD800])
+        };
+        let before = scratch.snapshot();
+        let Err(refused) = Target::check(&scratch.dir.path().join(name)) else {
+            panic!("an --out name that is not UTF-8 was accepted");
+        };
+        assert_eq!(refused.exit, ExitCode::Usage);
+        let message = refused.env.data["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains("valid UTF-8")
+                && message.contains("a rename that takes names as text"),
+            "the refusal does not name its cause: {message}"
+        );
+        assert!(scratch.snapshot() == before, "the refusal wrote");
+    }
+
+    /// ⟨M08 W4-RF3b, item 8⟩ A filesystem with no rename that never replaces a file: localenv's
+    /// no-replace rename returns its "unsupported" error (its debug-only test seam, on this
+    /// thread), and the confirmed write is refused with the message that says so, effect
+    /// `none`. Nothing is left: neither name exists, and no temporary file stays.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_filesystem_without_the_no_replace_rename_is_refused_and_leaves_nothing() {
+        let scratch = Scratch::new();
+        let out = scratch.dir.path().join("bundle.txt");
+        let args = Args {
+            preview: false,
+            out: Some(out.clone()),
+            include_identifiers: false,
+        };
+        let before = scratch.snapshot();
+        let was = heimdall_localenv::sys::fail_rename_noreplace_as_unsupported_for_test(true);
+        let mut io = FakeIo::new(Some(base_report(serde_json::json!([]))), Answer::Yes);
+        let outcome = run_bundle(&scratch.ctx(false, true), &args, &mut io);
+        heimdall_localenv::sys::fail_rename_noreplace_as_unsupported_for_test(was);
+        assert_eq!(io.asked, 1, "the owner was not asked");
+        assert_ne!(
+            outcome.exit,
+            ExitCode::Success,
+            "written without the rename"
+        );
+        assert_eq!(outcome.env.data["error"]["effect_status"], "none");
+        let message = outcome.env.data["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains(
+                "this filesystem has no rename that never replaces a file, so nothing was \
+                 written; write the bundle to a local disk, then copy it"
+            ),
+            "{message}"
+        );
+        assert!(
+            !out.exists() && !inverse_map_path(&out).unwrap().exists(),
+            "a file is at its name"
+        );
         assert!(scratch.snapshot() == before, "something was left");
     }
 

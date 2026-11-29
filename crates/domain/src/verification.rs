@@ -564,7 +564,7 @@ mod tests {
             bounds: &bounds,
             subject_registered: true,
             time: TimeStatus::Safe,
-            now: t(0).into(),
+            now: Instants::single(t(0)),
             max_validity: Duration::from_secs(300),
             entries_in_attempt: 1,
             attempts: 1,

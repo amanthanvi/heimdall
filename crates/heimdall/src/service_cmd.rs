@@ -10,11 +10,11 @@
 //!   descriptor above 2 it inherited (Unix; ADR-0006 §13.8 item 7), and refuses
 //!   to start (fixed stderr message, exit 5) when that cannot be established.
 //! * ⟨M04 U1; ADR-0010 §1 item 2, §6⟩ `run --login` is `run` as the login entry starts it:
-//!   it exits 0, with no output and no side effect, when another instance holds the
-//!   runtime lock (read from the existing lock file before any directory, log or store is
-//!   touched, and again by the lock the runtime takes itself), and otherwise runs like
-//!   `run --detach` (the log goes to the bounded file sink: a login entry has no
-//!   terminal).
+//!   it exits 0, with no side effect, when another instance holds the runtime lock (read
+//!   from the existing lock file before any directory, log or store is touched, and again by
+//!   the lock the runtime takes itself), and otherwise runs like `run --detach` (the log goes
+//!   to the bounded file sink: a login entry has no terminal). ⟨M08 W4-RF3b, item 7⟩ A yield
+//!   writes one line: on stderr at the first check, in the log at the second.
 //! * ⟨M04 U1⟩ `autostart enable|disable|status` manage the login entry (module
 //!   [`heimdall_runtime::autostart`]): `status` and `disable` are local and read or
 //!   remove only Heimdall's own entry by its exact data (a foreign entry at the name is
@@ -73,6 +73,11 @@ fn fail(ctx: &Ctx, env: Envelope<ErrorData>) -> ExitCode {
     finish(ctx, output::error_value(env))
 }
 
+/// ⟨M08 W4-RF3b, item 7⟩ The one line `service run --login` writes when it yields to the instance
+/// lock (it still exits 0, with no side effect).
+const LOGIN_YIELD: &str = "heimdall: the login start yields: another runtime instance, or a running \
+                           `heimdall doctor` or `heimdall support bundle`, holds the instance lock";
+
 /// ⟨M08 W4-RF1b⟩ The delay the instance lock's refusal suggests before a retry
 /// (`next.retry_after_ms`): a diagnostic read holds the lock for one store read at a time.
 const LOCK_HELD_RETRY_MS: u64 = 1_000;
@@ -81,8 +86,9 @@ const LOCK_HELD_RETRY_MS: u64 = 1_000;
 /// runtime, or briefly by a running `heimdall doctor` or `heimdall support bundle` that reads
 /// a stopped home's store (it holds the lock so that no runtime starts under the read; the lock
 /// does not name its holder). The text says both, and the next action is a retry
-/// (`retry_after`, with [`LOCK_HELD_RETRY_MS`]) once that read finishes.
-fn lock_held() -> Envelope<ErrorData> {
+/// (`retry_after`, with [`LOCK_HELD_RETRY_MS`]) once that read finishes. ⟨M08 W4-RF3b, item 7⟩
+/// An on-demand start whose runtime exits on the lock reports this too (`crate::client`).
+pub(crate) fn lock_held() -> Envelope<ErrorData> {
     heimdall_app::OpError::new(
         Code::ServiceUnavailable,
         "another runtime instance is already running for these directories, or a running \
@@ -164,8 +170,9 @@ pub(crate) fn load_config(paths: &Paths) -> Result<Config, ConfigError> {
 
 /// Whether another instance holds `<state>/service.lock`, read from the existing file
 /// without creating anything (the login entry's yield; module docs). A lock this call can
-/// take is released again at once.
-fn instance_holds_lock(state_dir: &std::path::Path) -> bool {
+/// take is released again at once. ⟨M08 W4-RF3b, item 7⟩ Also an on-demand start's check,
+/// after the runtime it spawned exited (`crate::client`).
+pub(crate) fn instance_holds_lock(state_dir: &std::path::Path) -> bool {
     let Ok(file) = std::fs::OpenOptions::new()
         .read(true)
         .open(state_dir.join("service.lock"))
@@ -188,10 +195,13 @@ pub fn run(ctx: &Ctx, detach: bool, login: bool, runner: bool) -> ExitCode {
     // start-up timings (`serve`, `Service::start_with`).
     let begun = std::time::Instant::now();
     // M04 U1: the login entry yields to a running instance before it touches anything.
+    // ⟨M08 W4-RF3b, item 7⟩ It says so in one line on stderr, its only destination before the
+    // log is opened (a session manager keeps it; systemd's journal does).
     if login
         && let Ok(paths) = ctx.paths()
         && instance_holds_lock(&paths.state_dir)
     {
+        output::diagnostic(LOGIN_YIELD);
         return ExitCode::Success;
     }
     // A login entry has no terminal: it logs like the detached on-demand runtime. On
@@ -386,10 +396,12 @@ async fn serve(
     );
     let service = match Service::start_with(paths, config, options, token.clone()).await {
         Ok(service) => service,
-        // The login entry yields when another instance won the lock in between.
+        // The login entry yields when another instance won the lock in between. ⟨M08 W4-RF3b,
+        // item 7⟩ One line in its log, which is open by now.
         Err(ServiceError::Instance(heimdall_runtime::instance::InstanceError::AlreadyRunning))
             if login =>
         {
+            tracing::info!("{LOGIN_YIELD}");
             return Ok(());
         }
         Err(e) => return Err(Box::new(service_error(&e))),

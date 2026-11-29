@@ -182,7 +182,7 @@ impl Fixture {
             destinations: &self.destinations,
             required: &self.required,
             requested_deadline: &self.requested_deadline,
-            now: self.now.into(),
+            now: heimdall_domain::time::Instants::single(self.now),
         }
     }
 

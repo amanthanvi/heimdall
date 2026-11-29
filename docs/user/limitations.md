@@ -99,9 +99,10 @@ Short, and meant to be read once.
   refused and nothing is written: write the bundle to a local disk, then copy it.
 - **`heimdall doctor` and `heimdall support bundle` hold the runtime's instance lock briefly
   while they read a stopped home's state,** so that no runtime starts under the read. A runtime
-  start in that moment is refused: `heimdall service run` says so, and a command that starts the
-  runtime on demand waits, then reports that it did not become ready in time. Retry when the
-  read finishes. Neither command holds the lock while it waits for your answer.
+  start in that moment is refused: `heimdall service run` says so, a command that starts the
+  runtime on demand says so as soon as the runtime it started stops, and the login entry's start
+  writes one line saying it yielded. Retry when the read finishes. Neither command holds the lock
+  while it waits for your answer.
 - **Only the combinations in the compatibility matrix were tested.** Others may work.
 - **The Iroh transport is not in this release.** It is a preview you can build from source
   (`cargo build --features iroh`), with no support claim. Direct and jump routes work without it.

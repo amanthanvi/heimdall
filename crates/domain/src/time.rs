@@ -145,8 +145,14 @@ const MAX_INTENT_LEN: usize = 128;
 ///   window's end, a record's time, a validity bound): the raw accepted reading, never the
 ///   mark, so a correction never moves a new instant later.
 ///
+/// ⟨M08 W4-RF3b, item 4⟩ **The rule: new authority is bounded by the raw reading, and existing
+/// authority is never withdrawn by a rollback within tolerance.** So a new request's maximum
+/// window is measured from [`Self::base`] (its end, `base + W`, is a new instant), while
+/// re-validating an existing grant judges its window at [`Self::comparison`].
+///
 /// `base <= comparison` for a reading the gate accepted; one reading that no mark raised (a
-/// controller's own clock, a test) is both ([`Self::single`]).
+/// controller's own clock, a test) is both ([`Self::single`]). ⟨M08 W4-RF3b, item 5⟩ There is
+/// no conversion from a [`Timestamp`]: a caller with one reading names that choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Instants {
     /// For "has it been reached?" comparisons only: at least the high-water mark.
@@ -156,19 +162,15 @@ pub struct Instants {
 }
 
 impl Instants {
-    /// One reading in both roles: no high-water mark raised it.
+    /// One reading in both roles. Correct only for a reading no high-water mark raised (a
+    /// clock read directly, not a time gate's accepted observation), where the comparison
+    /// instant and the base are the same instant; the caller says why at the call.
     #[must_use]
     pub fn single(at: Timestamp) -> Self {
         Self {
             comparison: at,
             base: at,
         }
-    }
-}
-
-impl From<Timestamp> for Instants {
-    fn from(at: Timestamp) -> Self {
-        Self::single(at)
     }
 }
 
@@ -192,16 +194,15 @@ impl From<Timestamp> for Instants {
 /// reuse the persisted [`Deadline`] and never call this again for the same grant.
 ///
 /// ⟨M08 W4-RF3, W4C-R4⟩ `now` carries both [`Instants`]: a duration is added to its
-/// [`Instants::base`], which is also `resolved_at`; "not in the future" and "at most
-/// `max_window` after now" are judged at its [`Instants::comparison`] (the latter is "has
-/// `effective − max_window` been reached?"). A plain [`Timestamp`] is one reading in both
-/// roles.
+/// [`Instants::base`], which is also `resolved_at`, and "not in the future" is judged at its
+/// [`Instants::comparison`] (has the instant been reached?). ⟨M08 W4-RF3b, item 4⟩ "At most
+/// `max_window` after now" is measured from [`Instants::base`]: this resolves a new request,
+/// and its window's end, `now + max_window`, is a new instant ([`Instants`]' rule).
 pub fn resolve_deadline(
     intent: &DeadlineIntent,
-    now: impl Into<Instants>,
+    now: Instants,
     max_window: Duration,
 ) -> Result<Deadline, DeadlineError> {
-    let now = now.into();
     let max = jiff::SignedDuration::try_from(max_window).unwrap_or(jiff::SignedDuration::MAX);
     let effective = match intent {
         DeadlineIntent::Absolute(text) => parse_absolute(bounded(text)?)?,
@@ -221,7 +222,7 @@ pub fn resolve_deadline(
     if effective <= now.comparison {
         return Err(DeadlineError::NotInFuture);
     }
-    if effective.duration_since(now.comparison) > max {
+    if effective.duration_since(now.base) > max {
         return Err(DeadlineError::ExceedsMaximum);
     }
     Ok(Deadline {
@@ -765,7 +766,7 @@ mod tests {
     }
 
     fn resolve(intent: &DeadlineIntent) -> Result<Deadline, DeadlineError> {
-        resolve_deadline(intent, now(), H12)
+        resolve_deadline(intent, Instants::single(now()), H12)
     }
 
     fn malformed(r: Result<Deadline, DeadlineError>) -> bool {
@@ -843,7 +844,7 @@ mod tests {
         // Either way the deadline is never resolved.
         let got = resolve_deadline(
             &abs("2026-11-01T01:30:00[America/New_York]"),
-            ts("2026-11-01T00:00:00Z"),
+            Instants::single(ts("2026-11-01T00:00:00Z")),
             H12,
         );
         let has_db = jiff::tz::TimeZone::get("America/New_York").is_ok();

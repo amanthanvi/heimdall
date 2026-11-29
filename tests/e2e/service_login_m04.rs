@@ -393,12 +393,15 @@ fn login_mode_yields_to_running_instance() {
     let advertisement = std::fs::read(w.home.path().join("run").join("instance.json")).unwrap();
     let before = tree(w.home.path());
 
-    // The login entry's command: exit 0, nothing printed, nothing changed, one instance.
+    // The login entry's command: exit 0, nothing changed, one instance. ⟨M08 W4-RF3b, item 7⟩
+    // It writes one line on stderr saying it yields to the instance lock, and nothing else.
     let out = w.run(&["service", "run", "--login"]);
     assert_eq!(out.code, 0, "{out:?}");
-    assert_eq!(
-        (out.stdout.as_str(), out.stderr.as_str()),
-        ("", ""),
+    assert_eq!(out.stdout, "", "{out:?}");
+    assert!(
+        out.stderr.lines().count() == 1
+            && out.stderr.contains("the login start yields")
+            && out.stderr.contains("holds the instance lock"),
         "{out:?}"
     );
     assert_eq!(tree(w.home.path()), before, "no side effect under the home");
