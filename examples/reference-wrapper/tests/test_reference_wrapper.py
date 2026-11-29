@@ -298,6 +298,51 @@ class WrapperTests(unittest.TestCase):
             self.assertTrue(result["data"]["more"])
             self.assertEqual(result["data"]["cursor"], "after")
 
+    def test_a_page_resync_names_its_reason_and_recovers_from_a_fresh_snapshot(self):
+        # ADR-0013 §5.3 (PC10): a page-mode RESYNC_REQUIRED carries its reason and no cursor;
+        # the reader recovers from a fresh snapshot (no cursor) and pages on from its cursor.
+        def gap(**error):
+            return {"code": "RESYNC_REQUIRED", "state": "failed", "next": {"action": "resync"},
+                    "data": {"error": {"code": "RESYNC_REQUIRED", "effect_status": "none",
+                                       "retryable": False, "next": {"action": "resync"},
+                                       "message": "take a fresh snapshot", **error}}}
+
+        def recovering(conn):
+            hello(conn)
+            request = receive(conn)
+            self.assertEqual(request["request"]["cursor"], "stale")
+            respond(conn, request, **gap(reason="history_trimmed"))
+            request = receive(conn)
+            self.assertNotIn("cursor", request["request"])
+            respond(conn, request, data={"snapshot": {"cursor": "fresh", "data": DATA}})
+            request = receive(conn)
+            self.assertEqual(request["request"]["cursor"], "fresh")
+            respond(conn, request, data={"events": [], "cursor": "fresh", "more": False})
+
+        def refused(answer):
+            def script(conn):
+                hello(conn)
+                respond(conn, receive(conn), **answer)
+            return script
+
+        with_cursor = gap(reason="history_trimmed")
+        with_cursor["next"]["cursor"] = "boundary"
+        nested_cursor = gap(reason="cursor_invalid", next={"action": "resync", "cursor": "b"})
+        bad = [with_cursor, nested_cursor, gap(), gap(reason="")]
+        with server(recovering, *map(refused, bad)) as endpoint:
+            with Client(endpoint, ENVIRONMENT) as client:
+                answer = client.request("events", cursor="stale")
+                self.assertEqual(code_defaults(answer).next_action, "resync")
+                self.assertEqual(answer["data"]["error"]["reason"], "history_trimmed")
+                fresh = client.request("events")
+                cursor = fresh["data"]["snapshot"]["cursor"]
+                page = client.request("events", cursor=cursor)
+                self.assertEqual((page["data"]["events"], page["data"]["more"]), ([], False))
+            for _ in bad:
+                with Client(endpoint, ENVIRONMENT) as client:
+                    with self.assertRaises(ProtocolError):
+                        client.request("events", cursor="stale")
+
     def test_clients_carry_the_epoch_with_a_kept_request_id(self):
         # ADR-0014 H13: a fresh request binds the hello's epoch; a retry of a kept request ID
         # sends the epoch kept with it, never the current one; a read carries none.

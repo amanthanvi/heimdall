@@ -906,6 +906,13 @@ fn expired_history_recovers_with_one_subscription_and_replacement_snapshot() {
     loop {
         let page = driver.request(names::EVENTS, json!({"cursor":checkpoint,"filter":filter}));
         if page["code"] == "RESYNC_REQUIRED" {
+            // ⟨rev7; PC10⟩ Its reason, and no cursor: the recovery is a fresh snapshot.
+            assert_eq!(page["data"]["error"]["reason"], "history_trimmed", "{page}");
+            assert!(page["next"].get("cursor").is_none(), "{page}");
+            assert!(
+                page["data"]["error"]["next"].get("cursor").is_none(),
+                "{page}"
+            );
             break;
         }
         code(&page, "OK");

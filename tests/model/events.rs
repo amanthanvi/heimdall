@@ -489,7 +489,8 @@ async fn foreign_malformed_and_expired_cursors_require_a_resync() {
         .await
         .unwrap_err();
     assert_eq!(expired, SubscribeRefusal::ResyncRequired);
-    // Through `observe`: RESYNC_REQUIRED with a usable snapshot cursor.
+    // Through `observe`: RESYNC_REQUIRED with its reason and no cursor (⟨rev7; PC10⟩
+    // ADR-0013 §5.3); the recovery is a fresh whole snapshot, and only its cursor is used.
     let caller = Caller::unattended(reader(501));
     let e = w
         .ops
@@ -506,7 +507,26 @@ async fn foreign_malformed_and_expired_cursors_require_a_resync() {
     assert_eq!(e.code, Code::ResyncRequired);
     assert_eq!(e.code.exit_code(), ExitCode::Conflict);
     assert_eq!(e.next.action, "resync");
-    let usable = e.next.cursor.clone().expect("snapshot cursor");
+    assert_eq!(e.next.cursor, None, "a page-mode resync carries no cursor");
+    let env = serde_json::to_value(e.into_envelope()).unwrap();
+    assert_eq!(env["data"]["error"]["reason"], "history_trimmed");
+    assert!(
+        env["next"].get("cursor").is_none() && env["data"]["error"]["next"].get("cursor").is_none()
+    );
+    assert_no_canary(&env.to_string());
+    let fresh = w
+        .ops
+        .observe(
+            &caller,
+            ObserveRequest::Events {
+                cursor: None,
+                filter: EventFilter::default(),
+                limit: None,
+            },
+        )
+        .await
+        .unwrap();
+    let usable: Cursor = serde_json::from_value(fresh.data["snapshot"]["cursor"].clone()).unwrap();
     let page = w
         .ops
         .observe(
@@ -520,7 +540,6 @@ async fn foreign_malformed_and_expired_cursors_require_a_resync() {
         .await
         .unwrap();
     assert_eq!(page.code, Code::Ok);
-    assert_no_canary(&serde_json::to_string(&e.into_envelope()).unwrap());
 }
 
 #[tokio::test]
@@ -2411,4 +2430,243 @@ mod wire_gaps {
         );
         stop.cancel();
     }
+}
+
+/// ⟨rev7; PC5, PC10⟩ One `observe events` page after `cursor` (ADR-0013 §5.6).
+async fn page_after(
+    w: &World,
+    me: &CallerContext,
+    cursor: Cursor,
+    limit: Option<u32>,
+) -> Result<serde_json::Value, heimdall_app::OpError> {
+    w.ops
+        .observe(
+            &Caller::unattended(me.clone()),
+            ObserveRequest::Events {
+                cursor: Some(cursor),
+                filter: EventFilter::default(),
+                limit,
+            },
+        )
+        .await
+        .map(|done| done.data)
+}
+
+/// Publish one `resource_changed` event whose payload pads it to about `bytes`.
+fn publish_padded(w: &World, bytes: usize) -> SequencedEvent {
+    w.publisher()
+        .publish(
+            EventType::ResourceChanged,
+            None,
+            serde_json::json!({ "pad": "x".repeat(bytes) }),
+        )
+        .unwrap()
+}
+
+/// The events of a page, and the sum of their serialized lengths.
+fn page_events(page: &serde_json::Value) -> (Vec<Event>, usize) {
+    let events: Vec<Event> = serde_json::from_value(page["events"].clone()).unwrap();
+    let bytes = events
+        .iter()
+        .map(|e| serde_json::to_vec(e).unwrap().len())
+        .sum();
+    (events, bytes)
+}
+
+/// The cursor a page names.
+fn page_cursor(page: &serde_json::Value) -> Cursor {
+    serde_json::from_value(page["cursor"].clone()).unwrap()
+}
+
+/// A page-mode `RESYNC_REQUIRED`: its reason, and no cursor anywhere in the envelope.
+fn assert_page_resync(e: heimdall_app::OpError, reason: ResyncReason) {
+    assert_eq!(e.code, Code::ResyncRequired, "{reason:?}");
+    assert_eq!(e.next.action, "resync");
+    assert_eq!(e.next.cursor, None, "{reason:?}: no cursor");
+    let env = serde_json::to_value(e.into_envelope()).unwrap();
+    assert_eq!(env["code"], "RESYNC_REQUIRED");
+    assert_eq!(env["data"]["error"]["reason"], reason.as_str());
+    assert!(env["next"].get("cursor").is_none(), "{env}");
+    assert!(
+        env["data"]["error"]["next"].get("cursor").is_none(),
+        "{env}"
+    );
+    assert_no_canary(&env.to_string());
+}
+
+/// ⟨rev7; PC10⟩ ADR-0013 §5.3: a page-mode `RESYNC_REQUIRED` carries its reason and no
+/// cursor, for every reason a page can meet: `cursor_invalid` (another reader's, another
+/// environment's, malformed, beyond the head), `history_trimmed` (below the retained tail)
+/// and `event_too_large` (§5.6). The recovery is a fresh whole snapshot, whose cursor pages on.
+#[tokio::test]
+async fn page_mode_resync_names_its_reason_and_carries_no_cursor() {
+    let w = World::new().await;
+    let me = reader(501);
+    w.publish(3);
+    let head = cursor::decode(&w.publisher().head_cursor(&me).unwrap())
+        .unwrap()
+        .seq;
+    for bad in [
+        w.publisher().head_cursor(&reader(502)).unwrap(),
+        cursor::encode(&CursorParts {
+            reader_tag: cursor::reader_tag(&me),
+            environment: EnvironmentId::from_random_bytes([1; 16]),
+            seq: 1,
+        }),
+        Cursor("!!".into()),
+        w.publisher().cursor_at(&me, head + 5),
+    ] {
+        let e = page_after(&w, &me, bad, None).await.unwrap_err();
+        assert_page_resync(e, ResyncReason::CursorInvalid);
+    }
+    // Below the retained tail.
+    let old = w.publisher().cursor_at(&me, 1);
+    w.store
+        .transaction(|tx| tx.trim_events(&env_id(), t0(), 1))
+        .unwrap();
+    assert!(retained_tail(&w) > 1);
+    let e = page_after(&w, &me, old, None).await.unwrap_err();
+    assert_page_resync(e, ResyncReason::HistoryTrimmed);
+    // The first event after the cursor does not fit one frame.
+    let before = w.publisher().head_cursor(&me).unwrap();
+    publish_padded(&w, heimdall_contract::ipc::MAX_CONTROL_FRAME_BYTES);
+    let e = page_after(&w, &me, before, None).await.unwrap_err();
+    assert_page_resync(e, ResyncReason::EventTooLarge);
+    // Recovery: a fresh whole snapshot, then pages from its cursor only.
+    let fresh = w
+        .ops
+        .observe(
+            &Caller::unattended(me.clone()),
+            ObserveRequest::Events {
+                cursor: None,
+                filter: EventFilter::default(),
+                limit: None,
+            },
+        )
+        .await
+        .unwrap();
+    let from: Cursor = serde_json::from_value(fresh.data["snapshot"]["cursor"].clone()).unwrap();
+    let after = w.publish(1);
+    let page = page_after(&w, &me, from, None).await.unwrap();
+    let (events, _) = page_events(&page);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].event_id, after[0].event.event_id);
+    assert_eq!(page["more"], false);
+}
+
+/// ⟨rev7; PC5⟩ ADR-0013 §5.6: a page holds up to `limit` events and at most the 768 KiB
+/// budget, and stops before the event that would exceed it; a first event over the budget
+/// but within a frame comes alone (a singleton page); an event that does not fit one frame
+/// is never paged past silently: the page before it stops, and the page that would start at
+/// it answers `RESYNC_REQUIRED` / `event_too_large` with no cursor. Every page carries `more`
+/// and the cursor after its last event, so a traversal misses nothing.
+#[tokio::test]
+async fn event_pages_are_bounded_by_bytes_and_a_large_first_event_comes_alone() {
+    use heimdall_app::events::{EVENT_PAGE_BUDGET_BYTES, fits_one_page_frame};
+    let w = World::new().await;
+    let me = reader(501);
+    let kib = 1 << 10;
+    // Six 200 KiB events: three fit the budget, the fourth would pass it.
+    let from = w.publisher().head_cursor(&me).unwrap();
+    let six: Vec<_> = (0..6).map(|_| publish_padded(&w, 200 * kib)).collect();
+    let first = page_after(&w, &me, from, None).await.unwrap();
+    let (events, bytes) = page_events(&first);
+    assert_eq!(
+        events.len(),
+        3,
+        "the page stops before the event over the budget"
+    );
+    assert!(bytes <= EVENT_PAGE_BUDGET_BYTES, "{bytes}");
+    let next = serde_json::to_vec(&six[3].event).unwrap().len();
+    assert!(bytes + next > EVENT_PAGE_BUDGET_BYTES);
+    assert_eq!(first["more"], true);
+    assert_eq!(
+        page_cursor(&first),
+        events[2].cursor,
+        "the cursor after its last event"
+    );
+    let second = page_after(&w, &me, page_cursor(&first), None)
+        .await
+        .unwrap();
+    let (rest, bytes) = page_events(&second);
+    assert!(bytes <= EVENT_PAGE_BUDGET_BYTES);
+    let ids: Vec<_> = events
+        .iter()
+        .chain(&rest)
+        .map(|e| e.event_id.clone())
+        .collect();
+    let expected: Vec<_> = six.iter().map(|p| p.event.event_id.clone()).collect();
+    assert_eq!(ids, expected, "no event is skipped or repeated");
+    assert_eq!(second["more"], false);
+
+    // A small event, then one over the budget but within a frame, then a small one: the
+    // first page stops before the large one, which then comes alone.
+    let from = page_cursor(&second);
+    let small = publish_padded(&w, kib);
+    let large = publish_padded(&w, 900 * kib);
+    let large_len = serde_json::to_vec(&large.event).unwrap().len() + 200;
+    assert!(large_len > EVENT_PAGE_BUDGET_BYTES && fits_one_page_frame(large_len));
+    let tail = publish_padded(&w, kib);
+    let a = page_after(&w, &me, from, None).await.unwrap();
+    let (events, _) = page_events(&a);
+    assert_eq!(
+        events.iter().map(|e| &e.event_id).collect::<Vec<_>>(),
+        [&small.event.event_id]
+    );
+    assert_eq!(a["more"], true);
+    let b = page_after(&w, &me, page_cursor(&a), None).await.unwrap();
+    let (events, bytes) = page_events(&b);
+    assert_eq!(events.len(), 1, "a singleton page");
+    assert_eq!(events[0].event_id, large.event.event_id);
+    assert!(bytes > EVENT_PAGE_BUDGET_BYTES);
+    assert_eq!(b["more"], true);
+    assert_eq!(page_cursor(&b), events[0].cursor);
+    let c = page_after(&w, &me, page_cursor(&b), None).await.unwrap();
+    let (events, _) = page_events(&c);
+    assert_eq!(
+        events.iter().map(|e| &e.event_id).collect::<Vec<_>>(),
+        [&tail.event.event_id]
+    );
+    assert_eq!(c["more"], false);
+
+    // A small event, then one that does not fit one frame: the page before it stops, and
+    // the next one is the explicit gap.
+    let from = page_cursor(&c);
+    let small = publish_padded(&w, kib);
+    publish_padded(&w, heimdall_contract::ipc::MAX_CONTROL_FRAME_BYTES);
+    publish_padded(&w, kib);
+    let d = page_after(&w, &me, from, None).await.unwrap();
+    let (events, _) = page_events(&d);
+    assert_eq!(
+        events.iter().map(|e| &e.event_id).collect::<Vec<_>>(),
+        [&small.event.event_id]
+    );
+    assert_eq!(d["more"], true);
+    let e = page_after(&w, &me, page_cursor(&d), None)
+        .await
+        .unwrap_err();
+    assert_page_resync(e, ResyncReason::EventTooLarge);
+}
+
+/// ⟨rev7⟩ ADR-0013 §5.6 bounds a page at `limit` ≤ 500 events (`Limits::max_event_page`);
+/// ⟨ruled 2026-11-27⟩ a `limit` of 0 or over 500 is refused `USAGE_ERROR` (next
+/// `fix_request`), never clamped, as for inspect pages; 1 and 500 are served.
+#[tokio::test]
+async fn an_event_page_limit_of_0_or_over_500_is_refused() {
+    let w = World::new().await;
+    let me = reader(501);
+    let from = w.publisher().head_cursor(&me).unwrap();
+    w.publish(502);
+    for limit in [0, 501, 10_000] {
+        let e = page_after(&w, &me, from.clone(), Some(limit))
+            .await
+            .unwrap_err();
+        assert_eq!(e.code, Code::UsageError, "limit {limit}");
+        assert_eq!(e.next.action, "fix_request", "limit {limit}");
+    }
+    let page = page_after(&w, &me, from.clone(), Some(500)).await.unwrap();
+    assert_eq!(page_events(&page).0.len(), 500);
+    assert_eq!(page["more"], true);
+    let page = page_after(&w, &me, from, Some(1)).await.unwrap();
+    assert_eq!(page_events(&page).0.len(), 1);
 }

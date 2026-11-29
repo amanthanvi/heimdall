@@ -1203,7 +1203,10 @@ fn operation_events_follow_resumes_from_cursor() {
     let bad = home.run(&["operation", "events", "--cursor", "AAAA", "--json"]);
     assert_eq!(bad.code, 6, "{bad:?}");
     assert_eq!(bad.code_str(), "RESYNC_REQUIRED");
-    assert!(bad.json()["next"]["cursor"].is_string());
+    // ⟨rev7; PC10⟩ With its reason and no cursor: the recovery is a fresh snapshot.
+    assert_eq!(bad.json()["data"]["error"]["reason"], "cursor_invalid");
+    assert!(bad.json()["next"].get("cursor").is_none(), "{bad:?}");
+    assert!(bad.json()["data"]["error"]["next"].get("cursor").is_none());
     // ⟨rev7; D6⟩ Followed, it starts from a whole snapshot whose head says why.
     let restarted = home.run(&[
         "operation",

@@ -64,7 +64,9 @@ pub mod fence;
 pub mod layout;
 pub mod migrations;
 
-pub use ext::{DecisionCompletion, EndOutcome, SetupAdmitted, StoredEvent, StoredEventPage};
+pub use ext::{
+    BoundedEventPage, DecisionCompletion, EndOutcome, SetupAdmitted, StoredEvent, StoredEventPage,
+};
 pub use ext_m03::{
     IssuerRecord, LostInstances, ManagedSlot, OpenEnrollmentOperation, OutstandingObligations,
 };
@@ -2109,6 +2111,85 @@ mod tests {
             s.transaction(|tx| tx.purge_operations_before(at)).unwrap();
             proptest::prop_assert_eq!(raw_counts(&s), before);
         }
+    }
+
+    /// ⟨rev7; PC5⟩ The bounded page read sums stored lengths in SQL and materializes only the
+    /// rows it takes: a row past the byte budget (here, one whose document does not decode)
+    /// is never read, the first row is always taken whatever its size, and `more` says rows
+    /// may follow. The unbounded read of the same rows fails on the damaged one.
+    #[test]
+    fn a_bounded_event_page_materializes_only_the_rows_within_its_budget() {
+        let s = Store::open_in_memory(Arc::new(NoFaults)).unwrap();
+        let env = EnvironmentId::from_random_bytes([7; 16]);
+        let t0: Timestamp = "2026-10-01T00:00:00Z".parse().unwrap();
+        let event = |n: u8, pad: usize| Event {
+            schema_version: heimdall_contract::SchemaVersion::current(),
+            event_id: EventId::from_random_bytes([n; 16]),
+            event_type: heimdall_contract::event::EventType::ResourceChanged,
+            environment_id: env.clone(),
+            operation_id: None,
+            resource: None,
+            timestamp: t0,
+            cursor: heimdall_contract::event::Cursor(String::new()),
+            payload: serde_json::json!({ "pad": "x".repeat(pad) }),
+        };
+        let filter = heimdall_contract::event::EventFilter::default();
+        let seqs = s
+            .transaction(|tx| {
+                let mut out = Vec::new();
+                for (n, pad) in [(1, 3000), (2, 3000), (3, 3000), (4, 10)] {
+                    out.push(tx.append_event(&event(n, pad))?.1);
+                }
+                // Damage the third row: a document that does not decode, still over budget.
+                tx.tx.execute(
+                    "UPDATE events SET record_json = ?1 WHERE seq = ?2",
+                    rusqlite::params!["x".repeat(3000), i64::try_from(out[2]).unwrap()],
+                )?;
+                Ok(out)
+            })
+            .unwrap();
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, 0, &filter, 500, 5000))
+            .unwrap();
+        assert_eq!(
+            page.events.iter().map(|e| e.seq).collect::<Vec<_>>(),
+            [seqs[0]],
+            "the second row would pass the budget"
+        );
+        assert!(page.more);
+        // The first row is always taken, even over the budget.
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, 0, &filter, 500, 10))
+            .unwrap();
+        assert_eq!(page.events.len(), 1);
+        assert!(page.more);
+        // Up to the budget: two rows, then the damaged one stops the read unread.
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, 0, &filter, 500, 7000))
+            .unwrap();
+        assert_eq!(
+            page.events.iter().map(|e| e.seq).collect::<Vec<_>>(),
+            [seqs[0], seqs[1]]
+        );
+        assert!(page.more);
+        let unbounded = s.transaction(|tx| tx.stored_events_after(&env, 0, &filter, 500));
+        assert!(unbounded.is_err(), "{unbounded:?}");
+        // After the damaged row, the rest; `limit` bounds the count; the end is `more: false`.
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, seqs[2], &filter, 500, 7000))
+            .unwrap();
+        assert_eq!(
+            (
+                page.events.iter().map(|e| e.seq).collect::<Vec<_>>(),
+                page.more
+            ),
+            (vec![seqs[3]], false)
+        );
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, 0, &filter, 1, 1 << 20))
+            .unwrap();
+        assert_eq!((page.events.len(), page.more), (1, true));
+        assert_eq!((page.head_seq, page.tail_seq), (seqs[3], 0));
     }
 
     #[test]

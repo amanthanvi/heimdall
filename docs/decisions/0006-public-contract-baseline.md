@@ -2992,6 +2992,11 @@ these readings landed in U3-1a; the contract owner ruled them on 2026-11-25:
   fetches a full view by ID. The snapshot stays bounded, and a paired reader's delivery, which
   withholds what it may not see, never conflicts with a view that requires those fields. A
   richer item form may come post-1.0, opt-in.
+- **An event page's `limit`** (PC5, ADR-0013 §5.6; ruled 2026-11-27): 1 to 500; a `limit` of 0
+  or over 500 is `USAGE_ERROR` (next `fix_request`), never clamped, the same rule as inspect
+  pages. A page keeps a 4 KiB margin under the frame limit for its envelope, so an event that a
+  stream frame still carries can be `event_too_large` in a page (a reader takes it from a
+  subscription).
 - **Authorization comes before capability at the session gate** (M07 W10 S2-08; ruled
   2026-11-26). §2.4's base capabilities are enforced: `owner-policy/1` for exactly the four
   actions it names (`pause`, `resume`, `cutoff`, `clear_cutoff`, plain or targeted; every other

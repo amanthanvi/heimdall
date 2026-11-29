@@ -406,6 +406,18 @@ class Client:
         elif request_epoch is not None:
             raise ValueError("only a request that changes something carries a restore epoch")
         result = self._result(self._exchange("request", **frame))
+        if kind == "events" and fields.get("cursor") is not None and result["code"] == "RESYNC_REQUIRED":
+            # A page-mode resync names its reason and carries no cursor (ADR-0013 §5.3): the
+            # recovery is a fresh snapshot, `request("events")` without a cursor.
+            try:
+                error = _object(_object(result.get("data"), "data").get("error"), "data.error")
+                _string(error, "reason")
+                for next_action in (result.get("next"), error.get("next")):
+                    if isinstance(next_action, dict) and "cursor" in next_action:
+                        raise ProtocolError("a page-mode resync carries no cursor")
+            except ProtocolError:
+                self.close()
+                raise
         if code_defaults(result).success:
             try:
                 data = result["data"]

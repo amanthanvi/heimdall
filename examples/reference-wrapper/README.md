@@ -58,6 +58,11 @@ with `Disconnected`. A wait cannot be interrupted before its timeout.
 then read the operation state and actual effect from the result as needed.
 Successful replies to the wrapper's requests must carry a `data` object.
 A successful destinations inspection must carry an array at `data.items`.
+An event page (`request("events", cursor=...)`) returns `data.events`,
+`data.cursor` and `data.more`. A page answered `RESYNC_REQUIRED` names its
+reason in `data.error.reason` (`cursor_invalid`, `history_trimmed` or
+`event_too_large`) and carries no cursor. Recover with a fresh snapshot,
+`request("events")` without a cursor, and page on from its cursor only.
 The client closes the connection and raises `ProtocolError` if the payload
 fails either check.
 Use the names in `REQUESTS` and the request fields in the protocol document.

@@ -1045,6 +1045,110 @@ pub fn snapshot_data(
     Ok(Ok(data))
 }
 
+/// ⟨rev7; PC5⟩ An event page's serialized budget (768 KiB, ADR-0013 §5.6): the sum of its
+/// events, each as delivered (with its cursor).
+pub const EVENT_PAGE_BUDGET_BYTES: usize = heimdall_contract::page::PAGE_BUDGET_BYTES;
+
+/// ⟨rev7; PC5⟩ What a page's response frame holds besides its events (the response frame,
+/// the envelope, the page's own cursor and `more`), kept free so a singleton page always
+/// fits its frame. An event larger than one frame less this is undeliverable in a page.
+pub const EVENT_PAGE_FRAME_RESERVE_BYTES: usize = 4 << 10;
+
+/// ⟨rev7; PC5⟩ Whether an event of `len` serialized bytes fits one page response frame alone.
+#[must_use]
+pub const fn fits_one_page_frame(len: usize) -> bool {
+    len.saturating_add(EVENT_PAGE_FRAME_RESERVE_BYTES)
+        <= heimdall_contract::ipc::MAX_CONTROL_FRAME_BYTES
+}
+
+/// ⟨rev7; PC5, PC10⟩ What one `observe events` page after a cursor answers (ADR-0013 §5.3,
+/// §5.6).
+#[derive(Debug, Clone, PartialEq)]
+pub enum EventPage {
+    /// Up to `limit` events within [`EVENT_PAGE_BUDGET_BYTES`] (or one event alone, a
+    /// singleton page, over the budget but within a frame), and the position after the last
+    /// event read (an event this reader may not see is passed, not delivered).
+    Page {
+        /// The events this reader may see, each carrying its own cursor.
+        events: Vec<Event>,
+        /// The sequence the page's cursor names.
+        next_seq: u64,
+        /// The page stopped at its count or its budget: events may follow.
+        more: bool,
+    },
+    /// `RESYNC_REQUIRED` with this reason and no cursor: a cursor below the retained tail
+    /// (`history_trimmed`), beyond the head (`cursor_invalid`), or a first event that does not
+    /// fit one frame (`event_too_large`). The reader recovers from a fresh whole snapshot.
+    Resync(ResyncReason),
+}
+
+/// ⟨rev7; PC5, PC10⟩ Read one event page after `after` for `reader` (ADR-0013 §5.6): at most
+/// `limit` stored events, at most [`EVENT_PAGE_BUDGET_BYTES`] of delivered events, always its
+/// first visible event if that fits one page frame ([`fits_one_page_frame`]). The store's read
+/// is bounded by count and stored bytes before anything is materialized
+/// (`Txn::stored_event_page_bounded`); each delivered event is then measured exactly.
+///
+/// # Errors
+///
+/// A store read error.
+pub fn event_page(
+    tx: &mut Txn<'_>,
+    environment: &EnvironmentId,
+    after: u64,
+    filter: &EventFilter,
+    limit: u32,
+    reader: &CallerContext,
+    cursor_for: &dyn Fn(u64) -> Cursor,
+) -> heimdall_store::Result<EventPage> {
+    let budget = EVENT_PAGE_BUDGET_BYTES;
+    let page = tx.stored_event_page_bounded(
+        environment,
+        after,
+        filter,
+        limit,
+        u64::try_from(budget).unwrap_or(u64::MAX),
+    )?;
+    if after > page.head_seq {
+        return Ok(EventPage::Resync(ResyncReason::CursorInvalid));
+    }
+    if after < page.tail_seq {
+        return Ok(EventPage::Resync(ResyncReason::HistoryTrimmed));
+    }
+    let mut events: Vec<Event> = Vec::with_capacity(page.events.len());
+    let mut bytes = 0usize;
+    let mut last = after;
+    let mut stopped = false;
+    for stored in page.events {
+        // ⟨M06-W0-R03⟩ Only what this reader may see; the cursor still moves past the rest.
+        if !event_visible_in(tx, &stored.event, reader)? {
+            last = stored.seq;
+            continue;
+        }
+        let mut e = stored.event;
+        e.cursor = cursor_for(stored.seq);
+        let len = serde_json::to_vec(&e).map_or(usize::MAX, |b| b.len());
+        if events.is_empty() {
+            // The first event comes alone if it must; one that does not fit a frame is
+            // undeliverable, and the gap is explicit.
+            if !fits_one_page_frame(len) {
+                return Ok(EventPage::Resync(ResyncReason::EventTooLarge));
+            }
+        } else if bytes.saturating_add(len) > budget {
+            stopped = true;
+            break;
+        }
+        bytes = bytes.saturating_add(len);
+        last = stored.seq;
+        events.push(e);
+    }
+    let more = stopped || page.more;
+    Ok(EventPage::Page {
+        events,
+        next_seq: if more { last } else { page.head_seq.max(after) },
+        more,
+    })
+}
+
 /// Stable name of a decision kind (no payload).
 #[must_use]
 pub fn decision_kind_name(kind: &heimdall_domain::decision::DecisionKind) -> &'static str {

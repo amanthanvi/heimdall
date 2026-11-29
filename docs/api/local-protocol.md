@@ -296,17 +296,33 @@ resubscription still cannot deliver that event, explicitly obtain a fresh
 snapshot without a cursor and save only the cursor of the snapshot you apply.
 See [ADR-0006 §8][events] and [ADR-0013 §5][checkpoint].
 
-**Planned (ADR-0013, provisional).** Every gap ends the stream. The typed reasons
-are `subscriber_lagged`, `history_trimmed` and `event_too_large`. Paired-client
+**Revision 7 (ADR-0013 §5).** Every gap ends the stream: one `resync_required`
+event with `subscription_ended: true`, then nothing. The typed reasons are
+`subscriber_lagged` (with `dropped`) and `history_trimmed`. Paired-client
 revocation sends one terminal `client` / `revoked` event and closes its
-connection. A resumed subscription head can include exact `backlog` (visible
-filter-matching event frames) or a fresh snapshot with `resync_reason`. The
-runtime chooses a snapshot if replay includes an undeliverable event.
-Snapshots become typed, filter-matched and whole-or-refused. Their limits
-are 1,000 operations, 256 pending decisions and 768 KiB serialized.
-Standalone event pages gain a 768 KiB budget and typed gap reasons without a
-replacement cursor. An event above the page budget that fits a frame can
-be returned on its own. See [ADR-0013 §5][checkpoint].
+connection. A resumed subscription head carries an exact `backlog` (the
+number of event frames that follow, at most 500) or a fresh snapshot with
+`resync_reason` (`cursor_invalid`, `history_trimmed`, `backlog_too_long`,
+`event_too_large`). The 500 counts the filter's events **before** the reader's
+visibility is applied, so the read stays bounded: a limited or paired reader
+that missed fewer than 500 events it may see can still receive a snapshot
+restart (`backlog_too_long`) instead of a backlog. Apply the snapshot and go on;
+nothing is lost. Snapshots are typed, filter-matched and whole-or-refused, with
+limits of 1,000 operations, 256 pending decisions and 768 KiB serialized.
+
+**Event pages (revision 7, ADR-0013 §5.6).** A page (`operation events
+--cursor`) holds up to `limit` events, 1 to 500 (a `limit` of 0 or over 500 is
+refused `USAGE_ERROR`, next `fix_request`, never clamped, as for inspect pages),
+within a 768 KiB budget; it stops before the event that would pass the budget,
+with `more: true` and the cursor of the last event read. A first event over the
+budget that fits one frame is returned alone. A page that cannot continue
+answers `RESYNC_REQUIRED` with `data.error.reason` (`cursor_invalid`,
+`history_trimmed`, `event_too_large`) and **no cursor**: recover from a fresh
+snapshot (subscribe or `observe events` without a cursor), never by retrying the
+same cursor. A page wraps its event in a response envelope slightly larger than a
+stream frame, so an event within 4 KiB of the frame limit is `event_too_large`
+in a page even though a stream still delivers it: read such an event from a
+subscription. See [ADR-0013 §5][checkpoint].
 
 ## Reader obligations
 

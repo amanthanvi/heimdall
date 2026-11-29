@@ -11170,16 +11170,44 @@ impl Operations {
                 filter,
                 limit,
             } => {
+                use heimdall_contract::event::ResyncReason;
+                // ⟨rev7; PC10⟩ Page-mode `RESYNC_REQUIRED` carries its reason and **no
+                // cursor** (ADR-0013 §5.3): the recovery is a fresh whole snapshot
+                // (`observe events` without a cursor), and only its cursor is used.
+                let page_resync = |reason: ResyncReason| {
+                    OpError::new(
+                        Code::ResyncRequired,
+                        format!(
+                            "the events after this cursor cannot be paged ({}); take a fresh \
+                             snapshot (no cursor) and continue from its cursor",
+                            reason.as_str()
+                        ),
+                    )
+                    .with_reason(reason.as_str())
+                };
                 let publisher = self.inner.publisher.clone();
                 let ctx = caller.context.clone();
                 let env = self.inner.config.environment.clone();
                 let page_max = self.inner.config.limits.max_event_page;
-                let limit = limit.unwrap_or(page_max).clamp(1, page_max);
+                // ⟨rev7; ADR-0013 §5.6, ruled 2026-11-27⟩ A `limit` of 0 or over the page
+                // maximum is refused, never clamped: one rule for every paged request (as
+                // inspect pages, U3-1a).
+                let limit = match limit {
+                    None => page_max,
+                    Some(n) if (1..=page_max).contains(&n) => n,
+                    Some(_) => {
+                        return Err(OpError::new(
+                            Code::UsageError,
+                            format!("an event page's limit is 1 to {page_max} events"),
+                        )
+                        .with_effect(EffectStatus::None));
+                    }
+                };
                 let snapshot_at = self.inner.config.clock.wall();
                 let from = match &cursor {
                     Some(c) => match publisher.cursor_for_reader(&ctx, c) {
                         Some(seq) => Some(seq),
-                        None => return Err(self.resync(&ctx).await),
+                        None => return Err(page_resync(ResyncReason::CursorInvalid)),
                     },
                     None => None,
                 };
@@ -11195,65 +11223,40 @@ impl Operations {
                                     Ok(data) => Ok(Ok(serde_json::json!({
                                         "snapshot": Snapshot { data, cursor: p2.cursor_at(&ctx, head), taken_at: snapshot_at },
                                     }))),
-                                    Err(over) => Ok(Err(Some(over))),
+                                    Err(over) => Ok(Err(Ok(over))),
                                 }
                             }
                             Some(seq) => {
-                                let page = tx.stored_events_after(&env, seq, &filter, limit)?;
-                                if seq < page.tail_seq || seq > page.head_seq {
-                                    return Ok(Err(None));
-                                }
-                                let full = page.events.len() >= limit as usize;
-                                let next_seq = if full {
-                                    page.events.last().map_or(seq, |e| e.seq)
-                                } else {
-                                    page.head_seq.max(seq)
-                                };
-                                // ⟨M06-W0-R03⟩ Only what this reader may see; the cursor
-                                // still moves past the rest.
-                                let mut events = Vec::with_capacity(page.events.len());
-                                for s in page.events {
-                                    if crate::events::event_visible_in(tx, &s.event, &ctx)? {
-                                        let mut e = s.event;
-                                        e.cursor = p2.cursor_at(&ctx, s.seq);
-                                        events.push(e);
+                                // ⟨rev7; PC5, PC10⟩ A page bounded by count and bytes, or
+                                // `RESYNC_REQUIRED` with its reason and no cursor (§5.6).
+                                let cursor_for = |s: u64| p2.cursor_at(&ctx, s);
+                                match crate::events::event_page(
+                                    tx, &env, seq, &filter, limit, &ctx, &cursor_for,
+                                )? {
+                                    crate::events::EventPage::Page {
+                                        events,
+                                        next_seq,
+                                        more,
+                                    } => Ok(Ok(serde_json::json!({
+                                        "events": events,
+                                        "cursor": p2.cursor_at(&ctx, next_seq),
+                                        "more": more,
+                                    }))),
+                                    crate::events::EventPage::Resync(reason) => {
+                                        Ok(Err(Err(reason)))
                                     }
                                 }
-                                Ok(Ok(serde_json::json!({
-                                    "events": events,
-                                    "cursor": p2.cursor_at(&ctx, next_seq),
-                                    "more": full,
-                                })))
                             }
                         }
                     })
                     .await?;
                 match r {
                     Ok(data) => Ok(Completed::ok(Code::Ok, data)),
-                    Err(Some(over)) => Err(over.refusal()),
-                    Err(None) => Err(self.resync(&caller.context).await),
+                    Err(Ok(over)) => Err(over.refusal()),
+                    Err(Err(reason)) => Err(page_resync(reason)),
                 }
             }
         }
-    }
-
-    /// `RESYNC_REQUIRED` with a usable snapshot-boundary cursor for this reader.
-    async fn resync(&self, ctx: &CallerContext) -> OpError {
-        let mut next = NextAction::for_code(Code::ResyncRequired);
-        let publisher = self.inner.publisher.clone();
-        let c2 = ctx.clone();
-        let env = self.inner.config.environment.clone();
-        if let Ok(head) = self
-            .write(move |tx, _| Ok(tx.snapshot_boundary(&env)?.1))
-            .await
-        {
-            next.cursor = Some(publisher.cursor_at(&c2, head));
-        }
-        OpError::new(
-            Code::ResyncRequired,
-            "the cursor is expired, foreign or malformed; take a snapshot and resume from its cursor",
-        )
-        .with_next(next)
     }
 
     /// `cancel` (explicit, idempotent; reports possible external effect).

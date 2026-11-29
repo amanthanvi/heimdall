@@ -115,6 +115,49 @@ pub struct StoredEventPage {
     pub tail_seq: u64,
 }
 
+/// ⟨rev7; PC5⟩ A page of stored events bounded by count and bytes
+/// ([`Txn::stored_event_page_bounded`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BoundedEventPage {
+    /// Events in sequence order; the first one after the cursor is always among them.
+    pub events: Vec<StoredEvent>,
+    /// The read stopped at its count or its byte budget: rows may follow the last event.
+    pub more: bool,
+    /// Highest sequence in this environment's log at read time.
+    pub head_seq: u64,
+    /// Highest sequence removed by retention (0 when none).
+    pub tail_seq: u64,
+}
+
+/// The `SELECT seq, <second> FROM events WHERE ...` of `environment`'s rows after
+/// `after_seq` matching `filter`, without an order or a limit, and its parameters.
+fn event_rows_after(
+    second: &str,
+    environment: &EnvironmentId,
+    after_seq: u64,
+    filter: &heimdall_contract::event::EventFilter,
+) -> Result<(String, Vec<rusqlite::types::Value>)> {
+    use rusqlite::types::Value;
+    let mut sql = format!("SELECT seq, {second} FROM events WHERE environment = ?1 AND seq > ?2");
+    let mut params: Vec<Value> = vec![
+        Value::Text(environment.as_str().to_owned()),
+        Value::Integer(i64::try_from(after_seq).unwrap_or(i64::MAX)),
+    ];
+    if let Some(op) = &filter.operation_id {
+        params.push(Value::Text(op.as_str().to_owned()));
+        sql.push_str(&format!(" AND operation_id = ?{}", params.len()));
+    }
+    if !filter.types.is_empty() {
+        let mut placeholders = Vec::with_capacity(filter.types.len());
+        for t in &filter.types {
+            params.push(Value::Text(codec::enum_str(t)?));
+            placeholders.push(format!("?{}", params.len()));
+        }
+        sql.push_str(&format!(" AND type IN ({})", placeholders.join(",")));
+    }
+    Ok((sql, params))
+}
+
 /// Result of completing a decision (CAS on state and generation).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecisionCompletion {
@@ -1682,48 +1725,104 @@ impl Txn<'_> {
         limit: u32,
     ) -> Result<StoredEventPage> {
         use rusqlite::types::Value;
-        let mut sql =
-            String::from("SELECT seq, record_json FROM events WHERE environment = ?1 AND seq > ?2");
-        let mut params: Vec<Value> = vec![
-            Value::Text(environment.as_str().to_owned()),
-            Value::Integer(i64::try_from(after_seq).unwrap_or(i64::MAX)),
-        ];
-        if let Some(op) = &filter.operation_id {
-            params.push(Value::Text(op.as_str().to_owned()));
-            sql.push_str(&format!(" AND operation_id = ?{}", params.len()));
-        }
-        if !filter.types.is_empty() {
-            let mut placeholders = Vec::with_capacity(filter.types.len());
-            for t in &filter.types {
-                params.push(Value::Text(codec::enum_str(t)?));
-                placeholders.push(format!("?{}", params.len()));
-            }
-            sql.push_str(&format!(" AND type IN ({})", placeholders.join(",")));
-        }
+        let (mut sql, mut params) =
+            event_rows_after("record_json", environment, after_seq, filter)?;
         params.push(Value::Integer(i64::from(limit)));
         sql.push_str(&format!(" ORDER BY seq LIMIT ?{}", params.len()));
-
-        let mut events = Vec::new();
-        {
-            let mut stmt = self.tx.prepare(&sql)?;
-            let rows = stmt.query_map(rusqlite::params_from_iter(params), |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-            })?;
-            for row in rows {
-                let (seq, json) = row?;
-                let mut event: Event = codec::parse_doc(&json)?;
-                event.cursor = heimdall_contract::event::Cursor(String::new());
-                events.push(StoredEvent {
-                    seq: codec::uint(seq)?,
-                    event,
-                });
-            }
-        }
+        let events = self.stored_events(&sql, params)?;
         Ok(StoredEventPage {
             events,
             head_seq: self.event_head(environment)?,
             tail_seq: self.event_tail(environment)?,
         })
+    }
+
+    /// ⟨rev7; PC5⟩ A page of stored events bounded by count **and** bytes (ADR-0013 §5.6):
+    /// the events of [`Txn::stored_events_after`], at most `limit` of them, whose stored
+    /// documents sum to at most `budget` bytes, except that the first one is always taken
+    /// (so a caller can deliver it alone, or answer that it is undeliverable). The lengths
+    /// are summed in SQL before any row is materialized; only the rows taken are read.
+    /// `more` is true when the read stopped at `limit` or at `budget`, so rows may follow
+    /// the last one taken.
+    pub fn stored_event_page_bounded(
+        &mut self,
+        environment: &EnvironmentId,
+        after_seq: u64,
+        filter: &heimdall_contract::event::EventFilter,
+        limit: u32,
+        budget: u64,
+    ) -> Result<BoundedEventPage> {
+        use rusqlite::types::Value;
+        // The sequences and byte lengths first (`length()` of TEXT counts characters).
+        let (sizes_sql, mut sizes_params) = event_rows_after(
+            "length(CAST(record_json AS BLOB))",
+            environment,
+            after_seq,
+            filter,
+        )?;
+        sizes_params.push(Value::Integer(i64::from(limit)));
+        let sizes_sql = format!("{sizes_sql} ORDER BY seq LIMIT ?{}", sizes_params.len());
+        let sizes: Vec<(u64, u64)> = {
+            let mut stmt = self.tx.prepare(&sizes_sql)?;
+            let rows = stmt.query_map(rusqlite::params_from_iter(sizes_params), |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                let (seq, len) = row?;
+                out.push((codec::uint(seq)?, codec::uint(len)?));
+            }
+            out
+        };
+        let mut taken = 0usize;
+        let mut bytes = 0u64;
+        for &(_, len) in &sizes {
+            if taken > 0 && bytes.saturating_add(len) > budget {
+                break;
+            }
+            bytes = bytes.saturating_add(len);
+            taken += 1;
+        }
+        let more = taken < sizes.len() || sizes.len() >= limit as usize;
+        let events = match taken.checked_sub(1).and_then(|i| sizes.get(i)) {
+            Some(&(last, _)) => {
+                let (rows_sql, mut params) =
+                    event_rows_after("record_json", environment, after_seq, filter)?;
+                params.push(Value::Integer(i64::try_from(last).unwrap_or(i64::MAX)));
+                let sql = format!("{rows_sql} AND seq <= ?{} ORDER BY seq", params.len());
+                self.stored_events(&sql, params)?
+            }
+            None => Vec::new(),
+        };
+        Ok(BoundedEventPage {
+            events,
+            more,
+            head_seq: self.event_head(environment)?,
+            tail_seq: self.event_tail(environment)?,
+        })
+    }
+
+    /// The `(seq, record_json)` rows of `sql`, decoded with an empty cursor.
+    fn stored_events(
+        &mut self,
+        sql: &str,
+        params: Vec<rusqlite::types::Value>,
+    ) -> Result<Vec<StoredEvent>> {
+        let mut events = Vec::new();
+        let mut stmt = self.tx.prepare(sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(params), |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        })?;
+        for row in rows {
+            let (seq, json) = row?;
+            let mut event: Event = codec::parse_doc(&json)?;
+            event.cursor = heimdall_contract::event::Cursor(String::new());
+            events.push(StoredEvent {
+                seq: codec::uint(seq)?,
+                event,
+            });
+        }
+        Ok(events)
     }
 
     /// Current authority generation and head sequence read together (consistent
