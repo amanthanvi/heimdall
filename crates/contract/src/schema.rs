@@ -100,6 +100,8 @@ pub fn declared_schemas() -> Vec<NamedSchema> {
         named::<crate::request_state::RequestView>("inspect-request"),
         // ADR-0014 H1, H2, H3, H4/H10, H7; U0-Q8.
         named::<crate::lifecycle::SupportBundleManifest>("support-bundle-manifest"),
+        // ⟨M08 W4-RF1, U6b ruling 3⟩ `support bundle --json`'s data.
+        named::<crate::lifecycle::SupportBundleResult>("support-bundle"),
         named::<crate::lifecycle::StopPreview>("service-stop-preview"),
         named::<crate::lifecycle::StateStatus>("state-status"),
         named::<crate::lifecycle::RestoreReport>("state-restore"),

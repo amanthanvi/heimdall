@@ -288,22 +288,30 @@ impl World {
         out
     }
 
-    /// The paths that differ between two snapshots, except the SQLite companions a read-only
-    /// open of the store creates when it has none (the doctor's read-only opens, as `heimdall
-    /// doctor` makes them: an empty log and its index), which change no database content.
+    /// The paths that differ between two snapshots (names, sizes and contents). ⟨M08 W4-RF1,
+    /// U6b ruling 1⟩ No exemption: a diagnostic open of a stopped store writes no file of its
+    /// family, not even an empty log or its index.
     fn changed(&self, before: &BTreeMap<String, Vec<u8>>) -> Vec<String> {
         let after = self.snapshot();
         let mut keys: BTreeSet<&String> = before.keys().collect();
         keys.extend(after.keys());
         keys.into_iter()
             .filter(|k| before.get(*k) != after.get(*k))
-            .filter(|k| {
-                let companion = before.get(*k).is_none()
-                    && ((k.ends_with("state.db-wal") && after[*k].is_empty())
-                        || k.ends_with("state.db-shm"));
-                !companion
-            })
             .cloned()
+            .collect()
+    }
+
+    /// ⟨M08 W4-RF1⟩ Every file under the state directory, by relative path, with its bytes.
+    fn state_snapshot(&self) -> BTreeMap<String, Vec<u8>> {
+        let state = self.paths().state_dir;
+        let prefix = state
+            .strip_prefix(self.root())
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        self.snapshot()
+            .into_iter()
+            .filter(|(k, _)| k.starts_with(&format!("{prefix}/")))
             .collect()
     }
 }
@@ -1119,6 +1127,48 @@ mod pty {
         buf
     }
 
+    /// ⟨M08 W4-RF1, W4U-01⟩ `support bundle --out <out>` with the terminal as standard input
+    /// and standard output a pipe whose reader is gone, so the preview cannot be written.
+    /// Answers `yes` if asked; returns whether the owner was asked.
+    pub(super) fn failed_preview(w: &World, out: &Path) -> bool {
+        let (master, slave) = open();
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let mut cmd = w.command(&["support", "bundle", "--out", out.to_str().unwrap()]);
+        cmd.stdin(Stdio::from(slave))
+            .stdout(Stdio::from(writer))
+            .stderr(Stdio::piped());
+        let mut child = cmd.spawn().unwrap();
+        drop(cmd);
+        let stderr = drain(child.stderr.take().unwrap());
+        let _echo = drain(std::fs::File::from(master.try_clone().unwrap()));
+        let mut master = Some(std::fs::File::from(master));
+        let mut asked = false;
+        let started = Instant::now();
+        loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                let _ = status;
+                break;
+            }
+            if !asked
+                && String::from_utf8_lossy(&stderr.lock().unwrap())
+                    .contains("Type 'yes' to confirm")
+            {
+                asked = true;
+                if let Some(mut m) = master.take() {
+                    let _ = m.write_all(b"yes\n");
+                }
+            }
+            if started.elapsed() > Duration::from_secs(120) {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("the command did not end");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        asked
+    }
+
     pub(super) fn confirmed_write(w: &World, out: &Path, inverse: &Path) {
         let (master, slave) = open();
         let mut cmd = w.command(&["support", "bundle", "--out", out.to_str().unwrap()]);
@@ -1203,4 +1253,257 @@ mod pty {
         }
         let _ = std::io::stdout().flush();
     }
+}
+
+// --- ⟨M08 W4-RF1⟩ U6b's rulings and review findings ---------------------------------------------
+
+/// The contract suite's JSON Schema validator (`tests/contracts/jsonschema_lite.rs`).
+#[allow(dead_code, clippy::all)]
+#[path = "../contracts/jsonschema_lite.rs"]
+mod jsonschema_lite;
+
+/// ⟨M08 W4-RF1, U6b ruling 1 (W4U-05)⟩ A diagnostic open writes nothing into a stopped home.
+/// Over a store a runtime left at a clean stop (no write-ahead log, no index), `heimdall
+/// doctor` and `support bundle --preview` (whose doctor pass opens the store the same way)
+/// each leave the state directory byte-identical: the same names, sizes and contents.
+#[test]
+fn doctor_and_the_bundle_preview_write_nothing_into_a_stopped_home() {
+    let w = World::new();
+    let (store, _db) = w.store(|_| Ok(()));
+    drop(store);
+    let before = w.state_snapshot();
+    assert!(
+        before
+            .keys()
+            .all(|k| !k.ends_with("-wal") && !k.ends_with("-shm")),
+        "the fixture's stop left a log: {:?}",
+        before.keys().collect::<Vec<_>>()
+    );
+    for args in [
+        vec!["--json", "--non-interactive", "doctor"],
+        vec!["--non-interactive", "doctor"],
+        vec![
+            "--json",
+            "--non-interactive",
+            "support",
+            "bundle",
+            "--preview",
+        ],
+        vec!["--non-interactive", "support", "bundle", "--preview"],
+    ] {
+        let run = w.heimdall(&args);
+        assert!(run.status.code().is_some(), "{args:?} did not end");
+        let after = w.state_snapshot();
+        let mut changed: Vec<&String> = before
+            .keys()
+            .chain(after.keys())
+            .filter(|k| before.get(*k) != after.get(*k))
+            .collect();
+        changed.dedup();
+        assert!(
+            changed.is_empty(),
+            "{args:?} changed the stopped home's state directory: {changed:?}"
+        );
+    }
+    no_runtime_was_started(&w);
+}
+
+/// ⟨M08 W4-RF1, U6b ruling 3⟩ `support bundle --json`'s data validates against its declared
+/// schema (`schemas/public-api/declared/support-bundle.schema.json`), for a preview.
+#[test]
+fn the_bundles_json_data_validates_against_its_declared_schema() {
+    let w = World::new();
+    let (store, _db) = w.store(|_| Ok(()));
+    drop(store);
+    let path =
+        heimdall_testkit::repo::repo_path("schemas/public-api/declared/support-bundle.schema.json");
+    let schema: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(&path).expect("the declared support-bundle schema"),
+    )
+    .unwrap();
+    for args in [
+        vec![
+            "--json",
+            "--non-interactive",
+            "support",
+            "bundle",
+            "--preview",
+        ],
+        vec![
+            "--json",
+            "--non-interactive",
+            "support",
+            "bundle",
+            "--preview",
+            "--include-identifiers",
+        ],
+    ] {
+        let run = w.heimdall(&args);
+        assert_eq!(run.status.code(), Some(0), "{args:?}");
+        let env = envelope(&run);
+        if let Err(errors) = jsonschema_lite::validate(&schema, &env["data"]) {
+            panic!("{args:?}: {errors:?}");
+        }
+    }
+}
+
+/// ⟨M08 W4-RF1, W4U-11⟩ A write refused without a terminal says what happened: under
+/// `--json` no preview is shown, and the refusal does not say one was; without `--json` the
+/// preview is on standard output, and the refusal says so.
+#[test]
+fn the_non_interactive_refusal_says_whether_the_bundle_was_shown() {
+    let w = World::new();
+    let (store, _db) = w.store(|_| Ok(()));
+    drop(store);
+    let out = w.root().join("bundle.txt");
+    let json = w.heimdall(&[
+        "--json",
+        "--non-interactive",
+        "support",
+        "bundle",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    assert_eq!(json.status.code(), Some(3));
+    let env = envelope(&json);
+    assert_eq!(env["code"], "INTERACTION_REQUIRED");
+    let message = env["data"]["error"]["message"].as_str().unwrap();
+    assert!(
+        !String::from_utf8_lossy(&json.stderr).contains(PREVIEW_BEGIN.trim_end()),
+        "a preview was shown under --json"
+    );
+    assert!(
+        !message.contains("bundle was shown") && message.contains("nothing was shown"),
+        "the refusal says the bundle was shown: {message}"
+    );
+    let human = w.heimdall(&[
+        "--non-interactive",
+        "support",
+        "bundle",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    assert_eq!(human.status.code(), Some(3));
+    let text = outputs(&human);
+    assert!(
+        bundle_of(&text).is_some(),
+        "the human refusal shows the preview"
+    );
+    assert!(!out.exists());
+}
+
+/// ⟨M08 W4-RF1, W4U-01⟩ The owner confirms only a bundle they were shown: when the preview
+/// cannot be written whole (here standard output is a pipe nobody reads), the command refuses
+/// before the owner is asked, and nothing is written, although the owner is at a terminal.
+#[cfg(unix)]
+#[test]
+fn a_failed_preview_refuses_before_the_owner_is_asked() {
+    let w = World::new();
+    let (store, _db) = w.store(|_| Ok(()));
+    drop(store);
+    let out = w.root().join("bundle.txt");
+    let inverse = w.root().join("bundle.txt.inverse-map.json");
+    let asked = pty::failed_preview(&w, &out);
+    assert!(!asked, "the owner was asked after a failed preview");
+    assert!(
+        !out.exists() && !inverse.exists(),
+        "a bundle was written after a failed preview"
+    );
+    no_runtime_was_started(&w);
+}
+
+/// ⟨M08 W4-RF1, W4U-06; ADR-0014 §5.1⟩ The bundle's doctor pass never contacts a runtime. A
+/// registered issuer CA is what makes `heimdall doctor` ask a running runtime for the issuer's
+/// status; here a stand-in runtime is advertised (an `instance.json` naming this process, with
+/// owner-only sockets at the endpoint paths that count every connection), and the preview
+/// makes no connection to it. The bundle records the issuer's row as not collected, because
+/// the runtime was not contacted.
+#[cfg(unix)]
+#[test]
+fn the_bundles_doctor_pass_contacts_no_runtime() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let w = World::new();
+    let (store, _db) = w.store(|tx| {
+        tx.insert_issuer(&heimdall_store::ext_m03::IssuerRecord {
+            ca_fingerprint: heimdall_contract::ids::CaFingerprint::parse(&format!(
+                "SHA256:{}",
+                "C".repeat(43)
+            ))
+            .unwrap(),
+            public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIfixtureca".to_owned(),
+            state: heimdall_contract::issuer::CaState::Active,
+            store_kind: heimdall_contract::issuer::StoreKind::LinuxSecretService,
+            backup_sha256: "ab".repeat(32),
+            backup_created_at: Timestamp::now(),
+            restored_without_log: false,
+            created_at: Timestamp::now(),
+            retired_at: None,
+        })
+    });
+    drop(store);
+    let runtime_dir = w.paths().runtime_dir;
+    let endpoints = heimdall_ipc::EndpointPaths::for_runtime(&runtime_dir, "");
+    let stop = Arc::new(AtomicBool::new(false));
+    let contacts = Arc::new(AtomicUsize::new(0));
+    let mut listeners = Vec::new();
+    for kind in [
+        heimdall_ipc::EndpointKind::Control,
+        heimdall_ipc::EndpointKind::Signing,
+    ] {
+        let path = endpoints.path(kind).to_path_buf();
+        let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let (stop, contacts) = (Arc::clone(&stop), Arc::clone(&contacts));
+        listeners.push(std::thread::spawn(move || {
+            while !stop.load(Ordering::SeqCst) {
+                match listener.accept() {
+                    Ok((conn, _)) => {
+                        contacts.fetch_add(1, Ordering::SeqCst);
+                        drop(conn);
+                    }
+                    Err(_) => std::thread::sleep(Duration::from_millis(5)),
+                }
+            }
+        }));
+    }
+    let pid = std::process::id();
+    heimdall_runtime::instance::InstanceInfo {
+        pid,
+        started_at: heimdall_runtime::platform::process_start_time(pid).unwrap(),
+        version: "fixture".to_owned(),
+        control_endpoint: endpoints
+            .path(heimdall_ipc::EndpointKind::Control)
+            .to_string_lossy()
+            .into_owned(),
+        signing_endpoint: endpoints
+            .path(heimdall_ipc::EndpointKind::Signing)
+            .to_string_lossy()
+            .into_owned(),
+    }
+    .write(&runtime_dir)
+    .unwrap();
+    let run = w.heimdall(&[
+        "--json",
+        "--non-interactive",
+        "support",
+        "bundle",
+        "--preview",
+    ]);
+    stop.store(true, Ordering::SeqCst);
+    for l in listeners {
+        l.join().unwrap();
+    }
+    assert_eq!(run.status.code(), Some(0), "the preview failed");
+    let contacted = contacts.load(Ordering::SeqCst);
+    let bundle = json_preview(&run);
+    let rows = files(&bundle)["capabilities.json"].to_string();
+    assert!(
+        contacted == 0
+            && rows.contains("\"issuer_status\"")
+            && rows.contains("runtime_not_contacted"),
+        "the doctor pass made {contacted} connections to the advertised runtime, or the issuer \
+         row is not recorded as not collected: {rows}"
+    );
 }

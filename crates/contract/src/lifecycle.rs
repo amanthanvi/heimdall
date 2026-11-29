@@ -167,8 +167,38 @@ pub struct SupportBundleManifest {
 pub enum BundleIdentifiers {
     /// Every identifier is a pseudonym; the inverse map stays on the machine.
     Pseudonymized,
-    /// Identifiers typed as public were written as they are.
+    /// Identifiers typed as public were written as they are. Labels and key comments stay
+    /// placeholders even then.
     Included,
+}
+
+/// ⟨H1; M08 W4-RF1, U6b ruling 3⟩ `support bundle --json`'s data: the bundle's digest and
+/// size, how much was withheld, how identifiers were treated, and either where the two files
+/// were written or (with `--preview`) the preview itself. A declared schema
+/// (`support-bundle`), promoted with the others in M07's P.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct SupportBundleResult {
+    /// Whether the bundle and its inverse map were written (`false` for a preview).
+    pub written: bool,
+    /// The SHA-256 of the bundle's manifest (the bundle's digest), lowercase hex.
+    pub manifest_sha256: String,
+    /// The bundle's length in bytes.
+    pub bytes: u64,
+    /// Every value withheld.
+    pub withheld_total: u64,
+    /// `pseudonymized`, or `included` with `--include-identifiers`.
+    pub identifiers: BundleIdentifiers,
+    /// The number of pseudonyms the inverse map resolves.
+    pub pseudonyms: u64,
+    /// Where the bundle was written (a written bundle only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub out: Option<String>,
+    /// Where its inverse map was written, beside it (a written bundle only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inverse_map: Option<String>,
+    /// The preview, its exact bytes between the marker lines (`--preview` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<String>,
 }
 
 /// One file of a support bundle.

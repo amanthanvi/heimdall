@@ -227,23 +227,25 @@ pub struct Reconciliation {
 pub const MAX_RECONCILED_TOMBSTONES: usize = 4096;
 
 /// ⟨M08 W4 SEC-1, S2-04; spec §8.1⟩ Whether `grant` is one this controller delivered to the
-/// runner `environment`: its delivered-grant record for that runner, or an issuance entry
-/// of this ledger whose key ID names that runner. Never a grant of this installation: a
-/// runner's report does not alter authority in another environment.
+/// runner `environment`. Never a grant of this installation: a runner's report does not alter
+/// authority in another environment.
+///
+/// ⟨M08 W4-RF1, W4R-02⟩ Keyed by the (environment, grant) pair: this controller's
+/// delivered-grant record of `grant` **for that runner** (never a record or issuance entry
+/// found by the grant ID alone), and no delivery of the same ID to any other runner. A
+/// tombstone is keyed by the grant ID alone, so one written for an ID two runners were
+/// delivered (a store written before the delivery check refused that) would deny the other
+/// runner's grant too.
 fn delivered_to(
     tx: &mut Txn<'_>,
     environment: &EnvironmentId,
     grant: &GrantId,
-    entries: &[IssuanceEntry],
 ) -> heimdall_store::Result<bool> {
     if tx.grant(grant)?.is_some() {
         return Ok(false);
     }
     Ok(tx.delivered_grant(environment, grant)?.is_some()
-        || entries.iter().any(|e| {
-            crate::remote_status_driver::key_id_environment(&e.bounds.key_id, grant).as_ref()
-                == Some(environment)
-        }))
+        && !crate::remote_status_driver::delivered_elsewhere(tx, environment, grant)?)
 }
 
 /// Read `report` against this controller's ledger, in the caller's transaction (module
@@ -293,7 +295,7 @@ pub fn reconcile_in(
             }
             seen.insert(grant.clone());
             let entries = tx.issuance_entries(grant)?;
-            if !delivered_to(tx, environment, grant, &entries)? {
+            if !delivered_to(tx, environment, grant)? {
                 ignored += 1;
                 continue;
             }

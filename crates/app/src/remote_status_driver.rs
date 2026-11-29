@@ -302,6 +302,36 @@ fn local_grant_refusal() -> OpError {
     .with_effect(EffectStatus::None)
 }
 
+/// ⟨M08 W4-RF1, W4R-02⟩ The refusal of a runner-named grant ID this controller delivered to
+/// another runner: the same code and effect as for a local grant (ruling 7).
+fn foreign_grant_refusal() -> OpError {
+    OpError::new(
+        Code::CapabilityUnavailable,
+        "the runner's answer names a grant ID this controller delivered to another runner: a \
+         grant ID belongs to one environment; nothing was recorded",
+    )
+    .with_effect(EffectStatus::None)
+}
+
+/// ⟨M08 W4-RF1, W4R-02; spec §8.1⟩ Whether this controller delivered `grant` to a runner
+/// other than `environment`: a grant ID belongs to one environment, and a tombstone is keyed
+/// by the grant ID alone, so another runner naming it could otherwise alter that runner's
+/// authority.
+///
+/// # Errors
+///
+/// The store's.
+pub(crate) fn delivered_elsewhere(
+    tx: &mut Txn<'_>,
+    environment: &EnvironmentId,
+    grant: &GrantId,
+) -> heimdall_store::Result<bool> {
+    Ok(tx
+        .delivered_grant_environments(grant)?
+        .iter()
+        .any(|e| e != environment))
+}
+
 /// Record that this controller delivered `grant` to the runner `pin` names, with exactly
 /// these pairs and extensions until `expires_at`: the only content a certificate for it may
 /// ever carry (module docs). Re-recording a grant never widens it, whatever the runner's
@@ -340,6 +370,10 @@ pub fn deliver_runner_grant(
     // runner grant (same code the issuer child uses for `LocalGrant`).
     if tx.grant(grant)?.is_some() {
         return Ok(Err(local_grant_refusal()));
+    }
+    // ⟨M08 W4-RF1, W4R-02⟩ Nor one this controller delivered to another runner.
+    if delivered_elsewhere(tx, &pin.environment, grant)? {
+        return Ok(Err(foreign_grant_refusal()));
     }
     if pairs.is_empty() || expires_at <= now {
         return Ok(Err(OpError::new(
@@ -919,7 +953,13 @@ impl ControllerSync {
                 if !record.pairs.contains(&entry.pair) {
                     return Ok(Err(not_delivered()));
                 }
+                // ⟨M08 W4-RF1, W4R-05⟩ The source policy's revision, for the publication.
+                let policy_revision = match &record.policy {
+                    Some(id) => tx.policy(id)?.map(|p| p.revision.0),
+                    None => None,
+                };
                 record.prepared = Some(PreparedBinding {
+                    policy_revision,
                     grant_generation: ask.grant_generation,
                     key_fingerprint: subject.subject_fingerprint.clone(),
                     ca_fingerprint: ask.ca_fingerprint.clone(),
@@ -1079,6 +1119,13 @@ impl ControllerSync {
         if self.store.transaction(|tx| tx.grant(&grant))?.is_some() {
             return Err(local_grant_refusal());
         }
+        // ⟨M08 W4-RF1, W4R-02⟩ Nor one this controller delivered to another runner.
+        if self
+            .store
+            .transaction(|tx| delivered_elsewhere(tx, &pin.environment, &grant))?
+        {
+            return Err(foreign_grant_refusal());
+        }
         // ⟨M08 W4 SEC-5, item 1⟩ Screen `EnsureData` at the remote ingress before recording
         // anything or returning it to callers/JSON/logs.
         let ready = match ready {
@@ -1209,6 +1256,17 @@ impl ControllerSync {
                 {
                     return Err(local_grant_refusal());
                 }
+                // ⟨M08 W4-RF1, W4R-02⟩ Nor one this controller delivered to another runner.
+                if let Some(grant) = answer
+                    .data
+                    .get("grant_id")
+                    .and_then(|g| serde_json::from_value::<GrantId>(g.clone()).ok())
+                    && self
+                        .store
+                        .transaction(|tx| delivered_elsewhere(tx, &pin.environment, &grant))?
+                {
+                    return Err(foreign_grant_refusal());
+                }
                 // ⟨M08 W4 SEC-5, item 1⟩ Screen `EnsureData` at the remote ingress.
                 let (grant, data) =
                     crate::remote_ingress::screen_ensure_data(answer.data, &pin.environment)?;
@@ -1227,6 +1285,13 @@ impl ControllerSync {
                 // relaying `Forwarded::Submitted`.
                 if self.store.transaction(|tx| tx.grant(&grant))?.is_some() {
                     return Err(local_grant_refusal());
+                }
+                // ⟨M08 W4-RF1, W4R-02⟩ Nor one this controller delivered to another runner.
+                if self
+                    .store
+                    .transaction(|tx| delivered_elsewhere(tx, &pin.environment, &grant))?
+                {
+                    return Err(foreign_grant_refusal());
                 }
                 if !crate::remote_ingress::is_generated_id(grant.as_str(), GrantId::PREFIX) {
                     return Err(unreadable_answer());
@@ -1570,6 +1635,47 @@ fn source_policy_state(
     })
 }
 
+/// ⟨M08 W4-RF1, W4R-01⟩ The certificate's validity ended while it was signed.
+fn bound_passed() -> OpError {
+    OpError::new(
+        Code::CredentialExpired,
+        "the certificate's validity ended before it could be published: nothing was released",
+    )
+    .with_effect(EffectStatus::None)
+}
+
+/// ⟨M08 W4-RF1, W4R-05⟩ The source policy was revised while the certificate was signed.
+fn policy_revised() -> OpError {
+    OpError::new(
+        Code::CapabilityUnavailable,
+        "the standing policy this controller recorded the grant under was changed while the \
+         certificate was signed: nothing was released (the next pass issues under the policy as \
+         it is now)",
+    )
+    .with_effect(EffectStatus::None)
+}
+
+/// ⟨M08 W4-RF1, W4R-05; ADR-0005 §3.5 step 3, "unchanged ... policy revisions"⟩ Whether the
+/// standing policy a record of source (b) came from has another revision now than the one
+/// recorded with the reservation's binding ([`PreparedBinding::policy_revision`]). A binding
+/// with no recorded revision counts as changed (fail closed). `false` for a record of source
+/// (a).
+///
+/// # Errors
+///
+/// The store's.
+fn source_policy_revised(
+    tx: &mut Txn<'_>,
+    record: &DeliveredGrant,
+) -> heimdall_store::Result<bool> {
+    let Some(id) = &record.policy else {
+        return Ok(false);
+    };
+    let reserved = record.prepared.as_ref().and_then(|p| p.policy_revision);
+    let current = tx.policy(id)?.map(|p| p.revision.0);
+    Ok(reserved.is_none() || reserved != current)
+}
+
 fn record_narrowed() -> OpError {
     OpError::new(
         Code::CapabilityUnavailable,
@@ -1612,7 +1718,11 @@ fn republish_checks(
     entry: &IssuanceEntry,
     now: Timestamp,
 ) -> heimdall_store::Result<Option<OpError>> {
-    let refused = match tx.delivered_grant(environment, &entry.grant)? {
+    // ⟨M08 W4-RF1, W4R-01; ADR-0005 §3.5 step 3⟩ The time bound at the current time first:
+    // a signature that returns at or after the certificate's `valid_before` releases nothing.
+    let bound =
+        (now >= entry.bounds.valid_before).then(|| (IssuanceRefusal::BoundPassed, bound_passed()));
+    let refused = bound.or(match tx.delivered_grant(environment, &entry.grant)? {
         None => Some((IssuanceRefusal::PairOutsideSnapshot, not_delivered())),
         Some(record) if !record.pairs.contains(&entry.pair) => {
             Some((IssuanceRefusal::PairOutsideSnapshot, not_delivered()))
@@ -1628,9 +1738,11 @@ fn republish_checks(
             Ok(Some(cutoff)) if entry.bounds.valid_before > cutoff => {
                 Some((IssuanceRefusal::BoundTooLate, policy_withdrawn()))
             }
-            Ok(_) => None,
+            // ⟨M08 W4-RF1, W4R-05⟩ And at the revision the reservation was made under.
+            Ok(_) => source_policy_revised(tx, &record)?
+                .then(|| (IssuanceRefusal::StalePolicyRevision, policy_revised())),
         },
-    };
+    });
     let Some((why, error)) = refused else {
         return Ok(None);
     };

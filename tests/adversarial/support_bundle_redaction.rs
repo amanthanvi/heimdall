@@ -28,8 +28,8 @@ use std::time::Duration;
 use heimdall_support::{
     BuildId, BuildInfo, Bundle, BundleError, BundleInput, Code, FILES, Field, Finding, FreeText,
     Ident, IdentKind, LogRecord, MANIFEST_FILE, MAX_BUNDLE_BYTES, Operation, Options,
-    PREVIEW_BEGIN, PREVIEW_END, PlatformInfo, RowCount, Secret, Setting, SshClient, StatusRow,
-    StoreContents, StoreInput, Timestamp, Version, build,
+    PREVIEW_BEGIN, PREVIEW_END, PlatformInfo, RowCount, Safe, Secret, Setting, SshClient,
+    StatusRow, StoreContents, StoreInput, Timestamp, Value, Version, build,
 };
 use proptest::prelude::*;
 use proptest::test_runner::{RngSeed, TestCaseError, TestError, TestRunner};
@@ -512,11 +512,11 @@ fn fixture(p: &Plants) -> BundleInput {
             rows: vec![
                 RowCount {
                     table: p.code("store.table", "grants"),
-                    count: 3,
+                    count: Value::Safe(Safe::Count(3)),
                 },
                 RowCount {
                     table: Code::new("operations"),
-                    count: 12,
+                    count: Value::Safe(Safe::Count(12)),
                 },
             ],
             operations: vec![Operation {
@@ -1956,5 +1956,42 @@ fn arbitrary_identifiers_are_pseudonymized_or_withheld() {
             }
             Ok(())
         },
+    );
+}
+
+/// ⟨M08 W4-RF1, W4U-03; m08-plan U6 (U6a's review)⟩ Under `--include-identifiers` a path is
+/// written as itself only when none of its segments looks random. Random letters-only
+/// directory names of this run, every length from 17 to 40 letters in both casings, and
+/// consonant runs (a low vowel density) of 8 to 16 letters, each withhold the whole path:
+/// neither the name nor the path reaches the bundle. A word-like path is still written as
+/// itself. Withholding more is the safe direction.
+#[test]
+fn random_looking_path_segments_are_withheld_under_inclusion() {
+    const LOWER: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
+    const CONSONANTS: &[u8] = b"bcdfghjklmnpqrstvwxz";
+    let mut names = Vec::new();
+    for len in 17..=40 {
+        names.push(pick(LOWER, len));
+        names.push(pick(LOWER, len).to_uppercase());
+    }
+    for len in 8..=16 {
+        names.push(pick(CONSONANTS, len));
+    }
+    let mut written = Vec::new();
+    for name in &names {
+        let p = Plants::default().with("doctor.path", format!("/srv/fixture/{name}/config"));
+        if text_of(&built(&p, include())).contains(name.as_str()) {
+            written.push(format!("{} letters (sha256 {})", name.len(), digest(name)));
+        }
+    }
+    assert!(
+        written.is_empty(),
+        "random-looking path segments were written as themselves: {written:?}"
+    );
+    let path = "/srv/fixture/projects/config";
+    let p = Plants::default().with("doctor.path", path);
+    assert!(
+        text_of(&built(&p, include())).contains(path),
+        "a word-like path was withheld"
     );
 }

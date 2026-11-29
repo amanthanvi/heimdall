@@ -1361,6 +1361,18 @@ impl<'a> RemoteEnvController<'a> {
             .map_err(after_bootstrap)?;
         let hello = session.hello().clone();
         drop(session);
+        // ⟨M08 W4-RF1, W4R-03⟩ The hello's environment and client are recorded: both are
+        // runner-generated, so they are taken only in their generated form.
+        if !crate::remote_ingress::is_generated_id(
+            hello.environment.as_str(),
+            EnvironmentId::PREFIX,
+        ) || hello
+            .client
+            .as_ref()
+            .is_some_and(|c| !crate::remote_ingress::is_generated_id(c.as_str(), ClientId::PREFIX))
+        {
+            return Err(crate::remote_ingress::unreadable_runner_response());
+        }
         // ⟨M08 W4 SEC-3b, S2-09⟩ A hello that names no role did not enroll this device as
         // owner either.
         if hello.role != Some(Role::Owner) {
@@ -1473,6 +1485,17 @@ impl<'a> RemoteEnvController<'a> {
                 {
                     return Err(unreadable());
                 }
+                // ⟨M08 W4-RF1, W4R-03⟩ So do the invitation and client IDs, which the runner
+                // generates: only in their generated form.
+                if !crate::remote_ingress::is_generated_id(
+                    created.invitation.as_str(),
+                    InvitationId::PREFIX,
+                ) || !crate::remote_ingress::is_generated_id(
+                    created.client.as_str(),
+                    ClientId::PREFIX,
+                ) {
+                    return Err(unreadable());
+                }
                 Ok(InviteOutcome::Created(Box::new(InvitationBundle {
                     environment: record.environment.clone(),
                     route: record.route.clone(),
@@ -1521,6 +1544,21 @@ impl<'a> RemoteEnvController<'a> {
         bundle: &InvitationBundle,
         own_endpoint: Option<heimdall_contract::ids::IrohEndpointId>,
     ) -> Result<RemoteEnvironmentRecord, OpError> {
+        // ⟨M08 W4-RF1, W4R-03⟩ The bundle's environment and client are recorded; a runner
+        // generated both (`invite`'s result), so a bundle naming one outside its generated
+        // form is refused before anything is asked or sent.
+        if !crate::remote_ingress::is_generated_id(
+            bundle.environment.as_str(),
+            EnvironmentId::PREFIX,
+        ) || !crate::remote_ingress::is_generated_id(bundle.client.as_str(), ClientId::PREFIX)
+        {
+            return Err(OpError::new(
+                Code::UsageError,
+                "the invitation bundle names an environment or client ID that is not in the \
+                 form a runner generates: nothing was sent",
+            )
+            .with_effect(heimdall_contract::envelope::EffectStatus::None));
+        }
         check_pins(&bundle.route)?;
         let host_fingerprints = bundle
             .route

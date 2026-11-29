@@ -46,11 +46,12 @@ Before planning, reviewing, testing or recording a wave, read
   fixture keys excepted, when stated).
 - Every `heimdall` you run by hand gets `HEIMDALL_HOME` and `HOME` set to scratch.
   OpenSSH, and so Heimdall's static pass, reads `~/.ssh` and `/etc/ssh` from the
-  account database, not from `$HOME`. So a TUI, `doctor`, `setup` or `service run`
-  process also needs `HEIMDALL_TEST_SSH_HOME` set to a scratch home (debug builds
-  only). Without it, the process reads the owner's real SSH configuration. Release
-  builds have no redirect: run their TUI, `doctor`, `setup` or runtime only in a
-  disposable account, container or VM.
+  account database, not from `$HOME`. So a TUI, `doctor`, `support bundle` (which runs
+  the doctor's static pass), `setup` or `service run` process also needs
+  `HEIMDALL_TEST_SSH_HOME` set to a scratch home (debug builds only). Without it, the
+  process reads the owner's real SSH configuration. Release builds have no redirect: run
+  their TUI, `doctor`, `support bundle`, `setup` or runtime only in a disposable account,
+  container or VM.
 - A debug `heimdall` that reaches a key store uses the account's real one (the macOS
   login keychain, Windows DPAPI or Credential Manager, the Secret Service) unless a
   fixture store is set. So every `heimdall` you run by hand or from a script also

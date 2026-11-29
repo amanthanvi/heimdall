@@ -52,9 +52,7 @@ mod tests {
         // ⟨M08 U6b⟩ `support bundle` left this list with its unit (`crate::support_cmd`); it
         // runs the doctor's static pass, so it is never dispatched in this process (whose
         // environment points at the account's real SSH configuration), only in its own tests.
-        let lines: &[&[&str]] = &[
-            &["inspect", "request", "req-0123456789abcdef"],
-        ];
+        let lines: &[&[&str]] = &[&["inspect", "request", "req-0123456789abcdef"]];
         let env = envelope();
         assert_eq!(env.code, Code::UsageError);
         let v = serde_json::to_value(&env).unwrap();

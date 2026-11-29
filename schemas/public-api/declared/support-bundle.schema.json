@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SupportBundleResult",
+  "description": "⟨H1; M08 W4-RF1, U6b ruling 3⟩ `support bundle --json`'s data: the bundle's digest and\nsize, how much was withheld, how identifiers were treated, and either where the two files\nwere written or (with `--preview`) the preview itself. A declared schema\n(`support-bundle`), promoted with the others in M07's P.",
+  "type": "object",
+  "properties": {
+    "bytes": {
+      "description": "The bundle's length in bytes.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "identifiers": {
+      "description": "`pseudonymized`, or `included` with `--include-identifiers`.",
+      "$ref": "#/$defs/BundleIdentifiers"
+    },
+    "inverse_map": {
+      "description": "Where its inverse map was written, beside it (a written bundle only).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "manifest_sha256": {
+      "description": "The SHA-256 of the bundle's manifest (the bundle's digest), lowercase hex.",
+      "type": "string"
+    },
+    "out": {
+      "description": "Where the bundle was written (a written bundle only).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "preview": {
+      "description": "The preview, its exact bytes between the marker lines (`--preview` only).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "pseudonyms": {
+      "description": "The number of pseudonyms the inverse map resolves.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "withheld_total": {
+      "description": "Every value withheld.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "written": {
+      "description": "Whether the bundle and its inverse map were written (`false` for a preview).",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "written",
+    "manifest_sha256",
+    "bytes",
+    "withheld_total",
+    "identifiers",
+    "pseudonyms"
+  ],
+  "$defs": {
+    "BundleIdentifiers": {
+      "description": "Whether a bundle's identifiers are pseudonyms or the values.",
+      "oneOf": [
+        {
+          "description": "Every identifier is a pseudonym; the inverse map stays on the machine.",
+          "type": "string",
+          "const": "pseudonymized"
+        },
+        {
+          "description": "Identifiers typed as public were written as they are. Labels and key comments stay\nplaceholders even then.",
+          "type": "string",
+          "const": "included"
+        }
+      ]
+    }
+  }
+}

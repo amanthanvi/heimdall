@@ -67,7 +67,7 @@
 
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
 use heimdall_contract::doctor::{
     ClientObservation, ConfigProvenance, DoctorReport, Finding as DoctorFinding, GitObservation,
@@ -83,8 +83,8 @@ use heimdall_contract::views::operations::{CancellationView, OperationCountView,
 use heimdall_contract::{Code as ResultCode, ExitCode, Timestamp};
 use heimdall_runtime::Paths;
 use heimdall_runtime::config::{Config, ConfigError, RetentionConfig, SessionConfig, SetupConfig};
+use heimdall_store::StoreError;
 use heimdall_store::ext::TableCounts;
-use heimdall_store::{NoFaults, Store, StoreError};
 use heimdall_support::{
     BuildInfo, Bundle, BundleInput, Field, FreeText, Ident, IdentKind, LogRecord, Operation,
     Options, PlatformInfo, RowCount, Safe, Secret, Setting, SshClient, StatusRow, StoreContents,
@@ -129,8 +129,10 @@ pub(crate) enum Stream {
 pub(crate) trait BundleIo {
     /// The doctor's static report, or `None` when the doctor cannot run.
     async fn doctor(&mut self, ctx: &Ctx) -> Option<DoctorReport>;
-    /// Show `text` exactly (it already passed the terminal sanitizer unchanged).
-    fn show(&mut self, stream: Stream, text: &str);
+    /// Show `text` exactly (it already passed the terminal sanitizer unchanged). ⟨M08 W4-RF1,
+    /// W4U-01⟩ An error (a write or a flush that failed) means the owner may not have seen it
+    /// whole.
+    fn show(&mut self, stream: Stream, text: &str) -> std::io::Result<()>;
     /// Ask the owner to confirm the write (a typed `yes`; default No).
     async fn confirm(&mut self, text: &str) -> Answer;
 }
@@ -143,9 +145,9 @@ impl BundleIo for Terminal {
         doctor_report(ctx).await
     }
 
-    fn show(&mut self, stream: Stream, text: &str) {
+    fn show(&mut self, stream: Stream, text: &str) -> std::io::Result<()> {
         // Raw bytes, so the shown text is exactly the bundle's (no formatting in between).
-        let written = match stream {
+        match stream {
             Stream::Stdout => {
                 let mut out = std::io::stdout().lock();
                 out.write_all(text.as_bytes()).and_then(|()| out.flush())
@@ -154,8 +156,7 @@ impl BundleIo for Terminal {
                 let mut err = std::io::stderr().lock();
                 err.write_all(text.as_bytes()).and_then(|()| err.flush())
             }
-        };
-        let _ = written;
+        }
     }
 
     async fn confirm(&mut self, text: &str) -> Answer {
@@ -193,7 +194,16 @@ async fn doctor_report(ctx: &Ctx) -> Option<DoctorReport> {
     let mut local = crate::doctor_cmd::local_context(ctx).ok()?;
     local.managed = crate::doctor_cmd::managed_facts(ctx);
     let request = heimdall_localenv::doctor::DoctorRequest::passive();
-    let outcome = crate::doctor_cmd::doctor(ctx, &local, request, &mut NoPrompt).await;
+    // ⟨M08 W4-RF1, W4U-06⟩ No runtime contact (ADR-0014 §5.1): what only a running runtime
+    // could say (the issuer's status) is recorded as not collected ([`issuer_not_collected`]).
+    let outcome = crate::doctor_cmd::doctor_with(
+        ctx,
+        &local,
+        request,
+        &mut NoPrompt,
+        crate::doctor_cmd::RuntimeContact::Never,
+    )
+    .await;
     if !outcome.env.code.is_success() {
         return None;
     }
@@ -245,8 +255,10 @@ pub(crate) async fn bundle<I: BundleIo>(ctx: &Ctx, args: &Args, io: &mut I) -> O
         ));
     }
     let Some(target) = target else {
-        if !ctx.json {
-            io.show(Stream::Stdout, preview);
+        if !ctx.json
+            && let Err(e) = io.show(Stream::Stdout, preview)
+        {
+            return preview_failed(e.kind());
         }
         return summary(
             &bundle,
@@ -256,12 +268,11 @@ pub(crate) async fn bundle<I: BundleIo>(ctx: &Ctx, args: &Args, io: &mut I) -> O
         );
     };
     if !ctx.interactive() {
-        if !ctx.json {
-            io.show(Stream::Stdout, preview);
-        }
-        return not_confirmed(non_interactive_reason(ctx));
+        // ⟨M08 W4-RF1, W4U-11⟩ Under `--json` no preview is shown; the refusal says so.
+        let shown = !ctx.json && io.show(Stream::Stdout, preview).is_ok();
+        return not_confirmed(non_interactive_reason(ctx), shown);
     }
-    io.show(
+    let shown = io.show(
         if ctx.json {
             Stream::Stderr
         } else {
@@ -269,16 +280,22 @@ pub(crate) async fn bundle<I: BundleIo>(ctx: &Ctx, args: &Args, io: &mut I) -> O
         },
         preview,
     );
+    // ⟨M08 W4-RF1, W4U-01⟩ The owner confirms only a bundle shown whole: a preview that could
+    // not be written refuses before the prompt.
+    if let Err(e) = shown {
+        return not_shown(e.kind());
+    }
     let question = format!(
         "Write exactly these bytes to {} (manifest SHA-256 {}), and the inverse map to {}, \
-         which stays on this machine and must not be sent?\n",
+         beside the bundle; keep both off shared storage (the map stays on this machine and \
+         must not be sent)?\n",
         output::quoted_field(&target.out.to_string_lossy()),
         bundle.manifest_sha256(),
         output::quoted_field(&target.inverse.to_string_lossy()),
     );
     let answer = io.confirm(&question).await;
     if answer != Answer::Yes {
-        return not_confirmed(answer.reason());
+        return not_confirmed(answer.reason(), true);
     }
     match target.write(&bundle) {
         Ok(()) => summary(&bundle, args.include_identifiers, Some(&target), None),
@@ -295,52 +312,83 @@ fn summary(
     written: Option<&Target>,
     preview: Option<&str>,
 ) -> Outcome {
-    let identifiers = if include_identifiers {
-        "included"
-    } else {
-        "pseudonymized"
+    use heimdall_contract::lifecycle::{BundleIdentifiers, SupportBundleResult};
+    // ⟨M08 W4-RF1, U6b ruling 3⟩ The data is the declared `support-bundle` type.
+    let data = SupportBundleResult {
+        written: written.is_some(),
+        manifest_sha256: bundle.manifest_sha256().to_owned(),
+        bytes: u64::try_from(bundle.bytes().len()).unwrap_or(u64::MAX),
+        withheld_total: bundle.withheld_total(),
+        identifiers: if include_identifiers {
+            BundleIdentifiers::Included
+        } else {
+            BundleIdentifiers::Pseudonymized
+        },
+        pseudonyms: u64::try_from(bundle.inverse_map().len()).unwrap_or(u64::MAX),
+        out: written.map(|t| t.out.to_string_lossy().into_owned()),
+        inverse_map: written.map(|t| t.inverse.to_string_lossy().into_owned()),
+        preview: preview.map(str::to_owned),
     };
-    let mut data = serde_json::json!({
-        "written": written.is_some(),
-        "manifest_sha256": bundle.manifest_sha256(),
-        "bytes": bundle.bytes().len(),
-        "withheld_total": bundle.withheld_total(),
-        "identifiers": identifiers,
-        "pseudonyms": bundle.inverse_map().len(),
-    });
     let human = match written {
-        Some(t) => {
-            data["out"] = serde_json::json!(t.out.to_string_lossy());
-            data["inverse_map"] = serde_json::json!(t.inverse.to_string_lossy());
-            format!(
-                "Wrote the support bundle to {} ({} bytes, manifest SHA-256 {}, as the preview \
-                 showed).\nThe inverse map is {}: keep it on this machine and do not send it.\n",
-                output::quoted_field(&t.out.to_string_lossy()),
-                bundle.bytes().len(),
-                bundle.manifest_sha256(),
-                output::quoted_field(&t.inverse.to_string_lossy()),
-            )
-        }
+        Some(t) => format!(
+            "Wrote the support bundle to {} ({} bytes, manifest SHA-256 {}, as the preview \
+             showed).\nThe inverse map is {}, beside the bundle: keep it on this machine, keep \
+             both off shared storage, and do not send the map.\n",
+            output::quoted_field(&t.out.to_string_lossy()),
+            bundle.bytes().len(),
+            bundle.manifest_sha256(),
+            output::quoted_field(&t.inverse.to_string_lossy()),
+        ),
         None => format!(
             "Nothing was written. Manifest SHA-256 {}. To write this bundle, run `heimdall \
              support bundle --out <file>` at a terminal and confirm.\n",
             bundle.manifest_sha256()
         ),
     };
-    if let Some(p) = preview {
-        data["preview"] = serde_json::json!(p);
-    }
-    Outcome::of(Envelope::ok(data)).with_human(human)
+    Outcome::of(Envelope::ok(
+        serde_json::to_value(&data).unwrap_or(serde_json::Value::Null),
+    ))
+    .with_human(human)
 }
 
-/// "Not confirmed": the bundle was shown and nothing was written (exit 3, effect `none`).
-fn not_confirmed(why: &str) -> Outcome {
+/// "Not confirmed": nothing was written (exit 3, effect `none`). ⟨M08 W4-RF1, W4U-11⟩ The
+/// message says whether the bundle was `shown` (it is not under `--json` without a terminal).
+fn not_confirmed(why: &str, shown: bool) -> Outcome {
+    let what = if shown {
+        "the support bundle was shown and nothing was written"
+    } else {
+        "nothing was shown or written (`--preview` shows the bundle)"
+    };
     let e = heimdall_app::OpError::new(
         ResultCode::InteractionRequired,
         format!(
-            "not confirmed ({why}): the support bundle was shown and nothing was written; to \
-             write it, run the command at a terminal and type yes"
+            "not confirmed ({why}): {what}; to write it, run the command at a terminal and type \
+             yes"
         ),
+    )
+    .with_effect(EffectStatus::None);
+    Outcome::of(output::error_value(e.into_envelope()))
+}
+
+/// ⟨M08 W4-RF1, W4U-01⟩ The preview could not be shown whole (the error's kind only): the
+/// owner is not asked, and nothing is written (exit 3, effect `none`).
+fn not_shown(kind: std::io::ErrorKind) -> Outcome {
+    let e = heimdall_app::OpError::new(
+        ResultCode::InteractionRequired,
+        format!(
+            "the support bundle could not be shown whole ({kind:?}), so it was not offered for \
+             writing: nothing was written"
+        ),
+    )
+    .with_effect(EffectStatus::None);
+    Outcome::of(output::error_value(e.into_envelope()))
+}
+
+/// ⟨M08 W4-RF1, W4U-01⟩ `--preview` could not show the bundle (the error's kind only).
+fn preview_failed(kind: std::io::ErrorKind) -> Outcome {
+    let e = heimdall_app::OpError::new(
+        ResultCode::InternalError,
+        format!("the support bundle preview could not be shown ({kind:?}): nothing was written"),
     )
     .with_effect(EffectStatus::None);
     Outcome::of(output::error_value(e.into_envelope()))
@@ -353,6 +401,8 @@ pub(crate) struct Target {
     pub(crate) out: PathBuf,
     /// The inverse map beside it ([`inverse_map_path`]).
     pub(crate) inverse: PathBuf,
+    /// ⟨M08 W4-RF1, W4U-02⟩ The directory both are in, where their temporary files go.
+    pub(crate) dir: PathBuf,
 }
 
 /// `<out>.inverse-map.json`; `None` when `out` names no file.
@@ -386,98 +436,212 @@ impl Target {
         Ok(Target {
             out: out.to_path_buf(),
             inverse,
+            dir,
         })
     }
 
-    /// Write the bundle's bytes, then the inverse map, each to a new owner-only file, and read
-    /// the bundle back: what is on disk is what was shown.
+    /// ⟨M08 W4-RF1, W4U-02, W4U-04⟩ Write the bundle and its inverse map, owner-only and never
+    /// replacing anything, so that a failure leaves nothing at either final name:
+    ///
+    /// 1. each is written to a new temporary file in the target directory, created
+    ///    owner-only ([`heimdall_localenv::sys::create_owner_only_exclusive`]) and fsynced,
+    ///    the map first; the map's owner-only permissions are read back from the file
+    ///    ([`map_owner_only`]), and a volume where they cannot be confirmed refuses the write
+    ///    before the bundle is written;
+    /// 2. both are read back, and must be the bytes shown;
+    /// 3. each is put at its final name without replacing anything (a hard link, which fails
+    ///    on an existing name), the map first, then the bundle, and its temporary name is
+    ///    removed;
+    /// 4. the directory is fsynced.
+    ///
+    /// Every failure says what it left (an effect of `none` when nothing is at the final
+    /// names: what this call put there is removed again), so a retry to the same `--out`
+    /// works. An error names its kind only, never a path.
     fn write(&self, bundle: &Bundle) -> Result<(), Outcome> {
         let refused = |message: String, effect: EffectStatus| {
             let e =
                 heimdall_app::OpError::new(ResultCode::InternalError, message).with_effect(effect);
             Outcome::of(output::error_value(e.into_envelope()))
         };
-        if let Err(e) = write_new(&self.out, bundle.bytes()) {
-            let rest = if e.left_partial {
-                ""
-            } else {
-                "; nothing was written"
-            };
-            return Err(refused(
+        let nothing = |what: &str, kind: std::io::ErrorKind| {
+            refused(
                 format!(
-                    "the support bundle could not be written ({}){rest}",
-                    e.text()
+                    "the support bundle could not be written ({what}: {kind:?}); nothing was written"
                 ),
-                e.effect(),
-            ));
+                EffectStatus::None,
+            )
+        };
+        let map_bytes = bundle.inverse_map().file_bytes();
+        let mut temps = Temps::default();
+        let map_tmp = temps
+            .write(&self.dir, map_bytes, true)
+            .map_err(|e| match e {
+                TempFailure::NotOwnerOnly => refused(
+                    "the inverse map's owner-only permissions could not be confirmed on that \
+                     volume (it may keep no per-file permissions, as exFAT and some network \
+                     shares do not); nothing was written: write the bundle to a local directory \
+                     only you can read, and keep both files off shared storage"
+                        .to_owned(),
+                    EffectStatus::None,
+                ),
+                TempFailure::Io(kind) => nothing("the inverse map", kind),
+            })?;
+        let bundle_tmp = temps
+            .write(&self.dir, bundle.bytes(), false)
+            .map_err(|e| match e {
+                TempFailure::NotOwnerOnly => nothing("the bundle", std::io::ErrorKind::Other),
+                TempFailure::Io(kind) => nothing("the bundle", kind),
+            })?;
+        for (path, bytes) in [(&map_tmp, map_bytes), (&bundle_tmp, bundle.bytes())] {
+            let mut back = Vec::new();
+            let read = crate::input_file::open_regular(path)
+                .and_then(|mut f| f.read_to_end(&mut back).map(drop));
+            if read.is_err() || back != bytes {
+                return Err(refused(
+                    "the support bundle does not read back as the previewed bytes; nothing was \
+                     written"
+                        .to_owned(),
+                    EffectStatus::None,
+                ));
+            }
         }
-        if let Err(e) = write_new(&self.inverse, bundle.inverse_map().file_bytes()) {
+        if let Err(e) = std::fs::hard_link(&map_tmp, &self.inverse) {
+            return Err(nothing("the inverse map's name", e.kind()));
+        }
+        if let Err(e) = std::fs::hard_link(&bundle_tmp, &self.out) {
+            // The map was put there by this call alone (the link never replaces a name).
+            return Err(if std::fs::remove_file(&self.inverse).is_ok() {
+                nothing("the bundle's name", e.kind())
+            } else {
+                refused(
+                    format!(
+                        "the support bundle could not be written ({:?}), and its inverse map, \
+                         already at its name, could not be removed",
+                        e.kind()
+                    ),
+                    EffectStatus::Partial,
+                )
+            });
+        }
+        if !temps.remove_all() {
             return Err(refused(
-                format!(
-                    "the support bundle was written, but its inverse map could not be ({}): \
-                     the bundle's placeholders cannot be resolved on this machine",
-                    e.text()
-                ),
+                "the support bundle and its inverse map were written, but a temporary copy \
+                 beside them could not be removed (a hidden `.heimdall-support-…` file): \
+                 remove it, and keep it off shared storage"
+                    .to_owned(),
                 EffectStatus::Partial,
             ));
         }
-        let mut back = Vec::new();
-        let read = crate::input_file::open_regular(&self.out)
-            .and_then(|mut f| f.read_to_end(&mut back).map(drop));
-        if read.is_err() || back != bundle.bytes() {
-            return Err(Outcome::of(failure(
-                ResultCode::InternalError,
-                "the support bundle on disk does not read back as the previewed bytes",
-                None,
-            )));
+        if let Err(e) = sync_dir(&self.dir) {
+            return Err(refused(
+                format!(
+                    "the support bundle and its inverse map were written, but their directory \
+                     could not be synced ({:?}): they may not survive a crash",
+                    e.kind()
+                ),
+                EffectStatus::Unknown,
+            ));
         }
         Ok(())
     }
 }
 
-/// Create `path` exclusively and owner-only (`heimdall_localenv::sys::create_owner_only_exclusive`)
-/// and write `bytes` (never replacing a file). A write that fails after the file was created
-/// removes that file, which this call created, so nothing partial is left. The error names its
-/// kind only.
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), WriteFailure> {
-    let mut file =
-        heimdall_localenv::sys::create_owner_only_exclusive(path).map_err(|e| WriteFailure {
-            kind: e.kind(),
-            left_partial: false,
-        })?;
-    if let Err(e) = file.write_all(bytes).and_then(|()| file.sync_all()) {
-        drop(file);
-        return Err(WriteFailure {
-            kind: e.kind(),
-            left_partial: std::fs::remove_file(path).is_err(),
-        });
+/// ⟨M08 W4-RF1, W4U-04⟩ Whether a file just created owner-only is confirmed so, read back from
+/// the file ([`heimdall_localenv::sys::owner_only_confirmed`]); an error is not a confirmation.
+fn map_owner_only(file: &std::fs::File) -> bool {
+    #[cfg(test)]
+    if tests::OWNER_ONLY_UNCONFIRMED.with(std::cell::Cell::get) {
+        return false;
     }
-    Ok(())
+    heimdall_localenv::sys::owner_only_confirmed(file).unwrap_or(false)
 }
 
-/// Why a file was not written: the error's kind (never its text, which can name the path), and
-/// whether a partial file could not be removed.
-struct WriteFailure {
-    kind: std::io::ErrorKind,
-    left_partial: bool,
+/// Why a temporary file was not written.
+enum TempFailure {
+    /// Its owner-only permissions could not be confirmed (it was removed).
+    NotOwnerOnly,
+    /// The error's kind (the file, when created, was removed).
+    Io(std::io::ErrorKind),
 }
 
-impl WriteFailure {
-    /// The effect on that file: none, or partial when a partial file is left.
-    fn effect(&self) -> EffectStatus {
-        if self.left_partial {
-            EffectStatus::Partial
-        } else {
-            EffectStatus::None
+/// ⟨M08 W4-RF1, W4U-02⟩ The temporary files of one write, removed when it is dropped unless
+/// [`Temps::remove_all`] already did. Each is a new owner-only file in the target directory
+/// with a fresh hidden name, so neither the names nor their lengths depend on `--out`.
+#[derive(Default)]
+struct Temps {
+    made: Vec<PathBuf>,
+}
+
+impl Temps {
+    /// Write `bytes` to a new temporary file in `dir`, fsynced; with `confirm`, its
+    /// owner-only permissions are read back first.
+    fn write(&mut self, dir: &Path, bytes: &[u8], confirm: bool) -> Result<PathBuf, TempFailure> {
+        let mut attempt = 0u64;
+        let (path, mut file) = loop {
+            let path = dir.join(temp_name(attempt));
+            match heimdall_localenv::sys::create_owner_only_exclusive(&path) {
+                Ok(file) => break (path, file),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt < 8 => {
+                    attempt += 1;
+                }
+                Err(e) => return Err(TempFailure::Io(e.kind())),
+            }
+        };
+        self.made.push(path.clone());
+        // ⟨M08 W4-RF1, W4U-04⟩ The map's permissions fail closed.
+        if confirm && !map_owner_only(&file) {
+            return Err(TempFailure::NotOwnerOnly);
         }
+        file.write_all(bytes)
+            .and_then(|()| file.sync_all())
+            .map_err(|e| TempFailure::Io(e.kind()))?;
+        Ok(path)
     }
 
-    fn text(&self) -> String {
-        if self.left_partial {
-            format!("{:?}; a partial file is left there", self.kind)
-        } else {
-            format!("{:?}", self.kind)
+    /// Remove every temporary file; whether all are gone.
+    fn remove_all(&mut self) -> bool {
+        let mut gone = true;
+        for path in self.made.drain(..) {
+            gone &= std::fs::remove_file(&path).is_ok();
         }
+        gone
+    }
+}
+
+impl Drop for Temps {
+    fn drop(&mut self) {
+        self.remove_all();
+    }
+}
+
+/// A fresh hidden temporary name: this process's ID, the time and a per-process count,
+/// hashed (uniqueness only; the file is created exclusively).
+fn temp_name(attempt: u64) -> String {
+    use std::hash::{BuildHasher as _, Hasher as _};
+    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u32(std::process::id());
+    h.write_u64(COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    h.write_u64(attempt);
+    h.write_u128(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos()),
+    );
+    format!(".heimdall-support-{:016x}.tmp", h.finish())
+}
+
+/// Fsync a directory, so the names just made in it survive a crash (Unix; a Windows
+/// directory has no such call, its metadata is journaled).
+fn sync_dir(dir: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::fs::File::open(dir)?.sync_all()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = dir;
+        Ok(())
     }
 }
 
@@ -490,6 +654,7 @@ pub(crate) fn collect(paths: &Paths, doctor: Option<&DoctorReport>) -> BundleInp
     let ssh = doctor.and_then(selected_ssh);
     let mut projections = Vec::new();
     let mut capabilities = capability_rows();
+    capabilities.push(issuer_not_collected());
     let findings = match doctor {
         Some(report) => {
             if let Some(p) = &report.projection {
@@ -534,6 +699,19 @@ pub(crate) fn collect(paths: &Paths, doctor: Option<&DoctorReport>) -> BundleInp
 
 /// The bundle's own finding code for a doctor that could not run.
 const DOCTOR_UNAVAILABLE: &str = "doctor_unavailable";
+
+/// ⟨M08 W4-RF1, W4U-06⟩ The issuer's row: its status comes only from a running runtime, which
+/// the bundle never contacts, so it is not collected (`capabilities.json`).
+fn issuer_not_collected() -> StatusRow {
+    StatusRow {
+        key: code("issuer_status"),
+        state: code("not_collected"),
+        fields: vec![Field::new(
+            "reason",
+            Value::Code(code("runtime_not_contacted")),
+        )],
+    }
+}
 
 /// The selected `ssh` client: what the bundle exports of it, and the version the claim table
 /// is judged against (read here, never written).
@@ -958,17 +1136,35 @@ fn config_values(config: &Config) -> Vec<Setting> {
 }
 
 /// A setting named as `decl` declares `field` (a field it does not declare is free text).
+/// ⟨M08 W4-RF1, W4U-10⟩ Its value is exported only as the type the declaration names; a
+/// value of another type is withheld as free text.
 fn setting(decl: &'static ViewDecl, field: &str, value: Value) -> Setting {
     match declared(decl, field) {
-        Some(d) => Setting {
+        Some(d) if exports_as(d.export, &value) => Setting {
             key: code(d.name),
             value,
+        },
+        Some(d) => Setting {
+            key: code(d.name),
+            value: Value::Text(FreeText::new("")),
         },
         None => Setting {
             key: code(UNDECLARED),
             value: Value::Text(FreeText::new("")),
         },
     }
+}
+
+/// ⟨M08 W4-RF1, W4U-10⟩ Whether `value` is of the type `export` declares.
+fn exports_as(export: Export, value: &Value) -> bool {
+    matches!(
+        (export, value),
+        (Export::Count | Export::Length, Value::Safe(Safe::Count(_)))
+            | (Export::Duration, Value::Safe(Safe::Duration(_)))
+            | (Export::Bool, Value::Safe(Safe::Bool(_)))
+            | (Export::Timestamp, Value::Safe(Safe::Timestamp(_)))
+            | (Export::Code(_), Value::Code(_))
+    )
 }
 
 /// `decl`'s declaration of `field`.
@@ -1021,17 +1217,24 @@ pub(crate) fn read_store(state_dir: &Path) -> StoreRead {
         _ => return StoreRead::unreadable("unopenable"),
     }
     // Without a write-ahead log the database file is the whole family (an immutable open);
-    // a log that appears meanwhile (a runtime started) makes the read run again through it.
+    // ⟨M08 W4-RF1, W4U-07⟩ no runtime can start under the read when no runtime held the
+    // instance lock (the read holds it), and in a home where none ever started a log that
+    // appears meanwhile makes the read run again through it.
     let wal_before = wal_present(db);
-    let read = match read_family(db) {
+    let read = match read_family(state_dir, db) {
         Ok(r) => r,
         Err(e) => return StoreRead::unreadable(integrity_of(&e)),
     };
     if !wal_before && wal_present(db) {
-        return read_family(db).unwrap_or_else(|e| StoreRead::unreadable(integrity_of(&e)));
+        return read_family(state_dir, db)
+            .unwrap_or_else(|e| StoreRead::unreadable(integrity_of(&e)));
     }
     read
 }
+
+/// ⟨M08 W4-RF1, W4U-08⟩ How many settled operations the bundle lists (ADR-0014 §5.1, the
+/// last operations): the newest, after the open and unresolved ones.
+const SETTLED_OPERATIONS: u32 = 20;
 
 /// Whether `<db>-wal` exists.
 fn wal_present(db: &Path) -> bool {
@@ -1040,15 +1243,19 @@ fn wal_present(db: &Path) -> bool {
     std::fs::symlink_metadata(PathBuf::from(wal)).is_ok()
 }
 
-/// One read of the family: `Store::open_read_only_quiescent` (its integrity check included),
-/// then every read in one transaction.
-fn read_family(db: &Path) -> Result<StoreRead, StoreError> {
-    let store = Store::open_read_only_quiescent(db, Arc::new(NoFaults))?;
+/// One read of the family, then every read in one transaction. ⟨M08 W4-RF1, W4U-07⟩ Opened as
+/// every diagnostic read is ([`crate::doctor_cmd::open_diagnostic`], its integrity check
+/// included): quiescent under the instance lock, held for the read, when no runtime holds the
+/// lock; the normal read-only family read when one does.
+fn read_family(state_dir: &Path, db: &Path) -> Result<StoreRead, StoreError> {
+    let store = crate::doctor_cmd::open_diagnostic(state_dir, db)?;
     let read = store.transaction(|tx| {
         let counts = tx.table_counts()?;
         let by_state = tx.operation_counts()?;
         let mut operations = tx.open_operations()?;
         operations.extend(tx.unresolved_operations()?);
+        // ⟨M08 W4-RF1, W4U-08⟩ Then the last settled ones, newest first.
+        operations.extend(tx.recent_settled_operations(SETTLED_OPERATIONS)?);
         let (record, resources) = match tx.self_environment()? {
             Some(environment) => (
                 tx.projection_record(&environment)?,
@@ -1069,6 +1276,13 @@ fn read_family(db: &Path) -> Result<StoreRead, StoreError> {
             view.get("state").and_then(serde_json::Value::as_str),
         )
         .unwrap_or("operations.unlisted");
+        // ⟨M08 W4-RF1, W4U-10⟩ The count as [`OPERATION_COUNT`] declares it (absent, withheld).
+        let mut fields = Vec::new();
+        walk(&OPERATION_COUNT, &view, &mut fields);
+        let count = fields
+            .into_iter()
+            .find(|f| f.name == "count")
+            .map_or_else(|| Value::Text(FreeText::new("")), |f| f.value);
         rows.push(RowCount {
             table: code(table),
             count,
@@ -1131,11 +1345,27 @@ fn table_rows(counts: &TableCounts) -> Vec<RowCount> {
         ("idempotency", idempotency),
     ]
     .into_iter()
-    .map(|(field, count)| RowCount {
-        table: code(declared(&TABLE_COUNTS, field).map_or(UNDECLARED, |d| d.name)),
-        count,
-    })
+    .map(|(field, count)| count_row(&TABLE_COUNTS, field, count))
     .collect()
+}
+
+/// ⟨M08 W4-RF1, W4U-10⟩ One row count of `field` as `decl` declares it: written as a count only
+/// when the declaration types the field as one; a count it does not declare is withheld.
+fn count_row(decl: &'static ViewDecl, field: &str, n: u64) -> RowCount {
+    match declared(decl, field) {
+        Some(d) if matches!(d.export, Export::Count) => RowCount {
+            table: code(d.name),
+            count: Value::Safe(Safe::Count(n)),
+        },
+        Some(d) => RowCount {
+            table: code(d.name),
+            count: Value::Text(FreeText::new("")),
+        },
+        None => RowCount {
+            table: code(UNDECLARED),
+            count: Value::Text(FreeText::new("")),
+        },
+    }
 }
 
 /// The operation-count tables, one per state.
@@ -1598,6 +1828,8 @@ pub(crate) static FINDING_CODES: Enumeration = built!("finding_code", || {
         crate::doctor_cmd::RUNNER_SSH_STRICT_MODES,
         crate::doctor_cmd::RUNNER_SSHD_POLICY_UNVERIFIABLE,
         crate::doctor_cmd::RUNNER_DOWNGRADE_UNRECORDED,
+        // ⟨M08 W4-RF1, W4U-09⟩ SEC-3b-F's over-limit report finding.
+        crate::doctor_cmd::RUNNER_REPORT_OVER_LIMIT,
         heimdall_localenv::projection::plan::ROUTES_NOT_USED_BY_ORDINARY_SSH,
         reason::HOST_PIN_DEFEATED,
         DOCTOR_UNAVAILABLE,
@@ -2736,6 +2968,9 @@ mod tests {
 
     use std::collections::{BTreeMap, BTreeSet};
     use std::hash::{BuildHasher, Hasher};
+    use std::sync::Arc;
+
+    use heimdall_store::NoFaults;
 
     use super::*;
 
@@ -2890,6 +3125,10 @@ mod tests {
         answer: Answer,
         asked: usize,
         at_prompt: Box<dyn FnMut()>,
+        /// The last question the owner was asked.
+        question: Option<String>,
+        /// ⟨M08 W4-RF1, W4U-01⟩ Showing fails (a write or flush error).
+        fail_show: bool,
     }
 
     impl FakeIo {
@@ -2900,6 +3139,8 @@ mod tests {
                 answer,
                 asked: 0,
                 at_prompt: Box::new(|| {}),
+                question: None,
+                fail_show: false,
             }
         }
     }
@@ -2909,12 +3150,17 @@ mod tests {
             self.report.clone()
         }
 
-        fn show(&mut self, stream: Stream, text: &str) {
+        fn show(&mut self, stream: Stream, text: &str) -> std::io::Result<()> {
+            if self.fail_show {
+                return Err(std::io::Error::from(std::io::ErrorKind::BrokenPipe));
+            }
             self.shown.push((stream, text.to_owned()));
+            Ok(())
         }
 
-        async fn confirm(&mut self, _text: &str) -> Answer {
+        async fn confirm(&mut self, text: &str) -> Answer {
             self.asked += 1;
+            self.question = Some(text.to_owned());
             (self.at_prompt)();
             self.answer
         }
@@ -3585,10 +3831,17 @@ mod tests {
         ));
         let source = production_source();
         assert_eq!(source.matches("heimdall_support::build(").count(), 1);
+        // ⟨M08 W4-RF1, W4U-02⟩ Two files are written, each to a temporary file and then
+        // linked to its name without replacing anything.
         assert_eq!(
-            source.matches("write_new(&").count(),
+            source.matches(".write(&self.dir, ").count(),
             2,
             "two files are written"
+        );
+        assert_eq!(
+            source.matches("std::fs::hard_link(").count(),
+            2,
+            "two names are taken"
         );
         assert_eq!(source.matches("target.write(&bundle)").count(), 1);
         let confirmed = source.find("if answer != Answer::Yes {").unwrap();
@@ -3901,5 +4154,403 @@ mod tests {
                 ]),
             "the per-level counts"
         );
+    }
+
+    // --- ⟨M08 W4-RF1⟩ U6b's review findings (W4U) -----------------------------------------
+
+    /// A store a runtime left at a clean stop in `paths` (the instance lock was held while it
+    /// was opened; no write-ahead log is left), with `fill` run in one transaction.
+    fn stopped_store(
+        paths: &Paths,
+        fill: impl FnOnce(&mut heimdall_store::Txn<'_>) -> heimdall_store::Result<()>,
+    ) -> PathBuf {
+        paths.ensure().unwrap();
+        let _lock = heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir).unwrap();
+        let opened = heimdall_runtime::state_store::open_locked(
+            &paths.state_dir,
+            Arc::new(NoFaults),
+            Timestamp::now(),
+        )
+        .unwrap();
+        opened.store.transaction(fill).unwrap();
+        opened.db
+    }
+
+    /// ⟨M08 W4-RF1, W4U-02⟩ A failed write leaves nothing at the final names, says what it
+    /// left, and a retry to the same `--out` works. Here another program takes the inverse
+    /// map's name between the check and the write: the write is refused, the bundle is not at
+    /// its name (no export without its map), the other program's file is untouched, no
+    /// temporary file is left, and the effect is `none`. Once that file is gone, the same
+    /// `--out` is written whole.
+    #[test]
+    fn a_failed_write_leaves_nothing_at_the_final_names_and_a_retry_works() {
+        let scratch = Scratch::new();
+        let input = collect(&scratch.paths(), Some(&base_report(serde_json::json!([]))));
+        let bundle = heimdall_support::build(
+            &input,
+            Options {
+                include_identifiers: false,
+            },
+        )
+        .unwrap();
+        let out = scratch.dir.path().join("bundle.txt");
+        let Ok(target) = Target::check(&out) else {
+            panic!("the names were refused");
+        };
+        let held = format!("held {}", run_hex(16));
+        std::fs::write(&target.inverse, &held).unwrap();
+        let names = || -> BTreeSet<String> {
+            std::fs::read_dir(scratch.dir.path())
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        let before = names();
+        let Err(refused) = target.write(&bundle) else {
+            panic!("the write succeeded over a name another program holds");
+        };
+        let mut wrong = Vec::new();
+        if out.exists() {
+            wrong.push("the bundle is at its final name without its map".to_owned());
+        }
+        if std::fs::read_to_string(&target.inverse).unwrap() != held {
+            wrong.push("the other program's file was replaced".to_owned());
+        }
+        if names() != before {
+            wrong.push(format!("files were left: {:?}", names()));
+        }
+        let effect = &refused.env.data["error"]["effect_status"];
+        if effect != "none" {
+            wrong.push(format!("the effect is {effect}"));
+        }
+        std::fs::remove_file(&target.inverse).unwrap();
+        match Target::check(&out) {
+            Ok(retry) => {
+                if retry.write(&bundle).is_err() {
+                    wrong.push("the retry failed".to_owned());
+                } else if std::fs::read(&out).unwrap() != bundle.bytes() || !retry.inverse.exists()
+                {
+                    wrong.push("the retry did not write both files".to_owned());
+                }
+            }
+            Err(_) => wrong.push("a retry to the same --out was refused".to_owned()),
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// ⟨M08 W4-RF1, W4U-04⟩ The owner is told where the inverse map goes: beside the bundle,
+    /// with both to be kept off shared storage.
+    #[test]
+    fn the_confirmation_says_the_map_is_beside_the_bundle_and_off_shared_storage() {
+        let scratch = Scratch::new();
+        let out = scratch.dir.path().join("bundle.txt");
+        let args = Args {
+            preview: false,
+            out: Some(out),
+            include_identifiers: false,
+        };
+        let mut io = FakeIo::new(Some(base_report(serde_json::json!([]))), Answer::No);
+        run_bundle(&scratch.ctx(false, true), &args, &mut io);
+        let question = io.question.expect("the owner was asked");
+        assert!(
+            question.contains("beside the bundle")
+                && question.contains("keep both off shared storage"),
+            "the confirmation does not say where the map goes: {question}"
+        );
+    }
+
+    /// ⟨M08 W4-RF1, U6b ruling 1, W4U-07⟩ The doctor's open of a stopped store holds the
+    /// instance lock for as long as the store is read, so no runtime starts under the read,
+    /// and it writes no file of the store's family. The lock is released with the store.
+    #[test]
+    fn the_diagnostic_open_holds_the_instance_lock_while_it_reads() {
+        let scratch = Scratch::new();
+        let paths = scratch.paths();
+        stopped_store(&paths, |_| Ok(()));
+        let before = scratch.snapshot();
+        let ctx = scratch.ctx(false, false);
+        let held = crate::doctor_cmd::open_store(&ctx).unwrap();
+        let started = heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir);
+        assert!(started.is_err(), "a runtime could start under the read");
+        drop(started);
+        held.transaction(|tx| tx.table_counts()).unwrap();
+        drop(held);
+        assert!(
+            heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir).is_ok(),
+            "the lock outlived the read"
+        );
+        assert!(scratch.snapshot() == before, "the open wrote a file");
+    }
+
+    /// One stored operation in `state`, created at `at`.
+    fn stored_operation(
+        n: u64,
+        at: Timestamp,
+        state: heimdall_contract::OperationState,
+    ) -> (
+        heimdall_domain::operation::OperationRecord,
+        heimdall_domain::idempotency::IdempotencyRecord,
+    ) {
+        use heimdall_domain::idempotency::{IdempotencyKey, IdempotencyRecord};
+        use heimdall_domain::operation::{
+            EffectClass, OperationKind, OperationRecord, RecoveryMetadata,
+        };
+        use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
+        let mut b = [0u8; 16];
+        b[8..].copy_from_slice(&n.to_be_bytes());
+        let key = IdempotencyKey {
+            caller: CallerContext {
+                principal: PrincipalRef::UnixUser { uid: 501 },
+                role: ClientRole::Owner,
+                remote_client: None,
+            },
+            kind: OperationKind::Ensure,
+            request_id: heimdall_contract::ids::RequestId::parse(&format!("req-{n}")).unwrap(),
+        };
+        let hash = heimdall_contract::canonical::RequestHash([n as u8; 32]);
+        let settled = state != heimdall_contract::OperationState::OutcomeUnknown;
+        let op = OperationRecord {
+            id: heimdall_contract::ids::OperationId::from_random_bytes(b),
+            kind: OperationKind::Ensure,
+            environment: heimdall_contract::ids::EnvironmentId::from_random_bytes([7; 16]),
+            key: key.clone(),
+            request_hash: hash,
+            effect_class: EffectClass::Local,
+            state,
+            code: settled.then_some(ResultCode::UsageError),
+            effect_status: if settled {
+                EffectStatus::None
+            } else {
+                EffectStatus::Unknown
+            },
+            result: None,
+            created_at: at,
+            updated_at: at,
+            cancellation: None,
+            recovery: RecoveryMetadata::default(),
+        };
+        let idem = IdempotencyRecord {
+            key,
+            request_hash: hash,
+            operation_id: op.id.clone(),
+            created_at: at,
+            expires_at: None,
+        };
+        (op, idem)
+    }
+
+    /// ⟨M08 W4-RF1, W4U-08; ADR-0014 §5.1⟩ The operations section lists the open and
+    /// unresolved operations, then the last 20 settled ones, newest first, each mapped as the
+    /// rest are: here an old unresolved operation and 25 settled ones a minute apart.
+    #[test]
+    fn the_last_twenty_settled_operations_are_listed_newest_first() {
+        use heimdall_contract::OperationState;
+        let scratch = Scratch::new();
+        let paths = scratch.paths();
+        let at = |n: u64| -> Timestamp { format!("2026-11-27T10:{n:02}:00Z").parse().unwrap() };
+        let t0 = at(0);
+        stopped_store(&paths, |tx| {
+            let (op, idem) = stored_operation(100, t0, OperationState::OutcomeUnknown);
+            tx.insert_operation(&op, &idem)?;
+            for n in 1..=25 {
+                let state = if n % 2 == 0 {
+                    OperationState::Succeeded
+                } else {
+                    OperationState::Failed
+                };
+                let (op, idem) = stored_operation(n, at(n), state);
+                tx.insert_operation(&op, &idem)?;
+            }
+            Ok(())
+        });
+        let StoreInput::Readable(contents) = read_store(&paths.state_dir).input else {
+            panic!("the store was not read");
+        };
+        let listed: Vec<Option<Timestamp>> =
+            contents.operations.iter().map(|o| o.created).collect();
+        let mut wanted = vec![Some(t0)];
+        wanted.extend((6..=25).rev().map(|n| Some(at(n))));
+        assert_eq!(
+            listed, wanted,
+            "not the unresolved one, then the last 20 newest first"
+        );
+    }
+
+    /// The `&str` constant `name` declares in `source` (`const NAME: &str = "value";`), or
+    /// the constant it names in `alias` when its value is another constant.
+    fn const_value(source: &str, name: &str, alias: &str) -> Option<String> {
+        let decl = format!("const {name}: &str = ");
+        let at = source.find(&decl)? + decl.len();
+        let rhs = source[at..].split(';').next()?.trim();
+        match rhs.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
+            Some(value) => Some(value.to_owned()),
+            None => const_value(alias, rhs.rsplit("::").next()?, alias),
+        }
+    }
+
+    /// ⟨M08 W4-RF1, W4U-09⟩ Every finding code the doctor reports is a code of the bundle's
+    /// enumeration, so a finding keeps its identity in the bundle: every `Finding` the doctor's
+    /// own source builds (`code: <constant>.to_owned()` with a severity), its constant
+    /// resolved in the doctor, the contract's `finding` module or `output`.
+    #[test]
+    fn every_doctor_finding_code_is_enumerated() {
+        let doctor = include_str!("doctor_cmd.rs");
+        let doctor = &doctor[..doctor.find("#[cfg(test)]").unwrap_or(doctor.len())];
+        let contract = include_str!("../../contract/src/doctor.rs");
+        let contract = &contract[contract.find("pub mod finding").unwrap()..];
+        let lifecycle = include_str!("../../contract/src/lifecycle.rs");
+        let output = include_str!("output.rs");
+        let lines: Vec<&str> = doctor.lines().collect();
+        let mut missing = Vec::new();
+        let mut seen = 0;
+        for (i, line) in lines.iter().enumerate() {
+            let Some(path) = line
+                .trim()
+                .strip_prefix("code: ")
+                .and_then(|r| r.strip_suffix(".to_owned(),"))
+            else {
+                continue;
+            };
+            if !lines[i + 1..(i + 4).min(lines.len())]
+                .iter()
+                .any(|l| l.trim().starts_with("severity:"))
+            {
+                continue;
+            }
+            seen += 1;
+            let name = path.rsplit("::").next().unwrap();
+            let value = match path.strip_suffix(name) {
+                Some("finding::") => const_value(contract, name, lifecycle),
+                Some("output::") => const_value(output, name, lifecycle),
+                _ => const_value(doctor, name, lifecycle),
+            };
+            match value {
+                Some(v) if FINDING_CODES.lookup(&v).is_some() => {}
+                Some(v) => missing.push(format!("{path} = {v}")),
+                None => missing.push(format!("{path}: not resolved")),
+            }
+        }
+        assert!(seen >= 10, "the scan found {seen} findings");
+        assert!(
+            missing.is_empty(),
+            "finding codes missing from the bundle's enumeration: {missing:?}"
+        );
+    }
+
+    /// ⟨M08 W4-RF1, W4U-10⟩ A setting is exported only as its declared type: a value of
+    /// another type under a declared key is withheld as free text.
+    #[test]
+    fn a_setting_whose_value_is_not_its_declared_type_is_withheld() {
+        let mapped = setting(&RETENTION_CONFIG, "operations", Value::Safe(Safe::Count(5)));
+        assert!(
+            matches!(mapped.value, Value::Text(_)),
+            "a count was exported under a duration's declaration: {:?}",
+            mapped.value
+        );
+    }
+
+    thread_local! {
+        /// ⟨M08 W4-RF1, W4U-04⟩ This thread's writes cannot confirm owner-only permissions
+        /// (as on a volume that keeps none).
+        pub(super) static OWNER_ONLY_UNCONFIRMED: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
+    }
+
+    /// ⟨M08 W4-RF1, W4U-01⟩ A preview that cannot be shown whole (a write or flush error) is
+    /// refused before the owner is asked, and nothing is written.
+    #[test]
+    fn a_failed_preview_is_refused_before_the_prompt() {
+        let scratch = Scratch::new();
+        let out = scratch.dir.path().join("bundle.txt");
+        let args = Args {
+            preview: false,
+            out: Some(out.clone()),
+            include_identifiers: false,
+        };
+        let before = scratch.snapshot();
+        for json in [false, true] {
+            let mut io = FakeIo::new(Some(base_report(serde_json::json!([]))), Answer::Yes);
+            io.fail_show = true;
+            let outcome = run_bundle(&scratch.ctx(json, true), &args, &mut io);
+            assert_eq!(io.asked, 0, "the owner was asked after a failed preview");
+            assert_eq!(outcome.exit, ExitCode::InteractionRequired);
+            assert_eq!(outcome.env.data["error"]["effect_status"], "none");
+            assert!(
+                scratch.snapshot() == before,
+                "a failed preview wrote something"
+            );
+        }
+    }
+
+    /// ⟨M08 W4-RF1, W4U-04⟩ The inverse map's permissions fail closed: where owner-only cannot
+    /// be confirmed on the file just created, the write is refused before the bundle is
+    /// written, and nothing is left (no final name, no temporary file); the effect is `none`.
+    #[test]
+    fn a_map_whose_owner_only_permissions_cannot_be_confirmed_is_never_written() {
+        let scratch = Scratch::new();
+        let out = scratch.dir.path().join("bundle.txt");
+        let args = Args {
+            preview: false,
+            out: Some(out.clone()),
+            include_identifiers: false,
+        };
+        let before = scratch.snapshot();
+        OWNER_ONLY_UNCONFIRMED.with(|c| c.set(true));
+        let mut io = FakeIo::new(Some(base_report(serde_json::json!([]))), Answer::Yes);
+        let outcome = run_bundle(&scratch.ctx(false, true), &args, &mut io);
+        OWNER_ONLY_UNCONFIRMED.with(|c| c.set(false));
+        assert_eq!(io.asked, 1);
+        assert_ne!(
+            outcome.exit,
+            ExitCode::Success,
+            "written without owner-only"
+        );
+        assert_eq!(outcome.env.data["error"]["effect_status"], "none");
+        let message = outcome.env.data["error"]["message"].as_str().unwrap();
+        assert!(message.contains("owner-only"), "{message}");
+        assert!(scratch.snapshot() == before, "something was left");
+    }
+
+    /// ⟨M08 W4-RF1, W4U-10⟩ A count is exported only as its declaration types it: a field the
+    /// declaration does not name, or names as another type, is withheld (counted in the
+    /// manifest), never written.
+    #[test]
+    fn a_count_without_a_count_declaration_is_withheld() {
+        static PARTIAL: ViewDecl = ViewDecl {
+            view: "TableCounts",
+            schema: SchemaRef::None,
+            fields: &[
+                f("operations", "operations", Export::Count),
+                f("events", "events", Export::Text),
+            ],
+        };
+        let rows = vec![
+            count_row(&PARTIAL, "operations", 3),
+            count_row(&PARTIAL, "events", 4),
+            count_row(&PARTIAL, "grants", 5),
+        ];
+        assert!(matches!(rows[0].count, Value::Safe(Safe::Count(3))));
+        assert!(
+            matches!(rows[1].count, Value::Text(_)),
+            "a text field's count"
+        );
+        assert!(
+            matches!(rows[2].count, Value::Text(_)),
+            "an undeclared count"
+        );
+        let mut input = collect(&Scratch::new().paths(), None);
+        input.store = StoreInput::Readable(StoreContents {
+            schema_version: 1,
+            integrity: code("ok"),
+            rows,
+            operations: Vec::new(),
+        });
+        let doc = files(&built(&input, false));
+        let written = doc["store.json"]["rows"].to_string();
+        assert!(
+            !written.contains(":4") && !written.contains(":5"),
+            "{written}"
+        );
+        assert!(doc["manifest.json"]["withheld"]["store.rows.count"] == 2);
     }
 }

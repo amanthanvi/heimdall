@@ -345,6 +345,25 @@ async fn a_stale_issuance_cannot_reactivate_a_tombstoned_grant() {
     let cert = w.sign(&w.ca_a, &prepared, &pair("h1"), valid_before);
     // A's ledger: the entry it reserved for that certificate, before any revoke.
     let a = controller(&r, &controller_a(), Role::Owner);
+    // ⟨M08 W4-RF1, W4R-02⟩ And its record of delivering the grant to that runner, without
+    // which it would not have issued, and which lets the runner's report tombstone the
+    // grant in A's ledger (`reconcile_in` takes a tombstone only for a grant delivered to
+    // that runner).
+    let now = a.now();
+    a.store
+        .transaction(|tx| {
+            heimdall_app::remote_status_driver::deliver_runner_grant(
+                tx,
+                &a.pin,
+                &w.grant,
+                &std::collections::BTreeSet::from([pair("h1")]),
+                &std::collections::BTreeSet::from(["permit-pty".to_owned()]),
+                deadline(),
+                now,
+            )
+        })
+        .unwrap()
+        .unwrap();
     let stale = a.reserved_earlier(&w.grant, valid_before, false);
 
     // B's revoke arrives first.

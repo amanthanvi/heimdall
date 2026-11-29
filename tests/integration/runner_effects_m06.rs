@@ -177,6 +177,24 @@ async fn the_issuing_controller_reconnects_after_the_other_revoked_its_grant() {
     let r = rig().await;
     let valid_before = issue_from_a(&r);
     let a = controller(&r, &controller_a(), Role::Owner);
+    // ⟨M08 W4-RF1, W4R-02⟩ A issued for the grant because it delivered it to that runner: its
+    // record of the delivery is what lets the runner's report tombstone the grant in A's
+    // ledger (`reconcile_in` takes a tombstone only for a grant delivered to that runner).
+    let now = a.now();
+    a.store
+        .transaction(|tx| {
+            heimdall_app::remote_status_driver::deliver_runner_grant(
+                tx,
+                &a.pin,
+                &r.w.grant,
+                &std::collections::BTreeSet::from([pair("h1")]),
+                &std::collections::BTreeSet::from(["permit-pty".to_owned()]),
+                deadline(),
+                now,
+            )
+        })
+        .unwrap()
+        .unwrap();
     // A's counted history: the installed certificate (published) and a renewal it had
     // reserved, valid half an hour longer.
     let published = a.reserved_earlier(&r.w.grant, valid_before, true);

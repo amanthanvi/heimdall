@@ -64,9 +64,10 @@
 //!   a retry of a key already in the ledger is never refused by it. A new key is refused
 //!   `BACKPRESSURE` (retryable, effect `none`, next `retry_after`), with nothing appended:
 //!   - when the ledger holds [`LEDGER_LIMIT`] live entries, whoever asks;
-//!   - **owner reserve:** from a caller without the owner role, when it holds
+//!   - **owner reserve:** from every caller other than the local owner (every non-owner
+//!     caller, and every paired client, paired owners included), when it holds
 //!     `LEDGER_LIMIT - LEDGER_OWNER_RESERVE`, so the last [`LEDGER_OWNER_RESERVE`] entries are
-//!     the owner role's (the local owner and paired owner clients) whatever any other
+//!     the local owner's (⟨M08 W4-RF1, W4S-1⟩ ruling of 2026-11-27) whatever any other
 //!     principal has done. The count is the ledger's own, so it holds across restarts;
 //!   - **per-caller share:** from any caller other than the local owner (every non-owner
 //!     caller, local requester principals included, and every paired client; keyed by the caller
@@ -104,9 +105,9 @@ use crate::state_store::PlatformFs;
 /// day in the steady state.
 pub const LEDGER_LIMIT: usize = 262_144;
 
-/// ⟨M08 W4 U2b-3a⟩ The part of [`LEDGER_LIMIT`] only callers with the owner role may fill: a
-/// caller without it is refused once the ledger holds `LEDGER_LIMIT - LEDGER_OWNER_RESERVE`
-/// live entries.
+/// ⟨M08 W4 U2b-3a⟩ The part of [`LEDGER_LIMIT`] only the local owner may fill (⟨M08 W4-RF1,
+/// W4S-1⟩ paired owners included, every other caller is refused once the ledger holds
+/// `LEDGER_LIMIT - LEDGER_OWNER_RESERVE` live entries).
 pub const LEDGER_OWNER_RESERVE: usize = 65_536;
 
 /// ⟨M08 W4 U2b-3a, U2b-3a-F⟩ The most live entries one caller other than the local owner
@@ -269,7 +270,10 @@ impl Index {
         if live >= limits.limit {
             return true;
         }
-        if !caller.is_owner() && live >= limits.limit.saturating_sub(limits.owner_reserve) {
+        // ⟨M08 W4-RF1, W4S-1; ruling of 2026-11-27⟩ The reserve is the local owner's alone: a
+        // paired owner is a remote principal and stops at the line like every other caller.
+        if !caller.has_global_access() && live >= limits.limit.saturating_sub(limits.owner_reserve)
+        {
             return true;
         }
         Sharer::of(caller)

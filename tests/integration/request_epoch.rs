@@ -3448,3 +3448,145 @@ async fn reset_then_restart_serves_the_new_generation() {
         "the old generation keeps the old identity"
     );
 }
+
+// --- ⟨M08 W4-RF1, W4S-1⟩ the owner reserve is the local owner's alone ---------------------------
+
+/// The cap's numbers for the owner reserve tests: the share is below the reserve, as in
+/// production (32,768 below 65,536).
+fn reserve_limits() -> heimdall_runtime::request_fence::LedgerLimits {
+    heimdall_runtime::request_fence::LedgerLimits {
+        limit: 32,
+        owner_reserve: 8,
+        client_share: 4,
+    }
+}
+
+/// The runner's local owner, as a local session's caller.
+fn local_owner() -> heimdall_app::Caller {
+    heimdall_app::Caller::unattended(CallerContext::local(
+        PrincipalRef::UnixUser { uid: 501 },
+        ClientRole::Owner,
+    ))
+}
+
+/// The local owner's `ensure`s `ids`, each admitted with one new entry; the grant of the last.
+async fn local_owner_fills(runner: &Runner, rig: &Rig, ids: std::ops::Range<usize>) -> String {
+    let mut grant = String::new();
+    for n in ids {
+        let id = format!("r-l-{n}");
+        let env = runner
+            .dispatcher
+            .handle_as(&local_owner(), ensure(&id))
+            .await;
+        assert_eq!(env.code, Code::AccessReady, "{id}: {env:?}");
+        assert_eq!(rig.ledger().len(), n + 1, "{id}: one entry per new key");
+        grant = env.data["grant_id"].as_str().unwrap().to_owned();
+    }
+    grant
+}
+
+/// ⟨M08 W4-RF1, W4S-1; ADR-0006 §19.3 as ruled 2026-11-27⟩ The last `owner_reserve` entries of
+/// the request ledger are the **local owner's**. A paired owner client is a remote principal:
+/// it stops at the reserve line like every other remote caller, whatever its own share. With
+/// the ledger at the line, two paired owners in one runtime lifetime are each refused their
+/// first new key there (`BACKPRESSURE`, nothing appended), and the local owner then fills the
+/// reserve up to the hard limit, its last new key a journaled revoke of one of its grants; at
+/// the limit its own next key is refused.
+#[tokio::test]
+async fn two_paired_owners_stop_at_the_reserve_line_and_the_local_owner_fills_it() {
+    let rig = Rig::new();
+    let limits = reserve_limits();
+    let line = limits.limit - limits.owner_reserve;
+    let runner = Runner::start_with(
+        &rig,
+        RunnerSetup {
+            limits: Some(limits),
+            fake_adapter: true,
+            ..RunnerSetup::default()
+        },
+    )
+    .await;
+    let owners = [
+        runner.seed(1, Role::Owner, true),
+        runner.seed(2, Role::Owner, true),
+    ];
+    let grant = local_owner_fills(&runner, &rig, 0..line).await;
+    let mut admitted = Vec::new();
+    for (i, client) in owners.iter().enumerate() {
+        let mut session = runner.connect(client).await;
+        let request = ensure(&format!("r-p{i}-0"));
+        let env = session.request(request.clone()).await.unwrap();
+        if env.code == Code::Backpressure {
+            assert_ledger_full(&env, &request);
+        } else {
+            admitted.push(format!("paired owner {i}: {}", env.code));
+        }
+    }
+    assert!(
+        admitted.is_empty() && rig.ledger().len() == line,
+        "paired owners passed the reserve line: {admitted:?}, ledger {}",
+        rig.ledger().len()
+    );
+    // The local owner fills the reserve, the last new key a journaled revoke.
+    local_owner_fills(&runner, &rig, line..limits.limit - 1).await;
+    let revoke = Request::Revoke(heimdall_contract::request::RevokeRequest {
+        grant_id: Some(heimdall_contract::ids::GrantId::parse(&grant).unwrap()),
+        request_id: rid("r-l-revoke"),
+        target: None,
+    });
+    let env = runner.dispatcher.handle_as(&local_owner(), revoke).await;
+    assert!(env.code.is_success(), "the journaled revoke: {env:?}");
+    assert_eq!(rig.ledger().len(), limits.limit);
+    let over = ensure("r-l-over");
+    assert_ledger_full(
+        &runner
+            .dispatcher
+            .handle_as(&local_owner(), over.clone())
+            .await,
+        &over,
+    );
+    runner.stop().await;
+}
+
+/// ⟨M08 W4-RF1, W4S-1⟩ The share is counted in memory and starts again at each start, so the
+/// reserve line, which counts the ledger itself, is what stops a paired owner across restarts:
+/// one paired owner is refused at the line in one runtime lifetime and again in the next.
+#[tokio::test]
+async fn a_paired_owner_across_a_restart_stops_at_the_reserve_line() {
+    let rig = Rig::new();
+    let limits = reserve_limits();
+    let line = limits.limit - limits.owner_reserve;
+    let mut runner = Runner::start_with(
+        &rig,
+        RunnerSetup {
+            limits: Some(limits),
+            fake_adapter: true,
+            ..RunnerSetup::default()
+        },
+    )
+    .await;
+    let owner = runner.seed(1, Role::Owner, true);
+    local_owner_fills(&runner, &rig, 0..line).await;
+    let mut admitted = Vec::new();
+    for lifetime in 0..2 {
+        if lifetime > 0 {
+            runner.restart();
+        }
+        let mut session = runner.connect(&owner).await;
+        for n in 0..limits.client_share {
+            let request = ensure(&format!("r-p-{lifetime}-{n}"));
+            let env = session.request(request.clone()).await.unwrap();
+            if env.code == Code::Backpressure {
+                assert_ledger_full(&env, &request);
+            } else {
+                admitted.push(format!("lifetime {lifetime}, key {n}: {}", env.code));
+            }
+        }
+    }
+    assert!(
+        admitted.is_empty() && rig.ledger().len() == line,
+        "a paired owner passed the reserve line: {admitted:?}, ledger {}",
+        rig.ledger().len()
+    );
+    runner.stop().await;
+}

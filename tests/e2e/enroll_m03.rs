@@ -1016,11 +1016,13 @@ mod fx {
         pub home: ScratchHome,
     }
 
-    /// ⟨M08 W4-T1⟩ Fails the test when the world's store outlives the rest of the world. The
-    /// store's files are in the scratch home. On Windows an open file cannot be deleted, so
-    /// the home's removal fails (silently) and the directory is left in TEMP. Unix removes it
-    /// anyway, so this check fails the test on every platform instead. The managed world's
-    /// reference cycles are broken when [`Managed`] drops.
+    /// ⟨M08 W4-T1⟩ Fails the test when the world's store outlives the rest of the world. This
+    /// rig's store is in memory (`Store::open_in_memory`), so no store file is ever open; what
+    /// a surviving store shows is that references to it are retained (a value the test made
+    /// from it, a reference cycle, a task or thread), and with them whatever else they hold,
+    /// such as the managed world's endpoints under the scratch home. ⟨M08 W4-RF1, W4T-2⟩ The
+    /// check fails the test on every platform. The managed world's reference cycles are
+    /// broken when [`Managed`] drops.
     pub struct StoreGuard(Weak<Store>);
 
     impl Drop for StoreGuard {
@@ -1030,8 +1032,8 @@ mod fx {
             if holders > 0 && !std::thread::panicking() {
                 panic!(
                     "{holders} references to the world's store outlive the world: a value the \
-                     test made from it, a reference cycle, or a task or thread holding one. On \
-                     Windows the store's files stay open and the scratch home is left in TEMP"
+                     test made from it, a reference cycle, or a task or thread holding one. The \
+                     store is in memory, so these are retained references, not open store files"
                 );
             }
         }
@@ -1096,7 +1098,8 @@ mod fx {
     /// until [`Managed`] drops, then none (every request refused, `authority_unavailable`).
     /// The registry's signers hold it. A stopped endpoint's accept loop, and each of its
     /// connections, keeps its signer until the runtime next runs it. With the `Operations`
-    /// itself as the authority, those would keep the store open after the world drops.
+    /// itself as the authority, those would retain references to the store after the world
+    /// drops.
     pub struct LateAuthority(RwLock<Option<Operations>>);
 
     impl LateAuthority {
@@ -1253,9 +1256,9 @@ mod fx {
             // ⟨M08 W4-T1⟩ Break the reference cycles, as the runtime's `ManagedTeardown`
             // does. The `Operations` holds the adapter and the wiring. Their effects reach
             // this signer table, whose install view holds the `Operations`, and the late
-            // registry, whose signers hold its authority. Left in place, the cycles keep
-            // the store open for the rest of the run (a probe counted 12 references when
-            // the home dropped), so on Windows the scratch home could not be removed.
+            // registry, whose signers hold its authority. Left in place, the cycles retain
+            // references to the (in-memory) store for the rest of the run (a probe counted 12
+            // references when the home dropped), and with them what those references hold.
             self.late.clear();
             self.authority.clear();
             self.table.set_install_view(Arc::new(ReleasedView));

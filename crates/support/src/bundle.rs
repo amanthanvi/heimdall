@@ -46,8 +46,8 @@ use crate::input::{
     BuildInfo, BundleInput, Finding, LogRecord, PlatformInfo, Setting, StatusRow, StoreInput,
 };
 use crate::screen::{
-    CODE_MAX_LEN, IdentKind, Withheld, screen_build_id, screen_code, screen_identifier,
-    screen_version,
+    CODE_MAX_LEN, IdentKind, Withheld, has_random_looking_segment, screen_build_id, screen_code,
+    screen_identifier, screen_version,
 };
 use crate::value::{BuildId, Code, Field, Ident, Safe, Value, Version};
 
@@ -406,6 +406,12 @@ impl Collector {
             return None;
         }
         if self.include_identifiers && id.kind().includable() {
+            // ⟨M08 W4-RF1, W4U-03⟩ A path with a random-looking segment is not written as
+            // itself: withheld, as a value that failed a secret check.
+            if id.kind() == IdentKind::Path && has_random_looking_segment(id.value()) {
+                self.withhold(path, Withheld::FailedSecretCheck);
+                return None;
+            }
             return Some(Json::String(id.value().to_owned()));
         }
         let key = (id.kind(), id.value().to_owned());
@@ -631,7 +637,18 @@ fn store_files(c: &mut Collector, store: &StoreInput) -> (Json, Json) {
                 .map(|row| {
                     let mut t = Record::default();
                     t.put("table", c.code("store.rows.table", &row.table));
-                    t.set("count", Json::from(row.count));
+                    let count = match &row.count {
+                        Value::Safe(Safe::Count(n)) => Some(Json::from(*n)),
+                        Value::Secret(_) => {
+                            c.withhold("store.rows.count", Withheld::Secret);
+                            None
+                        }
+                        _ => {
+                            c.withhold("store.rows.count", Withheld::FreeText);
+                            None
+                        }
+                    };
+                    t.put("count", count);
                     t.finish()
                 })
                 .collect();

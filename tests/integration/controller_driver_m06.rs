@@ -4430,6 +4430,12 @@ enum WhileSigning {
     RemoveRunner,
     /// The delivered record is narrowed so it no longer contains the reserved pair.
     NarrowDeliveredRecord,
+    /// ⟨M08 W4-RF1, W4R-01⟩ The signature takes so long that the shared clock passes the
+    /// certificate's `valid_before` before the publication.
+    DelayPastBound,
+    /// ⟨M08 W4-RF1, W4R-05⟩ The owner edits the record's source policy: its revision moves,
+    /// and it still covers the reserved pair, extensions and time bound.
+    ReviseSourcePolicy,
 }
 
 /// ⟨M08 W4 SEC-1, S1-01; ADR-0005 §3.5 step 3⟩ A controller signs for a grant whose record
@@ -4490,6 +4496,14 @@ async fn sign_while(
                 clock.wall(),
             )
             .unwrap();
+        }),
+        WhileSigning::DelayPastBound => Box::new(move || clock.advance(2 * HOUR)),
+        WhileSigning::ReviseSourcePolicy => Box::new(move || {
+            let mut revised = held.clone();
+            revised.revision = heimdall_domain::policy::PolicyRevision(2);
+            store
+                .transaction(|tx| tx.upsert_policy(&revised, false))
+                .unwrap();
         }),
         WhileSigning::NarrowDeliveredRecord => {
             let grant = r.w.grant.clone();
@@ -6378,4 +6392,692 @@ mod sec5_ensure_ingress {
             "the runner's `EnsureData` was relayed: {wrong:#?}"
         );
     }
+
+    /// ⟨M08 W4-RF1, W4R-02; spec §8.1⟩ A grant ID belongs to one environment. A runner's
+    /// answer naming a grant ID this controller already delivered to **another** runner is
+    /// refused at every delivery path, with the `CAPABILITY_UNAVAILABLE` (effect `none`) a
+    /// local grant gets, and nothing is recorded for the answering runner:
+    /// `deliver_runner_grant` itself; the report's adoption under a standing policy held here
+    /// (which goes through it); a forwarded `ensure`, pending and ready; and a limited role's
+    /// submitted `ensure` (pending and both ready forms), which relays nothing.
+    #[tokio::test]
+    async fn a_grant_id_delivered_to_another_runner_is_refused_at_every_delivery_path() {
+        use heimdall_app::remote_status_driver::adopt_under_standing_policy;
+        use heimdall_store::ext_effects::{AuthorityReport, ReportedPendingGrant};
+        let r = rig().await;
+        let a = controller(&r, &controller_a(), Role::Owner);
+        let q = controller(&r, &controller_b(), Role::Requester);
+        record_pin(&a);
+        record_pin(&q);
+        let (d, dq) = (driver(&a), driver(&q));
+        let ca = r.w.ca_a.fingerprint().unwrap();
+        let req = forward_request(&r.w.env, "claimed-elsewhere");
+        let claimed = GrantId::from_random_bytes([0xb1; 16]);
+        // Each controller delivered `claimed` to another runner, where it is an owner.
+        let mut elsewhere = a.pin.clone();
+        elsewhere.environment = EnvironmentId::from_random_bytes([0xb2; 16]);
+        for c in [&a, &q] {
+            let now = c.now();
+            c.store
+                .transaction(|tx| {
+                    deliver_runner_grant(
+                        tx,
+                        &elsewhere,
+                        &claimed,
+                        &BTreeSet::from([pair("h1")]),
+                        &BTreeSet::new(),
+                        deadline(),
+                        now,
+                    )
+                })
+                .unwrap()
+                .unwrap();
+        }
+        // A standing policy held on `a` that covers the grant the report lists as pending.
+        a.store
+            .transaction(|tx| tx.upsert_policy(&policy(&r.w.env, None, 1), false))
+            .unwrap();
+        let accepted = Envelope {
+            state: OperationState::Running,
+            code: Code::Accepted,
+            operation_id: Some(OperationId::from_random_bytes([0xb3; 16])),
+            ..Envelope::ok(
+                serde_json::to_value(ErrorData {
+                    error: ErrorDetail {
+                        code: Code::Accepted,
+                        effect_status: EffectStatus::None,
+                        retryable: true,
+                        resource: Some(heimdall_contract::envelope::ResourceRef {
+                            kind: "grant".into(),
+                            id: Some(claimed.as_str().to_owned()),
+                        }),
+                        next: NextAction::default(),
+                        message: "pending".into(),
+                        reason: None,
+                        entries: Vec::new(),
+                    },
+                    setup: None,
+                })
+                .unwrap(),
+            )
+        };
+        let ready = |code: Code| Envelope {
+            state: OperationState::Succeeded,
+            code,
+            operation_id: Some(OperationId::from_random_bytes([0xb4; 16])),
+            ..Envelope::ok(valid_ensure_data(&r.w.env, &claimed))
+        };
+        // What each path did: `None` refused as a local grant is, else what went wrong. A
+        // record a path wrote for the answering runner is forgotten before the next one.
+        let mut wrong: Vec<String> = Vec::new();
+        let mut judge = |label: &str, c: &Controller, outcome: Result<(), OpError>| {
+            match outcome {
+                Ok(()) => wrong.push(format!("{label}: accepted")),
+                Err(e)
+                    if e.code != Code::CapabilityUnavailable
+                        || e.effect_status != EffectStatus::None =>
+                {
+                    wrong.push(format!("{label}: {e:?}"));
+                }
+                Err(_) => {}
+            }
+            let recorded = c
+                .store
+                .transaction(|tx| {
+                    let found = tx.delivered_grant(&r.w.env, &claimed)?.is_some();
+                    tx.forget_delivered_grants(&r.w.env)?;
+                    Ok(found)
+                })
+                .unwrap();
+            if recorded {
+                wrong.push(format!("{label}: recorded for the answering runner"));
+            }
+        };
+        let now = a.now();
+        let direct = a
+            .store
+            .transaction(|tx| {
+                deliver_runner_grant(
+                    tx,
+                    &a.pin,
+                    &claimed,
+                    &BTreeSet::from([pair("h1")]),
+                    &BTreeSet::new(),
+                    deadline(),
+                    now,
+                )
+            })
+            .unwrap();
+        judge("deliver_runner_grant", &a, direct.map(drop));
+        let report = AuthorityReport {
+            environment: r.w.env.clone(),
+            authority_generation: r.w.generation(),
+            tombstones: Vec::new(),
+            policy_revisions: Vec::new(),
+            policies: Vec::new(),
+            certificates: Vec::new(),
+            time_bounded: true,
+            pending_grants: vec![ReportedPendingGrant {
+                grant: claimed.clone(),
+                profile: profile(),
+                pairs: BTreeSet::from([pair("h1")]),
+                expires_at: plus(now, HOUR),
+            }],
+        };
+        let adopted = a
+            .store
+            .transaction(|tx| adopt_under_standing_policy(tx, &a.pin, &report, now))
+            .unwrap();
+        // The adoption refuses by not recording (nothing to answer); its refusal is the
+        // absence of the record, which `judge` checks.
+        judge(
+            "adoption under a standing policy",
+            &a,
+            if adopted.contains(&claimed) {
+                Ok(())
+            } else {
+                Err(OpError::new(Code::CapabilityUnavailable, "not adopted")
+                    .with_effect(EffectStatus::None))
+            },
+        );
+        for (label, reply) in [
+            ("forward_ensure accepted", accepted.clone()),
+            ("forward_ensure access_ready", ready(Code::AccessReady)),
+        ] {
+            let mut s = CannedSession {
+                hello: SessionHello {
+                    environment: r.w.env.clone(),
+                    role: Some(Role::Owner),
+                    client: Some(controller_a()),
+                },
+                reply: Mutex::new(Some(reply)),
+            };
+            let outcome = d.forward_ensure(&a.pin, &mut s, &req, &ca).await;
+            judge(label, &a, outcome.map(drop));
+        }
+        for (label, reply) in [
+            ("submit_ensure accepted", accepted),
+            ("submit_ensure access_ready", ready(Code::AccessReady)),
+            ("submit_ensure ok", ready(Code::Ok)),
+        ] {
+            let sessions = CannedSessions {
+                hello: SessionHello {
+                    environment: r.w.env.clone(),
+                    role: Some(Role::Requester),
+                    client: Some(controller_b()),
+                },
+                reply: Arc::new(Mutex::new(Some(reply))),
+            };
+            let outcome = dq.submit_ensure(&sessions, &q.pin, &req).await;
+            judge(label, &q, outcome.map(drop));
+        }
+        assert!(
+            wrong.is_empty(),
+            "a grant ID delivered to another runner was taken: {wrong:#?}"
+        );
+        // The other runner's delivery is untouched.
+        for c in [&a, &q] {
+            assert!(
+                c.store
+                    .transaction(|tx| tx.delivered_grant(&elsewhere.environment, &claimed))
+                    .unwrap()
+                    .is_some()
+            );
+        }
+    }
+}
+
+// --- ⟨M08 W4-RF1⟩ the fixes from W4's review of SEC-1 and SEC-5 --------------------------------
+
+/// An edit of one answer's data.
+type Edit<'a> = Box<dyn Fn(&mut serde_json::Value) + Send + Sync + 'a>;
+
+/// A runner's side of a session whose answers a buggy or compromised runner edits: `report`
+/// edits the authority report's data, `receipt` an effect acknowledgement's data.
+struct Rewriting<'a> {
+    inner: Session<'a>,
+    report: Option<Edit<'a>>,
+    receipt: Option<Edit<'a>>,
+}
+
+#[async_trait::async_trait]
+impl RunnerChannel for Rewriting<'_> {
+    fn environment(&self) -> &heimdall_contract::ids::EnvironmentId {
+        self.inner.environment()
+    }
+
+    fn client(&self) -> Option<&heimdall_contract::ids::ClientId> {
+        self.inner.client()
+    }
+
+    async fn call(
+        &mut self,
+        request: RunnerRequest,
+    ) -> Result<Envelope<serde_json::Value>, OpError> {
+        let (report, receipt) = (
+            matches!(request, RunnerRequest::AuthorityReport),
+            matches!(request, RunnerRequest::DeliverEffect { .. }),
+        );
+        let mut env = self.inner.call(request).await?;
+        let edit = if report {
+            self.report.as_ref()
+        } else if receipt {
+            self.receipt.as_ref()
+        } else {
+            None
+        };
+        if let Some(edit) = edit {
+            edit(&mut env.data);
+        }
+        Ok(env)
+    }
+}
+
+/// A canary for this run, as an ID's suffix would carry it.
+fn rf1_canary(tag: &str) -> String {
+    format!(
+        "{}RF1{tag}_{}",
+        heimdall_testkit::CANARY_PREFIX,
+        heimdall_testkit::agent::random_hex(8)
+    )
+}
+
+/// ⟨M08 W4-RF1, W4R-02, belt and braces; spec §8.1⟩ A tombstone is keyed by the grant ID
+/// alone, so a runner's report writes one only for a grant this controller delivered to
+/// **that** runner and to no other. A store written before the delivery check can hold the
+/// same ID delivered to two runners: one of them reporting it revoked writes no tombstone,
+/// leaves this controller's authority generation where it was, and so leaves the other
+/// runner's grant issuable. The report itself still refuses issuance for the ID to the
+/// runner that reported it, in that session (rule 4).
+#[tokio::test]
+async fn a_reported_tombstone_for_another_runners_grant_writes_nothing() {
+    use heimdall_app::remote_status_barrier::BarrierRefusal;
+    use heimdall_store::ext_effects::{DeliveredGrant, ReportedTombstone};
+    let r = rig().await;
+    r.w.designate(&controller_a());
+    let a = controller(&r, &controller_a(), Role::Owner);
+    record_pin(&a);
+    let d = driver(&a);
+    let now = a.now();
+    let shared = GrantId::from_random_bytes([0xc1; 16]);
+    let mut other = a.pin.clone();
+    other.environment = heimdall_contract::ids::EnvironmentId::from_random_bytes([0xc2; 16]);
+    a.store
+        .transaction(|tx| {
+            deliver_runner_grant(
+                tx,
+                &other,
+                &shared,
+                &BTreeSet::from([pair("h1")]),
+                &BTreeSet::new(),
+                deadline(),
+                now,
+            )?
+            .unwrap();
+            // The same ID recorded for this runner, as a store written before the delivery
+            // refused a grant ID delivered elsewhere could hold it.
+            tx.put_delivered_grant(&DeliveredGrant {
+                environment: r.w.env.clone(),
+                grant: shared.clone(),
+                pairs: BTreeSet::from([pair("h1")]),
+                extensions: BTreeSet::new(),
+                expires_at: deadline(),
+                delivered_at: now,
+                prepared: None,
+                last_failure: None,
+                policy: None,
+            })
+        })
+        .unwrap();
+    let generation = || a.store.transaction(|tx| tx.authority_generation()).unwrap();
+    let before = generation();
+    let mut s = Forging {
+        inner: r.session(&controller_a()),
+        forged: vec![ReportedTombstone {
+            grant: shared.clone(),
+            cascade: Vec::new(),
+            generation: 9,
+            revoked_at: now,
+        }],
+    };
+    let outcome = resync(d.store(), a.clock.as_ref(), d.barrier(), &a.pin, &mut s)
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            a.store
+                .transaction(|tx| tx.tombstone(&shared))
+                .unwrap()
+                .is_some(),
+            generation()
+        ),
+        (false, before),
+        "a tombstone was written for a grant ID another runner was delivered"
+    );
+    assert_eq!(outcome.ignored_tombstones, 1, "dropped and counted");
+    let refused = a
+        .store
+        .transaction(|tx| d.barrier().permit(tx, &r.w.env, &shared, None, a.now()))
+        .unwrap();
+    assert_eq!(
+        refused.err(),
+        Some(BarrierRefusal::GrantRevoked),
+        "the report still refuses it to the runner that reported it"
+    );
+}
+
+/// ⟨M08 W4-RF1, W4R-03; spec §14.2⟩ The IDs a runner's authority report carries that the
+/// runner itself generates (an installed certificate's grant and issuing client, a pending
+/// grant's ID, a delivered revision's producing client) are held to their generated form,
+/// `<prefix>_<32 lowercase hex>`. A report with a canary-suffixed one, token-shaped as it is,
+/// is refused (`OUTCOME_UNKNOWN`) before anything of it is reconciled or stored: no contact
+/// record, delivered record, refused-pending entry or status answer holds it, also after a
+/// hosted pass's adoption under a standing policy that covers the pending grant. A delivered
+/// revision whose scope names a workspace outside the generated form is still applied (it is
+/// a narrowing, and another controller of the runner may have delivered it), and status and
+/// doctor name its scope `unknown`.
+#[tokio::test]
+async fn a_runners_report_with_ids_outside_their_generated_form_is_refused_and_never_stored() {
+    use heimdall_app::remote_status_driver::adopt_under_standing_policy;
+    use heimdall_contract::ids::{ClientId, EffectId, WorkspaceId};
+    use heimdall_store::ext_effects::{
+        PolicyRevisionKind, PolicyRevisionRecord, ReportedCertificate, ReportedPendingGrant,
+    };
+    let canary = rf1_canary("ID");
+    let hostile_grant = GrantId::parse(&format!("grant_{canary}")).unwrap();
+    let hostile_client = ClientId::parse(&format!("cl_{canary}")).unwrap();
+    let hostile_workspace = WorkspaceId::parse(&format!("ws_{canary}")).unwrap();
+    let certificate = |grant: &GrantId, issuer: &ClientId| {
+        serde_json::to_value(ReportedCertificate {
+            grant: grant.clone(),
+            grant_generation: 1,
+            pair: pair("h1"),
+            serial: 7,
+            valid_before: plus(t0(), HOUR),
+            issuer: issuer.clone(),
+        })
+        .unwrap()
+    };
+    let revision = |producer: &ClientId, scope: PolicyTarget| {
+        serde_json::to_value(PolicyRevisionRecord {
+            scope_key: heimdall_store::ext_effects::scope_key(&scope).unwrap(),
+            scope,
+            producer: producer.clone(),
+            revision: 1,
+            runner_seq: 99,
+            kind: PolicyRevisionKind::Cutoff,
+            effect: EffectId::from_random_bytes([0xd1; 16]),
+            received_at: t0(),
+            cutoff_at: Some(plus(t0(), 6 * HOUR)),
+            fired_uncertain_at: Some(t0()),
+            in_force: true,
+        })
+        .unwrap()
+    };
+    let pending = serde_json::to_value(ReportedPendingGrant {
+        grant: hostile_grant.clone(),
+        profile: profile(),
+        pairs: BTreeSet::from([pair("h1")]),
+        expires_at: plus(t0(), HOUR),
+    })
+    .unwrap();
+    let push = |at: &'static str, entry: serde_json::Value| {
+        move |data: &mut serde_json::Value| {
+            if data.get(at).is_none_or(serde_json::Value::is_null) {
+                data[at] = serde_json::json!([]);
+            }
+            data[at].as_array_mut().unwrap().push(entry.clone());
+        }
+    };
+    let cases: Vec<(&str, Edit<'static>)> = vec![
+        (
+            "a certificate's grant",
+            Box::new(push(
+                "certificates",
+                certificate(&hostile_grant, &controller_a()),
+            )),
+        ),
+        (
+            "a certificate's issuer",
+            Box::new(push(
+                "certificates",
+                certificate(&GrantId::from_random_bytes([0xd2; 16]), &hostile_client),
+            )),
+        ),
+        ("a pending grant", Box::new(push("pending_grants", pending))),
+        (
+            "a revision's producer",
+            Box::new(push(
+                "policy_revisions",
+                revision(&hostile_client, PolicyTarget::All),
+            )),
+        ),
+    ];
+    let mut wrong: Vec<String> = Vec::new();
+    for (label, edit) in cases {
+        let r = rig().await;
+        r.w.designate(&controller_a());
+        let a = controller(&r, &controller_a(), Role::Owner);
+        record_pin(&a);
+        a.store
+            .transaction(|tx| tx.upsert_policy(&policy(&r.w.env, None, 1), false))
+            .unwrap();
+        let d = driver(&a);
+        let mut s = Rewriting {
+            inner: r.session(&controller_a()),
+            report: Some(edit),
+            receipt: None,
+        };
+        match resync(d.store(), a.clock.as_ref(), d.barrier(), &a.pin, &mut s).await {
+            Ok(outcome) => {
+                wrong.push(format!("{label}: the report was taken"));
+                // What the hosted pass does next with it.
+                let now = a.now();
+                a.store
+                    .transaction(|tx| adopt_under_standing_policy(tx, &a.pin, &outcome.report, now))
+                    .unwrap();
+            }
+            Err(e) if e.code != Code::OutcomeUnknown => {
+                wrong.push(format!("{label}: refused {e:?}"));
+            }
+            Err(_) => {}
+        }
+        let stored = a
+            .store
+            .transaction(|tx| {
+                Ok(format!(
+                    "{}{}",
+                    serde_json::to_string(&tx.remote_contact(&r.w.env)?).unwrap(),
+                    serde_json::to_string(&tx.delivered_grants(None)?).unwrap()
+                ))
+            })
+            .unwrap();
+        if stored.contains(&canary) {
+            wrong.push(format!("{label}: stored"));
+        }
+        let shown = serde_json::to_string(&a.status(true)).unwrap();
+        if shown.contains(&canary) {
+            wrong.push(format!("{label}: shown in status"));
+        }
+    }
+    // A delivered revision's workspace scope: applied, never shown.
+    let r = rig().await;
+    r.w.designate(&controller_a());
+    let a = controller(&r, &controller_a(), Role::Owner);
+    record_pin(&a);
+    let d = driver(&a);
+    let mut s = Rewriting {
+        inner: r.session(&controller_a()),
+        report: Some(Box::new(push(
+            "policy_revisions",
+            revision(
+                &controller_b(),
+                PolicyTarget::Workspace {
+                    workspace: hostile_workspace,
+                },
+            ),
+        ))),
+        receipt: None,
+    };
+    let outcome = resync(d.store(), a.clock.as_ref(), d.barrier(), &a.pin, &mut s)
+        .await
+        .unwrap();
+    if !outcome
+        .report
+        .policy_revisions
+        .iter()
+        .any(|row| row.scope_key == "unknown" && row.in_force)
+    {
+        wrong.push("a revision's workspace scope: not kept as `unknown`".to_owned());
+    }
+    let shown = format!(
+        "{}{:?}",
+        serde_json::to_string(&a.status(true)).unwrap(),
+        a.store
+            .transaction(early_cutoffs)
+            .unwrap()
+            .iter()
+            .map(|(_, c)| c.statement())
+            .collect::<Vec<_>>()
+    );
+    if shown.contains(&canary) {
+        wrong.push("a revision's workspace scope: shown in status or doctor".to_owned());
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// ⟨M08 W4-RF1, W4R-04; ADR-0012 §7.2, §7.4⟩ A receipt acknowledges the effect it names only
+/// when its body is that effect's record: a grant revoke's receipt is a grant tombstone of
+/// that same grant (and its cascade names grants in their generated form). A receipt with
+/// the right key and another body (a policy revision, a tombstone of another grant, a
+/// canary-suffixed cascade entry) acknowledges nothing: the outbox entry stays pending, and
+/// the next resynchronization delivers it again and records the runner's real receipt.
+#[tokio::test]
+async fn a_receipt_whose_body_does_not_match_its_effect_leaves_it_pending() {
+    let canary = rf1_canary("CASCADE");
+    let other = GrantId::from_random_bytes([0xe1; 16]);
+    let cases: Vec<(&str, Edit<'static>)> = vec![
+        (
+            "a policy revision",
+            Box::new(|data: &mut serde_json::Value| {
+                data["record"] = serde_json::json!({
+                    "kind": "policy_revision",
+                    "scope_key": "all",
+                    "runner_seq": 1,
+                });
+            }),
+        ),
+        (
+            "a tombstone of another grant",
+            Box::new(move |data: &mut serde_json::Value| {
+                data["record"]["grant"] = serde_json::json!(other);
+            }),
+        ),
+        (
+            "a cascade entry outside the generated form",
+            Box::new(move |data: &mut serde_json::Value| {
+                data["record"]["cascade"] = serde_json::json!([format!("grant_{canary}")]);
+            }),
+        ),
+    ];
+    let mut wrong: Vec<String> = Vec::new();
+    for (label, edit) in cases {
+        let r = rig().await;
+        let b = controller(&r, &controller_b(), Role::Owner);
+        let key = b
+            .produce(&Narrowing::RevokeGrant {
+                grant: r.w.grant.clone(),
+                grant_generation: r.w.generation(),
+            })
+            .unwrap();
+        let mut s = Rewriting {
+            inner: r.session(&controller_b()),
+            report: None,
+            receipt: Some(edit),
+        };
+        let _ = resync(&b.store, b.clock.as_ref(), &b.barrier, &b.pin, &mut s).await;
+        let rows = b
+            .store
+            .transaction(|tx| tx.remote_effect_outbox(Some(&r.w.env), false))
+            .unwrap();
+        let row = rows.iter().find(|row| row.key == key).unwrap();
+        if b.pending() != 1 || row.ack.is_some() {
+            wrong.push(format!("{label}: acknowledged ({:?})", row.state));
+        }
+        // The next resynchronization delivers it again, and the real receipt is recorded.
+        let mut s = r.session(&controller_b());
+        b.resync(&mut s).await.unwrap();
+        if b.pending() != 0 {
+            wrong.push(format!("{label}: the real receipt was not recorded"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// ⟨M08 W4-RF1, W4R-01; ADR-0005 §3.5 step 3⟩ The publication re-applies the time bound at
+/// the current time: a signature that returns after the certificate's `valid_before` voids
+/// the reservation (`BoundPassed`), and the certificate is never sent to the runner.
+#[tokio::test]
+async fn a_signature_delayed_past_the_bound_voids_the_publication() {
+    let (issued, sent, installed, entries) = sign_while(WhileSigning::DelayPastBound).await;
+    assert_eq!(
+        sent, 0,
+        "no install call for a certificate past its bound: {issued:?}"
+    );
+    assert_eq!(installed, 0, "nothing installed at the runner");
+    let e = issued.unwrap_err();
+    assert_eq!(
+        e.effect_status,
+        heimdall_contract::envelope::EffectStatus::None,
+        "{e:?}"
+    );
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].state, IssuanceState::Voided);
+    assert_eq!(
+        entries[0].void_reason,
+        Some(heimdall_domain::issuance::IssuanceRefusal::BoundPassed)
+    );
+}
+
+/// ⟨M08 W4-RF1, W4R-05; ADR-0005 §3.5 step 3; spec §16 R-SE-07⟩ The reservation records the
+/// revision of the record's source policy, and the publication voids when it changed: an
+/// owner edit of that policy that commits while the issuer signs, and still covers the
+/// reserved pair, extensions and time bound, voids the reservation (`StalePolicyRevision`)
+/// and nothing is sent to the runner.
+#[tokio::test]
+async fn a_source_policy_revised_while_signing_voids_the_publication() {
+    let (issued, sent, installed, entries) = sign_while(WhileSigning::ReviseSourcePolicy).await;
+    assert_eq!(
+        sent, 0,
+        "no install call across a policy revision: {issued:?}"
+    );
+    assert_eq!(installed, 0, "nothing installed at the runner");
+    let e = issued.unwrap_err();
+    assert_eq!(
+        e.effect_status,
+        heimdall_contract::envelope::EffectStatus::None,
+        "{e:?}"
+    );
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].state, IssuanceState::Voided);
+    assert_eq!(
+        entries[0].void_reason,
+        Some(heimdall_domain::issuance::IssuanceRefusal::StalePolicyRevision)
+    );
+}
+
+/// ⟨M08 W4-RF1, W4R-06; ADR-0012 §7.4⟩ A cutoff that fired early under uncertain time is
+/// shown (`environment status`, `doctor`) while it is in force. After the runner's owner
+/// lifts it, attended, the runner's report keeps the row as history with its in-force flag
+/// cleared, and neither the controller's status and doctor reading nor the runner's own
+/// doctor reading reports it any more.
+#[tokio::test]
+async fn a_lifted_early_cutoff_stops_showing_in_status_and_doctor() {
+    let r = rig().await;
+    let b = controller(&r, &controller_b(), Role::Owner);
+    record_pin(&b);
+    let at = plus(b.now(), 6 * HOUR);
+    b.produce(&Narrowing::Cutoff {
+        scope: PolicyTarget::All,
+        at,
+    })
+    .unwrap();
+    let certain = r.w.clock.wall();
+    r.make_time_uncertain().await;
+    let mut s = r.session(&controller_b());
+    b.resync(&mut s).await.unwrap();
+    r.w.clock.set_wall(plus(certain, MINUTE));
+    r.ops.timegate().check().await.unwrap();
+    let mut s = r.session(&controller_b());
+    b.resync(&mut s).await.unwrap();
+    let shown = |b: &Controller| {
+        (
+            b.status(true).cutoffs_fired_early.len(),
+            b.store.transaction(early_cutoffs).unwrap().len(),
+            r.w.store.transaction(early_cutoffs).unwrap().len(),
+        )
+    };
+    assert_eq!(shown(&b), (1, 1, 1), "reported while in force");
+    lift_at_the_runner(
+        &r,
+        PolicyAction::ClearCutoff {
+            policy_id: None,
+            target: Some(PolicyTarget::All),
+        },
+    )
+    .await;
+    let mut s = r.session(&controller_b());
+    let out = b.resync(&mut s).await.unwrap();
+    assert!(
+        out.report
+            .policy_revisions
+            .iter()
+            .any(|row| !row.in_force && row.fired_uncertain_at.is_some()),
+        "the report keeps the lifted row as history"
+    );
+    assert_eq!(
+        shown(&b),
+        (0, 0, 0),
+        "a lifted cutoff is still reported (status, controller doctor, runner doctor)"
+    );
 }

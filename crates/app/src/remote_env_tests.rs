@@ -833,7 +833,7 @@ async fn controller_never_sends_decide_and_returns_the_runners_decision_ref() {
         Request::RemoteEnvironment(RemoteEnvironmentRequest::Invite { .. }) => {
             if *flag.lock().unwrap() {
                 ok(serde_json::json!({
-                    "invitation": "inv_0001",
+                    "invitation": format!("inv_{}", "01".repeat(16)),
                     "client": format!("cl_{}", "0a".repeat(16)),
                     "generation": 3,
                     "nonce": "0123456789abcdef0123456789abcdef",
@@ -1062,7 +1062,7 @@ async fn rotation_is_invite_then_revoke() {
     let responder: Responder = Box::new(|r: &Request| match r {
         Request::RemoteEnvironment(RemoteEnvironmentRequest::Invite { .. }) => {
             ok(serde_json::json!({
-                "invitation": "inv_rot",
+                "invitation": format!("inv_{}", "0c".repeat(16)),
                 "client": format!("cl_{}", "0b".repeat(16)),
                 "generation": 1,
             }))
@@ -1853,7 +1853,7 @@ async fn iroh_admission_reaches_the_invite_and_the_join_carries_the_endpoint() {
         {
             *seen.lock().unwrap() = Some(*iroh_admission);
             return ok(serde_json::json!({
-                "invitation": "inv_9",
+                "invitation": format!("inv_{}", "09".repeat(16)),
                 "client": ClientId::from_random_bytes([9; 16]),
                 "generation": 3,
             }));
@@ -3075,4 +3075,175 @@ async fn environment_remove_forgets_locally_whatever_the_runner_answers() {
         assert_eq!(removed["effect_status"], effect_status, "{case}");
         assert_eq!(w.key.destroyed(), 0, "{case}: K_mgmt is kept");
     }
+}
+
+// --- ⟨M08 W4-RF1, W4R-03⟩ generated IDs from a runner, held to their generated form -----------
+
+/// A canary-suffixed ID suffix for this run.
+fn rf1_canary() -> String {
+    format!(
+        "{}RF1_{}",
+        heimdall_testkit::CANARY_PREFIX,
+        heimdall_testkit::agent::random_hex(8)
+    )
+}
+
+/// ⟨M08 W4-RF1, W4R-03; spec §14.2⟩ `environment add` records the environment ID and the
+/// client its runner's hello names. Both are runner-generated, so each is held to its
+/// generated form (`<prefix>_<32 lowercase hex>`): a hello naming a canary-suffixed one,
+/// token-shaped as it is, records nothing, and the canary is in no answer.
+#[tokio::test]
+async fn add_never_records_a_hello_id_outside_its_generated_form() {
+    let canary = rf1_canary();
+    let hostile_env = EnvironmentId::parse(&format!("env_{canary}")).unwrap();
+    let hostile_client = ClientId::parse(&format!("cl_{canary}")).unwrap();
+    let mut wrong = Vec::new();
+    for (label, sessions) in [
+        (
+            "the environment",
+            FakeSessions::new(hostile_env, always_ok()),
+        ),
+        ("the client", {
+            let mut s = FakeSessions::new(env_id(9), always_ok());
+            s.client = Some(hostile_client);
+            s
+        }),
+    ] {
+        let w = World {
+            key: FakeKey::default(),
+            registry: FakeRegistry::default(),
+            catalog: FakeCatalog(Some(access(&[HOST]))),
+            bootstrap: FakeBootstrap::default(),
+            sessions,
+            confirm: FakeConfirm::yes(),
+        };
+        match w.controller().add(&add_input()).await {
+            Ok(_) => wrong.push(format!("{label}: recorded")),
+            Err(e) => {
+                if serde_json::to_string(&e.into_envelope())
+                    .unwrap()
+                    .contains(&canary)
+                {
+                    wrong.push(format!("{label}: in the refusal"));
+                }
+            }
+        }
+        let listed = serde_json::to_string(&w.registry.list().unwrap()).unwrap();
+        if listed.contains(&canary) {
+            wrong.push(format!("{label}: stored"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// ⟨M08 W4-RF1, W4R-03⟩ `environment invite` puts the runner's invitation and client IDs in
+/// the bundle the owner is asked to share. Both are runner-generated: a result naming a
+/// canary-suffixed one is refused (`OUTCOME_UNKNOWN`), and no bundle carries it.
+#[tokio::test]
+async fn invite_never_relays_an_id_outside_its_generated_form() {
+    let canary = rf1_canary();
+    let mut wrong = Vec::new();
+    for (label, invitation, client) in [
+        (
+            "the invitation",
+            format!("inv_{canary}"),
+            format!("cl_{}", "0a".repeat(16)),
+        ),
+        (
+            "the client",
+            format!("inv_{}", "0b".repeat(16)),
+            format!("cl_{canary}"),
+        ),
+    ] {
+        let responder: Responder = Box::new(move |r: &Request| match r {
+            Request::RemoteEnvironment(RemoteEnvironmentRequest::Invite { .. }) => {
+                ok(serde_json::json!({
+                    "invitation": invitation,
+                    "client": client,
+                    "generation": 3,
+                    "nonce": "0123456789abcdef0123456789abcdef",
+                }))
+            }
+            _ => ok(serde_json::json!({})),
+        });
+        let w = World {
+            key: FakeKey::existing(),
+            registry: FakeRegistry::with(&[record(1)]),
+            catalog: FakeCatalog(None),
+            bootstrap: FakeBootstrap::default(),
+            sessions: FakeSessions::new(env_id(1), responder),
+            confirm: FakeConfirm::yes(),
+        };
+        let invited = w
+            .controller()
+            .invite(&InviteInput {
+                environment: env_id(1),
+                role: Role::Requester,
+                public_key: NEW_KEY.into(),
+                key_fingerprint: fp('N'),
+                request_id: RequestId::parse("req_invite_rf1").unwrap(),
+                iroh_admission: false,
+            })
+            .await;
+        match invited {
+            Ok(outcome) => {
+                let shown = format!("{outcome:?}");
+                wrong.push(format!(
+                    "{label}: taken (canary relayed: {})",
+                    shown.contains(&canary)
+                ));
+            }
+            Err(e) if e.code != Code::OutcomeUnknown => wrong.push(format!("{label}: {e:?}")),
+            Err(e) => {
+                if serde_json::to_string(&e.into_envelope())
+                    .unwrap()
+                    .contains(&canary)
+                {
+                    wrong.push(format!("{label}: in the refusal"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// ⟨M08 W4-RF1, W4R-03 audit⟩ `environment join` records the bundle's environment and client
+/// IDs, which a runner generated (`invite`'s result). A bundle naming one outside its
+/// generated form is refused (`USAGE_ERROR`) before the owner is asked anything or anything
+/// is sent, and nothing is recorded, even when the runner's hello echoes it.
+#[tokio::test]
+async fn join_never_records_a_bundle_id_outside_its_generated_form() {
+    let canary = rf1_canary();
+    let hostile_client = ClientId::parse(&format!("cl_{canary}")).unwrap();
+    let bundle = InvitationBundle {
+        environment: env_id(4),
+        route: route(&[HOST]),
+        destination: dest("lab4"),
+        invitation: heimdall_contract::ids::InvitationId::from_random_bytes([4; 16]),
+        client: hostile_client.clone(),
+        role: Role::Owner,
+        generation: 2,
+        key_fingerprint: fp('K'),
+        nonce: None,
+        iroh_admission: false,
+    };
+    let mut sessions = FakeSessions::new(env_id(4), always_ok());
+    sessions.client = Some(hostile_client);
+    let w = World {
+        key: FakeKey::existing(),
+        registry: FakeRegistry::default(),
+        catalog: FakeCatalog(None),
+        bootstrap: FakeBootstrap::default(),
+        sessions,
+        confirm: FakeConfirm::yes(),
+    };
+    let joined = w.controller().join(&bundle).await;
+    assert!(
+        matches!(&joined, Err(e) if e.code == Code::UsageError),
+        "not refused USAGE_ERROR: {:?}",
+        joined.as_ref().map(drop).map_err(|e| e.code.clone())
+    );
+    assert!(w.confirm.asked.lock().unwrap().is_empty(), "nothing asked");
+    assert!(w.sessions.sent().is_empty(), "nothing sent");
+    assert!(w.registry.ids().is_empty(), "nothing recorded");
 }

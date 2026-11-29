@@ -72,14 +72,24 @@ Short, and meant to be read once.
 - **A certificate request reserved just before the runtime restarts can be signed again within
   60 s of the restart,** for the same key and with the same limits. The second certificate is
   never published, and it is still counted as issued.
-- **Per-caller request-ID shares reset when the runtime restarts.** Each non-owner caller's
-  share of the request ledger is counted in memory per runtime lifetime, so a principal that
-  floods across restarts can exceed its own share, though never the owner's reserve (and a
-  paired client cannot restart a runner remotely).
+- **Per-caller request-ID shares reset when the runtime restarts.** The share of the request
+  ledger of each caller other than the local owner (paired owner clients included) is counted
+  in memory per runtime lifetime, so a principal that floods across restarts can exceed its own
+  share, though never the reserve: the ledger's last 65,536 entries are the local owner's alone,
+  and every paired client, a paired owner too, stops at that line (and a paired client cannot
+  restart a runner remotely).
 - **A `Host` line of yours that names a managed alias is reported only when it names it
   exactly.** `heimdall doctor` and `heimdall setup` report a user `Host` line naming a managed
   alias as a literal (letter case aside). A wildcard pattern (`Host web*`) or a `Match` block
   that would also cover the alias is not reported.
+- **Writing a support bundle needs you present.** `heimdall support bundle --out <file>`
+  writes only after you see the bundle at a terminal and type yes; there is no way to write
+  one without a terminal in 1.0. Scripts and agents use `heimdall support bundle --preview`,
+  which shows the same bytes and writes nothing.
+- **A support bundle's inverse map is written beside the bundle, owner-only, and only where
+  that can be confirmed.** The map resolves the bundle's placeholders, so keep both files off
+  shared storage, and never send the map. A write to a volume that keeps no per-file
+  permissions (exFAT, some network shares) is refused before anything is written.
 - **Only the combinations in the compatibility matrix were tested.** Others may work.
 - **The Iroh transport is not in this release.** It is a preview you can build from source
   (`cargo build --features iroh`), with no support claim. Direct and jump routes work without it.

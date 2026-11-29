@@ -2839,11 +2839,11 @@ purged), and never one whose settlement is unknown. Within the window nothing ca
 new request key is refused before any append, `BACKPRESSURE` (retryable, effect `none`, next
 `retry_after` with `retry_after_ms`), at a hard cap on live entries:
 - **262,144 live entries** (`LEDGER_LIMIT`, about 12 MiB), whoever asks;
-- **the last 65,536 reserved for owner-role callers** (`LEDGER_OWNER_RESERVE`), counted from the
-  ledger's length: a caller without the owner role is refused once the ledger holds 196,608, so
-  the last 65,536 entries are the owner role's (the local owner and paired owner clients)
-  whatever another principal has sent. Because the count is the ledger's own, this holds across
-  restarts;
+- **the last 65,536 reserved for the local owner** (`LEDGER_OWNER_RESERVE`), counted from the
+  ledger's length: every other caller (every non-owner caller, and every paired client, paired
+  owners included) is refused once the ledger holds 196,608, so the last 65,536 entries are the
+  local owner's whatever any other principal has sent. Because the count is the ledger's own,
+  this holds across restarts;
 - **32,768 per non-owner caller per runtime lifetime** (`LEDGER_CLIENT_SHARE`), counted in memory
   and keyed by the caller identity the session carries (principal plus client), covering every
   non-owner caller — local requester principals included — as well as paired clients other than
@@ -2851,9 +2851,10 @@ new request key is refused before any append, `BACKPRESSURE` (retryable, effect 
   - **⟨ruling, 2026-11-27⟩ Who the share limits:** **the local owner is exempt, and every caller
     with a `remote_client` is share-limited, owner role included.** A paired owner is a remote
     principal; ADR-0012's T-RA5 counts a compromised owner controller among its threats.
-    - The reserve exists so that no remote party can lock the local owner out.
-    - A share of 32,768 is below the reserve of 65,536, so no paired owner can use up the
-      reserve within one runtime lifetime.
+    - The reserve exists so that no remote party can lock the local owner out. It is the
+      local owner's alone: a paired owner stops at the reserve line like every other remote
+      caller, and keeps its share limit too (M08 W4-RF1, W4S-1). Two paired owners in one
+      runtime lifetime, or one across restarts, therefore cannot fill it.
 - **the residual:** because the ledger holds no identifier, the share is counted in memory and
   resets at a restart, so a principal that floods across restarts can exceed its share, but never
   the owner's reserve. Since S2-01, a paired client cannot restart the runtime remotely.

@@ -41,6 +41,8 @@
 //! | [`QuarantineDir::remove_verified`] | all | Unix: `openat` + `fstat`, then `unlinkat` relative to the quarantine's directory handle; Windows: `SetFileInformationByHandle(FileDispositionInfoEx)` on a handle whose identity was checked | **the only removal in the crate**: a name inside the validated `.hm-quarantine` directory, whose identity and digest equal the expected ones at removal (ADR-0007 §5.3); W2-U4a |
 //! | [`adopt_inherited_fd`] | Unix | `fcntl(F_GETFD)`, `fstat`, `fcntl(F_GETFL)`, `fcntl(F_DUPFD_CLOEXEC)`, `OwnedFd::from_raw_fd` on the duplicate, `fcntl(F_SETFD, FD_CLOEXEC)`, `fcntl(F_SETFL, flags & !O_NONBLOCK)` | `run --meta-fd`: the descriptor is above 2, open, a pipe, socket or regular file opened for writing; the returned `OwnedFd` owns a fresh duplicate, never the inherited number, so no descriptor ever has two owners (X01, §12.18 item 1); at most one adoption per process; close-on-exec and blocking after adoption (ADR-0007 §8, §12.15 item 8 E1; U8) |
 //! | [`create_owner_only_exclusive`] | Unix | `open(O_WRONLY \| O_CREAT \| O_EXCL \| O_NOFOLLOW \| O_CLOEXEC, 0600)` through `std::fs::OpenOptions` (no `unsafe` needed) | never follows or replaces an existing entry (a symlink at the name is `EEXIST`); the mode can only be narrowed by the umask |
+//! | ⟨M08 W4-RF1, W4U-04⟩ [`owner_only_confirmed`] | Unix | `fstat` through `std::fs::File::metadata` (no `unsafe` needed) | reads the open file's own mode and owner, so the answer is about the file just created, not a name |
+//! | ⟨M08 W4-RF1, W4U-04⟩ [`owner_only_confirmed`] | Windows | none of its own: `quarantine::fsentry::win::{meta, dacl_is_owner_only}` on a duplicate of the file's handle (their rows above) | the duplicate is owned by one `OwnedHandle` and closed exactly once |
 //! | [`create_owner_only_exclusive`] | Windows | `OpenProcessToken`, `GetTokenInformation(TokenUser)`, `ConvertSidToStringSidW`, `ConvertStringSecurityDescriptorToSecurityDescriptorW` (`O:<user>D:P(A;;FA;;;<user>)`), `CreateFileW(CREATE_NEW, FILE_FLAG_OPEN_REPARSE_POINT)` with that `SECURITY_ATTRIBUTES`, `LocalFree` | every `LocalAlloc`ed buffer freed exactly once after its last use; the descriptor outlives `CreateFileW`, which copies it; a reparse point at the name is the existing entry, never followed; the handle is not inheritable (ADR-0007 §12.15 item 8 E4) |
 //! | ⟨M03⟩ [`ManagedDir`] | all | none of its own: Unix rustix `openat(O_DIRECTORY \| O_NOFOLLOW)`, `fstat`, `mkdirat`, `fchmod`, `renameat`, `fdopendir` relative to a verified directory descriptor (safe), every removal through [`QuarantineDir::remove_verified`]; Windows the `quarantine::fsentry` pin (`FILE_FLAG_OPEN_REPARSE_POINT`, no delete sharing), owner SID and owner-only DACL checks, `CreateDirectoryW` with the owner-only DACL, `ReplaceFileW`, no-replace `MoveFileExW` (their rows above) | every level below the anchor is opened relative to its verified parent, a symlink or reparse point is refused, an existing directory that is not owner-only is refused (`managed_dir_unsafe`) and never repaired; files are written to an exclusive temporary name and renamed over the target relative to the same handle; a directory is never removed (ADR-0008 §17.20 item 7; W3-S04) |
 //! | ⟨M04⟩ [`lxss::read_entries`] | Windows | `RegOpenKeyExW(HKEY_CURRENT_USER, …\\Lxss, KEY_READ)`, `RegEnumKeyExW`, `RegGetValueW` (`RRF_RT_REG_SZ` / `RRF_RT_REG_DWORD`), `RegCloseKey` | read-only (`KEY_READ`, never write access); the key handle is owned by one `Key` and closed exactly once; every buffer is writable for the byte length passed and every string NUL-terminated for the call; only `DistributionName`, `Version`, `DefaultUid` and `State` are read; an absent key is an empty list (ADR-0010 §2; U3a) |
@@ -917,6 +919,37 @@ pub fn create_owner_only_exclusive(path: &std::path::Path) -> std::io::Result<st
             std::io::ErrorKind::Unsupported,
             "owner-only creation is not supported on this platform",
         ))
+    }
+}
+
+/// ⟨M08 W4-RF1, W4U-04⟩ Whether `file`, an open regular file, is confirmed owner-only as
+/// [`create_owner_only_exclusive`] makes it, read back from the file itself: on Unix its mode
+/// grants nothing to group or others and it is owned by this process's user; on Windows it is
+/// owned by the process user and its DACL is exactly the protected one-ACE owner-only DACL.
+/// `false` where that cannot be confirmed (a volume that keeps no per-file permissions, such as
+/// FAT, exFAT or some network shares): a caller that needs owner-only refuses then.
+///
+/// # Errors
+/// The platform's error reading the file's metadata or security information.
+pub fn owner_only_confirmed(file: &std::fs::File) -> std::io::Result<bool> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let meta = file.metadata()?;
+        Ok(meta.is_file() && meta.mode() & 0o077 == 0 && meta.uid() == current_uid())
+    }
+    #[cfg(windows)]
+    {
+        let handle = std::os::windows::io::OwnedHandle::from(file.try_clone()?);
+        let meta = quarantine::fsentry::win::meta(&handle)?;
+        Ok(meta.kind == quarantine::fsentry::Kind::Regular
+            && meta.owned
+            && quarantine::fsentry::win::dacl_is_owner_only(&handle)?)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = file;
+        Ok(false)
     }
 }
 
@@ -2081,6 +2114,24 @@ mod tests {
             std::io::ErrorKind::AlreadyExists
         );
         assert!(!target.exists(), "the link's target was created");
+    }
+
+    /// ⟨M08 W4-RF1, W4U-04⟩ The owner-only readback reads the open file's own permissions:
+    /// a file just created owner-only is confirmed, and once group or others may read it, it
+    /// is not.
+    #[cfg(unix)]
+    #[test]
+    fn owner_only_confirmed_reads_the_files_own_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("map.json");
+        let f = super::create_owner_only_exclusive(&path).unwrap();
+        assert!(super::owner_only_confirmed(&f).unwrap(), "not confirmed");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640)).unwrap();
+        assert!(
+            !super::owner_only_confirmed(&f).unwrap(),
+            "a group-readable file was confirmed owner-only"
+        );
     }
 
     /// One test owns every adoption in this process: the guard allows one.

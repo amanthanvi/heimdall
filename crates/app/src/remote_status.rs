@@ -198,9 +198,15 @@ pub struct EarlyCutoff {
 }
 
 impl EarlyCutoff {
-    /// The row as an early cutoff, when it fired early.
+    /// The row as an early cutoff, when it fired early and is still in force. ⟨M08 W4-RF1,
+    /// W4R-06; ADR-0012 §7.4⟩ A row the runner's owner lifted (attended) stays in the
+    /// runner's history with its in-force flag cleared: it is no longer a cutoff in effect,
+    /// and neither `environment status` nor `doctor` reports it.
     #[must_use]
     pub fn of(row: &heimdall_store::ext_effects::PolicyRevisionRecord) -> Option<Self> {
+        if !row.in_force {
+            return None;
+        }
         Some(Self {
             scope: row.scope_key.clone(),
             producer: row.producer.clone(),
@@ -781,6 +787,13 @@ pub async fn resync(
                 "the runner acknowledged another effect than the one delivered",
             ));
         }
+        // ⟨M08 W4-RF1, W4R-04⟩ The right key with another body acknowledges nothing.
+        if !receipt_matches(&row.key.target, &ack.record) {
+            return Err(OpError::new(
+                Code::OutcomeUnknown,
+                "the runner's acknowledgement does not record the effect delivered",
+            ));
+        }
         screen_ack(&mut ack);
         let at = clock.wall();
         store.transaction(|tx| tx.acknowledge_remote_effect(&ack, at))?;
@@ -792,7 +805,7 @@ pub async fn resync(
         channel.call(RunnerRequest::AuthorityReport).await?,
         "authority report",
     )?;
-    screen_report(&mut report);
+    screen_report(&mut report)?;
 
     // 4. the issuer's reconciliation barrier.
     let at = clock.wall();
@@ -843,6 +856,38 @@ pub async fn resync(
     })
 }
 
+/// ⟨M08 W4-RF1, W4R-04; ADR-0012 §7.2, §7.4⟩ Whether `record`, the body of a receipt whose key
+/// names an effect of `target`, is that effect's durable record: a grant revoke's is a
+/// tombstone of that same grant (⟨W4R-03⟩ its cascade naming grants in their generated
+/// form), a pause's or a cutoff's is a policy revision. A receipt that fails this
+/// acknowledges nothing: the effect stays pending and is delivered again.
+fn receipt_matches(
+    target: &EffectTarget,
+    record: &heimdall_store::ext_effects::AppliedRecord,
+) -> bool {
+    use heimdall_store::ext_effects::AppliedRecord;
+    match (target, record) {
+        (
+            EffectTarget::GrantRevoke { grant, .. },
+            AppliedRecord::GrantTombstone {
+                grant: recorded,
+                cascade,
+                ..
+            },
+        ) => {
+            recorded == grant
+                && cascade
+                    .iter()
+                    .all(|g| crate::remote_ingress::is_generated_id(g.as_str(), GrantId::PREFIX))
+        }
+        (
+            EffectTarget::PolicyPause { .. } | EffectTarget::PolicyCutoff { .. },
+            AppliedRecord::PolicyRevision { .. },
+        ) => true,
+        _ => false,
+    }
+}
+
 /// ⟨M08 W4 SEC-1, S1-02⟩ The scope key kept for a delivered revision whose typed scope has
 /// none in this build (never the runner's text): it names no single policy, so the
 /// issuer's barrier holds it against every policy.
@@ -853,10 +898,52 @@ pub const UNKNOWN_SCOPE_KEY: &str = "unknown";
 /// row's own typed scope (`heimdall_store::ext_effects::scope_key`), computed here. What this
 /// controller reconciles, stores (`ObservedReport`) and shows (`EarlyCutoff`, `environment
 /// status`) is then never the runner's text. Everything else in a report is typed.
-fn screen_report(report: &mut AuthorityReport) {
-    for row in &mut report.policy_revisions {
-        row.scope_key = scope_key(&row.scope).unwrap_or_else(|| UNKNOWN_SCOPE_KEY.to_owned());
+///
+/// ⟨M08 W4-RF1, W4R-03; spec §14.2⟩ The IDs the runner itself generates are held to their
+/// generated form, `<prefix>_<32 lowercase hex>` ([`crate::remote_ingress::is_generated_id`]):
+/// an installed certificate's grant and issuing client (stored in the contact record, shown in
+/// status), a pending grant's ID (recorded by the adoption under a standing policy, or as a
+/// refused pending grant) and a delivered revision's producer (shown with an early cutoff). A
+/// report with one outside it is refused whole, `OUTCOME_UNKNOWN`, before anything of it is
+/// reconciled or stored. The IDs another controller chose and the runner only relays (a
+/// revision's effect and scope, a tombstone's grants) refuse nothing: refusing would let any
+/// paired controller of the runner close this controller's issuance, and dropping them would
+/// hide a narrowing from the barrier. A revision whose scope names a workspace outside the
+/// generated form is kept under the key `unknown` ([`UNKNOWN_SCOPE_KEY`]), which the barrier
+/// holds against every policy as it holds a `workspace:` key.
+fn screen_report(report: &mut AuthorityReport) -> Result<(), OpError> {
+    use crate::remote_ingress::is_generated_id as generated;
+    let runner_generated = report.certificates.iter().all(|c| {
+        generated(c.grant.as_str(), GrantId::PREFIX)
+            && generated(c.issuer.as_str(), ClientId::PREFIX)
+    }) && report
+        .pending_grants
+        .iter()
+        .all(|p| generated(p.grant.as_str(), GrantId::PREFIX))
+        && report
+            .policy_revisions
+            .iter()
+            .all(|r| generated(r.producer.as_str(), ClientId::PREFIX));
+    if !runner_generated {
+        return Err(OpError::new(
+            Code::OutcomeUnknown,
+            "the runner's authority report could not be read",
+        ));
     }
+    for row in &mut report.policy_revisions {
+        row.scope_key = match &row.scope {
+            PolicyTarget::Workspace { workspace }
+                if !generated(
+                    workspace.as_str(),
+                    heimdall_contract::ids::WorkspaceId::PREFIX,
+                ) =>
+            {
+                UNKNOWN_SCOPE_KEY.to_owned()
+            }
+            scope => scope_key(scope).unwrap_or_else(|| UNKNOWN_SCOPE_KEY.to_owned()),
+        };
+    }
+    Ok(())
 }
 
 /// ⟨M08 W4 SEC-1, S1-02⟩ [`screen_report`] for an acknowledgement, before it is stored: a

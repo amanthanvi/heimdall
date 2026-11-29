@@ -1679,15 +1679,18 @@ pub struct ImportArgs {
 #[derive(Debug, Subcommand)]
 pub enum SupportCommand {
     /// Write a support bundle: codes, counts and pseudonyms only, never secrets or free
-    /// text. The preview shows the exact bytes that would be written.
+    /// text. The preview shows the exact bytes that would be written. Writing a bundle needs
+    /// the owner present (a terminal and a typed yes); scripts and agents use --preview.
     Bundle {
-        /// Show the bundle and write nothing.
+        /// Show the bundle and write nothing (what scripts and agents use).
         #[arg(long)]
         preview: bool,
-        /// The file to write (created new, owner-only).
+        /// The file to write (created new, owner-only). The inverse map is written beside the
+        /// bundle; keep both off shared storage.
         #[arg(long, value_name = "FILE", required_unless_present = "preview")]
         out: Option<PathBuf>,
-        /// Write identifiers typed as public (aliases, host names) instead of pseudonyms.
+        /// Write identifiers typed as public (aliases, host names) instead of pseudonyms;
+        /// labels and key comments stay placeholders even then.
         #[arg(long)]
         include_identifiers: bool,
     },

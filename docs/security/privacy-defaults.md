@@ -31,8 +31,10 @@ After a default install, setup and first use:
 - An expired request can leave a hashed SQLite marker for 30 days from operation expiry, or
   37 days from settlement at the default setting. A retry during that window returns
   `REQUEST_EXPIRED`. Use fresh request IDs for new work. The separate restore request ledger
-  records a digest and restore epoch before a request can take effect. The runtime currently
-  has no production trim for the ledger, so its entries remain past the marker window.
+  records a digest and restore epoch before a request can take effect. The runtime trims the
+  ledger (at most every ten minutes): an entry is dropped once its settled key's marker window
+  has ended, as the retention pass found on trusted time. An entry whose settlement is unknown
+  is kept.
   [Marker rule](../../crates/domain/src/idempotency.rs) · [Request fence](../../crates/runtime/src/request_fence.rs) · [Ledger](../../crates/stategen/src/ledger.rs)
 - Ordinary history cleanup leaves authority and recovery records in place, including pauses,
   cutoffs, revocation tombstones, enrollment and identity records, snapshots and backups.

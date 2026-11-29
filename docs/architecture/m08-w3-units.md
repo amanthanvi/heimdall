@@ -371,6 +371,16 @@ have landed.
   doesn't lift the revision. The request stays held, or is refused as stale, and its next action
   names the existing whole-effect lift. The other policies keep their cutoffs. ADR-0012 §7.4's
   amendment states this rule (W4-RF2).
+- **W4-RF2 integrated** (GPT-6.2 Sol, W4C-1 to W4C-7), with Opus's scoped re-check (W4C-R).
+  - **Limit 1, accepted:** for a coalesced delivery, the whole-effect check also counts scoped
+    policies with an installed cutoff, so a cutoff set separately in that scope can also require
+    the whole-effect lift. That fails closed.
+  - **Limit 2, ruled a deviation from W4C-6:** the high-water mark applies only to "has it been
+    reached?" comparisons (cutoffs, deadlines, expiry checks). Resolving a relative deadline, or
+    anything else that produces a new instant, uses the raw safe reading. RF2's `SafeNow::wall()`
+    clamps for every caller. A small RF2 follow-up, after the re-check, splits the uses and keeps
+    the call sites explicit. Its test: with the high-water mark above the raw reading, a relative
+    deadline resolves from the raw reading, and a cutoff between the two counts as reached.
 - **U6b (`support bundle`, Opus) integrated.** GPT reviews it (W4U), and Grok cross-checks it
   (W4G). The rulings:
   1. **No files in a stopped home.** The doctor pass and `heimdall doctor` open the store
@@ -388,6 +398,35 @@ have landed.
   5. **The page-token key:** W4's test plants a `meta` row of that name, because M07's
      `bbe92261` is not yet on `m08/w4`. Once main has both W4 and M07's W10, a test over the
      real key replaces it. The orchestrator lands it with P.
+  - **The reviews:** GPT (W4U) found 4 findings it rated blocking, 6 non-blocking and 1 nit.
+    Grok (W4G) found none. The lead checked W4U-01 to 04 in the code.
+    - **Ruled:** W4U-01 to 03 are must-fix before the candidate, not blocking, since their effects
+      are local or need explicit inclusion. W4U-04 is non-blocking, with a fail-closed fix.
+    - **The fixes:** all eleven are W4-RF1 item 11, each with a failing test and a revert proof.
+      They are:
+      - a preview that fails refuses the write;
+      - the atomic write;
+      - random-looking path segments withheld under inclusion;
+      - the map's owner-only permission read back, and the write refused when it can't be;
+      - no runtime contact from the bundle's doctor pass;
+      - the instance lock held during the no-write read;
+      - the last 20 settled operations;
+      - the over-limit code;
+      - the count paths routed through the declarations;
+      - the refusal's wording.
+    - **On reviewers:** a single reviewer's empty report is not clearance. That is why the
+      secret-exclusion core got two families. Grok stays the fallback reviewer.
+- **GPT's quota ran out on 2026-11-28.**
+  - **W4-RF3 is written by Opus,** as the fallback author.
+  - **W4-RF1 stalled twice on API failures.** Its work was saved as local WIP commits, which are
+    never pushed, and a fresh Opus worker resumes it from them. A worker that stalls twice
+    commits a local WIP checkpoint after each item.
+  - **Both re-checks (RF1 and RF3) go to Grok 4.7, finding by finding.** Each finding gets a
+    verdict (fixed, partly fixed, not fixed) with file:line evidence, and Grok runs the revert
+    proofs of W4U-01 to 03 itself. Item 11 also gets one open pass over the bundle's
+    secret-exclusion path.
+  - **If GPT is back before the candidate review,** it adds a scoped verification of item 11.
+    Otherwise, M09-T03's release-candidate re-check covers it.
 
 **H13's reader side and M07.** H13 is one change, owned by U2b-2. Its readers today are M07's:
 - the TUI's request paths (`crates/heimdall/src/tui/worker.rs`, `tui/m05.rs`, `tui/m07.rs`);

@@ -1686,6 +1686,17 @@ impl Txn<'_> {
         self.docs(&sql, [])
     }
 
+    /// ⟨M08 W4-RF1, W4U-08; ADR-0014 §5.1⟩ The last `limit` settled operations (`succeeded`,
+    /// `failed`, `cancelled`: quiescent and not unresolved), newest first. Read-only.
+    pub fn recent_settled_operations(&mut self, limit: u32) -> Result<Vec<OperationRecord>> {
+        let sql = format!(
+            "SELECT record_json FROM operations WHERE state IN ({}) \
+             ORDER BY created_at DESC, id DESC LIMIT ?1",
+            sql_in_list(&operation_states(OperationState::is_settled))?
+        );
+        self.docs(&sql, [limit])
+    }
+
     // --- R8: neutral event sequences -----------------------------------------------------
 
     /// Read stored events after `after_seq` with their sequences (replaces the

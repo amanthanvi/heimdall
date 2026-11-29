@@ -1,8 +1,9 @@
 //! `heimdall doctor` (m02-plan U9; ADR-0007 §6; spec §10.2).
 //!
 //! The doctor runs **in this process** (`heimdall_localenv::doctor::run`): it never
-//! starts the runtime and reads the store **read-only** (`Store::open_read_only`, which
-//! never creates, migrates or repairs). Its [`LocalContext`] is filled here (ADR-0007
+//! starts the runtime and reads the store **read-only**, never creating, migrating or
+//! repairing it (⟨M08 W4-RF1, U6b ruling 1⟩ through [`open_diagnostic`], which writes no file
+//! of the store's family into a home whose runtime is stopped). Its [`LocalContext`] is filled here (ADR-0007
 //! §12.17 item 10): the account's SSH paths (or, in a debug build's test
 //! configuration, `HEIMDALL_TEST_SSH_HOME`, with the isolation-only client arguments
 //! `-F`, the two known-hosts files and `BatchMode`, ADR-0007 §9), this process's
@@ -144,12 +145,35 @@ pub(crate) fn run(ctx: &Ctx, args: DoctorArgs) -> ExitCode {
     crate::setup_cmd::block(ctx, doctor(ctx, &local, request, &mut prompt))
 }
 
-/// Authorize, run, record lapses, render.
+/// ⟨M08 W4-RF1, W4U-06⟩ Whether a doctor run may contact a running runtime (it never starts
+/// one): `heimdall doctor` may (the issuer's status, a lapse's record); the support bundle's
+/// doctor pass never does (ADR-0014 §5.1), and the bundle records what it did not collect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RuntimeContact {
+    /// A running runtime may be asked (never started).
+    Allowed,
+    /// No connection to a runtime is made.
+    Never,
+}
+
+/// Authorize, run, record lapses, render ([`doctor_with`], a running runtime may be asked).
 pub(crate) async fn doctor<P: Prompter>(
     ctx: &Ctx,
     local: &LocalContext,
     request: DoctorRequest,
     p: &mut P,
+) -> Outcome {
+    doctor_with(ctx, local, request, p, RuntimeContact::Allowed).await
+}
+
+/// Authorize, run, record lapses, render; `contact` says whether a running runtime may be
+/// asked ([`RuntimeContact`]).
+pub(crate) async fn doctor_with<P: Prompter>(
+    ctx: &Ctx,
+    local: &LocalContext,
+    request: DoctorRequest,
+    p: &mut P,
+    contact: RuntimeContact,
 ) -> Outcome {
     let wants_real_tree = REAL_TREE.iter().any(|l| request.levels.contains(l));
     // ADR-0007 §12.31 item 2 (Q02): a skipped authorization never authorizes. The run is
@@ -183,7 +207,7 @@ pub(crate) async fn doctor<P: Prompter>(
     if let Some(reason) = not_authorized {
         decline_real_tree(&mut report, reason);
     }
-    if request.levels.contains(&ProbeLevel::Agent) {
+    if contact == RuntimeContact::Allowed && request.levels.contains(&ProbeLevel::Agent) {
         record_lapses(ctx, &mut report).await;
     }
     // ⟨ADR-0008 §17.25 item 13⟩ Only where managed certificates are set up (an issuer CA
@@ -195,7 +219,9 @@ pub(crate) async fn doctor<P: Prompter>(
     }
     // ⟨ADR-0008 §17.28 item 6⟩ The issuer's access-list denial, as the running runtime's
     // `issuer.status` reports it (never starting one; the doctor never reads a CA key).
-    if ca_registered(ctx)
+    // ⟨M08 W4-RF1, W4U-06⟩ Only when the run may contact a runtime.
+    if contact == RuntimeContact::Allowed
+        && ca_registered(ctx)
         && let Some(f) = issuer_store_finding(ctx).await
     {
         report.findings.push(f);
@@ -521,12 +547,115 @@ fn isolation(paths: &SshPaths) -> Vec<OsString> {
     ]
 }
 
+/// ⟨M08 W4-RF1, U6b ruling 1 (W4U-05), W4U-07⟩ A store opened for a diagnostic read
+/// ([`open_diagnostic`]): it dereferences to the store, and holds the instance lock for as
+/// long as it lives when the open took it.
+pub(crate) struct DiagnosticStore {
+    store: Store,
+    _lock: Option<heimdall_runtime::InstanceLock>,
+}
+
+impl std::ops::Deref for DiagnosticStore {
+    type Target = Store;
+
+    fn deref(&self) -> &Store {
+        &self.store
+    }
+}
+
+/// ⟨M08 W4-RF1, W4U-07⟩ Whether a runtime holds the instance lock of `state_dir`: the lock,
+/// taken here without blocking when none does (released when it is dropped).
+enum Quiet {
+    /// No runtime holds it: this process does now, so none can start meanwhile.
+    Held(heimdall_runtime::InstanceLock),
+    /// A runtime holds it: it serves the store.
+    Running,
+    /// No runtime has ever started in this home (no lock file, and none is created here), or
+    /// the lock could not be tried.
+    Unknown,
+}
+
+fn quiet(state_dir: &std::path::Path) -> Quiet {
+    // Taking the lock creates its file when it is missing: never in a home whose runtime has
+    // not started (that would write into it).
+    if std::fs::symlink_metadata(state_dir.join("service.lock")).is_err() {
+        return Quiet::Unknown;
+    }
+    match heimdall_runtime::InstanceLock::try_acquire(state_dir) {
+        Ok(lock) => Quiet::Held(lock),
+        Err(heimdall_runtime::instance::InstanceError::AlreadyRunning) => Quiet::Running,
+        Err(_) => Quiet::Unknown,
+    }
+}
+
+/// ⟨M08 W4-RF1, U6b ruling 1 (W4U-05), W4U-07⟩ Open `db`, the store of `state_dir`, for a
+/// diagnostic read (`heimdall doctor`, and the support bundle's doctor pass and store read)
+/// that writes nothing into a home whose runtime is stopped:
+///
+/// * **a runtime holds the instance lock** (it serves the store, whose log and index exist):
+///   the normal read-only open ([`Store::open_read_only`]);
+/// * **no runtime holds it:** this open takes it without blocking, for as long as the
+///   returned store lives, so no runtime starts under the read, and opens the store
+///   quiescent ([`Store::open_read_only_quiescent`]: with no write-ahead log, an immutable
+///   open that creates no file of the family). A verdict of that open (damaged, newer or
+///   older, a fenced family) is the store's own and is returned as it is; any other failure
+///   (a family the no-write open cannot read, such as a log left without its index) falls
+///   back to the read-only open, still under the lock;
+/// * **no runtime has ever started here** (no lock file) or the lock cannot be tried: the
+///   quiescent open without the lock. A lost race with a runtime starting meanwhile fails
+///   safe: any failure falls back to the read-only open (which may create the log and its
+///   index), never to a report of damage that is not there.
+///
+/// # Errors
+/// The store's.
+pub(crate) fn open_diagnostic(
+    state_dir: &std::path::Path,
+    db: &std::path::Path,
+) -> Result<DiagnosticStore, heimdall_store::StoreError> {
+    use heimdall_store::StoreError;
+    let faults = || std::sync::Arc::new(heimdall_store::NoFaults);
+    let unlocked = |store| DiagnosticStore { store, _lock: None };
+    match quiet(state_dir) {
+        Quiet::Running => Store::open_read_only(db, faults()).map(unlocked),
+        Quiet::Held(lock) => match Store::open_read_only_quiescent(db, faults()) {
+            Ok(store) => Ok(DiagnosticStore {
+                store,
+                _lock: Some(lock),
+            }),
+            Err(
+                e @ (StoreError::Corrupt(_)
+                | StoreError::NewerSchema { .. }
+                | StoreError::OlderSchema { .. }
+                | StoreError::AdoptionFenced),
+            ) => Err(e),
+            Err(_) => Store::open_read_only(db, faults()).map(|store| DiagnosticStore {
+                store,
+                _lock: Some(lock),
+            }),
+        },
+        Quiet::Unknown => Store::open_read_only_quiescent(db, faults())
+            .or_else(|_| Store::open_read_only(db, faults()))
+            .map(unlocked),
+    }
+}
+
+/// ⟨M08 W4-RF1, W4U-07⟩ Run `read` while no runtime can start in `state_dir`: under the
+/// instance lock when no runtime holds it (taken without blocking, released after `read`).
+pub(crate) fn while_quiet<T>(state_dir: &std::path::Path, read: impl FnOnce() -> T) -> T {
+    let lock = quiet(state_dir);
+    let out = read();
+    drop(lock);
+    out
+}
+
 /// The state store, opened read-only (never created, migrated or repaired), where the
 /// pointer names it (⟨M08 U2b-1⟩ `heimdall_store::layout::db_path`).
-pub(crate) fn open_store(ctx: &Ctx) -> Result<Store, String> {
+pub(crate) fn open_store(ctx: &Ctx) -> Result<DiagnosticStore, String> {
     let paths = ctx.paths().map_err(|_| "paths".to_owned())?;
+    // ⟨M08 W4-RF1, U6b ruling 1⟩ One helper for every diagnostic read: no file of the
+    // store's family is written into a stopped home.
     heimdall_store::layout::db_path(&paths.state_dir)
-        .and_then(|db| Store::open_read_only(&db, std::sync::Arc::new(heimdall_store::NoFaults)))
+        .and_then(|db| open_diagnostic(&paths.state_dir, &db))
         .map_err(|e| e.to_string())
 }
 
@@ -1208,9 +1337,7 @@ fn runner_owner_only_finding(ctx: &Ctx) -> Option<Finding> {
     if !db.exists() {
         return None;
     }
-    let store =
-        heimdall_store::Store::open_read_only(&db, std::sync::Arc::new(heimdall_store::NoFaults))
-            .ok()?;
+    let store = open_diagnostic(&paths.state_dir, &db).ok()?;
     heimdall_runtime::paired::recorded_owner_only(&store).map(runner_owner_only_finding_of)
 }
 
@@ -1253,8 +1380,12 @@ pub(crate) const STATE_UNAVAILABLE_FINDING: &str = "state_unavailable";
 /// as its message and next action. `None` for a store it serves.
 fn state_store_finding(ctx: &Ctx) -> Option<Finding> {
     let paths = ctx.paths().ok()?;
-    let refused = crate::state_cmd::state_refusal(&paths.state_dir)
-        .or_else(|| crate::state_cmd::ledger_refusal(&paths.state_dir))?;
+    // ⟨M08 W4-RF1, U6b ruling 1⟩ Read while no runtime can start, so a starting runtime is
+    // never reported as damage.
+    let refused = while_quiet(&paths.state_dir, || {
+        crate::state_cmd::state_refusal(&paths.state_dir)
+            .or_else(|| crate::state_cmd::ledger_refusal(&paths.state_dir))
+    })?;
     let detail = refused.data.error;
     Some(Finding {
         code: STATE_UNAVAILABLE_FINDING.to_owned(),
@@ -1286,12 +1417,7 @@ fn runner_downgrade_unrecorded_finding(ctx: &Ctx) -> Option<Finding> {
     // Whether the downgrade stands all the same (a later event recorded it): only a row
     // that is read and absent says it does not.
     let standing = heimdall_store::layout::db_path(&paths.state_dir)
-        .and_then(|db| {
-            heimdall_store::Store::open_read_only(
-                &db,
-                std::sync::Arc::new(heimdall_store::NoFaults),
-            )
-        })
+        .and_then(|db| open_diagnostic(&paths.state_dir, &db))
         .ok()
         .map(|store| heimdall_runtime::paired::recorded_owner_only(&store).is_some());
     Some(runner_downgrade_unrecorded_finding_of(noted, standing))

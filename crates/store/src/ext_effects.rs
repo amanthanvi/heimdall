@@ -384,6 +384,14 @@ pub struct PreparedBinding {
     pub report_at: Timestamp,
     /// When the answer was verified.
     pub prepared_at: Timestamp,
+    /// ⟨M08 W4-RF1, W4R-05; ADR-0005 §3.5 step 3⟩ For a record of source (b)
+    /// ([`DeliveredGrant::policy`]): the revision of that standing policy when the
+    /// reservation that rests on this binding was made. The publication voids when the
+    /// policy's revision is another one by then. Omitted when absent (a record of source (a),
+    /// or a binding written before this field existed, which the publication treats as
+    /// changed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_revision: Option<u64>,
 }
 
 /// ⟨M06 W5; m06-plan §2 item 3 "As built and ruled in W5"⟩ A runner-originated pending
@@ -1388,6 +1396,29 @@ impl Txn<'_> {
             .iter()
             .map(|v| codec::parse_doc(v))
             .collect()
+    }
+
+    /// ⟨M08 W4-RF1, W4R-02; spec §8.1⟩ Every runner environment this controller recorded
+    /// delivering `grant` to, in key order. A grant ID belongs to one environment, so a
+    /// delivery naming one already delivered elsewhere is refused; a store written before
+    /// that check can still hold more than one.
+    pub fn delivered_grant_environments(&mut self, grant: &GrantId) -> Result<Vec<EnvironmentId>> {
+        let suffix = format!(":{grant}");
+        let mut stmt = self.tx.prepare_cached(
+            "SELECT value FROM meta WHERE substr(key, 1, length(?1)) = ?1 \
+             AND substr(key, -length(?2)) = ?2 ORDER BY key",
+        )?;
+        let rows = stmt.query_map([META_REMOTE_DELIVERED_GRANT, suffix.as_str()], |r| {
+            r.get::<_, String>(0)
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let record: DeliveredGrant = codec::parse_doc(&row?)?;
+            if record.grant == *grant {
+                out.push(record.environment);
+            }
+        }
+        Ok(out)
     }
 
     /// ⟨M06 W3⟩ Write `record` (insert or replace: the caller read it in this transaction).
