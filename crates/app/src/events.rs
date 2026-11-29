@@ -221,6 +221,8 @@ impl SnapshotTooLarge {
             ..NextAction::default()
         })
         .with_narrowing(self.section, self.narrow)
+        // ⟨rev7; PC4⟩ The budget the snapshot exceeded (ADR-0013 §4, §5.5).
+        .with_limit_bytes(heimdall_contract::event::SNAPSHOT_BUDGET_BYTES)
     }
 }
 

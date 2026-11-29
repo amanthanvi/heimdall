@@ -1776,6 +1776,12 @@ async fn assert_refused(
     assert_eq!(e.next.action, "narrow_request");
     assert_eq!(e.section.as_deref(), Some(section), "observe {filter:?}");
     assert_eq!(e.narrow.as_deref(), Some(narrow), "observe {filter:?}");
+    // ⟨PC4⟩ The budget the snapshot exceeded rides on the refusal.
+    assert_eq!(
+        e.limit_bytes,
+        Some(heimdall_contract::event::SNAPSHOT_BUDGET_BYTES as u64),
+        "observe {filter:?}"
+    );
     assert_eq!(env.state, heimdall_contract::OperationState::Failed);
 }
 

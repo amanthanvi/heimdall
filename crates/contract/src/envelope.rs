@@ -251,9 +251,27 @@ pub struct ErrorDetail {
     /// (`filter.operation_id`, or `filter.types` without that section's event type).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub narrow: Option<String>,
+    /// ⟨rev7; PC4⟩ A `USAGE_ERROR` / `response_too_large` refusal's [`ResponseTooLarge`]
+    /// limit: the budget or frame limit the answer would exceed, in bytes (ADR-0013 §4, D19).
+    /// Additive: set only on that refusal, omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit_bytes: Option<u64>,
 }
 
 impl ErrorDetail {
+    /// ⟨rev7; PC4⟩ The typed [`ResponseTooLarge`] detail of a `response_too_large` refusal, when
+    /// the detail carries one (its `limit_bytes`, with [`Self::section`], [`Self::narrow`] and
+    /// [`Self::resource`]).
+    #[must_use]
+    pub fn response_too_large(&self) -> Option<ResponseTooLarge> {
+        Some(ResponseTooLarge {
+            limit_bytes: self.limit_bytes?,
+            section: self.section.clone(),
+            narrow: self.narrow.clone(),
+            resource: self.resource.clone(),
+        })
+    }
+
     /// ⟨rev7⟩ The typed [`ItemTooLarge`] detail of an `item_too_large` refusal, when the
     /// detail carries one (its `field`, `bound` and `unit`, with [`Self::resource`]).
     #[must_use]
@@ -280,9 +298,10 @@ pub struct ErrorData {
 }
 
 /// ⟨rev7⟩ The typed detail of a `USAGE_ERROR` / `response_too_large` refusal (ADR-0013 §4,
-/// D19). **Partly attached:** a snapshot over a cap (PC1, §5.5) sets [`ErrorDetail`]'s
-/// `section` and `narrow`; `ErrorDetail` gains `limit_bytes` in the change that emits it (U3,
-/// PC4), with the CLI and the wrapper.
+/// D19). **Attached** (PC1, PC4): [`ErrorDetail`] carries `limit_bytes`, `section`, `narrow`
+/// and `resource` ([`ErrorDetail::response_too_large`]). A read refused before anything is
+/// sent has effect `none` and next `narrow_request`; a reply that does not fit after its
+/// request ran keeps the request's true effect, its operation and next `observe`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ResponseTooLarge {
     /// The frame or budget limit the answer would exceed, in bytes.

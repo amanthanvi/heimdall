@@ -2285,6 +2285,18 @@ async fn one(ctx: &Ctx, allow_start: bool, request: Request) -> Result<Done, Don
     Ok(Done::of(client.request(request).await))
 }
 
+/// ⟨PC4b⟩ A list output (never starts the runtime): the whole list of `subject`, read by
+/// traversal (`client::traverse_request`) and answered as its whole read was.
+async fn traverse_one(ctx: &Ctx, subject: InspectSubject) -> Result<Done, Done> {
+    let mut client = session(ctx, false).await?;
+    let whole = crate::client::traversal_of(subject);
+    Ok(Done::of(
+        crate::client::traverse_request(&mut client, whole, None)
+            .await
+            .unwrap_or_else(|refused| *refused),
+    ))
+}
+
 async fn run_client(ctx: &Ctx, command: Command) -> Result<Done, Done> {
     match command {
         // ⟨M03⟩ wave 5 (U12, F14; U-R1): pending chores (`time_confirmation_after_reboot`
@@ -2347,19 +2359,7 @@ async fn run_client(ctx: &Ctx, command: Command) -> Result<Done, Done> {
         Command::Access(a) => access(ctx, a).await,
         Command::Operation(o) => operation(ctx, o).await,
         Command::Decision(DecisionCommand::List) => {
-            one(
-                ctx,
-                false,
-                Request::Inspect(InspectRequest {
-                    subject: InspectSubject::Decisions,
-                    preview: None,
-                    cwd: None,
-                    redact: false,
-                    select: None,
-                    page: None,
-                }),
-            )
-            .await
+            traverse_one(ctx, InspectSubject::Decisions).await
         }
         Command::Decision(DecisionCommand::Approve { decision_id }) => {
             decide_command(ctx, &decision_id, Verdict::Approve).await
@@ -2433,10 +2433,17 @@ async fn status(ctx: &Ctx) -> Result<Done, Done> {
     if !ops.code.is_success() {
         return Ok(Done::of(ops));
     }
-    let decisions = client.request(inspect(InspectSubject::Decisions)).await;
-    if !decisions.code.is_success() {
-        return Ok(Done::of(decisions));
-    }
+    // ⟨PC4b⟩ Every pending decision, by traversal (the list is counted).
+    let decisions = match crate::client::traverse_request(
+        &mut client,
+        crate::client::traversal_of(InspectSubject::Decisions),
+        None,
+    )
+    .await
+    {
+        Ok(env) => env,
+        Err(refused) => return Ok(Done::of(*refused)),
+    };
     // ⟨rev7; D1, PC2⟩ The typed view (`status`).
     let data = match status_data(&client.server().environment_id, &ops.data, &decisions.data) {
         Ok(data) => data,
@@ -2454,22 +2461,42 @@ async fn status(ctx: &Ctx) -> Result<Done, Done> {
             .count()
             .into();
         let mut listings = serde_json::Map::new();
-        for (key, subject) in [
-            ("environments", InspectSubject::Environments),
-            ("bindings", InspectSubject::Bindings),
-            ("grants", InspectSubject::Grants),
-            ("capabilities", InspectSubject::Capabilities),
-            ("policies", InspectSubject::Policies),
+        // ⟨PC4b⟩ The lists, each read by traversal (only their items are shown); the
+        // capabilities, not a list, by their whole read.
+        let own = client.server().environment_id.clone();
+        let capabilities = inspect(InspectSubject::Capabilities);
+        let answer = client.request(capabilities).await;
+        if answer.code.is_success() {
+            listings.insert("capabilities".to_owned(), answer.data);
+        }
+        for (key, whole) in [
+            (
+                "environments",
+                crate::client::traversal_of(InspectSubject::Environments),
+            ),
+            (
+                "bindings",
+                crate::client::traversal_of(InspectSubject::Bindings),
+            ),
+            (
+                "grants",
+                crate::client::traversal_of(InspectSubject::Grants),
+            ),
+            (
+                "policies",
+                crate::client::traversal_of(InspectSubject::Policies),
+            ),
         ] {
-            let request = inspect(subject);
-            if request
+            if Request::Inspect(whole.clone())
                 .required_capability()
                 .is_some_and(|needed| !client.server().capabilities.contains(needed))
             {
                 continue;
             }
-            let answer = client.request(request).await;
-            if answer.code.is_success() {
+            if let Ok(answer) =
+                crate::client::traverse_request(&mut client, whole, Some(&own)).await
+                && answer.code.is_success()
+            {
                 listings.insert(key.to_owned(), answer.data);
             }
         }

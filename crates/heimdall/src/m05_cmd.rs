@@ -129,6 +129,19 @@ async fn read<S: Session>(
     }
 }
 
+/// ⟨PC4b⟩ The enumeration of `request`'s list subject (ADR-0013 §6.1): every item, read by
+/// traversal (`client::traverse_request`, its `preview` on every page), as the whole read's
+/// data.
+async fn traverse_read<S: Session>(
+    s: &mut S,
+    request: InspectRequest,
+) -> Result<serde_json::Value, Outcome> {
+    crate::client::traverse_request(s, request, None)
+        .await
+        .map(|env| env.data)
+        .map_err(|refused| Outcome::of(*refused))
+}
+
 fn unreadable(what: &str) -> Outcome {
     Outcome::of(failure(
         Code::InternalError,
@@ -154,6 +167,9 @@ pub(crate) async fn workspace<S: Session>(s: &mut S, cwd: &str) -> Result<Worksp
     serde_json::from_value(data).map_err(|_| unreadable("workspace view"))
 }
 
+/// The policies view: every policy and the default profiles. ⟨PC4b⟩ Its whole read, the one
+/// read that carries `default_profiles` (no page does); it is read only for them
+/// ([`policy_items`] lists the policies).
 async fn policies<S: Session>(s: &mut S) -> Result<PoliciesView, Outcome> {
     let data = read(
         s,
@@ -168,6 +184,27 @@ async fn policies<S: Session>(s: &mut S) -> Result<PoliciesView, Outcome> {
     )
     .await?;
     serde_json::from_value(data).map_err(|_| unreadable("policies"))
+}
+
+/// ⟨PC4b⟩ Every standing policy, by traversal (`default_profiles` is not read).
+async fn policy_items<S: Session>(
+    s: &mut S,
+) -> Result<Vec<heimdall_contract::trust::PolicyView>, Outcome> {
+    let data = traverse_read(
+        s,
+        InspectRequest {
+            subject: InspectSubject::Policies,
+            preview: None,
+            cwd: None,
+            redact: false,
+            select: None,
+            page: None,
+        },
+    )
+    .await?;
+    serde_json::from_value::<PoliciesView>(data)
+        .map(|view| view.items)
+        .map_err(|_| unreadable("policies"))
 }
 
 /// A profile as `inspect profiles` answers it (the latest definition).
@@ -199,7 +236,7 @@ async fn personal_delta<S: Session>(
     s: &mut S,
     profile: &ProfileId,
 ) -> Result<Option<(BTreeSet<AccessPairRef>, BTreeSet<Capability>)>, Outcome> {
-    let data = read(
+    let data = traverse_read(
         s,
         InspectRequest {
             subject: InspectSubject::Profiles,
@@ -235,7 +272,7 @@ async fn pending_extension<S: Session>(
     s: &mut S,
     policy: &PolicyId,
 ) -> Result<Option<String>, Outcome> {
-    let data = read(
+    let data = traverse_read(
         s,
         InspectRequest {
             subject: InspectSubject::Decisions,
@@ -1063,7 +1100,7 @@ async fn allow_flow(ctx: &Ctx, a: &AccessAllowArgs) -> Outcome {
             render_policy,
         );
     }
-    let view = match policies(&mut s).await {
+    let items = match policy_items(&mut s).await {
         Ok(v) => v,
         Err(o) => return o,
     };
@@ -1073,8 +1110,7 @@ async fn allow_flow(ctx: &Ctx, a: &AccessAllowArgs) -> Outcome {
     let runner_only = |i: &heimdall_contract::trust::PolicyView| {
         !i.environments.is_empty() && i.environments.iter().all(|e| runners.contains(e))
     };
-    let targets: Vec<(PolicyId, ProfileId)> = view
-        .items
+    let targets: Vec<(PolicyId, ProfileId)> = items
         .iter()
         .filter(|i| policy.as_ref().is_none_or(|p| *p == i.policy_id))
         .filter(|i| profile.as_ref().is_none_or(|p| *p == i.profile))
@@ -1102,8 +1138,7 @@ async fn allow_flow(ctx: &Ctx, a: &AccessAllowArgs) -> Outcome {
     }
     // The dry-run delta is this environment's: a runner's policy is reviewed against the
     // profile's definition instead.
-    let personal: BTreeSet<PolicyId> = view
-        .items
+    let personal: BTreeSet<PolicyId> = items
         .iter()
         .filter(|i| i.workspace_id.is_none() && !runner_only(i))
         .map(|i| i.policy_id.clone())

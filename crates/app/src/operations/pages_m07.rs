@@ -13,7 +13,9 @@
 //! **Answers.** `select` answers `{items, missing}`; `page` answers `{items, more,
 //! next_page_token?}`, `next_page_token` present exactly when `more`, within
 //! [`PAGE_BUDGET_BYTES`]; a `preview` asked for rides along as in the whole read. Content is
-//! complete: an item alone over the budget is `USAGE_ERROR` / `response_too_large` naming it.
+//! complete: a selection over the budget, and a legacy item over the item limit met by a page
+//! or a `select`, are `USAGE_ERROR` / `response_too_large` naming the item. ⟨PC4⟩ A whole read
+//! over the budget is refused the same way before anything is sent ([`whole_read_fits`]).
 //!
 //! **Tokens** (§6.2). `base64url(version ‖ scope tag ‖ position ‖ HMAC-SHA256)`, at most
 //! [`MAX_PAGE_TOKEN_LEN`] characters. The scope is the reader (principal, role,
@@ -28,7 +30,8 @@
 use std::collections::BTreeSet;
 
 use base64ct::{Base64UrlUnpadded, Encoding as _};
-use heimdall_contract::envelope::{EffectStatus, reason};
+use heimdall_contract::bounds::MAX_ITEM_BYTES;
+use heimdall_contract::envelope::{EffectStatus, NextAction, reason};
 use heimdall_contract::ids::{DestinationId, EnvironmentId, IdentityId, MAX_ID_LEN, ProfileId};
 use heimdall_contract::page::{
     MAX_PAGE_TOKEN_LEN, PAGE_BUDGET_BYTES, PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX, PageRequest,
@@ -429,16 +432,108 @@ fn token_invalid() -> OpError {
     .with_effect(EffectStatus::None)
 }
 
-/// `USAGE_ERROR` / `response_too_large`, effect `none`, naming the item.
-fn too_large(subject: &InspectSubject, id: &str, message: &str) -> OpError {
-    let kind = serde_json::to_value(subject)
+/// The subject's wire name (`destinations`, `profiles`, ...).
+fn subject_name(subject: &InspectSubject) -> String {
+    serde_json::to_value(subject)
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
-        .unwrap_or_else(|| "item".to_owned());
-    OpError::new(Code::UsageError, message.to_owned())
+        .unwrap_or_else(|| "item".to_owned())
+}
+
+/// ⟨rev7; D19, PC4⟩ `USAGE_ERROR` / `response_too_large` refused before anything is sent:
+/// effect `none`, next `narrow_request`, `data.error.limit_bytes` the budget it would exceed
+/// (ADR-0013 §4).
+fn refused_too_large(message: String, limit: usize) -> OpError {
+    OpError::new(Code::UsageError, message)
         .with_reason(reason::RESPONSE_TOO_LARGE)
         .with_effect(EffectStatus::None)
-        .with_resource(&kind, Some(id.to_owned()))
+        .with_next(NextAction {
+            action: "narrow_request".to_owned(),
+            ..NextAction::default()
+        })
+        .with_limit_bytes(limit)
+}
+
+/// `USAGE_ERROR` / `response_too_large`, effect `none`, naming the item in
+/// `data.error.resource`, with the budget the answer would exceed.
+fn too_large(subject: &InspectSubject, id: &str, message: &str) -> OpError {
+    refused_too_large(message.to_owned(), PAGE_BUDGET_BYTES)
+        .with_resource(&subject_name(subject), Some(id.to_owned()))
+}
+
+/// ⟨rev7; D19, D20, PC4⟩ ADR-0013 §6.4: a legacy row over the item limit
+/// ([`MAX_ITEM_BYTES`]), stored before the write-time bounds, stays stored; a page or a point
+/// `inspect` that meets it is refused `response_too_large`, naming it in `data.error.resource`
+/// with `limit_bytes` the item limit, and the remediation: edit or remove it by ID through
+/// the existing catalog command. Never truncated or skipped.
+fn over_item_limit(subject: &InspectSubject, id: &str) -> OpError {
+    let message = match subject {
+        InspectSubject::Destinations => {
+            "this destination is over the item limit; edit it by ID with `heimdall destination add`, or remove it with `heimdall destination remove`"
+        }
+        InspectSubject::Profiles => {
+            "this profile is over the item limit; narrow it by ID with `heimdall profile remove --pair`, or remove it with `heimdall profile remove`"
+        }
+        InspectSubject::Identities => {
+            "this identity is over the item limit; remove it by ID with `heimdall identity remove`"
+        }
+        _ => "this item is over the item limit; edit or remove it by ID",
+    };
+    refused_too_large(message.to_owned(), MAX_ITEM_BYTES)
+        .with_resource(&subject_name(subject), Some(id.to_owned()))
+}
+
+/// ⟨rev7; D19, PC4⟩ A whole read (neither `select` nor `page`) answers its complete list or
+/// is refused before anything is sent (ADR-0013 §4, §6.1): over [`PAGE_BUDGET_BYTES`]
+/// serialized, `USAGE_ERROR` / `response_too_large`, effect `none`, next `narrow_request`,
+/// with `limit_bytes`; a list subject also names its list (`section`) and the form to narrow
+/// with (`narrow: page`).
+pub(super) fn whole_read_fits(
+    subject: &InspectSubject,
+    data: &serde_json::Value,
+) -> Result<(), OpError> {
+    if serialized_len(data, PAGE_BUDGET_BYTES) <= PAGE_BUDGET_BYTES {
+        return Ok(());
+    }
+    let name = subject_name(subject);
+    Err(if is_list(subject) {
+        refused_too_large(
+            format!("the whole {name} list does not fit one answer; read it in pages"),
+            PAGE_BUDGET_BYTES,
+        )
+        .with_narrowing(&name, "page")
+    } else {
+        refused_too_large(
+            format!("the {name} answer does not fit one answer"),
+            PAGE_BUDGET_BYTES,
+        )
+    })
+}
+
+/// The serialized length of `value`, counted without building the document; counting stops
+/// just past `stop` (the answer is then over any budget at or below it).
+fn serialized_len(value: &impl serde::Serialize, stop: usize) -> usize {
+    struct Count {
+        n: usize,
+        stop: usize,
+    }
+    impl std::io::Write for Count {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.n = self.n.saturating_add(buf.len());
+            if self.n > self.stop {
+                return Err(std::io::Error::other("over"));
+            }
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count { n: 0, stop };
+    match serde_json::to_writer(&mut count, value) {
+        Ok(()) => count.n,
+        Err(_) => count.n.max(stop.saturating_add(1)),
+    }
 }
 
 /// The form a request uses, checked: `select` and `page` one at a time (`selector_invalid`),
@@ -666,7 +761,11 @@ impl Operations {
             if !taken.insert(id.to_owned()) {
                 return Ok(());
             }
-            used = used.saturating_add(serde_json::to_vec(item).map_or(usize::MAX, |b| b.len()));
+            let n = serialized_len(item, MAX_ITEM_BYTES);
+            if n > MAX_ITEM_BYTES {
+                return Err(over_item_limit(&subject, id));
+            }
+            used = used.saturating_add(n);
             if used > PAGE_BUDGET_BYTES {
                 return Err(too_large(
                     &subject,
@@ -740,15 +839,11 @@ impl Operations {
                 more = true;
                 break;
             }
-            let n = serde_json::to_vec(&item).map_or(usize::MAX, |b| b.len());
+            let n = serialized_len(&item, MAX_ITEM_BYTES);
+            if n > MAX_ITEM_BYTES {
+                return Err(over_item_limit(&subject, &id));
+            }
             if used.saturating_add(n) > PAGE_BUDGET_BYTES {
-                if page.is_empty() {
-                    return Err(too_large(
-                        &subject,
-                        &id,
-                        "this item does not fit a page; edit or remove it by ID",
-                    ));
-                }
                 more = true;
                 break;
             }

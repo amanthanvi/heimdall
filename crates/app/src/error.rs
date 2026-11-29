@@ -63,6 +63,10 @@ pub struct OpError {
     /// `data.error.section`, `narrow`; ADR-0013 §5.5). `None` for every other error. Boxed so
     /// the error stays small.
     pub narrowing: Option<Box<Narrowing>>,
+    /// ⟨rev7; PC4⟩ A `response_too_large` refusal's limit in bytes (wire
+    /// `data.error.limit_bytes`; ADR-0013 §4, D19): the budget the answer would exceed. `None`
+    /// for every other error.
+    pub limit_bytes: Option<u64>,
     /// ⟨M06 W5 `w5v`, the integrator's item 5⟩ Not on the wire: this controller built the
     /// error itself, for a fault of its own before anything reached the runner
     /// (`remote_env::controller_fault`, `remote_env::on_this_controller`). Never set from
@@ -109,6 +113,7 @@ impl OpError {
             entries: Vec::new(),
             item_bound: None,
             narrowing: None,
+            limit_bytes: None,
             controller_local: false,
         }
     }
@@ -156,6 +161,13 @@ impl OpError {
             section: section.to_owned(),
             narrow: narrow.to_owned(),
         }));
+        self
+    }
+
+    /// ⟨rev7; PC4⟩ Attach a `response_too_large` refusal's limit (`data.error.limit_bytes`).
+    #[must_use]
+    pub fn with_limit_bytes(mut self, limit: usize) -> Self {
+        self.limit_bytes = Some(u64::try_from(limit).unwrap_or(u64::MAX));
         self
     }
 
@@ -265,6 +277,7 @@ impl OpError {
             unit: self.item_bound.as_ref().map(|b| b.unit),
             section: self.narrowing.as_ref().map(|n| n.section.clone()),
             narrow: self.narrowing.as_ref().map(|n| n.narrow.clone()),
+            limit_bytes: self.limit_bytes,
         }
     }
 
@@ -294,6 +307,7 @@ impl OpError {
                 (Some(section), Some(narrow)) => Some(Box::new(Narrowing { section, narrow })),
                 _ => None,
             },
+            limit_bytes: detail.limit_bytes,
             // An answer is never this controller's own fault (the field's docs).
             controller_local: false,
         }

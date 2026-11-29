@@ -363,6 +363,11 @@ RELEASE_SAYS = (
     Says("release", UNANSWERED, None, None, (), SILENT),
     Says("release", NOT_STARTED, None, None, (), UNSENT),
     Says("release", "OK", "none", True, (), "OK"),
+    # An answer that says the release may have run (`applied` or `unknown` in its error's
+    # effect, as a `response_too_large` after dispatch does) is uncertain whatever its
+    # code: it is read by its effect, never refused from the code alone (ruled 2026-11-28).
+    Says("release", None, None, None, (("data.error.effect_status", ("applied", "unknown")),),
+         UNCERTAIN),
     # Any other code is a refusal. So is an answer whose exit class does not fit its code.
     Says("release", None, None, None, (), REFUSED),
     # Its operation, waited on once, and read by the typed `state` of its view: the

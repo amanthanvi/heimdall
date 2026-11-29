@@ -157,6 +157,16 @@ const EXAMPLES: &[(&str, Kind)] = &[
     ("envelope.error.resync.json", Kind::EnvelopeError),
     ("envelope.error.outcome-unknown.json", Kind::EnvelopeError),
     ("envelope.error.decision-stale.json", Kind::EnvelopeError),
+    // ⟨rev7; D19, PC4⟩ `response_too_large`: a read refused before anything is sent, and a
+    // reply that did not fit after its request ran.
+    (
+        "envelope.error.response-too-large.json",
+        Kind::EnvelopeError,
+    ),
+    (
+        "envelope.error.response-too-large-after-dispatch.json",
+        Kind::EnvelopeError,
+    ),
     ("event.operation-state-changed.json", Kind::Event),
     ("snapshot.operations.json", Kind::Snapshot),
     ("request.ensure.json", Kind::Request),
@@ -573,6 +583,43 @@ fn error_examples_cover_every_exit_class_and_agree_with_the_code_table() {
         vec![1, 2, 3, 4, 5, 6, 7, 127],
         "every non-success exit class has an example"
     );
+}
+
+/// ⟨rev7; D19, PC4⟩ ADR-0013 §4: a read refused `response_too_large` before anything is sent
+/// has effect `none`, next `narrow_request` and its typed `ResponseTooLarge` detail; a reply
+/// that did not fit after its request ran keeps the effect (never `none`), the operation and
+/// next `observe` naming it. Both exit 2, the code's class.
+#[test]
+fn response_too_large_examples_carry_their_typed_detail_and_true_effect() {
+    use heimdall_contract::envelope::reason;
+    let read: Envelope<ErrorData> =
+        serde_json::from_value(load("envelope.error.response-too-large.json").1).unwrap();
+    let after: Envelope<ErrorData> =
+        serde_json::from_value(load("envelope.error.response-too-large-after-dispatch.json").1)
+            .unwrap();
+    for env in [&read, &after] {
+        assert_eq!(env.code, Code::UsageError);
+        assert_eq!(env.code.exit_code(), ExitCode::Usage);
+        let e = &env.data.error;
+        assert_eq!(e.reason.as_deref(), Some(reason::RESPONSE_TOO_LARGE));
+        assert!(e.response_too_large().is_some());
+        assert_eq!(env.next.as_ref(), Some(&e.next));
+    }
+    let r = &read.data.error;
+    assert_eq!(r.effect_status, EffectStatus::None);
+    assert_eq!(r.next.action, "narrow_request");
+    assert!(read.operation_id.is_none());
+    let t = r.response_too_large().unwrap();
+    assert_eq!(
+        (t.limit_bytes, t.section.as_deref(), t.narrow.as_deref()),
+        (786_432, Some("destinations"), Some("page"))
+    );
+    let a = &after.data.error;
+    assert_eq!(a.effect_status, EffectStatus::Applied);
+    assert_eq!(a.next.action, "observe");
+    assert!(after.operation_id.is_some());
+    assert_eq!(a.next.operation_id, after.operation_id);
+    assert_eq!(a.limit_bytes, Some(1_048_576));
 }
 
 #[test]

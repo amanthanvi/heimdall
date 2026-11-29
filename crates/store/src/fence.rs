@@ -109,6 +109,7 @@ pub fn restored_before_completion() -> ErrorDetail {
         unit: None,
         section: None,
         narrow: None,
+        limit_bytes: None,
     }
 }
 

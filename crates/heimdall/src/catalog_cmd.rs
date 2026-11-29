@@ -46,8 +46,8 @@ use crate::cli::{
 use crate::client::Ctx;
 use crate::prompt::Answer;
 use crate::setup_cmd::{
-    Outcome, block, decided_request, failure, inspect, non_interactive_reason, not_confirmed,
-    request_id, session, usage,
+    Outcome, block, decided_request, failure, non_interactive_reason, not_confirmed, request_id,
+    session, traverse_inspect, usage,
 };
 
 /// The decision text of `declare-interaction` (ADR-0007 §7).
@@ -59,8 +59,9 @@ fn pretty(v: &serde_json::Value) -> String {
     crate::output::human_json(v)
 }
 
-/// One read (never starts the runtime), rendered.
-async fn read(
+/// ⟨PC4b⟩ One list output (never starts the runtime): the whole list, read by traversal
+/// ([`crate::setup_cmd::traverse_inspect`]), rendered as its whole read was.
+async fn traverse_read(
     ctx: &Ctx,
     subject: InspectSubject,
     pick: impl Fn(serde_json::Value) -> Result<serde_json::Value, Outcome>,
@@ -69,7 +70,7 @@ async fn read(
         Ok(c) => c,
         Err(o) => return o,
     };
-    match inspect(&mut client, subject).await.and_then(pick) {
+    match traverse_inspect(&mut client, subject).await.and_then(pick) {
         Ok(data) => {
             let human = pretty(&data);
             Outcome::of(Envelope::ok(data)).with_human(human)
@@ -104,7 +105,7 @@ async fn lookup_one<S: Session>(
 }
 
 /// ⟨rev7⟩ [`lookup_one`] on a read-only session (never starts the runtime), rendered.
-async fn show(
+async fn show_by_lookup(
     ctx: &Ctx,
     subject: InspectSubject,
     id_key: &str,
@@ -179,9 +180,9 @@ async fn destination_flow(ctx: &Ctx, command: DestinationCommand) -> Outcome {
     match command {
         // ⟨M03⟩ wave 5 (U12): catalog `SetPreference` (`m03_cmd`).
         DestinationCommand::Prefer(a) => crate::m03_cmd::destination_prefer(ctx, a).await,
-        DestinationCommand::List => read(ctx, InspectSubject::Destinations, Ok).await,
+        DestinationCommand::List => traverse_read(ctx, InspectSubject::Destinations, Ok).await,
         DestinationCommand::Show { destination } => {
-            show(
+            show_by_lookup(
                 ctx,
                 InspectSubject::Destinations,
                 "destination_id",
@@ -295,7 +296,7 @@ fn identity_id(s: &str) -> Result<IdentityId, Outcome> {
 
 async fn identity_flow(ctx: &Ctx, command: IdentityCommand) -> Outcome {
     match command {
-        IdentityCommand::List => read(ctx, InspectSubject::Identities, Ok).await,
+        IdentityCommand::List => traverse_read(ctx, InspectSubject::Identities, Ok).await,
         IdentityCommand::Remove {
             identity,
             request_id: given,
@@ -706,9 +707,9 @@ fn profile_pairs_and_label(item: &serde_json::Value) -> (BTreeSet<AccessPairRef>
 
 async fn profile_flow(ctx: &Ctx, command: ProfileCommand) -> Outcome {
     match command {
-        ProfileCommand::List => read(ctx, InspectSubject::Profiles, Ok).await,
+        ProfileCommand::List => traverse_read(ctx, InspectSubject::Profiles, Ok).await,
         ProfileCommand::Show { profile } => {
-            show(
+            show_by_lookup(
                 ctx,
                 InspectSubject::Profiles,
                 "profile_id",

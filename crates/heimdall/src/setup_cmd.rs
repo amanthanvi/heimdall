@@ -154,6 +154,19 @@ pub(crate) async fn inspect<S: Session>(
     }
 }
 
+/// ⟨PC4b⟩ The enumeration of the list subject `subject` (ADR-0013 §6.1): every item, read by
+/// traversal (`client::traverse_list`) and answered as its whole read's data (the list under
+/// its key, in its order). A refused page is refused with its own envelope; nothing partial
+/// is answered.
+pub(crate) async fn traverse_inspect<S: Session>(
+    s: &mut S,
+    subject: InspectSubject,
+) -> Result<serde_json::Value, Outcome> {
+    crate::client::traverse_list(s, subject)
+        .await
+        .map_err(|e| Outcome::of(*e))
+}
+
 /// ⟨rev7⟩ The point lookup of the destination named `wanted` (its alias or its ID; ADR-0013
 /// §6.3), answered as a listing of what it found (`{"items": [..]}`): an absent destination
 /// is an empty listing, a refused lookup its own refusal.
@@ -618,7 +631,8 @@ pub(crate) async fn offer_personal_default<S: Session, P: Prompter>(
         .and_then(|x| x.get("profile_id"))
         .and_then(|v| v.as_str())
         .map(str::to_owned);
-    let listed = inspect(s, InspectSubject::Profiles)
+    // ⟨PC4b⟩ "The catalog's only profile" needs every profile: a traversal.
+    let listed = traverse_inspect(s, InspectSubject::Profiles)
         .await
         .ok()?
         .get("items")
@@ -1200,7 +1214,8 @@ async fn status(ctx: &Ctx) -> Outcome {
         Ok(d) => d,
         Err(o) => return o,
     };
-    let operations = match inspect(&mut client, InspectSubject::Operations).await {
+    // ⟨PC4b⟩ Every held setup operation, a search by state over a traversal.
+    let operations = match traverse_inspect(&mut client, InspectSubject::Operations).await {
         Ok(d) => d,
         Err(o) => return o,
     };

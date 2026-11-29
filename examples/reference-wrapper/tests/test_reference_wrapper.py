@@ -15,8 +15,8 @@ import unittest
 # Isolated mode removes the example directory from the default import path.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from reference_wrapper import (  # noqa: E402
-    CAPABILITIES, CONTROL_LIMIT, EPOCH_CAPABILITY, HELLO_LIMIT, MUTATING, Client, ProtocolError,
-    Refused, Subscription, code_defaults, open_unix,
+    CAPABILITIES, CONTROL_LIMIT, EPOCH_CAPABILITY, HELLO_LIMIT, MUTATING, PAGE_LIMIT,
+    PAGES_CAPABILITY, Client, ProtocolError, Refused, Subscription, code_defaults, open_unix,
 )
 
 
@@ -217,6 +217,34 @@ class WrapperTests(unittest.TestCase):
                 result = code_defaults({"code": "LAUNCH_FAILED", "data": {"error": error}})
                 self.assertEqual(tuple(result), (expected, "none", False, "fix_request", False))
 
+    def test_response_too_large_keeps_the_effect_the_envelope_reports(self):
+        # A read refused before anything was sent narrows the request; a reply too large to
+        # send after its request ran keeps that request's effect and is observed, never
+        # read as "nothing happened" (ADR-0013 §4, D19).
+        def too_large(effect, action, **fields):
+            error = {"code": "USAGE_ERROR", "reason": "response_too_large",
+                     "next": {"action": action}, "limit_bytes": 1048576, **fields}
+            if effect is not None:
+                error["effect_status"] = effect
+            return {"code": "USAGE_ERROR", "data": {"error": error}}
+
+        for answer, expected in [
+            (too_large("none", "narrow_request", section="destinations", narrow="page"),
+             (2, "none", False, "narrow_request", False)),
+            (too_large("applied", "observe"), (2, "applied", False, "observe", False)),
+            (too_large("unknown", "observe"), (2, "unknown", False, "observe", False)),
+            (too_large("partial", "observe"), (2, "partial", False, "observe", False)),
+            (too_large(None, "observe"), (2, "unknown", False, "observe", False)),
+            (too_large("bogus", "narrow_request"), (2, "unknown", False, "observe", False)),
+            (too_large("none", "observe"), (2, "none", False, "observe", False)),
+        ]:
+            with self.subTest(answer=answer):
+                self.assertEqual(tuple(code_defaults(answer)), expected)
+        # Any other USAGE_ERROR keeps the code's defaults.
+        other = {"code": "USAGE_ERROR", "data": {"error": {"reason": "selector_invalid",
+                                                          "effect_status": "applied"}}}
+        self.assertEqual(tuple(code_defaults(other)), (2, "none", False, "fix_request", False))
+
     def test_endpoint_and_peer_checks_run_before_requests(self):
         with listener() as (endpoint, sock):
             endpoint.parent.chmod(0o750)
@@ -403,6 +431,60 @@ class WrapperTests(unittest.TestCase):
             self.assertNotIn(EPOCH_CAPABILITY, client.capabilities)
             self.assertEqual(client.restore_epoch, 0)
             client.request("revoke", grant_id="g", request_id="r4")
+
+    def test_inspect_all_reads_every_page_and_restarts_once_on_a_stale_token(self):
+        # ADR-0013 §6.1 (PC4b): a whole list is read by its pages until `more: false`, with
+        # no page fields in the answer. A token refused partway (`page_token_invalid`)
+        # restarts from the first page once; refused again, the refusal is the answer and
+        # nothing partial is.
+        stale = {"error": {"code": "USAGE_ERROR", "reason": "page_token_invalid",
+                           "effect_status": "none", "message": "stale"}}
+
+        def pages(conn, refusals):
+            first = receive(conn)
+            self.assertEqual(first["request"], {
+                "op": "inspect", "subject": "bindings", "page": {"limit": PAGE_LIMIT}})
+            respond(conn, first, data={"items": [{"binding_id": "b1"}], "more": True,
+                                       "next_page_token": "t1"})
+            second = receive(conn)
+            self.assertEqual(second["request"]["page"], {"limit": PAGE_LIMIT, "token": "t1"})
+            if refusals:
+                respond(conn, second, code="USAGE_ERROR", state="failed", data=stale)
+                return False
+            respond(conn, second, data={"items": [{"binding_id": "b2"}], "more": False})
+            return True
+
+        def once(conn):
+            hello(conn)
+            self.assertFalse(pages(conn, refusals=True))
+            self.assertTrue(pages(conn, refusals=False))
+
+        def twice(conn):
+            hello(conn)
+            self.assertFalse(pages(conn, refusals=True))
+            self.assertFalse(pages(conn, refusals=True))
+
+        def older(conn):
+            hello(conn, capabilities=[c for c in CAPABILITIES if c != PAGES_CAPABILITY])
+            closed(conn)
+
+        with server(once, twice, older) as endpoint:
+            with Client(endpoint, ENVIRONMENT) as client:
+                result = client.inspect_all("bindings")
+                self.assertEqual(result["code"], "OK")
+                self.assertEqual(result["data"], {"items": [{"binding_id": "b1"},
+                                                            {"binding_id": "b2"}]})
+            with Client(endpoint, ENVIRONMENT) as client:
+                refused = client.inspect_all("bindings")
+                self.assertEqual(refused["code"], "USAGE_ERROR")
+                self.assertEqual(refused["data"]["error"]["reason"], "page_token_invalid")
+                self.assertNotIn("items", refused["data"])
+            with Client(endpoint, ENVIRONMENT) as client:
+                unsupported = client.inspect_all("bindings")
+                self.assertEqual(unsupported["code"], "SCHEMA_UNSUPPORTED")
+                self.assertEqual(unsupported["data"]["error"]["effect_status"], "none")
+            with self.assertRaises(ValueError):
+                client.inspect_all("bindings", page={})
 
     def test_request_stale_is_a_conflict_that_asks_for_a_new_request_id(self):
         stale = code_defaults({"code": "REQUEST_STALE"})

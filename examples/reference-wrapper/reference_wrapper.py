@@ -21,7 +21,14 @@ SCHEMA = "1"
 # `request-epoch/1` is offered, never required: a runtime that checks the restore epoch
 # negotiates it, and an older one is still served, with no epoch on any request.
 EPOCH_CAPABILITY = "request-epoch/1"
-CAPABILITIES = ("operations/1", "events/1", "schema-discovery/1", EPOCH_CAPABILITY)
+# `pages/1` is offered, never required: `inspect_all` reads a list by its pages, and a runtime
+# that does not offer it is answered locally, with nothing sent.
+PAGES_CAPABILITY = "pages/1"
+CAPABILITIES = (
+    "operations/1", "events/1", "schema-discovery/1", EPOCH_CAPABILITY, PAGES_CAPABILITY,
+)
+# The page size `inspect_all` asks for. A page also stops at the runtime's byte budget.
+PAGE_LIMIT = 500
 REQUESTS = {
     "inspect": {"op": "inspect"},
     "ensure": {"op": "ensure", "interaction": "non_interactive"},
@@ -88,6 +95,7 @@ CODE_DEFAULTS = {
     "LAUNCH_FAILED": CodeDefaults(127, "none", False, "fix_request", False),
 }
 UNKNOWN_CODE = CodeDefaults(1, "unknown", False, "report", False)
+EFFECTS = ("none", "applied", "partial", "unknown")
 
 
 class ProtocolError(Exception):
@@ -153,16 +161,33 @@ def _envelope(value):
 
 
 def code_defaults(envelope, *, asynchronous=False):
-    """Classify with CLI exit classes. Read actual effects from the envelope."""
+    """Classify with CLI exit classes. Read actual effects from the envelope.
+
+    `USAGE_ERROR` with reason `response_too_large` takes its effect and next action from
+    the envelope, never from the code: a read refused before anything was sent has effect
+    `none` and next `narrow_request`, but a reply too large to send after its request ran
+    keeps that request's effect (`applied`, `partial` or `unknown`) and next `observe`,
+    naming its operation."""
     code = _string(envelope, "code")
     if code == "ACCEPTED" and not asynchronous:
         return CodeDefaults(5, "none", False, "observe", False)
     defaults = CODE_DEFAULTS.get(code, UNKNOWN_CODE)
-    if code == "LAUNCH_FAILED":
-        data = envelope.get("data")
-        error = data.get("error") if isinstance(data, dict) else None
-        if isinstance(error, dict) and error.get("reason") == "not_executable":
-            return defaults._replace(exit_code=126)
+    data = envelope.get("data")
+    error = data.get("error") if isinstance(data, dict) else None
+    reason = error.get("reason") if isinstance(error, dict) else None
+    if code == "LAUNCH_FAILED" and reason == "not_executable":
+        return defaults._replace(exit_code=126)
+    if code == "USAGE_ERROR" and reason == "response_too_large":
+        effect = error.get("effect_status")
+        if effect not in EFFECTS:
+            effect = "unknown"  # Not said: it may have happened.
+        if effect == "none":
+            following = error.get("next")
+            action = following.get("action") if isinstance(following, dict) else None
+            action = "observe" if action == "observe" else "narrow_request"
+        else:
+            action = "observe"
+        return defaults._replace(effect_status=effect, next_action=action)
     return defaults
 
 
@@ -177,6 +202,24 @@ def kept_epoch_unsupported():
     }
     return dict(schema_version=SCHEMA, state="failed", code="SCHEMA_UNSUPPORTED",
                 data={"error": error}, warnings=[], next=None)
+
+
+def pages_unsupported():
+    """The local answer to `inspect_all` on a runtime without `pages/1`: nothing was sent."""
+    error = {
+        "code": "SCHEMA_UNSUPPORTED", "effect_status": "none", "retryable": False,
+        "next": {"action": "fix_request"},
+        "message": "the runtime does not offer pages/1, so a list cannot be read by its pages: "
+                   "nothing was sent",
+    }
+    return dict(schema_version=SCHEMA, state="failed", code="SCHEMA_UNSUPPORTED",
+                data={"error": error}, warnings=[], next=None)
+
+
+def _page_token_invalid(result):
+    error = result.get("data", {}).get("error") if isinstance(result.get("data"), dict) else None
+    return (result.get("code") == "USAGE_ERROR" and isinstance(error, dict)
+            and error.get("reason") == "page_token_invalid")
 
 
 def _event_type(event):
@@ -433,6 +476,57 @@ class Client:
                 self.close()
                 raise
         return result
+
+    def inspect_all(self, subject, **fields):
+        """Read every item of the list `subject` by its pages and return one envelope.
+
+        The answer is the last page's envelope with `data.items` every item, in the
+        runtime's page order (by ID), and the `preview` the pages carried, if one was asked
+        for. `fields` are the whole read's other fields (`preview`, `cwd`, `redact`), sent
+        on every page. An item that exists for the whole traversal appears exactly once; an
+        item added or removed during it may or may not appear. A refused page is returned
+        as it is, and nothing read before it is: never a partial list. A page token refused
+        as stale or invalid (`page_token_invalid`, for example after a restore) restarts
+        the traversal once from the first page; a second refusal is returned. A runtime
+        that does not offer `pages/1` gets nothing: the answer is `SCHEMA_UNSUPPORTED`."""
+        if {"select", "page", "subject", "op"} & fields.keys():
+            raise ValueError("inspect_all reads every page itself")
+        if PAGES_CAPABILITY not in self.capabilities:
+            return pages_unsupported()
+        result = self._traverse(subject, fields)
+        if _page_token_invalid(result):
+            result = self._traverse(subject, fields)
+        return result
+
+    def _traverse(self, subject, fields):
+        items, token, seen = [], None, set()
+        while True:
+            page = {"limit": PAGE_LIMIT}
+            if token is not None:
+                page["token"] = token
+            frame = {"request": {**fields, "subject": subject, "page": page, **REQUESTS["inspect"]}}
+            result = self._result(self._exchange("request", **frame))
+            if not code_defaults(result).success:
+                return result
+            try:
+                data = _object(result.get("data"), "data")
+                more = data.get("more")
+                listed = data.get("items")
+                token = data.get("next_page_token")
+                if type(more) is not bool or not isinstance(listed, list):
+                    raise ProtocolError("a page carries items and more")
+                if more != (token is not None) or (more and (
+                        not isinstance(token, str) or token in seen)):
+                    raise ProtocolError("next_page_token is present exactly when more, never twice")
+            except ProtocolError:
+                self.close()
+                raise
+            items.extend(listed)
+            if not more:
+                answer = {key: value for key, value in data.items()
+                          if key not in ("items", "more", "next_page_token")}
+                return {**result, "data": {**answer, "items": items}}
+            seen.add(token)
 
     def subscribe(self, *, filter=None, cursor=None):
         """Read the subscription head; callers decide when its cursor is applied."""

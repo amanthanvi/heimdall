@@ -924,21 +924,17 @@ fn filled(seed: usize, n: usize) -> String {
     format!("{head}{}", "x".repeat(n - head.len()))
 }
 
-/// ⟨D20⟩ Each catalog item kind at its bounds at once, at its worst-case escaping (a label of
-/// `"`), read back through the item's own view (`select` by ID), leaves `ITEM_SPARE_BYTES`
-/// under `MAX_ITEM_BYTES`: a profile of 200 pairs of 128-byte IDs; a destination (255-byte
-/// alias and host name, 128-byte jump and account) with its 8 approved routes, each an
-/// external-roost Iroh route with 3 canonical link-local addresses at their longest, an
-/// interface bind at its longest, 4 consents, and 16 relay URLs of 2,048 bytes over the
-/// destination; an identity with its label and a 4 KiB endpoint. ADR-0006 §19.5 puts the
-/// profile at 58,381 bytes and the destination with its routes (and a route-health view this
-/// crate does not build) at 58,569.
-#[tokio::test]
-async fn maximal_records_fit_an_item() {
+/// ⟨D20⟩ Each catalog item kind at its bounds at once (see [`maximal_records_fit_an_item`]):
+/// a profile, an identity, and a destination with its routes.
+fn maximal_records() -> (
+    ProfileDefinition,
+    heimdall_domain::catalog::IdentityRecord,
+    DestinationRecord,
+    Vec<heimdall_contract::route::DestinationRoute>,
+) {
     use heimdall_contract::bounds::{
-        ITEM_SPARE_BYTES, MAX_CONSENTS_PER_ROUTE, MAX_DIRECT_ADDRESSES_PER_ROUTE, MAX_ITEM_BYTES,
-        MAX_PROFILE_PAIRS, MAX_RELAYS_PER_DESTINATION, MAX_RELAYS_PER_ROUTE,
-        MAX_ROUTES_PER_DESTINATION,
+        MAX_CONSENTS_PER_ROUTE, MAX_DIRECT_ADDRESSES_PER_ROUTE, MAX_PROFILE_PAIRS,
+        MAX_RELAYS_PER_DESTINATION, MAX_RELAYS_PER_ROUTE, MAX_ROUTES_PER_DESTINATION,
     };
     use heimdall_contract::catalog::MAX_LABEL_BYTES;
     use heimdall_contract::ids::{
@@ -949,7 +945,6 @@ async fn maximal_records_fit_an_item() {
         RouteSpec,
     };
     use heimdall_domain::scope::AccessPair;
-    let store = store();
     let label = "\"".repeat(MAX_LABEL_BYTES);
     let account = AccountName::parse(&filled(1, MAX_ID_LEN)).unwrap();
     let profile = ProfileDefinition {
@@ -1053,6 +1048,23 @@ async fn maximal_records_fit_an_item() {
         })
         .collect();
     assert!(crate::routes::ops::check_list_bounds(&destination, &routes).is_ok());
+    (profile, identity, destination, routes)
+}
+
+/// ⟨D20⟩ Each catalog item kind at its bounds at once, at its worst-case escaping (a label of
+/// `"`), read back through the item's own view (`select` by ID), leaves `ITEM_SPARE_BYTES`
+/// under `MAX_ITEM_BYTES`: a profile of 200 pairs of 128-byte IDs; a destination (255-byte
+/// alias and host name, 128-byte jump and account) with its 8 approved routes, each an
+/// external-roost Iroh route with 3 canonical link-local addresses at their longest, an
+/// interface bind at its longest, 4 consents, and 16 relay URLs of 2,048 bytes over the
+/// destination; an identity with its label and a 4 KiB endpoint. ADR-0006 §19.5 puts the
+/// profile at 58,381 bytes and the destination with its routes (and a route-health view this
+/// crate does not build) at 58,569.
+#[tokio::test]
+async fn maximal_records_fit_an_item() {
+    use heimdall_contract::bounds::{ITEM_SPARE_BYTES, MAX_ITEM_BYTES};
+    let store = store();
+    let (profile, identity, destination, routes) = maximal_records();
     {
         let (p, i, d, r) = (
             profile.clone(),
@@ -1160,6 +1172,311 @@ async fn a_legacy_over_limit_row_stays_readable_and_unrewritten() {
         .await
         .unwrap();
     assert_eq!(raw().scope.pairs.len(), 200);
+}
+
+/// `maximal_record_fits_a_page` (m07-plan U3 "Bounds and refusals"; ⟨PC4⟩): a maximal record
+/// of each catalog kind ([`maximal_records`]) is answered by a page of one, whole and under the
+/// item limit, and a page of each subject's maximal records together is not refused; the
+/// legacy-row refusal (`over_item_limit`) never meets a record written within its bounds.
+#[tokio::test]
+async fn maximal_record_fits_a_page() {
+    use heimdall_contract::bounds::MAX_ITEM_BYTES;
+    let store = store();
+    let (profile, identity, destination, routes) = maximal_records();
+    {
+        let (p, i, d, r) = (
+            profile.clone(),
+            identity.clone(),
+            destination.clone(),
+            routes.clone(),
+        );
+        store
+            .transaction(move |tx| {
+                tx.upsert_profile(&p)?;
+                tx.upsert_identity(&i)?;
+                tx.upsert_destination(&d)?;
+                tx.put_destination_routes(&d.id, &r, t0())
+            })
+            .unwrap();
+    }
+    let ops = ops_on(store.clone(), env_id()).await;
+    let mut seen = Seen::default();
+    for (subject, key, id) in [
+        (
+            InspectSubject::Profiles,
+            "profile_id",
+            profile.id.as_str().to_owned(),
+        ),
+        (
+            InspectSubject::Destinations,
+            "destination_id",
+            destination.id.as_str().to_owned(),
+        ),
+        (
+            InspectSubject::Identities,
+            "identity_id",
+            identity.id.as_str().to_owned(),
+        ),
+    ] {
+        let pages = traverse(&ops, &owner(), subject, Some(1), &mut seen).await;
+        assert_eq!(ids_of(&pages, key), [id], "{subject:?}");
+        let item = &pages[0]["items"][0];
+        assert!(item_bytes(item) <= MAX_ITEM_BYTES, "{subject:?}");
+        let whole_page = inspect(&ops, &owner(), paged(subject, None, None), &mut seen)
+            .await
+            .unwrap()
+            .data;
+        assert_eq!(whole_page["more"], false, "{subject:?}");
+        assert_eq!(&whole_page["items"][0], item, "{subject:?}");
+    }
+    assert_no_canary(&seen.0.join("\n"));
+}
+
+/// A profile of `pairs` pairs of 128-byte IDs (over the item limit from about 260 pairs),
+/// stored directly, as a legacy row written before the write-time bounds.
+fn legacy_profile(id: &str, pairs: usize) -> ProfileDefinition {
+    use heimdall_contract::ids::{AccountName, MAX_ID_LEN};
+    use heimdall_domain::scope::AccessPair;
+    ProfileDefinition {
+        id: ProfileId::parse(id).unwrap(),
+        revision: 1,
+        scope: Scope {
+            pairs: (0..pairs)
+                .map(|i| AccessPair {
+                    destination: DestinationId::parse(&filled(i, MAX_ID_LEN)).unwrap(),
+                    account: AccountName::parse(&filled(i, MAX_ID_LEN)).unwrap(),
+                })
+                .collect(),
+            capabilities: BTreeSet::new(),
+        },
+        label: None,
+    }
+}
+
+/// `legacy_over_limit_row_refused_by_id_from_page_and_point_inspect` (m07-plan U3; ADR-0013
+/// §6.4; ⟨PC4⟩): a legacy profile and a legacy destination over the item limit, stored before
+/// the bounds, stay stored. A page that meets either, and a point `inspect` (`select`) of
+/// either by ID or alias, are refused `USAGE_ERROR` / `response_too_large`, effect `none`,
+/// next `narrow_request`, naming the item in `data.error.resource` with `limit_bytes` the item
+/// limit and the remediation through the catalog command; nothing is truncated or skipped.
+/// A page before it and a selection of other items are answered; after the remediation (the
+/// profile narrowed, the destination removed, through the catalog command) the traversals end.
+#[tokio::test]
+async fn legacy_over_limit_row_refused_by_id_from_page_and_point_inspect() {
+    use heimdall_contract::bounds::MAX_ITEM_BYTES;
+    use heimdall_contract::ids::RequestId;
+    let store = store();
+    let legacy = legacy_profile("p-legacy", 300);
+    assert!(item_bytes(&legacy) > MAX_ITEM_BYTES);
+    let mut big = destination("dst-legacy");
+    big.label = Some("l".repeat(MAX_ITEM_BYTES));
+    {
+        let (l, b) = (legacy.clone(), big.clone());
+        store
+            .transaction(move |tx| {
+                for p in ["p-a", "p-z"] {
+                    tx.upsert_profile(&legacy_profile(p, 1))?;
+                }
+                tx.upsert_profile(&l)?;
+                tx.upsert_destination(&destination("dst-a"))?;
+                tx.upsert_destination(&b)
+            })
+            .unwrap();
+    }
+    seed_destinations(&store, ["dst-z".to_owned()]);
+    let ops = ops_on(store.clone(), env_id()).await;
+    let mut seen = Seen::default();
+    let refused = |r: OpResult<serde_json::Value>, kind: &str, id: &str, remedy: &str| {
+        let e = r.expect_err("refused");
+        assert_eq!(e.code, Code::UsageError);
+        assert_eq!(e.reason.as_deref(), Some(reason::RESPONSE_TOO_LARGE));
+        let d = e.clone().into_envelope().data.error;
+        assert_eq!(d.effect_status, EffectStatus::None);
+        assert_eq!(d.next.action, "narrow_request");
+        let t = d
+            .response_too_large()
+            .expect("a typed response_too_large detail");
+        assert_eq!(t.limit_bytes, u64::try_from(MAX_ITEM_BYTES).unwrap());
+        let r = t.resource.expect("the item");
+        assert_eq!((r.kind.as_str(), r.id.as_deref()), (kind, Some(id)));
+        assert!(e.message.contains(remedy), "{}", e.message);
+    };
+    let profiles = (
+        InspectSubject::Profiles,
+        "profiles",
+        "p-legacy",
+        "heimdall profile remove",
+    );
+    let destinations = (
+        InspectSubject::Destinations,
+        "destinations",
+        "dst-legacy",
+        "heimdall destination remove",
+    );
+    for (subject, kind, id, remedy) in [profiles, destinations] {
+        // A page that meets it, from the start and from the page before it.
+        let r = inspect(&ops, &owner(), paged(subject, None, None), &mut seen).await;
+        refused(r, kind, id, remedy);
+        let first = inspect(&ops, &owner(), paged(subject, Some(1), None), &mut seen)
+            .await
+            .unwrap()
+            .data;
+        assert_eq!(first["items"].as_array().map(Vec::len), Some(1));
+        let token = serde_json::from_value(first["next_page_token"].clone()).unwrap();
+        let r = inspect(
+            &ops,
+            &owner(),
+            paged(subject, Some(1), Some(token)),
+            &mut seen,
+        )
+        .await;
+        refused(r, kind, id, remedy);
+        // A point inspect of it, alone or with others; others alone are answered.
+        let r = inspect(&ops, &owner(), selected(subject, &[id], &[]), &mut seen).await;
+        refused(r, kind, id, remedy);
+        let others = if kind == "profiles" {
+            ["p-a", "p-z"]
+        } else {
+            ["dst-a", "dst-z"]
+        };
+        let r = inspect(
+            &ops,
+            &owner(),
+            selected(subject, &[others[0], id], &[]),
+            &mut seen,
+        )
+        .await;
+        refused(r, kind, id, remedy);
+        let fine = inspect(&ops, &owner(), selected(subject, &others, &[]), &mut seen)
+            .await
+            .unwrap()
+            .data;
+        assert_eq!(fine["items"].as_array().map(Vec::len), Some(2));
+    }
+    let r = inspect(
+        &ops,
+        &owner(),
+        selected(InspectSubject::Destinations, &[], &["alias-dst-legacy"]),
+        &mut seen,
+    )
+    .await;
+    refused(
+        r,
+        "destinations",
+        "dst-legacy",
+        "heimdall destination remove",
+    );
+    // Stored as it was: never rewritten or dropped by a read.
+    let stored = store
+        .transaction(|tx| tx.profile(&ProfileId::parse("p-legacy").unwrap()))
+        .unwrap();
+    assert_eq!(stored.as_ref(), Some(&legacy));
+    // The remediation through the catalog command: narrowed by ID, and removed by ID.
+    ops.catalog(
+        &owner(),
+        heimdall_contract::catalog::CatalogRequest::UpsertProfile {
+            profile: heimdall_contract::catalog::ProfileSpec {
+                id: ProfileId::parse("p-legacy").unwrap(),
+                pairs: [heimdall_contract::request::AccessPairRef {
+                    destination: DestinationId::parse("dst-a").unwrap(),
+                    account: heimdall_contract::ids::AccountName::parse("deploy").unwrap(),
+                }]
+                .into_iter()
+                .collect(),
+                label: None,
+            },
+            request_id: RequestId::parse("fix-1").unwrap(),
+        },
+    )
+    .await
+    .unwrap();
+    ops.catalog(
+        &owner(),
+        heimdall_contract::catalog::CatalogRequest::RemoveDestination {
+            id: DestinationId::parse("dst-legacy").unwrap(),
+            request_id: RequestId::parse("fix-2").unwrap(),
+        },
+    )
+    .await
+    .unwrap();
+    for (subject, key, n) in [
+        (InspectSubject::Profiles, "profile_id", 3),
+        (InspectSubject::Destinations, "destination_id", 2),
+    ] {
+        let pages = traverse(&ops, &owner(), subject, Some(1), &mut seen).await;
+        assert_eq!(ids_of(&pages, key).len(), n, "{subject:?}");
+    }
+    assert_no_canary(&seen.0.join("\n"));
+}
+
+/// `over_budget_whole_list_is_response_too_large` (m07-plan U3, Q4's list test; ADR-0013 §4,
+/// §6.1; ⟨PC4⟩): a whole read over the 768 KiB budget is refused by the application, before
+/// anything is sent: `USAGE_ERROR` / `response_too_large`, effect `none`, next
+/// `narrow_request`, `limit_bytes` the budget, the list (`section`) and the form to narrow with
+/// (`narrow: page`); never an empty or partial list. The same list is read whole in pages, and
+/// a whole read under the budget is answered whole.
+#[tokio::test]
+async fn over_budget_whole_list_is_response_too_large() {
+    let store = store();
+    let big = |i: usize| {
+        let mut d = destination(&format!("dst-{i:05}"));
+        d.label = Some("l".repeat(heimdall_contract::catalog::MAX_LABEL_BYTES));
+        d
+    };
+    let one = item_bytes(&big(0));
+    let n = PAGE_BUDGET_BYTES / one + 10;
+    store
+        .transaction(move |tx| {
+            for i in 0..n {
+                tx.upsert_destination(&big(i))?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let ops = ops_on(store.clone(), env_id()).await;
+    let mut seen = Seen::default();
+    let e = inspect(
+        &ops,
+        &owner(),
+        whole(InspectSubject::Destinations),
+        &mut seen,
+    )
+    .await
+    .expect_err("over the budget");
+    assert_eq!(e.code, Code::UsageError);
+    let d = e.into_envelope().data.error;
+    assert_eq!(d.reason.as_deref(), Some(reason::RESPONSE_TOO_LARGE));
+    assert_eq!(d.effect_status, EffectStatus::None);
+    assert_eq!(d.next.action, "narrow_request");
+    let t = d.response_too_large().expect("typed");
+    assert_eq!(t.limit_bytes, u64::try_from(PAGE_BUDGET_BYTES).unwrap());
+    assert_eq!(t.section.as_deref(), Some("destinations"));
+    assert_eq!(t.narrow.as_deref(), Some("page"));
+    assert!(t.resource.is_none());
+    let pages = traverse(
+        &ops,
+        &owner(),
+        InspectSubject::Destinations,
+        None,
+        &mut seen,
+    )
+    .await;
+    assert_eq!(ids_of(&pages, "destination_id").len(), n);
+    // Under the budget again (a few removed), the whole read answers the complete list.
+    let view = item_bytes(&selected_item(&ops, InspectSubject::Destinations, "dst-00000").await);
+    let keep = PAGE_BUDGET_BYTES / (view + 1) - 10;
+    remove_destinations(&store, (keep..n).map(|i| format!("dst-{i:05}")));
+    let whole_list = inspect(
+        &ops,
+        &owner(),
+        whole(InspectSubject::Destinations),
+        &mut seen,
+    )
+    .await
+    .unwrap()
+    .data;
+    assert_eq!(whole_list["items"].as_array().map(Vec::len), Some(keep));
+    assert_no_canary(&seen.0.join("\n"));
 }
 
 // --- ⟨rev7; S2, ruled 2026-11-25⟩ a page reads only its `limit + 1` rows ------------------

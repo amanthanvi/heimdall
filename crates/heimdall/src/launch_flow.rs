@@ -302,7 +302,10 @@ async fn inspect(
 /// A fresh `inspect identities` as the check's view. An entry that cannot be read is
 /// left out, so its identity is `unknown` (fail closed).
 pub(crate) async fn fresh_identities(client: &mut Client) -> Result<IdentitiesView, Failure> {
-    let data = inspect(client, InspectSubject::Identities).await?;
+    // ⟨PC4b⟩ Every identity, by traversal: the selection names them by fingerprint.
+    let data = crate::client::traverse_list(client, InspectSubject::Identities)
+        .await
+        .map_err(|refused| Failure::of(*refused))?;
     let items = data
         .get("identities")
         .and_then(|v| v.as_array())

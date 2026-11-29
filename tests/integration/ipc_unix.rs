@@ -208,6 +208,7 @@ fn decision_required(attended: bool) -> Envelope<serde_json::Value> {
             unit: None,
             section: None,
             narrow: None,
+            limit_bytes: None,
         },
     );
     env.state = OperationState::AwaitingApproval;
@@ -2057,8 +2058,10 @@ async fn two_readers_get_the_same_event_with_their_own_cursors() {
     b.unwrap();
 }
 
-/// A `Subscribed` frame over the control limit (oversize snapshot) is replaced by
-/// an `INTERNAL_ERROR` response and no subscription exists afterwards.
+/// A `Subscribed` frame over the control limit (oversize snapshot) is replaced by a
+/// `USAGE_ERROR` / `response_too_large` response (⟨rev7; PC4⟩ never `INTERNAL_ERROR`: a read,
+/// so effect `none`, next `narrow_request`, with the frame limit) and no subscription exists
+/// afterwards.
 #[tokio::test]
 async fn oversize_subscribed_frame_establishes_no_subscription() {
     let f = fixture();
@@ -2084,7 +2087,14 @@ async fn oversize_subscribed_frame_establishes_no_subscription() {
         .await
         .unwrap();
         match c.subscribe(EventFilter::default(), None).await.unwrap() {
-            SubscribeOutcome::Refused(env) => assert_eq!(env.code, Code::InternalError),
+            SubscribeOutcome::Refused(env) => {
+                assert_eq!(env.code, Code::UsageError);
+                let e = &env.data["error"];
+                assert_eq!(e["reason"], "response_too_large");
+                assert_eq!(e["effect_status"], "none");
+                assert_eq!(e["next"]["action"], "narrow_request");
+                assert_eq!(e["limit_bytes"], MAX_CONTROL_FRAME_BYTES);
+            }
             other => panic!("{other:?}"),
         }
         d.publish(live_event(1));
@@ -2670,6 +2680,7 @@ fn snapshot_cap_refusal() -> Envelope<ErrorData> {
             unit: None,
             section: Some("operations".into()),
             narrow: Some("filter.operation_id".into()),
+            limit_bytes: None,
         },
     );
     env.next = Some(env.data.error.next.clone());

@@ -24,6 +24,11 @@ Read what is installed and available. Never changes anything.
     heimdall --json inspect profiles
     heimdall --json inspect destinations
 
+Each of these answers the whole list at once. A list too large for one answer is
+refused with `response_too_large` (exit 2), and nothing changes. Then read it in
+pages, or ask only for the items you already know by name: a client of the local
+protocol sends `page` or `select` for that.
+
 ### ensure
 
 Prepare access for one piece of work in one request.

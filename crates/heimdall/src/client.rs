@@ -197,23 +197,6 @@ impl Client {
             .capabilities
             .contains(capability::PAGES_V1)
     }
-
-    /// ⟨rev7⟩ An enumeration ([`traverse_on`]).
-    ///
-    /// # Errors
-    ///
-    /// The first refused page's envelope, as [`traverse_on`].
-    // ⟨U3-1b⟩ No CLI enumeration traverses yet: every list output keeps its whole read, whose
-    // answer (order, wrapper key, the extra fields some subjects carry) its goldens fix; the
-    // traversal is for enumeration only (ADR-0013 §6.3), never for a resolution.
-    #[allow(dead_code)]
-    pub async fn traverse(
-        &mut self,
-        subject: InspectSubject,
-        limit: Option<u32>,
-    ) -> Result<Vec<serde_json::Value>, Box<Envelope<serde_json::Value>>> {
-        traverse_on(&mut self.inner, subject, limit).await
-    }
 }
 
 /// ⟨rev7⟩ `pages/1`'s request for `subject`: no preview, `cwd` or `redact`.
@@ -229,21 +212,6 @@ fn pages_request(
         redact: false,
         select,
         page,
-    })
-}
-
-/// ⟨rev7⟩ `SCHEMA_UNSUPPORTED` without sending anything, for a session that did not
-/// negotiate `pages/1` (an older runtime): the forms are never sent where they would be
-/// refused, and nothing falls back to a whole read.
-fn pages_unsupported<S>(client: &ControlClient<S>) -> Option<Envelope<serde_json::Value>>
-where
-    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send,
-{
-    (!client.server().capabilities.contains(capability::PAGES_V1)).then(|| {
-        crate::output::error_value(error(
-            Code::SchemaUnsupported,
-            "the runtime does not serve select or page (pages/1)",
-        ))
     })
 }
 
@@ -267,32 +235,60 @@ where
         }
     }
 
+    /// ⟨rev7⟩ A session that did not negotiate `pages/1` (an older runtime) is never sent
+    /// `select` or `page`: [`lookup`] and [`traverse_on`] refuse `SCHEMA_UNSUPPORTED` without
+    /// sending anything, and nothing falls back to a whole read.
     fn serves_pages(&self) -> bool {
-        pages_unsupported(self).is_none()
+        self.server().capabilities.contains(capability::PAGES_V1)
     }
 }
 
-/// ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1): every item of `subject` this caller may read, page by
-/// page (`limit` per page, the runtime's default when `None`), until the first page with
-/// `more: false`, which may be empty. On a session without `pages/1`, `SCHEMA_UNSUPPORTED`,
-/// sent nowhere.
-///
-/// # Errors
-///
-/// The first page refused (its envelope, unchanged), a transport failure, or a page that
-/// breaks the form (`next_page_token` present exactly when `more`; a token never repeats):
-/// `INTERNAL_ERROR`.
-pub async fn traverse_on<S>(
-    client: &mut ControlClient<S>,
-    subject: InspectSubject,
-    limit: Option<u32>,
-) -> Result<Vec<serde_json::Value>, Box<Envelope<serde_json::Value>>>
-where
-    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send,
-{
-    if let Some(refused) = pages_unsupported(client) {
-        return Err(Box::new(refused));
+/// ⟨PC4b⟩ The page size every in-tree enumeration reads with (ruled 2026-11-28). The page's
+/// byte budget still bounds each answer; a page may come back with fewer items.
+pub(crate) const ENUMERATION_PAGE_LIMIT: u32 = 500;
+
+/// ⟨PC4b⟩ The whole read of `subject` (no preview, `cwd` or `redact`): the request a
+/// traversal pages through ([`traverse_request`]).
+#[must_use]
+pub(crate) fn traversal_of(subject: InspectSubject) -> InspectRequest {
+    InspectRequest {
+        subject,
+        preview: None,
+        cwd: None,
+        redact: false,
+        select: None,
+        page: None,
     }
+}
+
+/// ⟨PC4b⟩ A traversal ([`traverse_on`]): every item, by ID, the `preview` its pages carried,
+/// every distinct warning, and the last page's envelope.
+#[derive(Debug)]
+pub struct Traversal {
+    /// Every item, in page order (by ID).
+    pub items: Vec<serde_json::Value>,
+    /// The `preview` the pages carried, when one was asked for.
+    pub preview: Option<serde_json::Value>,
+    /// Every distinct warning the pages carried, in order.
+    pub warnings: Vec<heimdall_contract::envelope::Warning>,
+    /// The last page's envelope (its `items` taken).
+    pub last: Envelope<serde_json::Value>,
+}
+
+/// ⟨PC4b⟩ Whether `env` refuses a page token (`page_token_invalid`): the token went stale (a
+/// restore, a new page key) or was refused for its scope.
+fn token_refused(env: &Envelope<serde_json::Value>) -> bool {
+    env.code == Code::UsageError
+        && env.data["error"]["reason"].as_str() == Some(reason::PAGE_TOKEN_INVALID)
+}
+
+/// One pass of [`traverse_on`]: every page of `whole`, `limit` per page, until the first page
+/// with `more: false`.
+async fn traverse_pass<S: crate::cli::Session>(
+    s: &mut S,
+    whole: &InspectRequest,
+    limit: Option<u32>,
+) -> Result<Traversal, Box<Envelope<serde_json::Value>>> {
     let malformed = || {
         Box::new(crate::output::error_value(error(
             Code::InternalError,
@@ -300,21 +296,19 @@ where
         )))
     };
     let mut items = Vec::new();
+    let mut warnings: Vec<heimdall_contract::envelope::Warning> = Vec::new();
     let mut token: Option<PageToken> = None;
     let mut seen: BTreeSet<String> = BTreeSet::new();
     loop {
-        let page = PageRequest {
-            limit,
-            token: token.clone(),
-        };
-        let env = client
-            .request(pages_request(subject, None, Some(page)))
-            .await
-            .map_err(|e| {
-                Box::new(crate::output::error_value(transport_failure_envelope(
-                    &e, false,
-                )))
-            })?;
+        let request = Request::Inspect(InspectRequest {
+            select: None,
+            page: Some(PageRequest {
+                limit,
+                token: token.clone(),
+            }),
+            ..whole.clone()
+        });
+        let mut env = s.request(request).await;
         if !env.code.is_success() {
             return Err(Box::new(env));
         }
@@ -325,16 +319,188 @@ where
                 Some(serde_json::from_value::<PageToken>(t.clone()).map_err(|_| malformed())?)
             }
         };
-        let serde_json::Value::Array(page_items) = env.data["items"].clone() else {
+        let serde_json::Value::Array(page_items) = env.data["items"].take() else {
             return Err(malformed());
         };
         items.extend(page_items);
+        for w in std::mem::take(&mut env.warnings) {
+            if !warnings.contains(&w) {
+                warnings.push(w);
+            }
+        }
         match (more, next) {
-            (false, None) => return Ok(items),
+            (false, None) => {
+                let preview = env.data.get_mut("preview").map(serde_json::Value::take);
+                return Ok(Traversal {
+                    items,
+                    preview,
+                    warnings,
+                    last: env,
+                });
+            }
             (true, Some(next)) if seen.insert(next.as_str().to_owned()) => token = Some(next),
             _ => return Err(malformed()),
         }
     }
+}
+
+/// ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1): every item of `whole`'s subject this caller may read,
+/// page by page (`limit` per page, the runtime's default when `None`; ⟨PC4b⟩ `whole`'s
+/// `preview`, `cwd` and `redact` on every page), until the first page with `more: false`,
+/// which may be empty. On a session without `pages/1`, `SCHEMA_UNSUPPORTED`, sent nowhere.
+/// ⟨PC4b⟩ A page token refused partway (`page_token_invalid`: it went stale, as after a
+/// restore) restarts the traversal once from the first page; nothing read before a refusal
+/// is kept, so a partial list is never answered as a whole one.
+///
+/// # Errors
+///
+/// The first page refused (its envelope, unchanged; a second token refusal after the
+/// restart), a transport failure, or a page that breaks the form (`next_page_token` present
+/// exactly when `more`; a token never repeats): `INTERNAL_ERROR`.
+pub async fn traverse_on<S: crate::cli::Session>(
+    s: &mut S,
+    whole: &InspectRequest,
+    limit: Option<u32>,
+) -> Result<Traversal, Box<Envelope<serde_json::Value>>> {
+    if !s.serves_pages() {
+        return Err(Box::new(crate::output::error_value(error(
+            Code::SchemaUnsupported,
+            "the runtime does not serve select or page (pages/1)",
+        ))));
+    }
+    match traverse_pass(s, whole, limit).await {
+        Err(refused) if token_refused(&refused) => traverse_pass(s, whole, limit).await,
+        other => other,
+    }
+}
+
+/// ⟨PC4b⟩ The enumeration of a list subject: `whole` read by traversal ([`traverse_on`],
+/// [`ENUMERATION_PAGE_LIMIT`] per page),
+/// answered as the whole read answered it: the last page's envelope, every distinct warning,
+/// and `data` the list under the whole read's key in the whole read's order, with the
+/// `preview` the pages carried ([`assemble`]). `own`, this session's environment (the hello's),
+/// puts the own environment first in an environments listing and names it
+/// (`environment_id`).
+///
+/// An item that exists for the whole traversal appears exactly once; one added or removed
+/// during it may or may not appear. What a whole read carries beside its list (the operation
+/// `counts`, the projection `record`, the policies' `default_profiles`, an environments
+/// listing's `enrolled` and own record) no page carries, so it is not here.
+///
+/// # Errors
+///
+/// As [`traverse_on`]: nothing is answered but the complete list.
+pub(crate) async fn traverse_request<S: crate::cli::Session>(
+    s: &mut S,
+    whole: InspectRequest,
+    own: Option<&heimdall_contract::ids::EnvironmentId>,
+) -> Result<Envelope<serde_json::Value>, Box<Envelope<serde_json::Value>>> {
+    let subject = whole.subject;
+    let pass = traverse_on(s, &whole, Some(ENUMERATION_PAGE_LIMIT)).await?;
+    let mut env = pass.last;
+    env.warnings = pass.warnings;
+    env.data = assemble(subject, pass.items, pass.preview, own);
+    Ok(env)
+}
+
+/// ⟨PC4b⟩ [`traverse_request`] of `subject`'s whole read, its data only.
+///
+/// # Errors
+///
+/// As [`traverse_on`].
+pub(crate) async fn traverse_list<S: crate::cli::Session>(
+    s: &mut S,
+    subject: InspectSubject,
+) -> Result<serde_json::Value, Box<Envelope<serde_json::Value>>> {
+    traverse_request(s, traversal_of(subject), None)
+        .await
+        .map(|env| env.data)
+}
+
+/// A timestamp field of `item`, for ordering (an unreadable one sorts first).
+fn at(item: &serde_json::Value, field: &str) -> Option<heimdall_contract::Timestamp> {
+    item.get(field)
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+}
+
+/// A string field of `item`.
+fn text<'a>(item: &'a serde_json::Value, field: &str) -> &'a str {
+    item.get(field)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("")
+}
+
+/// ⟨PC4b⟩ A traversal's items (by ID) as `subject`'s whole read lists them: under its key, in
+/// its order (destinations by alias, then ID; operations open before unresolved, each by
+/// creation, then ID; decisions by creation, then ID; connections by start, then ID; an
+/// environments listing its own environment first; every other subject by ID, as its whole
+/// read), with the `preview` the pages carried.
+pub(crate) fn assemble(
+    subject: InspectSubject,
+    mut items: Vec<serde_json::Value>,
+    preview: Option<serde_json::Value>,
+    own: Option<&heimdall_contract::ids::EnvironmentId>,
+) -> serde_json::Value {
+    let key = match subject {
+        InspectSubject::Environments => {
+            // The owner's listing is of views (`items`, by `environment_id`); any other role
+            // reads its own environment's record alone (`environments`).
+            if !items.is_empty() && items.iter().all(|i| i.get("environment_id").is_some()) {
+                "items"
+            } else {
+                "environments"
+            }
+        }
+        InspectSubject::Grants => "grants",
+        InspectSubject::Bindings => "bindings",
+        InspectSubject::Operations => "operations",
+        InspectSubject::Decisions => "decisions",
+        InspectSubject::Identities => "identities",
+        InspectSubject::Projections => "projections",
+        InspectSubject::Enrollments => "enrollments",
+        InspectSubject::Connections => "connections",
+        _ => "items",
+    };
+    match subject {
+        InspectSubject::Destinations => items.sort_by(|a, b| {
+            (text(a, "alias"), text(a, "destination_id"))
+                .cmp(&(text(b, "alias"), text(b, "destination_id")))
+        }),
+        InspectSubject::Operations => items.sort_by_key(|o| {
+            (
+                text(o, "state") == "outcome_unknown",
+                at(o, "created_at"),
+                text(o, "operation_id").to_owned(),
+            )
+        }),
+        InspectSubject::Decisions => {
+            items.sort_by_key(|d| (at(d, "created_at"), text(d, "decision_id").to_owned()))
+        }
+        InspectSubject::Connections => {
+            items.sort_by_key(|c| (at(c, "started_at"), text(c, "id").to_owned()));
+        }
+        InspectSubject::Environments => {
+            if let Some(own) = own {
+                // A stable sort: the own environment first, the rest as the pages listed them.
+                items.sort_by_key(|e| text(e, "environment_id") != own.as_str());
+            }
+        }
+        _ => {}
+    }
+    let mut map = serde_json::Map::new();
+    if subject == InspectSubject::Environments
+        && let Some(own) = own
+    {
+        map.insert(
+            "environment_id".to_owned(),
+            serde_json::Value::String(own.to_string()),
+        );
+    }
+    map.insert(key.to_owned(), serde_json::Value::Array(items));
+    if let Some(preview) = preview {
+        map.insert("preview".to_owned(), preview);
+    }
+    serde_json::Value::Object(map)
 }
 
 /// ⟨rev7⟩ m07-plan U3 build step 1 (ADR-0013 §6.3, S3): the answer of a point lookup, the one
@@ -433,30 +599,26 @@ pub(crate) async fn lookup<S: crate::cli::Session>(
 
 /// ⟨rev7⟩ Test seam: the answer a runtime gives `request` when a fake holds the whole read
 /// `whole` of its subject. A `select` answers `{items, missing}` from `whole`'s list (by the
-/// subject's ID field, and by `alias` for destinations); any other request gets `whole`.
+/// subject's ID field, and by `alias` for destinations); ⟨PC4b⟩ a `page` answers that list
+/// by ID as one last page (`{items, more: false}`, with `whole`'s `preview`); any other
+/// request gets `whole`.
 #[cfg(test)]
 pub(crate) fn answered(request: &Request, whole: serde_json::Value) -> serde_json::Value {
     let Request::Inspect(InspectRequest {
         subject,
-        select: Some(select),
+        select,
+        page,
         ..
     }) = request
     else {
         return whole;
     };
-    let (key, id) = match subject {
-        InspectSubject::Environments => ("items", "environment_id"),
-        InspectSubject::Profiles => ("items", "profile_id"),
-        InspectSubject::Destinations => ("items", "destination_id"),
-        InspectSubject::Grants => ("grants", "grant_id"),
-        InspectSubject::Bindings => ("bindings", "binding_id"),
-        InspectSubject::Operations => ("operations", "operation_id"),
-        InspectSubject::Decisions => ("decisions", "decision_id"),
-        InspectSubject::Identities => ("identities", "identity_id"),
-        InspectSubject::Enrollments => ("enrollments", "enrollment_id"),
-        InspectSubject::Policies => ("items", "policy_id"),
-        _ => ("items", "id"),
+    let select = match (select, page) {
+        (Some(select), _) => select,
+        (None, Some(_)) => return one_page(*subject, &whole),
+        (None, None) => return whole,
     };
+    let (key, id) = listing_of(*subject, &whole);
     let list = whole[key].as_array().cloned().unwrap_or_default();
     let mut items = Vec::new();
     let mut missing = Vec::new();
@@ -478,6 +640,43 @@ pub(crate) fn answered(request: &Request, whole: serde_json::Value) -> serde_jso
         }
     }
     serde_json::json!({ "items": items, "missing": missing })
+}
+
+/// The subject's list key and item ID field in a whole read (test seam).
+#[cfg(test)]
+fn listing_of(subject: InspectSubject, whole: &serde_json::Value) -> (&'static str, &'static str) {
+    match subject {
+        InspectSubject::Environments if whole.get("items").is_none() => ("environments", "id"),
+        InspectSubject::Environments => ("items", "environment_id"),
+        InspectSubject::Profiles => ("items", "profile_id"),
+        InspectSubject::Destinations => ("items", "destination_id"),
+        InspectSubject::Grants => ("grants", "grant_id"),
+        InspectSubject::Bindings => ("bindings", "binding_id"),
+        InspectSubject::Operations => ("operations", "operation_id"),
+        InspectSubject::Decisions => ("decisions", "decision_id"),
+        InspectSubject::Identities => ("identities", "identity_id"),
+        InspectSubject::Projections => ("projections", "id"),
+        InspectSubject::Enrollments => ("enrollments", "enrollment_id"),
+        InspectSubject::Connections => ("connections", "id"),
+        InspectSubject::Policies => ("items", "policy_id"),
+        _ => ("items", "id"),
+    }
+}
+
+/// ⟨PC4b⟩ Test seam: `whole`'s list as one last page, by ID (as the runtime pages it).
+#[cfg(test)]
+fn one_page(subject: InspectSubject, whole: &serde_json::Value) -> serde_json::Value {
+    if !whole.is_object() || whole.get("error").is_some() {
+        return whole.clone();
+    }
+    let (key, id) = listing_of(subject, whole);
+    let mut items = whole[key].as_array().cloned().unwrap_or_default();
+    items.sort_by(|a, b| text(a, id).cmp(text(b, id)));
+    let mut page = serde_json::json!({ "items": items, "more": false });
+    if let Some(preview) = whole.get("preview") {
+        page["preview"] = preview.clone();
+    }
+    page
 }
 
 fn launch_error(e: &LaunchError) -> Envelope<ErrorData> {
@@ -889,10 +1088,65 @@ mod pages_tests {
         }
     }
 
+    /// ⟨PC4b⟩ Pages `[{b}, {a}]` then `[{c}]` (destinations `{destination_id, alias}`), and
+    /// refuses the second page's token (`page_token_invalid`, as after a restore) the first
+    /// `stale` times it is sent; counts every dispatched request.
+    #[derive(Clone, Default)]
+    struct Stale {
+        calls: Arc<AtomicUsize>,
+        stale: Arc<AtomicUsize>,
+    }
+
+    #[async_trait::async_trait]
+    impl Dispatcher for Stale {
+        async fn dispatch(
+            &self,
+            _session: &SessionInfo,
+            request: Request,
+        ) -> Envelope<serde_json::Value> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let Request::Inspect(InspectRequest {
+                page: Some(page), ..
+            }) = request
+            else {
+                return crate::output::error_value(error(Code::UsageError, "pages only"));
+            };
+            let item =
+                |id: &str, alias: &str| serde_json::json!({ "destination_id": id, "alias": alias });
+            if page.token.is_none() {
+                return Envelope::ok(serde_json::json!({
+                    "items": [item("dst-a", "zeta"), item("dst-b", "alpha")],
+                    "more": true,
+                    "next_page_token": "AAAA",
+                }));
+            }
+            let left = self.stale.load(Ordering::SeqCst);
+            if left > 0 {
+                self.stale.store(left - 1, Ordering::SeqCst);
+                return crate::output::error_value(
+                    heimdall_app::OpError::new(Code::UsageError, "stale".to_owned())
+                        .with_reason(reason::PAGE_TOKEN_INVALID)
+                        .with_effect(EffectStatus::None)
+                        .into_envelope(),
+                );
+            }
+            Envelope::ok(serde_json::json!({ "items": [item("dst-c", "mid")], "more": false }))
+        }
+
+        async fn subscribe(
+            &self,
+            _session: &SessionInfo,
+            _filter: EventFilter,
+            _from: Option<Cursor>,
+        ) -> Result<SubscriptionStart, Box<Envelope<ErrorData>>> {
+            Err(Box::new(error(Code::UsageError, "no subscriptions")))
+        }
+    }
+
     /// A session whose hello offers `offer`, served by `dispatcher`.
-    async fn session(
+    async fn session<D: Dispatcher + 'static>(
         offer: BTreeSet<String>,
-        dispatcher: Pages,
+        dispatcher: D,
     ) -> ControlClient<tokio::io::DuplexStream> {
         let (server, stream) = tokio::io::duplex(1 << 16);
         tokio::spawn(async move {
@@ -977,9 +1231,13 @@ mod pages_tests {
             .await
             .unwrap_err();
         assert_eq!(err.code, Code::SchemaUnsupported);
-        let err = traverse_on(&mut client, InspectSubject::Destinations, None)
-            .await
-            .unwrap_err();
+        let err = traverse_on(
+            &mut client,
+            &traversal_of(InspectSubject::Destinations),
+            None,
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.code, Code::SchemaUnsupported);
         assert_eq!(dispatcher.calls.load(Ordering::SeqCst), 0, "nothing sent");
         let env = client
@@ -998,15 +1256,75 @@ mod pages_tests {
         let dispatcher = Pages::default();
         let mut client = session(server_capabilities(), dispatcher.clone()).await;
         assert!(client.server().capabilities.contains(capability::PAGES_V1));
-        let items = traverse_on(&mut client, InspectSubject::Destinations, Some(2))
-            .await
-            .unwrap();
+        let items = traverse_on(
+            &mut client,
+            &traversal_of(InspectSubject::Destinations),
+            Some(2),
+        )
+        .await
+        .unwrap()
+        .items;
         assert_eq!(items, [1, 2, 3].map(serde_json::Value::from));
         assert_eq!(dispatcher.calls.load(Ordering::SeqCst), 2);
         let selected = lookup(&mut client, InspectSubject::Destinations, &a(), &[])
             .await
             .unwrap();
         assert_eq!(selected.missing, ["dst-a"]);
+    }
+
+    /// ⟨PC4b⟩ `traversal_restarts_once_on_a_stale_token`: a page token refused partway
+    /// (`page_token_invalid`) restarts the traversal from the first page, once, and it
+    /// completes with every item exactly once, assembled as the whole read lists destinations
+    /// (by alias, under `items`); refused again after the restart, the refusal is answered and
+    /// nothing partial is.
+    #[tokio::test]
+    async fn traversal_restarts_once_on_a_stale_token() {
+        let once = Stale::default();
+        once.stale.store(1, Ordering::SeqCst);
+        let mut client = session(server_capabilities(), once.clone()).await;
+        let env = traverse_request(
+            &mut client,
+            traversal_of(InspectSubject::Destinations),
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(env.code, Code::Ok);
+        let aliases: Vec<&str> = env.data["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["alias"].as_str().unwrap())
+            .collect();
+        assert_eq!(aliases, ["alpha", "mid", "zeta"], "{}", env.data);
+        assert_eq!(
+            env.data.as_object().unwrap().len(),
+            1,
+            "no page field: {}",
+            env.data
+        );
+        // First page, refused second, first again, second.
+        assert_eq!(once.calls.load(Ordering::SeqCst), 4);
+
+        let twice = Stale::default();
+        twice.stale.store(2, Ordering::SeqCst);
+        let mut client = session(server_capabilities(), twice.clone()).await;
+        let refused = traverse_request(
+            &mut client,
+            traversal_of(InspectSubject::Destinations),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(refused.code, Code::UsageError);
+        assert_eq!(
+            refused.data["error"]["reason"],
+            reason::PAGE_TOKEN_INVALID,
+            "{:?}",
+            refused.data
+        );
+        assert!(refused.data.get("items").is_none(), "nothing partial");
+        assert_eq!(twice.calls.load(Ordering::SeqCst), 4, "restarted once only");
     }
 }
 

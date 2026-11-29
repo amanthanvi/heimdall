@@ -56,12 +56,19 @@ class Journey:
             result = client.request(kind, **fields)
             return {"result": result, "requests_sent": len(client.sent)}
 
-    def attend(self):
-        # Only this denial probe sends Attend. The wrapper allowlist never sends it.
+    def inspect_all(self, subject, fields=None):
+        # Every item of a list, read by its pages (`Client.inspect_all`).
         with self.connect() as client:
-            before = client.request("inspect", subject="bindings")
+            result = client.inspect_all(subject, **(fields or {}))
+            return {"result": result, "requests_sent": len(client.sent)}
+
+    def attend(self):
+        # Only this denial probe sends Attend. The wrapper allowlist never sends it. The
+        # bindings are read whole by their pages, before and after.
+        with self.connect() as client:
+            before = client.inspect_all("bindings")
             denied = client._result(client._exchange("attend"))
-            after = client.request("inspect", subject="bindings")
+            after = client.inspect_all("bindings")
             return {"before": before, "denied": denied, "after": after}
 
     def subscribe(self, filter=None):
@@ -128,6 +135,7 @@ class Journey:
 COMMANDS = {
     "hello": Journey.hello,
     "request": Journey.request,
+    "inspect_all": Journey.inspect_all,
     "attend": Journey.attend,
     "subscribe": Journey.subscribe,
     "step": Journey.step,

@@ -365,6 +365,15 @@
             "null"
           ]
         },
+        "limit_bytes": {
+          "description": "⟨rev7; PC4⟩ A `USAGE_ERROR` / `response_too_large` refusal's [`ResponseTooLarge`]\nlimit: the budget or frame limit the answer would exceed, in bytes (ADR-0013 §4, D19).\nAdditive: set only on that refusal, omitted otherwise.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "message": {
           "description": "Human text; may change without breaking callers; never contains secrets.",
           "type": "string"

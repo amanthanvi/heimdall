@@ -14,7 +14,7 @@ sys.path.insert(0, "examples/reference-wrapper")  # Isolated mode leaves it off 
 from reference_wrapper import Client, code_defaults
 
 with Client(sys.argv[1], sys.argv[2]) as client:
-    result = client.request("inspect", subject="destinations")
+    result = client.inspect_all("destinations")
     outcome = code_defaults(result)
     if outcome.success:
         print(result["data"]["items"])
@@ -66,6 +66,23 @@ reason in `data.error.reason` (`cursor_invalid`, `history_trimmed` or
 The client closes the connection and raises `ProtocolError` if the payload
 fails either check.
 Use the names in `REQUESTS` and the request fields in the protocol document.
+
+Read a whole list with `Client.inspect_all(subject)`. It reads the list in pages
+(`pages/1`, 500 items a page) until the last one, and returns one envelope:
+`data.items` holds every item in page order (by ID), with no page fields. An item
+that exists for the whole read appears exactly once. An item added or removed
+during the read may or may not appear. A refused page is returned as it is, and
+nothing read before it is kept. A page token refused as stale (`page_token_invalid`,
+for example after a restore) restarts the read once from the first page. A runtime
+without `pages/1` gets nothing sent and a local `SCHEMA_UNSUPPORTED`. `request("inspect",
+...)` stays one whole read, and it refuses `select` and `page`.
+A whole read too large for one answer is `USAGE_ERROR` with reason
+`response_too_large`, effect `none` and next `narrow_request`; `data.error.limit_bytes`
+gives the limit. A reply too large to send after its request ran is the same code and
+reason, but keeps the request's effect (`applied`, `partial` or `unknown`) and its
+`operation_id`, with next `observe`: observe the operation for the result, and never
+retry it as if nothing happened. `code_defaults` reads that effect and next action from
+the envelope.
 Set `asynchronous=True` when classifying an `ACCEPTED` result requested
 asynchronously. `LAUNCH_FAILED` follows the CLI's exit convention of 126 for
 `data.error.reason == "not_executable"` and 127 for other launch failures.

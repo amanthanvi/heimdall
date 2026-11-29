@@ -214,6 +214,18 @@ ends on `more: false`, including an empty terminal page. Select and page
 are mutually exclusive. These are catalog pages, distinct from the
 currently supported `observe` event pages. See [ADR-0013 §6.1–6.2][paging].
 
+Every in-tree reader of a whole list traverses it this way: the CLI's list
+commands, the TUI and the reference wrapper's `inspect_all` (PC4b). Each asks
+for pages of 500 items, and each page still stops at the byte budget. A
+traversal shows every item that exists for its whole duration exactly once;
+an item added or removed during it may or may not appear. A token refused
+partway (`page_token_invalid`, for example after a restore) restarts the
+traversal once from the first page. A second refusal is reported, and no
+partial list is shown. A page carries only items and an asked-for `preview`.
+A reader that needs anything else from a whole read, such as `operations`'
+`counts`, the projection `record` or the policies' `default_profiles`, keeps
+that whole read. Over the budget, that read is refused.
+
 ### Idempotency and observation
 
 Mint a fresh `request_id` for each logical request that takes one. It is a
@@ -378,10 +390,13 @@ envelope shapes.
   the operation's own `state`. Read the recorded operation result for the
   work's outcome. The request schema describes the wait field but leaves this
   response behavior to `app::operations::observe`.
-- Current oversized control responses can be replaced by a correlated
-  `INTERNAL_ERROR` from `ipc::session::send_or_internal`. The proposed typed
-  refusal and preservation of a dispatched operation's effect are future
-  behavior.
+- An oversized control response is never `INTERNAL_ERROR` (revision 7, D19). A
+  read over the budget is refused before anything is sent: `USAGE_ERROR` /
+  `response_too_large`, effect `none`, next `narrow_request`, with `limit_bytes`
+  (and, for a list, the narrowing to use). A reply to a request that already ran
+  keeps its true effect: `applied` for a settled mutation, `unknown` for an
+  uncertain one, with the operation ID and next `observe`. Read the effect field,
+  never infer "nothing happened" from the reason.
 
 [client-schema]: ../../schemas/public-api/ipc.client-message.schema.json
 [server-schema]: ../../schemas/public-api/ipc.server-message.schema.json

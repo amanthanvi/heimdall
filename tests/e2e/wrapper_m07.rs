@@ -81,6 +81,7 @@ mod names {
     pub const CONTROL_ENDPOINT: &str = "control_endpoint";
     pub const HELLO: &str = "hello";
     pub const REQUEST: &str = "request";
+    pub const INSPECT_ALL: &str = "inspect_all";
     pub const ATTEND: &str = "attend";
     pub const SUBSCRIBE: &str = "subscribe";
     pub const STEP: &str = "step";
@@ -618,6 +619,20 @@ fn hello_inspect_and_version_skew() {
     let inspect = driver.request(names::INSPECT, json!({"subject":"destinations"}));
     code(&inspect, "OK");
     assert!(inspect["data"]["items"].is_array());
+    // ⟨PC4b⟩ The whole list by its pages (`pages/1`): the same items, no page fields.
+    let all = driver.call(names::INSPECT_ALL, json!({"subject":"destinations"}));
+    code(&all["result"], "OK");
+    let by_id = |items: &Value| {
+        let mut items = items.as_array().unwrap().clone();
+        items.sort_by_key(|i| i["destination_id"].as_str().unwrap().to_owned());
+        items
+    };
+    assert_eq!(
+        by_id(&all["result"]["data"]["items"]),
+        by_id(&inspect["data"]["items"])
+    );
+    assert!(all["result"]["data"].get("more").is_none());
+    assert!(all["result"]["data"].get("next_page_token").is_none());
     for options in [
         json!({"major":"2"}),
         json!({

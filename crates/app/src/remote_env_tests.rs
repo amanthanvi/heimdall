@@ -373,6 +373,7 @@ fn approval_required(decision_ref: &str) -> Envelope<serde_json::Value> {
         unit: None,
         section: None,
         narrow: None,
+        limit_bytes: None,
     };
     Envelope {
         state: OperationState::AwaitingApproval,
@@ -1161,6 +1162,7 @@ fn runner_errors_pass_through_and_bundles_round_trip() {
         unit: None,
         section: None,
         narrow: None,
+        limit_bytes: None,
     };
     let envelope = Envelope {
         state: OperationState::Failed,
@@ -2032,6 +2034,7 @@ async fn the_endpoint_announcement_reports_each_runner() {
                         unit: None,
                         section: None,
                         narrow: None,
+                        limit_bytes: None,
                     },
                     setup: None,
                 })

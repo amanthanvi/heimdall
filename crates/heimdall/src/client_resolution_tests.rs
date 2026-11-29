@@ -3,12 +3,17 @@
 //!
 //! Every production read of a list subject names `InspectSubject::<List>` in the statement
 //! that sends it. A statement that reads through the point lookup (`client::lookup`, or a
-//! helper named `lookup…` over it) is a resolution. Any other is a whole read, and a whole
-//! read (or a traversal) is allowed only at an enumeration site in [`ENUMERATIONS`], each
-//! with its reason. Patterns (`InspectSubject::X =>`, `| InspectSubject::X`) and comparisons
-//! serve or route a request and read nothing. Test modules and `*_tests.rs` files are not
-//! production code. The TUI (`crates/heimdall/src/tui/`) keeps its whole reads until its
-//! paged loading (m07-plan U6), so it is out of this check's scope.
+//! helper named `lookup…` over it) is a resolution. ⟨PC4b⟩ A statement that reads through a
+//! traversal (`client::traverse_on`, or a helper named `travers…` over it, `traversal_of`
+//! included) is an enumeration that pages ([`TRAVERSALS`] lists the ones that must). Any
+//! other is a whole read, allowed only at a site in [`ENUMERATIONS`], each with its reason:
+//! since PC4b (ADR-0013 §6.1, ruled 2026-11-28) only the whole reads that carry what no page
+//! carries ("needs whole-read metadata"), and the runner view. Patterns
+//! (`InspectSubject::X =>`, `| InspectSubject::X`) and comparisons serve or route a request
+//! and read nothing. Test modules and `*_tests.rs` files are not production code. The TUI
+//! (`crates/heimdall/src/tui/`) names its subjects in a table, not in the statement that
+//! sends them, so it is out of this check's scope; its worker's own tests check which of its
+//! listings traverse.
 
 #![allow(clippy::expect_used)]
 
@@ -31,7 +36,8 @@ const LIST_SUBJECTS: &[&str] = &[
     "Policies",
 ];
 
-/// `(file, function, subject, reason)`: the enumeration sites that read a whole list.
+/// `(file, function, subject, reason)`: the sites that still read a whole list, each with its
+/// reason. ⟨PC4b⟩ Every other enumeration traverses ([`TRAVERSALS`]).
 const ENUMERATIONS: &[(&str, &str, &str, &str)] = &[
     (
         "app/src/remote_env.rs",
@@ -40,172 +46,103 @@ const ENUMERATIONS: &[(&str, &str, &str, &str)] = &[
         "the runner view shows the runner's own environments listing as its role reads it (one record); a runner may be an older runtime without pages/1",
     ),
     (
-        "heimdall/src/catalog_cmd.rs",
-        "destination_flow",
-        "Destinations",
-        "`destination list`: list output",
-    ),
-    (
-        "heimdall/src/catalog_cmd.rs",
-        "identity_flow",
-        "Identities",
-        "`identity list`: list output",
-    ),
-    (
-        "heimdall/src/catalog_cmd.rs",
-        "profile_flow",
-        "Profiles",
-        "`profile list`: list output",
-    ),
-    (
-        "heimdall/src/cli.rs",
-        "run_client",
-        "Decisions",
-        "`decision list`: list output",
-    ),
-    (
         "heimdall/src/cli.rs",
         "status",
         "Operations",
-        "`status`: counts and listings of every record",
-    ),
-    (
-        "heimdall/src/cli.rs",
-        "status",
-        "Decisions",
-        "`status`: counts and listings of every record",
-    ),
-    (
-        "heimdall/src/cli.rs",
-        "status",
-        "Environments",
-        "`status`: counts and listings of every record",
-    ),
-    (
-        "heimdall/src/cli.rs",
-        "status",
-        "Bindings",
-        "`status`: counts and listings of every record",
-    ),
-    (
-        "heimdall/src/cli.rs",
-        "status",
-        "Grants",
-        "`status`: counts and listings of every record",
-    ),
-    (
-        "heimdall/src/cli.rs",
-        "status",
-        "Policies",
-        "`status`: counts and listings of every record",
-    ),
-    (
-        "heimdall/src/connect_cmd.rs",
-        "covering_profile",
-        "Profiles",
-        "a search by content: the one profile whose pairs contain the pair needs every profile (none, or several, refuses); no selector names it",
-    ),
-    (
-        "heimdall/src/connections_cmd.rs",
-        "list",
-        "Connections",
-        "`connections`: list output",
-    ),
-    (
-        "heimdall/src/container_cmd.rs",
-        "resolve",
-        "Environments",
-        "a label is a search over the set (an ID is a point lookup)",
-    ),
-    (
-        "heimdall/src/enroll_cmd.rs",
-        "status",
-        "Enrollments",
-        "`enroll status`: list output",
-    ),
-    (
-        "heimdall/src/launch_flow.rs",
-        "fresh_identities",
-        "Identities",
-        "the pre-launch check's view: the static selection's entries name identities by fingerprint, a search by content over every identity",
+        "needs whole-read metadata: `counts` (every state's count, settled ones included), which no page carries",
     ),
     (
         "heimdall/src/launch_flow.rs",
         "projection_record",
         "Projections",
-        "the projection record rides only on the whole read until U3-3's typed `projections` view (ruled 2026-11-25; a select answers items, not the record)",
-    ),
-    (
-        "heimdall/src/m05_cmd.rs",
-        "pending_extension",
-        "Decisions",
-        "a search by content: the widening record raised for the policy",
-    ),
-    (
-        "heimdall/src/m05_cmd.rs",
-        "personal_delta",
-        "Profiles",
-        "the dry-run preview rides on the read; no item is used",
+        "needs whole-read metadata: the projection `record`, which no page carries (ruled 2026-11-25; until U3-3's typed `projections` view)",
     ),
     (
         "heimdall/src/m05_cmd.rs",
         "policies",
         "Policies",
-        "the policies view (every policy and the default profiles), searched by content",
+        "needs whole-read metadata: `default_profiles` (this environment's default profile), which no page carries; the policies themselves are listed by traversal (`policy_items`)",
     ),
     (
         "heimdall/src/setup_cmd.rs",
         "offer_personal_default",
         "Policies",
-        "a search by content: a personal default that already applies here",
+        "needs whole-read metadata: `default_profiles` (the evident profile), which no page carries; the same read's policies are searched by content",
     ),
     (
         "heimdall/src/setup_cmd.rs",
         "offer_personal_default",
         "Environments",
-        "this environment's own ID, a field of the environments view, not a list item",
+        "needs whole-read metadata: this environment's own ID (`environment_id`); the hello carries it, but the `Session` seam this flow runs on does not expose it",
     ),
+    (
+        "heimdall/src/setup_cmd.rs",
+        "status",
+        "Projections",
+        "needs whole-read metadata: `setup status` shows the projection `record`, which no page carries, beside the resources",
+    ),
+    (
+        "heimdall/src/uninstall_cmd.rs",
+        "uninstall_after_recovery",
+        "Projections",
+        "needs whole-read metadata: whether anything is installed is the projection `record`, which no page carries (the wait for the cleaner traverses the resources)",
+    ),
+];
+
+/// ⟨PC4b⟩ `(file, function, subject)`: the enumerations that read their whole list by
+/// traversal (ADR-0013 §6.1): the list commands, `status`, the searches by content, setup,
+/// uninstall and WSL. Each must be found reading through a traversal.
+const TRAVERSALS: &[(&str, &str, &str)] = &[
+    (
+        "heimdall/src/catalog_cmd.rs",
+        "destination_flow",
+        "Destinations",
+    ),
+    ("heimdall/src/catalog_cmd.rs", "identity_flow", "Identities"),
+    ("heimdall/src/catalog_cmd.rs", "profile_flow", "Profiles"),
+    ("heimdall/src/cli.rs", "run_client", "Decisions"),
+    ("heimdall/src/cli.rs", "status", "Decisions"),
+    ("heimdall/src/cli.rs", "status", "Environments"),
+    ("heimdall/src/cli.rs", "status", "Bindings"),
+    ("heimdall/src/cli.rs", "status", "Grants"),
+    ("heimdall/src/cli.rs", "status", "Policies"),
+    (
+        "heimdall/src/connect_cmd.rs",
+        "covering_profile",
+        "Profiles",
+    ),
+    ("heimdall/src/connections_cmd.rs", "list", "Connections"),
+    ("heimdall/src/container_cmd.rs", "resolve", "Environments"),
+    ("heimdall/src/enroll_cmd.rs", "status", "Enrollments"),
+    (
+        "heimdall/src/launch_flow.rs",
+        "fresh_identities",
+        "Identities",
+    ),
+    ("heimdall/src/m05_cmd.rs", "pending_extension", "Decisions"),
+    ("heimdall/src/m05_cmd.rs", "personal_delta", "Profiles"),
+    ("heimdall/src/m05_cmd.rs", "policy_items", "Policies"),
     (
         "heimdall/src/setup_cmd.rs",
         "offer_personal_default",
         "Profiles",
-        "\"the catalog's only profile\" needs every profile",
     ),
+    ("heimdall/src/setup_cmd.rs", "status", "Operations"),
     (
-        "heimdall/src/setup_cmd.rs",
-        "status",
-        "Projections",
-        "`setup status`: the projection resources and record (list output)",
-    ),
-    (
-        "heimdall/src/setup_cmd.rs",
-        "status",
+        "heimdall/src/uninstall_cmd.rs",
+        "uninstall_after_recovery",
         "Operations",
-        "`setup status`: every held setup operation, a search by state",
     ),
     (
         "heimdall/src/uninstall_cmd.rs",
         "uninstall_after_recovery",
         "Projections",
-        "whether anything is still installed: every projection resource",
     ),
-    (
-        "heimdall/src/uninstall_cmd.rs",
-        "uninstall_after_recovery",
-        "Operations",
-        "an open setup operation, a search by state over every operation",
-    ),
-    (
-        "heimdall/src/wsl_cmd.rs",
-        "status",
-        "Environments",
-        "`wsl status`: every WSL environment (list output)",
-    ),
+    ("heimdall/src/wsl_cmd.rs", "status", "Environments"),
     (
         "heimdall/src/wsl_cmd.rs",
         "uninstall_distributions",
         "Environments",
-        "uninstall ends every Mode A distribution: an enumeration",
     ),
 ];
 
@@ -287,6 +224,8 @@ struct Site {
     function: String,
     subject: String,
     lookup: bool,
+    /// ⟨PC4b⟩ It reads through a traversal.
+    traversal: bool,
 }
 
 /// The name of the last `fn` before byte `at` of `text`.
@@ -313,6 +252,30 @@ fn function_at(text: &str, at: usize) -> String {
 /// Whether the statement fragment reads through a point lookup (`lookup(` or `lookup_one(`).
 fn is_lookup(fragment: &str) -> bool {
     fragment.contains("lookup(") || fragment.contains("lookup_one(")
+}
+
+/// ⟨PC4b⟩ Whether the statement fragment reads through a traversal: it calls a function whose
+/// name starts `travers` (`traverse_on(`, `traverse_request(`, `traversal_of(`, a
+/// `traverse_…` helper), not where one is defined.
+fn is_traversal(fragment: &str) -> bool {
+    let mut rest = fragment;
+    while let Some(i) = rest.find("travers") {
+        let before = rest[..i].trim_end();
+        let ident_start = i == 0 || {
+            let b = rest.as_bytes()[i - 1];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
+        let tail = &rest[i..];
+        let ident: String = tail
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if ident_start && !before.ends_with("fn") && tail[ident.len()..].starts_with('(') {
+            return true;
+        }
+        rest = &rest[i + "travers".len()..];
+    }
+    false
 }
 
 /// Every site of `(file, text)` that names a list subject in a read.
@@ -344,11 +307,15 @@ fn sites(file: &str, text: &str) -> Vec<Site> {
             continue;
         }
         let statement = text[..start].rfind([';', '{', '}']).map_or(0, |k| k + 1);
+        // A traversal's request may be a struct literal (`traverse_read(s, InspectRequest {`):
+        // its statement runs back to the last `;` or `}`.
+        let call = text[..start].rfind([';', '}']).map_or(0, |k| k + 1);
         out.push(Site {
             file: file.to_owned(),
             function: function_at(text, start),
             subject,
             lookup: is_lookup(&text[statement..start]),
+            traversal: is_traversal(&text[call..start]),
         });
     }
     out
@@ -367,22 +334,19 @@ fn no_internal_resolution_traverses() {
         "the scan reads the CLI's sources"
     );
     let mut whole: BTreeSet<(String, String, String)> = BTreeSet::new();
+    let mut traversed: BTreeSet<(String, String, String)> = BTreeSet::new();
     let mut lookups = 0usize;
     for (file, text) in &files {
         for site in sites(file, text) {
             if site.lookup {
                 lookups += 1;
+            } else if site.traversal {
+                traversed.insert((site.file, site.function, site.subject));
             } else {
                 whole.insert((site.file, site.function, site.subject));
             }
         }
-        // A traversal is enumeration only, and none is a resolution: outside the client's own
-        // definitions there is none at all yet (an enumeration that adopts it joins the list).
         if file != "heimdall/src/client.rs" {
-            assert!(
-                !text.contains("traverse_on(") && !text.contains(".traverse("),
-                "{file}: a traversal outside the enumeration allow-list"
-            );
             // Every `select` is the point lookup's.
             assert!(
                 !text.contains("select: Some("),
@@ -390,6 +354,22 @@ fn no_internal_resolution_traverses() {
             );
         }
     }
+    // ⟨PC4b⟩ A traversal is an enumeration, never a resolution: each one is listed, and each
+    // listed enumeration traverses.
+    let must: BTreeSet<(String, String, String)> = TRAVERSALS
+        .iter()
+        .map(|(f, func, s)| ((*f).to_owned(), (*func).to_owned(), (*s).to_owned()))
+        .collect();
+    let missing: Vec<_> = must.difference(&traversed).collect();
+    assert!(
+        missing.is_empty(),
+        "enumerations that no longer traverse: {missing:#?}"
+    );
+    let unlisted: Vec<_> = traversed.difference(&must).collect();
+    assert!(
+        unlisted.is_empty(),
+        "traversals outside the enumeration list (a resolution must use client::lookup): {unlisted:#?}"
+    );
     let allowed: BTreeSet<(String, String, String)> = ENUMERATIONS
         .iter()
         .map(|(f, func, s, reason)| {
@@ -412,19 +392,37 @@ fn no_internal_resolution_traverses() {
     assert!(lookups >= 12, "{lookups} point lookups found");
 }
 
-/// The scanner itself: a whole read, a lookup, a pattern and a test module.
+/// The scanner itself: a whole read, a lookup, a pattern, ⟨PC4b⟩ a traversal (through a struct
+/// literal), a whole read in a function named `traverse…`, and a test module.
 #[test]
 fn the_scanner_tells_lookups_from_whole_reads() {
     let text = production(
         "fn a(s: &mut S) {\n    let x = inspect(s, InspectSubject::Profiles).await;\n}\n\
          fn b(s: &mut S) {\n    let y = crate::client::lookup(\n        s,\n        InspectSubject::Bindings,\n        &[],\n    );\n}\n\
          fn c(r: R) {\n    match r {\n        InspectSubject::Grants => 1,\n        InspectSubject::Capabilities | InspectSubject::Decisions => 2,\n    }\n}\n\
+         fn e(s: &mut S) {\n    let z = traverse_read(\n        s,\n        InspectRequest {\n            subject: InspectSubject::Decisions,\n        },\n    );\n}\n\
+         fn traverse_f(s: &mut S) {\n    let w = inspect(s, InspectSubject::Operations).await;\n}\n\
          #[cfg(test)]\nmod tests {\n    fn d() { inspect(s, InspectSubject::Policies); }\n}\n",
     );
     let found = sites("f.rs", &text);
-    let short: Vec<(&str, &str, bool)> = found
+    let short: Vec<(&str, &str, bool, bool)> = found
         .iter()
-        .map(|s| (s.function.as_str(), s.subject.as_str(), s.lookup))
+        .map(|s| {
+            (
+                s.function.as_str(),
+                s.subject.as_str(),
+                s.lookup,
+                s.traversal,
+            )
+        })
         .collect();
-    assert_eq!(short, [("a", "Profiles", false), ("b", "Bindings", true)]);
+    assert_eq!(
+        short,
+        [
+            ("a", "Profiles", false, false),
+            ("b", "Bindings", true, false),
+            ("e", "Decisions", false, true),
+            ("traverse_f", "Operations", false, false),
+        ]
+    );
 }

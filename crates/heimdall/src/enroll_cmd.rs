@@ -554,7 +554,8 @@ async fn status(ctx: &Ctx) -> Outcome {
         Ok(c) => c,
         Err(o) => return o,
     };
-    let view = match setup_cmd::inspect(&mut s, InspectSubject::Enrollments).await {
+    // ⟨PC4b⟩ Every enrollment record, by traversal.
+    let view = match setup_cmd::traverse_inspect(&mut s, InspectSubject::Enrollments).await {
         Ok(v) => v,
         Err(o) => return o,
     };

@@ -94,8 +94,8 @@
 use heimdall_contract::ids::{ProfileId, WorkId};
 use heimdall_contract::provider::IdentityEntrySource;
 use heimdall_contract::request::{
-    AccessPairRef, BindForm, BindRequest, EnsureData, EnsureRequest, InspectRequest,
-    InspectSubject, LaunchBinding, ProcessHolder, Request, WaitMode,
+    AccessPairRef, BindForm, BindRequest, EnsureData, EnsureRequest, InspectSubject, LaunchBinding,
+    ProcessHolder, Request, WaitMode,
 };
 use heimdall_contract::setup::ProjectionItem;
 use heimdall_contract::{Code, ExitCode};
@@ -557,20 +557,11 @@ async fn covering_profile(
     client: &mut Client,
     pair: &AccessPairRef,
 ) -> Result<(ProfileId, Vec<AccessPairRef>), Failure> {
-    let listed = client
-        .request(Request::Inspect(InspectRequest {
-            subject: InspectSubject::Profiles,
-            preview: None,
-            cwd: None,
-            redact: false,
-            select: None,
-            page: None,
-        }))
-        .await;
-    if !listed.code.is_success() {
-        return Err(Failure::of(listed));
-    }
-    let profiles = listed_items(&listed.data);
+    // ⟨PC4b⟩ Every profile, by traversal: a search by content needs the whole list.
+    let listed = crate::client::traverse_list(client, InspectSubject::Profiles)
+        .await
+        .map_err(|refused| Failure::of(*refused))?;
+    let profiles = listed_items(&listed);
     let chosen = choose_covering(&profiles, pair)?;
     let pairs = profiles
         .iter()
@@ -1503,7 +1494,7 @@ mod route_tests {
                 .ops
                 .inspect(
                     &s.who,
-                    InspectRequest {
+                    heimdall_contract::request::InspectRequest {
                         subject: InspectSubject::Destinations,
                         preview: None,
                         cwd: None,

@@ -1,0 +1,20 @@
+{
+  "schema_version": "1",
+  "operation_id": "op_00112233445566778899aabbccddeeff",
+  "request_id": "req-1",
+  "state": "failed",
+  "code": "USAGE_ERROR",
+  "data": {
+    "error": {
+      "code": "USAGE_ERROR",
+      "effect_status": "applied",
+      "retryable": false,
+      "next": {"action": "observe", "operation_id": "op_00112233445566778899aabbccddeeff"},
+      "message": "the request was carried out, but its answer does not fit one frame; observe its operation for the result",
+      "reason": "response_too_large",
+      "limit_bytes": 1048576
+    }
+  },
+  "warnings": [],
+  "next": {"action": "observe", "operation_id": "op_00112233445566778899aabbccddeeff"}
+}

@@ -233,6 +233,7 @@ fn error_envelope_golden_json_for_every_code() {
             unit: None,
             section: None,
             narrow: None,
+            limit_bytes: None,
         };
         let env = Envelope::failed(None, detail);
         let v = serde_json::to_value(&env).unwrap();

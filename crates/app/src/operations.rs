@@ -9687,7 +9687,9 @@ impl Operations {
     }
 
     /// `inspect` (read-only, passive; spec §10.2). ⟨rev7⟩ With `select` or `page`, one of
-    /// `pages/1`'s forms ([`pages_m07`]); without either, the whole read, unchanged.
+    /// `pages/1`'s forms ([`pages_m07`]); without either, the whole read: ⟨PC4⟩ its complete
+    /// answer, or `USAGE_ERROR` / `response_too_large` when it is over the 768 KiB budget,
+    /// sized here before anything is sent (ADR-0013 §4, §6.1; D19).
     pub async fn inspect(
         &self,
         caller: &Caller,
@@ -9696,7 +9698,10 @@ impl Operations {
         if req.uses_pages_form() {
             return self.inspect_form(caller, req).await;
         }
-        self.inspect_rows(caller, req, pages_m07::Rows::All).await
+        let subject = req.subject;
+        let done = self.inspect_rows(caller, req, pages_m07::Rows::All).await?;
+        pages_m07::whole_read_fits(&subject, &done.data)?;
+        Ok(done)
     }
 
     /// The whole read of `req`'s subject for `caller`. ⟨rev7⟩ The arms with a keyset store

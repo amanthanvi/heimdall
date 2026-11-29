@@ -314,6 +314,25 @@ pub(crate) const REFRESH_SUBJECTS: [InspectSubject; 10] = [
     InspectSubject::Environments,
 ];
 
+/// ⟨PC4b⟩ The listings a refresh keeps reading whole although they are lists: what the TUI
+/// shows of them rides only on the whole read, which no page carries. `projections`: the
+/// projection `record` (its generation); its resources are not shown. (`policies`, read with
+/// the workspace in [`State::read_m05`], keeps its whole read for `default_profiles`.)
+pub(crate) const WHOLE_READ_SUBJECTS: [InspectSubject; 1] = [InspectSubject::Projections];
+
+/// ⟨PC4b⟩ Whether a refresh reads `subject` by traversal: every list subject but
+/// [`WHOLE_READ_SUBJECTS`].
+fn traversed(subject: InspectSubject) -> bool {
+    !WHOLE_READ_SUBJECTS.contains(&subject)
+        && !matches!(
+            subject,
+            InspectSubject::Capabilities
+                | InspectSubject::Issuer
+                | InspectSubject::Workspace
+                | InspectSubject::Export
+        )
+}
+
 fn inspect(subject: InspectSubject) -> Request {
     Request::Inspect(InspectRequest {
         subject,
@@ -582,6 +601,29 @@ impl State {
         Some(env)
     }
 
+    /// ⟨PC4b⟩ One listing of a refresh round. A list subject is read whole by traversal
+    /// (`client::traverse_request`, ADR-0013 §6.1), answered as its whole read was, with the
+    /// hello's environment ID for the environments; [`WHOLE_READ_SUBJECTS`] and the subjects
+    /// that are not lists keep their whole read. A refused page (or a transport failure) is
+    /// the listing's failure: nothing partial is shown. A transport failure drops the session,
+    /// as [`Self::request`] does.
+    async fn read_listing(&mut self, subject: InspectSubject) -> Option<Envelope<Value>> {
+        if !traversed(subject) {
+            return self.request(inspect(subject)).await;
+        }
+        let client = self.session().await?;
+        let own = client.server().environment_id.clone();
+        let whole = crate::client::traversal_of(subject);
+        let env = crate::client::traverse_request(client, whole, Some(&own))
+            .await
+            .unwrap_or_else(|refused| *refused);
+        if env.code == Code::ServiceUnavailable {
+            self.client = None;
+            self.set_runtime(Runtime::Failed(message_of(&env)));
+        }
+        Some(env)
+    }
+
     /// `Attend` first; `Err` carries the refusal.
     async fn attend(&mut self) -> Result<(), Outcome> {
         let Some(client) = self.session().await else {
@@ -716,7 +758,7 @@ impl State {
                 let answer = match lost.clone() {
                     Some(failure) => Err(failure),
                     None => {
-                        let env = self.request(inspect(s)).await;
+                        let env = self.read_listing(s).await;
                         round_answer(&mut lost, env, &mut warnings)
                     }
                 };
@@ -858,6 +900,8 @@ impl State {
                 Code::SchemaUnsupported | Code::CapabilityUnavailable
             )
         };
+        // ⟨PC4b⟩ The policies keep their whole read: Settings shows `default_profiles`, which
+        // only the whole read carries (no page does).
         let mut requests = vec![(0, inspect(InspectSubject::Policies))];
         if let Some(cwd) = self.cwd.clone() {
             requests.push((
@@ -1343,6 +1387,33 @@ fn plan_lines(plan: &SetupPlan, repair: HeldRepair) -> Vec<String> {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    /// ⟨PC4b⟩ A refresh reads every list subject by traversal (ADR-0013 §6.1), so a catalog
+    /// over one answer's budget still loads whole; only the projections (their `record`) and
+    /// the subjects that are not lists keep their whole read.
+    #[test]
+    fn a_refresh_traverses_every_list_but_the_projections() {
+        let whole: Vec<InspectSubject> = REFRESH_SUBJECTS
+            .into_iter()
+            .filter(|s| !traversed(*s))
+            .collect();
+        assert_eq!(
+            whole,
+            [InspectSubject::Projections, InspectSubject::Capabilities]
+        );
+        for s in [
+            InspectSubject::Destinations,
+            InspectSubject::Profiles,
+            InspectSubject::Identities,
+            InspectSubject::Operations,
+            InspectSubject::Decisions,
+            InspectSubject::Enrollments,
+            InspectSubject::Connections,
+            InspectSubject::Environments,
+        ] {
+            assert!(traversed(s), "{s:?}");
+        }
+    }
 
     /// ⟨M08 U2b-2; ADR-0014 §3.6 step 3⟩ The TUI keeps each request ID it minted with the
     /// epoch its first send was bound to, and a resend of that request carries the kept epoch,

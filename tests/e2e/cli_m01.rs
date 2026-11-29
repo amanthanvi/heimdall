@@ -1580,6 +1580,84 @@ fn inspect_preview_and_require_capability_have_no_effect() {
     svc.stop(&home);
 }
 
+/// `cli_exits_2_not_1` (m07-plan U3, Q4's list test; ADR-0013 §4, D19, PC4): a whole list
+/// over the 768 KiB budget, read by the CLI through the real runtime, is `USAGE_ERROR` /
+/// `response_too_large` and exits 2, never `INTERNAL_ERROR` (1): effect `none`, next
+/// `narrow_request`, `limit_bytes` the budget, the list and `narrow: page`. The fixture's
+/// destinations are written into the store before the runtime starts (over one control frame
+/// in all, so the reply that used to be replaced by `INTERNAL_ERROR` is refused instead).
+/// ⟨PC4b⟩ The whole read is the raw `inspect` primitive's; `destination list` reads the same
+/// catalog by traversal and lists every destination once, in the whole read's order (by
+/// alias), with no page fields.
+#[test]
+fn cli_exits_2_not_1() {
+    use heimdall_contract::ids::DestinationId;
+    use heimdall_domain::catalog::{DestinationDefinition, DestinationRecord};
+    let home = Home::new(&[SYNCED, ("HEIMDALL_TEST_ADAPTER", "prepare")]);
+    let state_dir = home.file("state");
+    std::fs::create_dir_all(&state_dir).unwrap();
+    // A runtime refuses a Windows state directory that is not owner-only (as cli_m03 seeds).
+    #[cfg(windows)]
+    heimdall_testkit::win::set_owner_only(&state_dir).unwrap();
+    {
+        let db = heimdall_store::layout::db_path(&state_dir).unwrap();
+        let store = heimdall_store::Store::open(&db, Arc::new(heimdall_store::NoFaults)).unwrap();
+        let at: heimdall_contract::Timestamp = "2026-11-28T09:00:00Z".parse().unwrap();
+        store
+            .transaction(move |tx| {
+                for i in 0..2000 {
+                    tx.upsert_destination(&DestinationRecord {
+                        id: DestinationId::parse(&format!("big-{i:05}")).unwrap(),
+                        alias: format!("{i:05}{}", "a".repeat(250)),
+                        revision: 1,
+                        definition: DestinationDefinition::Observed,
+                        label: Some("l".repeat(256)),
+                        updated_at: at,
+                    })?;
+                }
+                Ok(())
+            })
+            .unwrap();
+    }
+    let svc = home.start_service(&[]);
+    let out = home.run(&["inspect", "destinations", "--json"]);
+    assert_eq!(out.code, 2, "{out:?}");
+    let env = out.json();
+    assert_eq!(env["code"], "USAGE_ERROR", "{env}");
+    let error = &env["data"]["error"];
+    assert_eq!(error["reason"], "response_too_large", "{env}");
+    assert_eq!(error["effect_status"], "none");
+    assert_eq!(error["next"]["action"], "narrow_request");
+    assert_eq!(error["limit_bytes"], 768 * 1024);
+    assert_eq!(error["section"], "destinations");
+    assert_eq!(error["narrow"], "page");
+    assert!(env.get("operation_id").is_none());
+    // Human mode exits 2 as well.
+    let human = home.run(&["inspect", "destinations"]);
+    assert_eq!(human.code, 2, "{human:?}");
+    // ⟨PC4b⟩ The list command traverses: all 2000, once each, by alias, no page fields.
+    let listed = home.run(&["destination", "list", "--json"]);
+    assert_eq!(listed.code, 0, "{:?}", listed.code);
+    let env = listed.json();
+    assert_eq!(env["code"], "OK");
+    let data = env["data"].as_object().unwrap();
+    assert_eq!(data.keys().collect::<Vec<_>>(), ["items"], "no page fields");
+    let aliases: Vec<&str> = data["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["alias"].as_str().unwrap())
+        .collect();
+    assert_eq!(aliases.len(), 2000);
+    let mut sorted = aliases.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(aliases, sorted, "each once, by alias");
+    let human = home.run(&["destination", "list"]);
+    assert_eq!(human.code, 0, "{:?}", human.code);
+    svc.stop(&home);
+}
+
 // =================================================================================
 // ADR-0006 §13.6 item 8: `service stop` through Request::Shutdown
 // =================================================================================

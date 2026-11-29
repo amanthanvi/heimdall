@@ -108,6 +108,13 @@
 //! dispatcher checks every backlog event's frame in the subscribe transaction, so a
 //! resubscription from the carried cursor starts from a whole snapshot with
 //! `resync_reason: event_too_large` (ADR-0013 §5.3) instead of meeting the event again.
+//!
+//! **Oversized replies** (⟨rev7; D19, PC4⟩ ADR-0013 §4). Reads are sized before anything is
+//! sent, by the application. A response or `Subscribed` frame that still exceeds the control
+//! frame limit is replaced by `USAGE_ERROR` / `response_too_large` (never `INTERNAL_ERROR`)
+//! with `data.error.limit_bytes`: a read's with effect `none` and next `narrow_request`; an
+//! effectful request's, after dispatch, with that request's true effect, its operation and
+//! next `observe` (`send_or_internal`).
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::future::Future;
@@ -360,6 +367,7 @@ fn hello_reject(code: Code, message: &str, reason: Option<&str>) -> Box<Envelope
             unit: None,
             section: None,
             narrow: None,
+            limit_bytes: None,
         },
     ))
 }
@@ -682,6 +690,7 @@ fn error_envelope(code: Code, effect_status: EffectStatus, message: &str) -> Env
             unit: None,
             section: None,
             narrow: None,
+            limit_bytes: None,
         },
     )
 }
@@ -919,6 +928,9 @@ enum Done {
     Response {
         seq: u64,
         kind: &'static str,
+        /// ⟨rev7; PC4⟩ The request may have had an effect (`Request::is_effectful`): a reply
+        /// that does not fit then keeps its true effect ([`send_or_internal`]).
+        answered: Answered,
         envelope: Envelope<serde_json::Value>,
     },
     Subscribed {
@@ -965,6 +977,16 @@ struct SubState {
     /// ⟨M06-W0-R03⟩ The reader's live-event visibility (`None`: every event).
     visible: Option<LiveVisibility>,
     stop: CancellationToken,
+}
+
+/// ⟨rev7; PC4⟩ What a reply answers, for the reply that replaces one over the frame limit
+/// ([`send_or_internal`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Answered {
+    /// A read (`inspect`, `observe`, a subscribe, a preview): nothing ran.
+    Read,
+    /// A request that can have external effects, already dispatched.
+    Effectful,
 }
 
 /// Whether a reply went out as built or was replaced because it exceeded the
@@ -1203,10 +1225,10 @@ where
                 }
                 Some(done) = inflight.next(), if !inflight.is_empty() => {
                     match done {
-                        Done::Response { seq, kind, envelope } => {
+                        Done::Response { seq, kind, answered, envelope } => {
                             let code = envelope.code.clone();
                             let msg = ServerMessage::Response { in_reply_to: seq, envelope };
-                            let sent = send_or_internal(&mut wire, msg).await;
+                            let sent = send_or_internal(&mut wire, msg, answered).await;
                             // After the reply was written (or could not be): the
                             // runtime starts a requested drain only now, so the
                             // requester reads its answer before any goodbye.
@@ -1221,7 +1243,7 @@ where
                                 in_reply_to: seq,
                                 envelope: to_value_envelope(*env),
                             };
-                            if let Err(e) = send_or_internal(&mut wire, msg).await {
+                            if let Err(e) = send_or_internal(&mut wire, msg, Answered::Read).await {
                                 break Err(e);
                             }
                         }
@@ -1389,9 +1411,14 @@ where
                             } else {
                                 let session = session.clone();
                                 let kind = request.kind();
+                                let answered = if request.is_effectful() {
+                                    Answered::Effectful
+                                } else {
+                                    Answered::Read
+                                };
                                 inflight.push(Box::pin(async move {
                                     let envelope = dispatcher.dispatch_request(&session, request, request_epoch).await;
-                                    Done::Response { seq, kind, envelope }
+                                    Done::Response { seq, kind, answered, envelope }
                                 }));
                                 None
                             }
@@ -1483,7 +1510,7 @@ where
 
 /// Reply `Subscribed`, then send the backlog, and hand back the state for live
 /// delivery. `Ok(None)` when the `Subscribed` frame itself was over the limit (it
-/// was replaced by an `INTERNAL_ERROR` response and no subscription exists), or
+/// was replaced by a `response_too_large` refusal and no subscription exists), or
 /// when a backlog event was over the limit (it was replaced by `ResyncRequired` at
 /// the last delivered cursor and the subscription ended; N03).
 #[allow(clippy::too_many_arguments)]
@@ -1530,7 +1557,7 @@ where
         backlog: backlog_count,
         resync_reason,
     };
-    if send_or_internal(wire, reply).await? == Sent::Replaced {
+    if send_or_internal(wire, reply, Answered::Read).await? == Sent::Replaced {
         return Ok(None);
     }
     // Backlog: the reader's position starts at its own cursor and ends at the
@@ -1603,29 +1630,135 @@ fn goodbye_unknown() -> ServerMessage {
     goodbye(Code::UsageError, "unsupported client message")
 }
 
-/// Send a response or subscription frame; one that exceeds the frame limit is
-/// replaced by an `INTERNAL_ERROR` response for the same sequence number.
-async fn send_or_internal<S>(wire: &mut Wire<S>, msg: ServerMessage) -> Result<Sent, FrameError>
+/// Send a response or subscription frame. ⟨rev7; D19, PC4⟩ One that exceeds the frame limit
+/// is replaced, for the same sequence number, by `USAGE_ERROR` / `response_too_large` with
+/// `data.error.limit_bytes` the frame limit, never by `INTERNAL_ERROR` (ADR-0013 §4; the name
+/// is the one ADR-0013 gives this function) ([`too_large_reply`]).
+async fn send_or_internal<S>(
+    wire: &mut Wire<S>,
+    msg: ServerMessage,
+    answered: Answered,
+) -> Result<Sent, FrameError>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
     match write_frame(wire, &msg, MAX_CONTROL_FRAME_BYTES).await {
         Ok(()) => Ok(Sent::AsBuilt),
-        Err(FrameError::TooLarge { .. }) => {
-            let seq = match &msg {
-                ServerMessage::Response { in_reply_to, .. }
-                | ServerMessage::Subscribed { in_reply_to, .. } => *in_reply_to,
-                _ => 0,
-            };
-            write_frame(
-                wire,
-                &response(seq, Code::InternalError, "response exceeds the frame limit"),
-                MAX_CONTROL_FRAME_BYTES,
-            )
-            .await
-            .map(|()| Sent::Replaced)
-        }
+        Err(FrameError::TooLarge { .. }) => write_frame(
+            wire,
+            &too_large_reply(&msg, answered),
+            MAX_CONTROL_FRAME_BYTES,
+        )
+        .await
+        .map(|()| Sent::Replaced),
         Err(e) => Err(e),
+    }
+}
+
+/// ⟨rev7; D19, PC4⟩ The reply that replaces one over the frame limit (ADR-0013 §4).
+///
+/// * **A read** (a subscribe, or a request that cannot have effects), and an effectful
+///   request whose answer reports effect `none` with no operation: effect `none`, next
+///   `narrow_request`.
+/// * **Otherwise the reply keeps the truth** of the answer it replaces: its operation
+///   (`operation_id`, `request_id`, `request_epoch`), its effect, and next `observe` with that
+///   operation. The effect is the failure's own `effect_status`; a success that `succeeded`
+///   is `applied`; any other success (still running, awaiting approval, uncertain) is
+///   `unknown`. A committed or uncertain effect is never reported as `none`.
+fn too_large_reply(msg: &ServerMessage, answered: Answered) -> ServerMessage {
+    let (seq, original) = match msg {
+        ServerMessage::Response {
+            in_reply_to,
+            envelope,
+        } => (*in_reply_to, Some(envelope)),
+        ServerMessage::Subscribed { in_reply_to, .. } => (*in_reply_to, None),
+        _ => (0, None),
+    };
+    let kept = match (answered, original) {
+        (Answered::Effectful, Some(env)) => {
+            let effect = true_effect(env);
+            (effect != EffectStatus::None || env.operation_id.is_some()).then_some((env, effect))
+        }
+        _ => None,
+    };
+    let mut env = match kept {
+        None => {
+            let mut env = error_envelope(
+                Code::UsageError,
+                EffectStatus::None,
+                "the answer does not fit one frame; narrow the request",
+            );
+            env.data.error.next = NextAction {
+                action: "narrow_request".to_owned(),
+                ..NextAction::default()
+            };
+            env
+        }
+        Some((original, effect)) => {
+            // ⟨PC4; ruled 2026-11-28⟩ `unknown` only arises for an operation, which has an
+            // ID: a write with no operation is a local synchronous transaction, settled by
+            // the time it answers (`applied`). Next `observe` names that operation; with no
+            // operation there is nothing to observe, so next is `none`.
+            debug_assert!(
+                effect != EffectStatus::Unknown || original.operation_id.is_some(),
+                "an uncertain effect without an operation to observe"
+            );
+            let mut env = error_envelope(
+                Code::UsageError,
+                effect,
+                if original.operation_id.is_some() {
+                    "the request was carried out, but its answer does not fit one frame; observe its operation for the result"
+                } else {
+                    "the request was carried out, but its answer does not fit one frame"
+                },
+            );
+            env.data.error.next = match &original.operation_id {
+                Some(operation) => NextAction {
+                    action: "observe".to_owned(),
+                    operation_id: Some(operation.clone()),
+                    ..NextAction::default()
+                },
+                None => NextAction {
+                    action: "none".to_owned(),
+                    ..NextAction::default()
+                },
+            };
+            env.operation_id.clone_from(&original.operation_id);
+            env.request_id.clone_from(&original.request_id);
+            env.request_epoch = original.request_epoch;
+            env
+        }
+    };
+    env.data.error.reason = Some(reason::RESPONSE_TOO_LARGE.to_owned());
+    env.data.error.limit_bytes = Some(u64::try_from(MAX_CONTROL_FRAME_BYTES).unwrap_or(u64::MAX));
+    env.next = Some(env.data.error.next.clone());
+    ServerMessage::Response {
+        in_reply_to: seq,
+        envelope: to_value_envelope(env),
+    }
+}
+
+/// ⟨rev7; PC4⟩ The effect an answer to an effectful request reports: a failure's own
+/// `data.error.effect_status` (`unknown` when it does not say), `applied` for a success that
+/// `succeeded`, and `unknown` for any other success.
+fn true_effect(env: &Envelope<serde_json::Value>) -> EffectStatus {
+    if env.code.is_success() {
+        return if env.state == heimdall_contract::OperationState::Succeeded {
+            EffectStatus::Applied
+        } else {
+            EffectStatus::Unknown
+        };
+    }
+    let reported = env
+        .data
+        .get("error")
+        .and_then(|e| e.get("effect_status"))
+        .cloned()
+        .and_then(|v| serde_json::from_value::<EffectStatus>(v).ok());
+    match (reported, &env.code) {
+        // An uncertain outcome is never reported as anything else.
+        (_, Code::OutcomeUnknown) | (None, _) => EffectStatus::Unknown,
+        (Some(effect), _) => effect,
     }
 }
 
@@ -2626,6 +2759,138 @@ mod tests {
                 ("revoke", Some(RestoreEpoch(2))),
             ]
         );
+    }
+
+    /// ⟨rev7; PC4⟩ Answers each request with the next of its envelopes, in order.
+    struct Scripted {
+        answers: std::sync::Mutex<VecDeque<Envelope<serde_json::Value>>>,
+    }
+
+    #[async_trait::async_trait]
+    impl Dispatcher for Scripted {
+        async fn dispatch(&self, _: &SessionInfo, _: Request) -> Envelope<serde_json::Value> {
+            self.answers.lock().unwrap().pop_front().unwrap()
+        }
+        async fn subscribe(
+            &self,
+            _: &SessionInfo,
+            _: EventFilter,
+            _: Option<Cursor>,
+        ) -> Result<SubscriptionStart, Box<Envelope<ErrorData>>> {
+            Err(Box::new(error_envelope(
+                Code::NotFound,
+                EffectStatus::None,
+                "none",
+            )))
+        }
+    }
+
+    /// `overflowing_reply_after_dispatch_keeps_its_effect` (m07-plan U3; ADR-0013 §4, D19,
+    /// PC4): a reply over the frame limit is never `INTERNAL_ERROR`. After an effectful request
+    /// ran, it is `USAGE_ERROR` / `response_too_large` that keeps the truth: a settled mutation
+    /// reports `applied`, an uncertain one (`OUTCOME_UNKNOWN`, or still running) `unknown`,
+    /// each with its operation (and request ID) and next `observe` naming it; a settled write
+    /// that names no operation is `applied` with next `none`, and `unknown` never comes
+    /// without an operation (ruled 2026-11-28). A read's is effect
+    /// `none`, next `narrow_request`, with no operation. Each carries `limit_bytes`.
+    #[tokio::test]
+    async fn overflowing_reply_after_dispatch_keeps_its_effect() {
+        use heimdall_contract::OperationState;
+        use heimdall_contract::ids::OperationId;
+        let pad = || "x".repeat(MAX_CONTROL_FRAME_BYTES);
+        let op = |n: u8| OperationId::from_random_bytes([n; 16]);
+        let with_op = |mut e: Envelope<serde_json::Value>, n: u8| {
+            e.operation_id = Some(op(n));
+            e.request_id = Some(RequestId::parse(&format!("r{n}")).unwrap());
+            e
+        };
+        let settled = with_op(Envelope::ok(serde_json::json!({ "pad": pad() })), 1);
+        let mut uncertain = to_value_envelope(error_envelope(
+            Code::OutcomeUnknown,
+            EffectStatus::Unknown,
+            "lost",
+        ));
+        uncertain.state = OperationState::OutcomeUnknown;
+        uncertain.data["pad"] = serde_json::Value::String(pad());
+        let uncertain = with_op(uncertain, 2);
+        let mut running = with_op(Envelope::ok(serde_json::json!({ "pad": pad() })), 3);
+        running.code = Code::Accepted;
+        running.state = OperationState::Running;
+        // ⟨ruled 2026-11-28⟩ A settled write that names no operation (a local synchronous
+        // transaction): `applied`, nothing to observe, so next `none`.
+        let mut settled_no_op = Envelope::ok(serde_json::json!({ "pad": pad() }));
+        settled_no_op.request_id = Some(RequestId::parse("r4").unwrap());
+        let read = Envelope::ok(serde_json::json!({ "pad": pad() }));
+        let (client_end, server_end) = tokio::io::duplex(1 << 20);
+        tokio::spawn(
+            ControlConnection::new(server_end, ConnectionLimits::default())
+                .with_server_identity(env(), srv())
+                .serve(
+                    PrincipalInfo::OsUserUnix { uid: 501 },
+                    Scripted {
+                        answers: std::sync::Mutex::new(
+                            [settled, uncertain, running, settled_no_op, read]
+                                .into_iter()
+                                .collect(),
+                        ),
+                    },
+                    CancellationToken::new(),
+                ),
+        );
+        let mut c = ControlClient::handshake(
+            client_end,
+            srv(),
+            BTreeSet::new(),
+            InteractionMode::NonInteractive,
+        )
+        .await
+        .unwrap();
+        let limit = u64::try_from(MAX_CONTROL_FRAME_BYTES).unwrap();
+        let after = |e: &Envelope<serde_json::Value>| -> ErrorDetail {
+            assert_eq!(e.code, Code::UsageError);
+            assert_eq!(e.state, OperationState::Failed);
+            let d: ErrorDetail =
+                serde_json::from_value(e.data["error"].clone()).expect("an error detail");
+            assert_eq!(d.code, Code::UsageError);
+            assert_eq!(d.reason.as_deref(), Some(reason::RESPONSE_TOO_LARGE));
+            assert_eq!(d.limit_bytes, Some(limit));
+            assert_eq!(e.next.as_ref(), Some(&d.next));
+            assert!(
+                e.data.get("pad").is_none(),
+                "nothing of the answer it replaces"
+            );
+            d
+        };
+        for (n, effect) in [
+            (1, EffectStatus::Applied),
+            (2, EffectStatus::Unknown),
+            (3, EffectStatus::Unknown),
+        ] {
+            let e = c.request(revoke(n)).await.unwrap();
+            let d = after(&e);
+            assert_eq!(d.effect_status, effect, "revoke {n}");
+            assert_ne!(d.effect_status, EffectStatus::None);
+            assert_eq!(e.operation_id, Some(op(n)));
+            assert_eq!(
+                e.request_id.as_ref().map(RequestId::as_str),
+                Some(format!("r{n}").as_str())
+            );
+            assert_eq!(d.next.action, "observe");
+            assert_eq!(d.next.operation_id, Some(op(n)));
+            // The invariant: an uncertain effect always comes with its operation.
+            assert!(d.effect_status != EffectStatus::Unknown || e.operation_id.is_some());
+        }
+        let e = c.request(revoke(4)).await.unwrap();
+        let d = after(&e);
+        assert_eq!(d.effect_status, EffectStatus::Applied);
+        assert!(e.operation_id.is_none());
+        assert_eq!(d.next.action, "none", "no operation to observe");
+        assert!(d.next.operation_id.is_none());
+        let e = c.request(capabilities_read()).await.unwrap();
+        let d = after(&e);
+        assert_eq!(d.effect_status, EffectStatus::None);
+        assert_eq!(d.next.action, "narrow_request");
+        assert!(e.operation_id.is_none() && d.next.operation_id.is_none());
     }
 
     /// A runtime that offers no `request-epoch/1`, read on the wire: it answers its hello

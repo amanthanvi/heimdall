@@ -2389,6 +2389,21 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(self.calls()[len(held):], [["access", "release", binding]
                                                     for binding in reversed(held)])
 
+    def test_a_release_answer_that_may_have_run_is_uncertain_never_refused(self):
+        # Ruled 2026-11-28 (D19/PC4): a release answered with an error whose effect says it
+        # may have run (`applied` or `unknown`, as `response_too_large` after dispatch does)
+        # is read by its effect, never refused from the code alone. Effect `none` is still
+        # a refusal.
+        for effect, reading in (("applied", h2.UNCERTAIN), ("unknown", h2.UNCERTAIN),
+                                ("none", h2.REFUSED)):
+            with self.subTest(effect=effect):
+                facts = {"code": "USAGE_ERROR",
+                         "next": {"action": "observe", "operation_id": "op_sample"},
+                         "data": {"error": {"effect_status": effect,
+                                            "reason": "response_too_large"}}}
+                answer = h2.Reading("USAGE_ERROR", "observe", effect, facts)
+                self.assertEqual(h2.release_says("release", answer, True), reading)
+
     def test_a_refused_release_is_recorded_and_the_rest_are_still_released(self):
         many = "binding_many_{}".format
         refusal = lambda index, code="CAPABILITY_UNAVAILABLE", status=4: {

@@ -363,7 +363,7 @@ pub(crate) fn status(ctx: &Ctx) -> ExitCode {
     crate::setup_cmd::block(ctx, async move {
         use heimdall_app::ports::{DistributionHost as _, RunningState};
         use heimdall_contract::envelope::reason;
-        use heimdall_contract::request::{InspectRequest, InspectSubject, Request};
+        use heimdall_contract::request::InspectSubject;
         let host = wsl_host();
         let Ok(listed) = host.discover() else {
             return wsl_failure(
@@ -379,19 +379,12 @@ pub(crate) fn status(ctx: &Ctx) -> ExitCode {
         )
         .await
         {
-            Ok(mut c) => {
-                let env = c
-                    .request(Request::Inspect(InspectRequest {
-                        subject: InspectSubject::Environments,
-                        preview: None,
-                        cwd: None,
-                        redact: false,
-                        select: None,
-                        page: None,
-                    }))
-                    .await;
-                env.data["items"].as_array().cloned().unwrap_or_default()
-            }
+            // ⟨PC4b⟩ Every environment, by traversal; a refused read lists none, as before.
+            Ok(mut c) => crate::client::traverse_list(&mut c, InspectSubject::Environments)
+                .await
+                .ok()
+                .and_then(|data| data["items"].as_array().cloned())
+                .unwrap_or_default(),
             Err(_) => Vec::new(),
         };
         let rows: Vec<serde_json::Value> = listed
@@ -447,18 +440,12 @@ pub(crate) async fn uninstall_distributions<S: crate::cli::Session, P: crate::cl
     ctx: &Ctx,
 ) -> Vec<serde_json::Value> {
     use heimdall_contract::environment::{DistributionGuid, EnvironmentRequest};
-    use heimdall_contract::request::{InspectRequest, InspectSubject, Request};
-    let listed = s
-        .request(Request::Inspect(InspectRequest {
-            subject: InspectSubject::Environments,
-            preview: None,
-            cwd: None,
-            redact: false,
-            select: None,
-            page: None,
-        }))
-        .await;
-    let rows: Vec<serde_json::Value> = listed.data["items"]
+    use heimdall_contract::request::{InspectSubject, Request};
+    // ⟨PC4b⟩ Every environment, by traversal; a refused read ends none, as before.
+    let listed = crate::client::traverse_list(s, InspectSubject::Environments)
+        .await
+        .unwrap_or_default();
+    let rows: Vec<serde_json::Value> = listed["items"]
         .as_array()
         .cloned()
         .unwrap_or_default()
@@ -565,15 +552,19 @@ mod tests {
                 match request {
                     Request::Inspect(_) => {
                         let wsl = |guid: &str, state: &str, modes: &[&str]| {
-                            serde_json::json!({"kind": "wsl_distribution", "state": state,
+                            serde_json::json!({"environment_id": format!("env-{guid}"),
+                                "kind": "wsl_distribution", "state": state,
                                 "realization": {"guid": guid, "name": guid, "modes": modes}})
                         };
-                        Envelope::ok(serde_json::json!({"items": [
+                        // ⟨PC4b⟩ Answered as the runtime pages it (uninstall traverses).
+                        let whole = serde_json::json!({"items": [
                             wsl(A, "active", &["a"]),
                             wsl(B, "not_running", &["b"]),
                             wsl(GONE, "removed", &["b"]),
-                            {"kind": "container", "state": "active", "realization": {}},
-                        ]}))
+                            {"environment_id": "env-container", "kind": "container",
+                                "state": "active", "realization": {}},
+                        ]});
+                        Envelope::ok(crate::client::answered(&request, whole))
                     }
                     Request::Environment(
                         heimdall_contract::environment::EnvironmentRequest::WslDisable {
