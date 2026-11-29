@@ -2732,6 +2732,13 @@ pub(crate) trait Session {
     fn serves_pages(&self) -> bool {
         true
     }
+    /// ⟨PC4c⟩ This runtime's own environment ID, from the session's hello (ruled
+    /// 2026-11-29: a flow that needs it takes it from here, never from a whole `inspect
+    /// environments`). `None` for a session that knows no hello (a unit-test fake that
+    /// scripts none); a flow that needs the ID then offers nothing.
+    fn environment_id(&self) -> Option<EnvironmentId> {
+        None
+    }
 }
 
 impl Session for Client {
@@ -2743,6 +2750,9 @@ impl Session for Client {
     }
     fn serves_pages(&self) -> bool {
         Client::serves_pages(self)
+    }
+    fn environment_id(&self) -> Option<EnvironmentId> {
+        Some(self.server().environment_id.clone())
     }
 }
 

@@ -28,3 +28,7 @@ and uninstall, this environment's default profile in `access default-profile` an
 the setup offer (and wherever else a command looks it up), and the TUI's Settings
 and projection state. A list too large for one answer refuses these reads with
 `response_too_large`.
+
+The operation counts in `status` count every operation, but that read lists only
+the operations that are not finished. Finished operations are counted, never
+listed, so a long history does not make `status` larger or refuse it.

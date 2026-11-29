@@ -71,12 +71,6 @@ const ENUMERATIONS: &[(&str, &str, &str, &str)] = &[
     ),
     (
         "heimdall/src/setup_cmd.rs",
-        "offer_personal_default",
-        "Environments",
-        "needs whole-read metadata: this environment's own ID (`environment_id`); the hello carries it, but the `Session` seam this flow runs on does not expose it",
-    ),
-    (
-        "heimdall/src/setup_cmd.rs",
         "status",
         "Projections",
         "needs whole-read metadata: `setup status` shows the projection `record`, which no page carries, beside the resources",

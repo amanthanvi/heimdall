@@ -241,6 +241,11 @@ where
     fn serves_pages(&self) -> bool {
         self.server().capabilities.contains(capability::PAGES_V1)
     }
+
+    /// ⟨PC4c⟩ The hello's environment ID.
+    fn environment_id(&self) -> Option<heimdall_contract::ids::EnvironmentId> {
+        Some(self.server().environment_id.clone())
+    }
 }
 
 /// ⟨PC4b⟩ The page size every in-tree enumeration reads with (ruled 2026-11-28). The page's

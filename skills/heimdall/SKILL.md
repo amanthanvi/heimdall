@@ -21,13 +21,13 @@ its own `--request-id`. Reuse that same ID when you retry the same request.
 Read what is installed and available. Never changes anything.
 
     heimdall --json inspect capabilities
-    heimdall --json inspect profiles
-    heimdall --json inspect destinations
+    heimdall --json profile list
+    heimdall --json destination list
 
-Each of these answers the whole list at once. A list too large for one answer is
-refused with `response_too_large` (exit 2), and nothing changes. Then read it in
-pages, or ask only for the items you already know by name: a client of the local
-protocol sends `page` or `select` for that.
+The two lists are read in pages and answered as one complete list, however large.
+`inspect profiles` and `inspect destinations` answer in one piece instead: a list
+too large for that is refused with `response_too_large` (exit 2), and nothing
+changes. Then use the list command.
 
 ### ensure
 

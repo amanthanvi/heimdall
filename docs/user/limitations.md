@@ -63,6 +63,21 @@ Short, and meant to be read once.
   exactly.** `heimdall doctor` and `heimdall setup` report a user `Host` line naming a managed
   alias as a literal (letter case aside). A wildcard pattern (`Host web*`) or a `Match` block
   that would also cover the alias is not reported.
+- **A few views still come from one answer of at most 768 KiB.** The list commands read in
+  pages, but a few views read one list whole. Past its threshold each refuses with
+  `response_too_large` (exit 2), and nothing changes:
+  - `status` (its operation counts) refuses at about 2,000 unfinished operations; finished
+    ones are counted, never listed. Operations stay unfinished only as `outcome_unknown`,
+    while something they need to reconcile, such as a provider, is unreachable. Make it
+    reachable again, then run `heimdall service stop` and any command: the restarted runtime
+    reconciles each one from its own records.
+  - `access default-profile`, setup's offer and the TUI's Settings read every policy, and
+    refuse at about 1,300 policies. Remove the saved policies you no longer use: run `heimdall
+    project untrust` in each workspace you no longer trust.
+  - A harness or script that runs `heimdall inspect bindings` reads every live binding, and
+    refuses at about 1,600 of them. Release the bindings you are done with.
+  - A limited runner's `environment status` reads that runner's one environment record, which
+    is under 2 KiB.
 - **Only the combinations in the compatibility matrix were tested.** Others may work.
 - **The Iroh transport is not in this release.** It is a preview you can build from source
   (`cargo build --features iroh`), with no support claim. Direct and jump routes work without it.

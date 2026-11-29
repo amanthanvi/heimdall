@@ -599,12 +599,8 @@ pub(crate) async fn offer_personal_default<S: Session, P: Prompter>(
         return None;
     }
     let policies = inspect(s, InspectSubject::Policies).await.ok()?;
-    let own = inspect(s, InspectSubject::Environments)
-        .await
-        .ok()?
-        .get("environment_id")
-        .and_then(|v| v.as_str())
-        .and_then(|v| EnvironmentId::parse(v).ok())?;
+    // ⟨PC4c⟩ This environment's own ID is the hello's (ruled 2026-11-29), not a whole read.
+    let own = s.environment_id()?;
     let items = policies
         .get("items")
         .and_then(|v| v.as_array())
@@ -1503,6 +1499,10 @@ mod tests {
             self.sent.push("attend".to_owned());
             Envelope::ok(serde_json::json!({"attended": true}))
         }
+        /// ⟨PC4c⟩ The hello's environment ID ([`ENV`]): no request reads it.
+        fn environment_id(&self) -> Option<EnvironmentId> {
+            EnvironmentId::parse(ENV).ok()
+        }
     }
 
     struct Script {
@@ -2053,10 +2053,6 @@ mod tests {
         Envelope::ok(serde_json::json!({"items": []}))
     }
 
-    fn own_environment() -> Envelope<serde_json::Value> {
-        Envelope::ok(serde_json::json!({"environment_id": ENV, "enrolled": true}))
-    }
-
     fn one_profile() -> Envelope<serde_json::Value> {
         Envelope::ok(serde_json::json!({"items": [{
             "profile_id": "dev", "revision": 1,
@@ -2104,7 +2100,6 @@ mod tests {
     fn personal_default_offer_shows_the_disclosure_and_creates_only_on_yes() {
         let mut s = Recorder::new()
             .answer("inspect", no_policies())
-            .answer("inspect", own_environment())
             .answer("inspect", one_profile())
             .answer("other", approval(Code::ApprovalRequired))
             .answer(
@@ -2116,7 +2111,7 @@ mod tests {
         assert_eq!(
             s.sent,
             [
-                "inspect", "inspect", "inspect", "attend", "policy", "inspect", "decide"
+                "inspect", "inspect", "attend", "policy", "inspect", "decide"
             ]
         );
         assert!(note.starts_with("Personal default created"), "{note}");
@@ -2137,7 +2132,6 @@ mod tests {
         // Anything but `yes`: no `Decide`; nothing is created.
         let mut s = Recorder::new()
             .answer("inspect", no_policies())
-            .answer("inspect", own_environment())
             .answer("inspect", one_profile())
             .answer("other", approval(Code::ApprovalRequired))
             .answer("inspect", create_listing(Some(recorded(&["lab"]))));
@@ -2175,12 +2169,10 @@ mod tests {
             "policy_id": "pol-default", "revision": 1, "profile": "dev",
             "environments": [ENV], "default": true,
         }]}));
-        let mut s = Recorder::new()
-            .answer("inspect", existing)
-            .answer("inspect", own_environment());
+        let mut s = Recorder::new().answer("inspect", existing);
         let mut p = script(&[]);
         assert_eq!(offer(&mut s, &mut p, &tty()), None);
-        assert_eq!(s.sent, ["inspect", "inspect"]);
+        assert_eq!(s.sent, ["inspect"]);
         let refused = output::error_value(
             heimdall_app::OpError::new(Code::SchemaUnsupported, "trusted-work/1 is not offered")
                 .into_envelope(),
@@ -2200,7 +2192,6 @@ mod tests {
         for scope in [None, Some(malformed)] {
             let mut s = Recorder::new()
                 .answer("inspect", no_policies())
-                .answer("inspect", own_environment())
                 .answer("inspect", one_profile())
                 .answer("other", approval(Code::ApprovalRequired))
                 .answer("inspect", create_listing(scope));
@@ -2208,9 +2199,7 @@ mod tests {
             let note = offer(&mut s, &mut p, &tty()).unwrap_or_default();
             assert_eq!(
                 s.sent,
-                [
-                    "inspect", "inspect", "inspect", "attend", "policy", "inspect"
-                ]
+                ["inspect", "inspect", "attend", "policy", "inspect"]
             );
             assert!(p.shown.is_empty(), "nothing is asked: {:?}", p.shown);
             assert!(
@@ -2264,6 +2253,9 @@ mod tests {
             }
             async fn attend(&mut self) -> Envelope<serde_json::Value> {
                 self.client.attend().await
+            }
+            fn environment_id(&self) -> Option<EnvironmentId> {
+                Session::environment_id(&self.client)
             }
         }
         struct Capture(String);

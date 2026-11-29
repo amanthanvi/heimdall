@@ -650,6 +650,140 @@ async fn status_counts_only_live_approvals_in_human_output() {
     stop_test_runtime(&home, &root, serving).await;
 }
 
+/// ⟨PC4c⟩ `status` over a long operation history: 3000 settled operations (succeeded,
+/// failed and cancelled; several MiB of stored records, well over the 768 KiB answer
+/// budget) are seeded before the runtime starts. Settled operations are counted, never
+/// listed, so `heimdall --json status` still answers, with every seeded state counted
+/// exactly, and the whole `inspect operations` read still fits one answer. The wall time
+/// of the `status` is printed (`--nocapture`) for the record.
+#[tokio::test(flavor = "current_thread")]
+#[allow(clippy::print_stderr)]
+async fn status_answers_over_a_settled_history_past_the_answer_budget() {
+    use heimdall_contract::canonical::RequestHash;
+    use heimdall_contract::envelope::EffectStatus;
+    use heimdall_contract::ids::{EnvironmentId, OperationId};
+    use heimdall_contract::{Code, OperationState};
+    use heimdall_domain::idempotency::{IdempotencyKey, IdempotencyRecord};
+    use heimdall_domain::operation::{EffectClass, OperationKind, OperationRecord};
+    use heimdall_store::{NoFaults, Store};
+
+    const PER_STATE: usize = 1000;
+    let home = cli_scratch();
+    let root = home.root.join("heimdall");
+    let paths = Paths::under(&root);
+    paths.ensure().unwrap();
+    let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+    let settled = [
+        (OperationState::Succeeded, Code::Ok, EffectStatus::Applied),
+        (OperationState::Failed, Code::UsageError, EffectStatus::None),
+        (
+            OperationState::Cancelled,
+            Code::OperationCancelled,
+            EffectStatus::None,
+        ),
+    ];
+    let stored = Store::open(&db, Arc::new(NoFaults))
+        .unwrap()
+        .transaction(|tx| {
+            let at = "2026-11-01T00:00:00Z".parse().unwrap();
+            let mut stored = 0usize;
+            for (s, (state, code, effect)) in settled.iter().enumerate() {
+                for n in 0..PER_STATE {
+                    let mut bytes = [0u8; 16];
+                    bytes[0] = u8::try_from(s + 1).unwrap();
+                    bytes[8..].copy_from_slice(&(n as u64).to_be_bytes());
+                    let mut hash = [0u8; 32];
+                    hash[..16].copy_from_slice(&bytes);
+                    let key = IdempotencyKey {
+                        caller: CallerContext {
+                            principal: PrincipalRef::UnixUser { uid: 501 },
+                            role: ClientRole::Owner,
+                            remote_client: None,
+                        },
+                        kind: OperationKind::Catalog,
+                        request_id: RequestId::parse(&format!("pc4c-{s}-{n}")).unwrap(),
+                    };
+                    let op = OperationRecord {
+                        id: OperationId::from_random_bytes(bytes),
+                        kind: OperationKind::Catalog,
+                        environment: EnvironmentId::from_random_bytes([7; 16]),
+                        key: key.clone(),
+                        request_hash: RequestHash(hash),
+                        effect_class: EffectClass::Local,
+                        state: *state,
+                        code: Some(code.clone()),
+                        effect_status: *effect,
+                        result: Some(serde_json::json!({"note": "pc4c fixture ".repeat(16)})),
+                        created_at: at,
+                        updated_at: at,
+                        cancellation: None,
+                        recovery: Default::default(),
+                    };
+                    stored += serde_json::to_vec(&op).unwrap().len();
+                    // No expiry: a settled record whose key never expires is never purged.
+                    tx.insert_operation(
+                        &op,
+                        &IdempotencyRecord {
+                            key,
+                            request_hash: op.request_hash,
+                            operation_id: op.id.clone(),
+                            created_at: at,
+                            expires_at: None,
+                        },
+                    )?;
+                }
+            }
+            Ok(stored)
+        })
+        .unwrap();
+    assert!(
+        stored > 2 * heimdall_contract::page::PAGE_BUDGET_BYTES,
+        "the seeded history is {stored} bytes"
+    );
+    let serving = test_runtime(&home, &root, "0").await;
+    let started = std::time::Instant::now();
+    let status = cli_output(&home, cli(&home, &root, &["--json", "status"])).await;
+    let elapsed = started.elapsed();
+    eprintln!(
+        "pc4c: `heimdall --json status` over {} settled operations ({stored} stored bytes): {} ms",
+        3 * PER_STATE,
+        elapsed.as_millis()
+    );
+    verify(&home, &status, status.status.success(), "status answers");
+    let status = json(&home, &status, &status.stdout);
+    let counts = status["data"]["operation_counts"].as_array().unwrap();
+    let count_of = |state: &str| {
+        counts
+            .iter()
+            .filter(|c| c["state"] == state)
+            .map(|c| c["count"].as_u64().unwrap())
+            .sum::<u64>()
+    };
+    for state in ["succeeded", "failed", "cancelled"] {
+        assert_eq!(count_of(state), PER_STATE as u64, "{state}: {counts:?}");
+    }
+    let whole = cli_output(
+        &home,
+        cli(&home, &root, &["--json", "inspect", "operations"]),
+    )
+    .await;
+    verify(
+        &home,
+        &whole,
+        whole.status.success() && whole.stdout.len() < heimdall_contract::page::PAGE_BUDGET_BYTES,
+        "the whole operations read lists no settled operation and fits one answer",
+    );
+    let whole = json(&home, &whole, &whole.stdout);
+    assert_eq!(whole["data"]["counts"], status["data"]["operation_counts"]);
+    assert_eq!(
+        whole["data"]["operations"].as_array().map(Vec::len),
+        status["data"]["open_operations"]
+            .as_u64()
+            .map(|n| n as usize)
+    );
+    stop_test_runtime(&home, &root, serving).await;
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn cli_sync_wait_explains_itself() {
     const NOTICE: &str = "Ctrl-C stops waiting but does not cancel the request.";

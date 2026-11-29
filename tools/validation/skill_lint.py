@@ -103,6 +103,10 @@ ALLOWED = {
     ("access", "revoke"): {"--request-id"},
     # Discovery.
     ("schema", "show"): set(),
+    # ⟨PC4c; ruled 2026-11-29⟩ The catalog's list commands (read-only). They read the whole
+    # list in pages, so a catalog too large for one `inspect` answer still lists completely.
+    ("destination", "list"): set(),
+    ("profile", "list"): set(),
     # Human handoff: where Heimdall itself shows the decision. Read-only.
     ("decision", "list"): set(),
     ("tui",): set(),
