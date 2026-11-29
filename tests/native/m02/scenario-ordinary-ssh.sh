@@ -86,6 +86,11 @@ if [ "$isolated" = 1 ]; then
     H="$S/home"
     mkdir -m 700 "$H" "$H/etc-ssh"
     export HEIMDALL_HOME="$S/hh" HEIMDALL_TEST_SSH_HOME="$H"
+    # ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's: the scratch issuer
+    # store, a K_mgmt fixture file (created only if one is written) and a K_iroh store path
+    # that does not exist (refused for every operation, so none is created).
+    export HEIMDALL_TEST_SECRET_STORE=scratch HEIMDALL_TEST_MGMT_STORE="fixture-file:$S/k_mgmt.fixture" \
+        HEIMDALL_TEST_IROH_KEY_STORE="$S/no-iroh-store"
 else
     H=$HOME
 fi

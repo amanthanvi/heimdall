@@ -57,8 +57,8 @@ use heimdall_contract::Code;
 use heimdall_contract::Timestamp;
 use heimdall_contract::ids::{DecisionId, GrantId};
 use heimdall_domain::time::{
-    self as dtime, Admission, AttendedTimeConfirmation, Clock, GateInput, GrantAnchor, SyncStatus,
-    TimeAnchor, TimePolicy, TimeStatus, TimeSync, TimeUncertainty,
+    self as dtime, Admission, AttendedTimeConfirmation, Clock, GateInput, GrantAnchor, Instants,
+    SyncStatus, TimeAnchor, TimePolicy, TimeStatus, TimeSync, TimeUncertainty,
 };
 use heimdall_store::{Store, Txn};
 
@@ -66,10 +66,21 @@ use crate::error::OpError;
 
 /// A `Safe` observation accepted by the gate; the only way to obtain a `now` for
 /// admission, issuance or signing.
+///
+/// ⟨M08 W4-RF3, W4C-R4; the W4C-6 split⟩ It gives two wall times, and a caller picks one
+/// explicitly: [`Self::comparison_wall`] (at least the high-water mark) only to ask whether
+/// an instant has been reached, and [`Self::base_wall`] (the raw reading) for every instant
+/// it computes or records. So an accepted clock correction neither makes a reached cutoff
+/// pending again nor moves a new deadline, expiry, bound or record time later.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SafeNow {
-    /// The accepted observation.
+    /// The accepted observation (its `wall` is [`Self::base_wall`]).
     pub anchor: TimeAnchor,
+    /// The accepted wall time raised to the persisted high-water mark
+    /// ([`Self::comparison_wall`]). Never a base for a new instant. ⟨M08 W4-RF3b, item 5⟩ Not
+    /// public: only the gate's own observations in this crate set it, so no caller outside
+    /// it can build or change a comparison instant; [`Self::comparison_wall`] reads it.
+    pub(crate) mark: Timestamp,
     /// Sync report at the time of acceptance (for evidence).
     pub sync: SyncStatus,
     /// How far the accepted wall time may lag the truth
@@ -79,10 +90,31 @@ pub struct SafeNow {
 }
 
 impl SafeNow {
-    /// Wall time of the accepted observation.
+    /// The wall time for "has it been reached?" comparisons only (a cutoff, a deadline, an
+    /// expiry, a validity start): at least the persisted high-water mark, so an accepted
+    /// clock correction cannot make an already reached instant pending again.
     #[must_use]
-    pub fn wall(&self) -> Timestamp {
+    pub fn comparison_wall(&self) -> Timestamp {
+        self.mark
+    }
+
+    /// The wall time every new instant is computed from or recorded at (a relative
+    /// deadline, a window's end, a decision's `created_at` and `expires_at`, a record's
+    /// time, a validity bound): the raw accepted reading, so an accepted clock correction
+    /// never lengthens anything. Grant budgets use the raw [`Self::anchor`] too.
+    #[must_use]
+    pub fn base_wall(&self) -> Timestamp {
         self.anchor.wall
+    }
+
+    /// Both wall times, for a pure function that needs the two roles
+    /// ([`heimdall_domain::time::Instants`]).
+    #[must_use]
+    pub fn instants(&self) -> Instants {
+        Instants {
+            comparison: self.comparison_wall(),
+            base: self.base_wall(),
+        }
     }
 }
 
@@ -105,6 +137,7 @@ impl std::fmt::Debug for TimeGate {
 /// Everything one gate pass looked at, and its verdict.
 struct Assessment {
     now: TimeAnchor,
+    high_water: Option<Timestamp>,
     sync: SyncStatus,
     previous: Option<TimeAnchor>,
     status: TimeStatus,
@@ -169,6 +202,7 @@ impl TxnGate {
         let tolerance = dtime::accepted_tolerance(&input);
         Ok(Assessment {
             now,
+            high_water,
             sync,
             previous,
             status,
@@ -202,6 +236,7 @@ impl TxnGate {
         };
         let safe = (status == TimeStatus::Safe).then(|| SafeNow {
             anchor: a.now.clone(),
+            mark: dtime::next_high_water(a.high_water, a.now.wall),
             sync: a.sync,
             tolerance_used: a.tolerance,
         });
@@ -219,13 +254,14 @@ impl TxnGate {
             TimeStatus::Safe => {
                 // R2: the mark advances on every Safe pass; the anchor is re-based
                 // only as next_runtime_anchor says.
-                txn.raise_high_water_mark(a.now.wall)?;
+                let mark = txn.raise_high_water_mark(a.now.wall)?;
                 let next = dtime::next_runtime_anchor(a.previous.as_ref(), &a.now, a.sync);
                 if a.previous.as_ref() != Some(&next) {
                     txn.set_runtime_anchor(&next)?;
                 }
                 Ok(Ok(SafeNow {
                     anchor: a.now,
+                    mark,
                     sync: a.sync,
                     tolerance_used: a.tolerance,
                 }))
@@ -318,6 +354,45 @@ impl TxnGate {
             return Ok(false);
         };
         Ok(dtime::budget_exhausted(&anchor, &self.clock.observe()))
+    }
+
+    /// ⟨M08 W4 SEC-5, S3-07⟩ Record an attended confirmation (ADR-0005 §3.6) inside
+    /// `txn`: accepts the current observation as this boot's anchor if `confirmed_wall`
+    /// agrees with the clock within tolerance and is not below the high-water mark beyond
+    /// the rollback tolerance. Never moves deadlines; never rebuilds budgets.
+    pub(crate) fn confirm_attended(
+        &self,
+        txn: &mut Txn<'_>,
+        confirmed_wall: Timestamp,
+        decision: DecisionId,
+    ) -> heimdall_store::Result<Result<AttendedTimeConfirmation, OpError>> {
+        let mark = txn.high_water_mark()?;
+        let now = self.clock.observe();
+        let disagreement = confirmed_wall.duration_since(now.wall).unsigned_abs();
+        if disagreement > self.policy.max_tolerated_skew {
+            return Ok(Err(refused(
+                "the confirmed time disagrees with the system clock by more than the skew tolerance",
+            )));
+        }
+        if mark.is_some_and(|m| {
+            m.duration_since(now.wall) > signed(self.policy.max_tolerated_rollback)
+        }) {
+            return Ok(Err(refused(
+                "the system clock is below the latest accepted time by more than the rollback tolerance",
+            )));
+        }
+        // R3: the accepted observation becomes this boot's runtime anchor; no
+        // grant anchor, bound or deadline is read or written here.
+        let confirmation = AttendedTimeConfirmation {
+            boot_id: now.boot_id.clone(),
+            continuous: now.continuous,
+            wall: now.wall,
+            decision,
+        };
+        txn.set_time_confirmation(&confirmation)?;
+        txn.set_runtime_anchor(&confirmation.as_anchor())?;
+        txn.raise_high_water_mark(now.wall)?;
+        Ok(Ok(confirmation))
     }
 }
 
@@ -437,33 +512,8 @@ impl TimeGate {
         decision: DecisionId,
     ) -> Result<AttendedTimeConfirmation, OpError> {
         self.blocking(move |p| {
-            p.store.transaction(|txn| {
-                let mark = txn.high_water_mark()?;
-                let now = p.gate.clock.observe();
-                let disagreement = confirmed_wall.duration_since(now.wall).unsigned_abs();
-                if disagreement > p.gate.policy.max_tolerated_skew {
-                    return Ok(Err(refused(
-                        "the confirmed time disagrees with the system clock by more than the skew tolerance",
-                    )));
-                }
-                if mark.is_some_and(|m| m.duration_since(now.wall) > signed(p.gate.policy.max_tolerated_rollback)) {
-                    return Ok(Err(refused(
-                        "the system clock is below the latest accepted time by more than the rollback tolerance",
-                    )));
-                }
-                // R3: the accepted observation becomes this boot's runtime anchor; no
-                // grant anchor, bound or deadline is read or written here.
-                let confirmation = AttendedTimeConfirmation {
-                    boot_id: now.boot_id.clone(),
-                    continuous: now.continuous,
-                    wall: now.wall,
-                    decision,
-                };
-                txn.set_time_confirmation(&confirmation)?;
-                txn.set_runtime_anchor(&confirmation.as_anchor())?;
-                txn.raise_high_water_mark(now.wall)?;
-                Ok(Ok(confirmation))
-            })?
+            p.store
+                .transaction(|txn| p.gate.confirm_attended(txn, confirmed_wall, decision))?
         })
         .await
     }

@@ -22,7 +22,10 @@ heimdall state reset
   identity, destinations, profiles and enrollments. **It restores no access:** every grant
   is ended, every standing permission is paused, every paired device must be approved
   again, and a request you made before the restore is refused if retried, never run twice.
-  A backup from another installation is refused.
+  A backup from another installation is refused, and so is a backup file another account can
+  write: on Linux and macOS one owned by another account, or group- or world-writable; on
+  Windows one whose permissions let another account write it. The refusal names the file and
+  how to fix it.
 - **Reset** starts a new installation with a new identity. It first lists what that leaves
   behind on remote hosts. If it cannot list it, it says so, and you must confirm that
   sentence. Reset never runs unattended.

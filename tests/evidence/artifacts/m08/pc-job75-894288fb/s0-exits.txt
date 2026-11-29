@@ -1,0 +1,4 @@
+s0-clone exit=0
+s0-guard1 exit=0
+s0-guard2 exit=0
+s0-guard3 exit=0

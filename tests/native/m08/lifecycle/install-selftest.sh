@@ -69,6 +69,8 @@ Q=$T/prefix-run
 sh "$T/a1run/install.sh" --prefix "$Q" >/dev/null 2>&1
 sh "$T/a2run/install.sh" --prefix "$Q" >"$T/or" 2>&1; rc=$?
 check "an update is refused while a runtime runs, and says how to stop it" '[ "$rc" = 1 ] && grep -q "heimdall service stop" "$T/or" && [ "$("$Q/heimdall" x)" = "heimdall 1.0.0" ] && [ ! -e "$Q/.heimdall.new" ]'
+# ⟨W4B-7; ADR-0014 §4.3⟩ The refusal names the stop preview, which shows what stopping interrupts.
+check "the refusal names the stop preview" 'grep -q "heimdall service stop --preview" "$T/or"'
 
 # Interrupted after each step: the install path itself always holds a complete executable
 # (the old one through step 3, the new one after step 4), and rerunning finishes the update.

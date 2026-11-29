@@ -41,8 +41,6 @@ struct Rt {
     home: PathBuf,
     account: PathBuf,
     lock: PathBuf,
-    /// `HEIMDALL_TEST_SECRET_STORE=scratch` for the runtime's issuer child ([`Rt::managed`]).
-    scratch_store: bool,
 }
 
 impl Rt {
@@ -65,25 +63,26 @@ impl Rt {
             account,
             lock: lock_file,
             scratch,
-            scratch_store: false,
         }
     }
 
-    /// [`Rt::new`] whose runtime's issuer child (`internal issuer`, which inherits the
-    /// CLI-started runtime's environment) selects the testkit's scratch store
-    /// (`HEIMDALL_TEST_SECRET_STORE=scratch`, under `<state>/scratch-secret-store`).
+    /// [`Rt::new`] for the managed tests: the runtime's issuer child (`internal issuer`,
+    /// which inherits the CLI-started runtime's environment) selects the testkit's scratch
+    /// store (`HEIMDALL_TEST_SECRET_STORE=scratch`, under `<state>/scratch-secret-store`).
+    /// ⟨M08 W4-RF4b⟩ Every [`Rt`] now names it ([`Rt::env`]).
     #[cfg(unix)]
     fn managed(lock: &str) -> Rt {
-        let mut rt = Rt::new(lock);
-        rt.scratch_store = true;
-        rt
+        Rt::new(lock)
     }
 
+    /// [`Rt::base_env`] and ⟨M08 W4-RF4b; AGENTS.md⟩ the scratch key stores (the issuer's,
+    /// K_mgmt's and K_iroh's) in this world's scratch directory, never the account's.
     fn env(&self) -> Vec<(&'static str, String)> {
         let mut env = self.base_env();
-        if self.scratch_store {
-            env.push(("HEIMDALL_TEST_SECRET_STORE", "scratch".to_owned()));
-        }
+        env.extend(
+            heimdall_testkit::home::fixture_store_env(self.scratch.path())
+                .map(|(k, v)| (k, v.to_string_lossy().into_owned())),
+        );
         env
     }
 

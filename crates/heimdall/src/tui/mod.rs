@@ -228,6 +228,14 @@ pub(crate) fn run(config: TuiConfig) -> ExitCode {
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         return usage(ctx, "the TUI needs a terminal on stdin and stdout");
     }
+    // ⟨M08 W4-RF4; J74-1⟩ The worker's probes carry the scratch `-F` only under
+    // `HEIMDALL_TEST_SSH_HOME` (Windows debug builds: `testcfg::inbox_client_guard`).
+    if let Err(m) = crate::testcfg::inbox_client_guard(
+        &|n| std::env::var_os(n),
+        crate::testcfg::InboxLaunch::ScratchConfig,
+    ) {
+        return usage(ctx, &m);
+    }
     let config_dir = ctx.paths().ok().map(|p| p.config_dir);
     let (ssh_paths, isolation) = match &hooks.ssh_home {
         Some(home) => {
@@ -494,6 +502,14 @@ fn connect(
         return Ok(
             "refused: the destination must be an alias (no leading '-', no spaces)".to_owned(),
         );
+    }
+    // ⟨M08 W4-RF4; J74-1⟩ Windows debug builds: under the test configuration the selected
+    // client is started only through the pinned redirect (`testcfg::inbox_client_guard`).
+    if let Err(m) = crate::testcfg::inbox_client_guard(
+        &|n| std::env::var_os(n),
+        crate::testcfg::InboxLaunch::Selected,
+    ) {
+        return Ok(format!("{alias}: refused: {m}"));
     }
     let env = Env::capture();
     let platform = Platform::current();

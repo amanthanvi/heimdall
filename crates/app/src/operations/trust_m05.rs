@@ -45,7 +45,7 @@ use heimdall_domain::policy::{
 };
 use heimdall_domain::profile::ProfileDefinition;
 use heimdall_domain::scope::Scope;
-use heimdall_domain::time as dtime;
+use heimdall_domain::time::{self as dtime, Instants};
 use heimdall_domain::workspace::{
     BindingContext, DecisionBasis, DecisionCooldown, PolicyChangeCause, PolicyHistoryEntry,
     WorkspaceMatch, WorkspaceRecord, WorkspaceState, quoted_label,
@@ -621,7 +621,7 @@ fn live_grants_of(
 ) -> heimdall_store::Result<Vec<GrantId>> {
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
-    for g in tx.grants_due(Timestamp::MAX)? {
+    for g in tx.live_grants()? {
         if !g.state.permits_use() || seen.contains(&g.id) || !touches(&g) {
             continue;
         }
@@ -846,9 +846,14 @@ impl Operations {
                 m05_reader(req.clone()),
                 move |tx, emit, ctx| {
                     let assessed = gate.check(tx)?;
-                    let now = match &assessed {
-                        Ok(s) => s.wall(),
-                        Err(_) => gate.clock().wall(),
+                    // ⟨M08 W4-RF3, W4C-R4⟩ A pending record is judged live at the
+                    // comparison instant; record times come from the raw reading.
+                    let (now, base) = match &assessed {
+                        Ok(s) => (s.comparison_wall(), s.base_wall()),
+                        Err(_) => {
+                            let wall = gate.clock().wall();
+                            (wall, wall)
+                        }
                     };
                     let class = match classify(tx, &own, &action, max)? {
                         Ok(c) => c,
@@ -876,8 +881,8 @@ impl Operations {
                                     action: action.clone(),
                                 },
                                 generation: current,
-                                created_at: now,
-                                expires_at: plus(now, lifetime),
+                                created_at: base,
+                                expires_at: plus(base, lifetime),
                                 state: DecisionState::Pending,
                                 decided_at: None,
                             };
@@ -892,7 +897,7 @@ impl Operations {
                         Class::Narrowing(p, change) => {
                             // The set, read before the write (the commit's own re-read).
                             let set = narrowing_set(tx, &action)?;
-                            let p = apply_narrowing(tx, emit, *p, change, now)?;
+                            let p = apply_narrowing(tx, emit, *p, change, base)?;
                             let mut ended = Ended::default();
                             if let Ok(safe) = &assessed {
                                 for g in &set {
@@ -1277,8 +1282,8 @@ impl Operations {
         self.write(move |tx, emit| {
             let assessed = gate.check(tx)?;
             let now = match &assessed {
-                Ok(s) => s.wall(),
-                Err(_) => gate.clock().wall(),
+                Ok(s) => s.instants(),
+                Err(_) => Instants::single(gate.clock().wall()),
             };
             // What the probe matched against must still be what is stored.
             if active_records(tx, &own)? != records {
@@ -1319,12 +1324,13 @@ pub(super) fn write_workspace_record(
     emit: &mut Emit,
     kind: DecisionKind,
     basis: Option<DecisionBasis>,
-    now: Timestamp,
+    now: Instants,
     decision_id: DecisionId,
     lifetime: Duration,
 ) -> heimdall_store::Result<DecisionId> {
     let current = tx.authority_generation()?;
-    let (reuse, superseded) = pending_workspace_record(tx, &kind, basis.as_ref(), now, current)?;
+    let (reuse, superseded) =
+        pending_workspace_record(tx, &kind, basis.as_ref(), now.comparison, current)?;
     if let Some(id) = reuse {
         return Ok(id);
     }
@@ -1337,8 +1343,8 @@ pub(super) fn write_workspace_record(
         id: decision_id,
         kind,
         generation: current,
-        created_at: now,
-        expires_at: plus(now, lifetime),
+        created_at: now.base,
+        expires_at: plus(now.base, lifetime),
         state: DecisionState::Pending,
         decided_at: None,
     };
@@ -1777,13 +1783,13 @@ pub(super) fn apply(
     record: &DecisionRecord,
     verdict: Verdict,
     m05: &DecideM05,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<Result<Vec<OperationId>, OpError>> {
     // ⟨M05 U3⟩ A targeted block action's record is `stop_m05`'s.
     if let DecisionKind::WidenPolicy { action } = &record.kind
         && super::stop_m05::serves_widening(action)
     {
-        return super::stop_m05::apply(tx, emit, record, action, verdict, now);
+        return super::stop_m05::apply(tx, emit, record, action, verdict, now.base);
     }
     let cause = PolicyChangeCause::Decision {
         decision: record.id.clone(),
@@ -1793,11 +1799,11 @@ pub(super) fn apply(
     };
     let applied = match (&record.kind, verdict) {
         (DecisionKind::WidenPolicy { action }, Verdict::Approve) => {
-            apply_widening(tx, emit, record, action, m05, &ids.0, cause, now)?
+            apply_widening(tx, emit, record, action, m05, &ids.0, cause, now.base)?
         }
         (DecisionKind::WidenPolicy { action }, Verdict::Deny) => {
             if matches!(action, PolicyAction::ExtendScope { .. }) {
-                super::review_m05::record_cooldowns(tx, record, action, now)?;
+                super::review_m05::record_cooldowns(tx, record, action, now.base)?;
             }
             Ok(false)
         }
@@ -1817,15 +1823,15 @@ pub(super) fn apply(
             m05,
             ids,
             cause,
-            now,
+            now.base,
         )?,
         (DecisionKind::ReconcileWorkspace { action, .. }, Verdict::Approve) => {
-            apply_reconcile(tx, emit, record, action, m05, &ids.1, cause, now)?
+            apply_reconcile(tx, emit, record, action, m05, &ids.1, cause, now.base)?
         }
         // ⟨M05⟩ U4, ruling I-5: a denied trust cools its key down (requester-raised trusts
         // of the same workspace identity and proposal get `decision_cooldown`, no record).
         (DecisionKind::TrustWorkspace { .. }, _) => {
-            record_trust_cooldown(tx, record, m05.max, now)?.map(|()| false)
+            record_trust_cooldown(tx, record, m05.max, now.base)?.map(|()| false)
         }
         // No cooldown is specified for a denied reconcile decision: nothing is recorded.
         (DecisionKind::ReconcileWorkspace { .. }, _) => Ok(false),
@@ -2159,7 +2165,7 @@ fn covered_waiters(
     emit: &mut Emit,
     own: &EnvironmentId,
     adapters: &[AdapterInfo],
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<Vec<OperationId>> {
     let mut resumed = Vec::new();
     for listed in tx.open_operations()? {
@@ -2185,7 +2191,7 @@ fn covered_waiters(
         };
         if !waiting(&g)
             || g.state != GrantState::AwaitingApproval
-            || dtime::is_expired(now, resolved.deadline.effective)
+            || dtime::is_expired(now.comparison, resolved.deadline.effective)
         {
             continue;
         }
@@ -2212,7 +2218,7 @@ fn covered_waiters(
             &owner,
             &resolved.profile,
             current,
-            now,
+            now.base,
         )?);
     }
     Ok(resumed)

@@ -47,6 +47,8 @@ pub mod remote_env;
 // ⟨M06 U4b⟩ The second controller: enrolment, narrowing from either owner, issuer standing
 // (ADR-0012 §8).
 pub mod remote_env_second;
+// ⟨M08 W4 SEC-5⟩ Remote-ingress screening of runner success data and unknown error codes.
+pub mod remote_ingress;
 // ⟨M06 U4⟩ The controller's view of its runners, its effect outbox and resynchronization, and
 // the issuer's reconciliation barrier (ADR-0012 §7).
 pub mod remote_status;
@@ -57,6 +59,8 @@ pub mod remote_status_driver;
 pub mod routes;
 pub mod setup;
 pub mod singleflight;
+// ⟨M08 U2b-3b⟩ The restore's `state_restored` event (ADR-0014 H4, H10).
+pub mod state_restore;
 pub mod timegate;
 // ⟨M06 U56⟩ `transport enable|disable|adopt_roost` over ports (ADR-0012 §2.1–§2.5, §2.8).
 pub mod transport;

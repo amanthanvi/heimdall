@@ -23,6 +23,11 @@
 //! **The issuer store** (m03-plan §0.2): Unix testkit's `ScratchSecretStore`
 //! (`HEIMDALL_TEST_SECRET_STORE=scratch`); Windows real DPAPI in a directory under the
 //! scratch Heimdall home (`product-file:<dir>`, created by `test_product::create`).
+//! ⟨M08 W4-RF4b⟩ The K_mgmt and K_iroh stores are scratch fixtures as well
+//! (`HEIMDALL_TEST_MGMT_STORE=fixture-file:<root>/k_mgmt.fixture`,
+//! `HEIMDALL_TEST_IROH_KEY_STORE=<root>/no-iroh-store`), unless a caller names its own; the
+//! product configuration ([`WorldOptions::product`]) sets none, as it sets no other test
+//! variable (a release-profile binary refuses every one).
 //!
 //! **Servers** ([`WorldOptions::servers`]): given ones (for example
 //! `heimdall_testkit::sshd::ThreeHosts`), or one `LoopbackSshd` per pair. Each server's
@@ -441,6 +446,11 @@ impl World {
                 ))
                 .expect("the server has an account-form registry");
             home.trust_host_key(&pair.sshd.host_key_line).unwrap();
+            // Some consumer rows isolate trust through a command-line file.
+            // Supply the same fixture key under the catalog lookup name as well.
+            let (_, host_key) = pair.sshd.host_key_line.split_once(' ').unwrap();
+            home.trust_host_key(&format!("hm-dest-{} {host_key}", pair.destination))
+                .unwrap();
             pairs.push(pair);
         }
         let mut extra_env = o.extra_env;
@@ -789,6 +799,16 @@ impl World {
                 }
             };
             put("HEIMDALL_TEST_SECRET_STORE", &store);
+            // ⟨M08 W4-RF4b; AGENTS.md⟩ The K_mgmt and K_iroh stores are scratch fixtures too,
+            // never the account's: a K_mgmt fixture file in the scratch root (created only
+            // if a K_mgmt is ever written) and a K_iroh store path there that does not exist,
+            // which the debug build refuses for every operation, so no K_iroh is created (as
+            // M06's exit world does). A caller's `extra_env` names its own instead.
+            for (k, v) in heimdall_testkit::home::fixture_key_store_env(&self.home.root) {
+                if !self.extra_env.iter().any(|(n, _)| n == k) {
+                    put(k, &v);
+                }
+            }
         }
         if cfg!(windows) {
             for k in ["SystemRoot", "PATH", "TEMP", "TMP"] {
@@ -910,8 +930,13 @@ impl World {
     }
 
     /// ⟨M05⟩ Run the binary on a terminal and type the next of `answers` at each new
-    /// `[y/N]: ` prompt it shows (`no` once they run out, which the caller's assertions
+    /// `[y/N]:` prompt it shows (`no` once they run out, which the caller's assertions
     /// then see), until it exits.
+    ///
+    /// ⟨M08 W4-RF4, J74-3⟩ The prompt is matched without its trailing space, as
+    /// [`World::confirm`] matches it: ConPTY may paint a line without its trailing blank
+    /// (job 74 rendered `setup apply`'s approval prompt as `… [y/N]:`), and a match on
+    /// `[y/N]: ` then never answered, so the CLI refused when its prompt timed out.
     pub fn confirm_answers(&self, args: &[&str], answers: &[&str]) -> Out {
         let mut cmd = TerminalCommand::new(bin())
             .args(args)
@@ -928,7 +953,7 @@ impl World {
             if term.try_wait().is_some() {
                 break term.wait(Duration::from_secs(10)).unwrap_or(-1);
             }
-            if term.text().matches("[y/N]: ").count() > answered {
+            if term.text().matches("[y/N]:").count() > answered {
                 let answer = answers.get(answered).copied().unwrap_or("no");
                 term.send(format!("{answer}\r").as_bytes()).unwrap();
                 answered += 1;

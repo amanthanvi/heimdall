@@ -408,9 +408,20 @@ impl<'a> Builder<'a> {
 
     // --- plan inputs (ADR-0007 §12.18 item 3) ---------------------------------------------
 
-    /// Read `path` ([`read_file`]) and note its base as a plan input.
+    /// [`read_file`], with the file named in its refusal (⟨W4B-2⟩: the display form findings
+    /// use, `~` for the account's home).
+    fn read_named(&self, path: &Path) -> Result<Option<Vec<u8>>, PreviewError> {
+        read_file(path).map_err(|e| match e {
+            PreviewError::Unavailable(why) => {
+                PreviewError::Unavailable(format!("{}: {why}", self.display(path)))
+            }
+            other => other,
+        })
+    }
+
+    /// Read `path` ([`Self::read_named`]) and note its base as a plan input.
     fn read(&mut self, role: FileRole, path: &Path) -> Result<Option<Vec<u8>>, PreviewError> {
-        let bytes = read_file(path)?;
+        let bytes = self.read_named(path)?;
         self.note(role, path, bytes.as_deref());
         Ok(bytes)
     }
@@ -543,7 +554,10 @@ impl<'a> Builder<'a> {
             }
         }
         let (sections, pins) = self.route_sections(&p_path, plain, &managed, &helpers)?;
-        if let Some(step) = self.pin_file_step(&pins)? {
+        let has_pins = sections
+            .iter()
+            .any(|section| matches!(section, Section::Catalog { .. } | Section::Helper { .. }));
+        if let Some(step) = self.pin_file_step(&pins, has_pins)? {
             key_steps.push(step);
         }
         let p = render::rendered_sections(&sections, self.style, self.identity_form())
@@ -616,13 +630,16 @@ impl<'a> Builder<'a> {
             .aliases
             .iter()
             .zip(&managed)
-            .filter(|(_, m)| m.is_some())
+            .filter(|(a, m)| m.is_some() && sections.iter().any(|s| s.alias().as_str() == a.alias))
             .map(|(a, _)| heimdall_domain::scope::AccessPair {
                 destination: a.destination.clone(),
                 account: a.account.clone(),
             })
             .collect();
-        self.added = self.spec.aliases.iter().map(|a| a.alias.clone()).collect();
+        self.added = sections
+            .iter()
+            .map(|s| s.alias().as_str().to_owned())
+            .collect();
         // ⟨M08 U1b; U0-Q10⟩ A user `Host` line naming an alias P renders: the conflict
         // `alias_collision`, reported (module docs).
         self.alias_collisions();
@@ -772,7 +789,7 @@ impl<'a> Builder<'a> {
                     Ok(after) => steps.push({
                         self.user_now = Some(bytes.clone());
                         self.user_after = Some(after.clone());
-                        self.p_now = read_file(&p_path)?;
+                        self.p_now = self.read_named(&p_path)?;
                         self.ssh_all_affected = true;
                         self.removal_splice(FileRole::UserSsh, &user, &bytes, &after, only)?
                     }),
@@ -845,7 +862,7 @@ impl<'a> Builder<'a> {
     fn repair_consent(&mut self, before: &[u8], after: &[u8]) -> Result<(), PreviewError> {
         self.user_now = Some(before.to_vec());
         self.user_after = Some(after.to_vec());
-        self.p_now = read_file(&self.config.managed_ssh_path())?;
+        self.p_now = self.read_named(&self.config.managed_ssh_path())?;
         self.ssh_all_affected = true;
         self.ssh_repair = true;
         Ok(())
@@ -1060,7 +1077,7 @@ impl<'a> Builder<'a> {
             }
             Ok(_) => {}
         }
-        let Ok(bytes) = read_file(user).map(Option::unwrap_or_default) else {
+        let Ok(bytes) = self.read_named(user).map(Option::unwrap_or_default) else {
             self.manual(manual_reason::UNMANAGEABLE_FILE);
             return Ok(None);
         };
@@ -1135,7 +1152,9 @@ impl<'a> Builder<'a> {
         let Some(recorded) = self.recorded(role, path) else {
             return Ok(false);
         };
-        Ok(read_file(path)?.is_some_and(|b| Sha256Hex::of(&b) != recorded))
+        Ok(self
+            .read_named(path)?
+            .is_some_and(|b| Sha256Hex::of(&b) != recorded))
     }
 
     // --- the Git item -------------------------------------------------------------------
@@ -1440,7 +1459,7 @@ impl<'a> Builder<'a> {
         let (global, bytes) = match self.recorded_include_file() {
             // A file that is gone holds no block: P_git alone is removed.
             Some(path) => {
-                let bytes = read_file(&path)?.unwrap_or_default();
+                let bytes = self.read_named(&path)?.unwrap_or_default();
                 (path, bytes)
             }
             None => match self.search_b_git(obs.file.as_ref().map(|f| f.path.as_path()))? {
@@ -1477,7 +1496,15 @@ impl<'a> Builder<'a> {
         }
         let mut steps = Vec::new();
         match blocks.as_slice() {
-            [] => {}
+            [] => {
+                // ⟨M08 U2b-4; ADR-0014 §3.4; ADR-0007 §12.41 Git residual 1⟩ The recorded file
+                // holds no block: check the other global Git file so a block the owner moved
+                // there is reported, never silently lost. Rollback still removes P_git alone
+                // and never edits the other file.
+                if let Some(recorded) = self.recorded_include_file() {
+                    self.report_moved_git_block(&recorded)?;
+                }
+            }
             [only] => {
                 let target = self.absolute_path(&p_git_path)?;
                 let newline = block_newline(&bytes, only);
@@ -1515,6 +1542,99 @@ impl<'a> Builder<'a> {
         }
         self.steps.extend(steps);
         Ok(())
+    }
+
+    /// ⟨M08 U2b-4; ADR-0014 §3.4; ADR-0007 §12.41 Git residual 1⟩ When a rollback's recorded
+    /// global Git file holds no Heimdall block, inspect the other global Git file and report a
+    /// `git_block_moved` warning finding if the owner moved the block there. Never edits the
+    /// other file and never blocks the removal of `P_git`.
+    fn report_moved_git_block(&mut self, recorded: &Path) -> Result<(), PreviewError> {
+        let recorded_canon = crate::fs::canonical_path(recorded).ok();
+        let files = crate::git::global_files(&self.config.env);
+        for other in files.xdg.into_iter().chain(files.home) {
+            if other == recorded {
+                continue;
+            }
+            if let (Some(rc), Ok(oc)) = (&recorded_canon, crate::fs::canonical_path(&other))
+                && *rc == oc
+            {
+                continue;
+            }
+            // ⟨W4B-2⟩ Best-effort: a file Heimdall never wrote that cannot be read never
+            // blocks P_git's removal; it is named, and its block left to the owner.
+            let other_bytes = match read_file(&other) {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => continue,
+                Err(PreviewError::Unavailable(why)) => {
+                    self.unchecked_other_git_file(&other, &why);
+                    continue;
+                }
+                Err(other) => return Err(other),
+            };
+            let moved = gitedit::find_blocks(&other_bytes);
+            if moved.is_empty() {
+                continue;
+            }
+            let start = moved[0].range.start.min(other_bytes.len());
+            let line =
+                u32::try_from(other_bytes[..start].iter().filter(|&&b| b == b'\n').count() + 1)
+                    .unwrap_or(u32::MAX);
+            let other_display = self.display(&other);
+            let recorded_display = self.display(recorded);
+            self.findings.push(Finding {
+                code: finding::GIT_BLOCK_MOVED.to_owned(),
+                severity: FindingSeverity::Warning,
+                subject: ResourceRef {
+                    kind: "projection".to_owned(),
+                    id: Some("git".to_owned()),
+                },
+                level: ProbeLevel::Static,
+                provenance: Some(ConfigProvenance {
+                    path_display: other_display.clone(),
+                    line,
+                }),
+                message: format!(
+                    "Heimdall's Git include block was not in {recorded_display} (where setup wrote \
+                     it) and was found in {other_display} instead; rollback removes Heimdall's \
+                     managed Git file and leaves the moved block for you to remove by hand"
+                ),
+                next: NextAction {
+                    action: "owner_decision".to_owned(),
+                    ..NextAction::default()
+                },
+                reason: Some(
+                    heimdall_contract::lifecycle::residue_kind::GIT_BLOCK_MOVED.to_owned(),
+                ),
+            });
+        }
+        Ok(())
+    }
+
+    /// ⟨W4B-2⟩ The other global Git file could not be read for [`Self::report_moved_git_block`]:
+    /// a `git_config_unreadable` warning names it. Whether a block was moved there is
+    /// unknown; the rollback still removes P_git alone and never edits that file.
+    fn unchecked_other_git_file(&mut self, other: &Path, why: &str) {
+        let other_display = self.display(other);
+        self.findings.push(Finding {
+            code: finding::GIT_CONFIG_UNREADABLE.to_owned(),
+            severity: FindingSeverity::Warning,
+            subject: ResourceRef {
+                kind: "projection".to_owned(),
+                id: Some("git".to_owned()),
+            },
+            level: ProbeLevel::Static,
+            provenance: None,
+            message: format!(
+                "{other_display} could not be read ({why}), so whether Heimdall's Git include \
+                 block was moved there is unknown; rollback removes Heimdall's managed Git file \
+                 and never edits {other_display}"
+            ),
+            next: NextAction {
+                action: "review_config".to_owned(),
+                ..NextAction::default()
+            },
+            reason: None,
+        });
     }
 
     /// Whether `blocks` of the global file `bytes` are B_git as Heimdall renders it for
@@ -1588,7 +1708,7 @@ impl<'a> Builder<'a> {
     /// created).
     fn locate_b_git(&self, resolved: &Path) -> Result<BGitSearch, PreviewError> {
         if let Some(path) = self.recorded_include_file()
-            && let Some(bytes) = read_file(&path)?
+            && let Some(bytes) = self.read_named(&path)?
             && !gitedit::find_blocks(&bytes).is_empty()
         {
             return Ok(BGitSearch::At(path, bytes));
@@ -1625,7 +1745,7 @@ impl<'a> Builder<'a> {
         let files = crate::git::global_files(&self.config.env);
         let mut holding: Vec<(PathBuf, Vec<u8>, usize)> = Vec::new();
         for path in files.xdg.into_iter().chain(files.home) {
-            if let Some(bytes) = read_file(&path)? {
+            if let Some(bytes) = self.read_named(&path)? {
                 let blocks = gitedit::find_blocks(&bytes).len();
                 if blocks > 0 {
                     holding.push((path, bytes, blocks));
@@ -1633,7 +1753,7 @@ impl<'a> Builder<'a> {
             }
         }
         Ok(match holding.len() {
-            0 => match read_file(resolved)? {
+            0 => match self.read_named(resolved)? {
                 Some(bytes) => BGitSearch::At(resolved.to_path_buf(), bytes),
                 None => BGitSearch::Nothing,
             },
@@ -1782,17 +1902,8 @@ impl<'a> Builder<'a> {
             .collect()
     }
 
-    /// The sections of P from the plain ones: each alias with a route helper is rendered
-    /// through it **only when the planned configuration holds its catalog pin**
-    /// (`heimdall_sshconf::routes::static_pin_defeat`, evaluated statically over the user
-    /// file as this plan leaves it and the candidate P; nothing executes). An alias whose
-    /// pin a setting of the user's configuration defeats keeps its native rendering, so it
-    /// is never left running the helper under trust the catalog does not control, and the
-    /// plan carries a `host_pin_defeated` finding naming the alias and the setting. An
-    /// automatic projection keeps its include block above every directive of the user file
-    /// (ADR-0007 §3), so this arises when the block is no longer first (`include_conditional`)
-    /// or in manual mode; the helper checks again, with `ssh -G`, before every connection.
-    /// Returns the sections and the pins of the helper aliases rendered.
+    /// Render the catalog's trust file and sections. If the owner's configuration
+    /// defeats a pin, omit that alias and any native routes that depend on it.
     fn route_sections(
         &mut self,
         p_path: &Path,
@@ -1800,92 +1911,169 @@ impl<'a> Builder<'a> {
         managed: &[Option<ManagedSectionSpec>],
         helpers: &[Option<super::HelperRouteSpec>],
     ) -> Result<RoutedSections, PreviewError> {
-        // The helper takes its endpoint literally (ADR-0012 §5.4), so a helper alias names
-        // the environment endpoint by its absolute path, never `~/…`.
-        let mut absolute = plain.clone();
-        for ((section, m), h) in absolute.iter_mut().zip(managed).zip(helpers) {
-            if let (Section::ManagedCertificate { endpoint, .. }, Some(m), Some(_)) =
-                (section, m, h)
-                && m.environment_endpoint.kind != EndpointKind::NamedPipe
-            {
-                *endpoint = self.absolute_path(Path::new(&m.environment_endpoint.locator))?;
-            }
+        use heimdall_sshconf::routes::{CatalogPin, HelperRoute, StaticPin};
+
+        if plain.is_empty() {
+            return Ok((Vec::new(), Vec::new()));
         }
-        let helper_plain = absolute;
         let refused = |e: render::RenderError| PreviewError::Unavailable(format!("render: {e}"));
         let pin_file = self.absolute_path(&self.config.host_pins_path())?;
-        let build =
-            |this: &Self, native: &BTreeSet<String>| -> Result<Vec<Section>, PreviewError> {
-                this.spec
-                    .aliases
-                    .iter()
-                    .zip(plain.iter().cloned().zip(helper_plain.iter().cloned()))
-                    .zip(helpers)
-                    .map(|((a, (section, through_helper)), helper)| match helper {
-                        Some(h) if !native.contains(&a.alias) => Ok(Section::Helper {
-                            route: heimdall_sshconf::routes::HelperRoute::new(
-                                this.absolute_path(&h.program)?,
-                                a.destination.as_str(),
-                                pin_file.clone(),
-                            )
-                            .map_err(refused)?,
-                            section: Box::new(through_helper),
-                        }),
-                        _ => Self::routed(a, section),
-                    })
-                    .collect()
-            };
-        let mut native = BTreeSet::new();
-        if helpers.iter().any(Option::is_some) {
-            let candidate =
-                render::render_sections(&build(self, &native)?, self.style, self.identity_form())
-                    .map_err(refused)?;
-            let user = self.gate_user_bytes(p_path)?;
-            let aliases: Vec<(String, heimdall_contract::ids::DestinationId)> = self
-                .spec
-                .aliases
-                .iter()
-                .zip(helpers)
-                .filter(|(_, h)| h.is_some())
-                .map(|(a, _)| (a.alias.clone(), a.destination.clone()))
-                .collect();
-            for (alias, destination) in aliases {
-                use heimdall_sshconf::routes::StaticPin;
-                match self.static_pin_status(&user, &candidate, &alias) {
-                    StaticPin::Holds => {}
-                    StaticPin::Defeated(setting) => {
-                        self.findings.push(host_pin_defeated_finding(
-                            &alias,
-                            &destination,
-                            setting,
-                        ));
-                        native.insert(alias);
-                    }
-                    // ⟨M06 W5 `w5o`; ADR-0012 §5 ⟨2026-11-22⟩⟩ The static check cannot
-                    // decide (a `Match exec`, for example): the alias is rendered through
-                    // the helper, the plan shows its pin status as `undetermined`, and the
-                    // helper's own `ssh -G` check before any route attempt is the backstop.
-                    StaticPin::Undetermined(setting) => {
-                        self.findings.push(host_pin_undetermined_finding(
-                            &alias,
-                            &destination,
-                            setting,
-                        ));
-                    }
-                }
-            }
-        }
-        let sections = build(self, &native)?;
-        let pins = self
+        let mut sections = Vec::with_capacity(plain.len());
+        let mut native_keys = BTreeMap::new();
+        let required_jumps: BTreeSet<&str> = self
             .spec
             .aliases
             .iter()
             .zip(helpers)
-            .filter(|(a, _)| !native.contains(&a.alias))
-            .filter_map(|(_, h)| h.as_ref())
-            .flat_map(|h| h.pins.iter().cloned())
+            .filter(|(_, helper)| helper.is_none())
+            .filter_map(|(alias, _)| alias.jump_alias.as_deref())
             .collect();
-        Ok((sections, pins))
+        for (((alias, mut section), managed), helper) in self
+            .spec
+            .aliases
+            .iter()
+            .zip(plain)
+            .zip(managed)
+            .zip(helpers)
+        {
+            let id = alias.destination.as_str();
+            if let Some(h) = helper {
+                if !h.pins.iter().any(|(destination, _)| destination == id) {
+                    self.findings
+                        .push(crate::doctor::catalog_host_trust_finding(
+                            &alias.alias,
+                            id,
+                            true,
+                        ));
+                    if let Section::ManagedCertificate { control_path, .. } = &mut section {
+                        *control_path = None;
+                    }
+                }
+                // The helper takes its endpoint literally (ADR-0012 §5.4).
+                if let (Section::ManagedCertificate { endpoint, .. }, Some(m)) =
+                    (&mut section, managed)
+                    && m.environment_endpoint.kind != EndpointKind::NamedPipe
+                {
+                    *endpoint = self.absolute_path(Path::new(&m.environment_endpoint.locator))?;
+                }
+                sections.push(Section::Helper {
+                    route: HelperRoute::new(self.absolute_path(&h.program)?, id, pin_file.clone())
+                        .map_err(refused)?,
+                    section: Box::new(section),
+                });
+            } else {
+                let keys = match &self.config.keys {
+                    Some(source) => source
+                        .catalog_host_keys(alias)
+                        .map_err(PreviewError::Unavailable)?,
+                    None => Vec::new(),
+                };
+                if keys.is_empty() {
+                    let needs_pin = managed.is_some()
+                        || alias.jump_alias.is_some()
+                        || required_jumps.contains(alias.alias.as_str());
+                    self.findings
+                        .push(crate::doctor::catalog_host_trust_finding(
+                            &alias.alias,
+                            id,
+                            needs_pin,
+                        ));
+                    if !needs_pin {
+                        sections.push(section);
+                        continue;
+                    }
+                    // Keep the transport fields for host verification. An
+                    // empty catalog pin makes ordinary SSH fail closed.
+                    if let Section::ManagedCertificate { control_path, .. } = &mut section {
+                        *control_path = None;
+                    }
+                }
+                native_keys.insert(alias.alias.as_str(), keys);
+                sections.push(Section::Catalog {
+                    pin: CatalogPin::new(id, pin_file.clone()).map_err(refused)?,
+                    section: Box::new(Self::routed(alias, section)?),
+                });
+            }
+        }
+
+        if native_keys.is_empty() && helpers.iter().all(Option::is_none) {
+            return Ok((sections, Vec::new()));
+        }
+        let candidate = render::render_sections(&sections, self.style, self.identity_form())
+            .map_err(refused)?;
+        let user = self.gate_user_bytes(p_path)?;
+        let mut refused_aliases = BTreeSet::new();
+        for (alias, helper) in self.spec.aliases.iter().zip(helpers) {
+            if helper.is_none() && !native_keys.contains_key(alias.alias.as_str()) {
+                continue;
+            }
+            let Some(user) = user.as_deref() else {
+                // The manual path can stage a section carrying all its pin
+                // settings even when the owner's configuration cannot be read.
+                // Applied readiness still requires the effective pin.
+                continue;
+            };
+            let status = self.static_pin_status(
+                user,
+                &candidate,
+                alias,
+                helper.is_some(),
+                required_jumps.contains(alias.alias.as_str()),
+            );
+            match status {
+                StaticPin::Holds => {}
+                StaticPin::Defeated(setting) => {
+                    self.findings.push(host_pin_defeated_finding(
+                        &alias.alias,
+                        &alias.destination,
+                        setting,
+                    ));
+                    refused_aliases.insert(alias.alias.as_str());
+                }
+                StaticPin::Undetermined(setting) if helper.is_some() => {
+                    self.findings.push(host_pin_undetermined_finding(
+                        &alias.alias,
+                        &alias.destination,
+                        setting,
+                    ));
+                }
+                StaticPin::Undetermined(setting) => {
+                    self.findings
+                        .push(native_pin_undetermined_finding(alias, setting));
+                    refused_aliases.insert(alias.alias.as_str());
+                }
+            }
+        }
+
+        for (alias, helper) in self.spec.aliases.iter().zip(helpers) {
+            if helper.is_none()
+                && !refused_aliases.contains(alias.alias.as_str())
+                && let Some(jump) = alias.jump_alias.as_deref()
+                && (refused_aliases.contains(jump)
+                    || native_keys.get(jump).is_none_or(Vec::is_empty))
+            {
+                self.findings.push(unready_jump_finding(alias, jump));
+                refused_aliases.insert(alias.alias.as_str());
+            }
+        }
+
+        let mut rendered = Vec::new();
+        let mut pins = Vec::new();
+        for ((alias, section), helper) in self.spec.aliases.iter().zip(sections).zip(helpers) {
+            if refused_aliases.contains(alias.alias.as_str()) {
+                continue;
+            }
+            if let Some(h) = helper {
+                pins.extend(h.pins.iter().cloned());
+            } else if let Some(keys) = native_keys.remove(alias.alias.as_str()) {
+                pins.extend(
+                    keys.into_iter()
+                        .map(|key| (alias.destination.to_string(), key)),
+                );
+            }
+            rendered.push(section);
+        }
+        Ok((rendered, pins))
     }
 
     /// The user file as the pin check reads it: with the include block where a first
@@ -1893,11 +2081,15 @@ impl<'a> Builder<'a> {
     /// other case as it is (one intact block first, which the plan leaves unchanged; a
     /// block below a directive or inside a section, a duplicate, or a file in manual mode,
     /// where the owner's own configuration decides whether and where P is read).
-    fn gate_user_bytes(&self, p_path: &Path) -> Result<Vec<u8>, PreviewError> {
-        let bytes = read_file(&self.config.paths.user_config)?;
+    fn gate_user_bytes(&self, p_path: &Path) -> Result<Option<Vec<u8>>, PreviewError> {
+        let bytes = match crate::fs::read_bounded(&self.config.paths.user_config, READ_MAX) {
+            Ok(source) => Some(source.bytes),
+            Err(SourceError::NotFound) => None,
+            Err(_) => return Ok(None),
+        };
         let current = bytes.clone().unwrap_or_default();
         if self.manual_for.is_some() || !edit::find_blocks(&current).is_empty() {
-            return Ok(current);
+            return Ok(Some(current));
         }
         let newline = bytes
             .as_deref()
@@ -1905,10 +2097,10 @@ impl<'a> Builder<'a> {
             .unwrap_or(Newline::Lf);
         // The position is what the check reads, not the marker's value.
         let Ok(marker) = MarkerId::parse("hm-0000000000000000") else {
-            return Ok(current);
+            return Ok(None);
         };
         let Ok(block) = self.include_block(&marker, p_path, newline)? else {
-            return Ok(current);
+            return Ok(None);
         };
         Ok(edit::plan_insert(
             bytes.as_deref(),
@@ -1917,7 +2109,8 @@ impl<'a> Builder<'a> {
                 bytes: block.bytes().to_vec(),
             },
         )
-        .map_or(current, |plan| plan.bytes))
+        .ok()
+        .map(|plan| plan.bytes))
     }
 
     /// `alias`'s static pin verdict with the user file `user` and P `candidate`, the worst
@@ -1926,7 +2119,9 @@ impl<'a> Builder<'a> {
         &self,
         user: &[u8],
         candidate: &[u8],
-        alias: &str,
+        alias: &ManagedAliasSpec,
+        helper: bool,
+        jump: bool,
     ) -> heimdall_sshconf::routes::StaticPin {
         let paths = &self.config.paths;
         let inner = BoundedSource::new(paths.clone(), self.config.env.clone(), Limits::default());
@@ -1950,22 +2145,33 @@ impl<'a> Builder<'a> {
             .unwrap_or(OpenSshVersion::MINIMUM);
         Invocation::consent_profiles()
             .into_iter()
+            .chain(jump.then_some(Invocation::ForwardOnly))
             .map(|invocation| {
                 let query = Query {
-                    host: alias.to_owned(),
+                    host: alias.alias.clone(),
                     user: None,
                     local_user: self.account.clone(),
                     client_version,
                     invocation,
                 };
                 let mut set = ConfigSet::new();
-                heimdall_sshconf::routes::static_pin_status(&heimdall_sshconf::eval::evaluate(
+                let evaluation = heimdall_sshconf::eval::evaluate(
                     &mut set,
                     &source,
                     &roots,
                     &query,
                     &Limits::default(),
-                ))
+                );
+                if helper {
+                    heimdall_sshconf::routes::static_pin_status(&evaluation)
+                } else {
+                    heimdall_sshconf::routes::native_pin_status(&evaluation).worse(
+                        heimdall_sshconf::routes::native_route_status(
+                            &evaluation,
+                            alias.jump_alias.as_deref(),
+                        ),
+                    )
+                }
             })
             .fold(
                 heimdall_sshconf::routes::StaticPin::Holds,
@@ -1973,16 +2179,17 @@ impl<'a> Builder<'a> {
             )
     }
 
-    /// The pin file's step: the pins of the helper aliases this plan renders, through the
-    /// same file transaction as P (a key-file step: public keys only). With no helper alias
+    /// The pin file's step: the pins of the catalog aliases this plan renders, through the
+    /// same file transaction as P (a key-file step: public keys only). With no catalog alias
     /// an existing pin file is emptied (it trusts nothing), never left stale; none is
     /// created.
     fn pin_file_step(
         &mut self,
         pins: &[(String, String)],
+        has_sections: bool,
     ) -> Result<Option<FileStep>, PreviewError> {
         let path = self.config.host_pins_path();
-        if pins.is_empty() && read_file(&path)?.is_none() {
+        if !has_sections && self.read_named(&path)?.is_none() {
             return Ok(None);
         }
         let rendered = render::rendered_pin_file(pins)
@@ -2269,7 +2476,7 @@ impl<'a> Builder<'a> {
         role: FileRole,
         path: &Path,
     ) -> Result<Option<FileStep>, PreviewError> {
-        let Some(current) = read_file(path)? else {
+        let Some(current) = self.read_named(path)? else {
             return Ok(None);
         };
         self.change(role, path, Some(&current), None);
@@ -2850,6 +3057,10 @@ struct Overlay<'a> {
 }
 
 impl ConfigSource for Overlay<'_> {
+    fn allows_local_path(&self, path: &Path) -> bool {
+        self.inner.allows_local_path(path)
+    }
+
     fn read(&self, path: &Path) -> Result<SourceBytes, SourceError> {
         match self.files.get(path) {
             Some(Some(bytes)) => Ok(SourceBytes {
@@ -2934,15 +3145,11 @@ pub fn slot_free_disclosure(
     }
 }
 
-/// ⟨M06 W5 `w5n`⟩ P's sections, and the pins `(destination ID, "<type> <base64>")` of the
-/// helper aliases among them.
+/// P's sections and their pins `(destination ID, "<type> <base64>")`.
 type RoutedSections = (Vec<Section>, Vec<(String, String)>);
 
-/// ⟨M06 W5 `w5n`; ADR-0012 §5.2⟩ The `host_pin_defeated` finding of a helper alias: the
-/// configuration decides `setting` before (or apart from) P's own section, so the catalog
-/// pin would not hold. `setting` is named as `ssh -G` prints it (`proxycommand` also when
-/// the configuration does not load P for the alias at all). The preview lists it and
-/// renders the alias natively; the doctor reports the same finding for an applied alias.
+/// The catalog pin is defeated by the effective configuration. The setting is named
+/// as `ssh -G` prints it.
 #[must_use]
 pub fn host_pin_defeated_finding(
     alias: &str,
@@ -2959,13 +3166,50 @@ pub fn host_pin_defeated_finding(
         level: ProbeLevel::Static,
         provenance: None,
         message: format!(
-            "the SSH configuration decides `{setting}` for `{alias}` outside Heimdall's own \
-             section, so the destination's catalog host-key pin would not hold \
-             (host_pin_defeated: {setting}); its approved routes are not used by ordinary \
-             `ssh {alias}` until that setting no longer applies to this alias"
+            "`{alias}` is not ready because the SSH configuration decides `{setting}` outside \
+             Heimdall's section (host_pin_defeated: {setting}); the preview omits this alias"
         ),
         next: NextAction::for_code(Code::CapabilityUnavailable),
         reason: Some(heimdall_contract::envelope::reason::HOST_PIN_DEFEATED.to_owned()),
+    }
+}
+
+fn unready_jump_finding(alias: &ManagedAliasSpec, jump: &str) -> Finding {
+    let reason = heimdall_contract::envelope::reason::ROUTE_DEPENDENCY_OUT_OF_SCOPE;
+    Finding {
+        code: reason.to_owned(),
+        severity: FindingSeverity::Problem,
+        subject: ResourceRef {
+            kind: "destination".to_owned(),
+            id: Some(alias.destination.to_string()),
+        },
+        level: ProbeLevel::Static,
+        provenance: None,
+        message: format!(
+            "`{}` is not ready because its jump `{jump}` has no effective catalog host-key pin",
+            alias.alias,
+        ),
+        next: NextAction::for_code(Code::CapabilityUnavailable),
+        reason: Some(reason.to_owned()),
+    }
+}
+
+fn native_pin_undetermined_finding(alias: &ManagedAliasSpec, setting: &str) -> Finding {
+    Finding {
+        code: heimdall_contract::doctor::finding::DYNAMIC_MATCH_UNRESOLVED.to_owned(),
+        severity: FindingSeverity::Problem,
+        subject: ResourceRef {
+            kind: "destination".to_owned(),
+            id: Some(alias.destination.to_string()),
+        },
+        level: ProbeLevel::Static,
+        provenance: None,
+        message: format!(
+            "`{}` is not ready because this check cannot determine the effective `{setting}`",
+            alias.alias,
+        ),
+        next: NextAction::for_code(Code::CapabilityUnavailable),
+        reason: None,
     }
 }
 
@@ -3783,5 +4027,111 @@ mod own_removal {
         ] {
             assert_eq!(is_own_file(role), own, "{role:?}");
         }
+    }
+
+    /// ⟨M08 U2b-4; ADR-0014 §3.4; ADR-0007 §12.41 Git residual 1⟩ When the owner moved
+    /// Heimdall's Git include block out of the recorded global file into the other global
+    /// Git file, rollback preview reports `git_block_moved` naming the other file instead of
+    /// silently losing it, and still plans only `P_git`'s removal (never editing the other
+    /// file).
+    #[test]
+    fn rollback_reports_a_moved_git_block() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        let ssh_dir = home.join(".ssh");
+        let etc_ssh = dir.path().join("etc-ssh");
+        let config_dir = dir.path().join("heimdall-config");
+        let xdg = dir.path().join("xdg");
+        for d in [&ssh_dir, &etc_ssh, &config_dir, &xdg.join("git")] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let recorded = home.join(".gitconfig");
+        let moved = xdg.join("git/config");
+        let p_git = config_dir.join(crate::git::MANAGED_GIT_FILE);
+        std::fs::write(&p_git, b"[core]\n\tsshCommand = ssh\n").unwrap();
+        std::fs::write(&recorded, b"[user]\n\tname = Owner\n").unwrap();
+        let target = if cfg!(windows) {
+            RenderPath::windows(&p_git).unwrap()
+        } else {
+            RenderPath::unix(&p_git).unwrap()
+        };
+        let marker = MarkerId::parse("hm-0123456789abcdef").unwrap();
+        let block = render::render_git_include_block(&marker, &target, Newline::Lf).unwrap();
+        let mut moved_bytes = b"[user]\n\tname = Xdg\n".to_vec();
+        moved_bytes.extend_from_slice(&block);
+        std::fs::write(&moved, &moved_bytes).unwrap();
+
+        let paths = crate::paths::SshPaths::with_test_override(home.clone(), etc_ssh);
+        let env = crate::env::Env::from_vars([
+            ("HOME", home.display().to_string()),
+            ("XDG_CONFIG_HOME", xdg.display().to_string()),
+        ]);
+        let mut config = ProjectionConfig::new(paths, crate::env::Platform::current(), config_dir);
+        config.env = env;
+        config.queries = crate::local_query::LocalQueries::Disabled;
+
+        let env_id = heimdall_contract::ids::EnvironmentId::from_random_bytes([1; 16]);
+        let mut items = BTreeMap::new();
+        items.insert(
+            ProjectionItem::Git,
+            ItemRecord {
+                generation: 1,
+                files: vec![heimdall_domain::projection::ProjectionLocator {
+                    role: FileRole::GitManaged,
+                    path: p_git.display().to_string(),
+                    sha256: Sha256Hex::of(b"[core]\n\tsshCommand = ssh\n"),
+                    identity: heimdall_domain::projection::FileIdentity::Unix {
+                        dev: 1,
+                        ino: 1,
+                        birth: None,
+                    },
+                }],
+                aliases: Vec::new(),
+                include_file: Some(recorded.display().to_string()),
+                operation: heimdall_contract::ids::OperationId::from_random_bytes([2; 16]),
+                committed_at: "2026-11-27T00:00:00Z".parse().unwrap(),
+            },
+        );
+        let spec = ProjectionSpec {
+            environment: env_id.clone(),
+            aliases: Vec::new(),
+            record: Some(heimdall_domain::projection::ProjectionRecord {
+                environment: env_id,
+                items,
+            }),
+            consent: ConsentRecord::default(),
+        };
+        let intent = PreviewIntent::Rollback {
+            keep_key_files: true,
+            items: [ProjectionItem::Git].into_iter().collect(),
+            distribution: None,
+        };
+        let plan = preview(&config, &spec, &intent).unwrap();
+        assert_eq!(
+            plan.files.iter().map(|s| s.role).collect::<Vec<_>>(),
+            vec![FileRole::GitManaged],
+            "rollback still plans only P_git's removal and never edits the other global file"
+        );
+        let found = plan
+            .view
+            .findings
+            .iter()
+            .find(|f| f.code == heimdall_contract::lifecycle::residue_kind::GIT_BLOCK_MOVED)
+            .expect("git_block_moved finding must be reported");
+        assert_eq!(found.severity, FindingSeverity::Warning);
+        assert_eq!(found.subject.kind, "projection");
+        assert_eq!(found.subject.id.as_deref(), Some("git"));
+        assert_eq!(found.provenance.as_ref().map(|p| p.line), Some(3));
+        assert!(
+            found.message.contains("remove by hand")
+                || found.message.contains("leaves the moved block"),
+            "{}",
+            found.message
+        );
+        assert_eq!(
+            std::fs::read(&moved).unwrap(),
+            moved_bytes,
+            "preview never edits the other global file"
+        );
     }
 }

@@ -84,7 +84,9 @@ use heimdall_contract::envelope::{EffectStatus, Envelope, reason};
 use heimdall_contract::ids::CaFingerprint;
 use heimdall_contract::issuer::{CaState, RECOVERY_BUNDLE_SCHEMA, RecoveryBundle, StoreKind};
 use heimdall_contract::request::{InspectSubject, Request, ShutdownRequest, UninstallFenceRequest};
-use heimdall_contract::setup::{RemainingArtifact, RemainingArtifactKind};
+use heimdall_contract::setup::{
+    RemainingArtifact, RemainingArtifactKind, RemainingArtifactSensitivity,
+};
 use heimdall_contract::{Code, ExitCode};
 use heimdall_domain::enrollment::{EnrollmentRecord, ForeignRemovalRecord};
 use heimdall_issuer::retire::{KeepReason, StoreFate, uninstall_store_plan};
@@ -210,7 +212,144 @@ struct Inventory {
     /// be read). The row itself is in the snapshot (`META_RECOVERY`) and compared; this is
     /// its listing.
     runner_downgrade: Option<(String, Option<Timestamp>)>,
+    /// ⟨M08 U2b-4; ADR-0014 §3.4⟩ Paired remote runner environments recorded on a controller
+    /// (`remote_environment_pins`), with their label if recorded.
+    remote_environments: Vec<(heimdall_contract::ids::EnvironmentId, Option<String>)>,
+    /// ⟨M08 U2b-4; ADR-0014 §3.4⟩ Non-revoked paired remote clients recorded on a runner
+    /// (`remote_clients`).
+    remote_clients: Vec<(
+        heimdall_contract::ids::ClientId,
+        heimdall_contract::remote::Role,
+        heimdall_store::ext_m06::ClientState,
+    )>,
+    /// ⟨M08 W4-RF4; ruling on W4B-4⟩ On a remote runner, its own environment ID: the one a
+    /// controller revokes one of its clients under. `None` off a runner.
+    runner_environment: Option<heimdall_contract::ids::EnvironmentId>,
+    /// ⟨ruling on W4B-4⟩ Every client a runner records, revoked ones included: whose
+    /// management lines [`LeftLines`] names.
+    runner_client_ids: Vec<heimdall_contract::ids::ClientId>,
+    /// ⟨ruling on W4B-4⟩ The management lines left in the account's `authorized_keys`,
+    /// when this inventory was read for the listing ([`Inventory::read_listed`]); never
+    /// compared.
+    left_lines: Option<LeftLines>,
 }
+
+/// ⟨M08 W4-RF4; ruling on W4B-4⟩ The management lines a remote runner leaves in the file its
+/// runtime writes them to, the account's `~/.ssh/authorized_keys` (ADR-0012 §3.5): each line
+/// marked `heimdall-mgmt:<client>` for a client the state records. Uninstall names them (the
+/// file, each line's number and its key's fingerprint, never the key) and never edits the
+/// file; removing them is post-1.0.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LeftLines {
+    /// The file, for display.
+    file: String,
+    /// Each line's number (from 1), its client and its key's fingerprint. `None`: the file
+    /// could not be read (it is read as the runtime reads it: bounded, a regular file only,
+    /// never through a link).
+    lines: Option<
+        Vec<(
+            usize,
+            heimdall_contract::ids::ClientId,
+            heimdall_contract::ids::KeyFingerprint,
+        )>,
+    >,
+}
+
+impl LeftLines {
+    /// Read the account's `authorized_keys` (the debug test home's under
+    /// `HEIMDALL_TEST_SSH_HOME`) for the lines marked for `clients`. Read-only.
+    fn read(clients: &[heimdall_contract::ids::ClientId]) -> Self {
+        use heimdall_remote::line::{ManagementLines as _, parse_key_line};
+        let user_dir = crate::testcfg::launch_hooks(&|n| std::env::var_os(n))
+            .ok()
+            .and_then(|hooks| match hooks.ssh_home {
+                Some(h) => Some(
+                    heimdall_localenv::paths::SshPaths::with_test_override(
+                        h.clone(),
+                        h.join("etc-ssh"),
+                    )
+                    .user_dir,
+                ),
+                None => heimdall_localenv::paths::SshPaths::resolve()
+                    .ok()
+                    .map(|p| p.user_dir),
+            });
+        let Some(file) = user_dir.map(|d| d.join("authorized_keys")) else {
+            return Self {
+                file: "~/.ssh/authorized_keys".to_owned(),
+                lines: None,
+            };
+        };
+        let lines = heimdall_runtime::paired_lines::AuthorizedKeysFiles::new(vec![file.clone()])
+            .and_then(|files| files.read_all().ok())
+            .map(|read| {
+                read.iter()
+                    .flat_map(|f| f.text.lines())
+                    .enumerate()
+                    .filter_map(|(i, raw)| {
+                        let line = parse_key_line(raw)?;
+                        let client = clients.iter().find(|c| line.is_marked_for(c))?;
+                        Some((i + 1, client.clone(), line.fingerprint()))
+                    })
+                    .collect()
+            });
+        Self {
+            file: shown(&file, &home()),
+            lines,
+        }
+    }
+
+    /// Whether there is anything to name: a line, or a file that could not be read.
+    fn any(&self) -> bool {
+        self.lines.as_ref().is_none_or(|l| !l.is_empty())
+    }
+
+    fn json(&self) -> serde_json::Value {
+        let lines = self.lines.as_ref().map(|lines| {
+            lines
+                .iter()
+                .map(|(n, client, fingerprint)| {
+                    serde_json::json!({
+                        "line": n,
+                        "client_id": client.as_str(),
+                        "key_fingerprint": fingerprint.as_str(),
+                    })
+                })
+                .collect::<Vec<_>>()
+        });
+        serde_json::json!({
+            "path_display": self.file,
+            "lines": lines,
+            "note": LEFT_LINES_NOTE,
+        })
+    }
+
+    fn text(&self) -> String {
+        match &self.lines {
+            Some(lines) => {
+                let mut out = format!(
+                    "    Management lines left in {} ({LEFT_LINES_NOTE}):\n",
+                    self.file
+                );
+                for (n, client, fingerprint) in lines {
+                    out.push_str(&format!(
+                        "        line {n}: client {} (key {})\n",
+                        client.as_str(),
+                        fingerprint.as_str()
+                    ));
+                }
+                out
+            }
+            None => format!(
+                "    Management lines may be left in {}, which could not be read ({LEFT_LINES_NOTE}).\n",
+                self.file
+            ),
+        }
+    }
+}
+
+/// What the owner does about [`LeftLines`].
+const LEFT_LINES_NOTE: &str = "uninstall never edits this file; a line's key can still log in here to run its forced command until you remove the line by hand (each ends `heimdall-mgmt:<client>`)";
 
 /// ⟨ADR-0008 §17.32 item 1 (W5-D01; audit A2, A4, A5)⟩ Every recovery-relevant record of
 /// the state database, as [`heimdall_store::ext_m03::TABLE_RECOVERY`] classifies its
@@ -810,6 +949,25 @@ impl Inventory {
                     }
                     locators.push(tx.issuer_store_locator(&i.ca_fingerprint)?);
                 }
+                let mut remote_environments = Vec::new();
+                for (env_id, _pin) in tx.remote_environment_pins()? {
+                    let label = tx.environment(&env_id)?.and_then(|e| e.label);
+                    remote_environments.push((env_id, label));
+                }
+                let all_clients = tx.remote_clients()?;
+                let runner = (
+                    if tx.is_runner_store()? {
+                        tx.self_environment()?
+                    } else {
+                        None
+                    },
+                    all_clients.iter().map(|c| c.client.clone()).collect(),
+                );
+                let remote_clients: Vec<_> = all_clients
+                    .into_iter()
+                    .filter(|c| c.state != heimdall_store::ext_m06::ClientState::Revoked)
+                    .map(|c| (c.client, c.role, c.state))
+                    .collect();
                 let snapshot = (
                     RecoverySnapshot::read(tx, &outstanding.operations, &unresolved)?,
                     tx.remote_revocations()?,
@@ -818,6 +976,9 @@ impl Inventory {
                         Ok(d) => d.map(|d| (d.cause, Some(d.recorded_at))),
                         Err(_) => Some(("unreadable".to_owned(), None)),
                     },
+                    remote_environments,
+                    remote_clients,
+                    runner,
                 );
                 Ok((outstanding, unresolved, all, issuers, locators, snapshot))
             })
@@ -828,7 +989,14 @@ impl Inventory {
                     all,
                     issuers,
                     locators,
-                    (snapshot, remote_revocations, runner_downgrade),
+                    (
+                        snapshot,
+                        remote_revocations,
+                        runner_downgrade,
+                        remote_environments,
+                        remote_clients,
+                        (runner_environment, runner_client_ids),
+                    ),
                 )| {
                     let views: Vec<EnrollmentView> = all.iter().map(view).collect();
                     let cas = issuers
@@ -884,10 +1052,25 @@ impl Inventory {
                         snapshot,
                         remote_revocations,
                         runner_downgrade,
+                        remote_environments,
+                        remote_clients,
+                        runner_environment,
+                        runner_client_ids,
+                        left_lines: None,
                     }
                 },
             )
             .map_err(|_| "the enrollments could not be read")
+    }
+
+    /// ⟨ruling on W4B-4⟩ [`Inventory::read`] for the listing uninstall shows: on a runner, with
+    /// the management lines left in `authorized_keys` ([`LeftLines::read`]).
+    fn read_listed(db: &Path) -> Result<Inventory, &'static str> {
+        let mut inv = Self::read(db)?;
+        if !inv.runner_client_ids.is_empty() {
+            inv.left_lines = Some(LeftLines::read(&inv.runner_client_ids));
+        }
+        Ok(inv)
     }
 
     /// ⟨§17.27 item 1⟩ Whether no remote obligation is outstanding.
@@ -923,6 +1106,8 @@ impl Inventory {
             && self.unresolved_steps == now.unresolved_steps
             && self.cas == now.cas
             && self.last_change == now.last_change
+            && self.remote_environments == now.remote_environments
+            && self.remote_clients == now.remote_clients
             && self.snapshot.records() == now.snapshot.records()
     }
 
@@ -942,6 +1127,8 @@ impl Inventory {
             && self.unresolved_steps == now.unresolved_steps
             && self.cas == now.cas
             && self.last_change == now.last_change
+            && self.remote_environments == now.remote_environments
+            && self.remote_clients == now.remote_clients
             && self.snapshot.records().without_round_bookkeeping()
                 == now.snapshot.records().without_round_bookkeeping()
     }
@@ -1089,6 +1276,9 @@ impl Inventory {
         if let Some(listing) = self.runner_downgrade_json() {
             map.insert(RUNNER_OWNER_ONLY.to_owned(), listing);
         }
+        if self.has_remote_pairings() && !map.contains_key("remote_pairings") {
+            map.insert("remote_pairings".to_owned(), self.remote_pairings_json());
+        }
         if !self.unresolved_steps.is_empty() {
             map.insert(
                 "unresolved_steps".to_owned(),
@@ -1126,6 +1316,108 @@ impl Inventory {
         self.runner_downgrade
             .as_ref()
             .map(|(cause, at)| serde_json::json!({ "cause": cause, "recorded_at": at }))
+    }
+
+    /// ⟨M08 U2b-4; ADR-0014 §3.4⟩ Whether any M06 remote pairing (a paired runner environment
+    /// on a controller, or a non-revoked paired client on a runner) is recorded.
+    fn has_remote_pairings(&self) -> bool {
+        !self.remote_environments.is_empty()
+            || !self.remote_clients.is_empty()
+            || self.left_lines.as_ref().is_some_and(LeftLines::any)
+    }
+
+    /// ⟨ruling on W4B-4⟩ The controller's command that revokes `client` on this runner,
+    /// with this runner's environment ID when it is recorded.
+    fn revoke_client_command(&self, client: &heimdall_contract::ids::ClientId) -> String {
+        format!(
+            "heimdall environment revoke-client {} {}",
+            self.runner_environment
+                .as_ref()
+                .map_or("<ENVIRONMENT>", |e| e.as_str()),
+            client.as_str()
+        )
+    }
+
+    /// ⟨M08 U2b-4; ADR-0014 §3.4⟩ The `remote_pairings` listing (paired runner environments
+    /// and non-revoked paired clients), with the removal command for each and the explicit
+    /// offline-target note. ⟨ruling on W4B-4⟩ A client's command runs on a controller
+    /// (`run_on`), and a runner's management lines left in `authorized_keys` are named.
+    fn remote_pairings_json(&self) -> serde_json::Value {
+        let environments: Vec<serde_json::Value> = self
+            .remote_environments
+            .iter()
+            .map(|(id, label)| {
+                serde_json::json!({
+                    "environment_id": id.as_str(),
+                    "label": label,
+                    "command": format!("heimdall environment remove {}", id.as_str()),
+                })
+            })
+            .collect();
+        let clients: Vec<serde_json::Value> = self
+            .remote_clients
+            .iter()
+            .map(|(id, role, state)| {
+                serde_json::json!({
+                    "client_id": id.as_str(),
+                    "role": role,
+                    "state": state,
+                    "command": self.revoke_client_command(id),
+                    "run_on": "controller",
+                })
+            })
+            .collect();
+        let mut listing = serde_json::json!({
+            "environments": environments,
+            "clients": clients,
+            "note": "Remote removal is never promised for an offline target.",
+        });
+        if let (Some(left), serde_json::Value::Object(map)) = (&self.left_lines, &mut listing) {
+            map.insert("authorized_keys".to_owned(), left.json());
+        }
+        listing
+    }
+
+    /// Human lines for M06 remote pairings (empty when none).
+    fn remote_pairings_text(&self) -> String {
+        if !self.has_remote_pairings() {
+            return String::new();
+        }
+        let mut out =
+            String::from("Remote pairings (removal is never promised for an offline target):\n");
+        for (id, label) in &self.remote_environments {
+            match label {
+                Some(label) => out.push_str(&format!(
+                    "    environment {} ({label}) — `heimdall environment remove {}`\n",
+                    id.as_str(),
+                    id.as_str()
+                )),
+                None => out.push_str(&format!(
+                    "    environment {} — `heimdall environment remove {}`\n",
+                    id.as_str(),
+                    id.as_str()
+                )),
+            }
+        }
+        for (id, role, state) in &self.remote_clients {
+            let role_str = serde_json::to_value(role)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_default();
+            let state_str = serde_json::to_value(state)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_default();
+            out.push_str(&format!(
+                "    client {} ({role_str}, {state_str}) — on the controller, run `{}`\n",
+                id.as_str(),
+                self.revoke_client_command(id)
+            ));
+        }
+        if let Some(left) = self.left_lines.as_ref().filter(|l| l.any()) {
+            out.push_str(&left.text());
+        }
+        out
     }
 
     /// The human line for the runner's owner-only downgrade (empty when none).
@@ -1368,6 +1660,10 @@ fn annotate(mut out: Outcome, inv: &Inventory, bundle: Option<&str>) -> Outcome 
         ) {
             map.insert(RUNNER_OWNER_ONLY.to_owned(), listing);
             human.push_str(&inv.runner_downgrade_text());
+        }
+        if inv.has_remote_pairings() && !map.contains_key("remote_pairings") {
+            map.insert("remote_pairings".to_owned(), inv.remote_pairings_json());
+            human.push_str(&inv.remote_pairings_text());
         }
         if let Some(b) = bundle {
             map.insert(
@@ -1646,6 +1942,28 @@ fn apply_retries(inv: &mut Inventory, retries: &[RemoteRetry]) {
 const RETRY_NOT_MADE: &str = "--purge-state refused: the one retry attempt of the pending remote revocations could not be made before the runtime stopped, so they would be discarded unretried; nothing was purged: the state database, the backups and every recovery record are kept. Run `heimdall uninstall --purge-state` again";
 
 /// The refusal when the state database cannot be read for a purge.
+/// ⟨M08 W4 U2b-3a; the ruling of 2026-11-25 on U2b-1 (W3-R04)⟩ The refusal of a purge while
+/// the state store's pointer is damaged. A purge that stopped while it removed the store's
+/// layout leaves a pointer without its store (`crate::purge_sweep`'s named residual), and a
+/// second purge cannot read what the first left: the refusal names the way out, the attended
+/// `heimdall state reset`.
+fn pointer_damaged() -> Outcome {
+    Outcome::of(output::error_value(
+        heimdall_app::OpError::new(
+            Code::ConfigConflict,
+            format!("--purge-state refused: {POINTER_DAMAGED}"),
+        )
+        .with_effect(EffectStatus::None)
+        .into_envelope(),
+    ))
+}
+
+/// [`pointer_damaged`]'s reason and way out.
+const POINTER_DAMAGED: &str = "the state store's pointer is damaged, so the remaining remote \
+     enrollments are unknown; nothing was changed. A purge that stopped while it removed the \
+     state store leaves it so: recover the state directory at this machine with `heimdall state \
+     reset`";
+
 fn unreadable(why: &str) -> Outcome {
     Outcome::of(output::error_value(
         heimdall_app::OpError::new(
@@ -1866,7 +2184,133 @@ pub(crate) fn quarantine_listing(dirs: &[PathBuf], remove_empty: bool) -> Vec<se
     out
 }
 
-/// Every artifact left for the owner (module docs, step 5), shown under `home`.
+/// ⟨M08 U2b-4 and SEC-3b-F; ADR-0014 §3.4⟩ The class and human disposal guidance for each
+/// kind uninstall reports. Preserved configuration may contain user-supplied secrets.
+const RESIDUE: &[(RemainingArtifactKind, RemainingArtifactSensitivity, &str)] = {
+    use RemainingArtifactKind::*;
+    use RemainingArtifactSensitivity::{AuthorityRecords, Identifiers, Public, SecretMaterial};
+
+    &[
+        (
+            MigrationBackup,
+            AuthorityRecords,
+            "old state with public metadata (no private keys); removed by `heimdall uninstall --purge-state` or by hand",
+        ),
+        (
+            EarlierStoreGeneration,
+            AuthorityRecords,
+            "full earlier state generation with its operation record (public metadata and history; no private keys); removed by `heimdall uninstall --purge-state` or by hand",
+        ),
+        (
+            PreviousBinary,
+            Public,
+            "previous executable kept by an update (no secrets or user data); removed by the next update or by hand",
+        ),
+        (
+            GitBlockMoved,
+            Identifiers,
+            "Heimdall Git include block still in a global Git file: moved there by hand, or left by a rollback in manual mode (path reference only; no secrets); remove by hand",
+        ),
+        (
+            StateStore,
+            AuthorityRecords,
+            "state database with public metadata, catalog and history (no private keys); removed by `heimdall uninstall --purge-state`",
+        ),
+        (
+            Backup,
+            SecretMaterial,
+            "snapshot of your original SSH or Git configuration file; removed by `heimdall uninstall --purge-state` or by hand",
+        ),
+        (
+            ConflictFile,
+            SecretMaterial,
+            "preserved copy of an edited configuration file; remove by hand",
+        ),
+        (
+            Quarantine,
+            SecretMaterial,
+            "preserved copies moved aside during setup; inspect and remove by hand",
+        ),
+        (
+            ManualBlock,
+            Identifiers,
+            "Heimdall include block remaining in your SSH configuration (path reference only); remove by hand",
+        ),
+        (
+            RecoveryRecord,
+            AuthorityRecords,
+            "recovery records kept in the state database because uninstall did not finish",
+        ),
+        (
+            Log,
+            Identifiers,
+            "Heimdall's log (redacted diagnostics; no secrets or key material); removed by `heimdall uninstall --purge-state` when it is in the state directory or beside it, otherwise by hand",
+        ),
+    ]
+};
+
+fn residue_description(artifact: &RemainingArtifact) -> &'static str {
+    RESIDUE
+        .iter()
+        .find_map(|&(kind, sensitivity, description)| {
+            (artifact.sensitivity == Some(sensitivity) && artifact.kind == kind)
+                .then_some(description)
+        })
+        .unwrap_or("local artifact left for review")
+}
+
+/// Previous executable files (and Windows WSL helper backup directory) beside `exe_dir`, as
+/// `install.sh` and `install.ps1` name them (ADR-0014 §3.4, §4.3). Uses `symlink_metadata` so
+/// links are never followed.
+fn previous_binaries_in(exe_dir: &Path) -> Vec<PathBuf> {
+    #[cfg(windows)]
+    let names: &[&str] = &["heimdall.previous.exe", "linux-x86_64.previous"];
+    #[cfg(not(windows))]
+    let names: &[&str] = &["heimdall.previous"];
+    let mut out = Vec::new();
+    for name in names {
+        let candidate = exe_dir.join(name);
+        if std::fs::symlink_metadata(&candidate).is_ok() {
+            out.push(candidate);
+        }
+    }
+    out
+}
+
+/// Global Git configuration files for this installation (`~/.gitconfig` and
+/// `$XDG_CONFIG_HOME/git/config`), respecting `HEIMDALL_TEST_SSH_HOME` in debug builds.
+fn global_git_files(ctx: &Ctx) -> Vec<PathBuf> {
+    let mut vars: Vec<(String, String)> = Vec::new();
+    if let Ok(hooks) = crate::testcfg::launch_hooks(&|n| std::env::var_os(n))
+        && let Some(h) = hooks.ssh_home
+    {
+        let h_str = h.to_string_lossy().into_owned();
+        vars.push(("HOME".to_owned(), h_str.clone()));
+        vars.push(("USERPROFILE".to_owned(), h_str));
+        if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
+            vars.push((
+                "XDG_CONFIG_HOME".to_owned(),
+                xdg.to_string_lossy().into_owned(),
+            ));
+        }
+        let env = heimdall_localenv::env::Env::from_vars(vars);
+        let files = heimdall_localenv::git::global_files(&env);
+        let mut out: Vec<PathBuf> = files.xdg.into_iter().chain(files.home).collect();
+        out.sort();
+        out.dedup();
+        return out;
+    }
+    let _ = ctx;
+    let env = heimdall_localenv::env::Env::capture();
+    let files = heimdall_localenv::git::global_files(&env);
+    let mut out: Vec<PathBuf> = files.xdg.into_iter().chain(files.home).collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Every artifact left for the owner (module docs, step 5; ADR-0014 §3.4, H6), shown under
+/// `home`.
 fn remaining(ctx: &Ctx, dirs: &[PathBuf], purged: bool) -> Vec<RemainingArtifact> {
     let home = home();
     let mut out = Vec::new();
@@ -1874,6 +2318,7 @@ fn remaining(ctx: &Ctx, dirs: &[PathBuf], purged: bool) -> Vec<RemainingArtifact
         out.push(RemainingArtifact {
             kind,
             path_display: shown(p, &home),
+            sensitivity: None,
         });
     };
     for dir in dirs {
@@ -1895,6 +2340,23 @@ fn remaining(ctx: &Ctx, dirs: &[PathBuf], purged: bool) -> Vec<RemainingArtifact
     {
         push(&mut out, RemainingArtifactKind::ManualBlock, &user);
     }
+    // ⟨M08 U2b-4; H6⟩ A Heimdall Git include block still present in a global Git file (for
+    // example moved by the owner to the other global Git file; ADR-0014 §3.4). ⟨W4B-9⟩ This
+    // listing cannot tell a moved block from one a manual-mode rollback left in place (that
+    // needs the Git item's recorded file), so its description names both; the kind stays the
+    // contract's only Git block kind.
+    for git_file in global_git_files(ctx) {
+        if let Ok(file) = crate::input_file::open_regular(&git_file) {
+            use std::io::Read as _;
+            let mut bytes = Vec::new();
+            if file.take((1 << 20) + 1).read_to_end(&mut bytes).is_ok()
+                && bytes.len() <= (1 << 20)
+                && !heimdall_sshconf::gitedit::find_blocks(&bytes).is_empty()
+            {
+                push(&mut out, RemainingArtifactKind::GitBlockMoved, &git_file);
+            }
+        }
+    }
     if let Ok(paths) = ctx.paths()
         && !purged
     {
@@ -1907,8 +2369,91 @@ fn remaining(ctx: &Ctx, dirs: &[PathBuf], purged: bool) -> Vec<RemainingArtifact
         {
             push(&mut out, RemainingArtifactKind::StateStore, &db);
         }
+        // ⟨M08 U2b-4; H6⟩ Pre-migration backups and earlier store generations (ADR-0014 §3.4).
+        let (earlier, migration_backups) = state_residue(&paths.state_dir);
+        for gen_dir in &earlier {
+            push(
+                &mut out,
+                RemainingArtifactKind::EarlierStoreGeneration,
+                gen_dir,
+            );
+        }
+        for backup in &migration_backups {
+            push(&mut out, RemainingArtifactKind::MigrationBackup, backup);
+        }
+    }
+    if let Ok(paths) = ctx.paths() {
+        // ⟨W4B-3; ADR-0014 §3.4, "logs"⟩ Heimdall's logs, whatever was purged: a purge deletes
+        // them in the state directory (the Unix default layout) and beside it (the log
+        // directory anchored as a third root: `HEIMDALL_HOME` and Windows), so after a purge
+        // what is listed was kept (the report names why).
+        for log in entries(&paths.log_dir) {
+            push(&mut out, RemainingArtifactKind::Log, &log);
+        }
+        // ⟨W4B-3⟩ A migration backup still there after a purge (the pre-release flat layout's,
+        // at the top of the state directory, which the purge deletes) is listed too.
+        if purged {
+            for backup in &state_residue(&paths.state_dir).1 {
+                push(&mut out, RemainingArtifactKind::MigrationBackup, backup);
+            }
+        }
+    }
+    // ⟨M08 U2b-4; H6⟩ The previous binary kept by an update (`heimdall.previous`), beside the
+    // running executable: sits outside `state_dir`, so it remains listed even after a purge.
+    if let Some(exe_dir) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+    {
+        for prev in previous_binaries_in(&exe_dir) {
+            push(&mut out, RemainingArtifactKind::PreviousBinary, &prev);
+        }
     }
     out
+}
+
+/// ⟨M08 U2b-4; H6; W4B-3⟩ The earlier store generations of `state_dir`, and every migration
+/// backup in `state_dir` itself (the pre-release flat layout's), in the current generation and
+/// in the earlier ones (ADR-0014 §3.4). Read only.
+fn state_residue(state_dir: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    use heimdall_store::layout::stategen::generations::Startup;
+    use heimdall_store::layout::stategen::{RealFs, StateDir};
+    if !state_dir.is_dir() {
+        return (Vec::new(), Vec::new());
+    }
+    let state = StateDir::new(RealFs, state_dir);
+    let mut backup_dirs = std::collections::BTreeSet::new();
+    backup_dirs.insert(state_dir.to_path_buf());
+    if let Ok(Startup::Serving(current)) = state.inspect() {
+        backup_dirs.insert(current.dir);
+    }
+    let residue = state.residue().unwrap_or_default();
+    let generation_dir = |r: &heimdall_store::layout::stategen::generations::Residue| {
+        state_dir.join("generations").join(&r.name)
+    };
+    // ⟨W4B-9⟩ Only an entry with a complete operation record is an earlier store generation
+    // (the contract's `earlier_store_generation`: "the old state in full, with its operation
+    // record"). A generation directory without one (a staged leftover or a damaged
+    // generation) or a stray file is not listed as one; it stays inside the state directory,
+    // which a purge deletes. Migration backups are still looked for in every entry.
+    let mut earlier: Vec<PathBuf> = residue
+        .iter()
+        .filter(|r| r.record.is_some())
+        .map(generation_dir)
+        .collect();
+    earlier.sort();
+    earlier.dedup();
+    backup_dirs.extend(residue.iter().map(generation_dir));
+    let mut migration_backups = Vec::new();
+    for dir in backup_dirs {
+        for entry in entries(&dir) {
+            if heimdall_store::restore::is_own_backup(state_dir, &entry) {
+                migration_backups.push(entry);
+            }
+        }
+    }
+    migration_backups.sort();
+    migration_backups.dedup();
+    (earlier, migration_backups)
 }
 
 /// Whether the user file holds no Heimdall include block (`true`: none).
@@ -1974,6 +2519,12 @@ struct Discard {
     counts: Result<TableCounts, &'static str>,
     /// The snapshots under `<state>/backups`, as displayed.
     backups: Vec<String>,
+    /// ⟨W4B-3; ADR-0014 §3.4⟩ The migration backups the purge deletes, as displayed.
+    migration_backups: Vec<String>,
+    /// ⟨W4B-3; ADR-0014 §3.4⟩ Heimdall's logs, as displayed, and whether the purge deletes
+    /// them (they are in the state directory, the Unix default layout, or beside it, the
+    /// `HEIMDALL_HOME` and Windows layouts) or they stay.
+    logs: (Vec<String>, bool),
     /// Conflict files and non-empty quarantine directories: never removed by a purge
     /// (their presence makes it refuse), listed so the owner sees what stays.
     kept: Vec<String>,
@@ -2023,6 +2574,23 @@ impl Discard {
                 .iter()
                 .map(|b| shown(b, &home))
                 .collect(),
+            migration_backups: state_residue(state_dir)
+                .1
+                .iter()
+                .map(|b| shown(b, &home))
+                .collect(),
+            logs: ctx.paths().map_or_else(
+                |_| (Vec::new(), false),
+                |paths| {
+                    (
+                        entries(&paths.log_dir)
+                            .iter()
+                            .map(|l| shown(l, &home))
+                            .collect(),
+                        crate::purge_sweep::purge_deletes_logs(state_dir, &paths.log_dir),
+                    )
+                },
+            ),
             kept: remaining(ctx, dirs, false)
                 .into_iter()
                 .filter(|r| {
@@ -2076,6 +2644,35 @@ impl Discard {
             ));
             for b in &self.backups {
                 out.push_str(&format!("    {b}\n"));
+            }
+        }
+        if self.migration_backups.is_empty() {
+            out.push_str("  Migration backups of the state: none\n");
+        } else {
+            out.push_str(&format!(
+                "  Migration backups of the state (old state with public metadata) ({}):\n",
+                self.migration_backups.len()
+            ));
+            for b in &self.migration_backups {
+                out.push_str(&format!("    {b}\n"));
+            }
+        }
+        match &self.logs {
+            (logs, _) if logs.is_empty() => out.push_str("  Logs: none\n"),
+            (logs, true) => {
+                out.push_str(&format!("  Logs ({}):\n", logs.len()));
+                for l in logs {
+                    out.push_str(&format!("    {l}\n"));
+                }
+            }
+            (logs, false) => {
+                out.push_str(&format!(
+                    "  Logs, kept (they are neither in the state directory nor beside it, where a purge deletes them; remove them by hand) ({}):\n",
+                    logs.len()
+                ));
+                for l in logs {
+                    out.push_str(&format!("    {l}\n"));
+                }
             }
         }
         if self.kept.is_empty() {
@@ -2191,7 +2788,12 @@ async fn recover_quarantine(
     top: Option<&Path>,
 ) -> Result<Vec<PathBuf>, Outcome> {
     use heimdall_runtime::service::STATE_DB_FILE;
-    if !crate::purge_sweep::leftovers_present(&paths.state_dir, &paths.runtime_dir, STATE_DB_FILE) {
+    if !crate::purge_sweep::leftovers_present(
+        &paths.state_dir,
+        &paths.runtime_dir,
+        &paths.log_dir,
+        STATE_DB_FILE,
+    ) {
         return Ok(Vec::new());
     }
     let refuse = |why: String| {
@@ -2202,8 +2804,12 @@ async fn recover_quarantine(
                 .into_envelope(),
         ))
     };
-    let Ok(anchors) = crate::purge_sweep::Anchors::open(&paths.state_dir, &paths.runtime_dir, top)
-    else {
+    let Ok(anchors) = crate::purge_sweep::Anchors::open(
+        &paths.state_dir,
+        &paths.runtime_dir,
+        &paths.log_dir,
+        top,
+    ) else {
         return Err(refuse(format!(
             "{QUARANTINE_FOUND} could not be restored: {}",
             ROOTS_REFUSED.trim_start_matches("--purge-state refused: ")
@@ -2368,8 +2974,8 @@ fn with_kept(mut out: Outcome, kept: &[PathBuf]) -> Outcome {
 /// With its `-wal` and `-shm` both present: in place, `mode=ro&readonly_shm=1`
 /// ([`Store::open_read_only_no_write`]). Otherwise (a runtime stopped cleanly leaves
 /// none; nothing is live then): a copy of the database and its `-wal` in a fresh
-/// owner-only scratch directory is read and removed, so no file is created beside the
-/// owner's database.
+/// owner-only scratch directory (`heimdall_runtime::platform::private_scratch_dir`) is read
+/// and removed, so no file is created beside the owner's database.
 fn read_family_no_write<T>(db: &Path, read: impl FnOnce(Result<Store, StoreError>) -> T) -> T {
     let with = |sfx: &str| {
         let mut p = db.as_os_str().to_owned();
@@ -2382,7 +2988,8 @@ fn read_family_no_write<T>(db: &Path, read: impl FnOnce(Result<Store, StoreError
     {
         return read(Store::open_read_only_no_write(db, Arc::new(NoFaults)));
     }
-    let scratch = scratch_dir();
+    // ⟨W4B-11⟩ Owner-only on every platform, the stop preview's helper.
+    let scratch = heimdall_runtime::platform::private_scratch_dir("hm-read");
     let copied = scratch.as_ref().map_err(|_| ()).and_then(|dir| {
         let copy = dir.join("state.db");
         std::fs::copy(db, &copy).map_err(|_| ())?;
@@ -2401,21 +3008,6 @@ fn read_family_no_write<T>(db: &Path, read: impl FnOnce(Result<Store, StoreError
         let _ = std::fs::remove_dir_all(dir);
     }
     out
-}
-
-/// A fresh owner-only scratch directory in the system's temporary directory.
-fn scratch_dir() -> std::io::Result<PathBuf> {
-    use std::hash::BuildHasher as _;
-    let tag = std::hash::RandomState::new().hash_one((std::process::id(), Instant::now()));
-    let dir = std::env::temp_dir().join(format!("hm-read-{}-{tag:016x}", std::process::id()));
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt as _;
-        std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
-    }
-    #[cfg(not(unix))]
-    std::fs::create_dir(&dir)?;
-    Ok(dir)
 }
 
 /// ⟨W5-I01 (§17.38)⟩ The database at `path` opens read-only on its own (no file written
@@ -2548,7 +3140,7 @@ async fn uninstall_after_recovery<P: Prompter>(
     // damaged layout is an unreadable state store.
     let db = match heimdall_store::layout::db_path(&paths.state_dir) {
         Ok(db) => db,
-        Err(_) if purge => return unreadable("the state store's pointer is damaged"),
+        Err(_) if purge => return pointer_damaged(),
         Err(_) => paths.state_dir.clone(),
     };
     if !db.exists() {
@@ -2563,7 +3155,7 @@ async fn uninstall_after_recovery<P: Prompter>(
     // A purge is refused while remote enrollments remain (unless kept with a fresh
     // bundle), so the owner is not asked to type yes for something that will not happen;
     // a plain uninstall lists them and offers `enroll remove` first.
-    let (mut inv, known) = match Inventory::read(&db) {
+    let (mut inv, known) = match Inventory::read_listed(&db) {
         Ok(inv) => (inv, true),
         Err(why) if purge => return unreadable(why),
         Err(_) => (Inventory::default(), false),
@@ -2594,7 +3186,9 @@ async fn uninstall_after_recovery<P: Prompter>(
             d.store_items = inv.store_items_text();
             // The runner's owner-only downgrade is discarded with the state too: listed with
             // the other authority records the purge prompt names.
-            d.remote_revocations = inv.remote_revocations_text() + &inv.runner_downgrade_text();
+            d.remote_revocations = inv.remote_revocations_text()
+                + &inv.runner_downgrade_text()
+                + &inv.remote_pairings_text();
             d
         })
         .await
@@ -2618,7 +3212,7 @@ async fn uninstall_after_recovery<P: Prompter>(
     // generation: from here the store is the one the pointer names now.
     let db = match heimdall_store::layout::db_path(&paths.state_dir) {
         Ok(db) => db,
-        Err(_) if purge => return unreadable("the state store's pointer is damaged"),
+        Err(_) if purge => return pointer_damaged(),
         Err(_) => db,
     };
     // Close admission, then revalidate against the state about to be changed: an
@@ -2744,6 +3338,8 @@ async fn uninstall_after_recovery<P: Prompter>(
     let mut renamed_back: Vec<PathBuf> = Vec::new();
     let mut kept: Vec<PathBuf> = Vec::new();
     let mut bundle_now = None;
+    // ⟨W4B-3⟩ Why the purge kept the logs beside the state directory, when it did.
+    let mut logs_kept: Option<String> = None;
     if purge && retried.is_err() {
         unavailable = Some(RETRY_NOT_MADE);
     } else if purge {
@@ -2752,7 +3348,12 @@ async fn uninstall_after_recovery<P: Prompter>(
         let end = purge_after_stop(
             stopped,
             complete && absent,
-            (&paths.state_dir, &paths.runtime_dir, trusted_top.as_deref()),
+            (
+                &paths.state_dir,
+                &paths.runtime_dir,
+                &paths.log_dir,
+                trusted_top.as_deref(),
+            ),
             (&confirmed, &own),
             args,
             LOCK_WAIT,
@@ -2769,11 +3370,12 @@ async fn uninstall_after_recovery<P: Prompter>(
             end => end,
         };
         match end {
-            PurgeEnd::Purged(Ok(())) => {
+            PurgeEnd::Purged(Ok(()), logs) => {
                 purged = true;
+                logs_kept = logs;
                 left = remaining(ctx, &dirs, purged);
             }
-            PurgeEnd::Purged(Err(e)) => {
+            PurgeEnd::Purged(Err(e), _) => {
                 stuck = Some((QUARANTINE_PARTIAL, e.stuck));
                 renamed_back = e.restored;
             }
@@ -2789,6 +3391,7 @@ async fn uninstall_after_recovery<P: Prompter>(
         left.push(RemainingArtifact {
             kind: RemainingArtifactKind::RecoveryRecord,
             path_display: shown(&db, &home()),
+            sensitivity: None,
         });
     }
     let mut out = report(
@@ -2811,6 +3414,9 @@ async fn uninstall_after_recovery<P: Prompter>(
     }
     if purge {
         with_swept(&mut out, &paths.state_dir, &paths.runtime_dir);
+    }
+    if let Some(why) = &logs_kept {
+        with_logs_kept(&mut out, &paths.log_dir, why);
     }
     if let Some(now) = changed {
         return with_kept(
@@ -2880,7 +3486,7 @@ async fn fence_and_revalidate<S: crate::cli::Session>(
     if !known && !args.purge_state {
         return Ok(());
     }
-    let now = match Inventory::read(db) {
+    let now = match Inventory::read_listed(db) {
         Ok(now) => now,
         Err(why) => return refuse(s, unreadable(why)).await,
     };
@@ -3090,7 +3696,7 @@ fn report(
     stopped: bool,
     purged: bool,
     rollback: Option<serde_json::Value>,
-    left: Vec<RemainingArtifact>,
+    mut left: Vec<RemainingArtifact>,
     quarantine: Vec<serde_json::Value>,
 ) -> Outcome {
     let mut human = String::new();
@@ -3102,14 +3708,18 @@ fn report(
     ));
     if !left.is_empty() {
         human.push_str("Remaining:\n");
-        for r in &left {
+        for r in &mut left {
+            r.sensitivity = RESIDUE
+                .iter()
+                .find_map(|&(kind, sensitivity, _)| (r.kind == kind).then_some(sensitivity));
             human.push_str(&format!(
-                "    {} {}\n",
+                "    {} {} — {}\n",
                 serde_json::to_value(r.kind)
                     .ok()
                     .and_then(|v| v.as_str().map(str::to_owned))
                     .unwrap_or_default(),
-                r.path_display
+                r.path_display,
+                residue_description(r),
             ));
         }
     }
@@ -3175,8 +3785,13 @@ enum PurgeEnd {
     /// Refused under the lock, nothing deleted: the bundle no longer passes its check.
     Bundle(Outcome),
     /// Every check passed under the lock; the deletion's own result (⟨audit C1⟩ on a
-    /// failure part-way, the entries left at quarantine names).
-    Purged(Result<(), crate::purge_sweep::QuarantineError>),
+    /// failure part-way, the entries left at quarantine names), and ⟨W4B-3⟩ why the logs
+    /// beside the state directory were kept, when they were
+    /// ([`crate::purge_sweep::Anchors::logs_kept`]).
+    Purged(
+        Result<(), crate::purge_sweep::QuarantineError>,
+        Option<String>,
+    ),
     /// ⟨ADR-0008 §17.34 item 1⟩ Refused, nothing deleted, but these entries could not be
     /// renamed back from quarantine (their exact paths).
     Stuck(Vec<PathBuf>),
@@ -3201,13 +3816,17 @@ const LOCK_FAILED: &str = "--purge-state refused: this installation's instance l
 /// lock can still be held briefly; a lock still held at the end is a replacement.
 const LOCK_WAIT: Duration = Duration::from_secs(10);
 
+/// The directories a purge sweeps: `<state>`, `<run>`, ⟨W4B-3⟩ the layout's log
+/// directory, and the debug-only trusted top.
+type PurgeDirs<'a> = (&'a Path, &'a Path, &'a Path, Option<&'a Path>);
+
 /// ⟨ADR-0008 §17.31 item 1 (W5-C01)⟩ The purge's last step. Not attempted while the
 /// rollback is incomplete (`ready` false); refused, deleting nothing, unless the
 /// runtime's stop was confirmed (`stopped`); otherwise [`purge_locked`].
 async fn purge_after_stop(
     stopped: bool,
     ready: bool,
-    dirs: (&Path, &Path, Option<&Path>),
+    dirs: PurgeDirs<'_>,
     (confirmed, own): (&Inventory, &OwnChanges),
     args: &UninstallArgs,
     wait: Duration,
@@ -3245,7 +3864,7 @@ async fn purge_after_stop(
 /// schedule a competing start-up there; the command passes a no-op (no test variable
 /// reaches it).
 async fn purge_locked(
-    (state_dir, runtime_dir, top): (&Path, &Path, Option<&Path>),
+    (state_dir, runtime_dir, log_dir, top): PurgeDirs<'_>,
     confirmed: &Inventory,
     own: &OwnChanges,
     args: &UninstallArgs,
@@ -3256,7 +3875,10 @@ async fn purge_locked(
     // ⟨§17.33 item 10 (audit B3)⟩ One anchored `<state>` (and `<run>`) for the lock, the
     // final read, the bundle check and the deletion. ⟨M08 U2b-1⟩ With the store's family
     // where the pointer names it (the current generation), anchored too.
-    let Ok(mut anchors) = crate::purge_sweep::Anchors::open(state_dir, runtime_dir, top) else {
+    // ⟨W4B-3⟩ The log directory beside `<state>` too, anchored as a third root, or its logs
+    // kept with the reason.
+    let Ok(mut anchors) = crate::purge_sweep::Anchors::open(state_dir, runtime_dir, log_dir, top)
+    else {
         return PurgeEnd::Unavailable(ROOTS_REFUSED);
     };
     let lock = match anchored_lock(&anchors, wait).await {
@@ -3331,7 +3953,7 @@ async fn purge_locked(
     // flat family, the intent and the pointer (last).
     let deleted = deleted.and_then(|()| anchors.remove_layout());
     drop(lock);
-    PurgeEnd::Purged(deleted)
+    PurgeEnd::Purged(deleted, anchors.logs_kept().map(str::to_owned))
 }
 
 /// The final read's checks on the quarantined database: `None` when they pass, else the
@@ -3375,6 +3997,16 @@ fn with_swept(out: &mut Outcome, state_dir: &Path, runtime_dir: &Path) {
     }
     out.human.push_str(&format!(
         "Purge roots: state {state}, runtime {run} (files a runtime left under another runtime directory are not swept)\n"
+    ));
+}
+
+/// ⟨W4B-3; ADR-0014 §3.4⟩ The purge kept the logs beside the state directory (`log_dir`)
+/// because the directory failed a check (`why`): the human text names the reason. The logs
+/// themselves are listed under what remains (`log`).
+fn with_logs_kept(out: &mut Outcome, log_dir: &Path, why: &str) {
+    out.human.push_str(&format!(
+        "Logs kept in {}: {why}; nothing in it was deleted. Remove the logs by hand\n",
+        shown(log_dir, &home())
     ));
 }
 
@@ -3577,6 +4209,8 @@ mod tests {
                 idempotency: 6,
             }),
             backups: vec!["~/state/backups/ssh_config.20260101T000000Z.orig".to_owned()],
+            migration_backups: vec!["~/state/state.db.v12.backup".to_owned()],
+            logs: (vec!["~/state/log/heimdall.log".to_owned()], true),
             kept: vec!["~/.ssh/config.hm-conflict-1".to_owned()],
             kept_remote: None,
             store_items: String::new(),
@@ -3680,11 +4314,28 @@ mod tests {
             "kept (a purge removes none",
             "~/.ssh/config.hm-conflict-1",
             "standing policies, the tombstones",
+            // ⟨W4B-3⟩ The migration backups and the logs a purge deletes.
+            "Migration backups of the state (old state with public metadata) (1):",
+            "~/state/state.db.v12.backup",
+            "Logs (1):",
+            "~/state/log/heimdall.log",
         ] {
             assert!(text.contains(needle), "{needle}: {text}");
         }
+        // ⟨W4B-3⟩ Logs outside the state directory are kept, with the reason.
+        let mut outside = discard();
+        outside.logs = (vec!["~/hh/log/heimdall.log".to_owned()], false);
+        assert!(
+            outside.text().contains(
+                "Logs, kept (they are neither in the state directory nor beside it, where a purge deletes them; remove them by hand) (1):"
+            ),
+            "{}",
+            outside.text()
+        );
         let mut bare = discard();
         bare.backups.clear();
+        bare.migration_backups.clear();
+        bare.logs.0.clear();
         bare.kept.clear();
         bare.counts = Err("the records could not be read");
         let text = bare.text();
@@ -4595,6 +5246,12 @@ mod tests {
         state.parent().unwrap_or(state).join("run")
     }
 
+    /// ⟨W4B-3⟩ The log directory beside a test's state directory (the `HEIMDALL_HOME`
+    /// layout).
+    fn log_of(state: &Path) -> PathBuf {
+        state.parent().unwrap_or(state).join("log")
+    }
+
     /// The purge's last step after a confirmed stop, with a bounded lock wait; a refusal
     /// that restored the recovery copy (⟨§17.36 item 1⟩ [`PurgeEnd::Kept`]) is answered by
     /// its inner end ([`purge_kept`] keeps the wrapper).
@@ -4625,7 +5282,7 @@ mod tests {
         block_on(purge_after_stop(
             true,
             true,
-            (state, &run_of(state), state.parent()),
+            (state, &run_of(state), &log_of(state), state.parent()),
             (confirmed, &OwnChanges::default()),
             &plain_purge(),
             wait,
@@ -4686,7 +5343,7 @@ mod tests {
             let end = block_on(purge_after_stop(
                 stopped,
                 true,
-                (&state, &run_of(&state), state.parent()),
+                (&state, &run_of(&state), &log_of(&state), state.parent()),
                 (&confirmed, &OwnChanges::default()),
                 &plain_purge(),
                 Duration::from_millis(200),
@@ -4794,7 +5451,7 @@ mod tests {
             tried.as_ref().is_err_and(|e| e.contains("AlreadyRunning")),
             "a start-up got past the lock the purge holds: {tried:?}"
         );
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge ran");
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)), "the purge ran");
         assert!(!db.exists(), "the database was deleted");
         assert!(!state.join("backups").exists(), "the backups were deleted");
         assert!(state.join("service.lock").exists(), "the lock file is kept");
@@ -4802,6 +5459,88 @@ mod tests {
             block_on(instance_lock(&state, Duration::from_secs(5))).is_ok(),
             "the lock is released after the deletion"
         );
+    }
+
+    /// ⟨M08 W4 U2b-3a; the ruling of 2026-11-25 on U2b-1 (W3-R04)⟩ A purge that stopped
+    /// while it removed the store's layout (after the store and its generation, before the
+    /// pointer) leaves a pointer without its store. A second `uninstall --purge-state` is then
+    /// refused before anything is read, asked or removed, and its refusal names `heimdall state
+    /// reset`, the way out. (The reset itself is the next slice's, U2b-3b.)
+    #[test]
+    fn a_second_purge_after_an_interrupted_layout_removal_names_state_reset() {
+        use heimdall_store::layout::stategen::generations::{CURRENT, GENERATIONS};
+        let (d, state, _) = state_dir();
+        // A start adopts the flat store into the generation layout, as the runtime's does.
+        {
+            let _lock = heimdall_runtime::InstanceLock::try_acquire(&state)
+                .unwrap_or_else(|e| panic!("{e}"));
+            heimdall_runtime::state_store::open_locked(
+                &state,
+                Arc::new(NoFaults),
+                Timestamp::now(),
+            )
+            .unwrap_or_else(|e| panic!("{e}"));
+        }
+        // The first purge's layout removal stopped before the pointer: the generations and
+        // the flat family are gone, `CURRENT` is still there.
+        std::fs::remove_dir_all(state.join(GENERATIONS)).unwrap_or_else(|e| panic!("{e}"));
+        for suffix in ["", "-wal", "-shm", "-journal"] {
+            let _ = std::fs::remove_file(
+                state.join(format!("{}{suffix}", heimdall_store::layout::DB_FILE)),
+            );
+        }
+        assert!(state.join(CURRENT).exists());
+        assert!(
+            heimdall_store::layout::db_path(&state).is_err(),
+            "state_corrupt"
+        );
+        let listing = |dir: &Path| {
+            let mut names: Vec<String> = std::fs::read_dir(dir)
+                .unwrap_or_else(|e| panic!("{e}"))
+                .map(|e| {
+                    e.unwrap_or_else(|e| panic!("{e}"))
+                        .file_name()
+                        .to_string_lossy()
+                        .into_owned()
+                })
+                .collect();
+            names.sort();
+            names
+        };
+        let before = listing(&state);
+        let ctx = Ctx {
+            json: true,
+            non_interactive: false,
+            home: Some(d.path().to_path_buf()),
+            stdin_tty: true,
+            request_epoch: None,
+        };
+        let args = UninstallArgs {
+            purge_state: true,
+            keep_remote_enrollments: false,
+            bundle: None,
+        };
+        let mut prompt = Script {
+            answers: vec![Answer::Yes],
+            shown: Vec::new(),
+        };
+        let out = block_on(uninstall(&ctx, &args, &mut prompt));
+        assert_eq!(out.env.code, Code::ConfigConflict, "{:?}", out.env);
+        let error: heimdall_contract::envelope::ErrorData =
+            serde_json::from_value(out.env.data.clone()).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(error.error.effect_status, EffectStatus::None);
+        assert!(
+            error.error.message.contains("pointer is damaged")
+                && error.error.message.contains("`heimdall state reset`"),
+            "{}",
+            error.error.message
+        );
+        assert!(
+            prompt.shown.is_empty(),
+            "nothing was asked: {:?}",
+            prompt.shown
+        );
+        assert_eq!(listing(&state), before, "nothing was removed or written");
     }
 
     /// ⟨M08 U2b-1; ADR-0014 §3.4, §3.6⟩ `purge_removes_every_generation_under_the_lock`: a
@@ -4915,7 +5654,7 @@ mod tests {
             PurgeEnd::Unavailable(m) => format!("unavailable: {m}"),
             PurgeEnd::Stuck(p) => format!("stuck: {p:?}"),
             PurgeEnd::Changed(_) => "changed".to_owned(),
-            PurgeEnd::Purged(r) => format!("purged: {:?}", r.as_ref().err().map(|e| &e.stuck)),
+            PurgeEnd::Purged(r, _) => format!("purged: {:?}", r.as_ref().err().map(|e| &e.stuck)),
             _ => "other".to_owned(),
         };
         let tried = tried.unwrap_or_else(|| panic!("the pause point was not reached: {shown}"));
@@ -4923,7 +5662,7 @@ mod tests {
             tried.as_ref().is_err_and(|e| e.contains("AlreadyRunning")),
             "a start-up got past the lock the purge holds: {tried:?}"
         );
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge ran");
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)), "the purge ran");
         for name in layout
             .into_iter()
             .chain(["state.db-wal", "state.db-shm", "backups"])
@@ -5011,7 +5750,10 @@ mod tests {
         release
             .join()
             .unwrap_or_else(|_| panic!("the holder thread panicked"));
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge waited");
+        assert!(
+            matches!(end, PurgeEnd::Purged(Ok(()), _)),
+            "the purge waited"
+        );
         assert!(!db_of(&state2).exists());
     }
 
@@ -5058,7 +5800,7 @@ mod tests {
             Some(true),
             "a replacement took the lock between the final read and the deletion"
         );
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))));
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)));
     }
 
     // --- ADR-0008 §17.32 item 1 (W5-D01): the final comparison covers every recovery record
@@ -6400,11 +7142,15 @@ mod tests {
             "remote_policy_revisions" => vec![
                 case("record a delivered cutoff", nothing, seed_policy_revision),
                 case(
-                    "another effect's revision of the same scope",
+                    "another producer's revision of the same scope",
                     seed_policy_revision,
                     |tx| {
+                        // ⟨M08 W4 SEC-3b, R2⟩ Another producer's row: the same producer's next
+                        // in-force revision of the same scope and kind is coalesced into its row
+                        // (a shortening one changes it: the redelivery case below).
                         let mut row = effect_revision(2, "2026-12-01T00:00:00Z");
-                        row.revision = 2;
+                        row.producer =
+                            heimdall_contract::ids::ClientId::from_random_bytes([0x5c; 16]);
                         tx.record_remote_policy_revision(&row).map(drop)
                     },
                 ),
@@ -7413,7 +8159,7 @@ mod tests {
         let end = block_on(purge_after_stop(
             true,
             true,
-            (&state, &run_of(&state), state.parent()),
+            (&state, &run_of(&state), &log_of(&state), state.parent()),
             (&confirmed, &own),
             &plain_purge(),
             Duration::from_millis(300),
@@ -7513,7 +8259,7 @@ mod tests {
         let keep = run.join("unrelated.txt");
         std::fs::write(&keep, b"x").unwrap_or_else(|e| panic!("{e}"));
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge ran");
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)), "the purge ran");
         for p in &paths {
             assert!(!p.exists(), "{} survived the purge", p.display());
         }
@@ -7539,6 +8285,112 @@ mod tests {
         assert!(refused_whole(&end), "refused");
         assert!(elsewhere.join("keep").exists(), "the link was not followed");
         assert!(db_of(&state).exists(), "nothing else was deleted");
+    }
+
+    /// How a purge ended, for a failure message.
+    fn end_shown(end: &PurgeEnd) -> String {
+        match end {
+            PurgeEnd::Unavailable(m) => format!("unavailable: {m}"),
+            PurgeEnd::Stuck(p) => format!("stuck: {p:?}"),
+            PurgeEnd::Changed(_) => "changed".to_owned(),
+            PurgeEnd::Purged(r, logs) => format!(
+                "purged: {:?}, logs kept: {logs:?}",
+                r.as_ref().err().map(|e| (&e.cause, &e.stuck))
+            ),
+            _ => "other".to_owned(),
+        }
+    }
+
+    /// ⟨W4B-3⟩ The log directory beside a test's state directory, owner-only as
+    /// `Paths::ensure` makes it (on Windows `state_dir` already made it), holding two logs
+    /// and a directory of rotated ones.
+    fn logs_beside(state: &Path) -> (PathBuf, Vec<PathBuf>) {
+        let log = log_of(state);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt as _;
+            std::fs::DirBuilder::new()
+                .mode(0o700)
+                .create(&log)
+                .unwrap_or_else(|e| panic!("{e}"));
+        }
+        let logs = vec![
+            log.join("heimdall.log"),
+            log.join("runner-downgrade-unrecorded.log"),
+            log.join("rotated").join("heimdall.log.1"),
+        ];
+        std::fs::create_dir(log.join("rotated")).unwrap_or_else(|e| panic!("{e}"));
+        for l in &logs {
+            std::fs::write(l, b"redacted diagnostics").unwrap_or_else(|e| panic!("{e}"));
+        }
+        (log, logs)
+    }
+
+    /// ⟨W4B-3; ADR-0014 §3.4, the last row⟩ In the `HEIMDALL_HOME` layout, which the
+    /// Windows default shares, the logs are in `<home>/log`, beside the state directory.
+    /// The purge anchors that directory as a third root and deletes every entry in it
+    /// with the rest of the state; the Discard prompt says they are deleted.
+    #[test]
+    fn a_heimdall_home_purge_deletes_the_logs_beside_the_state_directory() {
+        let (_d, state, confirmed) = state_dir();
+        let (log, logs) = logs_beside(&state);
+        assert!(crate::purge_sweep::purge_deletes_logs(&state, &log));
+        let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
+        let PurgeEnd::Purged(Ok(()), logs_kept) = &end else {
+            panic!("the purge did not run: {}", end_shown(&end));
+        };
+        assert_eq!(logs_kept, &None, "the logs were kept");
+        for l in &logs {
+            assert!(!l.exists(), "{} survived the purge", l.display());
+        }
+        assert!(entries(&log).is_empty(), "{:?}", entries(&log));
+        assert!(!db_of(&state).exists(), "the state was not purged");
+    }
+
+    /// ⟨W4B-3⟩ A log directory beside the state directory that is a link (on Windows a
+    /// junction) is refused as a root and never followed: the state is purged, the logs
+    /// and the link's target are kept as they were, and the reason is named.
+    #[test]
+    fn a_log_directory_that_is_a_link_is_refused_and_its_logs_kept() {
+        let (d, state, confirmed) = state_dir();
+        let elsewhere = d.path().join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap_or_else(|e| panic!("{e}"));
+        let keep = elsewhere.join("heimdall.log");
+        std::fs::write(&keep, b"redacted diagnostics").unwrap_or_else(|e| panic!("{e}"));
+        let log = log_of(&state);
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&elsewhere, &log).unwrap_or_else(|e| panic!("{e}"));
+        #[cfg(windows)]
+        {
+            std::fs::remove_dir(&log).unwrap_or_else(|e| panic!("{e}"));
+            let made = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(&log)
+                .arg(&elsewhere)
+                .stdout(std::process::Stdio::null())
+                .status()
+                .unwrap_or_else(|e| panic!("{e}"));
+            assert!(made.success(), "the junction fixture");
+        }
+        let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
+        let PurgeEnd::Purged(Ok(()), Some(why)) = &end else {
+            panic!("expected a purge that kept the logs: {}", end_shown(&end));
+        };
+        let named = if cfg!(windows) {
+            "reparse point"
+        } else {
+            "a link"
+        };
+        assert!(why.contains(named), "{why}");
+        assert!(!db_of(&state).exists(), "the state was not purged");
+        assert!(keep.exists(), "the link was followed");
+        assert!(
+            std::fs::symlink_metadata(&log).is_ok_and(|m| m.file_type().is_symlink()),
+            "the link itself was removed"
+        );
+        let mut out = report(true, true, true, None, Vec::new(), Vec::new());
+        with_logs_kept(&mut out, &log, why);
+        assert!(out.human.contains(why.as_str()), "{}", out.human);
     }
 
     // --- ADR-0008 §17.33 items 4-5 (W5-E04, W5-E06): the anchored sweep ---------------
@@ -7646,7 +8498,7 @@ mod tests {
             "the stale socket exists"
         );
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
-        assert!(matches!(end, PurgeEnd::Purged(Ok(()))), "the purge ran");
+        assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)), "the purge ran");
         assert!(
             std::fs::symlink_metadata(&mux).is_err(),
             "the mux path was cleared"
@@ -7673,7 +8525,7 @@ mod tests {
     /// Refused with nothing deleted: before the lock (the anchoring) or by the sweep.
     #[cfg(unix)]
     fn refused_whole(end: &PurgeEnd) -> bool {
-        matches!(end, PurgeEnd::Unavailable(_) | PurgeEnd::Purged(Err(_)))
+        matches!(end, PurgeEnd::Unavailable(_) | PurgeEnd::Purged(Err(_), _))
     }
 
     /// `uninstall_purge_refuses_a_replaced_common_parent` (ADR-0008 §17.33 item 10,
@@ -7908,7 +8760,7 @@ mod tests {
         });
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
         FINAL_READ_HOOK.with(|h| *h.borrow_mut() = None);
-        assert!(!matches!(end, PurgeEnd::Purged(_)), "purged");
+        assert!(!matches!(end, PurgeEnd::Purged(..)), "purged");
         // Refused before any recovery copy was written (§17.36 item 1): the family stays
         // whole in its quarantine directory, its `-wal` byte for byte.
         assert!(
@@ -7983,7 +8835,7 @@ mod tests {
         let bytes = std::fs::read(&db).unwrap_or_else(|e| panic!("{e}"));
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
         FINAL_READ_HOOK.with(|h| *h.borrow_mut() = None);
-        assert!(!matches!(end, PurgeEnd::Purged(_)), "purged");
+        assert!(!matches!(end, PurgeEnd::Purged(..)), "purged");
         // The planted log is not the purge's own file, so the unit is never restored
         // beside it (§17.35 item 1): the database stays whole in its quarantine
         // directory, reported, its bytes (record 7) intact.
@@ -8113,7 +8965,7 @@ mod tests {
             use std::os::unix::fs::PermissionsExt as _;
             let _ = std::fs::set_permissions(u, std::fs::Permissions::from_mode(0o700));
         }
-        let PurgeEnd::Purged(Err(e)) = &end else {
+        let PurgeEnd::Purged(Err(e), _) = &end else {
             panic!("the deletion could not succeed");
         };
         let copy = unit.map(|u| u.join(crate::purge_sweep::UNIT_COPY));
@@ -8401,7 +9253,7 @@ mod tests {
             },
             || purge_kept(&state, &confirmed, Duration::from_millis(300), || {}),
         );
-        assert!(!matches!(end, PurgeEnd::Purged(_)));
+        assert!(!matches!(end, PurgeEnd::Purged(..)));
         assert!(
             !companion(&db, "-wal").exists(),
             "an old WAL reached the replacement"
@@ -8480,7 +9332,7 @@ mod tests {
         let end = purge_now(&state, &confirmed, Duration::from_millis(300), || {});
         FINAL_READ_HOOK.with(|h| *h.borrow_mut() = None);
         assert!(
-            !matches!(end, PurgeEnd::Purged(_)),
+            !matches!(end, PurgeEnd::Purged(..)),
             "unvalidated journal was accepted"
         );
         let kept = if db.exists() {
@@ -8578,7 +9430,7 @@ mod tests {
                     crate::purge_sweep::FAIL_UNLINK.with(|f| *f.borrow_mut() = Some(name.into()));
                     let end = purge();
                     crate::purge_sweep::FAIL_UNLINK.with(|f| *f.borrow_mut() = None);
-                    assert!(matches!(end, PurgeEnd::Purged(Err(_))), "{name}");
+                    assert!(matches!(end, PurgeEnd::Purged(Err(_), _)), "{name}");
                 }
                 let top = state.parent().map(Path::to_path_buf);
                 block_on(recover_quarantine(&paths_of(&state), top.as_deref())).unwrap_or_else(
@@ -9127,7 +9979,7 @@ mod tests {
                 matches!(wrote.borrow().as_ref(), Some(Ok(()))),
                 "the overwrite ran"
             );
-            let PurgeEnd::Purged(Err(e)) = end else {
+            let PurgeEnd::Purged(Err(e), _) = end else {
                 panic!("the purge deleted the originals behind an overwritten copy")
             };
             let u =
@@ -9148,10 +10000,153 @@ mod tests {
                 "the held copy was opened for writing: {:?}",
                 wrote.borrow()
             );
-            assert!(matches!(end, PurgeEnd::Purged(Ok(()))));
+            assert!(matches!(end, PurgeEnd::Purged(Ok(()), _)));
             assert!(!db.exists());
             assert!(crate::purge_sweep::tests::unit_dir(&state).is_none());
             let _ = &bytes;
         }
+    }
+
+    /// Pin U2b-4's exact human report for all residue kinds.
+    #[test]
+    fn uninstall_residue_human_output_matches_u2b4() {
+        let left = serde_json::from_value(serde_json::json!([
+            {"kind": "migration_backup", "path_display": "migration.db"},
+            {"kind": "earlier_store_generation", "path_display": "earlier/"},
+            {"kind": "previous_binary", "path_display": "heimdall.previous"},
+            {"kind": "git_block_moved", "path_display": "gitconfig"},
+            {"kind": "state_store", "path_display": "state.db"},
+            {"kind": "backup", "path_display": "config.backup"},
+            {"kind": "conflict_file", "path_display": "config.conflict"},
+            {"kind": "quarantine", "path_display": "quarantine/"},
+            {"kind": "manual_block", "path_display": "config"},
+            {"kind": "recovery_record", "path_display": "state.db"},
+        ]))
+        .unwrap_or_else(|e| panic!("{e}"));
+        let out = report(true, true, false, None, left, Vec::new());
+        assert_eq!(
+            out.human,
+            concat!(
+                "Runtime stopped: true\nState purged: false\nRemaining:\n",
+                "    migration_backup migration.db — old state with public metadata (no private keys); removed by `heimdall uninstall --purge-state` or by hand\n",
+                "    earlier_store_generation earlier/ — full earlier state generation with its operation record (public metadata and history; no private keys); removed by `heimdall uninstall --purge-state` or by hand\n",
+                "    previous_binary heimdall.previous — previous executable kept by an update (no secrets or user data); removed by the next update or by hand\n",
+                "    git_block_moved gitconfig — Heimdall Git include block still in a global Git file: moved there by hand, or left by a rollback in manual mode (path reference only; no secrets); remove by hand\n",
+                "    state_store state.db — state database with public metadata, catalog and history (no private keys); removed by `heimdall uninstall --purge-state`\n",
+                "    backup config.backup — snapshot of your original SSH or Git configuration file; removed by `heimdall uninstall --purge-state` or by hand\n",
+                "    conflict_file config.conflict — preserved copy of an edited configuration file; remove by hand\n",
+                "    quarantine quarantine/ — preserved copies moved aside during setup; inspect and remove by hand\n",
+                "    manual_block config — Heimdall include block remaining in your SSH configuration (path reference only); remove by hand\n",
+                "    recovery_record state.db — recovery records kept in the state database because uninstall did not finish\n",
+            )
+        );
+        let tokens: Vec<_> = out.env.data["remaining"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|item| item["sensitivity"].as_str())
+            .collect();
+        assert_eq!(
+            tokens,
+            [
+                "authority_records",
+                "authority_records",
+                "public",
+                "identifiers",
+                "authority_records",
+                "secret_material",
+                "secret_material",
+                "secret_material",
+                "identifiers",
+                "authority_records",
+            ]
+        );
+    }
+
+    /// ⟨M08 U2b-4; ADR-0014 §3.4, H6⟩ `previous_binaries_in` finds the platform's `.previous` executable beside the binary,
+    /// and `Inventory` lists M06 remote pairings (controller environments and runner clients).
+    #[test]
+    fn previous_binary_and_remote_pairings_are_reported() {
+        use heimdall_contract::ids::{
+            AccountName, ClientId, DestinationId, DeviceId, EnvironmentId, KeyFingerprint,
+        };
+        use heimdall_contract::remote::Role;
+        use heimdall_domain::environment::{
+            EnvironmentKind, EnvironmentPermissions, EnvironmentRecord,
+        };
+        use heimdall_store::ext_m06::{AppliedLine, ClientState, RemoteClientRecord};
+
+        let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        assert!(previous_binaries_in(dir.path()).is_empty());
+        #[cfg(windows)]
+        let prev_name = "heimdall.previous.exe";
+        #[cfg(not(windows))]
+        let prev_name = "heimdall.previous";
+        std::fs::write(dir.path().join(prev_name), b"prev").unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            previous_binaries_in(dir.path()),
+            vec![dir.path().join(prev_name)]
+        );
+
+        let db = dir.path().join("state.db");
+        let store = Store::open(&db, Arc::new(NoFaults)).unwrap_or_else(|e| panic!("{e}"));
+        let env_id = EnvironmentId::from_random_bytes([51; 16]);
+        let client_id = ClientId::from_random_bytes([52; 16]);
+        let now: Timestamp = "2026-11-27T00:00:00Z"
+            .parse()
+            .unwrap_or_else(|e| panic!("{e}"));
+        store
+            .transaction(|tx| {
+                tx.upsert_environment(&EnvironmentRecord {
+                    id: env_id.clone(),
+                    device: DeviceId::from_random_bytes([53; 16]),
+                    kind: EnvironmentKind::RemoteRunner,
+                    label: Some("lab-runner".into()),
+                    permissions: EnvironmentPermissions::default(),
+                })?;
+                tx.put_remote_environment_pin(
+                    &env_id,
+                    &DestinationId::parse("lab").unwrap_or_else(|e| panic!("{e}")),
+                    &AccountName::parse("dev").unwrap_or_else(|e| panic!("{e}")),
+                    &KeyFingerprint::parse("SHA256:ddddddddddddddddddddddddddddddddddddddddddd")
+                        .unwrap_or_else(|e| panic!("{e}")),
+                    "{}",
+                    now,
+                )?;
+                tx.enroll_bootstrap_owner(
+                    &RemoteClientRecord {
+                        client: client_id.clone(),
+                        role: Role::Owner,
+                        key_fingerprint: KeyFingerprint::parse(
+                            "SHA256:ccccccccccccccccccccccccccccccccccccccccccc",
+                        )
+                        .unwrap_or_else(|e| panic!("{e}")),
+                        public_key: "ssh-ed25519 AAAA test".into(),
+                        state: ClientState::Active,
+                        invitation: None,
+                        revoked_generation: None,
+                        revocation: None,
+                        created_at: now,
+                        updated_at: now,
+                        line: AppliedLine::Absent,
+                    },
+                    now,
+                )?;
+                tx.set_remote_client_line(&client_id, AppliedLine::Active)?;
+                Ok(())
+            })
+            .unwrap_or_else(|e| panic!("{e}"));
+        let inv = Inventory::read_store(&store).unwrap_or_else(|e| panic!("{e}"));
+        assert!(inv.has_remote_pairings());
+        let json = inv.remote_pairings_json();
+        assert_eq!(json["environments"][0]["environment_id"], env_id.as_str());
+        assert_eq!(json["clients"][0]["client_id"], client_id.as_str());
+        let text = inv.remote_pairings_text();
+        assert!(
+            text.contains(env_id.as_str())
+                && text.contains(client_id.as_str())
+                && text.contains("offline target"),
+            "{text}"
+        );
     }
 }

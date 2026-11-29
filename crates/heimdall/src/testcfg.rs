@@ -241,6 +241,82 @@ pub fn launch_hooks(
     })
 }
 
+/// ⟨M08 W4-RF4; J74-1⟩ A launch of the client Heimdall selects, as [`inbox_client_guard`]
+/// checks it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InboxLaunch {
+    /// `connect` and the TUI's connect action: the selected client with only the alias, which
+    /// reads the account's own configuration. A test replaces the program through
+    /// [`PINNED_CLIENT_ENV`].
+    Selected,
+    /// Heimdall's own launches that carry `-F` the scratch configuration exactly when
+    /// [`SSH_HOME_ENV`] is set: the doctor's real-tree probes, the TUI's probes, the
+    /// `environment` bootstrap and its host-key preflight, and the route helper aliases' and
+    /// `route connect`'s `ssh -G` checks.
+    ScratchConfig,
+    /// An enrollment's remote step: the selected client with the step's pins and alias,
+    /// which no test variable isolates.
+    Unisolated,
+}
+
+/// ⟨M08 W4-RF4; J74-1⟩ The in-box client guard. **Windows debug builds only**: a release
+/// build has no guard, as it refuses every test variable before anything happens. While any
+/// variable of the `run`/`connect` set ([`LAUNCH_ENV`]) is set, a launch of the client
+/// Heimdall selects is refused before it starts unless the test configuration isolates it:
+/// [`InboxLaunch::Selected`] needs [`PINNED_CLIENT_ENV`], [`InboxLaunch::ScratchConfig`] needs
+/// [`SSH_HOME_ENV`], and [`InboxLaunch::Unisolated`] is always refused. On Windows that client
+/// is the in-box `ssh.exe`, found through the system directory whatever `SystemRoot` says
+/// (ADR-0004 E6), and it reads the account's own `~/.ssh` (job 74). As [`isolate_projection`]
+/// does for a test runtime's projection.
+///
+/// # Errors
+///
+/// The refusal's message (`USAGE_ERROR` at the caller): it names the variable that is set
+/// and the one that is missing.
+#[cfg(all(windows, debug_assertions))]
+pub fn inbox_client_guard(
+    env: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+    launch: InboxLaunch,
+) -> Result<(), String> {
+    inbox_client_refusal(env, launch).map_or(Ok(()), Err)
+}
+
+/// ⟨J74-1⟩ No guard off Windows or in a release build ([`InboxLaunch`]).
+///
+/// # Errors
+///
+/// None.
+#[cfg(not(all(windows, debug_assertions)))]
+#[allow(clippy::unnecessary_wraps)]
+pub fn inbox_client_guard(
+    _env: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+    _launch: InboxLaunch,
+) -> Result<(), String> {
+    Ok(())
+}
+
+/// ⟨J74-1⟩ The guard's decision ([`inbox_client_guard`]), on every platform for its test.
+#[cfg(any(test, all(windows, debug_assertions)))]
+fn inbox_client_refusal(
+    env: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+    launch: InboxLaunch,
+) -> Option<String> {
+    let set = LAUNCH_ENV.iter().find(|n| env(n).is_some())?;
+    let missing = match launch {
+        InboxLaunch::Selected if env(PINNED_CLIENT_ENV).is_none() => PINNED_CLIENT_ENV,
+        InboxLaunch::ScratchConfig if env(SSH_HOME_ENV).is_none() => SSH_HOME_ENV,
+        InboxLaunch::Unisolated => {
+            return Some(format!(
+                "{set} is set: under the test configuration an enrollment's remote step would start the in-box ssh client, which reads this account's own SSH configuration and no test variable isolates, so nothing was started"
+            ));
+        }
+        _ => return None,
+    };
+    Some(format!(
+        "{set} is set and {missing} is not: under the test configuration the in-box ssh client would read this account's own SSH configuration, so nothing was started; set {missing}"
+    ))
+}
+
 /// Enables the configuration (fake adapter script).
 pub const ADAPTER_ENV: &str = "HEIMDALL_TEST_ADAPTER";
 /// Durable fake effect ledger path.
@@ -1294,6 +1370,13 @@ mod enabled {
         if let Some(sshd) = runner_sshd(paths, env)? {
             options.runner.sshd = Some(sshd);
         }
+        // ⟨M08 W4-RF4; J74-1⟩ An enrollment's effective-configuration check starts the
+        // selected client with only the step's pins and alias: under the run/connect set on
+        // Windows it is refused ([`super::inbox_client_guard`]).
+        if let Some(managed) = options.managed.as_mut() {
+            managed.enrollment_client_refusal =
+                super::inbox_client_guard(env, super::InboxLaunch::Unisolated).err();
+        }
         Ok(())
     }
 
@@ -1859,6 +1942,65 @@ mod tests {
         assert!(home_refusal(true, false).is_some());
         assert!(home_refusal(true, true).is_none());
         assert!(home_refusal(false, false).is_none());
+    }
+
+    /// ⟨M08 W4-RF4; J74-1⟩ The in-box client guard's decision: under any `run`/`connect`
+    /// variable, `connect`'s selected client needs the pinned redirect, Heimdall's own launches
+    /// need the scratch home, and an enrollment step is always refused, each refusal naming
+    /// what is set and what is missing; with no such variable nothing is refused. (The guard
+    /// acts on Windows debug builds only; its decision is tested everywhere.)
+    #[test]
+    fn the_inbox_client_guard_refuses_every_launch_the_test_configuration_does_not_isolate() {
+        use InboxLaunch::{ScratchConfig, Selected, Unisolated};
+        let set = |pairs: &'static [(&'static str, &'static str)]| {
+            move |n: &str| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| *k == n)
+                    .map(|(_, v)| std::ffi::OsString::from(*v))
+            }
+        };
+        let none = set(&[]);
+        for launch in [Selected, ScratchConfig, Unisolated] {
+            assert_eq!(inbox_client_refusal(&none, launch), None, "{launch:?}");
+            // A variable outside the run/connect set does not arm it.
+            assert_eq!(
+                inbox_client_refusal(&set(&[(ADAPTER_ENV, "prepare")]), launch),
+                None
+            );
+        }
+        let home_only = set(&[(SSH_HOME_ENV, "C:\\scratch\\home")]);
+        let refused = inbox_client_refusal(&home_only, Selected)
+            .unwrap_or_else(|| panic!("connect started the in-box client without the redirect"));
+        assert!(
+            refused.contains(SSH_HOME_ENV) && refused.contains(PINNED_CLIENT_ENV),
+            "{refused}"
+        );
+        assert_eq!(inbox_client_refusal(&home_only, ScratchConfig), None);
+        let pinned = set(&[
+            (SSH_HOME_ENV, "C:\\scratch\\home"),
+            (PINNED_CLIENT_ENV, "C:\\scratch\\hm-pinned-ssh.exe"),
+        ]);
+        assert_eq!(inbox_client_refusal(&pinned, Selected), None);
+        let clock_only = set(&[(CLOCK_OFFSET_ENV, "-90")]);
+        let refused = inbox_client_refusal(&clock_only, ScratchConfig)
+            .unwrap_or_else(|| panic!("an own launch started without the scratch home"));
+        assert!(
+            refused.contains(CLOCK_OFFSET_ENV) && refused.contains(SSH_HOME_ENV),
+            "{refused}"
+        );
+        for env in [&home_only, &pinned] {
+            let refused = inbox_client_refusal(env, Unisolated)
+                .unwrap_or_else(|| panic!("an enrollment step started under the test set"));
+            assert!(refused.contains(SSH_HOME_ENV), "{refused}");
+        }
+        for name in LAUNCH_ENV {
+            let one = |n: &str| (n == name).then(|| std::ffi::OsString::from("C:\\x"));
+            assert!(
+                inbox_client_refusal(&one, Unisolated).is_some(),
+                "{name} does not arm the guard"
+            );
+        }
     }
 
     #[test]

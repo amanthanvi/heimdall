@@ -107,6 +107,40 @@ pub fn short_tempdir(prefix: &str) -> io::Result<tempfile::TempDir> {
     }
 }
 
+/// ⟨M08 W4-RF4b; AGENTS.md⟩ The three key-store variables every `heimdall` a test starts
+/// carries, so that a debug build never reaches the account's own key stores: the scratch
+/// issuer store (`HEIMDALL_TEST_SECRET_STORE=scratch`, which lives under the Heimdall home)
+/// and [`fixture_key_store_env`]'s K_mgmt and K_iroh stores in `scratch`, an absolute
+/// scratch directory the test removes. A test that needs a working K_mgmt or K_iroh store
+/// names its own.
+#[must_use]
+pub fn fixture_store_env(scratch: &Path) -> [(&'static str, OsString); 3] {
+    let [mgmt, iroh] = fixture_key_store_env(scratch);
+    [
+        ("HEIMDALL_TEST_SECRET_STORE", OsString::from("scratch")),
+        mgmt,
+        iroh,
+    ]
+}
+
+/// ⟨M08 W4-RF4b⟩ The K_mgmt and K_iroh halves of [`fixture_store_env`], for a world that
+/// chooses its own issuer store: a K_mgmt fixture file `<scratch>/k_mgmt.fixture` (created
+/// only if a K_mgmt is ever written), and a K_iroh store `<scratch>/no-iroh-store` that does
+/// not exist, which the debug build refuses for every operation, so no K_iroh is ever
+/// created (as M06's exit world does).
+#[must_use]
+pub fn fixture_key_store_env(scratch: &Path) -> [(&'static str, OsString); 2] {
+    let mut mgmt = OsString::from("fixture-file:");
+    mgmt.push(scratch.join("k_mgmt.fixture"));
+    [
+        ("HEIMDALL_TEST_MGMT_STORE", mgmt),
+        (
+            "HEIMDALL_TEST_IROH_KEY_STORE",
+            scratch.join("no-iroh-store").into_os_string(),
+        ),
+    ]
+}
+
 /// A temporary directory owned by this process, removed on drop.
 #[derive(Debug)]
 pub struct Scratch {

@@ -1,0 +1,40 @@
+== d1-store-restore
+== d1-store-restore: exit 0
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 7.62s
+== d2-store-fence
+== d2-store-fence: exit 0
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 90 filtered out; finished in 0.12s
+== d3-stategen
+== d3-stategen: exit 0
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+== d4-switch-faults
+== d4-switch-faults: exit 0
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.51s
+== d5-runtime-state-store
+== d5-runtime-state-store: exit 0
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 160 filtered out; finished in 3.28s
+== d6-runtime-fence
+== d6-runtime-fence: exit 0
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 160 filtered out; finished in 0.08s
+== d7-request-epoch
+== d7-request-epoch: exit 0
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.57s
+== d8-runner-history
+== d8-runner-history: exit 0
+test result: ok. 14 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 15.69s
+== d9-controller-driver
+== d9-controller-driver: exit 0
+test result: ok. 75 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.09s
+== d10a-agent-cap
+== d10a-agent-cap: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 48 filtered out; finished in 0.01s
+== d10b-serve-queue
+== d10b-serve-queue: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 161 filtered out; finished in 0.30s
+== d16a-localenv-fs
+== d16a-localenv-fs: exit 0
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 109 filtered out; finished in 0.00s
+== d16b-localenv-git
+== d16b-localenv-git: exit 0
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 113 filtered out; finished in 0.01s
+== done

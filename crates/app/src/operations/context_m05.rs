@@ -91,6 +91,7 @@ use heimdall_domain::policy::{
 };
 use heimdall_domain::profile::ProfileDefinition;
 use heimdall_domain::scope::{AccessPair, Scope};
+use heimdall_domain::time::Instants;
 use heimdall_domain::workspace::WorkspaceMatch;
 use heimdall_store::Txn;
 use serde::{Deserialize, Serialize};
@@ -436,9 +437,11 @@ fn plan_in(tx: &mut Txn<'_>, emit: &mut Emit, inp: &PlanInput) -> heimdall_store
         return Ok(Planned::Retry);
     }
     let assessed = inp.gate.check(tx)?;
+    // ⟨M08 W4-RF3, W4C-R4⟩ Cooldowns and pending records are judged live at the comparison
+    // instant; a record's own times come from the raw reading.
     let now = match &assessed {
-        Ok(s) => s.wall(),
-        Err(_) => inp.gate.clock().wall(),
+        Ok(s) => s.instants(),
+        Err(_) => Instants::single(inp.gate.clock().wall()),
     };
     let o = &inp.observed;
     let req = &inp.req;
@@ -568,7 +571,7 @@ fn plan_in(tx: &mut Txn<'_>, emit: &mut Emit, inp: &PlanInput) -> heimdall_store
             )? {
                 Ok(Extension::Covered) => {}
                 Ok(ext) => {
-                    if let Some(e) = ext.refusal(inp.attended, now) {
+                    if let Some(e) = ext.refusal(inp.attended, now.comparison) {
                         refuse!(e);
                     }
                 }
@@ -668,13 +671,13 @@ fn plan_in(tx: &mut Txn<'_>, emit: &mut Emit, inp: &PlanInput) -> heimdall_store
             // Ruling I-5: a recently denied trust of this workspace identity and proposal
             // answers `decision_cooldown`, with no record.
             if let Some(key) = trust_m05::trust_cooldown_key_of(&kind, basis.as_ref())
-                && let Some((denied, until)) = trust_m05::trust_cooldown(tx, &key, now)?
+                && let Some((denied, until)) = trust_m05::trust_cooldown(tx, &key, now.comparison)?
             {
                 refuse!(cooldown(
                     inp.attended,
                     &denied,
                     until,
-                    now,
+                    now.comparison,
                     "the owner declined to trust this workspace recently; it is not asked again until the cooldown ends",
                 ));
             }
@@ -962,7 +965,7 @@ fn extension_for(
     own: &EnvironmentId,
     environment: &EnvironmentId,
     delta: &AuthorityDelta,
-    now: Timestamp,
+    now: Instants,
     decision_id: DecisionId,
     lifetime: Duration,
 ) -> heimdall_store::Result<Option<Result<Extension, OpError>>> {
@@ -1009,7 +1012,7 @@ pub(super) fn on_approval(
     own: &EnvironmentId,
     environment: &EnvironmentId,
     delta: &AuthorityDelta,
-    now: Timestamp,
+    now: Instants,
     decision_id: DecisionId,
     lifetime: Duration,
 ) -> heimdall_store::Result<OnApproval> {
@@ -1040,7 +1043,7 @@ pub(super) fn on_approval(
                 false,
                 &decision,
                 retry_after,
-                now,
+                now.comparison,
                 "the owner denied this added authority recently; it is not asked again until the cooldown ends",
             ))),
             Some(Ok(Extension::Covered)) => OnApproval::Normal,
@@ -1072,7 +1075,7 @@ pub(super) fn on_waiting(
     own: &EnvironmentId,
     environment: &EnvironmentId,
     delta: &AuthorityDelta,
-    now: Timestamp,
+    now: Instants,
     decision_id: DecisionId,
     lifetime: Duration,
 ) -> heimdall_store::Result<OnWaiting> {

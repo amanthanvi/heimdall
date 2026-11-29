@@ -20,7 +20,12 @@ impl Operations {
     pub(super) async fn step_timeouts(&self) -> Result<Vec<OperationId>, OpError> {
         let clock = self.clock();
         let (boot, now_ms) = (clock.boot_id().0, super::steps::ms(clock.continuous()));
-        let safe = self.timegate().check().await.ok().map(|s| s.wall());
+        let safe = self
+            .timegate()
+            .check()
+            .await
+            .ok()
+            .map(|s| s.comparison_wall());
         let now = self.narrowing_now().await;
         self.write(move |tx, emit| {
             let mut moved = Vec::new();

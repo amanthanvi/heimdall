@@ -46,11 +46,12 @@ Before planning, reviewing, testing or recording a wave, read
   fixture keys excepted, when stated).
 - Every `heimdall` you run by hand gets `HEIMDALL_HOME` and `HOME` set to scratch.
   OpenSSH, and so Heimdall's static pass, reads `~/.ssh` and `/etc/ssh` from the
-  account database, not from `$HOME`. So a TUI, `doctor`, `setup` or `service run`
-  process also needs `HEIMDALL_TEST_SSH_HOME` set to a scratch home (debug builds
-  only). Without it, the process reads the owner's real SSH configuration. Release
-  builds have no redirect: run their TUI, `doctor`, `setup` or runtime only in a
-  disposable account, container or VM.
+  account database, not from `$HOME`. So a TUI, `doctor`, `support bundle` (which runs
+  the doctor's static pass), `setup` or `service run` process also needs
+  `HEIMDALL_TEST_SSH_HOME` set to a scratch home (debug builds only). Without it, the
+  process reads the owner's real SSH configuration. Release builds have no redirect: run
+  their TUI, `doctor`, `support bundle`, `setup` or runtime only in a disposable account,
+  container or VM.
 - A debug `heimdall` that reaches a key store uses the account's real one (the macOS
   login keychain, Windows DPAPI or Credential Manager, the Secret Service) unless a
   fixture store is set. So every `heimdall` you run by hand or from a script also
@@ -75,7 +76,12 @@ Before planning, reviewing, testing or recording a wave, read
   when its sidecar declares that exact `\\.\pipe\heimdall-<token>-<kind>` name (never
   `-control` or `-issuer`) with the runtime's PID and start time, the variable equals
   that name byte for byte, and the pipe's server is that process. It refuses the
-  variable in every other case and spelling, as it refuses the system agent pipe.
+  variable in every other case and spelling, as it refuses the system agent pipe. On
+  Windows, while any `run`/`connect` test variable is set (`testcfg::LAUNCH_ENV`,
+  `HEIMDALL_TEST_SSH_HOME` included), a debug `heimdall` refuses to start the in-box client
+  for `connect` (or the TUI's connect action) without `HEIMDALL_TEST_PINNED_CLIENT`, refuses
+  the TUI, doctor's live probes and `environment` commands without `HEIMDALL_TEST_SSH_HOME`,
+  and always refuses enrollment.
 - Work that `heimdall run` or `connect` launches on a runner gets the account's real
   `HOME`, `USER` and `SHELL` from the account database (ADR-0012 §4), with no debug
   redirect; on the devbox that is the owner's account. So in tests, every `ssh` inside

@@ -1,7 +1,9 @@
 //! ⟨rev7⟩ The skeletons of the commands revision 7 declares before their units land
 //! (ADR-0013 §1.3; ADR-0014 §7 H1–H3; the contract owner's rulings on U0-Q7, Q8 and ASK-H3):
-//! `support bundle` (H1), `service stop --preview` (H2), `state status|restore|reset|repair`
-//! (H3, Q8) and `inspect request <REQUEST_ID>` (Q7).
+//! `inspect request <REQUEST_ID>` (Q7). ⟨M08 U2b-3b⟩ `state status`, `state restore`, `state
+//! reset` and `state repair` have landed (`crate::state_cmd`). ⟨M08 U2b-4⟩ `service stop
+//! --preview` (H2) has landed (`crate::service_cmd::stop_preview`). ⟨M08 U6b⟩ `support bundle`
+//! (H1) has landed (`crate::support_cmd`).
 //!
 //! Each answers one envelope, whatever flags it is given: `USAGE_ERROR` (exit 2), effect
 //! `none`, next `fix_request`, "this command is not available in this build". It answers
@@ -47,22 +49,10 @@ mod tests {
     /// envelope until its unit replaces it").
     #[test]
     fn every_declared_command_answers_not_available_and_touches_nothing() {
-        let lines: &[&[&str]] = &[
-            &["support", "bundle", "--preview"],
-            &[
-                "support",
-                "bundle",
-                "--out",
-                "@OUT",
-                "--include-identifiers",
-            ],
-            &["state", "status"],
-            &["state", "restore", "--backup", "state.db.v13.backup"],
-            &["state", "reset"],
-            &["state", "repair"],
-            &["service", "stop", "--preview"],
-            &["inspect", "request", "req-0123456789abcdef"],
-        ];
+        // ⟨M08 U6b⟩ `support bundle` left this list with its unit (`crate::support_cmd`); it
+        // runs the doctor's static pass, so it is never dispatched in this process (whose
+        // environment points at the account's real SSH configuration), only in its own tests.
+        let lines: &[&[&str]] = &[&["inspect", "request", "req-0123456789abcdef"]];
         let env = envelope();
         assert_eq!(env.code, Code::UsageError);
         let v = serde_json::to_value(&env).unwrap();

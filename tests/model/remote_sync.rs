@@ -345,6 +345,25 @@ async fn a_stale_issuance_cannot_reactivate_a_tombstoned_grant() {
     let cert = w.sign(&w.ca_a, &prepared, &pair("h1"), valid_before);
     // A's ledger: the entry it reserved for that certificate, before any revoke.
     let a = controller(&r, &controller_a(), Role::Owner);
+    // ⟨M08 W4-RF1, W4R-02⟩ And its record of delivering the grant to that runner, without
+    // which it would not have issued, and which lets the runner's report tombstone the
+    // grant in A's ledger (`reconcile_in` takes a tombstone only for a grant delivered to
+    // that runner).
+    let now = a.now();
+    a.store
+        .transaction(|tx| {
+            heimdall_app::remote_status_driver::deliver_runner_grant(
+                tx,
+                &a.pin,
+                &w.grant,
+                &std::collections::BTreeSet::from([pair("h1")]),
+                &std::collections::BTreeSet::from(["permit-pty".to_owned()]),
+                deadline(),
+                now,
+            )
+        })
+        .unwrap()
+        .unwrap();
     let stale = a.reserved_earlier(&w.grant, valid_before, false);
 
     // B's revoke arrives first.
@@ -619,7 +638,14 @@ async fn a_future_cutoff_delivered_early_then_replayed_under_uncertainty() {
         r.w.store
             .transaction(|tx| tx.remote_policy_revisions())
             .unwrap();
-    assert_eq!(rows.len(), 2);
+    // ⟨M08 W4 SEC-3b, R2⟩ The later cutoff of the same producer and scope, delivered while the
+    // first is in force, was coalesced into its row: one row, the later effect acknowledged
+    // against it.
+    assert_eq!(rows.len(), 1);
+    assert!(matches!(
+        later.record,
+        heimdall_store::ext_effects::AppliedRecord::PolicyRevision { runner_seq: 1, .. }
+    ));
     assert_eq!(
         rows[0].cutoff_at,
         Some(at),

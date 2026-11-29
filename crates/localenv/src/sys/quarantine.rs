@@ -9,12 +9,13 @@
 //!   empty-directory removal ([`QuarantineDir::rmdir_if_empty`]) cannot remove an entry.
 //! * [`fsentry`] (crate-internal): what one name holds, read without following it, and
 //!   the no-replace rename, the atomic exchange and the exclusive create that
-//!   `projection::replace` builds on. On Unix every call goes through rustix's safe
-//!   wrappers relative to a directory descriptor: `openat`, `fstat`/`statat` (macOS
-//!   `st_birthtimespec`), `statx` with `STATX_BTIME` (Linux), and `renameat_with`
-//!   (`RENAME_EXCHANGE`/`RENAME_NOREPLACE`, macOS `RENAME_SWAP`/`RENAME_EXCL`). There is
-//!   no plain-rename fallback: `ENOSYS`, `EINVAL` and `ENOTSUP` from the exchange are
-//!   reported as such and become manual mode.
+//!   `projection::replace` builds on. ⟨M08 W4-RF1b⟩ Its no-replace rename is re-exported
+//!   for the workspace ([`rename_noreplace`], [`rename_unsupported`]). On Unix every call
+//!   goes through rustix's safe wrappers relative to a directory descriptor: `openat`,
+//!   `fstat`/`statat` (macOS `st_birthtimespec`), `statx` with `STATX_BTIME` (Linux), and
+//!   `renameat_with` (`RENAME_EXCHANGE`/`RENAME_NOREPLACE`, macOS `RENAME_SWAP`/`RENAME_EXCL`).
+//!   There is no plain-rename fallback: `ENOSYS`, `EINVAL` and `ENOTSUP` from the exchange
+//!   are reported as such and become manual mode.
 //! * Windows: [`replace_file`] (`ReplaceFileW`), [`handle_identity`]
 //!   (`GetFileInformationByHandleEx(FileIdInfo)`), `MoveFileExW` without
 //!   `MOVEFILE_REPLACE_EXISTING`, owner checks through `GetSecurityInfo`, owner-only
@@ -41,6 +42,95 @@ pub const QUARANTINE_NAME: &str = ".hm-quarantine";
 
 /// The most bytes a content check reads (ADR-0007 §5.3 "≤ 1 MiB").
 pub(crate) const CONTENT_MAX: usize = 1 << 20;
+
+// ⟨M08 W4-RF1b, W4U-02⟩ The reviewed no-replace rename of [`fsentry`], public for the workspace
+// (the support bundle puts its two files at their names with it): Unix takes each directory as a
+// descriptor, Windows as a path. `rename_unsupported` says whether its error means the
+// filesystem has no such rename.
+pub use fsentry::is_unsupported as rename_unsupported;
+
+/// ⟨M08 W4-RF1b, W4U-02⟩ `fsentry`'s reviewed no-replace rename (Linux `RENAME_NOREPLACE`, macOS
+/// `RENAME_EXCL`), public for the workspace: an existing `to` is `AlreadyExists` and is never
+/// replaced; `from` and `to` are single names in the directories given as descriptors.
+/// [`rename_unsupported`] says whether its error means the filesystem has no such rename.
+/// ⟨M08 W4-RF3b, item 8⟩ A debug build's test seam can make it fail so on this thread
+/// ([`fail_rename_noreplace_as_unsupported_for_test`]).
+///
+/// # Errors
+/// The rename's error.
+#[cfg(unix)]
+pub fn rename_noreplace(
+    from_dir: std::os::fd::BorrowedFd<'_>,
+    from: &str,
+    to_dir: std::os::fd::BorrowedFd<'_>,
+    to: &str,
+) -> std::io::Result<()> {
+    #[cfg(debug_assertions)]
+    if rename_seam::unsupported_here() {
+        return Err(rename_seam::unsupported());
+    }
+    fsentry::rename_noreplace(from_dir, from, to_dir, to)
+}
+
+/// ⟨M08 W4-RF1b, W4U-02⟩ `fsentry`'s reviewed no-replace rename (`MoveFileExW` without
+/// `MOVEFILE_REPLACE_EXISTING`), public for the workspace: an existing `to` is `AlreadyExists`
+/// and is never replaced; `from` and `to` are single names in the directories given as paths.
+/// [`rename_unsupported`] says whether its error means the volume has no such rename.
+/// ⟨M08 W4-RF3b, item 8⟩ A debug build's test seam can make it fail so on this thread
+/// ([`fail_rename_noreplace_as_unsupported_for_test`]).
+///
+/// # Errors
+/// The rename's error.
+#[cfg(windows)]
+pub fn rename_noreplace(
+    from_dir: &std::path::Path,
+    from: &str,
+    to_dir: &std::path::Path,
+    to: &str,
+) -> std::io::Result<()> {
+    #[cfg(debug_assertions)]
+    if rename_seam::unsupported_here() {
+        return Err(rename_seam::unsupported());
+    }
+    fsentry::rename_noreplace(from_dir, from, to_dir, to)
+}
+
+/// ⟨M08 W4-RF3b, item 8⟩ **Test seam, debug builds only** (it does not exist in a release
+/// build): while set on this thread, [`rename_noreplace`] fails before it renames anything,
+/// with the error a filesystem without that rename gives (`ENOTSUP`; Windows
+/// `ERROR_NOT_SUPPORTED`), which [`rename_unsupported`] recognises. It lets a caller's refusal
+/// of such a filesystem be tested on any disk. Per thread, so tests running beside it are not
+/// affected. Returns the previous setting, for the test to restore.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn fail_rename_noreplace_as_unsupported_for_test(on: bool) -> bool {
+    rename_seam::UNSUPPORTED.with(|c| c.replace(on))
+}
+
+/// The debug-only state of [`fail_rename_noreplace_as_unsupported_for_test`].
+#[cfg(debug_assertions)]
+mod rename_seam {
+    thread_local! {
+        pub(super) static UNSUPPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    pub(super) fn unsupported_here() -> bool {
+        UNSUPPORTED.with(std::cell::Cell::get)
+    }
+
+    /// The error a filesystem without a no-replace rename gives.
+    pub(super) fn unsupported() -> std::io::Error {
+        #[cfg(unix)]
+        {
+            rustix::io::Errno::NOTSUP.into()
+        }
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Foundation::ERROR_NOT_SUPPORTED;
+            std::io::Error::from_raw_os_error(i32::try_from(ERROR_NOT_SUPPORTED).unwrap_or(50))
+        }
+    }
+}
 
 /// Where identities come from (additive, W2-U4a). `WithoutBirth` is the **test-only**
 /// identity source that m02-plan U4 `git_name_transitions_crash_at_every_point_reconciles`
@@ -729,6 +819,8 @@ pub(crate) mod fsentry {
 
     #[cfg(unix)]
     pub(crate) use unix::*;
+    #[cfg(unix)]
+    pub use unix::{is_unsupported, rename_noreplace};
 
     #[cfg(unix)]
     mod unix {
@@ -837,8 +929,10 @@ pub(crate) mod fsentry {
             Ok(File::from(fd))
         }
 
-        /// No-replace rename (Linux `RENAME_NOREPLACE`, macOS `RENAME_EXCL`).
-        pub(crate) fn rename_noreplace(
+        /// No-replace rename (Linux `RENAME_NOREPLACE`, macOS `RENAME_EXCL`). ⟨M08 W4-RF1b⟩
+        /// Public for the workspace (re-exported as `sys::rename_noreplace`): an existing `to`
+        /// is `AlreadyExists` and is never replaced; `from` and `to` are single names.
+        pub fn rename_noreplace(
             from_dir: BorrowedFd<'_>,
             from: &str,
             to_dir: BorrowedFd<'_>,
@@ -859,8 +953,9 @@ pub(crate) mod fsentry {
         }
 
         /// Whether an exchange or no-replace error means the filesystem has no atomic
-        /// exchange (ADR-0007 §5.3 step 9: `EINVAL`/`ENOTSUP`/`ENOSYS`).
-        pub(crate) fn is_unsupported(e: &io::Error) -> bool {
+        /// exchange (ADR-0007 §5.3 step 9: `EINVAL`/`ENOTSUP`/`ENOSYS`). ⟨M08 W4-RF1b⟩ Public
+        /// for the workspace (re-exported as `sys::rename_unsupported`).
+        pub fn is_unsupported(e: &io::Error) -> bool {
             // `ENOTSUP` and `EOPNOTSUPP` are one value on Linux and two on macOS, so
             // they are compared, not matched as patterns.
             Errno::from_io_error(e).is_some_and(|n| {
@@ -1050,7 +1145,9 @@ pub(crate) mod fsentry {
     // --- Windows ----------------------------------------------------------------------
 
     #[cfg(windows)]
-    pub(crate) use win::{create_new, inspect, is_unsupported, lstat, rename_noreplace, replace};
+    pub(crate) use win::{create_new, inspect, lstat, replace};
+    #[cfg(windows)]
+    pub use win::{is_unsupported, rename_noreplace};
 
     /// Windows calls. Every `unsafe` block states its invariant.
     #[cfg(windows)]
@@ -1120,8 +1217,9 @@ pub(crate) mod fsentry {
             e.raw_os_error().and_then(|c| u32::try_from(c).ok()) == Some(ERROR_DIR_NOT_EMPTY)
         }
 
-        /// Whether a replace error means the volume cannot do it (manual mode).
-        pub(crate) fn is_unsupported(e: &io::Error) -> bool {
+        /// Whether a replace error means the volume cannot do it (manual mode). ⟨M08
+        /// W4-RF1b⟩ Public for the workspace (re-exported as `sys::rename_unsupported`).
+        pub fn is_unsupported(e: &io::Error) -> bool {
             e.raw_os_error().and_then(|c| u32::try_from(c).ok()) == Some(ERROR_NOT_SUPPORTED)
         }
 
@@ -1560,8 +1658,10 @@ pub(crate) mod fsentry {
             Ok(File::from(h))
         }
 
-        /// `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` (no-replace).
-        pub(crate) fn rename_noreplace(
+        /// `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` (no-replace). ⟨M08 W4-RF1b⟩ Public
+        /// for the workspace (re-exported as `sys::rename_noreplace`): an existing `to` is
+        /// `AlreadyExists` and is never replaced; `from` and `to` are single names.
+        pub fn rename_noreplace(
             from_dir: &Path,
             from: &str,
             to_dir: &Path,

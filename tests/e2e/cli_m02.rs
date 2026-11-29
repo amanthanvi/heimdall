@@ -676,6 +676,11 @@ mod world {
                     self.home.decoy_agent().endpoint().locator(),
                 ),
             ]);
+            // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+            env.extend(
+                heimdall_testkit::home::fixture_store_env(&self.home.root)
+                    .map(|(k, v)| (k.into(), v)),
+            );
             env
         }
 

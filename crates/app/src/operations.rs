@@ -215,7 +215,9 @@ use heimdall_domain::revocation::{
     RemotePendingReason, RevocationCause, Tombstone,
 };
 use heimdall_domain::scope::{AccessPair, Capability, Scope};
-use heimdall_domain::time::{self as dtime, Admission, Clock, Deadline, TimePolicy, TimeSync};
+use heimdall_domain::time::{
+    self as dtime, Admission, Clock, Deadline, Instants, TimePolicy, TimeSync,
+};
 use heimdall_store::{DecisionCompletion, SetupAdmitted, Store, StoreError, Txn};
 use tokio::sync::watch;
 
@@ -1382,7 +1384,7 @@ fn revalidate_chain(
     environment: &EnvironmentId,
     adapters: &[AdapterInfo],
     grant: &GrantSnapshot,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<Result<Validated, OpError>> {
     Ok(revalidate_chain_verdict(tx, environment, adapters, grant, now)?.map_err(|f| f.error))
 }
@@ -1405,7 +1407,7 @@ fn revalidate_chain_verdict(
     environment: &EnvironmentId,
     adapters: &[AdapterInfo],
     grant: &GrantSnapshot,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<Result<Validated, RevalidationFailure>> {
     revalidate_chain_verdict_with(tx, environment, adapters, grant, now, true)
 }
@@ -1418,7 +1420,7 @@ fn revalidate_chain_verdict_with(
     environment: &EnvironmentId,
     adapters: &[AdapterInfo],
     grant: &GrantSnapshot,
-    now: Timestamp,
+    now: Instants,
     record: bool,
 ) -> heimdall_store::Result<Result<Validated, RevalidationFailure>> {
     let withdrawn = |msg: &str| RevalidationFailure {
@@ -1488,7 +1490,7 @@ fn revalidate_one_verdict(
     g: &GrantSnapshot,
     parent: Option<&GrantSnapshot>,
     current: heimdall_domain::policy::AuthorityGeneration,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<Result<(), RevalidationFailure>> {
     let decision = match resolve_existing(tx, environment, adapters, g, parent, current, now)? {
         Ok(d) => d,
@@ -1544,7 +1546,7 @@ fn current_delta(
     environment: &EnvironmentId,
     adapters: &[AdapterInfo],
     g: &GrantSnapshot,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<Option<AuthorityDelta>> {
     let Ok(v) = revalidate_chain(tx, environment, adapters, g, now)? else {
         return Ok(None);
@@ -1574,9 +1576,14 @@ fn resolve_existing(
     g: &GrantSnapshot,
     parent: Option<&GrantSnapshot>,
     current: heimdall_domain::policy::AuthorityGeneration,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<Result<AuthorityDecision, OpError>> {
-    if dtime::is_expired(now, g.deadline.effective) {
+    // ⟨M08 W4-RF3, W4C-R4⟩ Re-validation produces no new instant: the grant's deadline was
+    // resolved already, and the policy window is only compared with it. So every check here,
+    // the window's end included, is at the comparison instant: a tolerated rollback never
+    // withdraws a grant whose window covered it when it was resolved.
+    let now = Instants::single(now.comparison);
+    if dtime::is_expired(now.comparison, g.deadline.effective) {
         return Ok(Err(OpError::new(
             Code::CredentialExpired,
             "the grant reached its deadline",
@@ -1709,6 +1716,67 @@ fn put_grant(
     Ok(())
 }
 
+/// ⟨M08 W4 SEC-5, item 7.1⟩ `credential_lifecycle`'s `expired` payload for `g`, which ends
+/// now: with the cause when a cutoff ended it ([`expiry_cause_in`]).
+fn expired_payload(
+    tx: &mut Txn<'_>,
+    g: &GrantSnapshot,
+) -> heimdall_store::Result<serde_json::Value> {
+    let mut payload = serde_json::json!({ "grant_id": g.id, "event": "expired" });
+    if let Some(cause) = expiry_cause_in(tx, g)?
+        && let Some(map) = payload.as_object_mut()
+    {
+        map.insert("cause".to_owned(), serde_json::json!(cause));
+    }
+    Ok(payload)
+}
+
+/// ⟨M08 W4 SEC-5, item 7.1⟩ Why `g` ends now, when a cutoff ended it: its bound
+/// ([`grant_bound`]) is the cutoff of its policies, earlier than its own deadline and every
+/// ancestor's. `None` otherwise: a deadline, or a continuous budget that ran out against one.
+///
+/// * `cutoff_fired_while_time_uncertain`: that cutoff is one this installation applied while
+///   its time was uncertain, a delivered revision still in force that fired
+///   (`fired_uncertain_at`) no later than the cutoff and covers one of the grant's policies
+///   as the runner applied it (`heimdall_remote::sync`: every policy, the named one, those
+///   of the profile or of the workspace). Under uncertain time it cut the grant's anchored
+///   budget to the instant it fired, and the next scheduler pass ends the grant there.
+/// * `policy_cutoff`: any other cutoff.
+fn expiry_cause_in(
+    tx: &mut Txn<'_>,
+    g: &GrantSnapshot,
+) -> heimdall_store::Result<Option<&'static str>> {
+    use heimdall_contract::trust::PolicyTarget;
+
+    let ancestors = ancestry(tx, g)?;
+    let deadline = grant_bound(g, &ancestors, None);
+    let origin = tx.grant_origin(&g.id)?;
+    let context = crate::policy_context::grant_context(origin.as_ref());
+    let policies = crate::policy_context::grant_policies(tx, &g.environment, origin.as_ref())?;
+    let Some(cutoff) = merged_policy(&policies, &context)
+        .and_then(|p| p.cutoff_at)
+        .filter(|c| *c < deadline)
+    else {
+        return Ok(None);
+    };
+    let fired_uncertain = tx.remote_policy_revisions()?.iter().any(|r| {
+        r.in_force
+            && r.fired_uncertain_at.is_some_and(|f| f <= cutoff)
+            && policies.iter().any(|p| match &r.scope {
+                PolicyTarget::All => true,
+                PolicyTarget::Policy { policy_id } => p.id == *policy_id,
+                PolicyTarget::Profile { profile } => p.profile == *profile,
+                PolicyTarget::Workspace { workspace } => p.workspace.as_ref() == Some(workspace),
+                _ => false,
+            })
+    });
+    Ok(Some(if fired_uncertain {
+        "cutoff_fired_while_time_uncertain"
+    } else {
+        "policy_cutoff"
+    }))
+}
+
 /// `min(deadline, every ancestor deadline, cutoff)` (ADR-0005 §3.6).
 fn grant_bound(
     grant: &GrantSnapshot,
@@ -1774,7 +1842,7 @@ fn first_validation_anchor(
     safe: &SafeNow,
     bound: Timestamp,
 ) -> heimdall_store::Result<()> {
-    if dtime::is_expired(safe.wall(), bound) {
+    if dtime::is_expired(safe.comparison_wall(), bound) {
         return Ok(());
     }
     match tx.grant_anchor(gid)? {
@@ -1786,6 +1854,28 @@ fn first_validation_anchor(
         }
         _ => {
             gate.anchor_grant(tx, gid, safe, bound)?;
+        }
+    }
+    Ok(())
+}
+
+/// ⟨M08 W4 SEC-4, S3-03⟩ A cutoff's own transaction shortens the persisted anchor of every
+/// grant in its narrowing set `set` to the grant's bound now ([`bound_of`], which reads the
+/// cutoff just written; ADR-0005 §3.6 "an earlier cutoff set later shortens it"). It runs on
+/// safe and on uncertain time alike: `heimdall_domain::time::shorten` subtracts the bound's
+/// reduction from the budget and needs no trusted reading, so while time stays uncertain the
+/// continuous budget still ends a grant whose cutoff has passed. Never lengthens; a grant
+/// without an anchor is left to its first validation.
+fn shorten_anchors_in(tx: &mut Txn<'_>, set: &[GrantId]) -> heimdall_store::Result<()> {
+    for id in set {
+        let (Some(g), Some(current)) = (tx.grant(id)?, tx.grant_anchor(id)?) else {
+            continue;
+        };
+        let ctx = grant_context(tx, &g)?;
+        let bound = bound_of(tx, &g, ctx.profile.as_ref())?;
+        let shortened = dtime::shorten(&current, bound);
+        if shortened != current {
+            tx.set_grant_anchor(&shortened)?;
         }
     }
     Ok(())
@@ -2166,6 +2256,22 @@ fn authority_changed(msg: &str) -> OpError {
     OpError::new(Code::CredentialExpired, msg.to_owned()).with_resource("grant", None)
 }
 
+fn restored_grant_use_refusal(
+    tx: &mut Txn<'_>,
+    grant: &GrantId,
+) -> heimdall_store::Result<Option<OpError>> {
+    Ok(tx
+        .restore_hold(heimdall_store::restore::HoldKind::Grant, grant.as_str())?
+        .map(|_| {
+            OpError::new(
+                Code::CredentialExpired,
+                "the state restore ended this grant",
+            )
+            .with_reason(heimdall_contract::envelope::reason::STATE_RESTORED_AUTHORITY_ENDED)
+            .with_resource("grant", Some(grant.to_string()))
+        }))
+}
+
 /// What an activation check admits (ADR-0006 §13.6 item 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Activation {
@@ -2211,7 +2317,7 @@ fn activation_refusal(
     adapters: &[AdapterInfo],
     intent: &ResolvedIntent,
     grant: &GrantSnapshot,
-    now: Timestamp,
+    now: Instants,
     activation: Activation,
     work: Option<(&EnvironmentId, &WorkId)>,
     parent: Option<&BindingId>,
@@ -2267,7 +2373,7 @@ fn activation_refusal(
     let merged = merged_policy(&policies, &context);
     if activation != Activation::Existing
         && let Some(p) = merged.as_ref()
-        && let Some(block) = p.blocks_activation_at(now)
+        && let Some(block) = p.blocks_activation_at(now.comparison)
     {
         let error = match block {
             heimdall_domain::policy::ActivationBlock::Paused { .. } => {
@@ -2328,7 +2434,7 @@ fn activation_refusal(
     for a in &ancestors {
         if !a.state.permits_use()
             || a.generation != current
-            || dtime::is_expired(now, a.deadline.effective)
+            || dtime::is_expired(now.comparison, a.deadline.effective)
         {
             return Ok(Some(Refusal::new(
                 authority_changed("a parent grant is no longer usable"),
@@ -2347,7 +2453,7 @@ fn activation_refusal(
         }
     }
     let bound = grant_bound(grant, &ancestors, policy);
-    if dtime::is_expired(now, bound) {
+    if dtime::is_expired(now.comparison, bound) {
         return Ok(Some(Refusal::new(
             OpError::new(Code::CredentialExpired, "the grant reached its deadline")
                 .with_resource("grant", Some(grant.id.to_string())),
@@ -2429,12 +2535,12 @@ fn grant_end(
     if !g.state.permits_use() {
         return Ok(None);
     }
-    let now = safe.wall();
+    let now = safe.instants();
     let ctx = grant_context(tx, g)?;
     let bound = bound_of(tx, g, ctx.profile.as_ref())?;
     // ⟨r2.6⟩ §13.9 item 1: only trusted evidence ends a grant: the accepted wall
     // time and the continuous budget, never an unassessed fresh wall reading.
-    if dtime::is_expired(now, bound) || gate.expired(tx, &g.id, safe)? {
+    if dtime::is_expired(now.comparison, bound) || gate.expired(tx, &g.id, safe)? {
         return Ok(Some(GrantEnd::Expired));
     }
     if tx.denied_ancestor(&g.id)?.is_some() {
@@ -2521,12 +2627,13 @@ fn end_in(
                 let mut g = g;
                 if grant_try(&mut g, GrantEvent::DeadlineReached) {
                     put_grant(tx, emit, &g, op)?;
+                    let payload = expired_payload(tx, &g)?;
                     emit.event(
                         tx,
                         EventType::CredentialLifecycle,
                         op.cloned(),
                         Some(resource("grant", &g.id)),
-                        serde_json::json!({ "grant_id": g.id, "event": "expired" }),
+                        payload,
                     )?;
                     ended.expired.push(g.id.clone());
                 }
@@ -2540,7 +2647,7 @@ fn end_in(
                     .iter()
                     .any(|m| emit.gates.contains(m) && !emit.narrowing_set.contains(m))
                 {
-                    ended.gated.push((g.id.clone(), safe.wall()));
+                    ended.gated.push((g.id.clone(), safe.base_wall()));
                     continue;
                 }
                 let generation = tx.authority_generation()?;
@@ -2548,7 +2655,7 @@ fn end_in(
                     grant: g.id.clone(),
                     cascade: all[1..].to_vec(),
                     generation,
-                    revoked_at: safe.wall(),
+                    revoked_at: safe.base_wall(),
                     remote_pending: Vec::new(),
                     cause: RevocationCause::AuthorityWithdrawn,
                 })?;
@@ -2557,7 +2664,7 @@ fn end_in(
                     emit,
                     &all,
                     RevocationCause::AuthorityWithdrawn,
-                    safe.wall(),
+                    safe.base_wall(),
                     op,
                     retention,
                 )?;
@@ -2615,7 +2722,8 @@ fn track_mechanism_in(
     if grant_end(tx, env, adapters, gate, &g, safe)?.is_some() {
         return Ok(());
     }
-    if event == GrantEvent::Repaired && !repair_revalidates(tx, env, adapters, &g, safe.wall())? {
+    if event == GrantEvent::Repaired && !repair_revalidates(tx, env, adapters, &g, safe.instants())?
+    {
         return Ok(());
     }
     grant_to(&mut g, event)?;
@@ -2640,7 +2748,7 @@ fn repair_revalidates(
     env: &EnvironmentId,
     adapters: &[AdapterInfo],
     g: &GrantSnapshot,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<bool> {
     let Ok(v) = revalidate_chain_verdict(tx, env, adapters, g, now)? else {
         return Ok(false);
@@ -4469,7 +4577,9 @@ struct ResolveInput {
     caller: CallerContext,
     operation: OperationId,
     environment: EnvironmentId,
-    now: Timestamp,
+    /// ⟨M08 W4-RF3, W4C-R4⟩ The accepted time in both roles: reached-checks at
+    /// `comparison`; the deadline, the window's end and the record times from `base`.
+    now: Instants,
     default_window: Duration,
     adapters: Vec<AdapterInfo>,
     grant_id: GrantId,
@@ -4553,6 +4663,9 @@ fn resolve_in(
             if let Some(e) =
                 stop_m05::work_stop_refusal(tx, &binding.environment, &binding.work_id)?
             {
+                refuse!(e);
+            }
+            if let Some(e) = restored_grant_use_refusal(tx, &binding.grant)? {
                 refuse!(e);
             }
             let Some(snapshot) = tx.profile_snapshot(&binding.profile, binding.profile_revision)?
@@ -4755,7 +4868,7 @@ fn resolve_in(
         refuse!(e);
     }
     if let Some(end) = work_deadline(tx, &target, &inp.spec.work_id)? {
-        if dtime::is_expired(inp.now, end) {
+        if dtime::is_expired(inp.now.comparison, end) {
             refuse!(OpError::new(
                 Code::CredentialExpired,
                 "this work ID's binding has ended; new work needs a new work ID"
@@ -4834,7 +4947,7 @@ fn pin(inp: &ResolveInput, r: Resolved) -> Result<Resolution, OpError> {
             scope: auth.scope,
             deadline: Deadline {
                 intent: r.deadline.intent.clone(),
-                resolved_at: inp.now,
+                resolved_at: inp.now.base,
                 effective: auth.deadline,
             },
             policy_revision: auth.policy_revision,
@@ -4859,14 +4972,14 @@ fn pin(inp: &ResolveInput, r: Resolved) -> Result<Resolution, OpError> {
             }
             let deadline = Deadline {
                 intent: r.deadline.intent.clone(),
-                resolved_at: inp.now,
+                resolved_at: inp.now.base,
                 effective,
             };
             let grant = GrantSnapshot {
                 id: inp.grant_id.clone(),
                 environment: r.environment.clone(),
                 scope: r.requested.clone(),
-                starts_at: inp.now,
+                starts_at: inp.now.base,
                 deadline: deadline.clone(),
                 parent: r.parent.as_ref().map(|p| p.id.clone()),
                 source: AuthorizationSource::OwnerDecision {
@@ -5299,7 +5412,7 @@ impl Facts {
         mut self,
         tx: &mut Txn<'_>,
         grant: &GrantSnapshot,
-        now: Timestamp,
+        now: Instants,
     ) -> heimdall_store::Result<Self> {
         // ⟨M04 U6⟩ Route and forwarding are not history: recomputed from the catalog and
         // the grant in this transaction (a route is the catalog's, never stored facts).
@@ -5501,10 +5614,12 @@ fn fresh_route(
 
 /// ⟨M02⟩ Fill one pair's fresh fields (U0b row 5). An identity that left the
 /// catalog is `unknown` and not eligible.
+/// ⟨M08 W4-RF3, W4C-R4⟩ A declaration counts while unexpired at `now.comparison`; the check's
+/// own time (`eligibility_checked_at`) is `now.base`.
 fn fresh_pair(
     tx: &mut Txn<'_>,
     pair: &mut PairIntegration,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<()> {
     // ⟨M03 wave 4, R2C-Q1; ADR-0008 D6 item 7⟩ A `managed_certificate` pair signs with
     // the in-process signer, never through its catalog identity (the existing access
@@ -5529,7 +5644,7 @@ fn fresh_pair(
             eligible: true,
             reason: None,
         };
-        pair.eligibility_checked_at = now;
+        pair.eligibility_checked_at = now.base;
         return Ok(());
     }
     let fresh = match tx.identity(&pair.identity)? {
@@ -5537,7 +5652,7 @@ fn fresh_pair(
             tx,
             &identity,
             pair.endpoint.as_ref(),
-            now,
+            now.comparison,
         )?),
         None => None,
     };
@@ -5572,7 +5687,7 @@ fn fresh_pair(
     pair.declaration = declaration;
     pair.declared_at = declared_at;
     pair.noninteractive = noninteractive;
-    pair.eligibility_checked_at = now;
+    pair.eligibility_checked_at = now.base;
     Ok(())
 }
 
@@ -5903,16 +6018,7 @@ fn lapse_local_widening(
     if w.origin != heimdall_domain::decision::WideningOrigin::Local || now < d.expires_at {
         return Ok(None);
     }
-    let answer = OpError::new(
-        Code::DecisionStale,
-        "the decision reached its deadline before it was approved; nothing was changed. Run \
-         the command again for a new one",
-    )
-    .with_reason(heimdall_contract::envelope::reason::APPROVAL_LAPSED)
-    .with_effect(EffectStatus::None)
-    .with_resource("decision", Some(d.id.to_string()))
-    .into_envelope();
-    let answer = serde_json::to_value(answer).unwrap_or_default();
+    let answer = lapse_answer(&d.id);
     let (settled, _) =
         tx.settle_remote_widening(&d.id, DecisionState::Expired, now, Some(&answer))?;
     emit.decision(tx, &settled, None)?;
@@ -5924,6 +6030,42 @@ fn lapse_local_widening(
         );
     }
     Ok(Some(view))
+}
+
+/// The answer a widening record that reached its deadline undecided records:
+/// `DECISION_STALE` / `approval_lapsed`, effect none.
+fn lapse_answer(decision: &heimdall_contract::ids::DecisionId) -> serde_json::Value {
+    let answer = OpError::new(
+        Code::DecisionStale,
+        "the decision reached its deadline before it was approved; nothing was changed. Run \
+         the command again for a new one",
+    )
+    .with_reason(heimdall_contract::envelope::reason::APPROVAL_LAPSED)
+    .with_effect(EffectStatus::None)
+    .with_resource("decision", Some(decision.to_string()))
+    .into_envelope();
+    serde_json::to_value(answer).unwrap_or_default()
+}
+
+/// ⟨M08 W4 SEC-3b, R4⟩ The retention pass's sweep: every pending **paired** widening record
+/// whose deadline has passed settles `expired` with its lapse answer ([`lapse_answer`]), and
+/// its decision event is recorded. Before this a paired record lapsed only for its replay's
+/// answer and stayed `pending`; its retention now starts at the sweep. The number lapsed.
+/// ⟨M08 W4-RF3, W4C-R4⟩ A record's deadline is judged passed at `now.comparison`; the lapse is
+/// recorded (`decided_at`) at `now.base`.
+fn lapse_expired_paired_widening_in(
+    tx: &mut Txn<'_>,
+    emit: &mut Emit,
+    now: Instants,
+) -> heimdall_store::Result<usize> {
+    let expired = tx.expired_paired_widening(now.comparison)?;
+    for d in &expired {
+        let answer = lapse_answer(&d.id);
+        let (settled, _) =
+            tx.settle_remote_widening(&d.id, DecisionState::Expired, now.base, Some(&answer))?;
+        emit.decision(tx, &settled, None)?;
+    }
+    Ok(expired.len())
 }
 
 /// ⟨M05⟩ Revision 5.2 (§17.10 item 22; review M05-W3-R01): the scope a pending
@@ -6104,6 +6246,14 @@ impl Operations {
         self.inner.config.limits.operation_retention
     }
 
+    /// ⟨M08 W4 U2b-3a⟩ The configured retention of settled operations (ADR-0006 §7.4): the
+    /// runtime's terminal records of the request-ID kinds the journal does not hold run their
+    /// window from it (`heimdall_runtime::request_fence::RequestFence::record_terminal`).
+    #[must_use]
+    pub fn operation_retention(&self) -> Duration {
+        self.retention()
+    }
+
     fn clock(&self) -> Arc<dyn Clock> {
         Arc::clone(&self.inner.config.clock)
     }
@@ -6264,11 +6414,18 @@ impl Operations {
 
     /// `now` for narrowing actions (pause, cutoff, revoke, release, cancel): the
     /// gate's accepted time, else the raw wall clock. Narrowing only restricts, so
-    /// it never waits for safe time.
+    /// it never waits for safe time. ⟨M08 W4-RF3, W4C-R4⟩ The time a narrowing records:
+    /// the raw safe reading ([`SafeNow::base_wall`]), never the high-water mark.
     async fn narrowing_now(&self) -> Timestamp {
+        self.narrowing_instants().await.base
+    }
+
+    /// [`Self::narrowing_now`] in both roles, for a narrowing that also asks whether an
+    /// instant has been reached (a denial of a record that may have expired).
+    async fn narrowing_instants(&self) -> Instants {
         match self.inner.timegate.check().await {
-            Ok(s) => s.wall(),
-            Err(_) => self.inner.config.clock.wall(),
+            Ok(s) => s.instants(),
+            Err(_) => Instants::single(self.inner.config.clock.wall()),
         }
     }
 
@@ -6806,7 +6963,8 @@ impl Operations {
             caller: st.op.key.caller.clone(),
             operation: st.op.id.clone(),
             environment: self.inner.config.environment.clone(),
-            now: self.inner.config.clock.wall(),
+            // A placeholder: resolution assesses time in its own transaction.
+            now: Instants::single(self.inner.config.clock.wall()),
             default_window: self.inner.config.default_window,
             adapters: self.adapter_infos(),
             grant_id: crate::ids::new_grant_id()?,
@@ -6839,8 +6997,11 @@ impl Operations {
                     Ok(s) => s,
                     Err(u) => return Ok((Err(uncertain(&u)), none())),
                 };
-                let now = safe.wall();
-                inp.now = now;
+                // ⟨M08 W4-RF3, W4C-R4⟩ Resolution judges reached bounds at the comparison
+                // instant and computes the deadline, the window's end and every record time
+                // from the raw reading (`now` below).
+                inp.now = safe.instants();
+                let now = safe.base_wall();
                 let Some(mut intent) = tx.recovery_intent(&id)? else {
                     return Err(conflict("operation has no recovery intent"));
                 };
@@ -6925,7 +7086,7 @@ impl Operations {
                             &op,
                             inp.spec.kind,
                             &inp.spec.work_id,
-                            now,
+                            inp.now,
                         )?;
                         // ⟨M06 W4⟩ On a runner, the attach rule (`runner_m06`): a
                         // further binding on a live grant the controller issued.
@@ -6938,7 +7099,7 @@ impl Operations {
                                 inp.spec.kind,
                                 &inp.spec.work_id,
                                 &inp.runner_issued,
-                                now,
+                                inp.now,
                             )?;
                         }
                         Ok((Ok(Flow::Continue), none()))
@@ -6960,7 +7121,7 @@ impl Operations {
                             &inp.environment,
                             &op.environment,
                             &delta,
-                            now,
+                            inp.now,
                             decision_id.clone(),
                             lifetime,
                         )?;
@@ -6981,7 +7142,14 @@ impl Operations {
                         // §5.5): an equivalent request already waiting joins its
                         // decision and its grant; this caller keeps its own operation.
                         let joined = if ordinary {
-                            equivalent_waiting(tx, &op, &inp.spec, &resolved, &delta, now)?
+                            equivalent_waiting(
+                                tx,
+                                &op,
+                                &inp.spec,
+                                &resolved,
+                                &delta,
+                                inp.now.comparison,
+                            )?
                         } else {
                             None
                         };
@@ -7811,7 +7979,9 @@ impl Operations {
                     Ok(s) => s,
                     Err(u) => return Ok(Attempt::Uncertain(u)),
                 };
-                let now = safe.wall();
+                // ⟨M08 W4-RF3, W4C-R4⟩ Record times from the raw reading; the activation check
+                // judges reached bounds at the comparison instant.
+                let now = safe.base_wall();
                 let Some(resolved) = tx.recovery_intent(&id2)?.and_then(|i| i.resolved) else {
                     return Err(conflict("operation has no resolved intent"));
                 };
@@ -7824,7 +7994,7 @@ impl Operations {
                     &adapters,
                     &resolved,
                     &g,
-                    now,
+                    safe.instants(),
                     Activation::NewGrant,
                     work.as_ref().map(|(e, w)| (e, w)),
                     parent.as_ref(),
@@ -8455,7 +8625,9 @@ impl Operations {
                     Ok(s) => s,
                     Err(u) => return Ok(Checked::Uncertain(u)),
                 };
-                let now = safe.wall();
+                // ⟨M08 W4-RF3, W4C-R4⟩ Record times from the raw reading; the activation check
+                // judges reached bounds at the comparison instant.
+                let now = safe.base_wall();
                 let Some(resolved) = tx.recovery_intent(&id)?.and_then(|i| i.resolved) else {
                     return Err(conflict("operation has no resolved intent"));
                 };
@@ -8481,7 +8653,7 @@ impl Operations {
                     &adapters,
                     &resolved,
                     &g,
-                    now,
+                    safe.instants(),
                     activation,
                     work.as_ref().map(|(e, w)| (e, w)),
                     parent.as_ref(),
@@ -8749,7 +8921,9 @@ impl Operations {
                     Ok(s) => s,
                     Err(u) => return Ok(Checked::Uncertain(u)),
                 };
-                let now = safe.wall();
+                // ⟨M08 W4-RF3, W4C-R4⟩ Facts and record times from the raw reading; eligibility
+                // and the activation check judge reached bounds at the comparison instant.
+                let now = safe.base_wall();
                 // ⟨r2.7⟩ ADR-0006 §13.10 item 2 (as at `Recheck`).
                 if attached {
                     track_mechanism_in(tx, emit, &env, &adapters, &gate, &gid, &safe, Some(&id))?;
@@ -8769,7 +8943,7 @@ impl Operations {
                     Some(f) => f,
                     None => Facts::conservative(&g, tx.grant_prepared_facts(&gid)?.as_ref(), now),
                 }
-                .with_eligibility(tx, &g, now)?;
+                .with_eligibility(tx, &g, safe.instants())?;
                 if runner_follower {
                     facts.refresh_dependency = RefreshDependency::Controller;
                 }
@@ -8788,7 +8962,7 @@ impl Operations {
                     &adapters,
                     &resolved,
                     &g,
-                    now,
+                    safe.instants(),
                     activation,
                     work.as_ref().map(|(e, w)| (e, w)),
                     parent.as_ref(),
@@ -8823,7 +8997,7 @@ impl Operations {
                                         tx,
                                         &facts.integration.pairs,
                                         &mechanism,
-                                        now,
+                                        safe.comparison_wall(),
                                     )?
                                 } else {
                                     None
@@ -9009,7 +9183,7 @@ impl Operations {
         kind: OperationKind,
         effect_class: EffectClass,
         request: serde_json::Value,
-        now: Timestamp,
+        now: Instants,
         pipeline: bool,
         exclusive: Option<SetupAdmission>,
         environment: EnvironmentId,
@@ -9038,7 +9212,7 @@ impl Operations {
                 // R7: the marker is returned whatever its age; `classify` compares
                 // `marker_until` with `now`.
                 let marker = tx.expired_key_marker(&key_hash)?;
-                let outcome = classify(record.as_ref(), marker.as_ref(), hash, now);
+                let outcome = classify(record.as_ref(), marker.as_ref(), hash, now.comparison);
                 if outcome != IdempotencyOutcome::New {
                     return Ok(Admitted::Outcome(outcome));
                 }
@@ -9048,7 +9222,8 @@ impl Operations {
                 // ⟨M04⟩ U5 (ADR-0010 §4 item 3): one active binding per container
                 // environment, before anything is written.
                 if kind == OperationKind::Ensure
-                    && let Err(e) = container_m04::admit_binding(tx, &environment, &request, now)?
+                    && let Err(e) =
+                        container_m04::admit_binding(tx, &environment, &request, now.comparison)?
                 {
                     return Ok(Admitted::Refused(Box::new(e)));
                 }
@@ -9063,8 +9238,8 @@ impl Operations {
                     code: None,
                     effect_status: EffectStatus::None,
                     result: None,
-                    created_at: now,
-                    updated_at: now,
+                    created_at: now.base,
+                    updated_at: now.base,
                     cancellation: None,
                     recovery: RecoveryMetadata::default(),
                 };
@@ -9072,7 +9247,7 @@ impl Operations {
                     key,
                     request_hash: hash,
                     operation_id: id.clone(),
-                    created_at: now,
+                    created_at: now.base,
                     expires_at: None,
                 };
                 match exclusive {
@@ -9107,7 +9282,11 @@ impl Operations {
                 if pipeline {
                     tx.append_stage_receipt(
                         &id,
-                        &receipt(EnsureStage::Authenticate, now, EffectReceipt::NotAttempted),
+                        &receipt(
+                            EnsureStage::Authenticate,
+                            now.base,
+                            EffectReceipt::NotAttempted,
+                        ),
                     )?;
                 }
                 emit.op(tx, &op)?;
@@ -9155,7 +9334,7 @@ impl Operations {
         let effect_class = kind
             .m02_effect_class()
             .unwrap_or(EffectClass::LocalResources);
-        let now = self.inner.config.clock.wall();
+        let now = Instants::single(self.inner.config.clock.wall());
         self.admit(
             key,
             hash,
@@ -9243,7 +9422,7 @@ impl Operations {
                 kind,
                 EffectClass::LocalResources,
                 request_json,
-                safe.wall(),
+                safe.instants(),
                 true,
                 None,
                 environment,
@@ -9414,8 +9593,10 @@ impl Operations {
                 if op.state != OperationState::AwaitingApproval {
                     return Ok(Ok(Waiting::Left));
                 }
+                // ⟨M08 W4-RF3, W4C-R4⟩ Expiry and liveness at the comparison instant; the
+                // replacement record's and the settlement's times from the raw reading.
                 let now = match gate.check(tx)? {
-                    Ok(s) => s.wall(),
+                    Ok(s) => s.instants(),
                     Err(u) => return Ok(Err(uncertain(&u).with_operation(id2.clone()))),
                 };
                 let Some(intent) = tx.recovery_intent(&id2)? else {
@@ -9431,7 +9612,7 @@ impl Operations {
                 };
                 let current = tx.authority_generation()?;
                 // Nothing waits past its deadline (spec §11.3; §13.3).
-                let expired = dtime::is_expired(now, resolved.deadline.effective)
+                let expired = dtime::is_expired(now.comparison, resolved.deadline.effective)
                     || grant.as_ref().is_some_and(|g| g.state == GrantState::Expired);
                 // ADR-0006 §13.5 ruling 2: a moved generation re-validates the
                 // waiting grant silently; only a change touching it is stale.
@@ -9460,7 +9641,7 @@ impl Operations {
                     {
                         put_grant(tx, emit, &g, Some(&id2))?;
                     }
-                    settle_failed(tx, emit, &mut op, &err, now, retention)?;
+                    settle_failed(tx, emit, &mut op, &err, now.base, retention)?;
                     return Ok(Err(err.with_operation(id2.clone())));
                 }
                 // ⟨r2.3⟩ §13.6 item 1: the waiting grant is a new grant, which a
@@ -9492,7 +9673,16 @@ impl Operations {
                 // ⟨r2.4⟩ §13.7 item 2: fully covered by the saved standing policy.
                 if delta_is_empty(&needed) {
                     let resumed =
-                        proceed_covered(tx, emit, &env, &g, &owner, &resolved.profile, current, now)?;
+                        proceed_covered(
+                        tx,
+                        emit,
+                        &env,
+                        &g,
+                        &owner,
+                        &resolved.profile,
+                        current,
+                        now.base,
+                    )?;
                     return Ok(Ok(Waiting::Proceed(resumed)));
                 }
                 // ⟨M05⟩ U4: a trusted workspace's manifest delta answers with its
@@ -9516,7 +9706,7 @@ impl Operations {
                         if grant_try(&mut g, GrantEvent::DecisionDenied) {
                             put_grant(tx, emit, &g, Some(&id2))?;
                         }
-                        settle_failed(tx, emit, &mut op, &err, now, retention)?;
+                        settle_failed(tx, emit, &mut op, &err, now.base, retention)?;
                         return Ok(Err(err.with_operation(id2.clone())));
                     }
                 }
@@ -9525,7 +9715,7 @@ impl Operations {
                 if let Some(valid) = tx.pending_decisions()?.iter().rev().find(|d| {
                     matches!(&d.kind, DecisionKind::ApproveAuthority { operation, delta }
                         if operation == &owner && delta_within(&needed, delta))
-                        && now < d.expires_at
+                        && now.comparison < d.expires_at
                         && d.generation == current
                 }) {
                     return Ok(Ok(Waiting::Decision(valid.id.clone())));
@@ -9539,8 +9729,8 @@ impl Operations {
                         delta: needed,
                     },
                     generation: current,
-                    created_at: now,
-                    expires_at: plus(now, lifetime),
+                    created_at: now.base,
+                    expires_at: plus(now.base, lifetime),
                     state: DecisionState::Pending,
                     decided_at: None,
                 };
@@ -9767,11 +9957,8 @@ impl Operations {
                             remote.insert(g.clone(), view);
                         }
                     }
-                    let mut listed: Vec<(GrantSnapshot, bool)> = tx
-                        .grants_due(Timestamp::MAX)?
-                        .into_iter()
-                        .map(|g| (g, false))
-                        .collect();
+                    let mut listed: Vec<(GrantSnapshot, bool)> =
+                        tx.live_grants()?.into_iter().map(|g| (g, false)).collect();
                     for gid in remote.keys() {
                         if let Some(g) = tx.grant(gid)?
                             && g.state.is_terminal()
@@ -10240,7 +10427,8 @@ impl Operations {
             caller: caller.context.clone(),
             operation: OperationId::from_random_bytes([0; 16]),
             environment: own,
-            now,
+            // `inspect` reads the clock as it is (a passive read).
+            now: Instants::single(now),
             default_window: self.inner.config.default_window,
             adapters: self.adapter_infos(),
             grant_id: GrantId::from_random_bytes([0; 16]),
@@ -10499,7 +10687,7 @@ impl Operations {
                 OperationKind::Bind,
                 EffectClass::Local,
                 request_json,
-                safe.wall(),
+                safe.instants(),
                 false,
                 None,
                 bind_environment,
@@ -10643,13 +10831,15 @@ impl Operations {
                     Ok(s) => s,
                     Err(u) => return Ok((Err(uncertain(&u)), none())),
                 };
-                let now = safe.wall();
+                // ⟨M08 W4-RF3, W4C-R4⟩ Record times from the raw reading; reached bounds at the
+                // comparison instant.
+                let now = safe.base_wall();
                 // First validation in this boot anchors the grant (ADR-0005 §3.6).
                 if let Some(b) = tx.binding(&req.binding_id)?
                     && let Some(g) = tx.grant(&b.grant)?
                 {
                     let bound = bound_of(tx, &g, Some(&b.profile))?;
-                    if g.state.permits_use() && !dtime::is_expired(now, bound) {
+                    if g.state.permits_use() && !dtime::is_expired(safe.comparison_wall(), bound) {
                         gate.anchor_grant(tx, &g.id, &safe, bound)?;
                     }
                 }
@@ -10699,7 +10889,12 @@ impl Operations {
                 // its grant as they are; a client bind carries no marker.
                 if !slots_ready && let Some(marker) = &background {
                     let refusal = match marker {
-                        Ok(m) => default_activation_m05::background_bind_refusal(tx, m, &b, now)?,
+                        Ok(m) => default_activation_m05::background_bind_refusal(
+                            tx,
+                            m,
+                            &b,
+                            safe.comparison_wall(),
+                        )?,
                         Err(e) => Some(e.clone()),
                     };
                     if let Some(e) = refusal {
@@ -10707,6 +10902,9 @@ impl Operations {
                     }
                 }
                 if b.state != BindingState::Active {
+                    if let Some(e) = restored_grant_use_refusal(tx, &b.grant)? {
+                        return fail(tx, emit, &mut op, e);
+                    }
                     // ⟨M02⟩ ADR-0007 §12.26 item 3(a): a released binding names its
                     // reason.
                     return fail(
@@ -10751,7 +10949,7 @@ impl Operations {
                     &adapters,
                     &resolved,
                     &g,
-                    now,
+                    safe.instants(),
                     Activation::Existing,
                     Some((&b.environment, &b.work_id)),
                     b.parent.as_ref(),
@@ -10828,7 +11026,7 @@ impl Operations {
                 // eligibility, in this settling transaction.
                 let mut facts =
                     Facts::conservative(&g, tx.grant_prepared_facts(&g.id)?.as_ref(), now)
-                        .with_eligibility(tx, &g, now)?;
+                        .with_eligibility(tx, &g, safe.instants())?;
                 // ⟨M06 W4; ADR-0012 §4.5⟩ A runner's managed binding depends on the
                 // controller's issuer.
                 if on_runner && b.mechanism == MANAGED_CERTIFICATE {
@@ -11402,7 +11600,9 @@ impl Operations {
         let Some(revoked_grant) = req.grant_id.clone() else {
             return Err(OpError::new(Code::UsageError, "a revoke names a grant"));
         };
-        let now = self.narrowing_now().await;
+        // ⟨M08 W4-RF3, W4C-R4⟩ Admission classifies at the comparison instant and records
+        // at the raw reading.
+        let now = self.narrowing_instants().await;
         let own = self.inner.config.environment.clone();
         let hash = compute_hash(
             OperationKind::Revoke,
@@ -11806,7 +12006,7 @@ impl Operations {
         let found = self
             .write(move |tx, _| {
                 let revoking: Vec<GrantSnapshot> = tx
-                    .grants_due(Timestamp::MAX)?
+                    .live_grants()?
                     .into_iter()
                     .filter(|g| g.state == GrantState::Revoking)
                     .collect();
@@ -12060,9 +12260,8 @@ impl Operations {
                 "this policy action is not available in this build",
             ));
         }
-        // ⟨M06 W5 `w5l`⟩ A local `resume` or `clear_cutoff` of one policy this runner does
-        // not hold, while a delivered effect of exactly that policy is in force, is the
-        // lift of that effect (`stop_m05`): a widening decided like any other.
+        // A local `resume`, `clear_cutoff` or later cutoff that releases a delivered
+        // effect uses a targeted decision whose basis names the lift (`stop_m05`).
         if let Some(lift) = self.delivered_lift_form(caller, &req).await? {
             return self.policy_targeted(caller, lift).await;
         }
@@ -12084,22 +12283,40 @@ impl Operations {
         // ⟨M03⟩ U0b rows 20 and 27 (G; reading E6c): a cutoff commits through the
         // narrowing protocol, its set the grants whose bound it lowers.
         let requested_at = self.inner.config.clock.wall();
-        let r = self
-            .policy_commit(&req, requested_at, move |tx, emit| {
+        // ⟨M08 W4 SEC-4, S3-03⟩ A cutoff ends and shortens what the targeted form does: its
+        // set (re-read in the commit before the policy is written), the time gate, and what
+        // `end_in` needs; what it ends is completed after the commit.
+        let reader = narrowing::policy_reader(self.environment().clone(), req.clone());
+        let own = self.environment().clone();
+        let adapters = self.adapter_infos();
+        let retention = self.retention();
+        let (r, ended) = self
+            .policy_commit(&req, requested_at, move |tx, emit, ctx| {
                 let assessed = gate.check(tx)?;
-                let now = match &assessed {
-                    Ok(s) => s.wall(),
-                    Err(_) => gate.clock().wall(),
+                // ⟨M08 W4-RF3, W4C-R4⟩ A pending record is judged live at the comparison
+                // instant; record times and a new record's lifetime from the raw reading.
+                let (now, base) = match &assessed {
+                    Ok(s) => (s.comparison_wall(), s.base_wall()),
+                    Err(_) => {
+                        let wall = gate.clock().wall();
+                        (wall, wall)
+                    }
                 };
                 // ⟨M05⟩ Only M01–M03 forms reach here (`is_m05` refused above).
                 let Some(pid) = action.policy_id().cloned() else {
-                    return Ok(Err(OpError::driver_unavailable(
-                        "this policy action is not available in this build",
-                    )));
+                    return Ok((
+                        Err(OpError::driver_unavailable(
+                            "this policy action is not available in this build",
+                        )),
+                        Ended::default(),
+                    ));
                 };
                 let Some(mut p) = tx.policy(&pid)? else {
-                    return Ok(Err(OpError::new(Code::NotFound, "unknown policy")
-                        .with_resource("policy", None)));
+                    return Ok((
+                        Err(OpError::new(Code::NotFound, "unknown policy")
+                            .with_resource("policy", None)),
+                        Ended::default(),
+                    ));
                 };
                 let widening = match &action {
                     PolicyAction::Pause { .. } => false,
@@ -12126,20 +12343,23 @@ impl Operations {
                     _ => false,
                 };
                 if unchanged {
-                    return Ok(Ok(PolicyOutcome::Applied(Box::new(p), false)));
+                    return Ok((
+                        Ok(PolicyOutcome::Applied(Box::new(p), false)),
+                        Ended::default(),
+                    ));
                 }
                 if widening {
                     // ⟨M06 W5 `w5u`; ADR-0012 §7.4 ⟨2026-11-23⟩⟩ A paired session's
-                    // `resume` or `clear_cutoff` whose approval would lift a delivered
+                    // `resume`, `clear_cutoff` or later cutoff whose approval would lift a delivered
                     // effect is refused now, with no record (`role_insufficient`).
                     if paired {
                         let ids = std::iter::once(pid.clone()).collect();
                         if let Some(e) = stop_m05::paired_lift_refusal(tx, &action, &ids)? {
-                            return Ok(Err(e));
+                            return Ok((Err(e), Ended::default()));
                         }
                     }
                     if let Err(u) = &assessed {
-                        return Ok(Err(uncertain(u)));
+                        return Ok((Err(uncertain(u)), Ended::default()));
                     }
                     // One logical decision, one record (spec §5.5): reuse an
                     // unexpired pending record for the same verbatim action.
@@ -12149,7 +12369,7 @@ impl Operations {
                             && now < d.expires_at
                             && d.generation == current
                     }) {
-                        return Ok(Ok(PolicyOutcome::Decision(existing.id)));
+                        return Ok((Ok(PolicyOutcome::Decision(existing.id)), Ended::default()));
                     }
                     let d = DecisionRecord {
                         id: decision_id,
@@ -12157,24 +12377,28 @@ impl Operations {
                             action: action.clone(),
                         },
                         generation: current,
-                        created_at: now,
-                        expires_at: plus(now, lifetime),
+                        created_at: base,
+                        expires_at: plus(base, lifetime),
                         state: DecisionState::Pending,
                         decided_at: None,
                     };
                     tx.insert_decision(&d)?;
                     emit.decision(tx, &d, None)?;
-                    return Ok(Ok(PolicyOutcome::Decision(d.id)));
+                    return Ok((Ok(PolicyOutcome::Decision(d.id)), Ended::default()));
                 }
+                // ⟨M08 W4 SEC-4, S3-03⟩ The grants whose bound the cutoff lowers, read before
+                // it is written (the commit's own re-read of the narrowing set).
+                let cutoff = matches!(action, PolicyAction::Cutoff { .. });
+                let set = if cutoff { reader(tx)? } else { Vec::new() };
                 match &action {
-                    PolicyAction::Pause { .. } => p.pause = PauseState::Paused { since: now },
+                    PolicyAction::Pause { .. } => p.pause = PauseState::Paused { since: base },
                     PolicyAction::Cutoff { at, .. } => p.cutoff_at = Some(*at),
                     // ⟨M03⟩ U0b row 11 (O): narrowing takes effect now.
                     a if lock_connection_m03::is_m03(a) => lock_connection_m03::apply(a, &mut p),
                     _ => {}
                 }
                 p.revision = PolicyRevision(p.revision.0.saturating_add(1));
-                p.source = PolicySource::OwnerDecision { decided_at: now };
+                p.source = PolicySource::OwnerDecision { decided_at: base };
                 tx.upsert_policy(&p, true)?;
                 emit.policy(tx, &p)?;
                 // ⟨M05⟩ ADR-0011 §4.4: every applied change appends its history row.
@@ -12182,11 +12406,33 @@ impl Operations {
                     tx,
                     &p,
                     heimdall_domain::workspace::PolicyChangeCause::Narrowing,
-                    now,
+                    base,
                 )?;
-                Ok(Ok(PolicyOutcome::Applied(Box::new(p), true)))
+                // ⟨M08 W4 SEC-4, S3-03⟩ As the targeted form: the anchors are shortened on
+                // either time, and on safe time a grant whose bound the cutoff has passed ends
+                // now, like expiry (its keys are destroyed after the commit; a descendant that
+                // is withdrawn with it has its keys destroyed under the gates).
+                let mut ended = Ended::default();
+                if cutoff {
+                    shorten_anchors_in(tx, &set)?;
+                    if let Ok(safe) = &assessed {
+                        for g in &set {
+                            ended.extend(end_in(
+                                tx, emit, &own, &adapters, &gate, g, safe, None, retention,
+                            )?);
+                        }
+                    }
+                    ctx.destroy = ended
+                        .withdrawn
+                        .iter()
+                        .flat_map(|(_, all)| all.iter().cloned())
+                        .collect();
+                }
+                Ok((Ok(PolicyOutcome::Applied(Box::new(p), true)), ended))
             })
-            .await??;
+            .await?;
+        self.complete_withdrawals(ended).await;
+        let r = r?;
         match r {
             PolicyOutcome::Applied(p, changed) => {
                 let mut done = Completed::ok(Code::Ok, policy_view(&p, changed, &req));
@@ -12261,7 +12507,7 @@ impl Operations {
         // A denial narrows and never waits for safe time.
         let deny_now = match req.verdict {
             Verdict::Approve => None,
-            Verdict::Deny => Some(self.narrowing_now().await),
+            Verdict::Deny => Some(self.narrowing_instants().await),
         };
         // ⟨M05⟩ U2: an M05 record's preparation outside the transaction (the approval-time
         // re-probe of a workspace decision; I/O never inside it).
@@ -12278,15 +12524,24 @@ impl Operations {
         // back; its error travels out through this slot.
         let m03_refused: Arc<Mutex<Option<OpError>>> = Arc::new(Mutex::new(None));
         let m03_refused2 = Arc::clone(&m03_refused);
+        // ⟨M08 W4 SEC-4, S3-06⟩ A policy widening that cannot be applied after completion
+        // rolls the transaction back too; its own error, unchanged, travels out here.
+        let widen_refused: Arc<Mutex<Option<OpError>>> = Arc::new(Mutex::new(None));
+        let widen_refused2 = Arc::clone(&widen_refused);
         let r = self
             .write(move |tx, emit| {
-                let now = match deny_now {
-                    Some(now) => now,
+                // ⟨M08 W4-RF3, W4C-R4⟩ The record's expiry is judged at the comparison
+                // instant; every time this decision records (its completion, the waiters'
+                // transitions, what an approval applies, a denial's cooldown) is the raw
+                // reading (`now`).
+                let at = match deny_now {
+                    Some(at) => at,
                     None => match gate.check(tx)? {
-                        Ok(s) => s.wall(),
+                        Ok(s) => s.instants(),
                         Err(u) => return Ok(Err(uncertain(&u))),
                     },
                 };
+                let now = at.base;
                 let Some(d) = tx.decision(&did)? else {
                     return Ok(Err(OpError::new(Code::NotFound, "unknown decision")
                         .with_resource("decision", None)));
@@ -12299,7 +12554,7 @@ impl Operations {
                     return Ok(Err(stale(&DecisionRefusal::NotPending(d.state))));
                 }
                 // R7: the store does not compare expiry with any clock.
-                if now >= d.expires_at {
+                if at.comparison >= d.expires_at {
                     // ⟨M02⟩ ADR-0007 §12.22 item 9: the setup or catalog operation
                     // waiting on an expired record expires with it, in this
                     // transaction ([`expire_awaiting_local_in`]).
@@ -12307,7 +12562,7 @@ impl Operations {
                     | DecisionKind::DeclareInteraction { operation, .. } = &d.kind
                         && let Some(mut op) = tx.operation(operation)?
                     {
-                        expire_awaiting_local_in(tx, emit, &mut op, now, retention)?;
+                        expire_awaiting_local_in(tx, emit, &mut op, at, retention)?;
                     }
                     return Ok(Err(stale(&DecisionRefusal::Expired)));
                 }
@@ -12414,7 +12669,7 @@ impl Operations {
                     | DecisionKind::EnrollSystemForm { .. }
                     | DecisionKind::RemoveEnrollment { .. }
                     | DecisionKind::ApproveTargetChange { .. } => {
-                        match decisions_m03::precheck(tx, &d, verdict, now)? {
+                        match decisions_m03::precheck(tx, &d, verdict, at.comparison)? {
                             Ok(w) => {
                                 m03_waiting = Some(w);
                                 None
@@ -12447,7 +12702,7 @@ impl Operations {
                     && let DecisionKind::ApproveAuthority { delta, .. } = &d.kind
                 {
                     let needed = match &grant {
-                        Some(g) => current_delta(tx, &env, &adapters, g, now)?,
+                        Some(g) => current_delta(tx, &env, &adapters, g, at)?,
                         None => None,
                     };
                     if needed.is_none_or(|n| !delta_within(&n, delta)) {
@@ -12465,7 +12720,7 @@ impl Operations {
                             &record,
                             verdict,
                             tx.authority_generation()?,
-                            now,
+                            at.comparison,
                         ) {
                             Err(r) => r,
                             Ok(_) => DecisionRefusal::NotPending(record.state),
@@ -12558,7 +12813,7 @@ impl Operations {
                     // cooldown; the waiters the widening now covers resume with no further
                     // decision. A refusal rolls the transaction back (nothing consumed).
                     (DecisionKind::WidenPolicy { action }, _) if action.is_m05() => {
-                        match trust_m05::apply(tx, emit, &record, verdict, &m05, now)? {
+                        match trust_m05::apply(tx, emit, &record, verdict, &m05, at)? {
                             Ok(more) => resume.extend(more),
                             Err(e) => {
                                 *m03_refused2.lock().unwrap_or_else(PoisonError::into_inner) =
@@ -12567,9 +12822,15 @@ impl Operations {
                             }
                         }
                     }
+                    // ⟨M08 W4 SEC-4, S3-06⟩ A widening that cannot be applied rolls the
+                    // transaction back, as the M03 and M05 kinds do: the record stays pending
+                    // (not consumed) and no decision event is committed.
                     (DecisionKind::WidenPolicy { action }, Verdict::Approve) => {
                         if let Err(e) = apply_widening(tx, emit, action, &record.id, now)? {
-                            return Ok(Err(e));
+                            *widen_refused2
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner) = Some(e);
+                            return Err(conflict("the policy widening was refused when applied"));
                         }
                     }
                     // ⟨M02⟩ U0b row 1, phase 2 (§5 item 17): explicit arms, never
@@ -12675,7 +12936,7 @@ impl Operations {
                         DecisionKind::TrustWorkspace { .. }
                         | DecisionKind::ReconcileWorkspace { .. },
                         _,
-                    ) => match trust_m05::apply(tx, emit, &record, verdict, &m05, now)? {
+                    ) => match trust_m05::apply(tx, emit, &record, verdict, &m05, at)? {
                         Ok(more) => resume.extend(more),
                         Err(e) => {
                             *m03_refused2.lock().unwrap_or_else(PoisonError::into_inner) = Some(e);
@@ -12718,6 +12979,13 @@ impl Operations {
             .take()
         {
             return Err(e.with_resource("decision", Some(req.decision_id.to_string())));
+        }
+        if let Some(e) = widen_refused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
+            return Err(e);
         }
         let (record, op_id, resume) = r??;
         if record.kind.is_m03() {
@@ -12793,48 +13061,74 @@ impl Operations {
                 "time confirmation needs the owner role",
             ));
         }
-        let observed = self.inner.config.clock.observe();
+        let gate = self.inner.timegate.in_txn();
         let decision_id = crate::ids::new_decision_id()?;
         let lifetime = self.inner.config.limits.decision_lifetime;
-        let record = DecisionRecord {
-            id: decision_id.clone(),
-            kind: DecisionKind::ConfirmTime {
-                boot_id: observed.boot_id.clone(),
-                observed_wall: observed.wall,
-            },
-            generation: heimdall_domain::policy::AuthorityGeneration(0),
-            created_at: observed.wall,
-            expires_at: plus(observed.wall, lifetime),
-            state: DecisionState::Pending,
-            decided_at: None,
-        };
-        self.write(move |tx, emit| {
-            let mut record = record;
-            record.generation = tx.authority_generation()?;
-            tx.insert_decision(&record)?;
-            emit.decision(tx, &record, None)
-        })
-        .await?;
-        let confirmed = self
-            .inner
-            .timegate
-            .confirm_attended(req.observed_wall, decision_id.clone())
-            .await;
-        let verdict = if confirmed.is_ok() {
-            Verdict::Approve
-        } else {
-            Verdict::Deny
-        };
         let did = decision_id.clone();
-        let now = observed.wall;
-        self.write(move |tx, emit| {
-            if let DecisionCompletion::Completed(r) = tx.complete_decision(&did, verdict, now)? {
-                emit.decision(tx, &r, None)?;
-            }
-            Ok(())
-        })
-        .await?;
-        let confirmation = confirmed?;
+        let confirmed_wall = req.observed_wall;
+        // ⟨M08 W4 SEC-5, S3-07⟩ Single transaction: insert the decision, run the time gate's
+        // attended confirmation inside `tx`, and complete the decision. A `Refused` completion
+        // rolls the whole transaction back so neither a dangling pending record nor an
+        // unrecorded confirmation survives; its refusal travels out unchanged here.
+        let completion_refused: Arc<Mutex<Option<OpError>>> = Arc::new(Mutex::new(None));
+        let completion_refused2 = Arc::clone(&completion_refused);
+        let r = self
+            .write(move |tx, emit| {
+                let observed = gate.clock().observe();
+                let now = observed.wall;
+                let record = DecisionRecord {
+                    id: did.clone(),
+                    kind: DecisionKind::ConfirmTime {
+                        boot_id: observed.boot_id.clone(),
+                        observed_wall: now,
+                    },
+                    generation: tx.authority_generation()?,
+                    created_at: now,
+                    expires_at: plus(now, lifetime),
+                    state: DecisionState::Pending,
+                    decided_at: None,
+                };
+                tx.insert_decision(&record)?;
+                emit.decision(tx, &record, None)?;
+                let confirmed = gate.confirm_attended(tx, confirmed_wall, did.clone())?;
+                let verdict = if confirmed.is_ok() {
+                    Verdict::Approve
+                } else {
+                    Verdict::Deny
+                };
+                match tx.complete_decision(&did, verdict, now)? {
+                    DecisionCompletion::Completed(r) => {
+                        emit.decision(tx, &r, None)?;
+                        Ok(confirmed)
+                    }
+                    DecisionCompletion::Refused { record, .. } => {
+                        let refusal = match heimdall_domain::decision::complete(
+                            &record,
+                            verdict,
+                            tx.authority_generation()?,
+                            now,
+                        ) {
+                            Err(r) => r,
+                            Ok(_) => DecisionRefusal::NotPending(record.state),
+                        };
+                        let err = OpError::from_decision_refusal(&refusal)
+                            .with_resource("decision", Some(did.to_string()));
+                        *completion_refused2
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner) = Some(err);
+                        Err(conflict("confirm_time decision completion was refused"))
+                    }
+                }
+            })
+            .await;
+        if let Some(e) = completion_refused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
+            return Err(e);
+        }
+        let confirmation = r??;
         Ok(Completed::ok(
             Code::Ok,
             serde_json::json!({
@@ -12865,7 +13159,7 @@ impl Operations {
         let candidates = self
             .write(move |tx, _| {
                 let mut out = Vec::new();
-                for g in tx.grants_due(Timestamp::MAX)? {
+                for g in tx.live_grants()? {
                     if g.state == GrantState::Revoking {
                         continue;
                     }
@@ -12891,7 +13185,7 @@ impl Operations {
         for (g, bound, anchor) in candidates {
             let expired = match &safe {
                 Some(safe) => {
-                    let mut expired = dtime::is_expired(safe.wall(), bound);
+                    let mut expired = dtime::is_expired(safe.comparison_wall(), bound);
                     if !expired && g.state.permits_use() {
                         // First validation in this boot anchors; a later earlier
                         // bound (cutoff) shortens; nothing lengthens.
@@ -12919,7 +13213,7 @@ impl Operations {
             if expired {
                 let at = safe
                     .as_ref()
-                    .map_or_else(|| self.inner.config.clock.wall(), SafeNow::wall);
+                    .map_or_else(|| self.inner.config.clock.wall(), SafeNow::base_wall);
                 self.expire_grant(&g.id, at).await?;
             }
         }
@@ -12939,7 +13233,7 @@ impl Operations {
                     let Ok(safe) = gate.check(tx)? else {
                         return Ok(ended);
                     };
-                    for g in tx.grants_due(Timestamp::MAX)? {
+                    for g in tx.live_grants()? {
                         if g.state.permits_use() {
                             ended.extend(end_in(
                                 tx, emit, &env, &adapters, &gate, &g.id, &safe, None, retention,
@@ -12962,7 +13256,7 @@ impl Operations {
         // ([`expire_awaiting_local_in`]). Judged on time the gate accepted, as a
         // grant's deadline is above: uncertain time expires nothing in this pass.
         if let Some(s) = &safe {
-            let now = s.wall();
+            let now = s.instants();
             let retention = self.retention();
             self.write(move |tx, emit| {
                 for mut op in tx.open_operations()? {
@@ -12976,13 +13270,32 @@ impl Operations {
         // `revoking` (idempotent; narrowing, so whatever the time status).
         self.complete_interrupted_withdrawals().await;
         if let Some(safe) = safe {
-            let now = safe.wall();
+            // Retention horizons are "has it been reached?" comparisons; a lapse also records
+            // its time, from the raw reading.
+            let now = safe.comparison_wall();
+            let lapse_at = safe.instants();
             let env = self.inner.config.environment.clone();
             let keep_after = minus(now, self.inner.config.limits.event_retention);
             self.write(move |tx, _| {
                 tx.purge_operations_before(now)?;
                 tx.purge_markers_before(now)?;
                 tx.trim_events(&env, keep_after, EVENT_ROW_CAP)?;
+                Ok(())
+            })
+            .await?;
+            // ⟨M08 W4 SEC-3b; ADR-0006 §7.4 and ADR-0012 §7.4 as amended 2026-11-27, R1 to
+            // R4⟩ On the same accepted time: a pending paired widening record past its deadline
+            // lapses, a settled paired one past its retention is purged into its marker
+            // (`Txn::purge_settled_widening`: ⟨W4A-4⟩ only a runner's store, and never a local
+            // record), and a runner's authority history is pruned (`Txn::prune_runner_history`:
+            // only a runner's store, and no known tombstone of a grant whose key or certificate
+            // the runner's signer still holds, nor any when it cannot say).
+            let retention = self.retention();
+            let live = self.runner_grants().and_then(|r| r.live_grants());
+            self.write(move |tx, emit| {
+                lapse_expired_paired_widening_in(tx, emit, lapse_at)?;
+                tx.purge_settled_widening(now, retention)?;
+                tx.prune_runner_history(now, retention, live.as_ref())?;
                 Ok(())
             })
             .await?;
@@ -13011,12 +13324,13 @@ impl Operations {
                 let expired = grant_try(&mut g, GrantEvent::DeadlineReached);
                 if expired {
                     put_grant(tx, emit, &g, None)?;
+                    let payload = expired_payload(tx, &g)?;
                     emit.event(
                         tx,
                         EventType::CredentialLifecycle,
                         None,
                         Some(resource("grant", &gid)),
-                        serde_json::json!({ "grant_id": gid, "event": "expired" }),
+                        payload,
                     )?;
                 }
                 for mut op in tx.open_operations()? {
@@ -13179,7 +13493,7 @@ impl Operations {
                         &req.pair,
                         bounds,
                         !req.facts.new_activation,
-                        now,
+                        now.base,
                     )?),
                     Ended::default(),
                 ))
@@ -13310,7 +13624,7 @@ impl Operations {
                 let generation = tx.authority_generation()?;
                 match check {
                     Ok(()) if generation == entry.generation => {
-                        let published = tx.publish_issuance(&entry_id, now)?;
+                        let published = tx.publish_issuance(&entry_id, now.base)?;
                         issuance_event(tx, emit, &gid, &entry_id, "published")?;
                         Ok((Published::Done(Box::new(published)), Ended::default()))
                     }
@@ -13318,7 +13632,7 @@ impl Operations {
                         // §13.6 item 11: only the generation moved; the chain
                         // re-validated and every predicate holds now. §13.8 item 1:
                         // the fresh reservation goes back to the issuer unsigned.
-                        tx.void_issuance(&entry_id, &IssuanceRefusal::StaleGeneration, now)?;
+                        tx.void_issuance(&entry_id, &IssuanceRefusal::StaleGeneration, now.base)?;
                         issuance_event(tx, emit, &gid, &entry_id, "voided")?;
                         if last {
                             return Ok((Published::Racing, Ended::default()));
@@ -13335,12 +13649,12 @@ impl Operations {
                             &entry.pair,
                             bounds,
                             entry.continuing,
-                            now,
+                            now.base,
                         )?;
                         Ok((Published::Rereserved(Box::new(fresh)), Ended::default()))
                     }
                     Err(refusal) => {
-                        tx.void_issuance(&entry_id, &refusal, now)?;
+                        tx.void_issuance(&entry_id, &refusal, now.base)?;
                         issuance_event(tx, emit, &gid, &entry_id, "voided")?;
                         let ended = match &safe {
                             Some(s) => {
@@ -13393,13 +13707,19 @@ struct LeaseLost;
 fn issuance_time(
     gate: &TxnGate,
     tx: &mut Txn<'_>,
-) -> heimdall_store::Result<(Option<SafeNow>, dtime::TimeStatus, Timestamp)> {
+) -> heimdall_store::Result<(Option<SafeNow>, dtime::TimeStatus, Instants)> {
+    // ⟨M08 W4-RF3, W4C-R4⟩ Both roles: the checks judge reached bounds at the comparison
+    // instant; entries, bounds and record times come from the raw reading.
     Ok(match gate.check(tx)? {
         Ok(s) => {
-            let now = s.wall();
+            let now = s.instants();
             (Some(s), dtime::TimeStatus::Safe, now)
         }
-        Err(u) => (None, dtime::TimeStatus::Uncertain(u), gate.clock().wall()),
+        Err(u) => (
+            None,
+            dtime::TimeStatus::Uncertain(u),
+            Instants::single(gate.clock().wall()),
+        ),
     })
 }
 
@@ -13518,7 +13838,7 @@ fn run_issuance_check(
     facts: &IssuanceFacts,
     time: dtime::TimeStatus,
     safe: Option<&SafeNow>,
-    now: Timestamp,
+    now: Instants,
 ) -> heimdall_store::Result<Result<(), IssuanceRefusal>> {
     let verdict = issuance_check_snapshot(
         tx,
@@ -13557,7 +13877,7 @@ fn issuance_check_snapshot(
     facts: &IssuanceFacts,
     time: dtime::TimeStatus,
     safe: Option<&dtime::TimeAnchor>,
-    now: Timestamp,
+    now: Instants,
     record: bool,
 ) -> heimdall_store::Result<Result<(), IssuanceRefusal>> {
     let current_generation = tx.authority_generation()?;
@@ -13619,7 +13939,7 @@ fn issuance_check_snapshot(
         facts,
         time,
         admission,
-        now,
+        now.comparison,
     )?;
     Ok(match verdict {
         Ok(()) if revalidation_failed => Err(IssuanceRefusal::StaleGeneration),
@@ -13778,7 +14098,7 @@ pub(crate) fn issuance_check_read_only(
         facts,
         *time,
         safe,
-        now.wall,
+        Instants::single(now.wall),
         false,
     )?;
     let degraded_refuses = grant.state == GrantState::Degraded
@@ -14023,7 +14343,7 @@ fn expire_awaiting_local_in(
     tx: &mut Txn<'_>,
     emit: &mut Emit,
     op: &mut OperationRecord,
-    now: Timestamp,
+    now: Instants,
     retention: Duration,
 ) -> heimdall_store::Result<bool> {
     let local = op.kind.is_setup() || op.kind == OperationKind::Catalog;
@@ -14041,7 +14361,7 @@ fn expire_awaiting_local_in(
         if !names_op {
             continue;
         }
-        if now < d.expires_at {
+        if now.comparison < d.expires_at {
             return Ok(false);
         }
         expired = Some(d.id);
@@ -14055,7 +14375,7 @@ fn expire_awaiting_local_in(
     )
     .with_effect(EffectStatus::None)
     .with_resource("decision", Some(decision.to_string()));
-    settle_failed(tx, emit, op, &err, now, retention)?;
+    settle_failed(tx, emit, op, &err, now.base, retention)?;
     Ok(true)
 }
 
@@ -14064,7 +14384,7 @@ pub(crate) fn local_expire_awaiting(
     tx: &mut Txn<'_>,
     emit: &mut LocalEmit<'_>,
     op: &mut OperationRecord,
-    now: Timestamp,
+    now: Instants,
     retention: Duration,
 ) -> heimdall_store::Result<bool> {
     expire_awaiting_local_in(tx, emit.0, op, now, retention)
@@ -14129,6 +14449,12 @@ impl Operations {
         self.narrowing_now().await
     }
 
+    /// ⟨M08 W4-RF3, W4C-R4⟩ [`Self::local_narrowing_now`] in both roles, for a local driver
+    /// that also asks whether a record has expired.
+    pub(crate) async fn local_narrowing_instants(&self) -> Instants {
+        self.narrowing_instants().await
+    }
+
     /// ⟨M04⟩ The runtime clock's wall reading (record timestamps only; never a time
     /// judgement).
     pub(crate) fn local_clock_wall(&self) -> Timestamp {
@@ -14154,7 +14480,7 @@ impl Operations {
         kind: OperationKind,
         effect_class: EffectClass,
         request: serde_json::Value,
-        now: Timestamp,
+        now: Instants,
         exclusive: Option<SetupAdmission>,
     ) -> Result<IdempotencyOutcome, OpError> {
         self.admit(
@@ -14271,7 +14597,7 @@ mod tests {
             .transaction(|tx| {
                 // The commit's fresh re-check keeps the signer's facts.
                 let mut p = managed_pair(IdentitySelection::Exclusive);
-                fresh_pair(tx, &mut p, now)?;
+                fresh_pair(tx, &mut p, Instants::single(now))?;
                 assert_eq!(p.interaction, InteractionKind::None);
                 assert!(p.noninteractive.eligible, "{:?}", p.noninteractive);
                 assert_eq!(p.eligibility_checked_at, now);
@@ -14307,7 +14633,7 @@ mod tests {
                 for sel in [IdentitySelection::NotExclusive, IdentitySelection::Undetermined] {
                     let mut p = managed_pair(sel);
                     p.endpoint = Some(endpoint.clone());
-                    fresh_pair(tx, &mut p, now)?;
+                    fresh_pair(tx, &mut p, Instants::single(now))?;
                     let e = noninteractive_commit_refusal(tx, &[p], MANAGED_CERTIFICATE, now)?
                         .expect("refused");
                     assert_eq!(e.code, Code::InteractionRequired, "{sel:?}");

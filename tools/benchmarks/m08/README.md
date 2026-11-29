@@ -40,6 +40,44 @@ started on the host. Any future debug-build lane (the managed or runner lane) mu
 **Machine rule:** the container is capped at 2 CPUs and takes no heavy-gate slot; run at
 most one such container (soak or fuzz) at a time.
 
+## Grant-history growth preflight
+
+Run `bash tools/benchmarks/m08/run-soak.sh --grant-history-growth` before the
+lifecycle soak. This workload uses a disposable on-disk store and the same
+transactions and query methods as production. It needs Cargo and runs locally
+without SSH or a container.
+
+It adds 0, 1,000, 10,000 and 100,000 terminal grants while keeping three live
+grants, two of which are due. It samples 1,000 transactions per operation at
+each history size and emits JSON lines with p50 and p95 latency in nanoseconds,
+the number of documents read and the number of SQLite VM instructions per
+operation. Compare latency across sizes on the same machine. The workload
+asserts that the row and VM counts stay constant. Timing is reported separately
+because other activity on the machine can affect it. The longer release-build
+lifecycle soak runs separately.
+
+## Authority-history growth preflight
+
+Run `bash tools/benchmarks/m08/run-soak.sh --authority-history-growth` beside the
+grant-history preflight (M08 W4 SEC-3b; ADR-0006 §7.4 and ADR-0012 §7.4 as amended
+2026-11-27). It drives a runner's real store (a disposable file), operations, runner runtime
+and sync service, and a controller's real outbox, resynchronization and issuer barrier, in
+process, with a virtual clock. It needs Cargo and runs locally without SSH or a container.
+The design's paging parts are not in it (no paging in 1.0).
+
+Each simulated day, at a scaled `retention.operations` of one day (the floor): a grant is
+admitted and revoked by a delivered effect; 100 revokes of grant IDs the runner never held are
+delivered (past the cap of 256 per controller they are refused `BACKPRESSURE`, as a
+compromised controller's flood is); a pause the runner's owner lifts and both owners
+acknowledge; four widening requests that lapse; the controller's resynchronization; then the
+retention pass. 120 days, over 12,800 delivered events. It emits one JSON line per day: the
+history's row counts, the report frame's bytes, the database's and its log's bytes, and the
+resynchronization's time. It passes when every report frame is within 768 KiB and, from
+day 40 on (the cap, the 30-day window of a never-held grant's revoke, one retention day and a
+margin), no count passes its earlier peak, the database stays within 1.25× and the median
+resynchronization within 3× its earlier median. A 50-day short form
+(`authority_history_stays_flat_across_retention_cycles`) runs in every test run.
+
 ## Runs so far
 
 | Date | Build | Length | Result |
@@ -98,6 +136,13 @@ an agent it believed stopped was still running.
 `bash tools/benchmarks/m08/run-bench.sh --stage <staged Linux archive dir> [--id NAME]` runs the
 benchmarks of spec §15.1 on a release archive in the same container (network none, 2 CPUs,
 2 GiB), one capped container at a time, and writes `target/m08-bench/<id>/` (never committed).
+The stage must include `BUILD-RECORD.json` and its recorded Linux executable. The runner
+checks the digest before starting the container. After the container exits, `analyze.py`
+writes `evidence.json` against `tests/evidence/record.schema.json`. It records the build,
+platform, ADR-0014 §6.1 budgets, measurements, and the verdict for each metric. Re-run
+`python3 -I tools/benchmarks/m08/analyze.py --benchmark <run-dir>` to regenerate the record.
+An incomplete or failing benchmark exits 1. The current fast-work key timings are retained
+as measurements, while the real slow-provider and idle polling rows remain unmeasured.
 The world: 100 loopback fixture destinations, the projection applied, a profile `bench`, a
 standing personal policy for it (`heimdall access allow --profile bench`, one attended `yes` on
 a pty), and a trusted fixture project for the informational hook row. The host's model, CPU,

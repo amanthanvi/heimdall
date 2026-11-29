@@ -1,0 +1,3 @@
+hkcu_heimdalltest_exists=False
+localappdata_heimdall_exists=False
+new TEMP entries during step 1: see tmp-entries.txt section s1-harness

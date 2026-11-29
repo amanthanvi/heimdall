@@ -46,8 +46,8 @@ use crate::input::{
     BuildInfo, BundleInput, Finding, LogRecord, PlatformInfo, Setting, StatusRow, StoreInput,
 };
 use crate::screen::{
-    CODE_MAX_LEN, IdentKind, Withheld, screen_build_id, screen_code, screen_identifier,
-    screen_version,
+    CODE_MAX_LEN, IdentKind, Withheld, has_random_looking_segment, screen_build_id, screen_code,
+    screen_identifier, screen_version,
 };
 use crate::value::{BuildId, Code, Field, Ident, Safe, Value, Version};
 
@@ -93,7 +93,9 @@ pub const PREVIEW_END: &str = "<<< bundle bytes end";
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Options {
     /// Write the real value, instead of a pseudonym, for fields typed as public
-    /// identifiers that pass the identifier checks (`--include-identifiers`). It never
+    /// identifiers of a kind that may be included ([`IdentKind::INCLUDABLE`]: user, host,
+    /// alias, path, fingerprint, Heimdall ID) that pass the identifier checks
+    /// (`--include-identifiers`). Labels and key comments stay pseudonyms. It never
     /// applies to free text or secrets, and a value that fails a check is still withheld.
     pub include_identifiers: bool,
 }
@@ -181,8 +183,9 @@ impl fmt::Debug for Bundle {
 
 /// The pseudonyms of one bundle and the values they stand for. It stays on the machine,
 /// in a file beside the bundle ([`InverseMap::file_bytes`]); the bundle never contains it.
-/// With identifier inclusion it holds only the identifiers that were still pseudonymized
-/// (none, today). Its `Debug` output shows only the number of entries.
+/// With identifier inclusion it holds only the identifiers that were still pseudonymized:
+/// the labels and key comments ([`IdentKind::includable`]). Its `Debug` output shows only
+/// the number of entries.
 pub struct InverseMap {
     entries: Vec<InverseEntry>,
     file: Vec<u8>,
@@ -395,13 +398,20 @@ impl Collector {
     }
 
     /// Screen an identifier (in both modes, so a failing value reaches neither the bundle
-    /// nor the inverse map), then pseudonymize it or, with inclusion, write it.
+    /// nor the inverse map), then pseudonymize it or, with inclusion and a kind that may be
+    /// included ([`IdentKind::includable`]), write it.
     fn ident(&mut self, path: &str, id: &Ident) -> Option<Json> {
         if let Err(why) = screen_identifier(id.kind(), id.value()) {
             self.withhold(path, why);
             return None;
         }
-        if self.include_identifiers {
+        if self.include_identifiers && id.kind().includable() {
+            // ⟨M08 W4-RF1, W4U-03⟩ A path with a random-looking segment is not written as
+            // itself: withheld, as a value that failed a secret check.
+            if id.kind() == IdentKind::Path && has_random_looking_segment(id.value()) {
+                self.withhold(path, Withheld::FailedSecretCheck);
+                return None;
+            }
             return Some(Json::String(id.value().to_owned()));
         }
         let key = (id.kind(), id.value().to_owned());
@@ -627,7 +637,18 @@ fn store_files(c: &mut Collector, store: &StoreInput) -> (Json, Json) {
                 .map(|row| {
                     let mut t = Record::default();
                     t.put("table", c.code("store.rows.table", &row.table));
-                    t.set("count", Json::from(row.count));
+                    let count = match &row.count {
+                        Value::Safe(Safe::Count(n)) => Some(Json::from(*n)),
+                        Value::Secret(_) => {
+                            c.withhold("store.rows.count", Withheld::Secret);
+                            None
+                        }
+                        _ => {
+                            c.withhold("store.rows.count", Withheld::FreeText);
+                            None
+                        }
+                    };
+                    t.put("count", count);
                     t.finish()
                 })
                 .collect();
@@ -812,9 +833,14 @@ fn preview_text(
     pseudonyms: usize,
 ) -> String {
     let identifiers = if include_identifiers {
-        "Identifiers: real values, for the identifier fields that passed the secret \
-         checks (identifier inclusion is on); a value that failed a check is withheld."
-            .to_owned()
+        format!(
+            "Identifiers: real values for the user names, host names, aliases, paths, \
+             fingerprints and Heimdall IDs that passed the secret checks (identifier \
+             inclusion is on); a value that failed a check is withheld. Labels and key \
+             comments are still replaced, by {pseudonyms} placeholders; the inverse map that \
+             resolves them is written beside the bundle, is not part of it, and must not be \
+             sent."
+        )
     } else {
         format!(
             "Identifiers: replaced by {pseudonyms} placeholders such as host-1 and user-1. \

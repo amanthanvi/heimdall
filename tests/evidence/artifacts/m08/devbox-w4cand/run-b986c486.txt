@@ -1,0 +1,46 @@
+== d1-store-restore
+== d1-store-restore: exit 0
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 8.14s
+== d2-store-fence
+== d2-store-fence: exit 0
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 90 filtered out; finished in 0.12s
+== d3-stategen
+== d3-stategen: exit 0
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+== d4-switch-faults
+== d4-switch-faults: exit 0
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.20s
+== d5-runtime-state-store
+== d5-runtime-state-store: exit 0
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 157 filtered out; finished in 3.36s
+== d6-runtime-fence
+== d6-runtime-fence: exit 0
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 157 filtered out; finished in 0.08s
+== d7-request-epoch
+== d7-request-epoch: exit 0
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.32s
+== d8-runner-history
+== d8-runner-history: exit 0
+test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 15.35s
+== d9-controller-driver
+== d9-controller-driver: exit 0
+test result: ok. 75 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.99s
+== d10a-agent-cap
+== d10a-agent-cap: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 48 filtered out; finished in 0.01s
+== d10b-serve-queue
+== d10b-serve-queue: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 158 filtered out; finished in 0.30s
+== d11-e2e-epoch
+== d11-e2e-epoch: exit 0
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.37s
+== d12-e2e-generations
+== d12-e2e-generations: exit 0
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.96s
+== d13-e2e-bundle
+== d13-e2e-bundle: exit 0
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.40s
+== d14-a20
+== d14-a20: exit 0
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 33.03s
+== done

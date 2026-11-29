@@ -96,9 +96,13 @@ function ConvertTo-ArgLine { param([string[]]$Items)
         [void]$sb.Append(('\' * ($bs * 2))); [void]$sb.Append('"'); $sb.ToString() }
     return ($parts -join ' ') }
 
-# The test configuration every heimdall process (and so its on-demand runtime) gets.
+# The test configuration every heimdall process (and so its on-demand runtime) gets. ⟨M08 W4-RF4b;
+# AGENTS.md⟩ Its key stores are scratch, never the account's: the scratch issuer store, a K_mgmt
+# fixture file (created only if one is written) and a K_iroh store path that does not exist.
 $TestEnv = [ordered]@{
     HEIMDALL_HOME = $HomeDir; HEIMDALL_TEST_ADAPTER = 'prepare'; HEIMDALL_TEST_TIME_SYNC = 'synchronized'
+    HEIMDALL_TEST_SECRET_STORE = 'scratch'; HEIMDALL_TEST_MGMT_STORE = ('fixture-file:' + (Join-Path $Scratch 'k_mgmt.fixture'))
+    HEIMDALL_TEST_IROH_KEY_STORE = (Join-Path $Scratch 'no-iroh-store')
     HOME = $UserHome; USERPROFILE = $UserHome; GIT_CONFIG_NOSYSTEM = '1'; GIT_CONFIG_GLOBAL = (Join-Path $UserHome '.gitconfig')
 }
 function Invoke-WithEnv { param([hashtable]$Extra, [scriptblock]$Body)

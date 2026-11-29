@@ -14,7 +14,7 @@ use crate::codec::classify;
 use crate::{FaultHook, FaultPoint, Result, StoreError, fire};
 
 /// Schema version this build writes and the highest it reads.
-pub const SCHEMA_VERSION: u32 = 14;
+pub const SCHEMA_VERSION: u32 = 18;
 
 /// A migration step.
 #[derive(Debug, Clone, Copy)]
@@ -109,6 +109,32 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 14,
         name: "restore_epoch",
         sql: include_str!("../migrations/0014_restore_epoch.sql"),
+    },
+    Migration {
+        version: 15,
+        name: "grant_live",
+        sql: include_str!("../migrations/0015_grant_live.sql"),
+    },
+    // ⟨M08 W4 U2b-3a⟩ (ADR-0014 §3.6 step 4, ADR-0006 §7.4): the terminal records the request
+    // ledger's trim and the restore read by the ledger's digest.
+    Migration {
+        version: 16,
+        name: "request_terminals",
+        sql: include_str!("../migrations/0016_request_terminals.sql"),
+    },
+    // ⟨M08 W4 U2b-3b⟩ What a restore put on hold (ADR-0014 §3.6's table, H9, H10).
+    Migration {
+        version: 17,
+        name: "restore_holds",
+        sql: include_str!("../migrations/0017_restore_holds.sql"),
+    },
+    // ⟨M08 W4 SEC-3b⟩ (ADR-0006 §7.4, ADR-0012 §7.4 as amended 2026-11-27): the runner's
+    // authority history is bounded: a bare tombstone's producer, a revision's lift and its
+    // confirmation, and the controller's record that a report showed a lift.
+    Migration {
+        version: 18,
+        name: "history_bounds",
+        sql: include_str!("../migrations/0018_history_bounds.sql"),
     },
 ];
 
@@ -818,7 +844,10 @@ mod tests {
         ))
         .unwrap();
         let before_content = content(&c);
-        assert_eq!(apply(&mut c, &NoFaults).unwrap(), 14);
+        assert_eq!(
+            apply_steps(&mut c, &NoFaults, &MIGRATIONS[..14]).unwrap(),
+            14
+        );
         let mut after_content = content(&c);
         after_content.retain(|r| r != "meta: Text(\"restore_epoch\") | Text(\"0\")");
         assert_eq!(

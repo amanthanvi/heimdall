@@ -9,6 +9,7 @@
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use heimdall_contract::Code;
 use heimdall_contract::envelope::{EffectStatus, Envelope, ErrorData};
@@ -168,6 +169,59 @@ impl Client {
     }
 }
 
+/// ⟨M08 W4-RF3b, item 7⟩ The runtime a client spawns ([`launcher::spawn_detached`]'s child).
+#[cfg(unix)]
+type Spawned = std::process::Child;
+#[cfg(windows)]
+type Spawned = heimdall_localenv::sys::spawn::ListedChild;
+
+/// How often a client looks at the runtime it spawned while it waits for the advertisement.
+const CHILD_POLL: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// `Some(code)` once `child` has exited (`code` is `None` for an end without one, as by a
+/// signal); `None` while it runs, or when its state cannot be read.
+fn exit_of(child: &mut Spawned) -> Option<Option<i32>> {
+    #[cfg(unix)]
+    {
+        child.try_wait().ok().flatten().map(|s| s.code())
+    }
+    #[cfg(windows)]
+    {
+        child.try_wait().ok().flatten().map(Some)
+    }
+}
+
+/// ⟨M08 W4-RF3b, item 7⟩ Resolves when the runtime this client spawned (in `child`, once the
+/// launcher spawned it) has exited on the instance lock: it ended with the
+/// `SERVICE_UNAVAILABLE` exit (5), no runtime is advertised, and the lock is held now (by a
+/// running `heimdall doctor` or `heimdall support bundle` that reads the stopped store, or by
+/// another runtime that has not advertised yet). It looks cheaply, at its own child's handle,
+/// every [`CHILD_POLL`]. Any other exit leaves the decision to the launcher's wait, as before;
+/// it never resolves while the child runs.
+async fn refused_by_the_instance_lock(child: &Mutex<Option<Spawned>>, paths: &Paths) {
+    loop {
+        tokio::time::sleep(CHILD_POLL).await;
+        let exit = match child.lock() {
+            Ok(mut held) => held.as_mut().and_then(exit_of),
+            Err(_) => None,
+        };
+        let Some(code) = exit else {
+            continue;
+        };
+        let serving = matches!(
+            heimdall_runtime::instance::InstanceInfo::read_valid(&paths.runtime_dir),
+            Ok(Some(_))
+        );
+        if code == Some(heimdall_contract::ExitCode::Unavailable.as_i32())
+            && !serving
+            && crate::service_cmd::instance_holds_lock(&paths.state_dir)
+        {
+            return;
+        }
+        return std::future::pending().await;
+    }
+}
+
 fn launch_error(e: &LaunchError) -> Envelope<ErrorData> {
     let message = match e {
         LaunchError::NotRunning => {
@@ -238,25 +292,53 @@ pub async fn connect_as(
         ))
     })?;
     let home = ctx.home.clone();
+    let state_dir = paths.state_dir.clone();
+    // ⟨M08 W4-RF3b, item 7⟩ The runtime this call spawns, kept so that its exit is seen.
+    let child: Arc<Mutex<Option<Spawned>>> = Arc::default();
+    let slot = Arc::clone(&child);
     // Same executable path (never a PATH lookup), no shell; an explicit `--home`
     // is passed on so the runtime uses the same directories.
     let spawn = move || {
+        // ⟨M08 U2b-3b; ADR-0014 H4⟩ A store the runtime would refuse at its start (damaged,
+        // newer than this build, or with a damaged request ledger) is refused here, read
+        // only, before anything is started; the refusal below names the choices.
+        if crate::state_cmd::quick_state_refusal(&state_dir).is_some() {
+            return Err(std::io::Error::other("the state store is unavailable"));
+        }
         let mut args: Vec<&OsStr> = Vec::new();
         if let Some(h) = &home {
             args.push(OsStr::new("--home"));
             args.push(h.as_os_str());
         }
         args.extend(launcher::SERVICE_ARGS.iter().map(OsStr::new));
-        launcher::spawn_detached(&exe, &args).map(drop)
+        let spawned = launcher::spawn_detached(&exe, &args)?;
+        if let Ok(mut held) = slot.lock() {
+            *held = Some(spawned);
+        }
+        Ok(())
     };
-    launcher::ensure_running_with(
+    let ready = launcher::ensure_running_with(
         &paths.runtime_dir,
         allow_start,
         LauncherConfig::default(),
         &spawn,
-    )
-    .await
-    .map_err(|e| Box::new(launch_error(&e)))?;
+    );
+    // ⟨M08 W4-RF3b, item 7⟩ A runtime this call started that exits on the instance lock (held
+    // by a running `heimdall doctor` or `heimdall support bundle` reading the stopped store) is
+    // reported at once, with the lock's own text and `retry_after`, not after the start's wait.
+    let started = tokio::select! {
+        started = ready => started,
+        () = refused_by_the_instance_lock(&child, &paths) => {
+            return Err(Box::new(crate::service_cmd::lock_held()));
+        }
+    };
+    started.map_err(|e| {
+        // ⟨M08 U2b-3b; ADR-0014 H4⟩ No runtime serves: a damaged or newer store is named as
+        // such, with its recovery choices, never as "not running" or a start timeout.
+        Box::new(
+            crate::state_cmd::state_refusal(&paths.state_dir).unwrap_or_else(|| launch_error(&e)),
+        )
+    })?;
 
     let stream = open_stream(&paths).await?;
     let required: BTreeSet<String> = std::iter::once(capability::OPERATIONS_V1)

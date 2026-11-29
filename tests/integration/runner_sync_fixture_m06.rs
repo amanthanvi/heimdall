@@ -54,7 +54,12 @@ pub struct Rig {
 }
 
 pub async fn rig() -> Rig {
-    let w = world();
+    rig_with(world(), Limits::default()).await
+}
+
+/// ⟨M08 W4 SEC-3b⟩ [`rig`] over the world `w`, with the runner's operations limits `limits`
+/// (a shorter `operation_retention` for the history-growth workload).
+pub async fn rig_with(w: World, limits: Limits) -> Rig {
     // The runner's own environment permits automatic work under its standing policies (the
     // owner's setup choice on a real runner), so the fixture grant's re-validation holds and
     // a narrowing shows only its own effect.
@@ -78,7 +83,7 @@ pub async fn rig() -> Rig {
         environment: w.env.clone(),
         adapters: Vec::new(),
         stage_hook: Arc::new(NoStageHook),
-        limits: Limits::default(),
+        limits,
         default_window: 12 * HOUR,
         projection: None,
     })
@@ -307,7 +312,10 @@ impl Controller {
             .unwrap()
     }
 
-    /// A ledger entry for `grant` and pair `h1`, valid until `valid_before`.
+    /// A ledger entry for `grant` and pair `h1`, valid until `valid_before`. ⟨M08 W4 SEC-1,
+    /// S2-04⟩ Its key ID names the runner's environment and the grant, as a remote issuance's
+    /// does (`heimdall:<environment>:<grant>:<serial>`): this ledger's record of issuing for
+    /// that runner's grant, which a reconciliation reads as the grant's delivery there.
     pub fn entry(&self, grant: &GrantId, valid_before: Timestamp) -> IssuanceEntry {
         let n = self.serial.fetch_add(1, Ordering::SeqCst) as u8;
         IssuanceEntry {
@@ -317,7 +325,11 @@ impl Controller {
             pair: pair("h1"),
             bounds: CertificateBounds {
                 serial: u64::from(n),
-                key_id: format!("heimdall:fixture:{n}"),
+                key_id: format!(
+                    "heimdall:{}:{}:{n}",
+                    self.pin.environment.as_str(),
+                    grant.as_str()
+                ),
                 principal: principal_for(&pair("h1")),
                 valid_after: t0(),
                 valid_before,

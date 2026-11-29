@@ -436,6 +436,53 @@ classify(record, marker, hash, now)`).
   request; the runtime cannot distinguish a 38-day-old retry from new work.
 * Purge never touches tombstones, policies, decisions, issuance entries, grant
   anchors, environment identity, or any unresolved operation and its receipts.
+* ⟨2026-11-27, M08 W4 SEC-3b; the orchestrator's ruling of 2026-11-26, R1 to R4 and the
+  override⟩ **Amended for a runner's authority history** (S2-05; ADR-0012 §7 item 4 has the
+  same amendment). The retention pass (`Operations::tick`) also prunes a runner's history, on
+  time the time gate accepted only (never under `TIME_UNCERTAIN`) and only on a runner's store
+  (`Txn::prune_runner_history`); every other store is untouched, as above:
+  - **R1, tombstones.** A known-grant tombstone goes only when its grant's row is terminal,
+    `revoked` or, ⟨widened 2026-11-27, ruling on SEC-3b; M08 W4 SEC-3b-F⟩, `expired` for a revoke
+    delivered after the grant had already ended (terminal; `denied_ancestor` denies by that state, through every descendant), every
+    descendant is terminal, `now ≥ max(the grant's deadline, the latest descendant's) +
+    retention.operations`, and nothing live remains (no key or certificate in the runner's
+    signer, no unreleased binding, grant reference, held slot, slot reference or open owned
+    connection). The controller's `issuance_log` is never touched. A late redelivery of the
+    revoke converges on the `revoked` row. A **bare tombstone** (a delivered `grant_revoke` for
+    a grant ID the runner does not hold) goes at `revoked_at` + the contract's absolute maximum
+    window + `retention.operations`. The contract states no absolute maximum
+    (`session.max_window` is unbounded, and a runner's own configured window is not used), so
+    the design's 30-day fallback applies (`GRANT_WINDOW_FALLBACK`).
+  - **R2, policy revisions.** A revision in force is never pruned. A lifted one goes
+    `retention.operations` after its producing controller confirmed the lift (a complete
+    authority report served to that controller showed it lifted, and that controller's session
+    then went on: its resynchronization records the lift in the same commit before its time
+    sample; `heimdall_runtime::runner`, "Lift confirmation"), or after the later of the lift and
+    the producer's revocation.
+  - **R3, effect acknowledgements.** A `grant_revoke`'s goes `retention.operations` after it
+    was applied, once its producer is revoked, or once its grant has no tombstone; a pause's or
+    cutoff's never while the revision it names is in force, and goes with that revision or
+    `retention.operations` after it was applied once the revision is lifted.
+  - **R4, widening records.** A pending paired record past its deadline is settled `expired`
+    by the pass (with its lapse answer, `DECISION_STALE` / `approval_lapsed`); before this it
+    stayed `pending`. A settled record (approved with its result, denied, expired, stale,
+    withdrawn) is purged `retention.operations` after its decision, side row then decision,
+    leaving an expired-key marker of its caller-namespaced key until `marker_until`: a replay
+    of the key is `REQUEST_EXPIRED` until then (`Txn::purge_settled_widening`,
+    `widening::submit_bound`). An approved record with no result (`OUTCOME_UNKNOWN`) is never
+    purged. ⟨2026-11-29, M08 W4-RF4; ruling on W4A-4⟩ The purge runs only on a runner's store,
+    and only on paired records (those whose `remote_widening` side row is `paired`): a local
+    widening record (`route add`, `transport enable`), on any store, and every decision on
+    every other store, is never purged. On a runner after a restore, this purge is the second
+    reason a decision reference can be unrecorded (§19.3, H13's unrecorded references).
+  - **The caps, and the override.** What has no authority effect on the runner is capped,
+    with `BACKPRESSURE` and nothing recorded past a cap: bare tombstones (256 per producer, 1,024
+    in total), in-force revisions whose scope matches nothing on the runner (256 per producer),
+    and pending paired widening records (32 per client, 128 in total). **A narrowing with an
+    authority effect is never refused**: a revoke of a grant the runner holds, and a pause or
+    cutoff whose scope matches a runner object, always land; in-force revisions are coalesced
+    per `(producer, scope_key, kind)` (one row, a cutoff only shortening it). A refused effect
+    stays in the controller's outbox, so its issuer barrier stays closed (fail closed).
 
 ## 8. Events and cursors (spec §11.5, §11.2; `contract::event`, `app::events`)
 
@@ -519,6 +566,13 @@ classify(record, marker, hash, now)`).
   required-nullable). Readers stay lenient and accept their omission.
 * **⟨rev2⟩ Hello `interaction`** defaults to `non_interactive` when omitted (older
   clients cannot accidentally become attendable).
+* **⟨2026-11-26, M08 U7b D01⟩** Heimdall 1.0 retires `session.strict_disconnect`
+  and removes it from `schemas/configuration/config.schema.json`. A configuration
+  that still sets the key fails at load with `USAGE_ERROR` and names
+  `heimdall access ensure --strict` and
+  `heimdall access connection-policy --policy <id> --existing strict`.
+  A post-1.0 file default would be narrowing-only and OR'd into the effective
+  strict flag derived from the request and policy.
 
 ## 10. Time rules referenced by the contract ⟨rev2⟩ (spec §6.2, §6.4; ADR-0005 §3.6; review F01; ruling 1)
 
@@ -2473,6 +2527,21 @@ orchestrator's rulings, applied in M06 wave 1. Readings 3, 4, 6, 8, 10–13, 15 
 | 16 | Key-fingerprint uniqueness is scoped per runner and role table; policy-revision identity is producer-scoped `(scope_key, producer, revision)` with a runner-side order (`runner_seq`) and composing narrowing effects — migration 0009 amended in place before any writer (unmerged, unreleased); recovery and purge cases before writers, transport writers included (ruling 3: `placeholder_discarded_tables_have_no_writer`) | M06-W0-R05 | 0009, U4, store |
 | 17 | The local owner keeps its global bypass. A paired caller, owner role included, gets client-scoped ownership (principal and client) plus only its role-permitted environment views and the named cross-controller narrowing powers (ADR-0012 §7.2, §8); no blanket bypass for observe, cancel or binding ownership; visibility on every delivery path (event pages, resumed and live subscriptions) | M06-W0-R03 | app, domain, ipc (W1) |
 
+**⟨amended 2026-11-26, M08 W4 SEC-3a (S2-01); the orchestrator's ruling⟩ Ruling 7's `route prefer`
+is local-only.**
+- Ruling 7 itself is unchanged on the local endpoint: a preference among consented routes needs no
+  decision, and its request ID is optional.
+- A **paired** session's `route.prefer` is refused before the request fence with
+  `INTERACTION_REQUIRED` / `local_owner_required`, as all runner-local configuration is (ADR-0012
+  §3.10, amended the same day), and nothing is written.
+  - No shipped client sends it over a paired session.
+  - The old paired path could leave a pending record with no executor, which fails open.
+- The test is `tests/integration/request_epoch.rs`
+  `s2_01_paired_owner_cannot_run_runner_local_configuration_and_writes_nothing`, where
+  `route.prefer` is one of the excluded kinds.
+- **Post-1.0:** a route preference set from the controller would come as a delivered effect with
+  its own executor, never as a pending record.
+
 ### 18.6 Revision 6.2 (M06 wave 2)
 
 Additive changes the wave-2 units (the paired runtime, U2, U3, U56) needed; the integrator
@@ -2740,7 +2809,7 @@ release --request-id` arrive with their checks); H11 (M08 U3c), H12 and H15 (U2b
 | H3, Q8 | `state status|restore|reset|repair` skeletons; `StateStatus`, `RestoreReport`, `ResetReport`, `RepairReport`; §19.4's authority rule | same | U2b |
 | H4, H10 | `state_corrupt`, `state_newer_than_build`, `state_restored_authority_ended`, `client_quarantined_after_restore`, `invitation_void_after_restore`, `exposure_disabled_after_restore`; one event type `state_restored` (declared by name; `EventType` gains it with its emitter) with `StateRestoredPayload` | `envelope::reason::REV7`, `contract::lifecycle` | U2b |
 | H5 | `executable_moved` (a name) | `contract::lifecycle` | U2b |
-| H6 | `migration_backup`, `earlier_store_generation`, `previous_binary`, `git_block_moved` (names; `RemainingArtifactKind` gains them with their emitters) | `contract::lifecycle::residue_kind` | U2b |
+| H6 | `migration_backup`, `earlier_store_generation`, `previous_binary`, `git_block_moved` (names; `RemainingArtifactKind` gains them with their emitters); ⟨2026-11-29, M08 W4-RF4; ruling on W4B-3⟩ `log`, a file in Heimdall's log directory (ADR-0014 §3.4's "logs"); ⟨2026-11-29, M08 W4-RF4; review W4B-8⟩ `git_block_moved` is also the rollback preview's finding code, registered in `contract::doctor::finding::M08` | `contract::lifecycle::residue_kind` | U2b |
 | H7 | `BuildProvenance` | `contract::lifecycle` | U3 |
 | H8 | — (§19.1) | — | M08 candidate |
 | H9 | Migration 0014 | `crates/store/migrations/0014_restore_epoch.sql` | U2b writers |
@@ -2766,6 +2835,76 @@ retry must be refused, not bound at receipt. The role checks and the uninstall-f
 come before the epoch check and the request ledger, so a frame refused for its role or its
 admission appends nothing, and a frame refused for its role gets the role refusal (stamped with
 its frame epoch) even when that epoch is stale.
+
+**H13's ledger is bounded (orchestrator ruling, 2026-11-26; M08 W4 U2b-3a, U2b-3a-F).** The
+request ledger keeps ADR-0014 §3.6 step 4's retention: it drops an entry only after its settled
+key's marker window (a key's settlement is kept by the ledger's digest once its operation is
+purged), and never one whose settlement is unknown. Within the window nothing can be dropped, so a
+new request key is refused before any append, `BACKPRESSURE` (retryable, effect `none`, next
+`retry_after` with `retry_after_ms`), at a hard cap on live entries:
+- **262,144 live entries** (`LEDGER_LIMIT`, about 12 MiB), whoever asks;
+- **the last 65,536 reserved for the local owner** (`LEDGER_OWNER_RESERVE`), counted from the
+  ledger's length: every other caller (every non-owner caller, and every paired client, paired
+  owners included) is refused once the ledger holds 196,608, so the last 65,536 entries are the
+  local owner's whatever any other principal has sent. Because the count is the ledger's own,
+  this holds across restarts;
+- **32,768 per non-owner caller per runtime lifetime** (`LEDGER_CLIENT_SHARE`), counted in memory
+  and keyed by the caller identity the session carries (principal plus client), covering every
+  non-owner caller — local requester principals included — as well as paired clients other than
+  the local owner (so one requester's flood refuses only that caller, until the reserve line);
+  - **⟨ruling, 2026-11-27⟩ Who the share limits:** **the local owner is exempt, and every caller
+    with a `remote_client` is share-limited, owner role included.** A paired owner is a remote
+    principal; ADR-0012's T-RA5 counts a compromised owner controller among its threats.
+    - The reserve exists so that no remote party can lock the local owner out. It is the
+      local owner's alone: a paired owner stops at the reserve line like every other remote
+      caller, and keeps its share limit too (M08 W4-RF1, W4S-1). Two paired owners in one
+      runtime lifetime, or one across restarts, therefore cannot fill it.
+- **the residual:** because the ledger holds no identifier, the share is counted in memory and
+  resets at a restart, so a principal that floods across restarts can exceed its share, but never
+  the owner's reserve. Since S2-01, a paired client cannot restart the runtime remotely.
+
+A retry of a key already in the ledger is deduplicated (no append) and still answered at the
+cap. Nothing is evicted to make room. The forms with no request ID (a policy's pause, cutoff or
+stop, a client's revocation) append nothing and are never refused by the cap. With the default retention
+(7 days, then the 30-day marker) the limit allows about 7,000 new request keys a day in the
+steady state.
+
+**H13's unrecorded decision references after a restore (orchestrator ruling, 2026-11-26; M08 W4
+U2b-3a-F, option A).** Once the restore epoch is above 0, a `dec_` reference with no recorded
+decision answers `DECISION_STALE` / `restore_epoch_stale` (effect `none`, next `fix_request`),
+never `NOT_FOUND`, and writes nothing. Every decision minted under the current epoch is recorded
+in the current generation, and decision records are never purged on any store except a
+runner's, where R4 purges settled paired widening records after the retention period (§7.4,
+R4). So an unrecorded reference cannot be a current decision that can still be decided.
+⟨2026-11-29, M08 W4-RF4; ruling on W4A-4⟩ On a runner it is either a decision raised before the
+restore or a paired record R4 settled and purged. Both mean the reference cannot be decided and
+the request must be made again, so the answer is the same, and its message names both causes:
+"this decision is not recorded on this runner: it was raised before the state was restored, or
+it was settled and purged after the retention period; request it again". A recorded decision
+keeps its existing answers, and at epoch 0 an unrecorded reference keeps `NOT_FOUND`. The post-1.0 alternative (option B) is to carry the
+restore epoch in the `dec_` ID format.
+
+**H13's `access release` request IDs (orchestrator ruling, 2026-11-26; M08 W4 U2b-3a,
+U2b-3a-F).** `access release` is idempotent by effect, not journaled: a reused `--request-id`
+that names another binding releases that binding, with no `REQUEST_CONFLICT` (a repeated release
+of an already-released binding answers `already_released`). The CLI mints no request ID when
+`--request-id` is not given. Journaling `access release` is post-1.0, if it is ever wanted.
+
+**`credential_lifecycle.cause` values for cutoffs (contract-owner ruling, 2026-11-26; M08 W4
+SEC-5, SEC-5F).** `policy_cutoff` and `cutoff_fired_while_time_uncertain` are approved additive
+values of `CredentialLifecycle.cause` (an existing optional `Option<String>` key on
+`credential_lifecycle`, D5), emitted on `expired` events when a grant ends at a policy cutoff or
+at a cutoff that fired under uncertain time. `crates/contract/src/event_payload.rs` and
+`schemas/public-api/declared/event-payload.schema.json` document them; no published live schema
+changes.
+
+**Fail-closed `profile:` and `workspace:` cutoffs from another controller (orchestrator ruling,
+2026-11-26; M08 W4 SEC-5, SEC-5F).** An in-force `profile:`- or `workspace:`-scoped cutoff
+delivered by another controller (including one fired under uncertain time) blocks all of the
+runner's remote issuance on this controller — for every policy, including policies created after
+the cutoff fired — until the attended lift at the runner, because `ReportedPolicy` carries no
+profile or workspace membership in 1.0. Carrying `ReportedPolicy` membership to narrow the block
+to covered policies is the post-1.0 path.
 
 ### 19.4 The restore rule is an authority rule of this contract (H3)
 

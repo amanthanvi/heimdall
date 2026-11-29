@@ -4,6 +4,7 @@
 
 Short, and meant to be read once.
 
+- **Heimdall 1.0 uses the platform-default SSH client.** Client path overrides are deferred to post-1.0.
 - **Programs running as you can use what you can use.** A project's access is separate from
   another project's, but Heimdall does not sandbox programs running under your own account
   from each other. Where real isolation exists, the matrix says which mechanism provides it.
@@ -23,6 +24,17 @@ Short, and meant to be read once.
 - **A sleeping or powered-off machine does no work.** Locking the screen does not stop
   approved background work; sleep, logout and reboot each behave as the status view says.
 - **Uninstalling does not remove lines on remote hosts.** Remove enrollments first.
+- **Uninstalling a remote runner leaves its management lines in the account's
+  `~/.ssh/authorized_keys`.** Uninstall names each one (the line's number and its key's
+  fingerprint) and never edits the file; remove the lines by hand. Removing them automatically
+  is planned for after 1.0.
+- **Direct aliases using your fixed identity use the catalog key when one is
+  approved.** Until then, your own `known_hosts` verifies the host, and doctor
+  identifies that trust source. Managed credentials and required jump hops need
+  an approved catalog key before access is ready.
+- **Windows checks state-file permissions before opening its database.** A process with
+  permission to replace entries or change their permissions can still race startup between
+  the check and the open.
 - **An `issuer init` still at its `written` prompt when its decision expires (15 minutes
   after the registration is shown) leaves an orphan CA key.** The key is in the store, but no
   registration names it. `heimdall issuer status` shows its fingerprint. Recover with
@@ -35,34 +47,66 @@ Short, and meant to be read once.
   no store it recognises and starts a new installation with a new identity, beside the one
   this release keeps. An earlier home that this release adopted is safe: the old build refuses
   it and changes nothing. Every released build knows the layout, so this concerns only
-  pre-release builds against the first candidate (ADR-0014 §3.2 item 8). The same build can
-  also stop this release from starting: if this release's first start on a new home is
-  interrupted before it finishes, and such a build then runs on that home and creates a store
-  of its own, this release refuses to start (`WrongState`) until you remove the file
-  `STAGING-INTENT` from Heimdall's state directory by hand. Nothing is lost: the next start
-  adopts that store.
+  pre-release builds against the first candidate (ADR-0014 §3.2 item 8).
   - A pre-release runner's bridge checks the store's schema before its write transaction and
     does not check it again inside the transaction. So a pre-release build can lose a runner's
     switch to owner-only, but only if it handles a paired session while this release is
     adopting that home's store for the first time. To avoid it, do not run a pre-release build
     on a home that this release will adopt.
-- **A purge that stops while it removes the state store's layout leaves Heimdall unable to
-  start.** If `heimdall uninstall --purge-state` crashes or meets a file-system error after it
-  has deleted the store and before it has removed the pointer file `CURRENT`, the runtime then
-  refuses to start (`state_corrupt`), and running `heimdall uninstall --purge-state` again is
-  refused too ("the state store's pointer is damaged"). Nothing you did not confirm deleting is
-  lost. Until `heimdall state reset` can recover this, the only way out is by hand: remove what
-  is left of `CURRENT`, `STAGING-INTENT`, `REQUEST-LEDGER`, the `generations` folder, and
-  `state.db` with its `-wal`, `-shm` and `-journal` files, and their `.tmp` files, from
-  Heimdall's state directory. After an error the purge's report lists what is left; after a
-  crash the next run says only that the pointer is damaged.
+- **After `heimdall state restore` on a remote runner, re-pair to recover management access.**
+  Restore quarantines all previous clients, including owners (ADR-0014 §3.6). Use a fresh
+  controller with its own management key and verified SSH access to the runner account.
+  `reauthorize_client` is planned for after 1.0.
+
+  1. On the fresh controller, run `heimdall environment add --destination <destination> --account <account> --runner-program <path> --runner-home <path> --runner-sha256 <sha256>`.
+     Confirm the new owner at the runner's prompt and start the runner if prompted.
+  2. On that owner controller, run `heimdall environment revoke-client <environment> <old-client>`
+     for each quarantined client you are replacing.
+  3. On the replacement device, use a fresh management key. Run `heimdall environment join --show-key`
+     to get its public key. On the owner controller, run `heimdall environment invite <environment> --role <owner|requester|viewer> --public-key '<key>'`.
+  4. At the runner's terminal, run `heimdall decision approve <decision>` and confirm it.
+     On the owner controller, repeat the invite with `--request-id <id> --request-epoch <epoch>`
+     from the pending response. Save the returned invitation bundle as a JSON file and give it
+     to the replacement device.
+  5. On the replacement device, run `heimdall environment join <bundle>` and confirm the
+     runner's host key and environment ID. The revoked identity stays refused.
+
+  Restore also ends every grant, pauses standing policies with a cutoff, and disables Iroh
+  exposure. `heimdall state restore` lists each change.
+
+  A controller does not record a runner's report entries for grants it has no delivery record
+  of (a restored controller can lack them), and the recovery is the one above: run
+  `heimdall environment add` as a fresh owner, then revoke the old client and re-invite.
 - **A certificate request reserved just before the runtime restarts can be signed again within
   60 s of the restart,** for the same key and with the same limits. The second certificate is
   never published, and it is still counted as issued.
+- **Per-caller request-ID shares reset when the runtime restarts.** The share of the request
+  ledger of each caller other than the local owner (paired owner clients included) is counted
+  in memory per runtime lifetime, so a principal that floods across restarts can exceed its own
+  share, though never the reserve: the ledger's last 65,536 entries are the local owner's alone,
+  and every paired client, a paired owner too, stops at that line (and a paired client cannot
+  restart a runner remotely).
 - **A `Host` line of yours that names a managed alias is reported only when it names it
   exactly.** `heimdall doctor` and `heimdall setup` report a user `Host` line naming a managed
   alias as a literal (letter case aside). A wildcard pattern (`Host web*`) or a `Match` block
   that would also cover the alias is not reported.
+- **Writing a support bundle needs you present.** `heimdall support bundle --out <file>`
+  writes only after you see the bundle at a terminal and type yes; there is no way to write
+  one without a terminal in 1.0. Scripts and agents use `heimdall support bundle --preview`,
+  which shows the same bytes and writes nothing.
+- **A support bundle's inverse map is written beside the bundle, owner-only, and only where
+  that can be confirmed.** The map resolves the bundle's placeholders, so keep both files off
+  shared storage, and never send the map. A write to a volume that keeps no per-file
+  permissions (exFAT, some network shares) is refused before anything is written.
+- **A support bundle is written only where its two files can be put at their names without
+  replacing anything.** On a filesystem with no such rename (some network shares), the write is
+  refused and nothing is written: write the bundle to a local disk, then copy it.
+- **`heimdall doctor` and `heimdall support bundle` hold the runtime's instance lock briefly
+  while they read a stopped home's state,** so that no runtime starts under the read. A runtime
+  start in that moment is refused: `heimdall service run` says so, a command that starts the
+  runtime on demand says so as soon as the runtime it started stops, and the login entry's start
+  writes one line saying it yielded. Retry when the read finishes. Neither command holds the lock
+  while it waits for your answer.
 - **Only the combinations in the compatibility matrix were tested.** Others may work.
 - **The Iroh transport is not in this release.** It is a preview you can build from source
   (`cargo build --features iroh`), with no support claim. Direct and jump routes work without it.
@@ -70,6 +114,38 @@ Short, and meant to be read once.
 - **A remote runner you cannot reach hears about a revoke, pause or cutoff when it reconnects.**
   Until then its certificates already issued stay valid until they expire; the status view
   shows the latest such expiry.
+- **A cutoff on a profile or workspace scope, fired from another controller, blocks all of the
+  runner's remote issuance until the attended lift.** Because a runner's authority report does not
+  carry per-policy profile or workspace membership in 1.0, this controller fails closed for every
+  policy on that runner until an attended lift clears the cutoff at the runner. Post-1.0,
+  `ReportedPolicy` membership will narrow this.
+- **A runner value that fits its field's grammar is relayed as reported.** Heimdall screens a
+  paired runner's answers to each field's grammar and replaces free text, but a value that fits
+  its field's grammar (for example a token-shaped string or a path-shaped string) is relayed as
+  reported.
+- **A remote runner's authority report has a size limit (768 KiB), and no paging in this
+  release.** The runner keeps its revocations, delivered pauses and cutoffs, and requests for
+  approval only as long as they matter, then prunes them (`retention.operations`; 30 days more
+  for a revoke of a grant ID it never held), and it limits what has no effect on it: 256 such
+  revokes per controller and 1,024 in all, 256 pauses or cutoffs per controller of scopes that
+  match nothing on it, and 32 pending approval requests per controller and 128 in all. A revoke
+  of a grant the runner holds, and a pause or cutoff of its own policies, are never refused. The
+  report is proved within its limit for this envelope: up to 1,024 revokes of grant IDs it never
+  held; up to 500 grants revoked within their window plus the retention, each with up to 2
+  delegated grants; up to 400 delivered pauses and cutoffs of every controller together (in
+  force, or lifted and not yet pruned); up to 64 standing policies; up to 96 installed
+  certificates; up to 16 grants waiting for their issuer, of up to 8 destination accounts each;
+  and up to 128 pending approval requests (these are not in the report). Past the limit the
+  runner refuses the report whole and every controller's remote issuance for it stays closed;
+  `heimdall environment status` and `heimdall doctor` say the runner's authority report is over
+  its size limit and that remote issuance stays closed until history ages out. It reopens by
+  itself at the first resynchronization under the limit. To reopen sooner, revoke the controller
+  that flooded the runner (`heimdall environment revoke-client`), then lift its pauses and
+  cutoffs at the runner.
+- **The Iroh serve child does not limit its connections.** Like the rest of the Iroh transport it
+  is a preview (above): it admits only the clients on its allowlist, but an enrolled client can
+  hold many connections open, each with its own connection to the local SSH server, and the
+  serve child has no cap or idle timeout for them. Revoking the client ends them.
 - **A Windows computer can control runners only as their owner,** not as a limited (viewer or
   requester) client. Limited roles also need a runner whose SSH server settings Heimdall can
   verify; anywhere else the runner stays owner-only.
@@ -83,5 +159,23 @@ Short, and meant to be read once.
   the route unreadable, and other commands say why. If `SystemDrive` is also set to a network
   share, Heimdall's request to Windows for that folder can reach the share before Heimdall
   rejects the answer.
+- **On Windows, a linked Git worktree is recognized only when its pointers pass through no
+  link.** If the path in a worktree's `.git` file, or in the back-link Git keeps for it, passes
+  through a symbolic link or a junction, Heimdall does not follow it, because a link can lead to
+  a network share. That worktree is then not treated as part of its main checkout's workspace.
+- **Git reads the system Git file, and the files it includes, itself.** Before `doctor` or a
+  setup preview asks Git anything, Heimdall reads your global Git files and the files they
+  include. When one of them is on a remote path, or on Windows is reached through a link that
+  leads to one, Heimdall reads nothing there and runs no Git at all. The system Git file (the
+  one your Git installation or your administrator keeps) is different: Git reads it, and every
+  file it includes, each time it starts, as it does for every Git command you run. So if that
+  file includes a file on a network share, Heimdall's first Git query reaches the share.
 - **What was not run before this release:** see the release notes. Rows that needed
   machines or accounts that were not available are listed there as not run, not as passed.
+- **A restore stops when the state it would replace holds a record it cannot read.** If a
+  delivered pause or cutoff, a runner's acknowledgement of one, or the latest accepted time in
+  the current state is damaged, `heimdall state restore` says which, changes nothing (the
+  earlier generation is untouched), and every later restore over that state stops the same
+  way: skipping the record could lose a stricter cutoff, pause or clock floor. For a remote
+  runner, recover with a fresh owner through `heimdall environment add`, as in the re-pairing
+  steps above.

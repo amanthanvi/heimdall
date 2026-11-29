@@ -28,8 +28,8 @@ use std::time::Duration;
 use heimdall_support::{
     BuildId, BuildInfo, Bundle, BundleError, BundleInput, Code, FILES, Field, Finding, FreeText,
     Ident, IdentKind, LogRecord, MANIFEST_FILE, MAX_BUNDLE_BYTES, Operation, Options,
-    PREVIEW_BEGIN, PREVIEW_END, PlatformInfo, RowCount, Secret, Setting, SshClient, StatusRow,
-    StoreContents, StoreInput, Timestamp, Version, build,
+    PREVIEW_BEGIN, PREVIEW_END, PlatformInfo, RowCount, Safe, Secret, Setting, SshClient,
+    StatusRow, StoreContents, StoreInput, Timestamp, Value, Version, build,
 };
 use proptest::prelude::*;
 use proptest::test_runner::{RngSeed, TestCaseError, TestError, TestRunner};
@@ -512,11 +512,11 @@ fn fixture(p: &Plants) -> BundleInput {
             rows: vec![
                 RowCount {
                     table: p.code("store.table", "grants"),
-                    count: 3,
+                    count: Value::Safe(Safe::Count(3)),
                 },
                 RowCount {
                     table: Code::new("operations"),
-                    count: 12,
+                    count: Value::Safe(Safe::Count(12)),
                 },
             ],
             operations: vec![Operation {
@@ -1409,7 +1409,8 @@ fn include_identifiers_never_bypasses_secret_checks() {
         assert_no_leak(&text, &base, slot, v, 6);
     }
     // Positive control: an identifier that passes is included as itself, not
-    // pseudonymized, and the inverse map is empty.
+    // pseudonymized; ⟨M08 U6b⟩ the inverse map holds only the labels and key comments, the
+    // two kinds inclusion never writes as they are.
     let host = format!("included-{}.fixture.invalid", run_name());
     let bundle = built(
         &Plants::default().with("claims.host", host.clone()),
@@ -1420,7 +1421,13 @@ fn include_identifiers_never_bypasses_secret_checks() {
         files["capabilities.json"]["claims"][0]["fields"]["host"] == host,
         "a passing identifier was not included"
     );
-    assert!(bundle.inverse_map().is_empty());
+    assert!(
+        bundle
+            .inverse_map()
+            .iter()
+            .all(|(_, kind, _)| matches!(kind, IdentKind::Label | IdentKind::KeyComment)),
+        "an identifier of an includable kind was pseudonymized with inclusion on"
+    );
     assert!(manifest(&bundle)["identifiers"] == "included");
 }
 
@@ -1479,8 +1486,96 @@ fn the_inverse_map_is_not_in_the_bundle() {
         );
     }
     assert!(bundle.preview().contains("must not be sent"));
-    // With identifier inclusion nothing is pseudonymized, so the map is empty.
-    assert!(built(&p, include()).inverse_map().is_empty());
+    // ⟨M08 U6b⟩ With identifier inclusion only the labels and key comments are still
+    // pseudonymized, so the map holds exactly those (one slot of each), and the preview
+    // still says the map must not be sent.
+    let included = built(&p, include());
+    let kinds: Vec<IdentKind> = included.inverse_map().iter().map(|(_, k, _)| k).collect();
+    let expected = IDENT_SLOTS
+        .iter()
+        .filter(|(_, k, _)| !k.includable())
+        .count();
+    assert!(
+        kinds.len() == expected && kinds.iter().all(|k| !k.includable()),
+        "with inclusion the inverse map holds an includable kind"
+    );
+    assert!(included.preview().contains("must not be sent"));
+}
+
+/// ⟨M08 U6b; m08-plan U6b "identifier inclusion never exports a word-like value typed as an
+/// identifier, unless its type is an enumerated identifier kind"⟩ With `--include-identifiers`
+/// a word-like value typed as a label or a key comment stays a pseudonym, and the same value
+/// typed as one of the six enumerated kinds is written as itself.
+#[test]
+fn labels_and_key_comments_stay_pseudonyms_with_inclusion() {
+    assert_eq!(
+        IdentKind::INCLUDABLE,
+        [
+            IdentKind::User,
+            IdentKind::Host,
+            IdentKind::Alias,
+            IdentKind::Path,
+            IdentKind::Fingerprint,
+            IdentKind::HeimdallId,
+        ]
+    );
+    for kind in [IdentKind::Label, IdentKind::KeyComment] {
+        assert!(!kind.includable(), "{kind:?} is includable");
+    }
+    // A word-like value every identifier check accepts (the index after a separator, so the
+    // trailing digits stay within the word rule's six): the checks cannot tell it from a
+    // short secret, so only its kind decides.
+    let word = run_name();
+    let label_slots: Vec<&str> = IDENT_SLOTS
+        .iter()
+        .filter(|(_, k, _)| !k.includable())
+        .map(|(s, _, _)| *s)
+        .collect();
+    assert!(
+        label_slots.len() >= 2,
+        "the fixture has a label and a comment"
+    );
+    let mut p = Plants::default();
+    for (i, slot) in label_slots.iter().enumerate() {
+        p = p.with(slot, format!("{word}-{i}"));
+    }
+    // A fixed host name, so no piece of it is a piece of the planted words.
+    let host = "included-host.fixture.invalid".to_owned();
+    p = p.with("claims.host", host.clone());
+    let bundle = built(&p, include());
+    let text = masked(text_of(&bundle));
+    let base = baseline(include());
+    for (i, slot) in label_slots.iter().enumerate() {
+        assert_no_leak(&text, &base, slot, &format!("{word}-{i}"), 6);
+    }
+    let files = files_json(&bundle);
+    assert!(
+        files["capabilities.json"]["claims"][0]["fields"]["host"] == host,
+        "the host name was not included"
+    );
+    let setup = &files["setup.json"]["setup"][0]["fields"];
+    let label = setup["label"].as_str().unwrap_or("");
+    assert!(
+        label.starts_with("label-") && is_pseudonym(label),
+        "the label is not a pseudonym"
+    );
+    let comment = files["doctor.json"]["findings"][0]["fields"]["key_comment"]
+        .as_str()
+        .unwrap_or("");
+    assert!(
+        comment.starts_with("comment-") && is_pseudonym(comment),
+        "the key comment is not a pseudonym"
+    );
+    for (i, slot) in label_slots.iter().enumerate() {
+        let planted = format!("{word}-{i}");
+        assert!(
+            bundle
+                .inverse_map()
+                .iter()
+                .any(|(_, _, value)| value == planted),
+            "{slot}: the pseudonymized value is not in the inverse map"
+        );
+    }
 }
 
 #[test]
@@ -1861,5 +1956,42 @@ fn arbitrary_identifiers_are_pseudonymized_or_withheld() {
             }
             Ok(())
         },
+    );
+}
+
+/// ⟨M08 W4-RF1, W4U-03; m08-plan U6 (U6a's review)⟩ Under `--include-identifiers` a path is
+/// written as itself only when none of its segments looks random. Random letters-only
+/// directory names of this run, every length from 17 to 40 letters in both casings, and
+/// consonant runs (a low vowel density) of 8 to 16 letters, each withhold the whole path:
+/// neither the name nor the path reaches the bundle. A word-like path is still written as
+/// itself. Withholding more is the safe direction.
+#[test]
+fn random_looking_path_segments_are_withheld_under_inclusion() {
+    const LOWER: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
+    const CONSONANTS: &[u8] = b"bcdfghjklmnpqrstvwxz";
+    let mut names = Vec::new();
+    for len in 17..=40 {
+        names.push(pick(LOWER, len));
+        names.push(pick(LOWER, len).to_uppercase());
+    }
+    for len in 8..=16 {
+        names.push(pick(CONSONANTS, len));
+    }
+    let mut written = Vec::new();
+    for name in &names {
+        let p = Plants::default().with("doctor.path", format!("/srv/fixture/{name}/config"));
+        if text_of(&built(&p, include())).contains(name.as_str()) {
+            written.push(format!("{} letters (sha256 {})", name.len(), digest(name)));
+        }
+    }
+    assert!(
+        written.is_empty(),
+        "random-looking path segments were written as themselves: {written:?}"
+    );
+    let path = "/srv/fixture/projects/config";
+    let p = Plants::default().with("doctor.path", path);
+    assert!(
+        text_of(&built(&p, include())).contains(path),
+        "a word-like path was withheld"
     );
 }

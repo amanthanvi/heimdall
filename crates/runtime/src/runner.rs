@@ -34,6 +34,16 @@
 //! report (§7.4's order: effects, then the report). The gate only ever refuses: every
 //! issuance check that follows it is unchanged.
 //!
+//! ⟨M08 W4 SEC-3b, R2; ADR-0012 §7.4 as amended 2026-11-27⟩ **Lift confirmation.** A lifted
+//! delivered revision is pruned only once its producing controller recorded the lift
+//! (`heimdall_store::ext_effects::Txn::prune_runner_history`). No request carries that, so
+//! the runner takes the controller's own order as the evidence: when a complete authority
+//! report served to a session showed that controller's own revisions lifted
+//! ([`RunnerRuntime::note_lifts_shown`]), the next request of that session (the time
+//! challenge of the controller's resynchronization, sent only after its reconciliation,
+//! which records each lift it saw, committed) confirms them. A session that ends first, or a
+//! delivered effect in between, confirms nothing: nothing is then pruned for it.
+//!
 //! **Runner-local decisions** (⟨M06 W3; ADR-0006 §18.7 item 7⟩, [`runner_local`]): the
 //! runner's own `issuer_trust` and time-source designation, the `meta` keys
 //! `runner_issuer_trust:<fp>` and `runner_time_source` (§18.6 reading (b): authority-bearing,
@@ -85,6 +95,10 @@ pub struct RunnerRuntime {
     /// The sessions served the authority report since their last delivered effect (module
     /// docs, "The per-session issuance gate").
     resynced: std::sync::Mutex<std::collections::BTreeSet<(u64, ClientId)>>,
+    /// ⟨M08 W4 SEC-3b, R2⟩ Per session, the producer's own lifted revisions (`(scope_key,
+    /// revision)`) the last complete report served to it showed (module docs, "Lift
+    /// confirmation").
+    lifts_shown: std::sync::Mutex<LiftsShown>,
     /// ⟨M06 W3 grant-path⟩ Called when an install completed a grant's certificates
     /// ([`Self::on_issued`]).
     issued: std::sync::Mutex<Option<IssuedHook>>,
@@ -115,6 +129,11 @@ pub type IssuedHook = Arc<dyn Fn(&GrantId) + Send + Sync>;
 /// (it is then gated again: fail closed).
 const RESYNCED_SESSIONS: usize = 256;
 
+/// ⟨M08 W4 SEC-3b, R2⟩ Per `(connection, controller)`, the producer's own lifted revisions a
+/// complete report showed it (at most [`RESYNCED_SESSIONS`] sessions: a forgotten one is
+/// simply not confirmed, which prunes nothing).
+type LiftsShown = std::collections::BTreeMap<(u64, ClientId), Vec<(String, u64)>>;
+
 impl std::fmt::Debug for RunnerRuntime {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RunnerRuntime")
@@ -141,13 +160,18 @@ impl RunnerRuntime {
         policy: RunnerTimePolicy,
         lifetime: RunnerLifetime,
     ) -> Self {
-        let time = Arc::new(RunnerTime::new(Arc::clone(&clock), policy));
+        let time = Arc::new(RunnerTime::new(
+            Arc::clone(&store),
+            Arc::clone(&clock),
+            policy,
+        ));
         Self {
             issuance: RunnerIssuance::new(Arc::clone(&store), Arc::clone(&clock), time, vault),
             store,
             clock,
             lifetime,
             resynced: std::sync::Mutex::default(),
+            lifts_shown: std::sync::Mutex::default(),
             issued: std::sync::Mutex::default(),
             binder: std::sync::Mutex::default(),
         }
@@ -213,6 +237,46 @@ impl RunnerRuntime {
     /// it reads a fresh report.
     pub fn note_effect_delivered(&self, controller: &ClientId, connection: u64) {
         self.resynced().remove(&(connection, controller.clone()));
+        self.lifts().remove(&(connection, controller.clone()));
+    }
+
+    fn lifts(&self) -> std::sync::MutexGuard<'_, LiftsShown> {
+        self.lifts_shown
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// ⟨M08 W4 SEC-3b, R2⟩ The complete report just served to the session `(controller,
+    /// connection)` showed these of the controller's own revisions lifted (module docs, "Lift
+    /// confirmation"). Replaces what an earlier report of the session showed.
+    pub fn note_lifts_shown(
+        &self,
+        controller: &ClientId,
+        connection: u64,
+        shown: Vec<(String, u64)>,
+    ) {
+        let mut lifts = self.lifts();
+        if shown.is_empty() {
+            lifts.remove(&(connection, controller.clone()));
+            return;
+        }
+        lifts.insert((connection, controller.clone()), shown);
+        while lifts.len() > RESYNCED_SESSIONS {
+            lifts.pop_first();
+        }
+    }
+
+    /// ⟨M08 W4 SEC-3b, R2⟩ The session `(controller, connection)` sent a request after its
+    /// report: the lifts that report showed it are confirmed (module docs, "Lift
+    /// confirmation"). A store failure confirms nothing (nothing is then pruned for it).
+    fn confirm_lifts(&self, controller: &ClientId, connection: u64) {
+        let Some(shown) = self.lifts().remove(&(connection, controller.clone())) else {
+            return;
+        };
+        let at = self.clock.wall();
+        let _ = self
+            .store
+            .transaction(|tx| tx.confirm_remote_lifts(controller, &shown, at));
     }
 
     /// Whether the session `(controller, connection)` may prepare and install now.
@@ -275,6 +339,10 @@ impl RunnerRuntime {
             client: controller.clone(),
             connection,
         };
+        // ⟨M08 W4 SEC-3b, R2⟩ A request after a complete report (the controller's time sample
+        // comes after its reconciliation committed): the lifts that report showed are
+        // recorded on the controller.
+        self.confirm_lifts(&controller, connection);
         match request {
             RunnerRequest::PrepareRemoteGrant {
                 grant,
@@ -309,10 +377,9 @@ impl RunnerRuntime {
                 ok(installed)
             }
             RunnerRequest::TimeChallenge => {
-                let time = self.time();
                 let data = self
-                    .store
-                    .transaction(|tx| Ok(time.challenge(tx, &session)))?
+                    .time()
+                    .issue_challenge(&session)
                     .map_err(time::TimeRefusal::to_error)?;
                 ok(data)
             }
@@ -320,10 +387,9 @@ impl RunnerRuntime {
                 nonce,
                 controller_time,
             } => {
-                let time = self.time();
                 let data = self
-                    .store
-                    .transaction(|tx| Ok(time.respond(tx, &session, nonce, *controller_time)))?
+                    .time()
+                    .respond(&session, nonce, *controller_time)
                     .map_err(time::TimeRefusal::to_error)?;
                 ok(data)
             }
@@ -382,11 +448,23 @@ impl RunnerRuntime {
     }
 }
 
-/// ⟨M06 W3; ADR-0006 §18.7 item 7⟩ Apply one runner-local decision (module docs,
-/// "Runner-local decisions") to this runner's store, at `now`. `attended`: the asking session
-/// is an attended local owner (the CLI's direct path passes `true` only after its typed
-/// confirmation on a terminal). Who asks is the caller's check; this function refuses only a
-/// widening form without attendance, a store that is not a runner's, and invalid input.
+pub(crate) fn check_runner_local_attendance(
+    request: &RunnerLocalRequest,
+    attended: bool,
+) -> Result<(), OpError> {
+    if request.is_widening() && !attended {
+        return Err(OpError::new(
+            Code::InteractionRequired,
+            "this runner-local decision needs the owner attending at this runner's terminal",
+        )
+        .with_effect(EffectStatus::None));
+    }
+    Ok(())
+}
+
+/// Apply a runner-local decision directly while the runtime is offline. The CLI holds the
+/// instance lock and supplies `attended` after the owner's terminal confirmation. The live
+/// dispatcher uses the same attendance check before its request fence.
 ///
 /// * `trust_issuer`: `controller` must be an **active owner** client; the CA key must be one
 ///   OpenSSH public key line, whose fingerprint the runner computes. Adds (or replaces) the
@@ -397,23 +475,24 @@ impl RunnerRuntime {
 ///
 /// # Errors
 ///
-/// `INTERACTION_REQUIRED` for an unattended widening form; `CAPABILITY_UNAVAILABLE` with
-/// `driver_unavailable` on a store that is not a runner's, or `role_insufficient` for a
-/// controller or client that is not an active owner; `USAGE_ERROR` for a CA key that is not
-/// one public key line; `STATE_UNAVAILABLE`.
+/// `INTERACTION_REQUIRED` for an unattended widening form, `CAPABILITY_UNAVAILABLE` for a
+/// non-runner store or a non-owner target, `USAGE_ERROR` for invalid input, or `STATE_UNAVAILABLE`.
 pub fn runner_local(
     store: &Store,
     now: Timestamp,
     attended: bool,
     request: &RunnerLocalRequest,
 ) -> OpResult<serde_json::Value> {
-    if request.is_widening() && !attended {
-        return Err(OpError::new(
-            Code::InteractionRequired,
-            "this runner-local decision needs the owner attending at this runner's terminal",
-        )
-        .with_effect(EffectStatus::None));
-    }
+    check_runner_local_attendance(request, attended)?;
+    apply_runner_local(store, now, request)
+}
+
+/// Apply a runner-local decision after admission and any needed attendance check.
+pub(crate) fn apply_runner_local(
+    store: &Store,
+    now: Timestamp,
+    request: &RunnerLocalRequest,
+) -> OpResult<serde_json::Value> {
     let not_owner = |what: &str| {
         OpError::new(
             Code::CapabilityUnavailable,

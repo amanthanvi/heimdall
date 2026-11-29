@@ -29,7 +29,11 @@
 //! issuer ([`RemoteIssuer`]), install at the runner. Nothing is prepared while the barrier is
 //! closed; a grant pinned to another controller or CA is refused (`issuer_untrusted`) before
 //! anything is reserved; only a published certificate is sent for installation; a refused
-//! install leaves the entry counted (ADR-0005 §3.5).
+//! install leaves the entry counted (ADR-0005 §3.5). ⟨M08 W4 SEC-1, S1-01; §3.5 step 3⟩ The
+//! publication's transaction applies this controller's own checks of the reservation again
+//! before the barrier's (`republish_checks`): the delivered record, its pairs, extensions and
+//! expiry, and the standing policy it came from. A pause of that policy, or the runner's
+//! removal, committed while the issuer signed voids the reservation, and nothing is sent.
 //!
 //! ⟨M06 W3 host; ADR-0005 §3.5 "Remote reservations"⟩ **The certificate's content is this
 //! controller's.** A remote certificate's pairs, extensions and validity come from this
@@ -93,7 +97,9 @@ use heimdall_contract::ids::{
 use heimdall_contract::remote::{EffectTarget, Permission, Role, RunnerRequest};
 use heimdall_contract::request::{AccessPairRef, PolicyAction};
 use heimdall_contract::trust::PolicyTarget;
-use heimdall_domain::issuance::{CertificateBounds, IssuanceEntry, IssuanceState, principal_for};
+use heimdall_domain::issuance::{
+    CertificateBounds, IssuanceEntry, IssuanceRefusal, IssuanceState, principal_for,
+};
 use heimdall_domain::policy::AuthorityGeneration;
 use heimdall_domain::time::Clock;
 use heimdall_store::ext_effects::{
@@ -287,6 +293,45 @@ fn not_delivered() -> OpError {
     .with_effect(EffectStatus::None)
 }
 
+fn local_grant_refusal() -> OpError {
+    OpError::new(
+        Code::CapabilityUnavailable,
+        "the runner's answer names a grant ID held by this installation: a local grant is \
+         never recorded as a runner grant; nothing was recorded",
+    )
+    .with_effect(EffectStatus::None)
+}
+
+/// ⟨M08 W4-RF1, W4R-02⟩ The refusal of a runner-named grant ID this controller delivered to
+/// another runner: the same code and effect as for a local grant (ruling 7).
+fn foreign_grant_refusal() -> OpError {
+    OpError::new(
+        Code::CapabilityUnavailable,
+        "the runner's answer names a grant ID this controller delivered to another runner: a \
+         grant ID belongs to one environment; nothing was recorded",
+    )
+    .with_effect(EffectStatus::None)
+}
+
+/// ⟨M08 W4-RF1, W4R-02; spec §8.1⟩ Whether this controller delivered `grant` to a runner
+/// other than `environment`: a grant ID belongs to one environment, and a tombstone is keyed
+/// by the grant ID alone, so another runner naming it could otherwise alter that runner's
+/// authority.
+///
+/// # Errors
+///
+/// The store's.
+pub(crate) fn delivered_elsewhere(
+    tx: &mut Txn<'_>,
+    environment: &EnvironmentId,
+    grant: &GrantId,
+) -> heimdall_store::Result<bool> {
+    Ok(tx
+        .delivered_grant_environments(grant)?
+        .iter()
+        .any(|e| e != environment))
+}
+
 /// Record that this controller delivered `grant` to the runner `pin` names, with exactly
 /// these pairs and extensions until `expires_at`: the only content a certificate for it may
 /// ever carry (module docs). Re-recording a grant never widens it, whatever the runner's
@@ -304,7 +349,9 @@ fn not_delivered() -> OpError {
 /// # Errors
 ///
 /// The store's (outer). Inner, nothing written: `role_insufficient` when this controller's
-/// role there may not issue; `USAGE_ERROR` for no pair, or an expiry that has passed.
+/// role there may not issue; `CAPABILITY_UNAVAILABLE` (effect `none`) when `grant` names a
+/// local grant of this installation (ruling 7); `USAGE_ERROR` for no pair, or an expiry
+/// that has passed.
 pub fn deliver_runner_grant(
     tx: &mut Txn<'_>,
     pin: &RemoteEnvironmentPin,
@@ -318,6 +365,15 @@ pub fn deliver_runner_grant(
         return Ok(Err(role_insufficient(
             "this controller's role on the runner does not let it issue for its grants",
         )));
+    }
+    // ⟨M08 W4 SEC-5, ruling 7⟩ A local grant of this installation is never recorded as a
+    // runner grant (same code the issuer child uses for `LocalGrant`).
+    if tx.grant(grant)?.is_some() {
+        return Ok(Err(local_grant_refusal()));
+    }
+    // ⟨M08 W4-RF1, W4R-02⟩ Nor one this controller delivered to another runner.
+    if delivered_elsewhere(tx, &pin.environment, grant)? {
+        return Ok(Err(foreign_grant_refusal()));
     }
     if pairs.is_empty() || expires_at <= now {
         return Ok(Err(OpError::new(
@@ -415,8 +471,16 @@ pub fn forwarded_ask(
              controller records exactly the deadline it asked for",
         ));
     };
-    let deadline = heimdall_domain::time::resolve_deadline(until, now, FORWARD_MAX_WINDOW)
-        .map_err(|_| forward_usage("the deadline cannot be read, has passed, or is too far"))?;
+    // ⟨M08 W4-RF3b, item 5⟩ One reading in both roles is correct here: `now` is this
+    // controller's own clock read directly (its caller passes `clock.wall()`), not a time
+    // gate's observation, so no high-water mark raised it and its comparison instant is its
+    // base. What the runner admits is decided by the runner's own gate.
+    let deadline = heimdall_domain::time::resolve_deadline(
+        until,
+        heimdall_domain::time::Instants::single(now),
+        FORWARD_MAX_WINDOW,
+    )
+    .map_err(|_| forward_usage("the deadline cannot be read, has passed, or is too far"))?;
     Ok(ForwardedAsk {
         pairs: request.scope.clone(),
         extensions: [heimdall_domain::issuance::EXTENSION_PTY.to_owned()]
@@ -897,7 +961,13 @@ impl ControllerSync {
                 if !record.pairs.contains(&entry.pair) {
                     return Ok(Err(not_delivered()));
                 }
+                // ⟨M08 W4-RF1, W4R-05⟩ The source policy's revision, for the publication.
+                let policy_revision = match &record.policy {
+                    Some(id) => tx.policy(id)?.map(|p| p.revision.0),
+                    None => None,
+                };
                 record.prepared = Some(PreparedBinding {
+                    policy_revision,
                     grant_generation: ask.grant_generation,
                     key_fingerprint: subject.subject_fingerprint.clone(),
                     ca_fingerprint: ask.ca_fingerprint.clone(),
@@ -927,13 +997,18 @@ impl ControllerSync {
             // and the certificate is never released).
             let certificate = issuer.sign(&entry, &subject.subject_public_key).await?;
             let now = self.clock.wall();
-            let published = self
-                .store
-                .transaction(|tx| {
-                    self.barrier
-                        .publish(tx, environment, policy, &entry.id, now)
-                })?
-                .map_err(|r| r.to_error())?;
+            let published = self.store.transaction(|tx| {
+                // ⟨M08 W4 SEC-1, S1-01⟩ This controller's own checks of the reservation
+                // again, in the publication's transaction: the signature took time, and
+                // the owner may have paused the record's policy or removed the runner.
+                if let Some(refused) = republish_checks(tx, environment, &entry, now)? {
+                    return Ok(Err(refused));
+                }
+                Ok(self
+                    .barrier
+                    .publish(tx, environment, policy, &entry.id, now)?
+                    .map_err(|r| r.to_error()))
+            })??;
             // 4. install at the runner: only a published certificate.
             if certificate.is_empty()
                 || certificate.len() > heimdall_contract::remote::MAX_CERTIFICATE_BYTES
@@ -977,7 +1052,12 @@ impl ControllerSync {
     /// * the runner's refusal, unchanged: `APPROVAL_REQUIRED` with the runner-local
     ///   `decision_ref` for a request beyond its standing policy (nothing recorded), or any
     ///   other error;
-    /// * `OUTCOME_UNKNOWN` for an answer that names no grant (nothing recorded).
+    /// * `OUTCOME_UNKNOWN` for an answer that names no grant (nothing recorded);
+    /// * ⟨M08 W4 SEC-5, ruling 7⟩ `CAPABILITY_UNAVAILABLE`, effect `none`, for an answer
+    ///   naming a grant of this installation, before anything else (nothing recorded);
+    /// * ⟨M08 W4 SEC-5, item 1⟩ `OUTCOME_UNKNOWN` ("the runner's response could not be
+    ///   read") for an answer whose data fails its grammar
+    ///   ([`crate::remote_ingress::screen_ensure_data`]; nothing recorded).
     pub async fn forward_ensure(
         &self,
         pin: &RemoteEnvironmentPin,
@@ -1014,7 +1094,8 @@ impl ControllerSync {
             timeout_ms: FORWARD_WAIT_MS,
         };
         let answer = session.call(ManagementCall::Ensure(Box::new(sent))).await?;
-        let operation = answer.operation_id.clone();
+        let operation =
+            crate::remote_ingress::screen_peer_operation_id(answer.operation_id.clone());
         let (grant, ready) = match answer.code {
             Code::Ok | Code::AccessReady => {
                 let grant = answer
@@ -1040,6 +1121,37 @@ impl ControllerSync {
             }
         };
         let grant = grant.ok_or_else(unreadable_answer)?;
+        // ⟨M08 W4 SEC-5, ruling 7⟩ Refuse a runner-named grant ID matching a local grant
+        // outright, before anything else, with the same code the issuer child uses for
+        // `LocalGrant` (`CAPABILITY_UNAVAILABLE`, effect `none`).
+        if self.store.transaction(|tx| tx.grant(&grant))?.is_some() {
+            return Err(local_grant_refusal());
+        }
+        // ⟨M08 W4-RF1, W4R-02⟩ Nor one this controller delivered to another runner.
+        if self
+            .store
+            .transaction(|tx| delivered_elsewhere(tx, &pin.environment, &grant))?
+        {
+            return Err(foreign_grant_refusal());
+        }
+        // ⟨M08 W4 SEC-5, item 1⟩ Screen `EnsureData` at the remote ingress before recording
+        // anything or returning it to callers/JSON/logs.
+        let ready = match ready {
+            Some(raw) => {
+                let (screened_grant, screened) =
+                    crate::remote_ingress::screen_ensure_data(raw, &pin.environment)?;
+                if screened_grant != grant {
+                    return Err(crate::remote_ingress::unreadable_runner_response());
+                }
+                Some(screened)
+            }
+            None => {
+                if !crate::remote_ingress::is_generated_id(grant.as_str(), GrantId::PREFIX) {
+                    return Err(crate::remote_ingress::unreadable_runner_response());
+                }
+                None
+            }
+        };
         let now = self.clock.wall();
         let record = self.store.transaction(|tx| {
             deliver_runner_grant(
@@ -1081,7 +1193,11 @@ impl ControllerSync {
     ///   (`environment_identity_mismatch`), nothing sent;
     /// * the runner's refusal, unchanged (`APPROVAL_REQUIRED` with the runner-local
     ///   `decision_ref`, `role_insufficient`, …);
-    /// * `OUTCOME_UNKNOWN` for an answer that names no grant.
+    /// * `CAPABILITY_UNAVAILABLE`, effect `none` ⟨M08 W4 SEC-5F, item 1; SEC-5 ruling 7⟩:
+    ///   the runner's answer names a grant ID held by this installation as a local grant
+    ///   (refused before anything is relayed);
+    /// * `OUTCOME_UNKNOWN` for an answer that names no grant, or ⟨M08 W4 SEC-5, item 1⟩ one
+    ///   whose data fails its grammar ([`crate::remote_ingress::screen_ensure_data`]).
     pub async fn submit_ensure(
         &self,
         sessions: &dyn ManagementSessions,
@@ -1121,7 +1237,8 @@ impl ControllerSync {
             .await?;
         let hello = session.hello();
         if hello.environment != pin.environment
-            || hello.client.as_ref().is_some_and(|c| *c != pin.client)
+            // ⟨M08 W4 SEC-3b, S2-09⟩ No client named is not the pinned one.
+            || hello.client.as_ref() != Some(&pin.client)
         {
             return Err(OpError::new(
                 Code::CapabilityUnavailable,
@@ -1132,18 +1249,36 @@ impl ControllerSync {
             .with_effect(EffectStatus::None));
         }
         let answer = session.call(ManagementCall::Ensure(Box::new(sent))).await?;
-        let operation = answer.operation_id.clone();
+        let operation =
+            crate::remote_ingress::screen_peer_operation_id(answer.operation_id.clone());
         match answer.code {
             Code::Ok | Code::AccessReady => {
-                let grant = answer
+                // ⟨M08 W4 SEC-5F, item 1; SEC-5 ruling 7⟩ Refuse a runner-named grant ID
+                // matching a local grant outright, before anything is relayed, with the same
+                // `CAPABILITY_UNAVAILABLE` (effect `none`) that `forward_ensure` uses.
+                if let Some(grant) = answer
                     .data
                     .get("grant_id")
                     .and_then(|g| serde_json::from_value::<GrantId>(g.clone()).ok())
-                    .ok_or_else(unreadable_answer)?;
-                Ok(Forwarded::Ready {
-                    grant,
-                    data: answer.data,
-                })
+                    && self.store.transaction(|tx| tx.grant(&grant))?.is_some()
+                {
+                    return Err(local_grant_refusal());
+                }
+                // ⟨M08 W4-RF1, W4R-02⟩ Nor one this controller delivered to another runner.
+                if let Some(grant) = answer
+                    .data
+                    .get("grant_id")
+                    .and_then(|g| serde_json::from_value::<GrantId>(g.clone()).ok())
+                    && self
+                        .store
+                        .transaction(|tx| delivered_elsewhere(tx, &pin.environment, &grant))?
+                {
+                    return Err(foreign_grant_refusal());
+                }
+                // ⟨M08 W4 SEC-5, item 1⟩ Screen `EnsureData` at the remote ingress.
+                let (grant, data) =
+                    crate::remote_ingress::screen_ensure_data(answer.data, &pin.environment)?;
+                Ok(Forwarded::Ready { grant, data })
             }
             Code::Accepted => {
                 let grant =
@@ -1154,6 +1289,21 @@ impl ControllerSync {
                         .and_then(|r| r.id)
                         .and_then(|id| GrantId::parse(&id).ok())
                         .ok_or_else(unreadable_answer)?;
+                // ⟨M08 W4 SEC-5F, item 1; SEC-5 ruling 7⟩ Same local-grant check before
+                // relaying `Forwarded::Submitted`.
+                if self.store.transaction(|tx| tx.grant(&grant))?.is_some() {
+                    return Err(local_grant_refusal());
+                }
+                // ⟨M08 W4-RF1, W4R-02⟩ Nor one this controller delivered to another runner.
+                if self
+                    .store
+                    .transaction(|tx| delivered_elsewhere(tx, &pin.environment, &grant))?
+                {
+                    return Err(foreign_grant_refusal());
+                }
+                if !crate::remote_ingress::is_generated_id(grant.as_str(), GrantId::PREFIX) {
+                    return Err(unreadable_answer());
+                }
                 Ok(Forwarded::Submitted { grant, operation })
             }
             _ => Err(runner_result(answer)
@@ -1466,6 +1616,21 @@ fn source_policy_bound(
     record: &DeliveredGrant,
     now: Timestamp,
 ) -> heimdall_store::Result<Result<Option<Timestamp>, OpError>> {
+    Ok(source_policy_state(tx, record, now)?.map_err(|_| policy_withdrawn()))
+}
+
+/// [`source_policy_bound`] with the ledger's reason when the policy no longer authorizes
+/// the record ⟨M08 W4 SEC-1, S1-01⟩: `CutoffPassed` when its cutoff has passed, else
+/// `PausedActivation` (paused, removed, or no longer naming the runner or every pair).
+///
+/// # Errors
+///
+/// The store's (outer); the reason (inner).
+fn source_policy_state(
+    tx: &mut Txn<'_>,
+    record: &DeliveredGrant,
+    now: Timestamp,
+) -> heimdall_store::Result<Result<Option<Timestamp>, IssuanceRefusal>> {
     let Some(id) = &record.policy else {
         return Ok(Ok(None));
     };
@@ -1473,8 +1638,133 @@ fn source_policy_bound(
         Some(p) if policy_authorizes(&p, &record.environment, &record.pairs, now) => {
             Ok(p.cutoff_at)
         }
-        _ => Err(policy_withdrawn()),
+        Some(p) if p.cutoff_at.is_some_and(|c| c <= now) => Err(IssuanceRefusal::CutoffPassed),
+        _ => Err(IssuanceRefusal::PausedActivation),
     })
+}
+
+/// ⟨M08 W4-RF1, W4R-01⟩ The certificate's validity ended while it was signed.
+fn bound_passed() -> OpError {
+    OpError::new(
+        Code::CredentialExpired,
+        "the certificate's validity ended before it could be published: nothing was released",
+    )
+    .with_effect(EffectStatus::None)
+}
+
+/// ⟨M08 W4-RF1, W4R-05⟩ The source policy was revised while the certificate was signed.
+fn policy_revised() -> OpError {
+    OpError::new(
+        Code::CapabilityUnavailable,
+        "the standing policy this controller recorded the grant under was changed while the \
+         certificate was signed: nothing was released (the next pass issues under the policy as \
+         it is now)",
+    )
+    .with_effect(EffectStatus::None)
+}
+
+/// ⟨M08 W4-RF1, W4R-05; ADR-0005 §3.5 step 3, "unchanged ... policy revisions"⟩ Whether the
+/// standing policy a record of source (b) came from has another revision now than the one
+/// recorded with the reservation's binding ([`PreparedBinding::policy_revision`]). A binding
+/// with no recorded revision counts as changed (fail closed). `false` for a record of source
+/// (a).
+///
+/// # Errors
+///
+/// The store's.
+fn source_policy_revised(
+    tx: &mut Txn<'_>,
+    record: &DeliveredGrant,
+) -> heimdall_store::Result<bool> {
+    let Some(id) = &record.policy else {
+        return Ok(false);
+    };
+    let reserved = record.prepared.as_ref().and_then(|p| p.policy_revision);
+    let current = tx.policy(id)?.map(|p| p.revision.0);
+    // ⟨M08 W4-RF1b, W4R-05⟩ The revision compared is the delivered grant's, which every reserve
+    // rewrites, not the reservation's own. That is exact only because issuance is serial per pair
+    // (one reserve, sign and publish at a time). If issuance ever becomes concurrent per pair, a
+    // per-reservation column (migration 0019) is needed.
+    Ok(reserved.is_none() || reserved != current)
+}
+
+fn record_narrowed() -> OpError {
+    OpError::new(
+        Code::CapabilityUnavailable,
+        "this controller's record of the grant it delivered to the runner no longer covers \
+         the signed certificate: nothing was released",
+    )
+    .with_effect(EffectStatus::None)
+}
+
+/// ⟨M08 W4 SEC-1, S1-01; ADR-0005 §3.5 step 3 and "Remote reservations" conditions 6–8⟩
+/// This controller's own checks of a remote reservation, applied again in the
+/// publication's transaction against the store as it is now (the reservation applied them
+/// before the signature, which takes time):
+///
+/// * the record of the grant this controller delivered to the runner still exists and
+///   still holds the reserved pair (the owner may have removed the runner, which forgets
+///   it, or narrowed the record): `PairOutsideSnapshot` with `not_delivered()`. ⟨M08 W4
+///   SEC-5, ruling 5⟩ `IssuanceRefusal` has no `NotDelivered` variant, and `Tombstoned`
+///   specifically denotes a grant tombstone (`BarrierRefusal::GrantRevoked`) whereas
+///   removing a runner (`RemoveEnvironment`) writes no grant tombstone and leaves runner
+///   grants running to their bounds (ADR-0012 §8 item 3); keeping `PairOutsideSnapshot`
+///   with `not_delivered()` avoids misstating revocation state while adding no new variant;
+/// * it still holds the reserved extensions (`UnpermittedExtension`) and an expiry no
+///   earlier than the certificate's `valid_before` (`BoundTooLate`);
+/// * a record written from a standing policy is still authorized by it, a local `policy
+///   pause` producing no outbox row for the runner: paused or withdrawn is
+///   `PausedActivation`, a cutoff that passed is `CutoffPassed`, and a cutoff moved
+///   before the certificate's `valid_before` is `BoundTooLate`.
+///
+/// A check that fails voids the reservation in this transaction (it then no longer counts,
+/// and the certificate is never released) and returns the refusal. `None`: every check
+/// holds, and the barrier judges next.
+///
+/// # Errors
+///
+/// The store's.
+fn republish_checks(
+    tx: &mut Txn<'_>,
+    environment: &EnvironmentId,
+    entry: &IssuanceEntry,
+    now: Timestamp,
+) -> heimdall_store::Result<Option<OpError>> {
+    // ⟨M08 W4-RF1, W4R-01; ADR-0005 §3.5 step 3⟩ The time bound at the current time first:
+    // a signature that returns at or after the certificate's `valid_before` releases nothing.
+    let bound =
+        (now >= entry.bounds.valid_before).then(|| (IssuanceRefusal::BoundPassed, bound_passed()));
+    let refused = bound.or(match tx.delivered_grant(environment, &entry.grant)? {
+        None => Some((IssuanceRefusal::PairOutsideSnapshot, not_delivered())),
+        Some(record) if !record.pairs.contains(&entry.pair) => {
+            Some((IssuanceRefusal::PairOutsideSnapshot, not_delivered()))
+        }
+        Some(record) if !entry.bounds.extensions.is_subset(&record.extensions) => {
+            Some((IssuanceRefusal::UnpermittedExtension, record_narrowed()))
+        }
+        Some(record) if entry.bounds.valid_before > record.expires_at => {
+            Some((IssuanceRefusal::BoundTooLate, record_narrowed()))
+        }
+        Some(record) => match source_policy_state(tx, &record, now)? {
+            Err(why) => Some((why, policy_withdrawn())),
+            Ok(Some(cutoff)) if entry.bounds.valid_before > cutoff => {
+                Some((IssuanceRefusal::BoundTooLate, policy_withdrawn()))
+            }
+            // ⟨M08 W4-RF1, W4R-05⟩ And at the revision the reservation was made under.
+            Ok(_) => source_policy_revised(tx, &record)?
+                .then(|| (IssuanceRefusal::StalePolicyRevision, policy_revised())),
+        },
+    });
+    let Some((why, error)) = refused else {
+        return Ok(None);
+    };
+    if tx
+        .issuance_entry(&entry.id)?
+        .is_some_and(|e| e.state == IssuanceState::Reserved)
+    {
+        tx.void_issuance(&entry.id, &why, now)?;
+    }
+    Ok(Some(error))
 }
 
 /// ⟨M06 W4, W5; ADR-0005 §3.5 condition 8 (b); ADR-0012 §4 item 2 ⟨2026-11-21⟩⟩ Record
@@ -1772,7 +2062,7 @@ pub fn pins(tx: &mut Txn<'_>) -> heimdall_store::Result<Vec<RemoteEnvironmentPin
 
 /// The environment a certificate key ID names for `grant`
 /// (`heimdall:<environment>:<grant>:<serial>`).
-fn key_id_environment(key_id: &str, grant: &GrantId) -> Option<EnvironmentId> {
+pub(crate) fn key_id_environment(key_id: &str, grant: &GrantId) -> Option<EnvironmentId> {
     let mut parts = key_id.split(':');
     match (
         parts.next(),
@@ -2157,6 +2447,143 @@ mod tests {
         text.parse().unwrap()
     }
 
+    // --- ⟨M08 W4 SEC-3b, S2-09⟩ a hello that names no client fails closed -----------------
+
+    /// A session whose hello names the pinned environment and a role, and **no client**.
+    struct Clientless {
+        hello: crate::remote_env::SessionHello,
+        sent: Arc<std::sync::Mutex<Vec<&'static str>>>,
+    }
+
+    #[async_trait::async_trait]
+    impl ManagementSession for Clientless {
+        fn hello(&self) -> &crate::remote_env::SessionHello {
+            &self.hello
+        }
+        fn runner_negotiated(&self) -> bool {
+            true
+        }
+        async fn call(
+            &mut self,
+            call: ManagementCall,
+        ) -> Result<heimdall_contract::envelope::Envelope<serde_json::Value>, OpError> {
+            self.sent.lock().unwrap().push(call.into_request().kind());
+            Ok(heimdall_contract::envelope::Envelope::ok(
+                serde_json::json!({}),
+            ))
+        }
+    }
+
+    struct ClientlessSessions {
+        environment: EnvironmentId,
+        role: Role,
+        sent: Arc<std::sync::Mutex<Vec<&'static str>>>,
+    }
+
+    #[async_trait::async_trait]
+    impl ManagementSessions for ClientlessSessions {
+        async fn open(
+            &self,
+            _target: &SessionTarget,
+        ) -> Result<Box<dyn ManagementSession>, OpError> {
+            Ok(Box::new(Clientless {
+                hello: crate::remote_env::SessionHello {
+                    environment: self.environment.clone(),
+                    role: Some(self.role),
+                    client: None,
+                },
+                sent: self.sent.clone(),
+            }))
+        }
+    }
+
+    /// ⟨M08 W4 SEC-3b, S2-09; ADR-0012 §7.4 step 1, §7.5⟩ A runner whose hello names the
+    /// pinned environment but **no client** is held (`environment_identity_mismatch`) by
+    /// the resynchronization (`resync`, through `on_session`) and by a forwarded `ensure`
+    /// (`submit_ensure`), and nothing is sent to it: the client it bound the session to must
+    /// be the pinned one, and an absent one is not.
+    #[tokio::test]
+    async fn a_session_whose_hello_names_no_client_is_held_and_nothing_is_sent() {
+        let l = lifts();
+        let recorded = pins_for_test(&l.store).into_iter().next().unwrap();
+        let pin_of_role = |role: Role| RemoteEnvironmentPin {
+            role,
+            ..recorded.clone()
+        };
+        let store = Arc::new(l.store);
+        let clock: Arc<dyn Clock> = heimdall_testkit::VirtualClock::at(at("2026-11-27T09:00:00Z"));
+        let sync = ControllerSync::new(store.clone(), clock);
+        let sent = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sessions = ClientlessSessions {
+            environment: l.env.clone(),
+            role: Role::Owner,
+            sent: sent.clone(),
+        };
+        // The resynchronization.
+        let owner = pin_of_role(Role::Owner);
+        let mut session = sessions
+            .open(&SessionTarget {
+                name: SessionName::Environment(l.env.clone()),
+                route: owner.route.clone(),
+                standing: crate::remote_env::SessionStanding::of_record(Role::Owner),
+            })
+            .await
+            .unwrap();
+        let err = sync.on_session(&owner, session.as_mut()).await.unwrap_err();
+        assert_eq!(
+            err.reason.as_deref(),
+            Some(reason::ENVIRONMENT_IDENTITY_MISMATCH),
+            "resync: {err:?}"
+        );
+        assert!(sync.barrier().reconciliation(&l.env).is_none());
+        assert!(
+            sent.lock().unwrap().is_empty(),
+            "resync sent {:?}",
+            sent.lock().unwrap()
+        );
+        // A forwarded `ensure` from a role that only requests there.
+        let requester = pin_of_role(Role::Requester);
+        let sessions = ClientlessSessions {
+            role: Role::Requester,
+            ..sessions
+        };
+        let request = heimdall_contract::request::EnsureRequest {
+            profile: Some(heimdall_contract::ids::ProfileId::parse("prof").unwrap()),
+            profile_revision: None,
+            scope: std::collections::BTreeSet::new(),
+            environment: Some(l.env.clone()),
+            work_id: heimdall_contract::ids::WorkId::parse("job-1").unwrap(),
+            until: None,
+            required_capabilities: Default::default(),
+            request_id: heimdall_contract::ids::RequestId::parse("req-1").unwrap(),
+            interaction: heimdall_contract::request::InteractionMode::NonInteractive,
+            wait: heimdall_contract::request::WaitMode::default(),
+            connection: None,
+            context: None,
+            covered_only: false,
+            pair_issuers: Vec::new(),
+        };
+        let err = sync
+            .submit_ensure(&sessions, &requester, &request)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            err.reason.as_deref(),
+            Some(reason::ENVIRONMENT_IDENTITY_MISMATCH),
+            "submit_ensure: {err:?}"
+        );
+        assert!(
+            sent.lock().unwrap().is_empty(),
+            "submit_ensure sent {:?}",
+            sent.lock().unwrap()
+        );
+    }
+
+    /// The pins `store` records (test reader).
+    fn pins_for_test(store: &Store) -> Vec<RemoteEnvironmentPin> {
+        store.transaction(pins).unwrap()
+    }
+
     // --- ⟨M06 W4 `w4c`⟩ the lift acknowledgement names its effect ------------------------
 
     use heimdall_contract::controller_record::{ManagementHop, ManagementRoute};
@@ -2350,6 +2777,7 @@ mod tests {
                     pending_grants: Vec::new(),
                 },
                 revoked: Vec::new(),
+                ignored_tombstones: 0,
             });
         }
 
@@ -2529,6 +2957,7 @@ mod tests {
                     pending_grants: Vec::new(),
                 },
                 revoked: Vec::new(),
+                ignored_tombstones: 0,
             });
         };
         // The barrier's answer for a grant whose prepare answer names `policy`.

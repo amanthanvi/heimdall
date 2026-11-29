@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::issuance::{CertificateBounds, IssuanceState, principal_for};
 use crate::operation::OperationKind;
 use crate::scope::AccessPair;
-use crate::time::TimeStatus;
+use crate::time::{Instants, TimeStatus};
 
 /// At most this many entries per verification attempt (ADR-0008 D5 §6.5 item 2).
 pub const MAX_ENTRIES_PER_ATTEMPT: u32 = 4;
@@ -134,8 +134,10 @@ pub struct VerificationCheck<'a> {
     pub subject_registered: bool,
     /// The time gate.
     pub time: TimeStatus,
-    /// Now (the gate's wall time).
-    pub now: Timestamp,
+    /// Now (the gate's accepted time): ⟨M08 W4-RF3, W4C-R4⟩ `valid_after` is judged reached
+    /// at [`Instants::comparison`]; the bound `now + max_validity` is measured from
+    /// [`Instants::base`].
+    pub now: Instants,
     /// `verification_max_validity` (300 s).
     pub max_validity: Duration,
     /// Entries of this attempt, this one included.
@@ -204,14 +206,14 @@ pub fn check(input: &VerificationCheck<'_>) -> Result<(), VerificationRefusal> {
         return Err(R::ExtensionsPresent);
     }
     let b = input.bounds;
-    let latest_before = plus(input.now, input.max_validity).ok_or(R::ValidityTooLong)?;
+    let latest_before = plus(input.now.base, input.max_validity).ok_or(R::ValidityTooLong)?;
     let window = input
         .max_validity
         .checked_add(BACKDATE)
         .ok_or(R::ValidityTooLong)?;
     let earliest_after = minus(b.valid_before, window).ok_or(R::ValidityTooLong)?;
     if b.valid_after >= b.valid_before
-        || b.valid_after > input.now
+        || b.valid_after > input.now.comparison
         || b.valid_before > latest_before
         || b.valid_after < earliest_after
     {
@@ -562,7 +564,7 @@ mod tests {
             bounds: &bounds,
             subject_registered: true,
             time: TimeStatus::Safe,
-            now: t(0),
+            now: Instants::single(t(0)),
             max_validity: Duration::from_secs(300),
             entries_in_attempt: 1,
             attempts: 1,

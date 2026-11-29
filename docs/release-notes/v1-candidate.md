@@ -7,6 +7,9 @@ record behind it is removed (m08-plan U8, the claim audit).**
 
 ## What this is
 - Version, commit, date. Stable, or a named preview: decided at M09, not here.
+- Two commits: the archive's, and the tested commit the evidence was recorded at, which is
+  the archive commit's parent (the archive's commit changes only the matrix). Packaging adds
+  them to the archive's copy of these notes, in a closing "This build" section.
 
 ## Artifacts and how to verify them
 - One archive per platform; `SHA256SUMS` in the repository; `docs/operations/install.md`.
@@ -21,6 +24,8 @@ record behind it is removed (m08-plan U8, the claim audit).**
 - `docs/user/limitations.md`.
 - macOS without a Developer ID signature: `docs/release-notes/m03-macos-ca-key-access.md`.
 - Linux arm64: built and statically checked only; not run on a native host.
+- A runtime start is refused while `heimdall doctor` or `heimdall support bundle` reads a stopped
+  home's state (they hold the instance lock briefly); retry when the read finishes.
 
 ## Not run before this release
 - Each row, with the machine or account it needed.

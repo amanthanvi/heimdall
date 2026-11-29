@@ -177,6 +177,24 @@ async fn the_issuing_controller_reconnects_after_the_other_revoked_its_grant() {
     let r = rig().await;
     let valid_before = issue_from_a(&r);
     let a = controller(&r, &controller_a(), Role::Owner);
+    // ⟨M08 W4-RF1, W4R-02⟩ A issued for the grant because it delivered it to that runner: its
+    // record of the delivery is what lets the runner's report tombstone the grant in A's
+    // ledger (`reconcile_in` takes a tombstone only for a grant delivered to that runner).
+    let now = a.now();
+    a.store
+        .transaction(|tx| {
+            heimdall_app::remote_status_driver::deliver_runner_grant(
+                tx,
+                &a.pin,
+                &r.w.grant,
+                &std::collections::BTreeSet::from([pair("h1")]),
+                &std::collections::BTreeSet::from(["permit-pty".to_owned()]),
+                deadline(),
+                now,
+            )
+        })
+        .unwrap()
+        .unwrap();
     // A's counted history: the installed certificate (published) and a renewal it had
     // reserved, valid half an hour longer.
     let published = a.reserved_earlier(&r.w.grant, valid_before, true);
@@ -1692,9 +1710,14 @@ async fn a_cutoff_delivered_after_the_decision_was_issued_makes_its_approval_sta
 
 // --- ⟨M06 W5 `w5w`, M06-W5-RC01⟩ removing or narrowing a policy never lifts a delivered effect ---
 
-/// `pol` and `pol-b` in one profile; controller A delivers `scope`'s cutoff (cutting both)
-/// and the runner's attended owner clears `pol-b` only (an approved decision that, with
-/// `pol` still cut, names no lift). The flag is in force and B is blocked.
+/// `pol` and `pol-b` in one profile; controller A delivers `scope`'s cutoff (cutting both),
+/// and then `pol-b` alone carries no cutoff, with `pol` still cut. The flag is in force and B
+/// is blocked.
+///
+/// ⟨M08 W4-RF3, W4C-R1⟩ The runner's attended owner can no longer clear `pol-b` alone: that
+/// lifts only part of the delivered cutoff, and is refused (`DECISION_STALE`). A store an
+/// earlier build wrote can still hold that state (an approved clear of `pol-b` that named no
+/// lift), so it is written directly.
 async fn cutoff_of_two_policies_one_cleared(
     scope: PolicyTarget,
 ) -> (
@@ -1715,19 +1738,31 @@ async fn cutoff_of_two_policies_one_cleared(
     let mut s = r.session(&controller_a());
     a.resync(&mut s).await.unwrap();
     assert_eq!(in_force(&r), vec![true]);
-    let decision = pending_of(
-        &r,
-        PolicyAction::ClearCutoff {
-            policy_id: Some(pol_b.clone()),
-            target: None,
-        },
-    )
-    .await;
-    assert_eq!(
-        lifted_effects_shown(&r, &decision).await,
-        serde_json::Value::Null
+    let refused = r
+        .ops
+        .policy(
+            &runner_owner(&r),
+            PolicyAction::ClearCutoff {
+                policy_id: Some(pol_b.clone()),
+                target: None,
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code, Code::DecisionStale, "{}", refused.message);
+    assert!(
+        refused.message.contains("must be lifted as a whole"),
+        "{}",
+        refused.message
     );
-    approve(&r, &decision).await.unwrap();
+    r.w.store
+        .transaction(|tx| {
+            let mut p = tx.policy(&pol_b)?.unwrap();
+            p.revision.0 += 1;
+            p.cutoff_at = None;
+            tx.upsert_policy(&p, false)
+        })
+        .unwrap();
     assert!(r.policy().cutoff_at.is_some(), "`pol` is still cut");
     assert_eq!(
         in_force(&r),
@@ -1843,4 +1878,226 @@ async fn the_runner_owners_own_policy_remove_does_not_lift_a_delivered_cutoff() 
         b_may_issue(&r, &b, Some(&pol_b), 0xe1).await,
         Err(BarrierRefusal::PolicyCutoff)
     );
+}
+
+/// ⟨M08 W4 SEC-3a, S2-02; ADR-0012 §3.11, §4.4, §7.4⟩ Once the designated time-source
+/// controller is revoked, cleared, or replaced by another controller, the runner forgets its
+/// sample: `bounded()` is false, `sample()` and `now_upper_bound()` are `None`, certificate
+/// installation treats time as uncertain (`TIME_UNCERTAIN`), and a delivered cutoff at "now"
+/// fires when the runner's wall clock is ahead of the old source's bound.
+#[tokio::test]
+async fn s2_02_time_sample_is_forgotten_on_revocation_clear_and_switch() {
+    use heimdall_contract::ids::RequestId;
+    use heimdall_contract::remote::RunnerLocalRequest;
+    use heimdall_contract::request::Request;
+    use heimdall_remote::sync::RunnerSide as _;
+    use heimdall_runtime::dispatch::{EventRelay, OperationsDispatcher};
+
+    #[derive(Clone, Copy)]
+    enum Transition {
+        RevokeViaPairedRunner,
+        ClearViaPairedRunner,
+        SwitchViaPairedRunner,
+        RevokeInStore,
+        ClearInStore,
+        SwitchInStore,
+    }
+
+    let cases = [
+        (
+            "revoke_via_paired_runner",
+            Transition::RevokeViaPairedRunner,
+        ),
+        ("clear_via_paired_runner", Transition::ClearViaPairedRunner),
+        (
+            "switch_via_paired_runner",
+            Transition::SwitchViaPairedRunner,
+        ),
+        ("revoke_in_store", Transition::RevokeInStore),
+        ("clear_in_store", Transition::ClearInStore),
+        ("switch_in_store", Transition::SwitchInStore),
+    ];
+
+    for (label, transition) in cases {
+        let r = rig().await;
+        let paired = PairedRunner::new(
+            Arc::clone(&r.w.store),
+            r.ops.clone(),
+            r.w.clock.clone(),
+            RunnerOptions::default(),
+        )
+        .with_runtime(Arc::clone(&r.w.runner));
+        let stop = tokio_util::sync::CancellationToken::new();
+        let dispatcher = OperationsDispatcher::new(
+            r.ops.clone(),
+            EventRelay::spawn(&r.ops, stop.clone()),
+            r.w.clock.clone(),
+        )
+        .with_runner(Arc::new(paired));
+        let _stop = stop.drop_guard();
+
+        r.w.trust(&r.w.ca_a, &controller_a());
+        r.w.trust(&r.w.ca_b, &controller_b());
+        r.w.designate(&controller_a());
+
+        // Keep the runner wall clock below its high-water mark, then move it ahead
+        // of the last accepted sample without advancing the continuous clock.
+        r.make_time_uncertain().await;
+        r.w.good_sample();
+        r.w.clock.set_wall(plus(r.w.clock.wall(), MINUTE));
+        let now = r.w.clock.wall();
+        assert!(r.w.runner.time().bounded(), "{label}: baseline sample");
+        assert!(
+            r.w.runner.now_upper_bound().is_some_and(|u| u < now),
+            "{label}: the old source bounds time below the adjusted wall clock"
+        );
+
+        let local_unattended = Caller::unattended(CallerContext::local(
+            PrincipalRef::UnixUser { uid: 1000 },
+            ClientRole::Owner,
+        ));
+        let local_attended = Caller {
+            context: CallerContext::local(PrincipalRef::UnixUser { uid: 1000 }, ClientRole::Owner),
+            attendance: heimdall_app::Attendance::Attended { since: now },
+            interaction: heimdall_contract::request::InteractionMode::Interactive,
+        };
+
+        match transition {
+            Transition::RevokeViaPairedRunner => {
+                let ans = dispatcher
+                    .handle_as(
+                        &local_unattended,
+                        Request::RemoteEnvironment(
+                            heimdall_contract::remote::RemoteEnvironmentRequest::RevokeClient {
+                                environment: r.w.env.clone(),
+                                client: controller_a(),
+                            },
+                        ),
+                    )
+                    .await;
+                assert_eq!(ans.code, Code::Ok, "{label}: {ans:?}");
+            }
+            Transition::ClearViaPairedRunner => {
+                let ans = dispatcher
+                    .handle_as(
+                        &local_unattended,
+                        Request::RunnerLocal(RunnerLocalRequest::ClearTimeSource),
+                    )
+                    .await;
+                assert_eq!(ans.code, Code::Ok, "{label}: {ans:?}");
+                assert_eq!(ans.data["cleared"], true, "{label}: {ans:?}");
+            }
+            Transition::SwitchViaPairedRunner => {
+                let ans = dispatcher
+                    .handle_as(
+                        &local_attended,
+                        Request::RunnerLocal(RunnerLocalRequest::DesignateTimeSource {
+                            client: controller_b(),
+                            request_id: RequestId::parse("s2-02-switch").unwrap(),
+                        }),
+                    )
+                    .await;
+                assert_eq!(ans.code, Code::Ok, "{label}: {ans:?}");
+            }
+            Transition::RevokeInStore => {
+                r.w.store
+                    .transaction(|tx| {
+                        tx.revoke_remote_client(
+                            &controller_a(),
+                            heimdall_store::ext_m06::RevocationCause::Revoked,
+                            now,
+                        )
+                        .map(drop)
+                    })
+                    .unwrap();
+            }
+            Transition::ClearInStore => {
+                r.w.store
+                    .transaction(|tx| tx.clear_time_source().map(drop))
+                    .unwrap();
+            }
+            Transition::SwitchInStore => {
+                r.w.designate(&controller_b());
+            }
+        }
+
+        // 1. bounded() is false and every reader sees no sample.
+        assert!(
+            !r.w.runner.time().bounded(),
+            "{label}: bounded() remained true after time source change"
+        );
+        assert!(
+            r.w.runner.time().sample().is_none(),
+            "{label}: sample() still returned old source's sample"
+        );
+        assert!(
+            r.w.runner.now_upper_bound().is_none(),
+            "{label}: now_upper_bound() still used old source's sample"
+        );
+
+        // 2. Issuance treats time as uncertain (`TIME_UNCERTAIN`).
+        let generation = r.w.generation();
+        let prepared =
+            r.w.runner
+                .issuance()
+                .prepare(&controller_b(), &r.w.grant, generation)
+                .unwrap();
+        let valid_before =
+            Timestamp::from_second(plus(r.w.clock.wall(), HOUR).as_second()).unwrap();
+        let cert = r.w.sign(&r.w.ca_b, &prepared, &pair("h1"), valid_before);
+        let install =
+            r.w.runner
+                .issuance()
+                .install(&controller_b(), &r.w.grant, generation, &cert);
+        assert_eq!(
+            install,
+            Err(IssuanceFailure::TimeUncertain),
+            "{label}: install did not treat time as uncertain"
+        );
+
+        // 3. A cutoff at "now" fires immediately under uncertain time.
+        let ack = r
+            .deliver(
+                &controller_b(),
+                &effect(0x52),
+                &EffectTarget::PolicyCutoff {
+                    scope: PolicyTarget::All,
+                    at: now,
+                    revision: 1,
+                },
+            )
+            .await
+            .unwrap();
+        assert!(
+            matches!(
+                ack.record,
+                AppliedRecord::PolicyRevision { fired: true, .. }
+            ),
+            "{label}: cutoff at now did not fire: {ack:?}"
+        );
+
+        if matches!(transition, Transition::SwitchInStore) {
+            r.w.clock.advance(MINUTE);
+            r.w.designate(&controller_a());
+            assert!(
+                r.w.runner.time().sample().is_none(),
+                "re-designation revived a sample from an earlier designation"
+            );
+            r.w.designate(&controller_b());
+        }
+
+        // Positive control for Switch: a fresh sample from controller B bounds time again.
+        if matches!(
+            transition,
+            Transition::SwitchViaPairedRunner | Transition::SwitchInStore
+        ) {
+            let fresh_now = r.w.clock.wall();
+            r.w.exchange(&controller_b(), 2, Duration::from_millis(20), fresh_now)
+                .unwrap();
+            assert!(
+                r.w.runner.time().bounded(),
+                "{label}: fresh sample from new designated source B must bound time"
+            );
+        }
+    }
 }

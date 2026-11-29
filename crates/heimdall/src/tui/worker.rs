@@ -987,7 +987,8 @@ impl State {
             // doctor reads, so the passive pass reports `slot_free` and
             // `managed_dir_unsafe` as `heimdall doctor` does.
             let local = local.map(|mut l| {
-                l.managed = crate::doctor_cmd::managed_facts(&ctx);
+                l.managed =
+                    crate::doctor_cmd::managed_facts(&ctx, crate::doctor_cmd::open_store_read_only);
                 l
             });
             let taken_at = Timestamp::now();

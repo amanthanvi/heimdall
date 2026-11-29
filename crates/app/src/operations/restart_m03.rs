@@ -51,6 +51,7 @@ use super::{
     Emit, OpError, Operations, complete_revocation_in, grant_to, load_remote_record, resource,
 };
 use crate::ports::{IssuerError, IssuerPort};
+use crate::timegate::SafeNow;
 
 /// The `runtime_lifecycle` reason of an M03 operation left for the owner to
 /// reconcile (m03-plan U0b row 17; ADR-0008 D5 §6.4). An event payload value, not
@@ -439,10 +440,11 @@ impl Operations {
     pub async fn settle_bounded_obligations(&self) -> Result<BoundedReport, OpError> {
         let gate = self.inner.timegate.in_txn();
         self.write(move |tx, emit| {
-            let safe_now = match gate.check(tx)? {
-                Ok(s) => Some(s.wall()),
-                Err(_) => None,
-            };
+            // ⟨M08 W4-RF3, W4C-R4⟩ A residual's status moves at the comparison instant; the
+            // next wake is computed from the raw reading (earlier, never later).
+            let safe = gate.check(tx)?.ok();
+            let safe_now = safe.as_ref().map(SafeNow::comparison_wall);
+            let base_now = safe.as_ref().map(SafeNow::base_wall);
             let mut report = BoundedReport {
                 safe: safe_now.is_some(),
                 ..BoundedReport::default()
@@ -472,7 +474,7 @@ impl Operations {
                         changed = true;
                         report.moved.push((root.clone(), o.grant.clone(), next));
                     }
-                    if let Some(now) = safe_now
+                    if let Some(now) = base_now
                         && let Some(at) = bounded_next_at(o, now)
                     {
                         report.next_at = Some(report.next_at.map_or(at, |n| n.min(at)));

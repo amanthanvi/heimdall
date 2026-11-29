@@ -724,6 +724,37 @@ fn git_unreadable_include_makes_item_not_applicable() {
     assert_eq!(obs.not_applicable_reason(), Some("git_config_unreadable"));
 }
 
+/// ⟨W4A-2⟩ Passive doctor reaches nothing on a share. With an include on a UNC path in the
+/// global file, Heimdall's scan refuses it before any filesystem call, and the doctor starts
+/// no Git process at all: any Git process opens the include as it starts, so the trace Git
+/// writes for every process it runs stays empty. The Git item is unreadable, with the remote
+/// path as its reason. Windows only, because only Windows classifies a path as remote (the
+/// model elsewhere is `git::tests::a_remote_include_is_not_read_and_no_git_query_runs`). The
+/// share is on the loopback address and does not exist, so even a regression reaches nothing
+/// beyond this machine.
+#[cfg(windows)]
+#[test]
+fn passive_doctor_starts_no_git_process_when_an_include_is_on_a_share() {
+    let mut h = GitHome::new();
+    h.write(
+        ".gitconfig",
+        "[include]\n\tpath = //127.0.0.1/heimdall-absent-share/x.conf\n",
+    );
+    let trace = h.root.join("git-trace");
+    h.vars
+        .insert("GIT_TRACE".to_owned(), trace.clone().into_os_string());
+    let report = h.doctor(None, LocalQueries::Enabled);
+    assert!(
+        !std::fs::read(&trace).is_ok_and(|t| !t.is_empty()),
+        "the passive doctor started a Git process although an include is on a share"
+    );
+    let unreadable = findings(&report, finding::GIT_CONFIG_UNREADABLE);
+    assert!(
+        unreadable.iter().any(|f| f.message.contains("remote path")),
+        "{unreadable:?}"
+    );
+}
+
 // --- Heimdall's own value (ADR-0007 §12.34 item 8, M02 wave 5d) -------------------------
 
 /// Heimdall's P_git as the writer renders it, in shape: one `core.sshCommand`.

@@ -419,6 +419,10 @@ mod tests {
     /// product's launch path (`run_contained`, which fills what OpenSSH for Windows needs from
     /// the operating system) `ssh -G` succeeds from the same stripped environment; the
     /// control, a plain launch with exactly those variables, shows the test can fail.
+    /// ⟨M08 W4-RF4; J74-1⟩ Both launches read no configuration file (`-F none`): the in-box
+    /// client would otherwise read this account's own `~/.ssh/config` (its `Match exec`
+    /// lines included). The control still fails, at start-up (`init_prog_paths` needs
+    /// `ProgramData`, before any file is read).
     #[cfg(windows)]
     #[test]
     fn ssh_g_from_a_stripped_environment_succeeds_through_the_product_launch_path() {
@@ -443,7 +447,7 @@ mod tests {
         .collect();
         // The control: exactly the stripped variables, no fill.
         let control = std::process::Command::new(&ssh)
-            .args(["-G", "localhost"])
+            .args(["-F", "none", "-G", "localhost"])
             .env_clear()
             .envs(stripped.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::null())
@@ -457,7 +461,7 @@ mod tests {
         let env = Env::from_vars(stripped.iter().map(|(k, v)| (k.as_str(), v.clone())));
         let out = run_contained(&Spec {
             program: &ssh,
-            args: vec!["-G".into(), "localhost".into()],
+            args: vec!["-F".into(), "none".into(), "-G".into(), "localhost".into()],
             env: Some(&env),
             cwd: None,
             timeout: LOCAL_QUERY_TIMEOUT,
