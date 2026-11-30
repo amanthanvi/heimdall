@@ -42,7 +42,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.99.1"
 # The project license is an explicit release decision (spec §15.3, ADR-0001 §8).

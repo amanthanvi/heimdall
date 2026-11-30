@@ -779,7 +779,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-adapters"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "async-trait",
  "heimdall-app",
@@ -794,7 +794,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-app"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "async-trait",
  "base64ct",
@@ -814,7 +814,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-contract"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "jiff",
  "schemars",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-credential"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "async-trait",
  "core-foundation",
@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-domain"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "base64ct",
  "heimdall-contract",
@@ -864,7 +864,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-enroll"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "async-trait",
  "heimdall-app",
@@ -905,7 +905,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-ipc"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -924,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-issuer"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "async-trait",
  "core-foundation",
@@ -950,7 +950,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-localenv"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "async-trait",
  "getrandom 0.4.3",
@@ -971,7 +971,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-project"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "heimdall-contract",
  "heimdall-domain",
@@ -984,7 +984,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-registry"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "heimdall-contract",
  "heimdall-domain",
@@ -995,7 +995,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-remote"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "base64ct",
  "getrandom 0.4.3",
@@ -1016,7 +1016,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-runtime"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "async-trait",
  "core-foundation",
@@ -1056,7 +1056,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-sshconf"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "heimdall-contract",
  "heimdall-domain",
@@ -1065,7 +1065,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-store"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "heimdall-contract",
  "heimdall-domain",
@@ -1079,7 +1079,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-transport-iroh"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "heimdall-contract",
  "tokio",
@@ -1088,7 +1088,7 @@ dependencies = [
 
 [[package]]
 name = "heimdall-wsl"
-version = "0.1.0-m01"
+version = "1.0.0-rc.1"
 dependencies = [
  "async-trait",
  "base64ct",
