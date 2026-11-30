@@ -65,13 +65,21 @@ C2's `runs.json` therefore carries a `failures_by_construction` declaration (the
   - the ruling;
   - the cause;
   - the four tests;
-  - for each platform, the exact failed commands and their exit codes (101 for the test binaries, 1 for `check.sh`).
-- **What the generator checks.** It accepts the declaration only for C1 (`BY_CONSTRUCTION`), and only when the run is
-  otherwise clean:
+  - for each platform, its one test-run command and that command's exit code.
+- **What `BY_CONSTRUCTION` pins.** The generator pins the only command each platform may excuse, by its exact recorded
+  text:
+  - macOS: `check.sh`, exit 1;
+  - the devbox: the remote test-binary step, exit 101;
+  - the PC: the native test-binary step, exit 101.
+- **What the generator checks.** It accepts the declaration only for C1, and only when the run is otherwise clean:
+  - each declared platform's `run_commit` is C1;
   - the four tests and nothing else failed;
-  - no other command, binary exit or `check.sh` step is nonzero;
+  - every other recorded command exited 0, so the canary scan, the leak scan and the owner `.ssh`/Git check are never
+    excused;
+  - no binary exit or `check.sh` step outside the declared failure is nonzero;
   - no section requires any of the four.
-- **Any deviation** stops the run, and nothing is written.
+- **Any deviation** stops the run, and nothing is written. So does a `runs.json` platform that carries its own
+  `_by_construction`. What is excused comes only from the checked declaration.
 - **When it is accepted,** each row carries `failed_commands_by_construction`, so the failures stay on record.
 
 Any other build is refused, so C3 and its C4 runs cannot carry the declaration. C3's own gate must pass in full.

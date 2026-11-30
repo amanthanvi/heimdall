@@ -26,10 +26,19 @@ What is pinned:
     section does not require or that no source defines, a step that is not its scenario's, an
     unknown state, and any lock_continuity claims-table entry (M04-F4) are problems;
   * failures by construction (C1 only): a declared run leaves its rows verified, each carrying
-    failed_commands_by_construction. Each of these is refused, with nothing written: a run of any
-    other build, a declaration that does not restate the ruling, an undeclared failure, a declared
-    test that passed or that a section requires, an extra nonzero command, an extra nonzero binary
-    exit, and an extra nonzero check.sh step. Without a declaration nothing changes.
+    failed_commands_by_construction. Each of these is refused, with nothing written:
+      - a run of any other build, or a declared platform whose run_commit is absent or not C1;
+      - a declaration that does not restate the ruling;
+      - a declared command other than the platform's one pinned test-run command (a canary or
+        leak scan at exit 1 beside check.sh), or a platform the ruling does not pin;
+      - a runs.json platform that carries its own _by_construction;
+      - an undeclared failure;
+      - a declared test that passed (a headerless pass counts), that did not fail, or that a
+        section requires;
+      - an extra nonzero command, an extra nonzero binary exit, or an extra nonzero check.sh step;
+      - a libtest count other than the declared one, or another failed target cargo reports.
+    A _by_construction planted on a platform object after loading excuses nothing. Without a
+    declaration nothing changes.
 """
 
 import copy
@@ -285,16 +294,15 @@ class FullRun(unittest.TestCase):
 
 C1 = "8ea666d728baa52aa0a8ac3b588a227af61d8bc8"
 DOMAIN, ADAPTER = "heimdall_domain-unit", "integration_managed_adapter"
-CHECK_SH = "bash tools/validation/check.sh (synthetic)"
-EVERY_BINARY = "every test binary (overall exit = last failing binary's exit, 0 if all passed)"
+PINNED = m08.BY_CONSTRUCTION[C1]["commands"]
+(CHECK_SH,), (REMOTE,), (NATIVE,) = PINNED["macos"], PINNED["linux"], PINNED["windows"]
 
 
 def bc_declaration():
     ruling = m08.BY_CONSTRUCTION[C1]
     return {"build_commit": C1, "ruling": ruling["ruling"], "cause": ruling["cause"],
             "tests": copy.deepcopy(ruling["tests"]),
-            "platforms": {"macos": {"commands": {CHECK_SH: 1}}, "linux": {"commands": {EVERY_BINARY: 101}},
-                          "windows": {"commands": {EVERY_BINARY: 101}}}}
+            "platforms": {p: {"commands": dict(PINNED[p])} for p in PLATS}}
 
 
 class ByConstruction(unittest.TestCase):
@@ -318,21 +326,26 @@ class ByConstruction(unittest.TestCase):
                             DOMAIN: {"claims::tests::other": "ok", **{n: "FAILED" for n in self.four[DOMAIN]}},
                             ADAPTER: {"revoke_ok": "ok", **{n: "FAILED" for n in self.four[ADAPTER]}}} for p in PLATS}
         self.exits = {p: {} for p in PLATS}      # extra `### <target> exit=N` overrides (linux, windows)
+        self.counts = {p: {} for p in PLATS}     # libtest summary `N failed` overrides by target
+        self.reruns = set()                      # targets macOS's cargo also reports failed
+        self.headerless = {p: [] for p in PLATS}  # lines before any binary's output
         self.steps = {"fmt": 0, "test": 101}     # check.sh's steps before `overall` (macos)
-        self.commands = {"macos": {CHECK_SH: 1, "canary scan": 0},
-                         "linux": {"stage": 0, EVERY_BINARY: 101, "canary scan": 0},
-                         "windows": {"clone": 0, EVERY_BINARY: 101, "canary scan": 0}}
+        self.commands = {"macos": {CHECK_SH: 1, "canary scan": 0, "leak scan": 0},
+                         "linux": {"stage": 0, REMOTE: 101, "canary scan": 0},
+                         "windows": {"clone": 0, NATIVE: 101, "canary scan": 0}}
+        self.run_commits = {p: C1 for p in PLATS}  # None leaves run_commit out
+        self.platform_keys = {p: {} for p in PLATS}  # extra keys on a runs.json platform
         self.decl = bc_declaration()
         self.build = C1
 
     def harness_log(self, p):
-        lines = []
+        lines = list(self.headerless[p])
         for target, res in self.results[p].items():
             lines.append(f"### {target}")
             lines += [f"test {n} ... {r}" for n, r in res.items()]
             nf = sum(r == "FAILED" for r in res.values())
             word = "FAILED" if nf else "ok"
-            lines.append(f"test result: {word}. {len(res) - nf} passed; {nf} failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s")
+            lines.append(f"test result: {word}. {len(res) - nf} passed; {self.counts[p].get(target, nf)} failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s")
             lines.append(f"### {target} exit={self.exits[p].get(target, 101 if nf else 0)}")
         return lines
 
@@ -341,7 +354,7 @@ class ByConstruction(unittest.TestCase):
                ADAPTER: ("../../tests/integration/managed_adapter.rs", ADAPTER)}
         rerun = {"t_a": "-p heimdall --test t_a", DOMAIN: "-p heimdall-domain --lib",
                  ADAPTER: "-p heimdall-adapters --test integration_managed_adapter"}
-        lines = []
+        lines = list(self.headerless["macos"])
         for step, code in self.steps.items():
             lines.append(f"== {step}: synthetic")
             if step == "test":
@@ -350,8 +363,8 @@ class ByConstruction(unittest.TestCase):
                     lines.append(f"     Running {src[target][0]} (target/debug/deps/{src[target][1]}-0123abcd)")
                     lines += [f"test {n} ... {r}" for n, r in res.items()]
                     nf = sum(r == "FAILED" for r in res.values())
-                    lines.append(f"test result: {'FAILED' if nf else 'ok'}. {len(res) - nf} passed; {nf} failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s")
-                    if nf:
+                    lines.append(f"test result: {'FAILED' if nf else 'ok'}. {len(res) - nf} passed; {self.counts['macos'].get(target, nf)} failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s")
+                    if nf or target in self.reruns:
                         lines.append(f"error: test failed, to rerun pass `{rerun[target]}`")
                         failed.append(rerun[target])
                 if failed:
@@ -386,7 +399,9 @@ class ByConstruction(unittest.TestCase):
             (d / f"{p}.commands").write_text("".join(f"exit {v}: {k}\n" for k, v in self.commands[p].items()))
             (d / f"{p}.facts").write_text("os=synthetic\n")
             cfg["platforms"][p] = {"label": meta["label"], "account": "developer", "logs": [f"{p}.log"],
-                                   "commands_logs": [f"{p}.commands"], "facts": [f"{p}.facts"], "artifact_digest": "b" * 64}
+                                   "commands_logs": [f"{p}.commands"], "facts": [f"{p}.facts"], "artifact_digest": "b" * 64,
+                                   **({"run_commit": self.run_commits[p]} if self.run_commits[p] else {}),
+                                   **self.platform_keys[p]}
         (d / "runs.json").write_text(json.dumps(cfg))
 
     def run_gen(self, *args):
@@ -480,8 +495,8 @@ class ByConstruction(unittest.TestCase):
         self.commands["windows"]["canary scan"] = 1
         self.refused("windows: other commands exited nonzero: ['canary scan']")
         self.commands["windows"]["canary scan"] = 0
-        self.commands["linux"][EVERY_BINARY] = 1
-        self.refused(f"linux: {EVERY_BINARY!r} exited 1, not the declared 101")
+        self.commands["linux"][REMOTE] = 1
+        self.refused(f"linux: {REMOTE!r} exited 1, not the declared 101")
 
     def test_an_extra_nonzero_binary_exit_or_check_step_is_refused(self):
         self.exits["linux"]["t_a"] = 101
@@ -492,6 +507,75 @@ class ByConstruction(unittest.TestCase):
         self.exits["windows"] = {}
         self.steps["clippy"] = 1
         self.refused("macos: check.sh's nonzero steps are")
+
+    def test_only_the_pinned_test_run_command_can_be_declared(self):
+        # Review finding 1: check.sh's steps must not excuse a second exit-1 command beside it.
+        for scan in ("canary scan", "leak scan"):
+            self.commands["macos"][scan] = 1
+            self.decl["platforms"]["macos"]["commands"][scan] = 1
+            self.refused("macos: commands must be exactly its test-run command")
+            self.commands["macos"][scan] = 0
+            self.decl = bc_declaration()
+        self.decl["platforms"]["linux"]["commands"] = {"stage": 101}
+        self.refused("linux: commands must be exactly its test-run command")
+        self.decl = bc_declaration()
+        self.decl["platforms"]["wsl-distro"] = {"commands": {REMOTE: 101}}
+        self.refused("wsl-distro: the ruling pins no test-run command")
+
+    def test_a_runs_json_platform_carrying_by_construction_is_refused(self):
+        # Review finding 2, the second safeguard: no platform object brings its own excuse.
+        self.decl["platforms"] = {"macos": self.decl["platforms"]["macos"]}
+        self.listed[DOMAIN].append("claims::tests::fifth")
+        self.results["linux"][DOMAIN]["claims::tests::fifth"] = "FAILED"
+        self.platform_keys["linux"] = {"_by_construction": {"commands": {REMOTE: 101}}}
+        self.refused("runs.json platform(s) ['linux'] carry _by_construction")
+
+    def test_only_the_declaration_can_excuse_a_platform(self):
+        # Review finding 2: a `_by_construction` that reaches a platform object by any other route
+        # than runs.json (here, after loading) is never read; only the checked declaration excuses.
+        self.decl["platforms"] = {"macos": self.decl["platforms"]["macos"]}
+        self.listed[DOMAIN].append("claims::tests::fifth")
+        self.results["linux"][DOMAIN]["claims::tests::fifth"] = "FAILED"
+        forged = {"build_commit": C1, "commands": {REMOTE: 101}}
+        load = ev.load_platforms
+
+        def load_and_plant(cfg):
+            plats = load(cfg)
+            plats["linux"][0]["_by_construction"] = forged
+            return plats
+        ev.load_platforms = load_and_plant
+        self.addCleanup(setattr, ev, "load_platforms", load)
+        rc, summary, err = self.run_gen()
+        self.assertEqual(rc, 0, err)
+        rows = {r["platform"]: r for r in summary["groups"]["G1"]["rows"]}
+        lin = rows[PLATS["linux"]["label"]]
+        self.assertNotEqual(lin["status"], "verified", lin)
+        self.assertIn(REMOTE, lin.get("failed_commands", []), lin)
+        self.assertNotIn("failed_commands_by_construction", lin)
+        self.assertEqual(rows[PLATS["macos"]["label"]]["status"], "verified")
+
+    def test_run_commit_must_be_present_and_be_c1(self):
+        self.run_commits["linux"] = None
+        self.refused(f"linux: its run_commit is None; it must be {C1}")
+        self.run_commits["linux"] = "c3" + "0" * 38
+        self.refused(f"linux: its run_commit is 'c3{'0' * 38}'; it must be {C1}")
+
+    def test_a_declared_test_absent_from_a_log_is_refused(self):
+        del self.results["windows"][ADAPTER]["wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"]
+        self.refused("windows: declared tests that did not fail there: "
+                     "integration_managed_adapter::wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host")
+
+    def test_a_libtest_count_other_than_the_declared_is_refused(self):
+        self.counts["linux"][DOMAIN] = 2
+        self.refused("linux: libtest's summary for heimdall_domain-unit does not report exactly its 1 declared failure(s): [2]")
+
+    def test_cargo_reporting_another_failed_target_is_refused(self):
+        self.reruns.add("t_a")
+        self.refused("macos: cargo reports other failed targets: ['t_a']")
+
+    def test_a_headerless_pass_of_a_declared_test_is_refused(self):
+        self.headerless["linux"] = ["test claims::tests::real_table_applies_only_within_its_ranges ... ok"]
+        self.refused("linux: declared tests that passed: heimdall_domain-unit::claims::tests::real_table_applies_only_within_its_ranges")
 
 
 class ClaimAuditChecks(unittest.TestCase):
