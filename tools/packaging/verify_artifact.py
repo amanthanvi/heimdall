@@ -674,35 +674,40 @@ def _tree(tmp, name, files, sums=True, tamper=None):
 
 
 def _fixture_git(repo):
-    """A Git runner for a synthetic repository in `repo`: no global or system configuration,
-    no inherited GIT_* variables, a fixed identity and fixed dates."""
+    """A commit builder for a synthetic repository in `repo`: no global or system
+    configuration, no inherited GIT_* variables, a fixed identity and fixed dates. Commits are
+    built with plumbing on a private index, never through the working tree, so case-variant
+    paths, symlinks and gitlinks are exact on any file system."""
     import subprocess
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                GIT_AUTHOR_NAME="fixture", GIT_AUTHOR_EMAIL="fixture@example.invalid",
                GIT_COMMITTER_NAME="fixture", GIT_COMMITTER_EMAIL="fixture@example.invalid",
-               GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
+               GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z",
+               GIT_INDEX_FILE=os.path.join(repo, ".git", "fixture-index"))
 
-    def run(*args):
+    def run(*args, data=None):
         return subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True,
-                              text=True).stdout.strip()
+                              input=data).stdout.decode().strip()
 
     def commit(parent, changes, message="fixture"):
-        """A commit of `changes` ({path: bytes, or None to delete}) on `parent` (None: the root)."""
-        if parent:
-            run("checkout", "-q", "--detach", parent)
+        """A commit of `changes` on `parent` (None: the root). A change is bytes (a regular
+        file), None (delete), ("symlink", target) or ("gitlink", commit)."""
+        run("read-tree", parent) if parent else run("read-tree", "--empty")
+        info = []
         for path, data in changes.items():
-            full = os.path.join(repo, path)
             if data is None:
-                if os.path.exists(full):
-                    os.remove(full)
+                info.append(f"0 {'0' * 40}\t{path}")
+            elif isinstance(data, tuple) and data[0] == "gitlink":
+                info.append(f"160000 {data[1]}\t{path}")
+            elif isinstance(data, tuple):
+                info.append(f"120000 {run('hash-object', '-w', '--stdin', data=data[1].encode())}\t{path}")
             else:
-                os.makedirs(os.path.dirname(full), exist_ok=True)
-                with open(full, "wb") as fh:
-                    fh.write(data)
-        run("add", "-A")
-        run("commit", "-q", "--allow-empty", "-m", message)
-        return run("rev-parse", "HEAD")
+                info.append(f"100644 {run('hash-object', '-w', '--stdin', data=data)}\t{path}")
+        if info:
+            run("update-index", "-z", "--index-info", data="".join(f"{i}\0" for i in info).encode())
+        tree = run("write-tree")
+        return run("commit-tree", tree, *(["-p", parent] if parent else []), "-m", message)
 
     os.makedirs(repo)
     run("init", "-q")
@@ -1002,7 +1007,8 @@ def self_test():
         # ⟨The amended candidate flow: test at T, package at X+1⟩ The binding over synthetic Git
         # repositories: T is X or an ancestor of it, X changes no executable input but the
         # Cargo.toml license line (check A), X+1 changes only the slot, each executable equals
-        # T's build of it (check B), and the record and notes name X+1, X and T.
+        # T's build of it as committed at X (check B), and the notes end with the section that
+        # names X+1, X and T.
         flow = os.path.join(tmp, "flow-repo")
         commit = _fixture_git(flow)
         prov = (PAYLOAD["REPO"] / "tools" / "packaging" / "provenance.py").read_bytes()
@@ -1022,56 +1028,59 @@ def self_test():
         T = commit(root_commit, {"docs/readme.md": b"docs at T\n"})
         target, exe = WSL_TARGET, "e" * 64
         flow_evidence = Path(tmp) / "flow-evidence"
-        (flow_evidence / "artifacts" / "m08-archives-fixture").mkdir(parents=True)
+        flow_evidence.mkdir()
         (flow_evidence / "at-t.json").write_text(json.dumps(dict(fixture, build_commit=T)), encoding="utf-8")
-        tested_build = {"commit": T, "target": target, "outputs": [{"path": "heimdall", "sha256": exe, "size": 1}]}
-        (flow_evidence / "artifacts" / "m08-archives-fixture" / f"{target}.BUILD-RECORD.json").write_text(
-            json.dumps(tested_build), encoding="utf-8")
-        # Another build of the same target at another commit, which check B must not pick.
-        (flow_evidence / "artifacts" / "m08-archives-other").mkdir()
-        (flow_evidence / "artifacts" / "m08-archives-other" / f"{target}.BUILD-RECORD.json").write_text(
-            json.dumps(dict(tested_build, commit="f" * 40, outputs=[{"path": "heimdall", "sha256": "0" * 64}])),
-            encoding="utf-8")
+        tested_build = json.dumps({"commit": T, "target": target,
+                                   "outputs": [{"path": "heimdall", "sha256": exe, "size": 1}]}).encode()
+        t_record = f"tests/evidence/artifacts/m08-archives-fixture/{target}.BUILD-RECORD.json"
+        # The records committed after T: T's build, and a build of the same target at another
+        # commit in another directory, which check B must not pick.
+        records = {t_record: tested_build,
+                   f"tests/evidence/artifacts/m08-archives-other/{target}.BUILD-RECORD.json": json.dumps(
+                       {"commit": "f" * 40, "target": target,
+                        "outputs": [{"path": "heimdall", "sha256": "0" * 64}]}).encode()}
         flow_git = lambda *args, **kw: PAYLOAD["git"](*args, cwd=flow, **kw)
         licensed = {"LICENSE": b"SPDX-License-Identifier: MIT\n\nMIT License\n", "SECURITY.md": b"security\n",
                     "Cargo.toml": cargo.replace(b'"UNLICENSED"', b'"MIT"')}
-        # The good release base: two commits after T (an ancestor, not the parent), adding the
-        # licence and security files, records and documents, changing the license line,
-        # cargo-audit's policy, and provenance.py outside its stage-exe code.
+        # The good release base: two commits after T (an ancestor, not the parent). The first
+        # commits T's build records; the second adds the licence and security files and an
+        # evidence file, changes the license line and cargo-audit's policy.
         good_x = dict(licensed, **{".cargo/audit.toml": b"[advisories]\nignore = []\n",
-                                   "tools/packaging/provenance.py": prov + b"\n# a tooling change outside stage-exe\n",
                                    "tests/evidence/x.json": b"{}\n"})
 
-        def stage_exe_edit(old, new):
-            assert old in prov, old
-            return {"tools/packaging/provenance.py": prov.replace(old, new, 1)}
-
         def flow_case(label, expected, x=None, x_parent=None, x1_extra=None, record=None, notes=None,
-                      same=False):
-            """X: `x` committed on `x_parent` (T's child by default) after one more commit, or T
-            itself when `same`; X+1: the slot (and `x1_extra`) on X."""
+                      same=False, mid=None, after=None):
+            """X: `x` committed on a commit that adds `mid` (T's build records by default) to
+            `x_parent` (T by default), or T itself when `same`; X+1: the slot (and `x1_extra`)
+            on X. `after(X1)` runs before the binding is checked."""
             nonlocal checks, bad
             checks += 1
             if same:
                 X = T
             else:
-                mid = commit(x_parent or T, {"docs/between.md": f"{checks}\n".encode()})
-                X = commit(mid, good_x if x is None else x)
+                between = commit(x_parent or T, dict(records if mid is None else mid,
+                                                     **{"docs/between.md": f"{checks}\n".encode()}))
+                X = commit(between, good_x if x is None else x)
             X1 = commit(X, dict({slot: f"finalized {checks}\n".encode()}, **(x1_extra or {})))
-            rec = {"commit": X1, "tested_commit": T, "release_base": X, "target": target,
+            rec = {"commit": X1, "tested_commit": T, "target": target,
                    "outputs": [{"path": "heimdall", "sha256": exe, "size": 1}]}
             rec = record(rec) if record else rec
             text = (notes or PAYLOAD["build_section"])(X1, T, X)
             files = {PAYLOAD["MATRIX"]: matrix("at-t", sha=T), PAYLOAD["NOTES"]: text.encode()}
             root = Path(_tree(tmp, f"flow-{checks}", files))
-            got = PAYLOAD["candidate_binding"](root, rec, git=flow_git, evidence=flow_evidence)
+            cleanup = after(X1) if after else None
+            try:
+                got = PAYLOAD["candidate_binding"](root, rec, git=flow_git, evidence=flow_evidence)
+            finally:
+                if cleanup:
+                    cleanup()
             if (not got) != (expected is None) or (expected and not any(expected in g for g in got)):
                 bad += 1
                 print(f"self-test FAILED: candidate flow: {label}: {got}")
 
         flow_case("bound with T == X", None, same=True)
-        flow_case("bound with T == X, a record without release_base (today's records)", None, same=True,
-                  record=lambda r: {k: v for k, v in r.items() if k != "release_base"})
+        flow_case("bound with T == X, a record with a stray release_base (ignored)", None, same=True,
+                  record=lambda r: dict(r, release_base="0" * 40))
         flow_case("bound with T an ancestor of X", None)
         flow_case("bound with a licence choice the allow list accepts (OR)", None,
                   x=dict(good_x, **{"Cargo.toml": cargo.replace(b'"UNLICENSED"', b'"MIT OR GPL-3.0-only"'),
@@ -1081,27 +1090,39 @@ def self_test():
                   x1_extra={"docs/after.md": b"x\n"})
         flow_case("X+1 changes an executable input besides the slot", "changes more than the matrix slot",
                   x1_extra={"crates/x/src/lib.rs": b"// changed at X+1\n"})
+        # Check A: each list entry, in other spellings (finding 3: casefolded), and the whole
+        # of provenance.py (finding 1: no exception).
         for path, data in (("crates/x/src/lib.rs", b"// changed\n"),
                            ("crates/x/Cargo.toml", b"[package]\nname = \"y\"\n"),
                            ("crates/x/migrations/0001.sql", b"-- changed\n"),
                            ("crates/x/build.rs", b"fn main() {}\n"),
-                           ("Cargo.lock", b"# lock 2\n"), ("Cargo.lock", None),
+                           ("CRATES/x/src/lib.rs", b"// a case variant\n"),
+                           ("Crates/x/src/lib.rs", b"// a case variant\n"),
+                           ("Cargo.lock", b"# lock 2\n"), ("Cargo.lock", None), ("CARGO.LOCK", b"# lock\n"),
+                           ("cargo.toml", b"[workspace]\n"),
                            ("rust-toolchain.toml", b"[toolchain]\nchannel = \"x\"\n"),
+                           ("rust-toolchain", b"1.0.0\n"),
                            (".cargo/config.toml", b"[build]\nrustflags = []\n"),
+                           (".Cargo/config.toml", b"[build]\nrustflags = []\n"),
+                           (".CARGO/audit.toml", b"[advisories]\n"),
+                           (".gitattributes", b"*.sql text eol=crlf\n"),
+                           ("crates/x/.gitattributes", b"*.sql -text\n"),
+                           ("docs/.GitAttributes", b"* text\n"),
                            ("tools/packaging/build-release.sh", b"#!/bin/sh\nexit 0\n"),
                            ("tools/packaging/build-release.ps1", b"# ps 2\n"),
+                           ("Tools/Packaging/Build-Release.ps1", b"# ps 2\n"),
                            ("fuzz/Cargo.toml", b"[package]\nname = \"f\"\n"),
                            ("fuzz/Cargo.lock", b"# fuzz lock\n")):
             flow_case(f"check A: {path} {'deleted' if data is None else 'changed'} between T and X",
                       f"{path}: an executable input changed", x=dict(good_x, **{path: data}))
-        for label, edit in (("stage_exe", stage_exe_edit(b"os.chmod(out, 0o755)", b"os.chmod(out, 0o775)")),
-                            ("built_executable", stage_exe_edit(b'heimdall executables, not one"',
-                                                                b'heimdall executables, not exactly one"')),
-                            ("ROOT_CRATE", stage_exe_edit(b'ROOT_CRATE = "heimdall"', b'ROOT_CRATE = "heimdall-cli"')),
-                            ("the stage-exe command", stage_exe_edit(b"staged the executable the build reported",
-                                                                     b"staged an executable the build reported"))):
-            flow_case(f"check A: provenance.py's {label} changed between T and X",
-                      "provenance.py: its stage-exe code changed", x=dict(good_x, **edit))
+        for label, edit in (("a comment", prov + b"\n# a tooling change\n"),
+                            ("one byte", prov.replace(b"0o755", b"0o775", 1)),
+                            ("a module-level rebind", prov + b"\nglobals()['stage_exe'] = lambda *a: None\n"),
+                            ("an edit to parse", prov.replace(b"def parse(argv):", b"def parse(argv, _=None):", 1))):
+            assert edit != prov, label
+            flow_case(f"check A: provenance.py changed between T and X ({label})",
+                      "tools/packaging/provenance.py: an executable input changed",
+                      x=dict(good_x, **{"tools/packaging/provenance.py": edit}))
         flow_case("check A: a Cargo.toml change beyond the license line",
                   "changes more than [workspace.package]'s license line",
                   x=dict(good_x, **{"Cargo.toml": licensed["Cargo.toml"].replace(b'"1.0.0"', b'"1.0.1"')}))
@@ -1123,26 +1144,79 @@ def self_test():
                                ("no LICENSE file", None)):
             flow_case(f"a licence not matching the LICENSE file: {label}", "LICENSE: it does not name",
                       x=dict(good_x, LICENSE=licence))
+        # Check B: T's records as committed at X (finding 2).
         flow_case("a missing T record for the target", "no tested build for aarch64-apple-darwin",
                   record=lambda r: dict(r, target="aarch64-apple-darwin"))
         flow_case("an executable digest that differs from T's build", "an executable differs from the tested build",
                   record=lambda r: dict(r, outputs=[{"path": "heimdall", "sha256": "0" * 64, "size": 1}]))
         flow_case("an executable T's build does not have", "an executable differs from the tested build",
                   record=lambda r: dict(r, outputs=r["outputs"] + [{"path": "extra", "sha256": exe}]))
-        flow_case("the record missing X", "does not name the release base",
-                  record=lambda r: {k: v for k, v in r.items() if k != "release_base"})
-        flow_case("the record naming another X", "does not name the release base",
-                  record=lambda r: dict(r, release_base=T))
-        flow_case("the notes missing X", "does not name the release base",
+        flow_case("a T record that is a symlink", "not a regular file (mode 120000)",
+                  mid=dict(records, **{"docs/real.json": tested_build,
+                                       t_record: ("symlink", "../../../../docs/real.json")}))
+        flow_case("a T record that is a gitlink", "not a regular file (mode 160000)",
+                  mid=dict(records, **{t_record: ("gitlink", T)}))
+        flow_case("a T record rewritten after it was added", "changed after it was added",
+                  x=dict(good_x, **{t_record: tested_build + b"\n"}))
+        flow_case("a T record added in X+1 only (not at X)", "no tested build for",
+                  mid={}, x1_extra={t_record: tested_build})
+
+        def worktree_record(_):
+            path = os.path.join(flow, *t_record.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(tested_build)
+            return lambda: os.remove(path)
+        flow_case("a T record only in the working tree (uncommitted)", "no tested build for",
+                  mid={}, after=worktree_record)
+        flow_case("a malformed T record (empty outputs)", "malformed or disagree",
+                  mid=dict(records, **{t_record: json.dumps({"commit": T, "target": target, "outputs": []}).encode()}))
+        flow_case("two T records that disagree", "malformed or disagree",
+                  mid=dict(records, **{t_record.replace("fixture", "fixture-2"): json.dumps(
+                      {"commit": T, "target": target, "outputs": [{"path": "heimdall", "sha256": "1" * 64}]}).encode()}))
+        # The notes (finding 4): the exact section, at the end.
+        flow_case("the notes missing X", "does not end with the \"This build\" section",
                   notes=lambda x1, t, x: PAYLOAD["build_section"](x1, t))
-        # The notes' "This build" section names the three commits (the design's section 5).
+        flow_case("the notes with the archive and base commits swapped", "does not end with the \"This build\" section",
+                  notes=lambda x1, t, x: PAYLOAD["build_section"](x, t, x1))
+        flow_case("the notes with the section not last", "does not end with the \"This build\" section",
+                  notes=lambda x1, t, x: PAYLOAD["build_section"](x1, t, x) + "\n## Later\n")
+        flow_case("the notes with trailing whitespace after the section", None,
+                  notes=lambda x1, t, x: PAYLOAD["build_section"](x1, t, x) + "\n  \n")
+        # Git (finding 5): an inherited GIT_DIR or GIT_WORK_TREE never redirects the binding.
+        other = os.path.join(tmp, "other-repo")
+        _fixture_git(other)
+        saved_env = {k: os.environ.get(k) for k in ("GIT_DIR", "GIT_WORK_TREE")}
+        os.environ.update(GIT_DIR=os.path.join(other, ".git"), GIT_WORK_TREE=other)
+        try:
+            flow_case("bound with T an ancestor of X, under an inherited GIT_DIR", None)
+            checks += 1
+            own = PAYLOAD["git"]("rev-parse", "--absolute-git-dir")
+            if own is None or os.path.realpath(own.strip()) == os.path.realpath(os.path.join(other, ".git")):
+                bad += 1
+                print(f"self-test FAILED: git() follows an inherited GIT_DIR: {own!r}")
+        finally:
+            for k, v in saved_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        # The notes' "This build" section names the three commits (the design's section 5);
+        # when X is T it is the unamended flow's two bullets, byte for byte.
         checks += 1
         section = PAYLOAD["build_section"]("1" * 40, "3" * 40, "2" * 40)
+        old_section = ("\n## This build\n\n"
+                       f"- Archive commit: `{'1' * 40}`, the commit this archive was built from.\n"
+                       f"- Tested commit: `{'3' * 40}`, the build the compatibility matrix's evidence was "
+                       f"recorded at. The archive's commit is its child, and changes only the matrix "
+                       f"(`{slot}`).\n")
         if not all(f"{word}: `{sha * 40}`" in section for word, sha in
                    (("Archive commit", "1"), ("Release base", "2"), ("Tested commit", "3"))) \
-                or "check A" not in section or "check B" not in section:
+                or "check A" not in section or "check B" not in section \
+                or PAYLOAD["build_section"]("1" * 40, "3" * 40, "3" * 40) != old_section \
+                or PAYLOAD["build_section"]("1" * 40, "3" * 40) != old_section:
             bad += 1
-            print("self-test FAILED: the notes' section does not name X+1, X and T")
+            print("self-test FAILED: the notes' section (three commits; the old two bullets when X is T)")
         # The SPDX parser on its own.
         for text, valid in (("MIT", True), ("MIT OR Apache-2.0", True), ("(MIT OR Apache-2.0) AND Unicode-3.0", True),
                             ("Apache-2.0 WITH LLVM-exception", True), ("MPL-2.0+", True),

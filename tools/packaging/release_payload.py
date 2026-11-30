@@ -1,7 +1,7 @@
 """The shared release payload and its checks for both packagers."""
 
-import ast
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -80,13 +80,13 @@ def stage(root, commit=None):
             path.write_bytes((REPO / source).read_bytes().replace(b'"/home/dev/', b'"/home/<name>/'))
         else:
             shutil.copyfile(REPO / source, path)
-    # ⟨M08 W4-RF4; ruling on W4B-5; the amended candidate flow⟩ A finalized matrix names the
-    # tested commit; the staged release notes then name it, the archive's own commit
-    # (`commit`, the build's) and the release base (that commit's first parent).
+    # ⟨M08 W4-RF4; ruling on W4B-5, amended⟩ A finalized matrix names the tested commit T;
+    # the staged release notes then name it, the archive's own commit (`commit`, X+1) and,
+    # when it is not T, the release base X (that commit's first parent).
     tested = tested_commit((root / MATRIX).read_bytes())
     if commit and tested:
         with open(root / NOTES, "a", encoding="utf-8") as fh:
-            fh.write(build_section(commit, tested, release_base(commit)))
+            fh.write(build_section(commit, tested, first_parent(commit)))
 
 
 def tested_commit(matrix):
@@ -96,22 +96,17 @@ def tested_commit(matrix):
 
 
 def build_section(commit, tested, base=None):
-    """The staged release notes' last section: the archive's commit, the release base (its
-    first parent) and the tested commit. `base` is None only when the parent cannot be
-    resolved; the section then names two commits, and the verifier refuses a candidate whose
-    release base is not the tested commit."""
+    """The staged release notes' last section. When the release base `base` (the archive
+    commit's first parent) is the tested commit, or unknown, it is the unamended flow's
+    two-bullet section, byte for byte; otherwise it names the archive's commit, the release
+    base and the tested commit (the amended flow)."""
     head = ("\n## This build\n\n"
             f"- Archive commit: `{commit}`, the commit this archive was built from.")
-    if base is None:
+    if base is None or base == tested:
         return (f"{head}\n"
                 f"- Tested commit: `{tested}`, the build the compatibility matrix's evidence was "
                 f"recorded at. The archive's commit is its child, and changes only the matrix "
                 f"(`{SLOT}`).\n")
-    if base == tested:
-        return (f"{head} It changes only the compatibility matrix (`{SLOT}`).\n"
-                f"- Release base: `{base}`, its parent, which is the tested commit itself.\n"
-                f"- Tested commit: `{tested}`, the build the compatibility matrix's evidence was "
-                f"recorded at.\n")
     return (f"{head} It changes only the compatibility matrix (`{SLOT}`).\n"
             f"- Release base: `{base}`, its parent: the tested commit plus records, documents and "
             f"the licence and security files; no executable input changed (check A).\n"
@@ -122,16 +117,18 @@ def build_section(commit, tested, base=None):
 
 def git(*args, cwd=REPO, binary=False):
     """`git <args>` in `cwd` (this checkout): its standard output (bytes when `binary`), or
-    None when it fails."""
+    None when it fails. No inherited GIT_* variable (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE,
+    GIT_OBJECT_DIRECTORY, ...) can point it at another repository or object store."""
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
     try:
-        out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=not binary,
-                             check=False, timeout=60)
+        out = subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True,
+                             text=not binary, check=False, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return out.stdout if out.returncode == 0 else None
 
 
-def release_base(commit, git=git):
+def first_parent(commit, git=git):
     """The release base X of the archive commit `commit` (X+1): its first parent, or None."""
     if not isinstance(commit, str) or not SHA.fullmatch(commit):
         return None
@@ -139,24 +136,22 @@ def release_base(commit, git=git):
 
 
 # ⟨The amended candidate flow, check A⟩ The executable inputs: the files that reach rustc or
-# the linker, or choose what is staged as the executable. A path is listed when it equals an
-# entry or lies under an entry ending in "/". `.cargo/audit.toml` is cargo-audit's advisory
-# policy, which neither cargo nor rustc reads (cargo reads only `.cargo/config` and
-# `.cargo/config.toml`); like `deny.toml` and `clippy.toml` it is policy, not an input. Every
-# other file under `.cargo/` is listed. `tools/packaging/provenance.py` is compared by its
-# stage-exe code only (`STAGE_EXE`): the rest of the file writes records and the payload,
-# which check B and the verifier cover, and the tooling that implements this flow changes it.
-EXECUTABLE_INPUTS = ("crates/", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/",
-                     "tools/packaging/build-release.sh", "tools/packaging/build-release.ps1",
-                     "tools/packaging/provenance.py", "fuzz/")
+# the linker, or choose what is staged as the executable. Paths are compared casefolded (a
+# case-insensitive checkout would build `.Cargo/config.toml` as `.cargo/config.toml`): a path
+# is listed when its casefolded form equals an entry or lies under an entry ending in "/", or
+# when its base name casefolds to `.gitattributes` anywhere in the tree (its `eol`/`text`
+# attributes change the checked-out bytes of `include_str!`'d files). `.cargo/audit.toml`,
+# exactly as spelled, is cargo-audit's advisory policy, which neither cargo nor rustc reads
+# (cargo reads only `.cargo/config` and `.cargo/config.toml`); like `deny.toml` and
+# `clippy.toml` it is policy, not an input. `tools/packaging/provenance.py` is listed whole.
+EXECUTABLE_INPUTS = ("crates/", "cargo.toml", "cargo.lock", "rust-toolchain", "rust-toolchain.toml",
+                     ".cargo/", "tools/packaging/build-release.sh",
+                     "tools/packaging/build-release.ps1", "tools/packaging/provenance.py", "fuzz/")
 NOT_EXECUTABLE_INPUTS = frozenset({".cargo/audit.toml"})
-PROVENANCE = "tools/packaging/provenance.py"
-# provenance.py's stage-exe code: the top-level definitions it runs and the `stage-exe`
-# command's branch in `main`.
-STAGE_EXE = ("ROOT_CRATE", "sha256", "built_executable", "stage_exe", "refuse_other_target_dir")
-# Check B: T's build records, `<target>.BUILD-RECORD.json` in any directory directly under
-# the evidence's `artifacts/` (C3's are in `m08-archives-c3/`), chosen by their `commit`.
-TESTED_BUILDS = "artifacts/*/{target}.BUILD-RECORD.json"
+# Check B: T's build records, committed at X as regular files at
+# `tests/evidence/artifacts/<directory>/<target>.BUILD-RECORD.json` (C3's are in
+# `m08-archives-c3/`), chosen by their `commit` and `target`.
+ARTIFACTS = "tests/evidence/artifacts/"
 TARGET = re.compile(r"[A-Za-z0-9_.-]+")
 
 
@@ -164,35 +159,11 @@ def executable_input(path):
     """Whether a repository path is on check A's list."""
     if path in NOT_EXECUTABLE_INPUTS:
         return False
-    return any(path == entry or (entry.endswith("/") and path.startswith(entry))
+    folded = path.casefold()
+    if folded.rsplit("/", 1)[-1] == ".gitattributes":
+        return True
+    return any(folded == entry or (entry.endswith("/") and folded.startswith(entry))
                for entry in EXECUTABLE_INPUTS)
-
-
-def stage_exe_source(text):
-    """provenance.py's stage-exe code as source text, or None when any piece is missing."""
-    try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError):
-        return None
-    pieces = {}
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef) and node.name in STAGE_EXE:
-            pieces[node.name] = ast.get_source_segment(text, node)
-        elif (isinstance(node, ast.Assign) and len(node.targets) == 1
-              and isinstance(node.targets[0], ast.Name) and node.targets[0].id in STAGE_EXE):
-            pieces[node.targets[0].id] = ast.get_source_segment(text, node)
-        elif isinstance(node, ast.FunctionDef) and node.name == "main":
-            for sub in ast.walk(node):
-                if (isinstance(sub, ast.If) and isinstance(sub.test, ast.Compare)
-                        and isinstance(sub.test.left, ast.Name) and sub.test.left.id == "cmd"
-                        and len(sub.test.comparators) == 1
-                        and isinstance(sub.test.comparators[0], ast.Constant)
-                        and sub.test.comparators[0].value == "stage-exe"):
-                    pieces.setdefault("main:stage-exe", []).append(
-                        "\n".join(ast.get_source_segment(text, s) for s in sub.body))
-    if set(pieces) != set(STAGE_EXE) | {"main:stage-exe"} or len(pieces["main:stage-exe"]) != 1:
-        return None
-    return pieces
 
 
 # ⟨The amended candidate flow, the Cargo.toml exception⟩ A strict SPDX license expression
@@ -355,7 +326,7 @@ def cargo_license_change(git, tested, base):
 
 def check_a(git, tested, base):
     """Check A: no executable input changes from the tested commit to the release base, but
-    for the Cargo.toml exception and provenance.py's code outside stage-exe. The problems."""
+    for the Cargo.toml license line. The problems."""
     changed = git("diff", "--name-only", "--no-renames", "-z", tested, base)
     if changed is None:
         return [f"the diff from the tested commit {tested} to the release base {base} cannot be read"]
@@ -363,12 +334,6 @@ def check_a(git, tested, base):
     for path in sorted(p for p in changed.split("\0") if p and executable_input(p)):
         if path == "Cargo.toml":
             problems += cargo_license_change(git, tested, base)
-        elif path == PROVENANCE:
-            sources = [git("show", f"{commit}:{PROVENANCE}") for commit in (tested, base)]
-            pieces = [stage_exe_source(s) if s is not None else None for s in sources]
-            if pieces[0] is None or pieces[0] != pieces[1]:
-                problems.append(f"{PROVENANCE}: its stage-exe code changed between the tested "
-                                f"commit {tested} and the release base {base} (check A)")
         else:
             problems.append(f"{path}: an executable input changed between the tested commit "
                             f"{tested} and the release base {base} (check A)")
@@ -389,18 +354,36 @@ def output_set(record):
     return pairs if len(pairs) == len(outs) else None
 
 
-def check_b(record, tested, evidence):
+def check_b(git, record, tested, base):
     """Check B: each executable in the archive's record equals the tested commit's build of
-    it for the same target (path and sha256), from T's build records in the evidence."""
+    it for the same target (path and sha256). T's build records are read from Git at the
+    release base, never from the working tree: regular files (mode 100644) at
+    `tests/evidence/artifacts/<directory>/<target>.BUILD-RECORD.json` whose `commit` is T and
+    `target` the target, each written once, by a commit that descends from T, and never
+    changed since (`git log X -- <path>` lists exactly that commit). The problems."""
     target = record.get("target")
     if not isinstance(target, str) or not TARGET.fullmatch(target):
         return [f"{RECORD}: it names no target"]
+    listing = git("ls-tree", "-r", "-z", "--full-tree", base, "--", ARTIFACTS)
+    if listing is None:
+        return [f"the tested build records at the release base {base} cannot be listed"]
+    name = re.compile(re.escape(ARTIFACTS) + r"[^/]+/" + re.escape(f"{target}.{RECORD}"))
     builds = []
-    for path in sorted(Path(evidence).glob(TESTED_BUILDS.format(target=target))):
+    for entry in filter(None, listing.split("\0")):
+        meta, _, path = entry.partition("\t")
+        if not name.fullmatch(path):
+            continue
+        mode, kind, oid = (meta.split() + ["", "", ""])[:3]
+        if mode != "100644" or kind != "blob":
+            return [f"{path}: a tested build record that is not a regular file (mode {mode})"]
+        history = (git("log", "--format=%H", "--no-renames", base, "--", path) or "").split()
+        if len(history) != 1 or git("merge-base", "--is-ancestor", tested, history[0]) is None:
+            return [f"{path}: a tested build record changed after it was added, or added "
+                    f"before the tested commit {tested}"]
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return [f"{path.name}: a tested build record cannot be read"]
+            data = json.loads(git("cat-file", "blob", oid, binary=True) or b"")
+        except ValueError:
+            return [f"{path}: a tested build record cannot be read"]
         if isinstance(data, dict) and data.get("commit") == tested and data.get("target") == target:
             builds.append(output_set(data))
     if not builds:
@@ -423,13 +406,13 @@ def candidate_binding(root, record, git=git, evidence=EVIDENCE):
     1. the matrix's `Candidate build:` SHA is T; X is the build commit's first parent; the
        diff from X to the build commit touches only the matrix slot; T is X or an ancestor;
     2. check A (T != X only): no path on `EXECUTABLE_INPUTS` changes from T to X, but for
-       the Cargo.toml license line (`cargo_license_change`) and provenance.py outside its
-       stage-exe code;
-    3. check B (T != X only): the record's executables equal T's build of the same target;
+       the Cargo.toml license line (`cargo_license_change`);
+    3. check B (T != X only): the record's executables equal T's build of the same target,
+       from the records committed at X (`check_b`);
     4. every label other than `not-tested` cites records whose `build_commit` is T
        (`tools/release/matrix.py`'s `matrix_rows_cite_existing_records`, over `evidence`);
-    5. the build record names T (`tested_commit`) and X (`release_base`, which may be absent
-       only when X is T), and the release notes name the build commit, X and T.
+    5. the build record names T (`tested_commit`), and the release notes end with the "This
+       build" section `build_section` writes (T != X), or name the build commit and T (T == X).
     When T is X, this is the unamended flow: checks A and B have nothing to compare."""
     matrix = (root / MATRIX).read_bytes() if (root / MATRIX).is_file() else b""
     tested = tested_commit(matrix)
@@ -439,7 +422,7 @@ def candidate_binding(root, record, git=git, evidence=EVIDENCE):
     if not isinstance(commit, str) or not SHA.fullmatch(commit):
         return [f"{RECORD}: it names no build commit"]
     failures = []
-    parent = release_base(commit, git=git)
+    parent = first_parent(commit, git=git)
     descends = parent is not None and (
         parent == tested or git("merge-base", "--is-ancestor", tested, parent) is not None)
     if not descends:
@@ -451,9 +434,10 @@ def candidate_binding(root, record, git=git, evidence=EVIDENCE):
         if changed is None or changed.splitlines() != [SLOT]:
             failures.append(f"the build commit {commit} changes more than the matrix slot "
                             f"({SLOT}) since its first parent")
-    if descends and parent != tested:
+    amended = descends and parent != tested
+    if amended:
         failures += check_a(git, tested, parent)
-        failures += check_b(record, tested, evidence)
+        failures += check_b(git, record, tested, parent)
     tool = runpy.run_path(str(REPO / "tools" / "release" / "matrix.py"))
     try:
         tool["matrix_rows_cite_existing_records"](matrix.decode("utf-8"), tool["Records"](evidence),
@@ -462,13 +446,14 @@ def candidate_binding(root, record, git=git, evidence=EVIDENCE):
         failures.append(f"compatibility matrix: {exc}")
     if record.get("tested_commit") != tested:
         failures.append(f"{RECORD}: it does not name the tested commit {tested}")
-    if parent and record.get("release_base", tested) != parent:
-        failures.append(f"{RECORD}: it does not name the release base {parent}")
     notes = (root / NOTES).read_text(encoding="utf-8", errors="replace") if (root / NOTES).is_file() else ""
-    if commit not in notes or tested not in notes:
+    if amended:
+        if not notes.rstrip().endswith(build_section(commit, tested, parent).rstrip()):
+            failures.append(f"{NOTES}: it does not end with the \"This build\" section naming the "
+                            f"archive's commit {commit}, the release base {parent} and the "
+                            f"tested commit {tested}")
+    elif commit not in notes or tested not in notes:
         failures.append(f"{NOTES}: it does not name both the archive's commit and the tested commit")
-    if parent and parent not in notes:
-        failures.append(f"{NOTES}: it does not name the release base {parent}")
     return failures
 
 

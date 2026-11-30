@@ -80,39 +80,46 @@ Under `--candidate` the verifier refuses the archive unless:
 1. the slot's `Candidate build:` SHA is T, X is X+1's first parent, the diff from X to X+1
    touches only `tools/packaging/compatibility-matrix.md`, and T is X or an ancestor of X
    (`git merge-base --is-ancestor`);
-2. **check A** (when T is not X): `git diff --name-only --no-renames T X` names no executable
-   input: `crates/**`, the root `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `.cargo/**`
-   except `.cargo/audit.toml`, `tools/packaging/build-release.sh`,
-   `tools/packaging/build-release.ps1`, `tools/packaging/provenance.py`'s stage-exe code, and
-   `fuzz/**`. Two exceptions are checked by content:
-   - `Cargo.toml` may differ only in `[workspace.package]`'s `license = "…"` line (the files
-     with that one line removed are byte-equal). The new value must be a valid SPDX expression
-     (a strict parser: listed SPDX ids or `LicenseRef-…`, `+`, `WITH <exception>`, `AND`, `OR`,
-     parentheses; case-sensitive), accepted by `deny.toml`'s `[licenses] allow` list (each
-     licence, with its exception or `+`, listed verbatim; `AND` needs every part, `OR` one), and
-     equal to `LICENSE`'s licence at X. **`LICENSE` names its licence in exactly one
-     `SPDX-License-Identifier: <expression>` line**, compared by parsed expression (whitespace
-     and redundant parentheses aside, the same expression in the same order).
-   - `provenance.py` is compared by its stage-exe code only (`ROOT_CRATE`, `sha256`,
-     `built_executable`, `stage_exe`, `refuse_other_target_dir` and the `stage-exe` command's
-     branch): the rest of the file writes records and the payload, and the tooling commit that
-     implements this flow changes it after T.
+2. **check A** (when T is not X): `git diff --name-only --no-renames -z T X` names no executable
+   input: `crates/**`, the root `Cargo.toml`, `Cargo.lock`, `rust-toolchain` and
+   `rust-toolchain.toml`, `.cargo/**` except `.cargo/audit.toml`,
+   `tools/packaging/build-release.sh`, `tools/packaging/build-release.ps1`,
+   `tools/packaging/provenance.py` (the whole file), `fuzz/**`, and every `.gitattributes`
+   anywhere in the tree (its `eol`/`text` attributes change the checked-out bytes of the
+   `include_str!`'d files under `crates/`). Paths are compared casefolded, so `.Cargo/…` and
+   `CRATES/…` count as listed; the `.cargo/audit.toml` exemption is for that exact spelling.
+   One exception is checked by content: `Cargo.toml` may differ only in
+   `[workspace.package]`'s `license = "…"` line (the files with that one line removed are
+   byte-equal). The new value must be a valid SPDX expression (a strict parser: listed SPDX
+   ids or `LicenseRef-…`, `+`, `WITH <exception>`, `AND`, `OR`, parentheses; case-sensitive),
+   accepted by `deny.toml`'s `[licenses] allow` list (each licence, with its exception or
+   `+`, listed verbatim; `AND` needs every part, `OR` one), and equal to `LICENSE`'s licence
+   at X. **`LICENSE` names its licence in exactly one `SPDX-License-Identifier: <expression>`
+   line**, compared by parsed expression (whitespace and redundant parentheses aside, the
+   same expression in the same order).
    `.cargo/audit.toml`, `deny.toml` and `clippy.toml` were considered and left out: they are
    cargo-audit, cargo-deny and clippy policy, which neither cargo nor rustc reads for a build.
+   `verify_artifact.py` and `release_payload.py` are the verifier, not build inputs: they
+   neither produce nor select the executable, and the verifier that judges X+1 is X+1's own.
    Toolchain and `zig` drift are covered by check B, not by this list.
 3. **check B** (when T is not X): each `outputs` entry (path and sha256) of the archive's build
-   record equals T's build of the same target. T's records are the committed external
-   `BUILD-RECORD` copies at `tests/evidence/artifacts/<directory>/<target>.BUILD-RECORD.json`
-   whose `commit` is T and `target` is the target (C3's are in `m08-archives-c3/`); several
-   such records must agree. With none, the archive is refused: "no tested build for <target>".
+   record equals T's build of the same target. T's records are read from Git at X, never from
+   the working tree: regular files (mode `100644`) at
+   `tests/evidence/artifacts/<directory>/<target>.BUILD-RECORD.json` whose `commit` is T and
+   `target` is the target (C3's are in `m08-archives-c3/`). A symlink or gitlink at such a path
+   refuses, and so does a record changed since the commit that added it, or added by a commit
+   that does not descend from T (`git log X -- <path>` lists exactly one commit). Several such
+   records must agree. With none, the archive is refused: "no tested build for <target>".
 4. every label other than `not-tested` cites records whose `build_commit` is T;
-5. the build record names `commit` (X+1), `tested_commit` (T) and `release_base` (X; a record
-   without it passes only when X is T), and the staged release notes end with a "This build"
-   section naming all three.
+5. the build record names `commit` (X+1) and `tested_commit` (T); its schema is unchanged and
+   it has no release-base field (X is X+1's first parent, checked in 1). When T is not X, the
+   staged release notes end, apart from trailing whitespace, with exactly the "This build"
+   section naming the archive's commit, the release base and the tested commit.
 
-When T is X, checks A and B have nothing to compare and the flow is the unamended one. Rehearsal
-(non-candidate) archives are built and checked as before, with no `tested_commit` or
-`release_base`.
+When T is X, checks A and B have nothing to compare, the notes' section is the unamended
+two-bullet one, and the flow is the unamended one. Rehearsal (non-candidate) archives are built
+and checked as before. The verifier's Git calls drop every inherited `GIT_*` variable and run in
+this checkout.
 
 The rebuild comparison uses the selected commit's `build-release.sh`, with a private
 temporary checkout for each build. It compares the archive files, reports the zero-based
