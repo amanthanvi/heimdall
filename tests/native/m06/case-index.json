@@ -43,6 +43,13 @@
       ],
       "rationale": "#[cfg(unix)] (tests/integration/controller_driver_m06.rs): the test materializes a runner grant's binding and reads its agent endpoint, a Unix socket in a scratch slot directory; the runner signer and its binding endpoints exist only on Unix (m06-plan §5: a managed Windows remote runner is later)"
     },
+    "integration_controller_driver_m06::rt1b_after_a_rekey_a_login_through_the_bindings_files_succeeds": {
+      "platforms": [
+        "macos",
+        "linux"
+      ],
+      "rationale": "#[cfg(unix)] (tests/integration/controller_driver_m06.rs): the test materializes a runner grant's binding, logs in through its files to an unprivileged fixture sshd on the same host with the binding's agent endpoint (a Unix socket in a scratch slot directory) as the only agent, re-keys the grant and logs in again; the runner signer and its binding endpoints exist only on Unix (m06-plan §5: a managed Windows remote runner is later)"
+    },
     "integration_runner_runtime_m06::a_runner_grants_binding_endpoint_lists_its_k_env_identity_only": {
       "platforms": [
         "macos",
@@ -210,7 +217,8 @@
       "tests": {
         "e2e_exit_m06": [
           "a24_runner_without_controller",
-          "connect_on_a_runner_is_a_clean_launch"
+          "connect_on_a_runner_is_a_clean_launch",
+          "rt1_revoking_job_2_leaves_job_1_signing"
         ],
         "e2e_environment_runner_m06": "*",
         "integration_runner_runtime_m06": "*",

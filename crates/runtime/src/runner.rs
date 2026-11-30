@@ -365,6 +365,9 @@ impl RunnerRuntime {
                     .install(&controller, grant, *grant_generation, certificate)
                     .map_err(|e| e.to_error())?;
                 if installed.complete {
+                    // ⟨M08 RT1b⟩ A re-keyed grant's kept bindings name the new K_env.
+                    self.issuance
+                        .rematerialize_after_rekey(grant, self.binder().as_ref());
                     let hook = self
                         .issued
                         .lock()

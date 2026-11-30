@@ -72,11 +72,16 @@
 //!
 //! ⟨M06 W4; m06-plan §2 item 2⟩ **No routine renewal.** A remote certificate runs to the
 //! grant's bound. A pair is issued for again only when the runner's report shows no live
-//! certificate for it at the runner's current generation (a delivered pause or cutoff moved
-//! the generation and the runner dropped K_env with its certificates), and then only once
+//! certificate for it (none installed, or the installed one has expired), and then only once
 //! the barrier lets it: after a delivered pause or cutoff, when the report shows the lift
 //! and the owner's `environment resume-issuance` acknowledgement is recorded
-//! ([`resume_issuance_named`]).
+//! ([`resume_issuance_named`]). ⟨M08 RT1; ADR-0012 §4 item 2, note of 2026-11-29⟩ **A moved
+//! authority generation is not a re-issue trigger**: a reported certificate that is installed
+//! and unexpired is live whatever generation its K_env was prepared at. Route writes, another
+//! grant's revoke and client rotations move the runner's generation and narrow nothing of
+//! the grant. Narrowing is the runner's: a narrowing that reaches the grant (its revoke or
+//! tombstone, a cutoff that fired) ends it there, and the runner drops its K_env with its
+//! certificates, so its report shows none.
 //!
 //! **The hosted pass** ([`ControllerSync::maintain`]): for every grant delivered to a runner
 //! whose session was just resynchronized, issue for the pairs the runner's report shows no
@@ -896,7 +901,10 @@ impl ControllerSync {
         }
         let policy = subject.policy.as_ref();
         // The pairs the runner's report of this session already shows a live certificate
-        // for, under this generation: nothing more is issued for them.
+        // for, under this generation: nothing more is issued for them. ⟨M08 RT1⟩ Unlike the
+        // pass's liveness (`maintain`), this keeps the generation: only a certificate of the
+        // K_env this prepare answered with (held at `ask.grant_generation`) stands for a pair
+        // here; a key the prepare replaced took its certificates with it.
         let installed: BTreeSet<AccessPairRef> = self
             .barrier
             .reconciliation(environment)
@@ -1340,7 +1348,8 @@ impl ControllerSync {
     /// delivered to the runner that is not revoked or expired and that the report shows a
     /// pair without a live certificate for. Each grant is independent: one's failure is
     /// recorded with it and the pass goes on. ⟨M06 W4⟩ There is no routine renewal: a pair
-    /// with a live certificate is left alone, whatever that certificate's length.
+    /// with a live certificate is left alone, whatever that certificate's length and
+    /// ⟨M08 RT1⟩ whatever generation its K_env was prepared at (module docs).
     pub async fn maintain(
         &self,
         pin: &RemoteEnvironmentPin,
@@ -1371,13 +1380,16 @@ impl ControllerSync {
             if revoked || record.expires_at <= now {
                 continue;
             }
+            // ⟨M08 RT1; ADR-0012 §4 item 2, note of 2026-11-29⟩ A certificate the runner
+            // reports installed and unexpired is live whatever generation its K_env was
+            // prepared at: a moved authority generation (a route write, another grant's
+            // revoke, a client rotation) is not a re-issue trigger. A narrowing that reaches
+            // this grant ends it on the runner, which then reports no certificate for it.
             let live = |pair: &AccessPairRef| {
-                report.certificates.iter().find(|c| {
-                    c.grant == record.grant
-                        && c.grant_generation == report.authority_generation
-                        && c.pair == *pair
-                        && c.valid_before > now
-                })
+                report
+                    .certificates
+                    .iter()
+                    .find(|c| c.grant == record.grant && c.pair == *pair && c.valid_before > now)
             };
             if record.pairs.iter().all(|p| live(p).is_some()) {
                 self.note_issuance(environment, &record.grant, None);

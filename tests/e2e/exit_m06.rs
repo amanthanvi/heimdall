@@ -14,7 +14,9 @@
 //!   the product CLI;
 //! * ⟨`w5f`, `w5n`⟩ `a26_routes_and_host_trust_without_iroh` (`exit_m06/routes.rs`): A26's
 //!   routes and host trust without Iroh, through ordinary `ssh <alias>` and the projected
-//!   route helper.
+//!   route helper;
+//! * ⟨M08 RT1⟩ `rt1_revoking_job_2_leaves_job_1_signing` (`exit_m06/rt1.rs`): another job's
+//!   revoke and a forced controller pass leave a live grant's binding signing.
 //!
 //! **What runs.** The real `heimdall` (`HEIMDALL_E2E_BIN`, else `CARGO_BIN_EXE_heimdall`)
 //! on both sides: a runner (`remote init` on a pseudo-terminal, `service run --runner`) and
@@ -161,4 +163,15 @@ fn a_delivered_cutoff_on_a_policy_less_runner_is_lifted_locally() {
 #[test]
 fn a_delivered_pause_of_a_held_policy_is_named_by_access_resume() {
     lift::held_policy_journey();
+}
+
+#[path = "exit_m06/rt1.rs"]
+mod rt1;
+
+/// ⟨M08 RT1, test 5; ADR-0012 §4 item 2, note of 2026-11-29⟩ Two jobs on a runner: revoking
+/// job 2's grant leaves job 1's binding listing its certificate, through a forced controller
+/// pass, and job 1 still logs in through plain `ssh`.
+#[test]
+fn rt1_revoking_job_2_leaves_job_1_signing() {
+    rt1::journey();
 }

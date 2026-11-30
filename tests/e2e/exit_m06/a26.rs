@@ -82,6 +82,13 @@
 //!   and the effect is installed (the key, the recorded sshd port, the serve child); the
 //!   paired owner's replay returns the recorded result. Serving is disabled at the end.
 //!
+//! ⟨M08 RT1, test 6⟩ **Forced passes.** After each route write on the dialing side the
+//! controller is made to run a pass at once (a new forwarded `ensure`), and the binding's
+//! endpoint must still list its certificate (`forced_pass`). Before RT1 a pass after any of
+//! those writes re-issued the dialing runner's grant and emptied the endpoint, so the journey
+//! failed whenever the 30 s periodic pass landed inside it; with the passes forced, the
+//! journey no longer depends on where the periodic pass lands.
+//!
 //! **Not driven here** (`NOT-COVERED.md`): product persistence of K_iroh in a verified
 //! store; the relay path and the profile's traffic capture; containers; the devbox;
 //! Windows; real NATs; `n0-public`; a crash mid-revocation and a session killed mid-route
@@ -324,6 +331,34 @@ fn route_login(j: &Journey, dir: &Path, endpoint: &str, certificate_line: &str) 
     (out.status.success() && text.contains("hm-onward"), text)
 }
 
+/// ⟨M08 RT1, test 6⟩ A controller pass forced right after a route write on the dialing runner
+/// moved its authority generation, by a **new** forwarded `ensure` (`after` names it; a
+/// replayed one answers from its record and runs no pass). The controller answers it only
+/// after the whole pass over the runner, its hosted issuance included, so the check that
+/// follows does not depend on when the 30 s periodic pass lands: the binding's endpoint
+/// still lists exactly the certificate it listed (`listed`). Before RT1 that pass re-issued
+/// the grant and emptied the endpoint (ADR-0012 §4 item 2, note of 2026-11-29).
+fn forced_pass(j: &Journey, endpoint: &str, listed: &[String], after: &str) {
+    let (answer, _) = forwarded_ensure(
+        j,
+        &format!("job-a26-pass-{after}"),
+        &format!("a26-pass-{after}"),
+        "1h",
+    );
+    assert_eq!(
+        answer["code"],
+        "OK",
+        "the forced pass after {after}: {answer}\n{}",
+        logs(j)
+    );
+    assert_eq!(
+        listed_identities(endpoint),
+        listed,
+        "the binding's endpoint after {after} and a forced pass\n{}",
+        logs(j)
+    );
+}
+
 pub(crate) fn journey() {
     // --- the dialing side: a runner installation with a live managed grant ----------------
     let Some(mut j) = start(|_| Vec::new(), 4 * HOUR) else {
@@ -509,6 +544,7 @@ pub(crate) fn journey() {
         ],
     );
     assert_eq!(added["code"], "OK", "{added}\n{}", logs(&j));
+    forced_pass(&j, &endpoint, &listed, "route-add-iroh");
     let routes = || {
         read(&j.runner.home, |tx| {
             tx.destination_routes(&j.pair.destination)
@@ -524,6 +560,7 @@ pub(crate) fn journey() {
         .expect("the destination's own address as a route");
     let removed = runner_json(&j.runner, &["route", "remove", "h1", &direct_route]);
     assert_eq!(removed["code"], "OK", "{removed}");
+    forced_pass(&j, &endpoint, &listed, "route-remove-direct");
     assert_eq!(routes().len(), 1, "{:?}", routes());
     let login_dir = scratch.subdir("l").unwrap();
     let login = || route_login(&j, &login_dir, &endpoint, &listed[0]);
@@ -682,6 +719,7 @@ pub(crate) fn journey() {
         Some(&iroh_route),
         "the Iroh route is tried first"
     );
+    forced_pass(&j, &endpoint, &listed, "route-add-direct");
     assert_eq!(order.len(), 2);
     s.runner.runtime_stop();
     wait_for(
@@ -719,6 +757,7 @@ pub(crate) fn journey() {
     // the direct route is approved again, after the Iroh one.
     let removed = runner_json(&j.runner, &["route", "remove", "h1", order[1].as_str()]);
     assert_eq!(removed["code"], "OK", "{removed}");
+    forced_pass(&j, &endpoint, &listed, "route-remove-direct-again");
     wait_for(
         "no login over Iroh after the restart",
         Duration::from_secs(60),
@@ -735,6 +774,7 @@ pub(crate) fn journey() {
         ],
     );
     assert_eq!(direct["code"], "OK", "{direct}");
+    forced_pass(&j, &endpoint, &listed, "route-add-direct-again");
     let order: Vec<String> = routes().iter().map(|r| r.id.as_str().to_owned()).collect();
     assert_eq!(order.first(), Some(&iroh_route));
     assert_eq!(order.len(), 2);
@@ -816,6 +856,7 @@ pub(crate) fn journey() {
     assert!(ok, "no failover after the admission refusal: {out}");
     let removed = runner_json(&j.runner, &["route", "remove", "h1", order[1].as_str()]);
     assert_eq!(removed["code"], "OK", "{removed}");
+    forced_pass(&j, &endpoint, &listed, "route-remove-direct-last");
     let (ok, out) = login();
     assert!(!ok, "a revoked endpoint was admitted: {out}");
     observe(
