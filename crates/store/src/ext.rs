@@ -1773,8 +1773,9 @@ impl Txn<'_> {
     /// documents sum to at most `budget` bytes, except that the first one is always taken
     /// (so a caller can deliver it alone, or answer that it is undeliverable). The lengths
     /// are summed in SQL before any row is materialized; only the rows taken are read.
-    /// `more` is true when the read stopped at `limit` or at `budget`, so rows may follow
-    /// the last one taken.
+    /// `more` is true exactly when a matching row follows the last one taken (W10A-03: the
+    /// query reads `limit + 1` rows, so a page of exactly `limit` at the log's end is
+    /// `more: false`).
     pub fn stored_event_page_bounded(
         &mut self,
         environment: &EnvironmentId,

@@ -37,14 +37,17 @@
 //!   on `OK` the runtime drains gracefully and this command waits, bounded, for
 //!   the **validated** advertised process (pid + OS start time) to end
 //!   (`via: "control"`). An explicit refusal by the runtime is reported as is,
-//!   never bypassed. Only when the control endpoint cannot be used (connect or
-//!   hello failure, an older runtime without the capability, a lost connection)
-//!   does Unix fall back to SIGTERM to the validated advertised PID only (the
+//!   never bypassed. ⟨ADR-0006 §13.7 item 8, narrowed 2026-11-30⟩ Only when the verified
+//!   peer of the control endpoint is the advertised process and its hello or `Shutdown`
+//!   then fails (an older runtime without the capability, a lost connection) does Unix
+//!   fall back to SIGTERM to the validated advertised PID only; an endpoint that cannot be
+//!   opened verified no peer and is refused `runtime_unreachable`, with no signal (the
 //!   advertisement is re-validated immediately before the signal, which goes
 //!   through `/bin/kill` or `/usr/bin/kill` by absolute path: no shell, no `PATH`
 //!   lookup, no `unsafe` in this crate; `via: "signal"`); Windows then reports
 //!   `SERVICE_UNAVAILABLE`. ⟨W10B-04⟩ A process already gone at that re-read is stopped
-//!   (`via: "exited"`); an advertisement that now names another process, or cannot be read
+//!   (`via: "exited"`), unless the advertisement now names another live runtime, which is
+//!   refused (W10R-01); an advertisement that now names another process, or cannot be read
 //!   back, is refused and nothing is signalled. ⟨W10B-01⟩ The connection's verified server
 //!   PID must be the advertised one before the hello, or stop is `endpoint_untrusted` and
 //!   neither `Shutdown` nor a signal is sent. Nothing running is success (`stopped: false`):
@@ -905,14 +908,12 @@ fn fallback(
     why: Envelope<ErrorData>,
 ) -> Result<&'static str, Envelope<ErrorData>> {
     tracing::debug!("control endpoint unavailable for stop; falling back to a signal");
-    let alive = heimdall_runtime::platform::process_start_time(info.pid)
-        .is_some_and(|s| s == info.started_at);
-    let reread = if alive {
-        InstanceInfo::read_file(&paths.runtime_dir)
-    } else {
-        Ok(None)
+    let live = |i: &InstanceInfo| {
+        heimdall_runtime::platform::process_start_time(i.pid).is_some_and(|s| s == i.started_at)
     };
-    match recheck(info, alive, reread) {
+    let alive = live(info);
+    let reread = InstanceInfo::read_file(&paths.runtime_dir);
+    match recheck(info, alive, reread, live) {
         Recheck::Exited => Ok("exited"),
         Recheck::Signal => terminate(info).map(|()| "signal"),
         refused => Err(not_signalled(paths, &refused, &why)),
@@ -929,6 +930,9 @@ enum Recheck {
     Signal,
     /// It is alive, but the advertisement now names another process.
     Replaced,
+    /// ⟨W10R-01⟩ It is gone, but the advertisement now names another live runtime process:
+    /// not answered as stopped, and that process is not signalled.
+    Superseded,
     /// It is alive, but the advertisement cannot be read back (an I/O error, a file that
     /// is not private, or one that is absent, oversized or malformed).
     Unreadable,
@@ -936,20 +940,25 @@ enum Recheck {
 
 /// ⟨W10B-04⟩ Classify the re-read: `alive` is whether `info`'s process (pid + start time)
 /// still runs, `reread` the advertisement read again without liveness checks
-/// ([`InstanceInfo::read_file`]). Pure.
+/// ([`InstanceInfo::read_file`]), `live` whether a process an advertisement names runs
+/// with its recorded start time. Pure apart from `live`.
 #[cfg(unix)]
 fn recheck(
     info: &InstanceInfo,
     alive: bool,
     reread: std::io::Result<Option<InstanceInfo>>,
+    live: impl Fn(&InstanceInfo) -> bool,
 ) -> Recheck {
+    let same = |now: &InstanceInfo| now.pid == info.pid && now.started_at == info.started_at;
     if !alive {
-        return Recheck::Exited;
+        // ⟨W10R-01⟩ Gone; stopped unless another live runtime is advertised now.
+        return match reread {
+            Ok(Some(now)) if !same(&now) && live(&now) => Recheck::Superseded,
+            _ => Recheck::Exited,
+        };
     }
     match reread {
-        Ok(Some(now)) if now.pid == info.pid && now.started_at == info.started_at => {
-            Recheck::Signal
-        }
+        Ok(Some(now)) if same(&now) => Recheck::Signal,
         Ok(Some(_)) => Recheck::Replaced,
         Ok(None) | Err(_) => Recheck::Unreadable,
     }
@@ -963,6 +972,19 @@ fn not_signalled(paths: &Paths, found: &Recheck, why: &Envelope<ErrorData>) -> E
     let file = paths
         .runtime_dir
         .join(heimdall_runtime::instance::INSTANCE_FILE);
+    if *found == Recheck::Superseded {
+        return heimdall_app::OpError::new(
+            Code::ServiceUnavailable,
+            format!(
+                "the runtime this command read has stopped, but {} now advertises another \
+                 running runtime process, which was not signalled; to stop it, run `heimdall \
+                 service stop` again",
+                file.display()
+            ),
+        )
+        .with_effect(why.data.error.effect_status)
+        .into_envelope();
+    }
     let which = match found {
         Recheck::Replaced => "now advertises another runtime process",
         _ => "can no longer be read",
@@ -1594,18 +1616,35 @@ mod tests {
             ..info.clone()
         };
         let denied = || Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
-        // Gone: whatever the file says now.
+        let live = |_: &InstanceInfo| true;
+        let dead = |_: &InstanceInfo| false;
+        // Gone: stopped, unless the file now names another live runtime (W10R-01).
         for reread in [Ok(Some(other.clone())), Ok(None), denied()] {
-            assert_eq!(recheck(&info, false, reread), Recheck::Exited);
+            assert_eq!(recheck(&info, false, reread, dead), Recheck::Exited);
+        }
+        for reread in [Ok(Some(info.clone())), Ok(None), denied()] {
+            assert_eq!(recheck(&info, false, reread, live), Recheck::Exited);
+        }
+        for now in [other.clone(), restarted.clone()] {
+            assert_eq!(
+                recheck(&info, false, Ok(Some(now)), live),
+                Recheck::Superseded
+            );
         }
         assert_eq!(
-            recheck(&info, true, Ok(Some(info.clone()))),
+            recheck(&info, true, Ok(Some(info.clone())), live),
             Recheck::Signal
         );
-        assert_eq!(recheck(&info, true, Ok(Some(other))), Recheck::Replaced);
-        assert_eq!(recheck(&info, true, Ok(Some(restarted))), Recheck::Replaced);
-        assert_eq!(recheck(&info, true, Ok(None)), Recheck::Unreadable);
-        assert_eq!(recheck(&info, true, denied()), Recheck::Unreadable);
+        assert_eq!(
+            recheck(&info, true, Ok(Some(other)), live),
+            Recheck::Replaced
+        );
+        assert_eq!(
+            recheck(&info, true, Ok(Some(restarted)), live),
+            Recheck::Replaced
+        );
+        assert_eq!(recheck(&info, true, Ok(None), live), Recheck::Unreadable);
+        assert_eq!(recheck(&info, true, denied(), live), Recheck::Unreadable);
 
         // A gone process is the success `via: "exited"`, through the real fallback: a pid whose
         // start time is not the recorded one (nothing is read or signalled, so the runtime
@@ -1635,5 +1674,16 @@ mod tests {
                 "{message}"
             );
         }
+        let env = not_signalled(&paths, &Recheck::Superseded, &why);
+        assert_eq!(env.code, Code::ServiceUnavailable);
+        assert_eq!(env.data.error.effect_status, EffectStatus::Unknown);
+        let message = &env.data.error.message;
+        assert!(
+            message.contains(
+                "now advertises another running runtime process, which was not \
+                 signalled"
+            ),
+            "{message}"
+        );
     }
 }
