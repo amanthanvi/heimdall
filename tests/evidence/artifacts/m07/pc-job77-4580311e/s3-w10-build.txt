@@ -1,0 +1,3 @@
+   Compiling heimdall-testkit v0.1.0-m01 (<R>\c1\crates\testkit)
+   Compiling heimdall v0.1.0-m01 (<R>\c1\crates\heimdall)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 33.84s
