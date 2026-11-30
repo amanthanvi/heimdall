@@ -151,7 +151,9 @@ Short, and meant to be read once.
   verify; anywhere else the runner stays owner-only.
 - **Management and transport keys are never synced, but encrypted backups can hold them**
   (Time Machine, account backups). To replace a device, retire it and revoke it on each runner;
-  do not restore it.
+  do not restore it. Revoking a client closes its sessions and admission, but work it started
+  keeps its grants until they end; to end them now, revoke those grants (`heimdall access
+  revoke`) or set a cutoff (`heimdall access cutoff`).
 - **On Windows, start Heimdall from a normal session.** Started without the system's
   `ProgramData` variable, Heimdall gives each `ssh` it starts the folder Windows reports. When
   Windows reports none, or `ProgramData` is set to anything but a drive path such as
