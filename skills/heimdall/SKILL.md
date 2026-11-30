@@ -68,10 +68,10 @@ Stop your own work. `release` drops your binding. `revoke` ends a grant and
 everything delegated from it: use it only on grants your own work holds.
 
     heimdall --json access release <binding-id>
-    heimdall --json access release --request-id <request-id>
+    heimdall --json access release --request-ref <request-id>
     heimdall --json --non-interactive access revoke <grant-id> --request-id <request-id>
 
-`--request-id` releases the binding your own request under that ID made. To learn
+`--request-ref` releases the binding your own request under that ID made. To learn
 what became of a request (`in_progress`, `completed` or `not_found`), ask by its ID:
 
     heimdall --json inspect request <request-id>

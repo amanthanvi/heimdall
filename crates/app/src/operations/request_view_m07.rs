@@ -1,5 +1,5 @@
 //! ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ What became of a request: `inspect request
-//! <REQUEST_ID>` (`RequestView`) and the selector of `release --request-id`, both answered from
+//! <REQUEST_ID>` (`RequestView`) and the selector of `release --request-ref`, both answered from
 //! the caller's own idempotency records.
 //!
 //! * **Scope:** the caller's exact idempotency namespace (the key's `CallerContext`, role
@@ -194,7 +194,7 @@ pub(super) fn view(selected: Option<&Selected>, current: RestoreEpoch) -> Reques
     }
 }
 
-/// `release --request-id`'s target: the binding the request under the ID made (a launch's: its
+/// `release --request-ref`'s target: the binding the request under the ID made (a launch's: its
 /// marked first step's binding, which its `bind` names; an `ensure`'s or `delegate`'s: its
 /// binding). Every refusal is `NOT_FOUND` with effect `none` (ADR-0006 §19.5 Q7).
 ///

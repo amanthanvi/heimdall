@@ -3996,7 +3996,7 @@
       ]
     },
     "ReleaseRequest": {
-      "description": "`release` request (drops this consumer's reference; primitives-draft §4.6). ⟨rev7; M07\nW10 Q7; ADR-0006 §19.5 Q7⟩ Exactly one of `binding_id` and `request_id` is present.",
+      "description": "`release` request (drops this consumer's reference; primitives-draft §4.6). ⟨rev7; M07\nW10 Q7; ADR-0006 §19.5 Q7, corrected by ruling R1 of 2026-11-29⟩ Exactly one of\n`binding_id` and `request_ref` is present (the server refuses both or neither\n`USAGE_ERROR`, effect `none`).",
       "type": "object",
       "properties": {
         "binding_id": {
@@ -4011,7 +4011,18 @@
           ]
         },
         "request_id": {
-          "description": "⟨rev7; M07 W10 Q7⟩ A selector: release the binding the caller's own request under this\nID made (a launch's: its first step's binding; an `ensure` or `delegate`'s: its\nbinding). ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ The request fence also keys the release by it\n(ADR-0006 §7.1) and checks the restore epoch its frame carries (H13) before anything\nruns. Omitted when absent, so every earlier release's wire form is unchanged.",
+          "description": "⟨rev7; M08 W4 U2b-3a; U0-Q7(a)⟩ Idempotency request ID, optional: with one, the release\nis keyed by it like the other mutating requests (ADR-0006 §7.1) and carries the restore\nepoch it was first sent under (H13), so a retry is checked by the epoch and the replay\nfence before anything runs. It is this release's own key, whichever form names the\nbinding. Omitted when absent, so every earlier release's wire form is unchanged.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequestId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "request_ref": {
+          "description": "⟨rev7; M07 W10 Q7; ruling R1⟩ A reference to an earlier request (as `decision_ref` is to\na decision): release the binding the caller's own request under this request ID made\n(a launch's: its first step's binding; an `ensure`'s or `delegate`'s: its binding).\nNever this release's own key. Omitted when absent.",
           "anyOf": [
             {
               "$ref": "#/$defs/RequestId"

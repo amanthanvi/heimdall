@@ -159,7 +159,7 @@ fields and the shape of every referenced object.
 | Show or wait for an operation | `{"op":"observe","kind":"operation","operation_id":"…"}`. Add positive `wait_ms` for a bounded wait. Expiration of a wait does not cancel the operation. |
 | Read a snapshot or event page | `{"op":"observe","kind":"events","filter":{}}`. Supply `cursor` to request an event page, and optionally `limit`. |
 | Cancel an operation | `{"op":"cancel","operation_id":"…"}` |
-| Drop a consumer reference | `{"op":"release","binding_id":"…"}`, or `{"op":"release","request_id":"…"}` to release the binding your request under that ID made (see below). |
+| Drop a consumer reference | `{"op":"release","binding_id":"…"}`, or `{"op":"release","request_ref":"…"}` to release the binding your request under that ID made (see below). Either form may carry its own `request_id`. |
 | Find what became of a request | `{"op":"inspect","subject":"request","request_id":"…"}` (see below). |
 | Revoke a grant and its descendants | `{"op":"revoke","grant_id":"…","request_id":"…"}`. Read local application and pending remote effects from the result. |
 
@@ -327,7 +327,7 @@ pairing, reusing an ID under another kind (for example `revoke` after
 caller error with no authority effect: each kind's request is checked on
 its own. Mint a fresh ID per logical request. If you do reuse an ID across
 kinds, `inspect request` answers the most recently created of its records
-(ties by operation ID), and `release --request-id` selects that same record;
+(ties by operation ID), and `release --request-ref` selects that same record;
 if that record is a raw `bind`, the release is refused
 (`request_made_no_binding`) and you release the binding by its ID.
 Both are still the caller's error, not a feature to rely on.
@@ -353,11 +353,15 @@ A request sent to a remote environment is keyed only at the runner, so
 resume such a request, retry it with the **same** request ID: the runner
 replays it. Never mint a new ID to resume a request; a new ID is new work.
 
-`{"op":"release","request_id":"…"}` (CLI `heimdall access release
---request-id <REQUEST_ID>`) releases the binding your request under that ID
+`{"op":"release","request_ref":"…"}` (CLI `heimdall access release
+--request-ref <REQUEST_ID>`) releases the binding your request under that ID
 made: for a launch, its first step's binding; for an `ensure` or `delegate`,
-its binding. Exactly one of `binding_id` and `request_id` is given. The ID is
-a selector, not the release's own key, so it takes no `request_epoch`.
+its binding. Exactly one of `binding_id` and `request_ref` is given; both or
+neither is `USAGE_ERROR`, effect `none`. Like any release, a release by
+`request_ref` may carry its own `request_id` with its `request_epoch` (CLI
+`--request-id` and `--request-epoch`): that is the release's own
+idempotency key, checked by the epoch and the replay fence as above, and it
+is never the referenced request's ID.
 Release only narrows your own binding. Every refusal is `NOT_FOUND` with
 effect `none`. No record, or another caller's: no reason, so the answer is
 no oracle. A request still running: reason `request_in_progress`, next

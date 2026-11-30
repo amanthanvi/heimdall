@@ -512,7 +512,7 @@ const INLINE: &[(&str, Needs)] = &[
         NONE,
     ),
     // ⟨M07 W10 Q7⟩ The selector form.
-    (r#"{"op":"release","request_id":"req-0401"}"#, NONE),
+    (r#"{"op":"release","request_ref":"req-0401"}"#, NONE),
     // policy: the M01 actions, the M03 actions, then revision 5's forms and actions.
     (
         r#"{"op":"policy","action":"pause","policy_id":"p"}"#,

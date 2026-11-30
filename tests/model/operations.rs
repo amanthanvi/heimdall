@@ -16670,7 +16670,7 @@ async fn w0_r03b_equal_delegations_in_a_managed_environment_coalesce() {
 }
 
 // =================================================================================
-// ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `inspect request`, `release --request-id`, and
+// ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `inspect request`, `release --request-ref`, and
 // `inspect bindings`' `request_id`
 // =================================================================================
 
@@ -16703,7 +16703,8 @@ mod q7_request_view {
     fn by_request(id: &str) -> ReleaseRequest {
         ReleaseRequest {
             binding_id: None,
-            request_id: Some(rid(id)),
+            request_id: None,
+            request_ref: Some(rid(id)),
         }
     }
 
@@ -16754,7 +16755,7 @@ mod q7_request_view {
     }
 
     /// A completed launch (`run`: the marked first step, then the launch `bind` of its
-    /// binding, both under X) answers the bind's record, and `release --request-id X` releases
+    /// binding, both under X) answers the bind's record, and `release --request-ref X` releases
     /// the first step's binding (the one the bind named); a second release is
     /// `already_released` with no other effect.
     #[tokio::test]
@@ -17009,8 +17010,9 @@ mod q7_request_view {
     }
 
     /// A kind that makes no binding (a `revoke` alone under X) is refused a release by X
-    /// (`NOT_FOUND` / `request_made_no_binding`), effect `none`; a release naming both or neither of a binding and a request ID is
-    /// `USAGE_ERROR`; `inspect` takes a request ID with subject `request` alone.
+    /// (`NOT_FOUND` / `request_made_no_binding`), effect `none`; a release naming both or
+    /// neither of a binding and a `request_ref` is `USAGE_ERROR`, effect `none`; `inspect` takes
+    /// a request ID with subject `request` alone.
     #[tokio::test]
     async fn the_usage_refusals() {
         let w = World::new().await;
@@ -17025,14 +17027,28 @@ mod q7_request_view {
         assert_eq!(refused.reason.as_deref(), Some("request_made_no_binding"));
         assert_eq!(refused.next.action, "fix_request");
         assert_eq!(refused.effect_status, EffectStatus::None);
+        // ⟨ruling R1⟩ Exactly one of `binding_id` and `request_ref`: neither (with or without
+        // the release's own `request_id`) and both (with or without one) are refused.
         for req in [
             ReleaseRequest {
                 binding_id: None,
                 request_id: None,
+                request_ref: None,
+            },
+            ReleaseRequest {
+                binding_id: None,
+                request_id: Some(rid("q7-e")),
+                request_ref: None,
             },
             ReleaseRequest {
                 binding_id: Some(e.data.binding_id.clone()),
-                request_id: Some(rid("q7-e")),
+                request_id: None,
+                request_ref: Some(rid("q7-e")),
+            },
+            ReleaseRequest {
+                binding_id: Some(e.data.binding_id.clone()),
+                request_id: Some(rid("q7-rel")),
+                request_ref: Some(rid("q7-e")),
             },
         ] {
             let refused = err(w.ops.release(&me, req).await);

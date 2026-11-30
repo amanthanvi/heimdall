@@ -3631,3 +3631,116 @@ async fn a_paired_owner_across_a_restart_stops_at_the_reserve_line() {
     );
     runner.stop().await;
 }
+
+/// ⟨M07 W10 Q7; ruling R1 of 2026-11-29; ADR-0006 §19.5 Q7; H13⟩ A release by `request_ref`
+/// carries its own `request_id` and `request_epoch`, as a release by binding ID does: the
+/// request fence keys it by its own ID (kind `release`), never by the referenced one. Sent
+/// with an epoch from before a raise it is refused `REQUEST_STALE` / `restore_epoch_stale`,
+/// effect `none`, and nothing is released or appended. Sent current, it releases the binding
+/// the referenced `ensure` made; its retry under the same key appends nothing to the ledger,
+/// reports the same request ID and epoch and the same binding and grant, and has no other
+/// effect (`already_released`: a release is not journaled, so the retry is run again and
+/// changes nothing).
+#[tokio::test]
+async fn a_release_by_request_ref_is_keyed_and_epoch_checked_by_its_own_request_id() {
+    async fn bindings(c: &mut ControlClient<ControlStream>) -> serde_json::Value {
+        let read = req(serde_json::json!({"op": "inspect", "subject": "bindings"}));
+        let env = c.request(read).await.unwrap();
+        assert_eq!(env.code, Code::Ok, "{env:?}");
+        env.data["bindings"].clone()
+    }
+    let rig = Rig::new();
+    let running = rig.start(None).await;
+    let mut c = client(&running.control, InteractionMode::NonInteractive).await;
+    let made = c.request(ensure("r-made")).await.unwrap();
+    assert_eq!(made.code, Code::AccessReady, "{made:?}");
+    let binding = made.data["binding_id"].as_str().unwrap().to_owned();
+    running.stop().await;
+    rig.store()
+        .transaction(|tx| tx.raise_restore_epoch_for_test(RestoreEpoch(1)))
+        .unwrap();
+    let running = rig.start(None).await;
+    let mut c = client(&running.control, InteractionMode::NonInteractive).await;
+    assert_eq!(c.server().restore_epoch, Some(RestoreEpoch(1)));
+    let release = req(serde_json::json!({
+        "op": "release",
+        "request_ref": "r-made",
+        "request_id": "r-rel",
+    }));
+    assert_eq!(release.request_id(), Some(&rid("r-rel")), "its own key");
+    let active = bindings(&mut c).await;
+    let before = rig.footprint();
+    let stale = c
+        .request_with_epoch(release.clone(), Some(RestoreEpoch(0)))
+        .await
+        .unwrap();
+    assert_refused(
+        &stale,
+        &Code::RequestStale,
+        reason::RESTORE_EPOCH_STALE,
+        &release,
+        RestoreEpoch(0),
+    );
+    assert_eq!(rig.footprint(), before, "nothing written, appended or done");
+    assert_eq!(bindings(&mut c).await, active, "nothing released");
+    let first = c
+        .request_with_epoch(release.clone(), Some(RestoreEpoch(1)))
+        .await
+        .unwrap();
+    assert_eq!(first.code, Code::Ok, "{first:?}");
+    assert_eq!(first.data["binding_id"], binding.as_str(), "{first:?}");
+    assert_eq!(first.data["outcome"]["outcome"], "released", "{first:?}");
+    assert_eq!(
+        (first.request_id.as_ref(), first.request_epoch),
+        (Some(&rid("r-rel")), Some(RestoreEpoch(1)))
+    );
+    let caller = CallerContext::local(owner_principal(), ClientRole::Owner);
+    let digest = ledger_digest(&caller, "release", &rid("r-rel")).unwrap();
+    assert_eq!(rig.ledger().last(), Some(&Entry { epoch: 1, digest }));
+    let after_first = rig.footprint();
+    let again = c
+        .request_with_epoch(release.clone(), Some(RestoreEpoch(1)))
+        .await
+        .unwrap();
+    assert_eq!(again.code, Code::Ok, "{again:?}");
+    assert_eq!(
+        (&again.data["binding_id"], &again.data["grant_id"]),
+        (&first.data["binding_id"], &first.data["grant_id"]),
+        "{again:?}"
+    );
+    assert_eq!(
+        again.data["outcome"]["outcome"], "already_released",
+        "{again:?}"
+    );
+    assert_eq!(
+        (again.request_id.as_ref(), again.request_epoch),
+        (first.request_id.as_ref(), first.request_epoch)
+    );
+    let after_again = rig.footprint();
+    assert_eq!(after_again.1, after_first.1, "the retry appends nothing");
+    assert_eq!(after_again.2, after_first.2, "the retry has no effect");
+    // ⟨ADR-0006, ruling of 2026-11-26 on H13's release request IDs⟩ The same rule through the
+    // selector: a reused `request_id` whose `request_ref` resolves to another binding releases
+    // that binding, with no `REQUEST_CONFLICT` (release is idempotent by effect, not journaled).
+    let other = c.request(ensure("r-made-2")).await.unwrap();
+    assert_eq!(other.code, Code::AccessReady, "{other:?}");
+    let other_binding = other.data["binding_id"].as_str().unwrap().to_owned();
+    assert_ne!(other_binding, binding, "another binding");
+    let reused = req(serde_json::json!({
+        "op": "release",
+        "request_ref": "r-made-2",
+        "request_id": "r-rel",
+    }));
+    let third = c
+        .request_with_epoch(reused, Some(RestoreEpoch(1)))
+        .await
+        .unwrap();
+    assert_eq!(third.code, Code::Ok, "{third:?}");
+    assert_eq!(
+        third.data["binding_id"],
+        other_binding.as_str(),
+        "{third:?}"
+    );
+    assert_eq!(third.data["outcome"]["outcome"], "released", "{third:?}");
+    running.stop().await;
+}

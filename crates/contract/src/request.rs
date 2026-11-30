@@ -979,20 +979,28 @@ pub struct CancelRequest {
 }
 
 /// `release` request (drops this consumer's reference; primitives-draft §4.6). ⟨rev7; M07
-/// W10 Q7; ADR-0006 §19.5 Q7⟩ Exactly one of `binding_id` and `request_id` is present.
+/// W10 Q7; ADR-0006 §19.5 Q7, corrected by ruling R1 of 2026-11-29⟩ Exactly one of
+/// `binding_id` and `request_ref` is present (the server refuses both or neither
+/// `USAGE_ERROR`, effect `none`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ReleaseRequest {
     /// Binding reference to release. Every earlier request names it, so its wire form is
     /// unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub binding_id: Option<BindingId>,
-    /// ⟨rev7; M07 W10 Q7⟩ A selector: release the binding the caller's own request under this
-    /// ID made (a launch's: its first step's binding; an `ensure` or `delegate`'s: its
-    /// binding). ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ The request fence also keys the release by it
-    /// (ADR-0006 §7.1) and checks the restore epoch its frame carries (H13) before anything
-    /// runs. Omitted when absent, so every earlier release's wire form is unchanged.
+    /// ⟨rev7; M08 W4 U2b-3a; U0-Q7(a)⟩ Idempotency request ID, optional: with one, the release
+    /// is keyed by it like the other mutating requests (ADR-0006 §7.1) and carries the restore
+    /// epoch it was first sent under (H13), so a retry is checked by the epoch and the replay
+    /// fence before anything runs. It is this release's own key, whichever form names the
+    /// binding. Omitted when absent, so every earlier release's wire form is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<RequestId>,
+    /// ⟨rev7; M07 W10 Q7; ruling R1⟩ A reference to an earlier request (as `decision_ref` is to
+    /// a decision): release the binding the caller's own request under this request ID made
+    /// (a launch's: its first step's binding; an `ensure`'s or `delegate`'s: its binding).
+    /// Never this release's own key. Omitted when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_ref: Option<RequestId>,
 }
 
 impl ReleaseRequest {
@@ -1002,6 +1010,7 @@ impl ReleaseRequest {
         ReleaseRequest {
             binding_id: Some(binding_id),
             request_id: None,
+            request_ref: None,
         }
     }
 }

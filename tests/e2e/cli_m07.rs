@@ -786,9 +786,10 @@ async fn status_answers_over_a_settled_history_past_the_answer_budget() {
 
 /// ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `heimdall inspect request <REQUEST_ID>` answers the caller's
 /// own request (`RequestView`) and an unknown ID `not_found`; `heimdall access release
-/// --request-id` of a request that made no binding is refused, effect `none`.
+/// --request-ref` of a request that made no binding is refused, effect `none`; ⟨ruling R1⟩ a
+/// release naming both or neither of a binding and a `--request-ref` is a usage error.
 #[tokio::test(flavor = "current_thread")]
-async fn inspect_request_and_release_by_request_id_answer_json() {
+async fn inspect_request_and_release_by_request_ref_answer_json() {
     use heimdall_contract::canonical::RequestHash;
     use heimdall_contract::envelope::EffectStatus;
     use heimdall_contract::ids::{EnvironmentId, OperationId};
@@ -884,7 +885,7 @@ async fn inspect_request_and_release_by_request_id_answer_json() {
         cli(
             &home,
             &root,
-            &["--json", "access", "release", "--request-id", "q7-cli"],
+            &["--json", "access", "release", "--request-ref", "q7-cli"],
         ),
     )
     .await;
@@ -902,6 +903,30 @@ async fn inspect_request_and_release_by_request_id_answer_json() {
     );
     assert_eq!(release["data"]["error"]["effect_status"], "none");
     assert_eq!(release["data"]["error"]["next"]["action"], "fix_request");
+    // ⟨ruling R1⟩ Exactly one of `<BINDING_ID>` and `--request-ref`; the release's own
+    // `--request-id` names neither.
+    for argv in [
+        &["--json", "access", "release"][..],
+        &["--json", "access", "release", "--request-id", "q7-own"][..],
+        &[
+            "--json",
+            "access",
+            "release",
+            "binding_00112233445566778899aabbccddeeff",
+            "--request-ref",
+            "q7-cli",
+        ][..],
+    ] {
+        let refused = cli_output(&home, cli(&home, &root, argv)).await;
+        verify(
+            &home,
+            &refused,
+            refused.status.code() == Some(2),
+            "both or neither of a binding and --request-ref is a usage error",
+        );
+        let refused = json(&home, &refused, &refused.stdout);
+        assert_eq!(refused["code"], "USAGE_ERROR", "{argv:?}");
+    }
     stop_test_runtime(&home, &root, serving).await;
 }
 

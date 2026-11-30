@@ -2996,8 +2996,9 @@ dropped records retried without its epoch could run again).
 - **Q5, Q6:** §19.3.
 - **Q7:** `inspect request <REQUEST_ID>` (`RequestView`: `state` `in_progress` | `completed` |
   `not_found`, `operation_id?`, `code?`, `request_epoch`), scoped to the caller's own namespace;
-  `access release --request-id` and the repeated-release statement (`already_released`, no other
-  effect); `inspect bindings`' `request_id` for its own caller only. U3. Served (M07 W10,
+  `access release --request-ref` (⟨amended 2026-11-29, ruling R1 on the W10 merge⟩; first ruled
+  as `--request-id`, see the note under the selector bullet) and the repeated-release statement
+  (`already_released`, no other effect); `inspect bindings`' `request_id` for its own caller only. U3. Served (M07 W10,
   2026-11-29), under `operations/1` (no new capability):
   - **Scope.** The caller's exact idempotency namespace: the key's caller, role included. The
     ownership check (and with it the local owner's global access) never applies, so the view is
@@ -3020,7 +3021,10 @@ dropped records retried without its epoch could run again).
     the runner) answers `not_found` on the controller in 1.0. It is resumed by retrying with the
     same request ID, which the runner replays; a new ID is never minted to resume. A controller
     fallback is a post-1.0 addition.
-  - **`access release --request-id X` is a selector**, not the release's own request ID: it
+  - ⟨amended 2026-11-29: ruling R1 on the W10 merge, note below⟩ **`access release
+    --request-ref X` (wire `request_ref`) is a selector**, not the release's own request ID. As
+    first ruled, the selector was `--request-id X` (wire `request_id`), and the text below keeps
+    that wording; the note below replaces its key and epoch rule. The selector
     releases the binding the caller's request under X made (a launch's: its first step's
     binding, the one its `bind` names; an `ensure`'s or `delegate`'s: its binding), by the same
     record rule. Release stays unjournaled (`Request::request_id()` is none for it) and takes
@@ -3038,6 +3042,30 @@ dropped records retried without its epoch could run again).
     frozen). Effect `none` in every refusal. Found: released as by
     binding ID; a second release is `already_released` with no other effect, and a managed
     binding's repeated release runs no cleanup again (no key destruction, no adapter revoke).
+
+    **⟨amended 2026-11-29, ruling R1 on the W10 merge of main 954a1512⟩ The selector is
+    `request_ref`, and H13 has no exception.** M08 W4 (U2b-3a, U0-Q7(a)) gave `release` its own
+    optional `request_id`, the release's idempotency key with its `request_epoch`, and spec.md's
+    idempotency identity (owner or caller context, operation kind and request ID) gives one field
+    one meaning on every command. So:
+    - `request_id` on a release is always the release's own key (W4's meaning): the request
+      fence keys it under kind `release` and checks its `request_epoch` (H13) before anything
+      runs, whichever form names the binding. The H13 exception above ("no
+      `--request-epoch`", "unjournaled, `Request::request_id()` is none") is **withdrawn**.
+    - The selector is its own field, `ReleaseRequest.request_ref` (a reference to an earlier
+      record, as `decision_ref` is), CLI `heimdall access release --request-ref <REQUEST_ID>`.
+    - Exactly one of `binding_id` and `request_ref`: both or neither is `USAGE_ERROR`, effect
+      `none`. A release by `request_ref` may carry its own `request_id` and `request_epoch`,
+      like any release.
+    - The record rule and the selector's refusals above are unchanged (`NOT_FOUND` with no
+      reason, `request_in_progress`, `request_made_no_binding`; effect `none`).
+    - A release stays idempotent by effect, not journaled (the ruling of 2026-11-26 on H13's
+      `access release` request IDs, above): its retry under the same `request_id` changes
+      nothing and answers `already_released`, and a reused `request_id` whose `request_ref`
+      resolves to another binding releases that binding, with no `REQUEST_CONFLICT`, exactly as
+      by binding ID (`integration_request_epoch::a_release_by_request_ref_is_keyed_and_epoch_checked_by_its_own_request_id`).
+    - The first wire shape (`request_id` as the selector) reached only the W10 branch, never
+      main, so no released shape changes. ADR-0013 §12 PC15 carries the same note.
   - **`inspect bindings`' `request_id`**: set on the binding record at creation (optional, no
     migration; it outlives the request's 7-day retention), shown only when the binding's owner is
     exactly the reading caller, so it is shown exactly when `inspect request` would find it.

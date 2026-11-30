@@ -793,20 +793,25 @@ pub enum AccessCommand {
     /// Drop this consumer's reference to a binding.
     Release {
         /// Binding ID.
-        #[arg(required_unless_present = "request_id")]
+        #[arg(
+            required_unless_present = "request_ref",
+            conflicts_with = "request_ref"
+        )]
         binding_id: Option<String>,
-        // ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ Without a binding ID, a selector, not this
-        // release's own request ID, so it takes no `--request-epoch`. ⟨M08 W4 U2b-3a;
-        // U0-Q7(a)⟩ With one, the release's idempotency request ID.
+        // ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7; ruling R1 of 2026-11-29⟩ A reference to an
+        // earlier request, never this release's own key (that is `--request-id`).
         /// Release the binding your request under this request ID made (a `run`'s or
-        /// `connect`'s, or an `ensure`'s) instead of naming the binding. With a binding ID:
-        /// the release's idempotency request ID, checked as the same request on a retry.
+        /// `connect`'s, or an `ensure`'s) instead of naming the binding.
+        #[arg(long, value_name = "REQUEST_ID")]
+        request_ref: Option<String>,
+        /// Idempotency request ID: a retry with the same one is checked as the same request.
+        /// Without it the release has none (releasing a binding again changes nothing).
         #[arg(long)]
         request_id: Option<String>,
         /// The restore epoch the request ID was first sent with (the answer's `request_epoch`):
         /// give it with the same `--request-id` to retry. Without it, the runtime's current epoch
         /// is used.
-        #[arg(long, value_name = "N", requires_all = ["request_id", "binding_id"])]
+        #[arg(long, value_name = "N", requires = "request_id")]
         request_epoch: Option<u64>,
     },
     // spec §6.7.
@@ -2554,12 +2559,13 @@ async fn access(ctx: &Ctx, command: AccessCommand) -> Result<Done, Done> {
         AccessCommand::Allow(_) | AccessCommand::Stop(_) | AccessCommand::DefaultProfile(_) => {
             Err(Done::of(usage("unsupported command")))
         }
-        // ⟨M07 W10 Q7⟩ `--request-id` alone is a selector (ADR-0006 §19.5 Q7). ⟨M08 W4
-        // U2b-3a; U0-Q7(a)⟩ `--request-id` is optional, and minted by no one: a release
-        // without it is sent as before. `--request-epoch` travels as every command's
-        // (`Ctx::request_epoch`).
+        // ⟨M07 W10 Q7; ruling R1⟩ `--request-ref` names the binding by the request that made
+        // it (ADR-0006 §19.5 Q7). ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ `--request-id` is optional, and
+        // minted by no one: a release without it is sent as before. `--request-epoch` travels
+        // as every command's (`Ctx::request_epoch`).
         AccessCommand::Release {
             binding_id,
+            request_ref,
             request_id,
             request_epoch: _,
         } => {
@@ -2569,6 +2575,9 @@ async fn access(ctx: &Ctx, command: AccessCommand) -> Result<Done, Done> {
                     .transpose()?,
                 request_id: request_id
                     .map(|r| parse("request ID", RequestId::parse, &r))
+                    .transpose()?,
+                request_ref: request_ref
+                    .map(|r| parse("request reference", RequestId::parse, &r))
                     .transpose()?,
             };
             one(ctx, true, Request::Release(req)).await
@@ -3787,9 +3796,6 @@ mod tests {
         use clap::CommandFactory as _;
         fn walk(cmd: &clap::Command, path: &mut Vec<String>, found: &mut Vec<String>) {
             let ids: Vec<&str> = cmd.get_arguments().map(|a| a.get_id().as_str()).collect();
-            // ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `access release --request-id` without a binding
-            // ID is a selector of the caller's own binding and takes no `--request-epoch`
-            // (checked below); ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ with one, the epoch is the release's.
             if ids.contains(&"request_id") {
                 found.push(path.join(" "));
                 assert!(
@@ -3860,22 +3866,6 @@ mod tests {
             ])
             .unwrap(),
             Some(RestoreEpoch(5))
-        );
-        // ⟨M07 W10 Q7⟩ The selector form takes no epoch.
-        assert!(
-            epoch(&[
-                "access",
-                "release",
-                "--request-id",
-                "r",
-                "--request-epoch",
-                "5"
-            ])
-            .is_err()
-        );
-        assert_eq!(
-            epoch(&["access", "release", "--request-id", "r"]).unwrap(),
-            None
         );
         assert_eq!(
             epoch(&[

@@ -101,9 +101,10 @@ ALLOWED = {
     ("operation", "wait"): {"--timeout-ms"},
     ("operation", "events"): {"--operation", "--cursor", "--limit", "--follow", "--max-events"},
     ("operation", "cancel"): set(),
-    # ⟨M07 W10 Q7; ruled 2026-11-29⟩ `--request-id` selects the binding your own request under
-    # that ID made (a selector, not the release's own key).
-    ("access", "release"): {"--request-id"},
+    # ⟨M07 W10 Q7; ruling R1 of 2026-11-29⟩ `--request-ref` releases the binding your own
+    # request under that ID made. The release's own `--request-id` is not shown: a skill that
+    # showed it would also have to show its `--request-epoch`.
+    ("access", "release"): {"--request-ref"},
     ("access", "revoke"): {"--request-id"},
     # Discovery.
     ("schema", "show"): set(),

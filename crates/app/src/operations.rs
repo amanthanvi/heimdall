@@ -300,7 +300,7 @@ mod remote_m06;
 mod runner_m06;
 // ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1, §6.2): `inspect`'s `select` and `page`, and page tokens.
 mod pages_m07;
-// ⟨rev7; M07 W10 Q7⟩ `inspect request` and `release --request-id`'s selector.
+// ⟨rev7; M07 W10 Q7⟩ `inspect request` and `release --request-ref`'s selector.
 mod request_view_m07;
 pub use bind_connection_m03::{dedicated_at_bind, verified_client_image};
 pub use ca_issuance_m03::MANAGED_CERTIFICATE;
@@ -11808,16 +11808,17 @@ impl Operations {
         Ok(Completed::ok(Code::Ok, value))
     }
 
-    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ The binding a release names: its `binding_id`,
-    /// or the binding the caller's own request under its `request_id` made (a selector, never
-    /// the release's own key; `request_view_m07::release_target`). Exactly one of the two.
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7; ruling R1⟩ The binding a release names: its
+    /// `binding_id`, or the binding the caller's own request under its `request_ref` made
+    /// (`request_view_m07::release_target`). Exactly one of the two. The release's own
+    /// `request_id` is its idempotency key, checked by the request fence before this runs.
     async fn release_target(
         &self,
         ctx: &CallerContext,
         req: &ReleaseRequest,
         now: Timestamp,
     ) -> Result<BindingId, OpError> {
-        match (&req.binding_id, &req.request_id) {
+        match (&req.binding_id, &req.request_ref) {
             (Some(b), None) => Ok(b.clone()),
             (None, Some(rid)) => {
                 let (ctx, rid) = (ctx.clone(), rid.clone());
@@ -11828,7 +11829,7 @@ impl Operations {
             }
             _ => Err(OpError::new(
                 Code::UsageError,
-                "a release names a binding or a request ID, exactly one",
+                "a release names a binding or a request reference (request_ref), exactly one",
             )
             .with_effect(EffectStatus::None)),
         }
