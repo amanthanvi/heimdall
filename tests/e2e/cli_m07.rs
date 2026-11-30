@@ -1729,3 +1729,165 @@ async fn service_status_reports_only_the_verified_connection() {
     server.abort();
     let _ = server.await;
 }
+
+// =================================================================================
+// The schema-to-emitter checklist (m07-plan U3; tests/contracts/emitters.md): the
+// `operation events --follow` rows no earlier test asserted. Every platform.
+// =================================================================================
+
+/// The NDJSON lines of a `--follow` run's stdout, each one JSON value.
+fn ndjson(home: &ScratchHome, out: &Output) -> Vec<Value> {
+    let text = String::from_utf8_lossy(&out.stdout);
+    let lines: Vec<Value> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).ok())
+        .collect::<Option<_>>()
+        .unwrap_or_else(|| {
+            verify(home, out, false, "every stdout line is one JSON value");
+            unreachable!()
+        });
+    lines
+}
+
+/// Checklist row "follow head, snapshot start": `--follow` with no cursor starts from a
+/// whole snapshot. The head is the one `OK`/`running` envelope whose data has the
+/// `subscription`, the boundary `cursor` and a `snapshot` object, with no `resync_reason`
+/// (nothing was wrong with a cursor) and no `backlog` (not a backlog start), and whose
+/// `next` is `observe` from that cursor. `--max-events 0` then exits 0 after the head.
+#[tokio::test(flavor = "current_thread")]
+async fn follow_without_a_cursor_starts_from_a_plain_snapshot() {
+    let home = cli_scratch();
+    let root = home.root.join("heimdall");
+    let serving = test_runtime(&home, &root, "0").await;
+    let out = cli_output(
+        &home,
+        cli(
+            &home,
+            &root,
+            &[
+                "--json",
+                "operation",
+                "events",
+                "--follow",
+                "--max-events",
+                "0",
+            ],
+        ),
+    )
+    .await;
+    verify(
+        &home,
+        &out,
+        out.status.code() == Some(0),
+        "exit 0 after the head",
+    );
+    let lines = ndjson(&home, &out);
+    verify(&home, &out, lines.len() == 1, "exactly one line, the head");
+    let head = &lines[0];
+    assert_eq!(head["code"], "OK", "{head}");
+    assert_eq!(head["state"], "running", "{head}");
+    let data = &head["data"];
+    assert!(data["subscription"].is_u64(), "{head}");
+    let cursor = data["cursor"].as_str().expect("the boundary cursor");
+    assert!(!cursor.is_empty(), "{head}");
+    assert!(data["snapshot"].is_object(), "a whole snapshot: {head}");
+    assert!(data.get("resync_reason").is_none(), "{head}");
+    assert!(data.get("backlog").is_none(), "{head}");
+    assert_eq!(head["next"]["action"], "observe", "{head}");
+    assert_eq!(head["next"]["cursor"], cursor, "{head}");
+    assert!(head["warnings"].is_array(), "{head}");
+    stop_test_runtime(&home, &root, serving).await;
+}
+
+/// Checklist row "the error-only first line": a `--follow` that fails before its head
+/// prints exactly one line, an error envelope, with that error's exit, and nothing else.
+/// Both failures before the head that the binary can reach: a malformed `--operation`
+/// (`USAGE_ERROR`, exit 2) and no runtime running (`SERVICE_UNAVAILABLE`, exit 5; follow
+/// never starts one).
+#[tokio::test(flavor = "current_thread")]
+async fn follow_refused_prints_one_error_line() {
+    let home = cli_scratch();
+    let root = home.root.join("heimdall");
+    for (args, exit, code) in [
+        (
+            &[
+                "--json",
+                "operation",
+                "events",
+                "--follow",
+                "--operation",
+                "not-an-id",
+            ][..],
+            2,
+            "USAGE_ERROR",
+        ),
+        (
+            &["--json", "operation", "events", "--follow"][..],
+            5,
+            "SERVICE_UNAVAILABLE",
+        ),
+    ] {
+        let out = cli_output(&home, cli(&home, &root, args)).await;
+        verify(&home, &out, out.status.code() == Some(exit), code);
+        let lines = ndjson(&home, &out);
+        verify(&home, &out, lines.len() == 1, "exactly one line, the error");
+        let env = &lines[0];
+        assert_eq!(env["code"], code, "{env}");
+        assert_eq!(env["state"], "failed", "{env}");
+        let error = &env["data"]["error"];
+        assert!(error["message"].is_string(), "{env}");
+        assert_eq!(error["effect_status"], "none", "{env}");
+        assert!(env["data"].get("subscription").is_none(), "{env}");
+    }
+    assert!(!root.join("run").exists(), "follow started a runtime");
+}
+
+/// Checklist row "exit 5 after a disconnect": a `--follow` whose runtime stops prints the
+/// head, then ends with exactly one error line, `SERVICE_UNAVAILABLE`, as its last line,
+/// and exits 5.
+#[tokio::test(flavor = "current_thread")]
+async fn follow_ends_with_one_error_line_and_exit_5_when_the_runtime_stops() {
+    let home = cli_scratch();
+    let root = home.root.join("heimdall");
+    let (runtime, runtime_log) = test_runtime(&home, &root, "0").await;
+    let mut command = cli(&home, &root, &["--json", "operation", "events", "--follow"]);
+    command.stdin(Stdio::null());
+    let (mut follower, log) = ChildLog::start(&home, command);
+    log.wait_for(
+        &home,
+        &mut follower,
+        &log.stdout,
+        "the follow head",
+        |text| text.contains('\n'),
+    )
+    .await;
+    // The runtime this test started stops on request; its exit is awaited on its own child
+    // handle (no name or pattern is ever used to stop a process).
+    stop_test_runtime(&home, &root, (runtime, runtime_log)).await;
+    let out = log.finish(&home, follower).await;
+    verify(
+        &home,
+        &out,
+        out.status.code() == Some(5),
+        "exit 5 after the disconnect",
+    );
+    let lines = ndjson(&home, &out);
+    verify(
+        &home,
+        &out,
+        lines.len() >= 2,
+        "the head, then the error line",
+    );
+    assert_eq!(lines[0]["code"], "OK", "{}", lines[0]);
+    assert_eq!(lines[0]["state"], "running", "{}", lines[0]);
+    let last = lines.last().unwrap();
+    assert_eq!(last["code"], "SERVICE_UNAVAILABLE", "{last}");
+    assert_eq!(last["state"], "failed", "{last}");
+    assert!(last["data"]["error"]["message"].is_string(), "{last}");
+    let errors = lines
+        .iter()
+        .filter(|l| l["data"].get("error").is_some())
+        .count();
+    assert_eq!(errors, 1, "exactly one error line, the last: {lines:?}");
+}
