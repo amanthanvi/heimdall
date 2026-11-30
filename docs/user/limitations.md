@@ -81,7 +81,8 @@ Short, and meant to be read once.
      runner's host key and environment ID. The revoked identity stays refused.
 
   Restore also ends every grant, pauses standing policies with a cutoff, and disables Iroh
-  exposure. `heimdall state restore` lists each change.
+  exposure. Afterwards, `heimdall state status` lists what the restore holds back, such as each
+  paired runner environment and the Iroh exposure.
 
   A controller does not record a runner's report entries for grants it has no delivery record
   of (a restored controller can lack them), and the recovery is the one above: run
@@ -110,24 +111,35 @@ Short, and meant to be read once.
   pages, but a few views read one list whole. Past its threshold each refuses with
   `response_too_large` (exit 2), and nothing changes:
   - `status` (its operation counts) refuses at about 2,000 unfinished operations; finished
-    ones are counted, never listed. Operations stay unfinished only as `outcome_unknown`,
-    while something they need to reconcile, such as a provider, is unreachable. Make it
+    ones are counted, never listed. Operations stay unfinished as `outcome_unknown` while
+    something they need to reconcile, such as a provider, is unreachable. Make it
     reachable again, then run `heimdall service stop` and any command: the restarted runtime
     reconciles each one from its own records.
-  - `access default-profile`, setup's offer and the TUI's Settings read every policy, and
-    refuse at about 1,300 policies. Remove the saved policies you no longer use: run `heimdall
-    project untrust` in each workspace you no longer trust.
+  - `access default-profile` and the TUI's Settings read every policy, and refuse at about
+    1,300 policies; setup then stops offering a personal default. Remove the saved policies you
+    no longer use: run `heimdall project untrust` in each workspace you no longer trust.
   - A harness or script that runs `heimdall inspect bindings` reads every live binding, and
     refuses at about 1,200 of them. Release the bindings you are done with.
   - `setup status`, `connect` and `run`'s pre-launch check, uninstall and the TUI's
-    projection state read the record of every file Heimdall projects. A retired key file's
-    record is deleted once cleanup has finished with the file, either removed or left in place
-    because it changed, so replacing keys does not grow this read: it stays under about 525 KiB. Only the records of files whose removal keeps
-    failing stay, and about 360 of them beside the largest set of live files make the
-    read refuse. Fix what blocks the removal, then run `heimdall service stop` and any
+    projection state read the record of every file Heimdall projects. A key file's record is
+    deleted once a rollback or uninstall has retired the file and cleanup has finished with it
+    (removed, or left in place because it changed). A key file an update stopped using keeps
+    its record until then (above), so replacing keys through updates grows this read until a
+    rollback. Records of files whose removal keeps failing also stay, and about 360 of them
+    beside the largest set of live files make the read refuse. Past 768 KiB, `setup status`,
+    the pre-launch check of `connect`, `run` and `delegate`, `uninstall` and the TUI's
+    projection state are refused with `response_too_large` (exit 2), and nothing is launched
+    or removed. `heimdall setup rollback` does not read the record whole, so it still runs,
+    and once cleanup has removed the key files it retires, the read fits again. It undoes the
+    whole setup, not just the last apply: it removes the lines Heimdall added to your SSH and
+    Git configuration, the SSH file it manages with every alias in it, and the key files
+    unless you add `--keep-key-files`; run `heimdall setup apply` again afterwards to get the
+    aliases back. Fix what blocks a failing removal, then run `heimdall service stop` and any
     command: the restarted runtime tries each removal again.
   - A limited runner's `environment status` reads that runner's one environment record, which
     is under 2 KiB.
+
+  These counts are estimates from record sizes; the 768 KiB limit is what is tested.
 - **Only a policy's newest 32 applied revisions are shown.** `heimdall inspect policies` and
   the TUI's policy history list the newest 32 revisions of each policy. `inspect policies` gives
   the total (`history_total`) and says when older ones are left out (`history_truncated`); the
@@ -156,8 +168,8 @@ Short, and meant to be read once.
   A route can still list an Iroh leg; this release skips that leg and tries the route's others.
 - **The shell hook runs the `heimdall` that printed it, by its full path.** If you move,
   reinstall or upgrade `heimdall` to another path (a package manager's versioned directory, for
-  example), already-open shells' hooks stay silent; open a new shell, or run `heimdall shell
-  init` again.
+  example), already-open shells' hooks run the old `heimdall` while it is still there, and stay
+  silent once it is gone; open a new shell, or run `heimdall shell init` again.
 - **A bare `heimdall` in your shell's startup line is found through `PATH` once, when the shell
   starts.** Use the line `heimdall shell init --help` prints: it names `heimdall` by its full
   path.
@@ -202,8 +214,11 @@ Short, and meant to be read once.
 - **A Windows computer can control runners only as their owner,** not as a limited (viewer or
   requester) client. Limited roles also need a runner whose SSH server settings Heimdall can
   verify; anywhere else the runner stays owner-only.
-- **Management and transport keys are never synced, but encrypted backups can hold them**
-  (Time Machine, account backups). To replace a device, retire it and revoke it on each runner;
+- **Encrypted backups can hold management and transport keys** (Time Machine, account backups).
+  Heimdall keeps them in this device's key store: the macOS login keychain, Windows DPAPI in the
+  local (non-roaming) application data, or the Secret Service login collection (ADR-0012 §2.4).
+  These stores were chosen because they keep a key on the device, but no Heimdall test checks
+  that a key is never synced. To replace a device, retire it and revoke it on each runner;
   do not restore it. Revoking a client closes its sessions and admission, but work it started
   keeps its grants until they end; to end them now, revoke those grants
   (`heimdall access revoke`) or set a cutoff (`heimdall access cutoff`).
