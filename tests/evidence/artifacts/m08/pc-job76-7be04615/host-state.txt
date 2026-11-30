@@ -1,0 +1,8 @@
+start: dwm_ws_mb=455.5 cm=172 heimdall_like=0 cfree_gb=237 hkcu_heimdalltest=False
+start: dwm_ws_mb=446.8 cm=172 heimdall_like=0 cfree_gb=236.9 hkcu_heimdalltest=False
+s0-toolchain-start: dwm_ws_mb=443.9 cm=172 heimdall_like=0 cfree_gb=237 hkcu_heimdalltest=False
+s0-end: dwm_ws_mb=444.2 cm=172 heimdall_like=0 cfree_gb=236.3 hkcu_heimdalltest=False
+rt1-test1-start: dwm_ws_mb=446.5 cm=172 heimdall_like=0 cfree_gb=236.1 hkcu_heimdalltest=False
+rt1-test1-end: dwm_ws_mb=446.2 cm=172 heimdall_like=0 cfree_gb=229.8 hkcu_heimdalltest=False
+rt1-cd-suite-start: dwm_ws_mb=444.3 cm=172 heimdall_like=0 cfree_gb=229.8 hkcu_heimdalltest=False
+rt1-cd-suite-end: dwm_ws_mb=442.5 cm=172 heimdall_like=0 cfree_gb=229.8 hkcu_heimdalltest=False

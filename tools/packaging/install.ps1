@@ -294,7 +294,7 @@ function Require-Stopped {
         'none' { return }
         'running' {
             Say "a Heimdall runtime is running. Stop it first: heimdall service stop"
-            Say "stopping interrupts new connections until it starts again; open sessions keep running."
+            Say "stopping closes Heimdall's own shared SSH connections and the sessions over them; connections that connect or run started are left to their client."
             Say "To see what it would interrupt, run first: heimdall service stop --preview (it changes nothing)"
             Die "(docs\operations\update-and-rollback.md lists what else). Nothing was changed."
         }

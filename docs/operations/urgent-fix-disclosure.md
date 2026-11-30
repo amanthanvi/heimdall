@@ -1,6 +1,6 @@
 # Urgent fixes
 
-> **Draft (M08 U7a, 2026-11-22), provisional.** Written on today's command names; M06 and M07 will rename some, and `tools/validation/docs_commands_check.py` fails this file until it follows. Commands in blocks marked `planned` do not exist yet (ADR-0014 §7 names their contract delta). Nothing here is a release claim.
+> **Final text for the candidate (M08 U7b, 2026-11-29),** on the command names of main `954a1512`; `tools/validation/docs_commands_check.py` checks them. Nothing here is a release claim until the candidate's claim audit (m08-plan U8).
 
 **What exists.** A security or data-loss fix is announced in two places in the Heimdall
 repository: the release notes of the fixed version, and `SECURITY.md`. The notes say what
@@ -11,7 +11,8 @@ monitoring service. Heimdall does not contact the network to check for versions.
 depend on Heimdall, watch the repository's releases.
 
 **Taking an urgent fix.** It is an ordinary update (`update-and-rollback.md`). A restart
-that cannot wait interrupts the same things as any stop, and the stop preview lists them.
+that cannot wait interrupts the same things as any stop, and the stop preview
+(`heimdall service stop --preview`, which changes nothing) lists them.
 
 **Reporting a problem.** See `SECURITY.md` for the private reporting route. Please do not
 open a public issue for a vulnerability.
