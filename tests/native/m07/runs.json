@@ -31,6 +31,7 @@
     "Status discipline (m07-plan §6, M01 rule E15): verified rows mean the required tests ran and passed on that platform in this run; not an independent review of the units. The lowest-row rule applies: a row the case index carries for something not built yet (revision 7) or for an owner input keeps its record blocked, and no claim is widened to cover it.",
     "A30 is reported blocked on owner inputs B14 and B7 at M07's exit, never as passing (m07-plan §6.1).",
     "Linux binaries are cross-built on the macOS host with zig and run natively on the devbox; Windows binaries are built and run natively on the PC. Tests that read the repository at its compile-time path read it through HM_REPO_ROOT, which the harnesses set.",
+    "service stop (ADR-0006 §13.7 item 8, narrowed 2026-11-30, W10B-01): the refusals for an endpoint another process serves (endpoint_untrusted) and for a live runtime whose endpoint does not answer (runtime_unreachable) are tested end to end on Unix (cli_m01 service_stop_refuses_an_endpoint_another_process_serves_and_signals_nothing; cli_m07 service_status_reports_only_the_verified_connection). The narrowed signal fallback, where the verified peer is the advertised process and its hello or Shutdown then fails, is covered at unit level only (service_cmd::tests::the_signal_fallback_tells_gone_replaced_and_unreadable_apart); no e2e drives it in 1.0.",
     "Every fixture is disposable: per-run keys, the loopback fixture sshd, disposable ssh-agents with a scratch HOME, scratch configuration and Heimdall homes; the owners' keys, agents, keychains, ~/.ssh and Git configuration are never test material."
   ],
   "platforms": {
@@ -111,7 +112,8 @@
       ],
       "summary": "Third-party composition: harnesses H1 and H2 each complete the seven deterministic tasks over the CLI, and the reference wrapper completes its journey over the local protocol, with no private file, database or state path read (R-AP-07, R-AP-08, R-UX-04, R-QU-05).",
       "limitations": [
-        "Blocked until revision 7: the Windows reference wrapper journey over the named pipe (verified-hello discovery, ADR-0013 D12, U3).",
+        "Deferred past 1.0 (ruled 2026-11-30): the Windows reference wrapper journey over the named pipe. Its D12 prerequisite landed in W10 (8be6c69b); the test is not written. The wrapper's Windows pipe transport runs natively against the real binary at the candidate in examples/reference-wrapper/tests/test_smoke.py test_control_endpoint, through open_pipe with all its checks (the default connector, reference_wrapper.py:320), not a test connector.",
+        "Of open_pipe's README checks, native Windows tests (test_windows_native.py) refuse a bad path or name after GetFullPathNameW (check 1, the signing name included) and a missing pipe (check 2), and pass checks 2-5 on an owner-only pipe this user serves; the refusals of checks 3-5 (not a pipe, another owner SID, a server process of another SID) and check 2's SECURITY_IDENTIFICATION flag are tested against fakes only (test_windows_pipe.py), never natively: a foreign owner or server needs a second account.",
         "A32's LLM metrics are M09-T02's (deferred_with_decision)."
       ]
     },
