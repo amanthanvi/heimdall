@@ -1,0 +1,345 @@
+{
+ "$comment": "Configuration of the M08 combined exit suite (m08-plan §7) for tests/native/m08/m08-evidence.py. TEMPLATE, phase A (main 872921c2): no native run at the candidate has happened, and no record is generated from this file yet. At the candidate (phase B) the native-run step sets build_commit (the candidate SHA), started_at, artifacts_root (tests/evidence/artifacts/m08/exit-<commit>), environment and artifact digests (tests/native/m06/fill-run-facts.py, as M06 did), regenerates tests/native/m08/required-inventory.json at that commit (tests/native/m08/refresh-inventory.sh), and only then runs --write. Every logs, commands_logs and facts path is relative to artifacts_root; a missing file stops the generator before anything is written. The `unavailable` entries below are the expected state at the candidate (each names its missing input); a platform that does run removes its entry. A platform's `account` (developer, fresh-account, clean-machine) is copied onto its rows for the matrix's candidate bindings (tools/release/README.md). The packaging scenarios' logs (macos/packaging.txt, windows/packaging.txt) and the Windows exact-name log (windows/exact.txt, the m08-windows-exact scenario) come from tests/native/m08/steps-to-log.py over each command's real exit code.",
+ "case_index": "tests/native/m08/case-index.json",
+ "required_inventory": "tests/native/m08/required-inventory.json",
+ "summary_out": "tests/evidence/artifacts/m08/exit-PENDING/case-summary.json",
+ "artifacts_root": "tests/evidence/artifacts/m08/exit-PENDING",
+ "build_commit": null,
+ "artifact_digest": null,
+ "started_at": null,
+ "environment": {},
+ "commands": [
+  "tests/native/m08/refresh-inventory.sh (regenerates tests/native/m08/required-inventory.json at the candidate commit, with the Linux scan including the iroh-feature targets and the Windows scan)",
+  "macOS, the build host: tools/validation/check.sh (every workspace test, through heavy-gate), the observation pass, the iroh-feature targets with --show-output, then the m08-packaging-macos commands through tests/native/m08/steps-to-log.py",
+  "the devbox: the debug test binaries of the candidate cross-built on the Mac (zig shims, glibc 2.31 floor) and run in batches under the free-space rules (tests/native/m06/run-linux-batches.sh)",
+  "the PC (a staged job): the m02 Windows harness over every test binary of the candidate with -Feature iroh, the windows-controller journey (tests/native/m06/record-windows-controller.ps1), and the m08-packaging-windows scripts under Windows PowerShell 5.1 and PowerShell 7",
+  "the cross-host journey: tests/native/m06/run-crosshost.sh (the Mac as controller, the devbox as runner)",
+  "the release container: tests/native/m08/lifecycle/run-journey.sh with the previous archive and the candidate's, plain and --kill-before-update",
+  "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at <RFC 3339> --commit <the candidate SHA> --bin <platform>:<name>=<path>...",
+  "python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write",
+  "python3 -I tools/validation/validate-records.py"
+ ],
+ "evidence_paths": [
+  "tests/native/m08/case-index.json",
+  "tests/native/m08/runs.json",
+  "tests/native/m08/required-inventory.json",
+  "tests/native/m08/m08-evidence.py",
+  "tests/native/m08/refresh-inventory.sh",
+  "tests/native/m08/steps-to-log.py",
+  "tests/native/m08/README.md",
+  "tests/native/m07/m07-evidence.py",
+  "tests/native/m06/m06-evidence.py",
+  "tests/native/m05/m05-evidence.py",
+  "tests/native/m02/platform-tests.py",
+  "tests/native/m02/refresh-inventory.sh",
+  "tests/native/m02/m02-evidence.py"
+ ],
+ "common_limitations": [
+  "Status discipline (m08-plan §7.6, M01 rule E15): verified rows mean the required tests ran and passed on that platform in this run; not an independent review. The lowest-row rule applies: a row blocked on a named owner input keeps its record blocked, and no claim is widened to cover it.",
+  "Earlier milestones' groups are reused by reference (m08-plan rule 7): their tests, platforms and rows are read from their own case indexes at this commit (tests/native/m08/m08-evidence.py). A regression row at this build says those tests passed here; the earlier record stays the record of its own build.",
+  "Debug test-configured builds on the developer machines (macOS, the devbox, the PC) are mechanism evidence for release claims (ADR-0008 D12 item 3): the release rows are the release-container, clean-wsl and owner-input rows, and the linked release-artifacts, benchmark and soak records.",
+  "Linux binaries are cross-built on the macOS host with zig and run natively on the devbox; Windows binaries are built and run natively on the PC. Tests that read the repository at its compile-time path read it through HM_REPO_ROOT, which the harnesses set.",
+  "Every fixture is disposable: per-run keys, the loopback fixture sshd (AllowAgentForwarding no), disposable ssh-agents with a scratch HOME, scratch configuration and Heimdall homes, fixture key stores; the owner's keys, agents, keychains, ~/.ssh and Git configuration are never test material."
+ ],
+ "platforms": {
+  "macos": {
+   "label": "macos-arm64 (build host)",
+   "account": "developer",
+   "logs": [
+    "macos/check.txt",
+    "macos/observations.txt",
+    "macos/features.txt",
+    "macos/packaging.txt"
+   ],
+   "commands_logs": [
+    "macos/commands.txt",
+    "macos/packaging-commands.txt"
+   ],
+   "facts": [
+    "macos/host.txt"
+   ],
+   "artifact_digest": null
+  },
+  "linux": {
+   "label": "linux-x86_64 (devbox; headless)",
+   "account": "developer",
+   "logs": [
+    "linux/tests.txt"
+   ],
+   "commands_logs": [
+    "linux/commands.txt"
+   ],
+   "facts": [
+    "linux/host.txt"
+   ],
+   "artifact_digest": null
+  },
+  "windows": {
+   "label": "windows-11-x86_64 (native msvc, local mode)",
+   "account": "developer",
+   "logs": [
+    "windows/tests.txt",
+    "windows/packaging.txt",
+    "windows/exact.txt"
+   ],
+   "commands_logs": [
+    "windows/commands.txt",
+    "windows/packaging-commands.txt",
+    "windows/exact-commands.txt"
+   ],
+   "facts": [
+    "windows/host.txt"
+   ],
+   "artifact_digest": null
+  },
+  "wsl-distro": {
+   "label": "wsl2-disposable-distribution (Ubuntu 24.04 image)",
+   "logs": [
+    "wsl-distro/tests.txt"
+   ],
+   "commands_logs": [
+    "wsl-distro/commands.txt"
+   ],
+   "facts": [
+    "wsl-distro/host.txt"
+   ],
+   "artifact_digest": null,
+   "unavailable": "the owner's idle window on the PC (about 8 hours) for fresh disposable WSL2 distributions (m08-plan §4.2:411; ADR-0001 §5; the orchestrator's ruling of 2026-11-29 on M08-LINUX-X64 and M08-WSL)"
+  },
+  "macos-lock": {
+   "label": "macos-arm64 lock procedure (debug build, test store: mechanism evidence only)",
+   "logs": [
+    "macos-lock/tests.txt"
+   ],
+   "commands_logs": [
+    "macos-lock/commands.txt"
+   ],
+   "facts": [
+    "macos-lock/host.txt"
+   ],
+   "artifact_digest": null,
+   "unavailable": "the owner's idle, lockable console on the Mac for the lock procedure (ADR-0004 §2; tests/native/m03/lock-macos.sh; M03's P1)"
+  },
+  "windows-lock": {
+   "label": "windows-11-x86_64 lock procedure (release profile, product DPAPI store)",
+   "logs": [
+    "windows-lock/tests.txt"
+   ],
+   "commands_logs": [
+    "windows-lock/commands.txt"
+   ],
+   "facts": [
+    "windows-lock/host.txt"
+   ],
+   "artifact_digest": null,
+   "unavailable": "the owner's idle, lockable console on the PC for the lock procedure (ADR-0004 §2; tests/native/m03/lock-windows.ps1; M03's PW1)"
+  },
+  "windows-modeb": {
+   "label": "windows-11-x86_64 (native msvc, M04 Mode B, two disposable distributions)",
+   "logs": [
+    "windows-modeb/tests.txt"
+   ],
+   "commands_logs": [
+    "windows-modeb/commands.txt"
+   ],
+   "facts": [
+    "windows-modeb/host.txt"
+   ],
+   "artifact_digest": null,
+   "unavailable": "the owner's idle window on the PC (about 8 hours) for fresh disposable WSL2 distributions (m08-plan §4.2:411; ADR-0001 §5; the orchestrator's ruling of 2026-11-29 on M08-LINUX-X64 and M08-WSL)"
+  },
+  "windows-lock-modeb": {
+   "label": "windows-11-x86_64 (M04 Mode B lock procedure)",
+   "logs": [
+    "windows-lock-modeb/tests.txt"
+   ],
+   "commands_logs": [
+    "windows-lock-modeb/commands.txt"
+   ],
+   "facts": [
+    "windows-lock-modeb/host.txt"
+   ],
+   "artifact_digest": null,
+   "unavailable": "the owner's physical input for the Mode B lock row (M04's A03 Mode B, blocked at the M04 exit) and the owner's idle window on the PC (about 8 hours) for fresh disposable WSL2 distributions (m08-plan §4.2:411; ADR-0001 §5; the orchestrator's ruling of 2026-11-29 on M08-LINUX-X64 and M08-WSL)"
+  },
+  "wsl-containers": {
+   "label": "windows-11-x86_64 (M04 containers, one disposable distribution with Podman and Docker Engine)",
+   "logs": [
+    "wsl-containers/tests.txt"
+   ],
+   "commands_logs": [
+    "wsl-containers/commands.txt"
+   ],
+   "facts": [
+    "wsl-containers/host.txt"
+   ],
+   "artifact_digest": null,
+   "unavailable": "the owner's idle window on the PC (about 8 hours) for fresh disposable WSL2 distributions (m08-plan §4.2:411; ADR-0001 §5; the orchestrator's ruling of 2026-11-29 on M08-LINUX-X64 and M08-WSL)"
+  },
+  "wsl-login": {
+   "label": "windows-11-x86_64 (M04 login entry, one disposable systemd distribution)",
+   "logs": [
+    "wsl-login/tests.txt"
+   ],
+   "commands_logs": [
+    "wsl-login/commands.txt"
+   ],
+   "facts": [
+    "wsl-login/host.txt"
+   ],
+   "artifact_digest": null,
+   "unavailable": "the owner's idle window on the PC (about 8 hours) for fresh disposable WSL2 distributions (m08-plan §4.2:411; ADR-0001 §5; the orchestrator's ruling of 2026-11-29 on M08-LINUX-X64 and M08-WSL)"
+  },
+  "windows-controller": {
+   "label": "windows-11-x86_64 (controller journey: heimdall.exe, DPAPI K_mgmt, named-pipe session agent, in-box OpenSSH; fixture Linux runner in a scratch directory of the existing WSL distribution)",
+   "account": "developer",
+   "logs": [
+    "windows-controller/tests.txt"
+   ],
+   "commands_logs": [
+    "windows-controller/commands.txt"
+   ],
+   "facts": [
+    "windows-controller/host.txt"
+   ],
+   "artifact_digest": null
+  },
+  "runner-crosshost": {
+   "label": "macos-arm64 controller + linux-x86_64 runner on another host (the devbox): the cross-host journey",
+   "account": "developer",
+   "logs": [
+    "runner-crosshost/tests.txt"
+   ],
+   "commands_logs": [
+    "runner-crosshost/commands.txt"
+   ],
+   "facts": [
+    "runner-crosshost/host.txt"
+   ],
+   "artifact_digest": null
+  },
+  "release-container": {
+   "label": "linux-arm64 release archive in a capped container on the Mac (supplementary; the native row is B9's)",
+   "logs": [
+    "release-container/tests.txt"
+   ],
+   "commands_logs": [
+    "release-container/commands.txt"
+   ],
+   "facts": [
+    "release-container/host.txt"
+   ],
+   "artifact_digest": null
+  },
+  "clean-wsl": {
+   "label": "linux-x86_64 clean machine: a fresh disposable WSL2 distribution (stock Ubuntu 24.04 root file system) on the PC",
+   "account": "clean-machine",
+   "logs": [
+    "clean-wsl/tests.txt"
+   ],
+   "commands_logs": [
+    "clean-wsl/commands.txt"
+   ],
+   "facts": [
+    "clean-wsl/host.txt"
+   ],
+   "artifact_digest": null,
+   "unavailable": "the owner's idle window on the PC (about 8 hours) for fresh disposable WSL2 distributions (m08-plan §4.2:411; ADR-0001 §5; the orchestrator's ruling of 2026-11-29 on M08-LINUX-X64 and M08-WSL)"
+  }
+ },
+ "extra_rows": {},
+ "records": {
+  "A29": {
+   "case_id": "A29",
+   "path": "tests/evidence/m08-a29-hostile-input.json",
+   "requirement_ids": [
+    "R-SE-05",
+    "R-SE-01",
+    "R-SE-02",
+    "R-SE-03",
+    "R-SE-06",
+    "R-RT-03",
+    "R-AP-08"
+   ],
+   "summary": "Hostile input and authorization forgery at the exit build: every indexed adversarial and property test, every spec §14.3 item's tests and the skill's lint pass; every fuzz target met the stopping rule with no open finding; no test shows an unauthorized mutation or authority, an unbounded parser, a silent denial, or request content treated as consent (R-SE-05, R-SE-01, R-SE-02, R-SE-03, R-SE-06, R-RT-03, R-AP-08).",
+   "limitations": [
+    "The fuzz row is the fuzz campaign's own record, at this build or not counted (linked).",
+    "Stated residual for 1.0: a certificate request reserved just before a runtime restart can be signed again within 60 s of the restart, never published and still counted (docs/user/limitations.md; adversarial_issuer_reservation_replay pins its bounds).",
+    "Blocked: the cross-user rows (B2); the arm64 native rows (B9)."
+   ]
+  },
+  "A31": {
+   "case_id": "A31",
+   "path": "tests/evidence/m08-a31-lifecycle.json",
+   "requirement_ids": [
+    "R-DI-01",
+    "R-DI-02",
+    "R-DI-03",
+    "R-DI-04",
+    "R-DI-05",
+    "R-RT-08",
+    "R-CR-06",
+    "R-EN-01",
+    "R-EN-04",
+    "R-QU-02"
+   ],
+   "summary": "Packaging, update, recovery and uninstall at the exit build: no hidden build dependency, truthful checksums and signature statements, the SSH setup preserved, no identity reset, and the remaining remote enrollment explicit (R-DI-01, R-DI-02, R-DI-03, R-DI-04, R-DI-05, R-RT-08, R-CR-06, R-EN-01, R-EN-04, R-QU-02).",
+   "limitations": [
+    "Rollback across a state format change is not tested (the orchestrator's ruling of 2026-11-30, hand-off 11): the older build's refusal of a newer store is tested, and going back across a format change is a post-1.0 obligation, since no earlier supported release exists. docs/operations/update-and-rollback.md names only the tested path.",
+    "Adoption of the generation layout is one-way (ADR-0014 §3.2 item 8): the rollback rows show the older build refusing and changing nothing, not serving the store.",
+    "Power loss is not tested anywhere: the generation switch's fault sets kill the process and inject I/O errors (ADR-0014 §3.6 \"Platforms\").",
+    "Windows has no native test of remove_flat_backups unless the candidate adds one: purge_sweep::tests::the_purge_deletes_the_state_logs_and_flat_migration_backups is #[cfg(unix)] (crates/heimdall/src/purge_sweep.rs), so on Windows the flat-backups purge is compiled and linted, not verified (PC job 75's gap, hand-off 2). Checked at the candidate; the Windows row's limitation says so while it holds.",
+    "A fresh account on a developer machine is not a clean machine (ADR-0014 §4.8): its rows are separate and close no clean-machine row.",
+    "Blocked: the Windows and macOS clean-machine rows (B15); the Windows and macOS fresh-account rows (B2, B3); arm64 native (B9); a real-account login after logout (B12)."
+   ]
+  },
+  "A33": {
+   "case_id": "A33",
+   "path": "tests/evidence/m08-a33-secrets.json",
+   "requirement_ids": [
+    "R-CR-03",
+    "R-CR-04",
+    "R-SE-08",
+    "R-DI-07"
+   ],
+   "summary": "Secrets and data minimization at the exit build: no secret leakage or plaintext fallback; the support bundle's preview is the written bundle and holds only codes, typed values and pseudonyms; the archives hold no canary or key; telemetry and transcript collection are off by default (R-CR-03, R-CR-04, R-SE-08, R-DI-07).",
+   "limitations": [
+    "Not started: the defaults audit (no harness on main 872921c2) and the scan of the update artifacts beyond the archives.",
+    "Blocked: the cross-user rows (B2)."
+   ]
+  },
+  "CLAIMS-A07-A23": {
+   "case_id": "M08-CLAIMS",
+   "path": "tests/evidence/m08-claims-a07-a23.json",
+   "requirement_ids": [
+    "R-AU-04",
+    "R-SE-07",
+    "R-AU-05"
+   ],
+   "summary": "The claimed fields' tests (M03's A07 and A23 groups) at the candidate's version, on each claim platform, with the host facts the claims table's bounds must equal (claims_table.py; u0-plan ASK-VERSION).",
+   "limitations": [
+    "Debug test-configured runs: no custody field is claimed (lock_continuity stays not_verified, F03)."
+   ]
+  },
+  "M08 combined exit suite (m08-plan §7, rules 7 and 8)": {
+   "case_id": "m08-exit-claims",
+   "path": "tests/evidence/m08-exit-claims.json",
+   "requirement_ids": [
+    "R-RT-08",
+    "R-SE-05",
+    "R-SE-08",
+    "R-QU-03",
+    "R-QU-04",
+    "R-DI-01",
+    "R-DI-03",
+    "R-DI-04",
+    "R-DI-05",
+    "R-DI-07"
+   ],
+   "summary": "M08's exit evidence (plan §5 M08): A29, A31, A33 and A34 at the candidate; runtime behaviour and release claims matching the shipped builds (every earlier exit group rerun at the candidate, the claim audit); unsupported claims removed or blocked; no state migration resetting authority or silently adopting a new identity. The claim audit and the gate ledger are part of this record. M08 does not decide go, preview-only or no-go.",
+   "limitations": [
+    "Rows blocked solely on named owner inputs (m08-plan §12) and rows deferred by decision do not prevent M08's exit (m08-plan §7.6); they are the rows a go would have to waive (docs/release/candidate-worksheet.md)."
+   ]
+  }
+ }
+}

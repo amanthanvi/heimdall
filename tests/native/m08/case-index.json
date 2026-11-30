@@ -1,0 +1,1734 @@
+{
+ "description": "M08-U8 case index, phase A (m08-plan §2 U8, §7, rules 7 and 8): the combined exit suite. In the M02 format (tests/native/m02/case-index.json description), read by tests/native/m08/m08-evidence.py, which is m07-evidence.py with the M08 constants and the `reuse` expansion (earlier milestones' groups are reused by reference, never copied: each `reuse` entry is expanded from that milestone's case index as it is in the tree when the index is read, so a later change to an earlier group is picked up at the candidate). Sections: M08's own exit cases A29, A31 and A33 (m08-plan §7.1 to §7.3) at the exit platforms (\"all\" means macOS arm64, the Linux devbox and Windows 11, debug builds; m08-plan §7), with the release rows of §4.2 as their own platforms or index rows; CLAIMS-A07-A23, the claims table's re-verification at the candidate's version (u0-plan ASK-VERSION: every CLAIMS entry pins its signer build); RESIDUALS, the probe of every RESIDUALS entry; A34-PRE, the soak's preconditions (m08-w3-units §2b, GRANT-LIVE and U2b-3); and one regression section per earlier exit group (M01-<id> to M07-<id>), whose rows go into the exit record so that every claim and matrix row can name a row at the candidate build (m08-plan §2 U8, the claim audit; tools/release/README.md, candidate bindings). Platforms: macos (the build host), linux (the devbox, debug, headless) and windows (Windows 11, native msvc) run cargo; the earlier milestones' procedure and scenario platforms keep their names (M04's windows-lock is windows-lock-modeb here, because M03's windows-lock is a procedure); M08 adds release-container (the release journey in the Mac's capped Linux arm64 container) and clean-wsl (the Linux x86-64 clean-machine row in a fresh disposable WSL2 distribution, m08-plan §4.2). A platform that does not run at the candidate is `unavailable` in runs.json with its exact missing input, so its rows are blocked on it. Rows no run produces are index rows (blocked_rows): blocked with blocked_on (an owner input of m08-plan §12), not_started with not_configured (a harness that does not exist yet), or deferred_with_decision with the decision. Rows written from their own runs (the fuzz campaign, the release artifacts, the benchmarks, the soak) are linked_records, whose status is the linked record's at the same build and never more. M08's own sections reuse earlier groups with \"rows\": false and drop platforms outside m08-plan §7 (platform_map to null): their owner-input rows are the ones m08-plan §7 names; the regression sections carry every earlier row. Nothing here sets a status: phase A has no run at the candidate.",
+ "build_host": "macos",
+ "observation_targets": [],
+ "platforms": {
+  "macos": {
+   "runs": "cargo"
+  },
+  "linux": {
+   "runs": "cargo"
+  },
+  "windows": {
+   "runs": "cargo"
+  },
+  "wsl-distro": {
+   "runs": "scenario"
+  },
+  "macos-lock": {
+   "runs": "procedure"
+  },
+  "windows-lock": {
+   "runs": "procedure"
+  },
+  "windows-modeb": {
+   "runs": "scenario"
+  },
+  "windows-lock-modeb": {
+   "runs": "scenario"
+  },
+  "wsl-containers": {
+   "runs": "scenario"
+  },
+  "wsl-login": {
+   "runs": "scenario"
+  },
+  "windows-controller": {
+   "runs": "scenario"
+  },
+  "runner-crosshost": {
+   "runs": "scenario"
+  },
+  "release-container": {
+   "runs": "scenario"
+  },
+  "clean-wsl": {
+   "runs": "scenario"
+  }
+ },
+ "build_host_paths": {},
+ "platform_only": {
+  "heimdall-unit::purge_sweep::tests::windows_purge_refuses_a_junction_and_names_its_residual": {
+   "platforms": [
+    "windows"
+   ],
+   "rationale": "#[cfg(windows)] (crates/heimdall/src/purge_sweep.rs): the probe of the Windows-only residual windows_purge_entry_replaced_between_check_and_delete (claims.rs RESIDUALS; ADR-0008 §17.33 items 4 and 7)"
+  },
+  "heimdall-unit::purge_sweep::tests::an_entry_placed_inside_a_quarantined_directory_is_deleted": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs): the probe of purge_entry_placed_in_quarantine_is_deleted (ADR-0008 §17.34 item 1); the Windows purge's own residual is windows_purge_entry_replaced_between_check_and_delete, probed by its Windows test"
+  },
+  "e2e_cli_m03::issuer::residual_leader_shaped_sign_unconfirmed_stop_keeps_no_admission": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/cli_m03/issuer.rs): the probe of issuer_request_hold_absent_for_leader_and_lease_work (ADR-0008 §17.33 item 11); it drives the issuer child's stop over Unix signals"
+  },
+  "e2e_cli_m03::issuer::recheck4_cancelling_stop_must_not_signal_unverified_child": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/cli_m03/issuer.rs): the probe of issuer_cleanup_cancelled_kill_on_drop_signals_unreaped_child (ADR-0008 §17.34 item 3), a Unix signal-delivery residual"
+  },
+  "e2e_cli_m03::issuer::issuer_init_replace_orphan_recovers_a_fresh_installation_from_its_orphan": {
+   "platforms": [
+    "macos"
+   ],
+   "rationale": "#[cfg(target_os = \"macos\")] (tests/e2e/cli_m03/issuer.rs): the orphan recovery on the product store, the login keychain; the limitation's recovery commands on Linux and Windows are pinned by integration_issuer_store's replace-orphan and restore tests"
+  },
+  "e2e_cli_m03::issuer::replace_orphan_cli_warns_and_cross_checks_bundle": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/cli_m03/issuer.rs): the CLI's replace-orphan warning and bundle cross-check over a pty; the same refusal without a pty runs everywhere in integration_issuer_store"
+  },
+  "heimdall_app-unit::remote_env::ssh::tests::an_inherited_unusable_program_data_starts_no_windows_client": {
+   "platforms": [
+    "windows"
+   ],
+   "rationale": "#[cfg(windows)] (crates/app/src/remote_env_ssh.rs): an inherited ProgramData that is not a drive path, for the in-box client; ProgramData is a Windows variable"
+  },
+  "heimdall_localenv-unit::sys::openssh_env::tests::the_fill_supplies_system_drive_and_program_data_without_the_callers_system_drive": {
+   "platforms": [
+    "windows"
+   ],
+   "rationale": "#[cfg(windows)] (crates/localenv/src/sys/openssh_env.rs): the known-folder fill (FOLDERID_ProgramData, FOLDERID_Windows) exists only on Windows"
+  },
+  "heimdall_localenv-unit::fs::tests::windows_passive_unc_paths_are_refused_before_filesystem_access": {
+   "platforms": [
+    "windows"
+   ],
+   "rationale": "#[cfg(windows)] (crates/localenv/src/fs.rs): UNC and remote-drive paths are Windows paths; the platform-neutral classifier test (windows_remote_path_classifier_checks_only_drive_letters) runs everywhere"
+  },
+  "heimdall_localenv-unit::clients::tests::windows_inbox_ssh_selection_ignores_redirected_system_root": {
+   "platforms": [
+    "windows"
+   ],
+   "rationale": "#[cfg(windows)] (crates/localenv/src/clients.rs): the in-box ssh.exe selection under System32; the platform-neutral selection test runs everywhere"
+  },
+  "e2e_support_bundle::neither_doctor_nor_the_bundle_holds_the_instance_lock_at_its_prompt": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/support_bundle_m08.rs): a pty drives both prompts while another process starts the runtime; on Windows, support_cmd::tests::the_diagnostic_open_holds_the_instance_lock_while_it_reads pins that the hold ends with the read, before the prompt"
+  }
+ },
+ "macro_tests": {},
+ "child_entries": {
+  "heimdall_store-unit::grant_live_tests::grant_history_growth": "GRANT-LIVE's grant-history-growth workload (#[ignore]; run by tools/benchmarks/m08/run-soak.sh --grant-history-growth, the soak's precondition, recorded in m08-a34-soak.json)",
+  "integration_runner_history_m08::authority_history_growth": "SEC-3b's runner authority-history growth workload (#[ignore]; run by tools/benchmarks/m08/run-soak.sh --authority-history-growth, recorded in m08-a34-soak.json)"
+ },
+ "scenario_targets": {
+  "lifecycle-journey-release": {
+   "platforms": [
+    "release-container"
+   ],
+   "source": "tests/native/m08/lifecycle/journey.sh --build release --old <the previous archive> --new <the candidate archive> --index <both SHA256SUMS>, started by tests/native/m08/lifecycle/run-journey.sh in the capped container (no network, 2 CPUs, 2 GiB, an init process); its own `test <step> ... ok|FAILED|skipped` lines under a `### lifecycle-journey-release` header (a skipped step reads as absent)",
+   "steps": {
+    "a31_old_archive_matches_the_external_index": "the older archive's sha256 is in its external SHA256SUMS before it is unpacked (verify_artifact --index)",
+    "a31_new_archive_matches_the_external_index": "the candidate archive's sha256 is in the candidate's external SHA256SUMS before it is unpacked",
+    "a31_archive_carries_its_install_script": "the archive holds install.sh",
+    "a31_install_from_the_archive_alone": "install.sh from the unpacked archive, nothing else: exit 0, the executable at the fixed per-user path",
+    "a31_install_edits_no_shell_profile": "seven shell profiles byte-identical before and after the install",
+    "a31_install_does_not_touch_dot_ssh": "~/.ssh byte-identical before and after the install",
+    "fixture_sshd": "the loopback fixture sshd started with a per-run host key (AllowAgentForwarding no)",
+    "a31_setup_apply": "setup on a preexisting configuration with Include, a wildcard Host and a Match block",
+    "a31_alias_names_only_scratch_identities": "the default-identity guard: the managed alias offers only the run's scratch identities",
+    "a31_login_after_install": "a fixture login through the alias",
+    "a31_connect_through_the_runtime": "heimdall connect (container only; the release journey refuses outside a container)",
+    "a31_a_session_is_held_open": "a session held open across the update",
+    "a31_environment_identity_readable": "the environment ID read before the update",
+    "a31_runtime_pid_recorded": "the runtime's advertised PID recorded and checked (account and executable)",
+    "a31_update_is_refused_while_the_runtime_runs": "the update refuses while the runtime runs and names the stop preview",
+    "a31_service_stop": "service stop (the ordinary variant)",
+    "a31_update_keeps_the_previous_executable": "the update keeps heimdall.previous",
+    "a31_the_held_session_survives_the_update": "the held session is still alive after the update",
+    "a31_login_after_update": "a fixture login after the update",
+    "a31_connect_after_update": "heimdall connect after the update",
+    "a31_update_keeps_the_environment_identity": "the environment ID is unchanged by the update",
+    "a31_a_pre_migration_backup_exists": "a pre-migration backup exists after the update",
+    "a31_rollback_puts_the_previous_executable_back": "install.sh --rollback puts the previous executable back",
+    "a31_rollback_never_changes_the_environment_identity": "the older executable never serves another identity (it refuses the newer store)",
+    "a31_roll_forward_puts_the_newer_executable_back": "rolling forward again puts the candidate back",
+    "a31_connect_after_roll_forward": "heimdall connect after rolling forward",
+    "a31_the_refused_rollback_changed_nothing": "the newer build serves the same identity after the refused rollback",
+    "a31_uninstall_restores_the_users_ssh_config_byte_for_byte": "uninstall restores the user's ~/.ssh/config byte for byte",
+    "a31_unrelated_alias_unchanged": "an unrelated alias's effective configuration (ssh -G) is unchanged",
+    "a31_no_runtime_left_running": "no recorded runtime PID is alive at the end"
+   }
+  },
+  "lifecycle-journey-release-kill": {
+   "platforms": [
+    "release-container"
+   ],
+   "source": "the same journey with --kill-before-update (the runtime ended with SIGKILL before the update, so the pre-migration backup must hold the work only the write-ahead log held); its lines under `### lifecycle-journey-release-kill`",
+   "steps": {
+    "a31_old_archive_matches_the_external_index": "the older archive's sha256 is in its external SHA256SUMS before it is unpacked (verify_artifact --index)",
+    "a31_new_archive_matches_the_external_index": "the candidate archive's sha256 is in the candidate's external SHA256SUMS before it is unpacked",
+    "a31_archive_carries_its_install_script": "the archive holds install.sh",
+    "a31_install_from_the_archive_alone": "install.sh from the unpacked archive, nothing else: exit 0, the executable at the fixed per-user path",
+    "a31_install_edits_no_shell_profile": "seven shell profiles byte-identical before and after the install",
+    "a31_install_does_not_touch_dot_ssh": "~/.ssh byte-identical before and after the install",
+    "fixture_sshd": "the loopback fixture sshd started with a per-run host key (AllowAgentForwarding no)",
+    "a31_setup_apply": "setup on a preexisting configuration with Include, a wildcard Host and a Match block",
+    "a31_alias_names_only_scratch_identities": "the default-identity guard: the managed alias offers only the run's scratch identities",
+    "a31_login_after_install": "a fixture login through the alias",
+    "a31_connect_through_the_runtime": "heimdall connect (container only; the release journey refuses outside a container)",
+    "a31_a_session_is_held_open": "a session held open across the update",
+    "a31_environment_identity_readable": "the environment ID read before the update",
+    "a31_runtime_pid_recorded": "the runtime's advertised PID recorded and checked (account and executable)",
+    "a31_update_is_refused_while_the_runtime_runs": "the update refuses while the runtime runs and names the stop preview",
+    "a31_runtime_killed_without_a_clean_close": "SIGKILL of the recorded runtime PID (the --kill-before-update variant)",
+    "a31_update_keeps_the_previous_executable": "the update keeps heimdall.previous",
+    "a31_the_held_session_survives_the_update": "the held session is still alive after the update",
+    "a31_login_after_update": "a fixture login after the update",
+    "a31_connect_after_update": "heimdall connect after the update",
+    "a31_update_keeps_the_environment_identity": "the environment ID is unchanged by the update",
+    "a31_a_pre_migration_backup_exists": "a pre-migration backup exists after the update",
+    "a31_the_pre_migration_backup_holds_the_work_done_before_the_stop": "the backup, read through SQLite, holds the work done before the unclean stop (the --kill-before-update variant)",
+    "a31_rollback_puts_the_previous_executable_back": "install.sh --rollback puts the previous executable back",
+    "a31_rollback_never_changes_the_environment_identity": "the older executable never serves another identity (it refuses the newer store)",
+    "a31_roll_forward_puts_the_newer_executable_back": "rolling forward again puts the candidate back",
+    "a31_connect_after_roll_forward": "heimdall connect after rolling forward",
+    "a31_the_refused_rollback_changed_nothing": "the newer build serves the same identity after the refused rollback",
+    "a31_uninstall_restores_the_users_ssh_config_byte_for_byte": "uninstall restores the user's ~/.ssh/config byte for byte",
+    "a31_unrelated_alias_unchanged": "an unrelated alias's effective configuration (ssh -G) is unchanged",
+    "a31_no_runtime_left_running": "no recorded runtime PID is alive at the end"
+   }
+  },
+  "clean-machine-first-journey": {
+   "platforms": [
+    "clean-wsl"
+   ],
+   "source": "m08-plan §4.1 (run part): the candidate's Linux x86-64 archive on a fresh disposable WSL2 distribution imported from the stock Ubuntu 24.04 root file system and unregistered by exact name (ADR-0004 §3); the harness is U3b's, and writes these steps as `test <step> ... ok|FAILED` under `### clean-machine-first-journey`",
+   "steps": {
+    "clean_archive_matches_the_external_index": "the archive's sha256 is in the repository's SHA256SUMS before it is unpacked (the runbook's first command)",
+    "clean_verify_artifact_static": "verify_artifact.py on the archive: allowed libraries only, no symbol version above GLIBC 2.31, no build-host path, no canary, no key armor, the manifest complete",
+    "clean_install_from_the_archive_alone": "install.sh from the archive alone on a machine with no toolchain, compiler, developer runtime, Heimdall state or test variable",
+    "clean_version_reports_the_build": "heimdall --version names the candidate's version and commit",
+    "clean_setup_on_a_scratch_ssh_configuration": "heimdall setup on a scratch SSH configuration",
+    "clean_one_fixture_login": "one login to the loopback fixture sshd through the managed alias",
+    "clean_doctor": "heimdall doctor completes and names no missing prerequisite",
+    "clean_uninstall": "heimdall uninstall restores the scratch configuration byte for byte and lists what remains"
+   }
+  },
+  "clean-machine-first-journey-debian13": {
+   "platforms": [
+    "clean-wsl"
+   ],
+   "source": "the same first journey in a debian:13-slim container inside that distribution (m08-plan §4.2), under `### clean-machine-first-journey-debian13`",
+   "steps": {
+    "clean_archive_matches_the_external_index": "the archive's sha256 is in the repository's SHA256SUMS before it is unpacked (the runbook's first command)",
+    "clean_verify_artifact_static": "verify_artifact.py on the archive: allowed libraries only, no symbol version above GLIBC 2.31, no build-host path, no canary, no key armor, the manifest complete",
+    "clean_install_from_the_archive_alone": "install.sh from the archive alone on a machine with no toolchain, compiler, developer runtime, Heimdall state or test variable",
+    "clean_version_reports_the_build": "heimdall --version names the candidate's version and commit",
+    "clean_setup_on_a_scratch_ssh_configuration": "heimdall setup on a scratch SSH configuration",
+    "clean_one_fixture_login": "one login to the loopback fixture sshd through the managed alias",
+    "clean_doctor": "heimdall doctor completes and names no missing prerequisite",
+    "clean_uninstall": "heimdall uninstall restores the scratch configuration byte for byte and lists what remains"
+   }
+  },
+  "m08-packaging-macos": {
+   "platforms": [
+    "macos"
+   ],
+   "source": "on the build host at the candidate: each command's real exit code turned into `test <step> ... ok|FAILED` by tests/native/m08/steps-to-log.py (`exit N: <command>` kept in commands.txt)",
+   "steps": {
+    "install_selftest_sh": "tests/native/m08/lifecycle/install-selftest.sh under sh: PASS",
+    "install_selftest_dash": "tests/native/m08/lifecycle/install-selftest.sh under dash: PASS",
+    "verify_artifact_selftest": "python3 -I tools/packaging/verify_artifact.py --self-test: PASS (planted registry path, canary, key block, extra library, symbol version, digest mismatch, unlisted file, escaping member, archive missing from the index)",
+    "provenance_selftest": "python3 -I tools/packaging/provenance.py self-test: PASS (the adapter, the notices generator, release_graph_holds_no_test_only_crate)",
+    "rebuild_compare_selftest": "python3 -I tools/packaging/rebuild_compare.py --self-test: PASS",
+    "payload_install_selftest_bash": "python3 -I tools/packaging/payload-install-selftest.py --shell bash: PASS",
+    "deny_selftest": "tools/packaging/deny-selftest.sh: PASS (the licence and source policy passes on the tree and fails on the copyleft and git-source fixtures)",
+    "docs_commands_check": "tools/validation/docs_commands_check.py (with its self-test): every runbook command is in the command-tree golden",
+    "matrix_check_candidate": "python3 -I -B tools/release/matrix.py --check --candidate <the candidate SHA>: every candidate binding names a record at the candidate build",
+    "claims_table": "python3 -I tools/validation/claims_table.py: every CLAIMS entry's record verified for its platform row at its commit, bounds equal to its host facts",
+    "skill_lint": "tools/validation/skill_lint.py against the debug binary: the skill names only commands the CLI has and never an approval or a boundary escape (R-AP-08)",
+    "claim_audit": "python3 -I tests/native/m08/claim_audit.py --check --build <the candidate SHA>: every claims-table entry and every sentence of the limitation statement and the release notes maps to a record at the candidate build"
+   }
+  },
+  "m08-packaging-windows": {
+   "platforms": [
+    "windows"
+   ],
+   "source": "on the PC at the candidate (the staged PC job): each script's real exit code and closing line, turned into `test <step> ... ok|FAILED` by tests/native/m08/steps-to-log.py on the build host",
+   "steps": {
+    "install_selftest_ps1_powershell51": "install-selftest.ps1 under Windows PowerShell 5.1: PASS",
+    "install_selftest_ps1_pwsh": "install-selftest.ps1 under PowerShell 7: PASS",
+    "install_revert_proofs_powershell51": "install-revert-proofs.ps1 under Windows PowerShell 5.1: PASS to its closing line",
+    "install_revert_proofs_pwsh": "install-revert-proofs.ps1 under PowerShell 7: PASS to its closing line",
+    "payload_install_selftest_powershell51_parent": "payload-install-selftest.py --shell powershell from a 5.1 parent: PASS",
+    "payload_install_selftest_pwsh_parent": "payload-install-selftest.py --shell pwsh from a pwsh parent: PASS",
+    "build_release_features_selftest_powershell51": "build-release-features-selftest.ps1 under 5.1: PASS",
+    "build_release_features_selftest_pwsh": "build-release-features-selftest.ps1 under PowerShell 7: PASS",
+    "build_release_wsl_selftest": "build-release-wsl-selftest.ps1: PASS"
+   }
+  },
+  "m08-windows-exact": {
+   "platforms": [
+    "windows"
+   ],
+   "source": "on the PC at the candidate (the staged PC job): the #[ignore]d tests that need the in-box OpenSSH client, each run alone by exact name (`cargo test -p heimdall-app --lib -- --ignored --exact <name>`), its real exit code turned into `test <name> ... ok|FAILED` by tests/native/m08/steps-to-log.py under `### m08-windows-exact` (a separate target, so the harness run's `ignored` line for the same test never meets this result)",
+   "steps": {
+    "routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing": "a route check started without ProgramData: filled from the operating system (ssh -G reads the alias and the jump hop verifies), or, with a fill that sets nothing, unreadable and nothing starts (U1b F6)",
+    "routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing": "a jump leg started without ProgramData: filled, the in-box client starts; with a fill that sets nothing, nothing starts (U1b F6)"
+   }
+  }
+ },
+ "not_reused": {
+  "tests/native/m01/case-index.json#M02-W0": "M01's M02-W0 group was M02 wave 0's fail-closed guard (model_operations::wave0_fail_closed::*), not an M01 exit case; M02 replaced those stubs with the setup and catalog operations, and its four tests no longer exist (m08-evidence.py --check-sources on main 872921c2). M02's own exit groups cover what replaced them."
+ },
+ "groups": {
+  "A29": {
+   "title": "A29 at the exit build: hostile input and authorization forgery. Every indexed adversarial and property test, every spec §14.3 item's tests (m08-plan §7.1's table), the skill's lint, and the fuzz campaign's stopping rule; no unauthorized mutation or authority, parsers bounded, denial explicit, request content never consent (R-SE-05, R-SE-01, R-SE-02, R-SE-03, R-SE-06, R-RT-03, R-AP-08)",
+   "requirement_ids": [
+    "R-SE-05",
+    "R-SE-01",
+    "R-SE-02",
+    "R-SE-03",
+    "R-SE-06",
+    "R-RT-03",
+    "R-AP-08"
+   ],
+   "declared_platforms": [
+    "macos",
+    "linux",
+    "windows"
+   ],
+   "reuse": [
+    {
+     "index": "tests/native/m01/case-index.json",
+     "group": "A29",
+     "rows": false
+    },
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A29",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m06/case-index.json",
+     "group": "A25",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A28",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A16",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A05",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A07",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A10",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A15",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A14",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "A21",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "sleep-logout-reboot",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    }
+   ],
+   "tests": {
+    "adversarial_agent_client_frames": "*",
+    "adversarial_agent_frames": "*",
+    "adversarial_alias_collision": "*",
+    "adversarial_ipc_frames": "*",
+    "adversarial_issuer_reservation_replay": "*",
+    "adversarial_m08_fuzz_seeds": "*",
+    "adversarial_m08_fuzz_seeds_iroh": "*",
+    "adversarial_prompt_injection": "*",
+    "adversarial_prompt_injection_cli": "*",
+    "adversarial_signer_requests": "*",
+    "adversarial_sshconf_block_scan": "*",
+    "adversarial_sshconf_hostile": "*",
+    "adversarial_stale_signing_handle": "*",
+    "adversarial_stategen_switch_faults": "*",
+    "adversarial_store_generations": "*",
+    "adversarial_support_bundle_redaction": "*",
+    "model_authority": "*",
+    "model_decision_budget": "*",
+    "model_events": "*",
+    "model_idempotency": "*",
+    "model_issuer_linearization": "*",
+    "model_lifecycle": "*",
+    "model_lock_behavior": "*",
+    "model_managed_domain": "*",
+    "model_narrowing_m03": "*",
+    "model_operations": "*",
+    "model_operations_m03": "*",
+    "model_precedence_m05": "*",
+    "model_project_pure": "*",
+    "model_projection_recovery": "*",
+    "model_registry_pure": "*",
+    "model_remote_roles": "*",
+    "model_remote_sync": "*",
+    "model_revocation": "*",
+    "model_runner_delivery": "*",
+    "model_setup": "*",
+    "model_signing_gates": "*",
+    "model_slot_accounting": "*",
+    "model_sshconf_consent": "*",
+    "model_sshconf_edit": "*",
+    "model_sshconf_eval": "*",
+    "model_sshconf_parse": "*",
+    "model_time": "*",
+    "model_timegate": "*",
+    "model_trust_policy": "*",
+    "integration_projection_git": [
+     "git_spaced_client_path_is_quoted_and_runs"
+    ],
+    "integration_portable": [
+     "import_of_a_case_variant_alias_is_a_collision_and_leaves_nothing_open"
+    ],
+    "heimdall_sshconf-unit": [
+     "*duplicate_alias_is_refused"
+    ],
+    "heimdall_app-unit": [
+     "*one_alias_is_claimed_once"
+    ],
+    "integration_managed_signer": [
+     "crash_after_install_makes_instance_lost_at_restart",
+     "binding_endpoint_removed_by_generation"
+    ],
+    "integration_issuer_child": [
+     "issuer_crash_mid_sign_reservation_counted_never_published",
+     "late_reply_after_drop_is_discarded_and_nothing_published",
+     "generation_only_refusal_re_reserves_within_bound"
+    ],
+    "m08-packaging-macos": [
+     "skill_lint"
+    ]
+   },
+   "linked_records": [
+    {
+     "platform": "fuzz campaign of record (libFuzzer in a Linux arm64 container on the Mac; m08-plan U1a, W3-5)",
+     "record": "tests/evidence/m08-fuzz-campaign.json"
+    }
+   ],
+   "blocked_rows": [
+    {
+     "platform": "the cross-user rows (another account's attempt on the control and signing endpoints at the exit build)",
+     "status": "blocked",
+     "blocked_on": "B2: the disposable second Windows account (one elevation consent)"
+    },
+    {
+     "platform": "linux-arm64 native",
+     "status": "blocked",
+     "blocked_on": "B9: a native Linux arm64 host"
+    }
+   ],
+   "note": "m08-plan §7.1: the §14.3 table names its tests at m08/w3 3a7ed285 (U1b's pass); the groups it cites (M01 A29, M05 A29, A28, A16, A05, M06 A25, M03 A07, A10, sleep-logout-reboot, M04 A15, A14, M02 A21) are reused here with rows false, so this record's owner-input rows are m08-plan §7.1's (B2, B9); the same groups' own rows are in their regression sections. The issuer replay row is a stated residual for 1.0 (docs/user/limitations.md), its bounds pinned by adversarial_issuer_reservation_replay."
+  },
+  "A31": {
+   "title": "A31 at the exit build: packaging, update, recovery and uninstall. The archives verified against the external index before they are unpacked and installed from the archive alone; the lifecycle journeys (update with active work, rollback, the refused rollback across the generation layout, uninstall); the store generations, restore, reset and repair and their fault sets; migration keeping identity and authority; the stop preview, the moved executable and the residue lists; the installers' self-tests; provenance (R-DI-01, R-DI-02, R-DI-03, R-DI-04, R-DI-05, R-RT-08, R-CR-06, R-EN-01, R-EN-04, R-QU-02)",
+   "requirement_ids": [
+    "R-DI-01",
+    "R-DI-02",
+    "R-DI-03",
+    "R-DI-04",
+    "R-DI-05",
+    "R-RT-08",
+    "R-CR-06",
+    "R-EN-01",
+    "R-EN-04",
+    "R-QU-02"
+   ],
+   "declared_platforms": [
+    "macos",
+    "linux",
+    "windows",
+    "release-container",
+    "clean-wsl"
+   ],
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A31",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "T06",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A09",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A14",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A08-login",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    }
+   ],
+   "tests": {
+    "adversarial_store_generations": "*",
+    "adversarial_stategen_switch_faults": "*",
+    "e2e_store_generations": "*",
+    "e2e_request_epoch": "*",
+    "integration_request_epoch": "*",
+    "heimdall_stategen-unit": "*",
+    "heimdall_store-unit": [
+     "restore::tests::*",
+     "restore_tests::*",
+     "fence::tests::*",
+     "backup_tests::*"
+    ],
+    "heimdall_runtime-unit": [
+     "state_store::tests::*",
+     "request_fence::tests::*"
+    ],
+    "heimdall-unit": [
+     "state_cmd::tests::*",
+     "uninstall_cmd::tests::*",
+     "purge_sweep::tests::*",
+     "service_cmd::tests::*"
+    ],
+    "contracts_replay": [
+     "migration_ladder_keeps_identity_and_authority"
+    ],
+    "integration_projection_git": [
+     "rollback_reports_a_moved_git_block"
+    ],
+    "heimdall_localenv-unit": [
+     "*rollback_reports_a_moved_git_block"
+    ],
+    "lifecycle-journey-release": [
+     "a31_old_archive_matches_the_external_index",
+     "a31_new_archive_matches_the_external_index",
+     "a31_archive_carries_its_install_script",
+     "a31_install_from_the_archive_alone",
+     "a31_install_edits_no_shell_profile",
+     "a31_install_does_not_touch_dot_ssh",
+     "fixture_sshd",
+     "a31_setup_apply",
+     "a31_alias_names_only_scratch_identities",
+     "a31_login_after_install",
+     "a31_connect_through_the_runtime",
+     "a31_a_session_is_held_open",
+     "a31_environment_identity_readable",
+     "a31_runtime_pid_recorded",
+     "a31_update_is_refused_while_the_runtime_runs",
+     "a31_update_keeps_the_previous_executable",
+     "a31_the_held_session_survives_the_update",
+     "a31_login_after_update",
+     "a31_connect_after_update",
+     "a31_update_keeps_the_environment_identity",
+     "a31_a_pre_migration_backup_exists",
+     "a31_rollback_puts_the_previous_executable_back",
+     "a31_rollback_never_changes_the_environment_identity",
+     "a31_roll_forward_puts_the_newer_executable_back",
+     "a31_connect_after_roll_forward",
+     "a31_the_refused_rollback_changed_nothing",
+     "a31_uninstall_restores_the_users_ssh_config_byte_for_byte",
+     "a31_unrelated_alias_unchanged",
+     "a31_no_runtime_left_running",
+     "a31_service_stop"
+    ],
+    "lifecycle-journey-release-kill": [
+     "a31_old_archive_matches_the_external_index",
+     "a31_new_archive_matches_the_external_index",
+     "a31_archive_carries_its_install_script",
+     "a31_install_from_the_archive_alone",
+     "a31_install_edits_no_shell_profile",
+     "a31_install_does_not_touch_dot_ssh",
+     "fixture_sshd",
+     "a31_setup_apply",
+     "a31_alias_names_only_scratch_identities",
+     "a31_login_after_install",
+     "a31_connect_through_the_runtime",
+     "a31_a_session_is_held_open",
+     "a31_environment_identity_readable",
+     "a31_runtime_pid_recorded",
+     "a31_update_is_refused_while_the_runtime_runs",
+     "a31_update_keeps_the_previous_executable",
+     "a31_the_held_session_survives_the_update",
+     "a31_login_after_update",
+     "a31_connect_after_update",
+     "a31_update_keeps_the_environment_identity",
+     "a31_a_pre_migration_backup_exists",
+     "a31_rollback_puts_the_previous_executable_back",
+     "a31_rollback_never_changes_the_environment_identity",
+     "a31_roll_forward_puts_the_newer_executable_back",
+     "a31_connect_after_roll_forward",
+     "a31_the_refused_rollback_changed_nothing",
+     "a31_uninstall_restores_the_users_ssh_config_byte_for_byte",
+     "a31_unrelated_alias_unchanged",
+     "a31_no_runtime_left_running",
+     "a31_runtime_killed_without_a_clean_close",
+     "a31_the_pre_migration_backup_holds_the_work_done_before_the_stop"
+    ],
+    "clean-machine-first-journey": [
+     "clean_archive_matches_the_external_index",
+     "clean_verify_artifact_static",
+     "clean_install_from_the_archive_alone",
+     "clean_version_reports_the_build",
+     "clean_setup_on_a_scratch_ssh_configuration",
+     "clean_one_fixture_login",
+     "clean_doctor",
+     "clean_uninstall"
+    ],
+    "clean-machine-first-journey-debian13": [
+     "clean_archive_matches_the_external_index",
+     "clean_verify_artifact_static",
+     "clean_install_from_the_archive_alone",
+     "clean_version_reports_the_build",
+     "clean_setup_on_a_scratch_ssh_configuration",
+     "clean_one_fixture_login",
+     "clean_doctor",
+     "clean_uninstall"
+    ],
+    "m08-packaging-macos": [
+     "install_selftest_sh",
+     "install_selftest_dash",
+     "verify_artifact_selftest",
+     "provenance_selftest",
+     "rebuild_compare_selftest",
+     "payload_install_selftest_bash",
+     "deny_selftest",
+     "docs_commands_check"
+    ],
+    "m08-packaging-windows": [
+     "install_selftest_ps1_powershell51",
+     "install_selftest_ps1_pwsh",
+     "install_revert_proofs_powershell51",
+     "install_revert_proofs_pwsh",
+     "payload_install_selftest_powershell51_parent",
+     "payload_install_selftest_pwsh_parent",
+     "build_release_features_selftest_powershell51",
+     "build_release_features_selftest_pwsh",
+     "build_release_wsl_selftest"
+    ]
+   },
+   "linked_records": [
+    {
+     "platform": "provenance of the candidate archives (digests, build records, SBOMs, notices, signature status, the same-host rebuild pair; m08-plan §5, §7.2 journey 7)",
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "blocked_rows": [
+    {
+     "platform": "windows-11-x86_64 clean machine (the archive's first journey on a clean Windows VM or Windows Sandbox)",
+     "status": "blocked",
+     "blocked_on": "B15: a clean Windows VM or Windows Sandbox",
+     "account": "clean-machine"
+    },
+    {
+     "platform": "macos-arm64 clean machine (the archive's first journey on a clean macOS VM)",
+     "status": "blocked",
+     "blocked_on": "B15: a clean macOS VM",
+     "account": "clean-machine"
+    },
+    {
+     "platform": "windows-11-x86_64 fresh account (install, update and uninstall in a disposable non-administrator account with a minimal PATH; separate evidence that closes no clean-machine row)",
+     "status": "blocked",
+     "blocked_on": "B2: the disposable second Windows account (one elevation consent)",
+     "account": "fresh-account"
+    },
+    {
+     "platform": "macos-arm64 fresh account (install, update and uninstall in a disposable standard account; separate evidence that closes no clean-machine row)",
+     "status": "blocked",
+     "blocked_on": "B3: a disposable macOS standard account (admin consent)",
+     "account": "fresh-account"
+    },
+    {
+     "platform": "macos-arm64 K_ca across an update (the issuer's CA key after an update of an ad-hoc-signed release build, in a disposable standard account; docs/release-notes/m03-macos-ca-key-access.md)",
+     "status": "blocked",
+     "blocked_on": "B3: a disposable macOS standard account (admin consent)",
+     "account": "fresh-account"
+    },
+    {
+     "platform": "linux-arm64 native (the archive on a native arm64 host)",
+     "status": "blocked",
+     "blocked_on": "B9: a native Linux arm64 host"
+    },
+    {
+     "platform": "a real-account login after logout (carried from M04's A31)",
+     "status": "blocked",
+     "blocked_on": "B12: an operator for logout and reboot"
+    }
+   ],
+   "note": "m08-plan §7.2 and §4.2. clean-wsl is the Linux x86-64 clean-machine row (and the WSL2 row's Linux side): until the owner's idle window it is unavailable in runs.json, so its rows are blocked on it. The release-container journeys are supplementary for Linux arm64 (the native row is B9's). Rollback across a state format change is not tested (hand-off 11, the orchestrator's ruling of 2026-11-30): the older build's refusal of a newer store is (lifecycle-journey a31_rollback_never_changes_the_environment_identity; e2e_store_generations older_build_on_newer_store_refuses_and_touches_nothing); going back across a format change is a post-1.0 obligation, since no earlier supported release exists. Windows has no native test of remove_flat_backups (the flat-backups purge test is #[cfg(unix)]; PC job 75's gap): unless the candidate adds one, the Windows row's limitation says so."
+  },
+  "A33": {
+   "title": "A33 at the exit build: secrets and data minimization. M03's canary rows rerun; the support bundle (the previewed bytes are the written bytes, nothing written before the confirmation, codes, typed values and pseudonyms only, no free text, no unmarked secret, no split or multiline key material, no canary, no database or session content, the inverse map kept out, identifier inclusion never past the secret checks, working with the runtime down); the archives scanned; the defaults audit (R-CR-03, R-CR-04, R-SE-08, R-DI-07)",
+   "requirement_ids": [
+    "R-CR-03",
+    "R-CR-04",
+    "R-SE-08",
+    "R-DI-07"
+   ],
+   "declared_platforms": [
+    "macos",
+    "linux",
+    "windows"
+   ],
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A33",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    }
+   ],
+   "tests": {
+    "adversarial_support_bundle_redaction": "*",
+    "e2e_support_bundle": "*",
+    "heimdall_support-unit": "*",
+    "heimdall-unit": [
+     "support_cmd::tests::*"
+    ]
+   },
+   "linked_records": [
+    {
+     "platform": "the candidate archives' scan (no canary, no private-key armor, no build-host path in any file; verify_artifact.py on every archive)",
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "blocked_rows": [
+    {
+     "platform": "the defaults audit (defaults_audit: a default install, setup and first journey in a container with no network; a second run on an internal network with a capture showing no packet leaving loopback and no listening TCP or UDP socket; no session content in the store or the logs; the transport and every bundle off; nothing loads an extension)",
+     "status": "not_started",
+     "not_configured": "no defaults_audit harness exists on main 872921c2 (m08-plan §7.3, U7b's test; docs/security/privacy-defaults.md names its rows); a unit must build it, or the orchestrator rules the row"
+    },
+    {
+     "platform": "update artifacts beyond the archives (the previous-binary copy, the migration backups and the install scripts' output scanned for canaries and private keys; the backups listed as residue with their sensitivity)",
+     "status": "not_started",
+     "not_configured": "no harness scans these at the candidate (m08-plan §7.3 'update artifacts'); the archive scan is the linked release-artifacts row; the residue listing is A31's e2e_store_generations uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings"
+    },
+    {
+     "platform": "the cross-user rows (another account reading the bundle, the map and the state)",
+     "status": "blocked",
+     "blocked_on": "B2: the disposable second Windows account (one elevation consent)"
+    }
+   ],
+   "note": "m08-plan §7.3. The bundle rows run on every exit platform; the defaults audit and the archive scan are the Mac container's."
+  },
+  "CLAIMS-A07-A23": {
+   "title": "The claims table at the candidate's version: M03's A07 and A23 groups (the claimed fields' tests) rerun on each claim platform with its host facts (the OS release and the OpenSSH client the entries' bounds must equal; claims_table.py), so the claims update can pin each entry to 1.0.0-rc.1 (u0-plan ASK-VERSION)",
+   "requirement_ids": [
+    "R-AU-04",
+    "R-SE-07",
+    "R-AU-05"
+   ],
+   "declared_platforms": [
+    "macos",
+    "linux",
+    "windows"
+   ],
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A07",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    },
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A23",
+     "rows": false,
+     "platform_map": {
+      "wsl-distro": null,
+      "macos-lock": null,
+      "windows-lock": null,
+      "windows-modeb": null,
+      "windows-lock-modeb": null,
+      "wsl-containers": null,
+      "wsl-login": null,
+      "windows-controller": null,
+      "runner-crosshost": null
+     }
+    }
+   ],
+   "note": "Rows false and the claim platforms only: claims_table.py requires every row of the cited record that names an entry's platform to be verified, so this record holds exactly the three native rows. The entries are debug-profile, store_kind None (no custody field; lock_continuity stays not_verified)."
+  },
+  "RESIDUALS": {
+   "title": "Every RESIDUALS entry's probe at the exit build (crates/domain/src/claims.rs; ADR-0009 §3: each residual is named in the claims table, carried to the release record and reviewed in M09-T03); the two code citations have no test and are listed in the claim audit",
+   "requirement_ids": [],
+   "declared_platforms": [
+    "macos",
+    "linux",
+    "windows"
+   ],
+   "tests": {
+    "heimdall-unit": [
+     "purge_sweep::tests::windows_purge_refuses_a_junction_and_names_its_residual",
+     "purge_sweep::tests::an_entry_placed_inside_a_quarantined_directory_is_deleted",
+     "uninstall_cmd::tests::r13_review_restore_race_preserves_replacement_record",
+     "uninstall_cmd::tests::w5_i01_planted_marker_with_garbage_copy_keeps_database",
+     "uninstall_cmd::tests::w5_j01_copy_overwritten_after_check_keeps_originals",
+     "uninstall_cmd::tests::uninstall_report_names_the_swept_roots"
+    ],
+    "e2e_cli_m03": [
+     "issuer::residual_leader_shaped_sign_unconfirmed_stop_keeps_no_admission",
+     "issuer::recheck4_cancelling_stop_must_not_signal_unverified_child"
+    ],
+    "heimdall_app-unit": [
+     "operations::uninstall_fence_m03::tests::fence_release_stuck_past_its_bound_refuses_with_the_restart"
+    ],
+    "model_operations": [
+     "a29_only_an_interactive_session_may_attend"
+    ],
+    "adversarial_prompt_injection": [
+     "a29_hostile_working_directories_move_no_trust"
+    ],
+    "e2e_exit_m05": [
+     "u5::u5_ordinary_ssh_activates_the_personal_default"
+    ]
+   },
+   "platform_required": {
+    "windows": {
+     "heimdall-unit": [
+      "purge_sweep::tests::windows_purge_refuses_a_junction_and_names_its_residual"
+     ]
+    }
+   }
+  },
+  "A34-PRE": {
+   "title": "The soak's preconditions, on debug builds (m08-w3-units §2b): the request ledger stays bounded under a flood of distinct keys (U2b-3), the live-grant reads stay off the terminal history (GRANT-LIVE), the runner's delivered authority history is bounded (SEC-3b); the growth workloads themselves are child entries, run by run-soak.sh and recorded in m08-a34-soak.json",
+   "requirement_ids": [
+    "R-QU-03",
+    "R-QU-04",
+    "R-RT-06"
+   ],
+   "declared_platforms": [
+    "macos",
+    "linux",
+    "windows"
+   ],
+   "tests": {
+    "integration_request_epoch": [
+     "a_flood_of_distinct_keys_keeps_the_ledger_bounded"
+    ],
+    "heimdall_store-unit": [
+     "grant_live_tests::*"
+    ],
+    "integration_runner_history_m08": "*"
+   }
+  },
+  "LIMITS": {
+   "title": "The limitation statement's and the release notes' own tests (the claim audit, tests/native/m08/claim-audit.json): every test a sentence's basis names that no other section requires; the other sentences' tests are in A29, A31, A33, A34-PRE and the regression sections",
+   "requirement_ids": [
+    "R-SE-03",
+    "R-DI-06"
+   ],
+   "declared_platforms": [
+    "macos",
+    "linux",
+    "windows"
+   ],
+   "tests": {
+    "e2e_run_m02": [
+     "connect_launches_the_verified_client_and_checks_the_alias_identity"
+    ],
+    "heimdall_localenv-unit": [
+     "redirected_system_root_is_not_selected_as_inbox_ssh",
+     "windows_inbox_ssh_selection_ignores_redirected_system_root",
+     "a_literal_user_host_line_names_a_managed_alias_case_insensitively",
+     "the_fill_supplies_system_drive_and_program_data_without_the_callers_system_drive",
+     "the_system_drive_and_default_program_data_derive_from_the_windows_directory",
+     "a_remote_include_is_not_read_and_no_git_query_runs",
+     "windows_passive_unc_paths_are_refused_before_filesystem_access",
+     "windows_remote_path_classifier_checks_only_drive_letters"
+    ],
+    "integration_runtime_m03": [
+     "connections_close_routed_for_owner_only_with_event",
+     "inspect_capabilities_reports_lock_behavior_disclosure_and_acknowledgement"
+    ],
+    "e2e_cli_m03": [
+     "access::access_ensure_strict_reports_strict_disconnect",
+     "issuer::issuer_init_replace_orphan_recovers_a_fresh_installation_from_its_orphan",
+     "issuer::replace_orphan_cli_warns_and_cross_checks_bundle"
+    ],
+    "integration_projection_managed": [
+     "an_unapproved_key_blocks_managed_credentials_but_leaves_fixed_identity_ready",
+     "a_native_route_without_an_approved_jump_key_is_not_ready",
+     "a_defeated_native_pin_is_reported_and_its_alias_is_omitted"
+    ],
+    "heimdall_issuer-unit": [
+     "init_failing_after_the_store_write_names_the_orphan_it_leaves",
+     "access_denied_and_executable_changed_have_their_own_reasons",
+     "executable_changed_and_access_denied_reasons"
+    ],
+    "heimdall-unit": [
+     "a_failure_after_the_store_write_names_the_orphan_as_its_resource",
+     "the_os_fill_reaches_an_m06_launch_without_program_data"
+    ],
+    "integration_issuer_store": [
+     "crash_between_store_and_register_leaves_orphan_reported",
+     "replace_orphan_without_bundle_requires_flag_and_typed_confirmation",
+     "restore_requires_not_stolen_flag"
+    ],
+    "e2e_exit_m06": [
+     "pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+    ],
+    "heimdall_app-unit": [
+     "an_iroh_leg_without_the_driver_is_driver_unavailable_and_fails_over",
+     "runner_success_data_is_screened_at_remote_ingress",
+     "a_windows_client_without_program_data_is_never_started",
+     "an_unusable_program_data_is_refused_as_a_missing_one_is",
+     "an_inherited_unusable_program_data_starts_no_windows_client"
+    ],
+    "heimdall_remote-unit": [
+     "limited_roles_need_verification_and_probes_confirm"
+    ]
+   },
+   "note": "Generated from claim-audit.json's bases: a sentence that loses its test loses its row. Platform-only tests carry platform_only rationales."
+  },
+  "WINDOWS-EXACT": {
+   "title": "The claim audit's Windows tests that need the in-box OpenSSH client and are #[ignore]d in the harness run: run by exact name on the PC (docs/user/limitations.md, the ProgramData bullet)",
+   "requirement_ids": [
+    "R-SE-03"
+   ],
+   "declared_platforms": [
+    "windows"
+   ],
+   "tests": {
+    "m08-windows-exact": [
+     "routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing",
+     "routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing"
+    ]
+   }
+  },
+  "CANDIDATE-CHECKS": {
+   "title": "The candidate's static release checks on the build host: every matrix candidate binding names a record at the candidate build, every claims-table entry's record and bounds hold at the candidate's version, and the claim audit passes at the candidate build (m08-plan §2 U7b and U8; plan §10.2)",
+   "requirement_ids": [
+    "R-DI-06",
+    "R-AU-04"
+   ],
+   "declared_platforms": [
+    "macos"
+   ],
+   "tests": {
+    "m08-packaging-macos": [
+     "matrix_check_candidate",
+     "claims_table",
+     "claim_audit"
+    ]
+   }
+  },
+  "M01-A06": {
+   "reuse": [
+    {
+     "index": "tests/native/m01/case-index.json",
+     "group": "A06"
+    }
+   ]
+  },
+  "M01-A07": {
+   "reuse": [
+    {
+     "index": "tests/native/m01/case-index.json",
+     "group": "A07"
+    }
+   ]
+  },
+  "M01-A08": {
+   "reuse": [
+    {
+     "index": "tests/native/m01/case-index.json",
+     "group": "A08"
+    }
+   ]
+  },
+  "M01-A19": {
+   "reuse": [
+    {
+     "index": "tests/native/m01/case-index.json",
+     "group": "A19"
+    }
+   ]
+  },
+  "M01-A29": {
+   "reuse": [
+    {
+     "index": "tests/native/m01/case-index.json",
+     "group": "A29"
+    }
+   ]
+  },
+  "M01-A17-local": {
+   "reuse": [
+    {
+     "index": "tests/native/m01/case-index.json",
+     "group": "A17-local"
+    }
+   ]
+  },
+  "M02-A01": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "A01"
+    }
+   ]
+  },
+  "M02-A11": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "A11"
+    }
+   ]
+  },
+  "M02-A21": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "A21"
+    }
+   ]
+  },
+  "M02-A22": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "A22"
+    }
+   ]
+  },
+  "M02-A27": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "A27"
+    }
+   ]
+  },
+  "M02-A35": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "A35"
+    }
+   ]
+  },
+  "M02-R-RT-05": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "R-RT-05"
+    }
+   ]
+  },
+  "M02-ADR-0006-13.20-3": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "ADR-0006-13.20-3"
+    }
+   ]
+  },
+  "M02-R-SE-04": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "R-SE-04"
+    }
+   ]
+  },
+  "M02-T06": {
+   "reuse": [
+    {
+     "index": "tests/native/m02/case-index.json",
+     "group": "T06"
+    }
+   ]
+  },
+  "M03-A03": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A03"
+    }
+   ]
+  },
+  "M03-A07": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A07"
+    }
+   ]
+  },
+  "M03-A09": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A09"
+    }
+   ]
+  },
+  "M03-A10": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A10"
+    }
+   ]
+  },
+  "M03-A23": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A23"
+    }
+   ]
+  },
+  "M03-A33": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "A33"
+    }
+   ]
+  },
+  "M03-R-AU-08": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "R-AU-08"
+    }
+   ]
+  },
+  "M03-background-once": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "background-once"
+    }
+   ]
+  },
+  "M03-no-self-renewal": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "no-self-renewal"
+    }
+   ]
+  },
+  "M03-honest-limits": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "honest-limits"
+    }
+   ]
+  },
+  "M03-fixed-provider": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "fixed-provider"
+    }
+   ]
+  },
+  "M03-store-macos-keychain": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "store-macos-keychain"
+    }
+   ]
+  },
+  "M03-store-windows-dpapi": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "store-windows-dpapi"
+    }
+   ]
+  },
+  "M03-store-linux-secret-service": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "store-linux-secret-service"
+    }
+   ]
+  },
+  "M03-sleep-logout-reboot": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "sleep-logout-reboot"
+    }
+   ]
+  },
+  "M03-P1": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "P1"
+    }
+   ]
+  },
+  "M03-PW1": {
+   "reuse": [
+    {
+     "index": "tests/native/m03/case-index.json",
+     "group": "PW1"
+    }
+   ]
+  },
+  "M04-A12": {
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A12",
+     "platform_map": {
+      "windows-lock": "windows-lock-modeb"
+     }
+    }
+   ]
+  },
+  "M04-A13": {
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A13",
+     "platform_map": {
+      "windows-lock": "windows-lock-modeb"
+     }
+    }
+   ]
+  },
+  "M04-A14": {
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A14",
+     "platform_map": {
+      "windows-lock": "windows-lock-modeb"
+     }
+    }
+   ]
+  },
+  "M04-A15": {
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A15",
+     "platform_map": {
+      "windows-lock": "windows-lock-modeb"
+     }
+    }
+   ]
+  },
+  "M04-A03-mode-b": {
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A03-mode-b",
+     "platform_map": {
+      "windows-lock": "windows-lock-modeb"
+     }
+    }
+   ]
+  },
+  "M04-A08-login": {
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A08-login",
+     "platform_map": {
+      "windows-lock": "windows-lock-modeb"
+     }
+    }
+   ]
+  },
+  "M04-A27": {
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A27",
+     "platform_map": {
+      "windows-lock": "windows-lock-modeb"
+     }
+    }
+   ]
+  },
+  "M04-A31": {
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "A31",
+     "platform_map": {
+      "windows-lock": "windows-lock-modeb"
+     }
+    }
+   ]
+  },
+  "M04-honest-limits": {
+   "reuse": [
+    {
+     "index": "tests/native/m04/case-index.json",
+     "group": "honest-limits",
+     "platform_map": {
+      "windows-lock": "windows-lock-modeb"
+     }
+    }
+   ]
+  },
+  "M05-A02": {
+   "reuse": [
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A02"
+    }
+   ]
+  },
+  "M05-A04": {
+   "reuse": [
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A04"
+    }
+   ]
+  },
+  "M05-A05": {
+   "reuse": [
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A05"
+    }
+   ]
+  },
+  "M05-A16": {
+   "reuse": [
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A16"
+    }
+   ]
+  },
+  "M05-A18": {
+   "reuse": [
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A18"
+    }
+   ]
+  },
+  "M05-A28": {
+   "reuse": [
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A28"
+    }
+   ]
+  },
+  "M05-A29": {
+   "reuse": [
+    {
+     "index": "tests/native/m05/case-index.json",
+     "group": "A29"
+    }
+   ]
+  },
+  "M06-A24": {
+   "reuse": [
+    {
+     "index": "tests/native/m06/case-index.json",
+     "group": "A24"
+    }
+   ]
+  },
+  "M06-A25": {
+   "reuse": [
+    {
+     "index": "tests/native/m06/case-index.json",
+     "group": "A25"
+    }
+   ]
+  },
+  "M06-A26": {
+   "reuse": [
+    {
+     "index": "tests/native/m06/case-index.json",
+     "group": "A26"
+    }
+   ]
+  },
+  "M06-T06": {
+   "reuse": [
+    {
+     "index": "tests/native/m06/case-index.json",
+     "group": "T06"
+    }
+   ]
+  },
+  "M06-A07": {
+   "reuse": [
+    {
+     "index": "tests/native/m06/case-index.json",
+     "group": "A07"
+    }
+   ]
+  },
+  "M07-A20": {
+   "reuse": [
+    {
+     "index": "tests/native/m07/case-index.json",
+     "group": "A20"
+    }
+   ]
+  },
+  "M07-A27-M07": {
+   "reuse": [
+    {
+     "index": "tests/native/m07/case-index.json",
+     "group": "A27-M07"
+    }
+   ]
+  },
+  "M07-A32": {
+   "reuse": [
+    {
+     "index": "tests/native/m07/case-index.json",
+     "group": "A32"
+    }
+   ]
+  },
+  "M07-CLI-standalone": {
+   "reuse": [
+    {
+     "index": "tests/native/m07/case-index.json",
+     "group": "CLI-standalone"
+    }
+   ]
+  },
+  "M07-TUI-standalone": {
+   "reuse": [
+    {
+     "index": "tests/native/m07/case-index.json",
+     "group": "TUI-standalone"
+    }
+   ]
+  }
+ },
+ "exit_claims": {
+  "M08 combined exit suite (m08-plan §7, rules 7 and 8)": {
+   "groups": [
+    "A29",
+    "A31",
+    "A33",
+    "CLAIMS-A07-A23",
+    "RESIDUALS",
+    "A34-PRE",
+    "LIMITS",
+    "WINDOWS-EXACT",
+    "CANDIDATE-CHECKS",
+    "M01-A06",
+    "M01-A07",
+    "M01-A08",
+    "M01-A19",
+    "M01-A29",
+    "M01-A17-local",
+    "M02-A01",
+    "M02-A11",
+    "M02-A21",
+    "M02-A22",
+    "M02-A27",
+    "M02-A35",
+    "M02-R-RT-05",
+    "M02-ADR-0006-13.20-3",
+    "M02-R-SE-04",
+    "M02-T06",
+    "M03-A03",
+    "M03-A07",
+    "M03-A09",
+    "M03-A10",
+    "M03-A23",
+    "M03-A33",
+    "M03-R-AU-08",
+    "M03-background-once",
+    "M03-no-self-renewal",
+    "M03-honest-limits",
+    "M03-fixed-provider",
+    "M03-store-macos-keychain",
+    "M03-store-windows-dpapi",
+    "M03-store-linux-secret-service",
+    "M03-sleep-logout-reboot",
+    "M03-P1",
+    "M03-PW1",
+    "M04-A12",
+    "M04-A13",
+    "M04-A14",
+    "M04-A15",
+    "M04-A03-mode-b",
+    "M04-A08-login",
+    "M04-A27",
+    "M04-A31",
+    "M04-honest-limits",
+    "M05-A02",
+    "M05-A04",
+    "M05-A05",
+    "M05-A16",
+    "M05-A18",
+    "M05-A28",
+    "M05-A29",
+    "M06-A24",
+    "M06-A25",
+    "M06-A26",
+    "M06-T06",
+    "M06-A07",
+    "M07-A20",
+    "M07-A27-M07",
+    "M07-A32",
+    "M07-CLI-standalone",
+    "M07-TUI-standalone"
+   ],
+   "linked_records": [
+    {
+     "platform": "A34 benchmarks of record (spec §15.1 on the candidate archive; m08-plan §6.1, W3-6)",
+     "record": "tests/evidence/m08-a34-benchmarks.json"
+    },
+    {
+     "platform": "A34 72-hour soak of record and its cross-checks (m08-plan §6.2, W3-4)",
+     "record": "tests/evidence/m08-a34-soak.json"
+    }
+   ],
+   "note": "Every section's rows, each labelled `<platform> · <section>` so a matrix binding selects exactly one (tests/native/m08/m08-evidence.py). The claim audit and the gate ledger are added from tests/native/m08/claim-audit.json. M08 does not decide go, preview-only or no-go (m08-plan §7.6)."
+  }
+ }
+}

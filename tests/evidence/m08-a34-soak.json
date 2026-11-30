@@ -1,0 +1,65 @@
+{
+  "case_id": "A34",
+  "status": "not_started",
+  "requirement_ids": [
+    "R-QU-04",
+    "R-RT-06"
+  ],
+  "build_commit": null,
+  "artifact_digest": null,
+  "environment": {
+    "phase": "A (record skeleton)",
+    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
+    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+  },
+  "provider_versions": [],
+  "started_at": null,
+  "commands_or_harness": [
+    "planned at the candidate (not executed): tools/benchmarks/m08/run-soak.sh, 72 hours on the candidate's archive (lanes S and L), after its preconditions (--grant-history-growth and --authority-history-growth, the A34-PRE section's child entries), then tools/benchmarks/m08/analyze.py; the 6-hour cross-check in the owner's PC window"
+  ],
+  "observed_result": {
+    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
+    "rows_planned_at_the_rc": [
+      {
+        "platform": "the 72-hour soak, linux-arm64 in the capped container on the Mac",
+        "expected_until_its_input": "not_started",
+        "waits_on": "the candidate archive; it lands at least 72 hours after it starts"
+      },
+      {
+        "platform": "the soak's preconditions (grant-history and authority-history growth workloads)",
+        "expected_until_its_input": "not_started",
+        "waits_on": "run-soak.sh at the candidate"
+      },
+      {
+        "platform": "the 6-hour cross-check on the PC",
+        "expected_until_its_input": "blocked",
+        "blocked_on": "the owner's idle window on the PC (about 8 hours; m08-plan §12)"
+      },
+      {
+        "platform": "the release-managed soak row",
+        "expected_until_its_input": "blocked",
+        "blocked_on": "B3 (a disposable macOS standard account) or B11 (a Linux desktop host with a secret service)"
+      }
+    ],
+    "supplementary_pre_candidate": [
+      {
+        "what": "the six-hour soak rehearsal on the Linux arm64 release archive of 76595543 (2026-11-24): both lanes passed by tools/benchmarks/m08/analyze.py",
+        "artifacts": "tests/evidence/artifacts/m08/soak-rehearsal-6h/README.md",
+        "standing": "supplementary, pre-candidate: sets no status of this record"
+      },
+      {
+        "what": "the secret-service probe, step (i), on the Linux arm64 release archive of 605f7286 (a release managed recipe in a container)",
+        "artifacts": "tests/evidence/artifacts/m08/secret-service-probe/README.md",
+        "standing": "supplementary, pre-candidate: sets no status of this record"
+      }
+    ]
+  },
+  "evidence_paths": [
+    "tools/benchmarks/m08/README.md",
+    "tests/evidence/artifacts/m08/soak-rehearsal-6h/README.md"
+  ],
+  "limitations": [
+    "A change to any crate linked into the runtime, the issuer, a helper or a bridge after the soak starts invalidates it (ADR-0014 §6.5); crates/domain/src/claims.rs is compiled into the binary, so the claims table's update (DONE Q1) lands before the soak starts.",
+    "Linux arm64 in a container is supplementary; the native row is B9's."
+  ]
+}
