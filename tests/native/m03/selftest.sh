@@ -179,6 +179,11 @@ for t in \$LOCKED; do
         res "\$t" ok
     fi
 done
+# The real unlock comes minutes after the lock. Hold it until the harness's sampler has one
+# \`locked\` sample (bounded at 30 s): otherwise a loaded host can run the sampler's first query
+# after the unlock, leave no verified-locked window, and turn a good run into lock_interrupted.
+n=0
+until grep -q ' locked\$' "$O/lock-samples.txt" 2>/dev/null || [ "\$n" -ge 150 ]; do sleep 0.2; n=\$((n + 1)); done
 [ "\$scenario" = never-unlocks ] || echo unlocked >"$ST"
 flag locked-done
 f=\$(await abort unlocked)
