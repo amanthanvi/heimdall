@@ -1,0 +1,191 @@
+{
+  "case_id": "A29",
+  "status": "not_started",
+  "requirement_ids": [
+    "R-SE-05",
+    "R-SE-06"
+  ],
+  "build_commit": null,
+  "artifact_digest": null,
+  "environment": {
+    "phase": "A (record skeleton)",
+    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
+    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+  },
+  "provider_versions": [],
+  "started_at": null,
+  "commands_or_harness": [
+    "planned at the candidate (not executed): fuzz/run-campaign.sh in the Linux arm64 container on the Mac (libFuzzer, address sanitizer; ADR-0014 §2.3), each target rerun only where its boundary's crate, a crate it parses through or the fuzz build inputs changed since its last passing campaign; an unchanged target's earlier campaign is cited by commit"
+  ],
+  "observed_result": {
+    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
+    "targets_on_main": [
+      "sshconf_parse",
+      "gitedit_scan",
+      "agent_reply",
+      "control_frame",
+      "signing_request",
+      "userauth_request",
+      "registry_hm1",
+      "project_manifest",
+      "runtime_config",
+      "sshconf_eval",
+      "frame_codec",
+      "registry_line",
+      "issuer_protocol",
+      "issuer_backup",
+      "known_hosts_match",
+      "runtime_instance",
+      "registry_script",
+      "remote_bridge",
+      "remote_join",
+      "sshd_policy",
+      "route_preident",
+      "iroh_policy",
+      "page_select",
+      "route_ssh_g"
+    ],
+    "target_count_on_main": 24,
+    "stopping_rule": "ADR-0014 §2.3: at least 2 CPU-hours from the seeded corpus; stop when there is no new coverage in the last 30 minutes and no open finding; a finding is minimized, fixed and made a regression test, then the target restarts; ceiling 8 CPU-hours per target per candidate (a target still finding coverage there stops, its curve recorded as a residual)",
+    "host_for_the_record": "the Mac's Linux arm64 (aarch64) container, so curve25519-dalek 4.1.3's AVX-512 backend (RUSTSEC-2026-0620, docs/architecture/dependencies.md) is not compiled; a run on any other host names its CPU here (hand-off 8)",
+    "supplementary_pre_candidate": [
+      {
+        "what": "the W1 and W2 campaign and the W2 defect hunt on build 13453c69d123f948 (17 targets then; 0 files in every target's crash directory at the second copy, 2026-11-24)",
+        "artifacts": "tests/evidence/artifacts/m08-fuzz/README.md",
+        "standing": "supplementary, pre-candidate: sets no status of this record"
+      }
+    ],
+    "rows_planned_at_the_rc": [
+      {
+        "platform": "fuzz target sshconf_parse",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target gitedit_scan",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target agent_reply",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target control_frame",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target signing_request",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target userauth_request",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target registry_hm1",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target project_manifest",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target runtime_config",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target sshconf_eval",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target frame_codec",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target registry_line",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target issuer_protocol",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target issuer_backup",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target known_hosts_match",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target runtime_instance",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target registry_script",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target remote_bridge",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target remote_join",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target sshd_policy",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target route_preident",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target iroh_policy",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target page_select",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      },
+      {
+        "platform": "fuzz target route_ssh_g",
+        "expected_until_its_input": "not_started",
+        "waits_on": "its campaign (or its earlier campaign's citation) at the candidate"
+      }
+    ]
+  },
+  "evidence_paths": [
+    "fuzz/Cargo.toml",
+    "fuzz/accounting.txt",
+    "fuzz/run-campaign.sh",
+    "tests/evidence/artifacts/m08-fuzz/README.md"
+  ],
+  "limitations": [
+    "The campaign's host is the Mac's Linux arm64 container (ADR-0014 §2.3; hand-off 8, RUSTSEC-2026-0620); a run elsewhere names the host CPU.",
+    "Targets added since the W2 campaign have no campaign yet; every target's row waits on the candidate."
+  ]
+}

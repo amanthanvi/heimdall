@@ -1,0 +1,55 @@
+{
+  "case_id": "M08-CLAIMS",
+  "status": "not_started",
+  "requirement_ids": [
+    "R-AU-04",
+    "R-SE-07",
+    "R-AU-05"
+  ],
+  "build_commit": null,
+  "artifact_digest": null,
+  "environment": {
+    "phase": "A (record skeleton)",
+    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
+    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+  },
+  "provider_versions": [],
+  "started_at": null,
+  "commands_or_harness": [
+    "planned at the candidate (not executed): tests/native/m08/refresh-inventory.sh, then the combined exit suite on macOS (tools/validation/check.sh and the m08-packaging-macos steps through tests/native/m08/steps-to-log.py), on the devbox (the M02-format Linux harness) and on Windows (a staged PC job: the M02 Windows harness, the m08-packaging-windows and m08-windows-exact steps), then python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write"
+  ],
+  "observed_result": {
+    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
+    "summary": "The claimed fields' tests (M03's A07 and A23 groups) at the candidate's version, on each claim platform, with the host facts the claims table's bounds must equal (claims_table.py; u0-plan ASK-VERSION).",
+    "rows_planned_at_the_rc": [
+      {
+        "platform": "linux-x86_64 (devbox; headless)",
+        "account": "developer",
+        "expected_until_its_input": "not_started",
+        "waits_on": "the candidate's native run of this section"
+      },
+      {
+        "platform": "macos-arm64 (build host)",
+        "account": "developer",
+        "expected_until_its_input": "not_started",
+        "waits_on": "the candidate's native run of this section"
+      },
+      {
+        "platform": "windows-11-x86_64 (native msvc, local mode)",
+        "account": "developer",
+        "expected_until_its_input": "not_started",
+        "waits_on": "the candidate's native run of this section"
+      }
+    ],
+    "claims_table_now": "19 CLAIMS entries cite tests/evidence/m03-a07-revocation.json and m03-a23-deadline-connections.json at 9176fc5e57f9, signer 0.1.0-m01..0.1.0-m01, Debug; none can hold at 1.0.0-rc.1 (tools/validation/claims_table.py requires signer_builds to equal the workspace version at the record's commit)",
+    "open_question": "Q1 (DONE): which commit carries the claims.rs update to this record, given that claims.rs is compiled into the binary and the soak is invalidated by a change to it after it starts"
+  },
+  "evidence_paths": [
+    "crates/domain/src/claims.rs",
+    "tools/validation/claims_table.py",
+    "tests/native/m08/claim-audit.json"
+  ],
+  "limitations": [
+    "Debug test-configured runs: no custody field is claimed (lock_continuity stays not_verified, F03)."
+  ]
+}

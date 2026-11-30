@@ -1,0 +1,57 @@
+{
+  "case_id": "A31",
+  "status": "not_started",
+  "requirement_ids": [
+    "R-DI-01",
+    "R-DI-02",
+    "R-DI-03",
+    "R-DI-05"
+  ],
+  "build_commit": null,
+  "artifact_digest": null,
+  "environment": {
+    "phase": "A (record skeleton)",
+    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
+    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+  },
+  "provider_versions": [],
+  "started_at": null,
+  "commands_or_harness": [
+    "planned at the candidate (not executed): tools/packaging/build-release.sh on the Mac for aarch64-apple-darwin, x86_64-unknown-linux-gnu and aarch64-unknown-linux-gnu; tools/packaging/build-release.ps1 on the PC for x86_64-pc-windows-msvc; verify_artifact.py on every archive against SHA256SUMS; the build records, SBOMs and notices (U4b); the same-host rebuild pair (U3b reproducibility)"
+  ],
+  "observed_result": {
+    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
+    "fields_filled_at_the_rc": [
+      "each archive's sha256 and its executable's sha256",
+      "SHA256SUMS",
+      "BUILD-RECORD.json per archive (commit, clean tree, flags)",
+      "SBOM digests and component counts",
+      "the notices file",
+      "each archive's signature status as produced",
+      "the rebuild comparison",
+      "the archive scan (no canary, no private-key armour, no build-host path)"
+    ],
+    "signature_status_expected": {
+      "aarch64-apple-darwin": "ad-hoc, linker-signed; Developer ID and notarization need B13",
+      "x86_64-pc-windows-msvc": "unsigned; Authenticode needs B16",
+      "linux": "none",
+      "SHA256SUMS": "in the repository's history; a signature needs B16"
+    },
+    "supplementary_pre_candidate": [
+      {
+        "what": "the release-set dry run at 76595543 (M08 W2-5): three of four archives built and verified on the Mac, Windows from PC job 47 part B at 2bcf4dc0",
+        "artifacts": "tests/evidence/artifacts/m08/release-dryrun/76595543/README.md",
+        "standing": "supplementary, pre-candidate: sets no status of this record"
+      }
+    ]
+  },
+  "evidence_paths": [
+    "tools/packaging/build-release.sh",
+    "tools/packaging/verify_artifact.py",
+    "tests/evidence/artifacts/m08/release-dryrun/76595543/README.md"
+  ],
+  "limitations": [
+    "Signatures are stated exactly as produced (macOS ad-hoc; Windows unsigned; Linux none; SHA256SUMS unsigned): B13 and B16 change them (m08-plan §12).",
+    "The Windows archive is built natively on the PC; the others are built on the Mac (Linux with zig)."
+  ]
+}

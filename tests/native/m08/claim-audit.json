@@ -1061,7 +1061,7 @@
     }
    ],
    "state": "open",
-   "note": "the test that pins state restore's change list is to be named at the rc (e2e_store_generations or state_cmd::tests), or the sentence removed"
+   "note": "the test that pins state restore's change list is to be named at the rc: candidates are heimdall-unit state_cmd::tests::restore_is_attended_and_refuses_another_environments_backup (the attended plan) and e2e_request_epoch state_status_lists_restore_holds_and_last_backup (the holds afterwards); if neither asserts the listed changes, the sentence is narrowed or removed"
   },
   {
    "id": "LIM-064",
@@ -1783,14 +1783,17 @@
    "kind": "behaviour",
    "basis": [
     {
-     "section": "M06-A26"
+     "section": "M06-A26",
+     "tests": [
+      "integration_transport_supervise_m06::revocation_is_applied_only_after_the_child_closed_the_live_connection"
+     ]
     },
     {
      "decision": "ADR-0015 (the Iroh release scope): the transport is a preview built from source with --features iroh, outside the release and its support claim"
     }
    ],
-   "state": "open",
-   "note": "the transport tests (heimdall_transport_iroh-unit, in M06-A26) are to be checked at the rc for the test that a client's revocation ends its serve connections, or the sentence narrowed; the preview carries no support claim either way"
+   "state": "intended",
+   "note": "the serve child closes the revoked client's live connections before the revocation is reported applied; a preview, outside the release's support claim"
   },
   {
    "id": "LIM-107",

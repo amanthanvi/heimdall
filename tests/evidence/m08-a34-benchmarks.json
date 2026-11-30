@@ -1,0 +1,70 @@
+{
+  "case_id": "A34",
+  "status": "not_started",
+  "requirement_ids": [
+    "R-QU-03",
+    "R-RT-06"
+  ],
+  "build_commit": null,
+  "artifact_digest": null,
+  "environment": {
+    "phase": "A (record skeleton)",
+    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
+    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+  },
+  "provider_versions": [],
+  "started_at": null,
+  "commands_or_harness": [
+    "planned at the candidate (not executed): tools/benchmarks/m08 (spec §15.1 rows, ADR-0014 §6.1) on the candidate's archives: the Linux arm64 archive in the capped container on the Mac (supplementary for the native row, B9), the Linux x86-64 archive in the owner's PC window, macOS and Windows release rows when B3 and B2 arrive"
+  ],
+  "observed_result": {
+    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
+    "rows_planned_at_the_rc": [
+      {
+        "platform": "linux-arm64 in the capped container on the Mac (hm-m08-soak image; supplementary for the native row)",
+        "expected_until_its_input": "not_started",
+        "waits_on": "the candidate archive"
+      },
+      {
+        "platform": "linux-arm64 native",
+        "expected_until_its_input": "blocked",
+        "blocked_on": "B9: a native Linux arm64 host"
+      },
+      {
+        "platform": "linux-x86_64 (the owner's PC window)",
+        "expected_until_its_input": "blocked",
+        "blocked_on": "the owner's idle window on the PC (about 8 hours; m08-plan §12)"
+      },
+      {
+        "platform": "macos-arm64 release rows",
+        "expected_until_its_input": "blocked",
+        "blocked_on": "B3: a disposable macOS standard account"
+      },
+      {
+        "platform": "windows-11-x86_64 release rows and the handle cross-check",
+        "expected_until_its_input": "blocked",
+        "blocked_on": "B2: the disposable second Windows account"
+      },
+      {
+        "platform": "the provider row (carried from M02 and M03)",
+        "expected_until_its_input": "blocked",
+        "blocked_on": "B1: a disposable 1Password account"
+      }
+    ],
+    "supplementary_pre_candidate": [
+      {
+        "what": "benchmark rehearsals 1 and 2 on the Linux arm64 release archive of 76595543, in a container on the Mac (M08 W2-3); rehearsal 2's table against spec §15.1 is in the README",
+        "artifacts": "tests/evidence/artifacts/m08/bench-rehearsal/README.md",
+        "standing": "supplementary, pre-candidate: sets no status of this record"
+      }
+    ]
+  },
+  "evidence_paths": [
+    "tools/benchmarks/m08/README.md",
+    "tests/evidence/artifacts/m08/bench-rehearsal/README.md"
+  ],
+  "limitations": [
+    "The Mac is a shared host: every run records the host load beside it (ADR-0014 §6.1).",
+    "Linux arm64 in a container is supplementary; the native row is B9's."
+  ]
+}

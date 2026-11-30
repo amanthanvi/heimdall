@@ -851,6 +851,12 @@
      "account": "fresh-account"
     },
     {
+     "platform": "macos-arm64 K_ca across an update (the issuer's CA key after an update of an ad-hoc-signed release build, in a disposable standard account; docs/release-notes/m03-macos-ca-key-access.md)",
+     "status": "blocked",
+     "blocked_on": "B3: a disposable macOS standard account (admin consent)",
+     "account": "fresh-account"
+    },
+    {
      "platform": "linux-arm64 native (the archive on a native arm64 host)",
      "status": "blocked",
      "blocked_on": "B9: a native Linux arm64 host"

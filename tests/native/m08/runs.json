@@ -1,5 +1,5 @@
 {
- "$comment": "Configuration of the M08 combined exit suite (m08-plan §7) for tests/native/m08/m08-evidence.py. TEMPLATE, phase A (main 872921c2): no native run at the candidate has happened, and no record is generated from this file yet. At the candidate (phase B) the native-run step sets build_commit (the candidate SHA), started_at, artifacts_root (tests/evidence/artifacts/m08/exit-<commit>), environment and artifact digests (tests/native/m06/fill-run-facts.py, as M06 did), regenerates tests/native/m08/required-inventory.json at that commit (tests/native/m08/refresh-inventory.sh), and only then runs --write. Every logs, commands_logs and facts path is relative to artifacts_root; a missing file stops the generator before anything is written. The `unavailable` entries below are the expected state at the candidate (each names its missing input); a platform that does run removes its entry. A platform's `account` (developer, fresh-account, clean-machine) is copied onto its rows for the matrix's candidate bindings (tools/release/README.md). The packaging scenarios' logs (macos/packaging.txt, windows/packaging.txt) come from tests/native/m08/steps-to-log.py over each command's real exit code.",
+ "$comment": "Configuration of the M08 combined exit suite (m08-plan §7) for tests/native/m08/m08-evidence.py. TEMPLATE, phase A (main 872921c2): no native run at the candidate has happened, and no record is generated from this file yet. At the candidate (phase B) the native-run step sets build_commit (the candidate SHA), started_at, artifacts_root (tests/evidence/artifacts/m08/exit-<commit>), environment and artifact digests (tests/native/m06/fill-run-facts.py, as M06 did), regenerates tests/native/m08/required-inventory.json at that commit (tests/native/m08/refresh-inventory.sh), and only then runs --write. Every logs, commands_logs and facts path is relative to artifacts_root; a missing file stops the generator before anything is written. The `unavailable` entries below are the expected state at the candidate (each names its missing input); a platform that does run removes its entry. A platform's `account` (developer, fresh-account, clean-machine) is copied onto its rows for the matrix's candidate bindings (tools/release/README.md). The packaging scenarios' logs (macos/packaging.txt, windows/packaging.txt) and the Windows exact-name log (windows/exact.txt, the m08-windows-exact scenario) come from tests/native/m08/steps-to-log.py over each command's real exit code.",
  "case_index": "tests/native/m08/case-index.json",
  "required_inventory": "tests/native/m08/required-inventory.json",
  "summary_out": "tests/evidence/artifacts/m08/exit-PENDING/case-summary.json",
@@ -52,7 +52,8 @@
     "macos/packaging.txt"
    ],
    "commands_logs": [
-    "macos/commands.txt"
+    "macos/commands.txt",
+    "macos/packaging-commands.txt"
    ],
    "facts": [
     "macos/host.txt"
@@ -78,10 +79,13 @@
    "account": "developer",
    "logs": [
     "windows/tests.txt",
-    "windows/packaging.txt"
+    "windows/packaging.txt",
+    "windows/exact.txt"
    ],
    "commands_logs": [
-    "windows/commands.txt"
+    "windows/commands.txt",
+    "windows/packaging-commands.txt",
+    "windows/exact-commands.txt"
    ],
    "facts": [
     "windows/host.txt"
@@ -284,6 +288,7 @@
     "Rollback across a state format change is not tested (the orchestrator's ruling of 2026-11-30, hand-off 11): the older build's refusal of a newer store is tested, and going back across a format change is a post-1.0 obligation, since no earlier supported release exists. docs/operations/update-and-rollback.md names only the tested path.",
     "Adoption of the generation layout is one-way (ADR-0014 §3.2 item 8): the rollback rows show the older build refusing and changing nothing, not serving the store.",
     "Power loss is not tested anywhere: the generation switch's fault sets kill the process and inject I/O errors (ADR-0014 §3.6 \"Platforms\").",
+    "Windows has no native test of remove_flat_backups unless the candidate adds one: purge_sweep::tests::the_purge_deletes_the_state_logs_and_flat_migration_backups is #[cfg(unix)] (crates/heimdall/src/purge_sweep.rs), so on Windows the flat-backups purge is compiled and linted, not verified (PC job 75's gap, hand-off 2). Checked at the candidate; the Windows row's limitation says so while it holds.",
     "A fresh account on a developer machine is not a clean machine (ADR-0014 §4.8): its rows are separate and close no clean-machine row.",
     "Blocked: the Windows and macOS clean-machine rows (B15); the Windows and macOS fresh-account rows (B2, B3); arm64 native (B9); a real-account login after logout (B12)."
    ]

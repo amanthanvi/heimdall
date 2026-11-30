@@ -18,7 +18,8 @@
 #   m08_wrapper_*     refresh-inventory.sh refuses while the M02 script has the jq filter that
 #                     errors (hand-off 5), and otherwise reaches it with the M08 generator, the
 #                     harness directory, HM_FEATURE=iroh and HM_FEATURE_UNIT, passing
-#                     HM_SKIP_TARGETS through
+#                     HM_SKIP_TARGETS through; run-macos.sh and run-linux.sh reach the M02
+#                     harnesses with the M08 harness directory and the iroh feature
 # Prints one line per check and `m08-selftest: N passed, M failed`; exit 0 only when every check
 # passed.
 
@@ -106,6 +107,34 @@ HM_SKIP_TARGETS=a,b HM_ST_OUT="$W/out" bash "$W/m08/refresh-inventory.sh" >/dev/
 check "m08_wrapper_refresh_inventory_passes_HM_SKIP_TARGETS_through" grep -qxF "HM_SKIP_TARGETS=a,b" "$W/out"
 check "m08_wrapper_harness_directory_holds_the_generator_and_runs_json_the_m02_script_needs" \
     bash -c '[ -f "$1/m08-evidence.py" ] && [ -f "$1/runs.json" ] && grep -q "HM_EVIDENCE:-m02-evidence.py" "$2/refresh-inventory.sh"' _ "$here" "$here/../m02"
+
+# The run wrappers reach the M02 harnesses with the M08 harness directory and the iroh feature.
+for os_ in macos linux; do
+    cp "$here/run-$os_.sh" "$W/m08/run-$os_.sh"
+    cat >"$W/m02/run-$os_.sh" <<'EOF'
+#!/usr/bin/env bash
+{
+    echo "args=$*"
+    echo "HM_HARNESS_DIR=${HM_HARNESS_DIR:-unset}"
+    echo "HM_EVIDENCE=${HM_EVIDENCE:-unset}"
+    echo "HM_RUN_PREFIX=${HM_RUN_PREFIX:-unset}"
+    echo "HM_FEATURE=${HM_FEATURE:-unset}"
+    echo "HM_FEATURE_UNIT=${HM_FEATURE_UNIT:-unset}"
+    echo "CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-unset}"
+} >"$HM_ST_OUT"
+EOF
+done
+rm -f "$W/out"
+CARGO_TARGET_DIR=/nowhere HM_ST_OUT="$W/out" bash "$W/m08/run-macos.sh" "$T/art" >/dev/null 2>&1
+check "m08_wrapper_run_macos_reaches_the_m02_harness_with_the_m08_index_and_the_iroh_feature" \
+    bash -c 'W=$1; [ "$2" = 0 ] && grep -qxF "args=$3/art/macos" "$W/out" && grep -qxF "HM_HARNESS_DIR=$W/m08" "$W/out" &&
+        grep -qxF "HM_FEATURE=iroh" "$W/out" && grep -qxF "CARGO_TARGET_DIR=unset" "$W/out"' _ "$W" "$?" "$T"
+rm -f "$W/out"
+HM_ST_OUT="$W/out" bash "$W/m08/run-linux.sh" x y >/dev/null 2>&1
+check "m08_wrapper_run_linux_reaches_the_m02_harness_with_the_m08_generator_and_the_iroh_feature" \
+    bash -c 'W=$1; [ "$2" = 0 ] && grep -qxF "args=x y" "$W/out" && grep -qxF "HM_HARNESS_DIR=$W/m08" "$W/out" &&
+        grep -qxF "HM_EVIDENCE=m08-evidence.py" "$W/out" && grep -qxF "HM_RUN_PREFIX=hm-m08" "$W/out" &&
+        grep -qxF "HM_FEATURE=iroh" "$W/out" && grep -qxF "HM_FEATURE_UNIT=heimdall-transport-iroh" "$W/out"' _ "$W" "$?"
 
 echo "m08-selftest: $passes passed, $fails failed"
 [ "$fails" = 0 ]
