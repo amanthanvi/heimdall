@@ -118,7 +118,7 @@ install: (--assume-stopped does not override this: the process is there). Nothin
     case "$(runtime_state)" in
         none) ;;
         running) die "a Heimdall runtime is running. Stop it first: heimdall service stop
-install: stopping interrupts new connections until it starts again; open sessions keep running.
+install: stopping closes Heimdall's own shared SSH connections and the sessions over them; connections that connect or run started are left to their client.
 install: To see what it would interrupt, run first: heimdall service stop --preview (it changes nothing)
 install: (docs/operations/update-and-rollback.md lists what else). Nothing was changed." ;;
         *) die "cannot tell whether a Heimdall runtime is running: the installed executable did not answer

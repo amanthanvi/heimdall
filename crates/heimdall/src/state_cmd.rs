@@ -60,6 +60,8 @@ pub(crate) struct Terminal;
 
 impl TypedLine for Terminal {
     async fn line(&mut self, text: &str) -> Option<String> {
+        // ⟨M08⟩ Ctrl-C is caught before the prompt shows (`crate::prompt::Interrupt`).
+        let mut interrupt = crate::prompt::Interrupt::listen();
         output::prompt(text);
         let (tx, rx) = tokio::sync::oneshot::channel();
         let spawned = std::thread::Builder::new()
@@ -77,7 +79,7 @@ impl TypedLine for Terminal {
                 Ok(Ok((0, _))) | Ok(Err(_)) | Err(_) => None,
                 Ok(Ok((_, line))) => Some(line),
             },
-            _ = tokio::signal::ctrl_c() => None,
+            () = interrupt.received() => None,
             () = tokio::time::sleep(crate::prompt::PROMPT_TIMEOUT) => None,
         }
     }

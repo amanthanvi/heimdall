@@ -16,6 +16,42 @@ use std::time::Duration;
 /// How long the prompt waits for an answer before refusing.
 pub const PROMPT_TIMEOUT: Duration = Duration::from_secs(120);
 
+/// ⟨M08⟩ Ctrl-C, caught from the moment this is made. `tokio::signal::ctrl_c()` only
+/// installs its handler when it is first polled, which inside a `select!` is after the
+/// prompt has been printed: a Ctrl-C typed as the prompt appears then got SIGINT's default
+/// action (the process killed) instead of the refusal. So a prompt makes one of these
+/// before it prints anything. If the listener cannot be made, there is no Ctrl-C handling
+/// and a Ctrl-C ends the process as before: never a confirmation. Tokio keeps the handler
+/// for the rest of the process, as it already did after the first poll.
+pub(crate) struct Interrupt(Option<Listener>);
+
+#[cfg(unix)]
+type Listener = tokio::signal::unix::Signal;
+#[cfg(not(unix))]
+type Listener = tokio::signal::windows::CtrlC;
+
+impl Interrupt {
+    /// Start listening for Ctrl-C now.
+    pub(crate) fn listen() -> Self {
+        #[cfg(unix)]
+        let listener =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt()).ok();
+        #[cfg(not(unix))]
+        let listener = tokio::signal::windows::ctrl_c().ok();
+        Self(listener)
+    }
+
+    /// Wait for a Ctrl-C; never, without a listener.
+    pub(crate) async fn received(&mut self) {
+        if let Some(l) = self.0.as_mut()
+            && l.recv().await.is_some()
+        {
+            return;
+        }
+        std::future::pending::<()>().await;
+    }
+}
+
 /// The outcome of one prompt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
@@ -84,6 +120,7 @@ pub(crate) async fn ask_within<R>(text: &str, read: R, timeout: Duration) -> Ans
 where
     R: FnOnce() -> std::io::Result<(usize, String)> + Send + 'static,
 {
+    let mut interrupt = Interrupt::listen();
     crate::output::prompt(text);
     crate::output::prompt("Type 'yes' to confirm [y/N]: ");
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -103,7 +140,7 @@ where
             Ok(Ok((_, line))) => classify(Some(&line)),
             _ => Answer::Unreadable,
         },
-        _ = tokio::signal::ctrl_c() => Answer::Interrupted,
+        () = interrupt.received() => Answer::Interrupted,
         () = tokio::time::sleep(timeout) => Answer::TimedOut,
     };
     if answer != Answer::Yes {
