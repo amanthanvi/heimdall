@@ -10,6 +10,17 @@
 //!   the slots' stable multiplex paths (`mux/<destination>`, which `finish_slot` and
 //!   `clear_slot_path` clear; the purge discards their cleanup records).
 //!
+//! ⟨W4B-3; ADR-0014 §3.4⟩ **Heimdall's logs.** In the Unix default layout the log
+//! directory is `<state>/log`, one of `<state>`'s trees. In the `HEIMDALL_HOME` and the
+//! Windows layouts it is `<log>`, beside `<state>`; it is then a **third anchored root**,
+//! opened once with the other two and held to the same rule: not a link or reparse point,
+//! this user's (owner-only on Unix), and exactly the layout's log directory (on Unix it is
+//! opened as `log` relative to the anchored `<state>`'s parent; on Windows its path is that
+//! parent joined with `log`, every component pinned). Every entry in it goes through the
+//! same quarantine, validation and deletion as the trees. When `<log>` fails a check it is
+//! not anchored: the logs are kept, nothing in it is touched, and [`Anchors::logs_kept`]
+//! names the reason, which uninstall reports with the logs it lists as remaining.
+//!
 //! **The secure path (audit B3; ADR-0008 §17.33 item 12, OpenSSH `StrictModes`).** A root
 //! is reached from `/`, every component opened relative to the previous descriptor without
 //! following a link (`O_NOFOLLOW | O_DIRECTORY`; a link root owns, such as macOS `/var`, is
@@ -87,9 +98,10 @@ use std::path::Path;
 /// The state database's file and its SQLite companions, under `<state>`.
 const DB_SUFFIXES: [&str; 4] = ["", "-wal", "-shm", "-journal"];
 
-/// The trees under `<state>` the purge deletes: the snapshots and the pair slots
-/// (`heimdall_localenv::projection::content::managed_slot_paths`).
-const STATE_TREES: [&str; 2] = ["backups", "managed"];
+/// The trees under `<state>` the purge deletes: the snapshots, the pair slots
+/// (`heimdall_localenv::projection::content::managed_slot_paths`) and ⟨W4B-3; ADR-0014 §3.4⟩
+/// the log directory when it is `<state>/log` (the Unix default layout; `Paths::log_dir`).
+const STATE_TREES: [&str; 3] = ["backups", "managed", "log"];
 
 /// The trees under `<run>` the purge deletes: the binding directories
 /// (`heimdall_credential::endpoints::BINDING_DIR`), ⟨M04⟩ the container environments' stable
@@ -283,6 +295,46 @@ pub(crate) fn windows_owner_passes(owner: &str, me: &str) -> bool {
 /// The purge's anchored roots (module docs).
 pub(crate) struct Anchors {
     inner: imp::Anchors,
+    /// ⟨W4B-3⟩ Why the log directory beside `<state>` was not anchored (its logs kept).
+    logs_kept: Option<String>,
+}
+
+/// The index of the anchored log directory beside `<state>` among a purge's roots
+/// (`<state>` 0, `<run>` 1, the store's family 2).
+#[cfg_attr(not(any(unix, windows)), allow(dead_code))]
+const LOG_ROOT: usize = 3;
+
+/// ⟨W4B-3; ADR-0014 §3.4⟩ Whether the purge deletes the logs in `log_dir`: it is
+/// `<state>/log` (one of `<state>`'s trees) or `<state>`'s parent joined with `log` (the
+/// third root, when it passes its checks).
+pub(crate) fn purge_deletes_logs(state_dir: &Path, log_dir: &Path) -> bool {
+    log_dir == state_dir.join("log")
+        || state_dir.parent().map(|p| p.join("log")).as_deref() == Some(log_dir)
+}
+
+/// ⟨W4B-3; ADR-0014 §3.4⟩ Anchor `log_dir` as the third root (module docs), unless it is
+/// `<state>/log` (one of `<state>`'s trees). `Some(reason)` when it is not anchored and its
+/// logs are kept; a log directory that does not exist has nothing to delete.
+fn anchor_logs(inner: &mut imp::Anchors, state_dir: &Path, log_dir: &Path) -> Option<String> {
+    if log_dir == state_dir.join("log") {
+        return None;
+    }
+    if !purge_deletes_logs(state_dir, log_dir) {
+        return Some(
+            "the log directory is not beside the state directory, the only place besides the state directory where the purge deletes logs".to_owned(),
+        );
+    }
+    match inner.anchor_logs(log_dir) {
+        Ok(()) => None,
+        Err(e) => {
+            let why = e.to_string();
+            Some(
+                why.strip_prefix("the purge refused: ")
+                    .unwrap_or(&why)
+                    .to_owned(),
+            )
+        }
+    }
 }
 
 /// The held `service.lock` (released when dropped).
@@ -291,20 +343,24 @@ pub(crate) struct LockGuard {
 }
 
 impl Anchors {
-    /// Open both roots through their trusted chains (module docs). `<state>` must exist;
-    /// a missing `<run>` has nothing to delete.
+    /// Open the roots through their trusted chains (module docs). `<state>` must exist;
+    /// a missing `<run>` has nothing to delete. ⟨W4B-3⟩ `log_dir` is the layout's log
+    /// directory: `<state>/log` is one of `<state>`'s trees; beside `<state>` it is anchored
+    /// as a third root, or its logs are kept ([`Anchors::logs_kept`]).
     ///
     /// # Errors
     /// A refusal (a linked or replaced ancestor, a root that is not this user's) or I/O.
+    /// A log directory that fails its checks is not an error.
     pub(crate) fn open(
         state_dir: &Path,
         runtime_dir: &Path,
+        log_dir: &Path,
         top: Option<&Path>,
     ) -> std::io::Result<Anchors> {
         let family = family_dir(state_dir)?;
-        Ok(Anchors {
-            inner: imp::Anchors::open(state_dir, runtime_dir, family.as_deref(), top)?,
-        })
+        let mut inner = imp::Anchors::open(state_dir, runtime_dir, family.as_deref(), top)?;
+        let logs_kept = anchor_logs(&mut inner, state_dir, log_dir);
+        Ok(Anchors { inner, logs_kept })
     }
 
     /// [`Anchors::open`] with an injected private-group oracle (tests: a simulated
@@ -320,15 +376,19 @@ impl Anchors {
         group: &dyn Fn() -> std::io::Result<Option<u32>>,
     ) -> std::io::Result<Anchors> {
         let family = family_dir(state_dir)?;
-        Ok(Anchors {
-            inner: imp::Anchors::open_with_group(
-                state_dir,
-                runtime_dir,
-                family.as_deref(),
-                top,
-                group,
-            )?,
-        })
+        let mut inner =
+            imp::Anchors::open_with_group(state_dir, runtime_dir, family.as_deref(), top, group)?;
+        let log_dir = state_dir.join("log");
+        let logs_kept = anchor_logs(&mut inner, state_dir, &log_dir);
+        Ok(Anchors { inner, logs_kept })
+    }
+
+    /// ⟨W4B-3; ADR-0014 §3.4⟩ Why the log directory beside `<state>` was not anchored, so
+    /// that the purge keeps its logs: it is a link or a reparse point, not this user's, or
+    /// not the layout's log directory. `None` when the logs are deleted with the rest (or
+    /// there is no such directory).
+    pub(crate) fn logs_kept(&self) -> Option<&str> {
+        self.logs_kept.as_deref()
     }
 
     /// Take `service.lock` through the anchored `<state>`; `None` while another process
@@ -574,6 +634,19 @@ fn quarantine_rest(name: &std::ffi::OsStr) -> Option<String> {
     (tag.bytes().all(|b| b.is_ascii_hexdigit()) && !rest.is_empty()).then(|| rest.to_owned())
 }
 
+/// ⟨§17.35 item 7; W4B-3⟩ Whether `rest` (the original name in a quarantine name) is an
+/// entry the purge quarantines in root `which`, so that recovery renames it back: one of
+/// `<state>`'s or `<run>`'s trees, or any entry of the anchored log directory.
+#[cfg_attr(not(any(unix, windows)), allow(dead_code))]
+fn quarantined_tree(which: usize, rest: &str) -> bool {
+    match which {
+        0 => STATE_TREES.contains(&rest),
+        1 => RUN_TREES.contains(&rest),
+        LOG_ROOT => true,
+        _ => false,
+    }
+}
+
 /// ⟨§17.35 item 7⟩ What [`Anchors::recover`] did: the paths renamed back, and the paths
 /// left (each existing; a quarantine directory and each file in it).
 #[derive(Debug, Default)]
@@ -602,8 +675,13 @@ fn family_dir(state_dir: &Path) -> std::io::Result<Option<std::path::PathBuf>> {
 /// ⟨§17.35 item 7⟩ Whether `<state>` or `<run>` shows a `.hm-purge-*` entry, or a
 /// database log without its database (a hint by path; the recovery itself is anchored).
 /// ⟨M08 U2b-1⟩ The family checked is the flat one and, when the pointer names one, the
-/// generation's.
-pub(crate) fn leftovers_present(state_dir: &Path, runtime_dir: &Path, db_file: &str) -> bool {
+/// generation's. ⟨W4B-3⟩ The log directory's `.hm-purge-*` entries count too.
+pub(crate) fn leftovers_present(
+    state_dir: &Path,
+    runtime_dir: &Path,
+    log_dir: &Path,
+    db_file: &str,
+) -> bool {
     let marked = |d: &Path| {
         std::fs::read_dir(d).is_ok_and(|es| {
             es.flatten()
@@ -620,6 +698,7 @@ pub(crate) fn leftovers_present(state_dir: &Path, runtime_dir: &Path, db_file: &
         .and_then(|db| db.parent().map(Path::to_path_buf));
     marked(state_dir)
         || marked(runtime_dir)
+        || marked(log_dir)
         || orphan_in(state_dir)
         || generation.as_deref().is_some_and(orphan_in)
 }
@@ -682,7 +761,7 @@ mod imp {
 
     use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags};
 
-    use super::{DB_SUFFIXES, LOCK_FILE, RUN_TREES, STATE_TREES, refused};
+    use super::{DB_SUFFIXES, LOCK_FILE, LOG_ROOT, RUN_TREES, STATE_TREES, refused};
 
     fn dir_flags() -> OFlags {
         OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC
@@ -852,6 +931,8 @@ mod imp {
         /// ⟨M08 U2b-1⟩ The directory of the store's family: the generation `CURRENT` names,
         /// anchored like the roots; `None` in the flat layout, where it is `<state>`.
         family: Option<Root>,
+        /// ⟨W4B-3⟩ The log directory beside `<state>`, anchored ([`Anchors::anchor_logs`]).
+        log: Option<Root>,
     }
 
     /// The held lock file.
@@ -895,7 +976,40 @@ mod imp {
                 state,
                 run: open_chain(runtime_dir, top, group)?,
                 family,
+                log: None,
             })
+        }
+
+        /// ⟨W4B-3; ADR-0014 §3.4⟩ Anchor the log directory beside `<state>` (`log_dir`, which
+        /// the caller checked is `<state>`'s parent joined with `log`): `log` opened relative
+        /// to the anchored `<state>`'s parent (`..` from its descriptor), never following a
+        /// link, and held to a root's rule: this user's, owner-only. Its ancestors are
+        /// `<state>`'s, which [`open_chain`] checked. Absent: nothing to anchor.
+        ///
+        /// # Errors
+        /// A link, not a directory, not this user's owner-only directory, or I/O.
+        pub(super) fn anchor_logs(&mut self, log_dir: &Path) -> std::io::Result<()> {
+            let parent = rustix::fs::openat(&self.state.fd, "..", dir_flags(), Mode::empty())?;
+            let fd = match rustix::fs::openat(&parent, "log", dir_flags(), Mode::empty()) {
+                Ok(fd) => fd,
+                Err(rustix::io::Errno::NOENT) => return Ok(()),
+                Err(rustix::io::Errno::LOOP | rustix::io::Errno::NOTDIR) => {
+                    return Err(refused("the log directory is a link or not a directory"));
+                }
+                Err(e) => return Err(e.into()),
+            };
+            let st = rustix::fs::fstat(&fd)?;
+            if st.st_uid != euid() || mode_bits(&st) & 0o077 != 0 {
+                return Err(refused(
+                    "the log directory is not an owner-only directory of this user",
+                ));
+            }
+            self.log = Some(Root {
+                fd,
+                id: id(&st),
+                path: log_dir.to_path_buf(),
+            });
+            Ok(())
         }
 
         /// ⟨M08 U2b-1⟩ The directory holding the store's family.
@@ -908,6 +1022,7 @@ mod imp {
         /// the pointer last), each removed relative to the anchored `<state>` without
         /// following a link. Nothing in the flat layout.
         pub(super) fn remove_layout(&mut self) -> Result<(), super::QuarantineError> {
+            self.remove_flat_backups()?;
             if self.family.take().is_none() {
                 return Ok(());
             }
@@ -927,6 +1042,33 @@ mod imp {
                 }
             }
             let _ = rustix::fs::fsync(&self.state.fd);
+            Ok(())
+        }
+
+        /// ⟨W4B-3; ADR-0014 §3.4⟩ The pre-release flat layout's migration backups at the top
+        /// of `<state>` (`state.db.v<N>.backup*`), in either layout: each regular file of a
+        /// backup's name, removed relative to the anchored `<state>` without following a link.
+        /// Anything else at such a name is left, and uninstall lists what remains.
+        fn remove_flat_backups(&self) -> Result<(), super::QuarantineError> {
+            let fail = |cause| super::QuarantineError {
+                cause,
+                stuck: Vec::new(),
+                restored: Vec::new(),
+            };
+            for name in list(&self.state.fd).map_err(fail)? {
+                if !name
+                    .to_str()
+                    .is_some_and(heimdall_store::restore::is_migration_backup_name)
+                    || !matches!(
+                        kind(&self.state.fd, &name),
+                        Ok(Some((FileType::RegularFile, ..)))
+                    )
+                {
+                    continue;
+                }
+                rustix::fs::unlinkat(&self.state.fd, name.as_os_str(), AtFlags::empty())
+                    .map_err(|e| fail(e.into()))?;
+            }
             Ok(())
         }
 
@@ -956,6 +1098,7 @@ mod imp {
             for r in std::iter::once(&self.state)
                 .chain(self.run.as_ref())
                 .chain(self.family.as_ref())
+                .chain(self.log.as_ref())
             {
                 let now = rustix::fs::stat(r.path.as_path())?;
                 if id(&now) != r.id {
@@ -978,6 +1121,7 @@ mod imp {
             match which {
                 0 => Some(&self.state),
                 1 => self.run.as_ref(),
+                LOG_ROOT => self.log.as_ref(),
                 _ => Some(self.fam()),
             }
         }
@@ -1013,7 +1157,14 @@ mod imp {
             let mut trees = Vec::new();
             let mut family = Vec::new();
             let mut absent = Vec::new();
-            for (which, name, is_db) in self.targets(db_file) {
+            let mut targets = self.targets(db_file);
+            // ⟨W4B-3⟩ Every entry of the anchored log directory beside `<state>`.
+            if let Some(log) = &self.log {
+                let mut names = list(&log.fd).map_err(err)?;
+                names.sort();
+                targets.extend(names.into_iter().map(|n| (LOG_ROOT, n, false)));
+            }
+            for (which, name, is_db) in targets {
                 let Some(root) = self.root(which) else {
                     continue;
                 };
@@ -1943,7 +2094,11 @@ mod imp {
         ) -> super::Recovered {
             let mut out = super::Recovered::default();
             let db = OsStr::new(db_file);
-            for (which, root) in [(0, Some(&self.state)), (1, self.run.as_ref())] {
+            for (which, root) in [
+                (0, Some(&self.state)),
+                (1, self.run.as_ref()),
+                (LOG_ROOT, self.log.as_ref()),
+            ] {
                 let Some(root) = root else {
                     continue;
                 };
@@ -1956,7 +2111,6 @@ mod imp {
                     let Some(rest) = super::quarantine_rest(&n) else {
                         continue;
                     };
-                    let trees: &[&str] = if which == 0 { &STATE_TREES } else { &RUN_TREES };
                     if which == 0 && rest == "database" {
                         match open_unit(&root.fd, &n) {
                             Ok((fd, id)) => {
@@ -1967,7 +2121,7 @@ mod imp {
                             }
                             Err(_) => out.left.push(root.path.join(&n)),
                         }
-                    } else if trees.contains(&rest.as_str())
+                    } else if super::quarantined_tree(which, &rest)
                         && rename_no_replace(&root.fd, &n, OsStr::new(&rest)).is_ok()
                     {
                         out.restored.push(root.path.join(&rest));
@@ -2326,7 +2480,7 @@ mod imp {
     use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
     use std::path::{Path, PathBuf};
 
-    use super::{DB_SUFFIXES, RUN_TREES, STATE_TREES, refused};
+    use super::{DB_SUFFIXES, LOG_ROOT, RUN_TREES, STATE_TREES, refused};
 
     /// `FILE_FLAG_BACKUP_SEMANTICS` (open a directory).
     const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
@@ -2430,6 +2584,9 @@ mod imp {
         /// The family directory's chain, pinned apart so that it can be released before
         /// the layout is removed ([`Anchors::remove_layout`]).
         family_held: Vec<std::fs::File>,
+        /// ⟨W4B-3⟩ The log directory beside `<state>`, its chain pinned
+        /// ([`Anchors::anchor_logs`]).
+        log: Option<PathBuf>,
     }
 
     /// The held lock (the runtime's own lock type, by path below the pinned chain).
@@ -2471,7 +2628,25 @@ mod imp {
                 family,
                 _held: held,
                 family_held,
+                log: None,
             })
+        }
+
+        /// ⟨W4B-3; ADR-0014 §3.4⟩ Anchor the log directory beside `<state>` (`log_dir`, which
+        /// the caller checked is `<state>`'s parent joined with `log`): every component of
+        /// its path pinned from the volume down, as for the other roots, refusing on any
+        /// reparse point or an owner that is not this user, SYSTEM or Administrators. The
+        /// parent is `<state>`'s, pinned too, so the path names exactly that directory's
+        /// `log`. Absent: nothing to anchor.
+        ///
+        /// # Errors
+        /// A reparse point, a component that is not a directory, another owner, or I/O.
+        pub(super) fn anchor_logs(&mut self, log_dir: &Path) -> std::io::Result<()> {
+            if let Some(h) = pin_chain(log_dir)? {
+                self._held.extend(h);
+                self.log = Some(log_dir.to_path_buf());
+            }
+            Ok(())
         }
 
         /// ⟨M08 U2b-1⟩ The directory holding the store's family.
@@ -2484,6 +2659,7 @@ mod imp {
         /// last. The family directory's pins are released first (a pinned directory cannot
         /// be removed). A reparse point is never followed: it refuses, and is left.
         pub(super) fn remove_layout(&mut self) -> Result<(), super::QuarantineError> {
+            self.remove_flat_backups()?;
             if self.family.take().is_none() {
                 return Ok(());
             }
@@ -2516,6 +2692,39 @@ mod imp {
             Ok(())
         }
 
+        /// ⟨W4B-3; ADR-0014 §3.4⟩ The pre-release flat layout's migration backups at the top
+        /// of `<state>` (`state.db.v<N>.backup*`), in either layout: each regular file of a
+        /// backup's name below the held `<state>`, a reparse point never followed or removed.
+        /// Anything else at such a name is left, and uninstall lists what remains.
+        fn remove_flat_backups(&self) -> Result<(), super::QuarantineError> {
+            let fail = |cause| super::QuarantineError {
+                cause,
+                stuck: Vec::new(),
+                restored: Vec::new(),
+            };
+            for entry in std::fs::read_dir(&self.state).map_err(fail)? {
+                let entry = entry.map_err(fail)?;
+                let name = entry.file_name();
+                if !name
+                    .to_str()
+                    .is_some_and(heimdall_store::restore::is_migration_backup_name)
+                {
+                    continue;
+                }
+                let path = self.state.join(&name);
+                match std::fs::symlink_metadata(&path) {
+                    Ok(m)
+                        if m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0
+                            && m.is_file() =>
+                    {
+                        std::fs::remove_file(&path).map_err(fail)?;
+                    }
+                    _ => {}
+                }
+            }
+            Ok(())
+        }
+
         pub(super) fn try_lock(&self) -> std::io::Result<Option<Lock>> {
             use heimdall_runtime::instance::InstanceError;
             match heimdall_runtime::InstanceLock::try_acquire(&self.state) {
@@ -2534,6 +2743,7 @@ mod imp {
             match which {
                 0 => Some(&self.state),
                 1 => self.run.as_ref(),
+                LOG_ROOT => self.log.as_ref(),
                 _ => Some(self.fam()),
             }
         }
@@ -2559,6 +2769,20 @@ mod imp {
                     .iter()
                     .map(|x| (2, format!("{db_file}{x}"), true)),
             );
+            // ⟨W4B-3⟩ Every entry of the anchored log directory beside `<state>` (a name
+            // that is not Unicode refuses: it cannot be carried as a target).
+            if let Some(log) = &self.log {
+                let mut names = Vec::new();
+                for e in std::fs::read_dir(log).map_err(err)? {
+                    let name =
+                        e.map_err(err)?.file_name().into_string().map_err(|_| {
+                            err(refused("a log directory entry's name is not Unicode"))
+                        })?;
+                    names.push(name);
+                }
+                names.sort();
+                targets.extend(names.into_iter().map(|n| (LOG_ROOT, n, false)));
+            }
             let mut trees = Vec::new();
             let mut family = Vec::new();
             let mut absent = Vec::new();
@@ -3061,7 +3285,11 @@ mod imp {
         ) -> super::Recovered {
             let mut out = super::Recovered::default();
             let me = heimdall_ipc::windows::current_user_sid().ok();
-            for (which, root) in [(0, Some(&self.state)), (1, self.run.as_ref())] {
+            for (which, root) in [
+                (0, Some(&self.state)),
+                (1, self.run.as_ref()),
+                (LOG_ROOT, self.log.as_ref()),
+            ] {
                 let Some(root) = root else {
                     continue;
                 };
@@ -3077,7 +3305,6 @@ mod imp {
                         continue;
                     };
                     let at = root.join(&n);
-                    let trees: &[&str] = if which == 0 { &STATE_TREES } else { &RUN_TREES };
                     if which == 0 && rest == "database" {
                         let ours = pin(&at).ok().flatten().and_then(|(f, attrs)| {
                             let owner = heimdall_ipc::windows::file_owner_sid(&f).ok();
@@ -3097,7 +3324,7 @@ mod imp {
                             }
                             None => out.left.push(at),
                         }
-                    } else if trees.contains(&rest.as_str())
+                    } else if super::quarantined_tree(which, &rest)
                         && heimdall_ipc::windows::move_no_replace(&at, &root.join(&rest)).is_ok()
                     {
                         out.restored.push(root.join(&rest));
@@ -3919,6 +4146,41 @@ pub(crate) mod tests {
         (d, state, run)
     }
 
+    /// ⟨W4B-3; ADR-0014 §3.4, lines 118 and 126⟩ The purge deletes Heimdall's logs when they
+    /// are in the state directory (`<state>/log`, the Unix default layout), and a pre-release
+    /// flat-layout migration backup at the top of `<state>` (`state.db.v<N>.backup*`, which
+    /// §3.4 counts with the migration backups a purge removes). Another file there is kept.
+    #[cfg(unix)]
+    #[test]
+    fn the_purge_deletes_the_state_logs_and_flat_migration_backups() {
+        let (d, state, run) = roots();
+        std::fs::create_dir(state.join("log")).unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(state.join("log").join("heimdall.log"), b"redacted")
+            .unwrap_or_else(|e| panic!("{e}"));
+        let backups = ["state.db.v9.backup", "state.db.v12.backup.1"];
+        for name in backups {
+            std::fs::write(state.join(name), b"old state").unwrap_or_else(|e| panic!("{e}"));
+        }
+        std::fs::write(state.join("state.db.v9.notes"), b"keep").unwrap_or_else(|e| panic!("{e}"));
+        let mut anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
+        anchors
+            .purge("state.db", || {})
+            .unwrap_or_else(|e| panic!("{e}"));
+        anchors.remove_layout().unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(
+            !state.join("log").exists(),
+            "the state directory's logs survived the purge"
+        );
+        for name in backups {
+            assert!(!state.join(name).exists(), "{name} survived the purge");
+        }
+        assert!(
+            state.join("state.db.v9.notes").exists(),
+            "a file that is not a migration backup was deleted"
+        );
+    }
+
     /// `uninstall_purge_link_between_passes_deletes_nothing` (ADR-0008 §17.33 item 10,
     /// audit B4): a link that appears in `<state>/managed` after the first check pass is
     /// refused by the second, before the first unlink: `b`, `mux`, `backups` and the
@@ -3930,7 +4192,8 @@ pub(crate) mod tests {
         let outside = d.path().join("outside");
         std::fs::create_dir(&outside).unwrap_or_else(|e| panic!("{e}"));
         std::fs::write(outside.join("keep"), b"x").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let end = anchors.purge("state.db", || {
             std::os::unix::fs::symlink(&outside, state.join("managed"))
                 .unwrap_or_else(|e| panic!("{e}"));
@@ -4161,7 +4424,7 @@ pub(crate) mod tests {
         let per_user = std::path::PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
         assert!(per_user.is_dir(), "the per-user temporary directory exists");
         let (_d, state, run) = roots_in(Some(&per_user));
-        assert!(Anchors::open(&state, &run, None).is_ok());
+        assert!(Anchors::open(&state, &run, &state.join("log"), None).is_ok());
     }
 
     /// `purge_trusted_top_conditions` (ADR-0008 §17.33 item 14): the debug-only trusted
@@ -4350,8 +4613,16 @@ pub(crate) mod tests {
         let (d, state, run) = roots();
         let link = d.path().join("via");
         std::os::unix::fs::symlink(d.path(), &link).unwrap_or_else(|e| panic!("{e}"));
-        assert!(Anchors::open(&link.join("state"), &link.join("run"), Some(d.path())).is_err());
-        assert!(Anchors::open(&state, &run, Some(d.path())).is_ok());
+        assert!(
+            Anchors::open(
+                &link.join("state"),
+                &link.join("run"),
+                &link.join("state").join("log"),
+                Some(d.path())
+            )
+            .is_err()
+        );
+        assert!(Anchors::open(&state, &run, &state.join("log"), Some(d.path())).is_ok());
     }
 
     /// `windows_purge_refuses_a_junction_and_names_its_residual` (ADR-0008 §17.33
@@ -4378,7 +4649,8 @@ pub(crate) mod tests {
             .status()
             .unwrap_or_else(|e| panic!("{e}"));
         assert!(made.success(), "the junction fixture");
-        let refused = Anchors::open(&state, &run, None).and_then(|a| a.purge("state.db", || {}));
+        let refused = Anchors::open(&state, &run, &state.join("log"), None)
+            .and_then(|a| a.purge("state.db", || {}));
         assert!(refused.is_err(), "refused");
         assert!(outside.join("keep").exists(), "nothing outside is touched");
         assert!(state.join("state.db").exists(), "nothing was deleted");
@@ -4400,7 +4672,8 @@ pub(crate) mod tests {
         let old = d.path().join("old-authorized-file");
         std::fs::write(&victim, b"old authorized backup").unwrap_or_else(|e| panic!("{e}"));
         std::fs::write(&unique, b"unique owner data").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let (v, u, o) = (victim.clone(), unique.clone(), old.clone());
         UNLINK_HOOK.with(|h| {
             *h.borrow_mut() = Some(Box::new(move |name| {
@@ -4431,7 +4704,8 @@ pub(crate) mod tests {
         let victim = state.join("backups").join("f");
         let unique = d.path().join("unique");
         std::fs::write(&unique, b"unique owner data").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let end = anchors.quarantine("state.db", || {
             std::fs::rename(&unique, &victim).unwrap_or_else(|e| panic!("{e}"));
         });
@@ -4465,7 +4739,8 @@ pub(crate) mod tests {
         let victim = state.join("backups").join("f");
         let unique = d.path().join("unique");
         std::fs::write(&unique, b"unique").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         FAIL_RESTORE.with(|f| f.set(true));
         let end = anchors.quarantine("state.db", || {
             std::fs::rename(&unique, &victim).unwrap_or_else(|e| panic!("{e}"));
@@ -4499,7 +4774,8 @@ pub(crate) mod tests {
     #[test]
     fn swap_between_quarantine_and_unlink_spares_new_data() {
         let (d, state, run) = roots();
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4528,7 +4804,8 @@ pub(crate) mod tests {
     fn quarantine_refuses_a_decoy_database_before_its_read() {
         let (d, state, run) = roots();
         let real = d.path().join("real-db");
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let (s, r) = (state.clone(), real.clone());
         BEFORE_HOLD.with(|h| {
             *h.borrow_mut() = Some(Box::new(move |tag| {
@@ -4571,7 +4848,8 @@ pub(crate) mod tests {
         std::fs::write(locked.join("f"), b"x").unwrap_or_else(|e| panic!("{e}"));
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500))
             .unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4615,7 +4893,8 @@ pub(crate) mod tests {
     #[test]
     fn restore_never_replaces_an_entry_at_the_original_name() {
         let (d, state, run) = roots();
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4647,7 +4926,8 @@ pub(crate) mod tests {
     #[test]
     fn an_entry_placed_inside_a_quarantined_directory_is_deleted() {
         let (d, state, run) = roots();
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4687,7 +4967,8 @@ pub(crate) mod tests {
     fn final_review_companion_failure_preserves_database() {
         let (d, state, run) = roots();
         std::fs::write(state.join("state.db-wal"), b"").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4755,7 +5036,8 @@ pub(crate) mod tests {
     fn delete_refuses_without_a_recovery_copy() {
         let (d, state, run) = roots();
         std::fs::write(state.join("state.db-wal"), b"frames").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4797,7 +5079,8 @@ pub(crate) mod tests {
                 (b, h)
             })
             .collect();
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let Err(e) = anchors.quarantine("state.db", || {}) else {
             panic!("a family with a rollback journal was quarantined")
         };
@@ -4836,7 +5119,8 @@ pub(crate) mod tests {
                 .unwrap_or_else(|e| panic!("{e}"));
         }
         std::fs::write(state.join("state.db"), b"db").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4871,7 +5155,8 @@ pub(crate) mod tests {
     #[test]
     fn final_review_quarantine_dir_removal_failure_reports_what_is_on_disk() {
         let (d, state, run) = roots();
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4907,7 +5192,8 @@ pub(crate) mod tests {
     fn w5_i01_failed_copy_check_unlinks_nothing() {
         let (d, state, run) = roots();
         std::fs::write(state.join("state.db-wal"), b"frames").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4934,7 +5220,8 @@ pub(crate) mod tests {
     /// durable, and the originals (`db`, `frames`) and the stand-in copy are in the unit.
     fn unit_marked(d: &std::path::Path, state: &std::path::Path, run: &std::path::Path) {
         std::fs::write(state.join("state.db-wal"), b"frames").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(state, run, Some(d)).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(state, run, &state.join("log"), Some(d))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -4958,7 +5245,8 @@ pub(crate) mod tests {
         unit_marked(d.path(), &state, &run);
         let u = unit_dir(&state).unwrap_or_else(|| panic!("no unit"));
         let live = state.join("state.db");
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let open = |_: &std::path::Path| -> Box<dyn std::any::Any> { Box::new(()) };
         let copy = |_: &dyn std::any::Any, _: &std::path::Path| false;
         let confirm = |_: &std::path::Path, _: &std::path::Path| false;
@@ -5019,7 +5307,8 @@ pub(crate) mod tests {
         // The normal path.
         let (d, state, run) = roots();
         std::fs::write(state.join("state.db-wal"), b"frames").unwrap_or_else(|e| panic!("{e}"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut q = anchors
             .quarantine("state.db", || {})
             .unwrap_or_else(|e| panic!("{:?}", e.cause));
@@ -5042,7 +5331,8 @@ pub(crate) mod tests {
         let (d, state, run) = roots();
         unit_marked(d.path(), &state, &run);
         let u = unit_dir(&state).unwrap_or_else(|| panic!("no unit"));
-        let anchors = Anchors::open(&state, &run, Some(d.path())).unwrap_or_else(|e| panic!("{e}"));
+        let anchors = Anchors::open(&state, &run, &state.join("log"), Some(d.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
         let open = |_: &std::path::Path| -> Box<dyn std::any::Any> { Box::new(()) };
         let copy = |_: &dyn std::any::Any, _: &std::path::Path| false;
         let confirm = |_: &std::path::Path, _: &std::path::Path| false;

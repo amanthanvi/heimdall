@@ -649,7 +649,7 @@ mod pty {
             let g = &self.home.git_home;
             let mut path = self.stubs.clone().into_os_string();
             path.push(":/usr/bin:/bin");
-            vec![
+            let mut env: Vec<(OsString, OsString)> = vec![
                 ("PATH".into(), path),
                 ("HOME".into(), g.clone().into_os_string()),
                 (
@@ -671,7 +671,13 @@ mod pty {
                     self.home.decoy_agent().endpoint().locator(),
                 ),
                 ("TERM".into(), "xterm-256color".into()),
-            ]
+            ];
+            // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+            env.extend(
+                heimdall_testkit::home::fixture_store_env(&self.home.root)
+                    .map(|(k, v)| (k.into(), v)),
+            );
+            env
         }
 
         /// `heimdall tui` on `pty`, with `extra` added to the environment.

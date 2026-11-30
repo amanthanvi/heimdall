@@ -919,6 +919,8 @@ mod windows {
                 .env("HEIMDALL_HOME", self.root.join("h"))
                 .env("HEIMDALL_TEST_ADAPTER", "prepare")
                 .env("HEIMDALL_TEST_TIME_SYNC", "synchronized")
+                // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+                .envs(heimdall_testkit::home::fixture_store_env(&self.root))
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env("GIT_CONFIG_GLOBAL", user.join(".gitconfig"))
                 .env("PATH", path)

@@ -673,7 +673,7 @@ impl Operations {
         let gate = self.inner.timegate.in_txn();
         let env = environment.clone();
         self.write(move |tx, _| {
-            let now = gate.check(tx)?.ok().map(|s| s.wall());
+            let now = gate.check(tx)?.ok().map(|s| s.comparison_wall());
             plan_in(tx, &env, now)
         })
         .await?

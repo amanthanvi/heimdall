@@ -10,11 +10,11 @@
 //!   descriptor above 2 it inherited (Unix; ADR-0006 §13.8 item 7), and refuses
 //!   to start (fixed stderr message, exit 5) when that cannot be established.
 //! * ⟨M04 U1; ADR-0010 §1 item 2, §6⟩ `run --login` is `run` as the login entry starts it:
-//!   it exits 0, with no output and no side effect, when another instance holds the
-//!   runtime lock (read from the existing lock file before any directory, log or store is
-//!   touched, and again by the lock the runtime takes itself), and otherwise runs like
-//!   `run --detach` (the log goes to the bounded file sink: a login entry has no
-//!   terminal).
+//!   it exits 0, with no side effect, when another instance holds the runtime lock (read
+//!   from the existing lock file before any directory, log or store is touched, and again by
+//!   the lock the runtime takes itself), and otherwise runs like `run --detach` (the log goes
+//!   to the bounded file sink: a login entry has no terminal). ⟨M08 W4-RF3b, item 7⟩ A yield
+//!   writes one line: on stderr at the first check, in the log at the second.
 //! * ⟨M04 U1⟩ `autostart enable|disable|status` manage the login entry (module
 //!   [`heimdall_runtime::autostart`]): `status` and `disable` are local and read or
 //!   remove only Heimdall's own entry by its exact data (a foreign entry at the name is
@@ -76,13 +76,38 @@ fn fail(ctx: &Ctx, env: Envelope<ErrorData>) -> ExitCode {
     finish(ctx, output::error_value(env))
 }
 
+/// ⟨M08 W4-RF3b, item 7⟩ The one line `service run --login` writes when it yields to the instance
+/// lock (it still exits 0, with no side effect).
+const LOGIN_YIELD: &str = "heimdall: the login start yields: another runtime instance, or a running \
+                           `heimdall doctor` or `heimdall support bundle`, holds the instance lock";
+
+/// ⟨M08 W4-RF1b⟩ The delay the instance lock's refusal suggests before a retry
+/// (`next.retry_after_ms`): a diagnostic read holds the lock for one store read at a time.
+const LOCK_HELD_RETRY_MS: u64 = 1_000;
+
+/// ⟨M08 W4-RF1b, W4-RF1 question 4⟩ `SERVICE_UNAVAILABLE` when the instance lock is held: by a
+/// runtime, or briefly by a running `heimdall doctor` or `heimdall support bundle` that reads
+/// a stopped home's store (it holds the lock so that no runtime starts under the read; the lock
+/// does not name its holder). The text says both, and the next action is a retry
+/// (`retry_after`, with [`LOCK_HELD_RETRY_MS`]) once that read finishes. ⟨M08 W4-RF3b, item 7⟩
+/// An on-demand start whose runtime exits on the lock reports this too (`crate::client`).
+pub(crate) fn lock_held() -> Envelope<ErrorData> {
+    heimdall_app::OpError::new(
+        Code::ServiceUnavailable,
+        "another runtime instance is already running for these directories, or a running \
+         `heimdall doctor` or `heimdall support bundle` holds the instance lock briefly while it \
+         reads the state: retry when that finishes (`heimdall service status` says whether a \
+         runtime is serving)",
+    )
+    .with_effect(EffectStatus::None)
+    .with_retry_after(LOCK_HELD_RETRY_MS)
+    .into_envelope()
+}
+
 fn service_error(e: &ServiceError) -> Envelope<ErrorData> {
     use heimdall_runtime::instance::InstanceError;
     let (code, msg) = match e {
-        ServiceError::Instance(InstanceError::AlreadyRunning) => (
-            Code::ServiceUnavailable,
-            "another runtime instance is already running for these directories".to_owned(),
-        ),
+        ServiceError::Instance(InstanceError::AlreadyRunning) => return lock_held(),
         ServiceError::Instance(InstanceError::Io(io)) => (
             Code::StateUnavailable,
             format!("the instance lock is unavailable: {}", io.kind()),
@@ -91,7 +116,8 @@ fn service_error(e: &ServiceError) -> Envelope<ErrorData> {
             return state_dir_unsafe(c);
         }
         ServiceError::Config(c) => (Code::ConfigConflict, c.to_string()),
-        ServiceError::Store(s) => (Code::StateUnavailable, format!("state store: {s}")),
+        // ⟨M08 U2b-3b; ADR-0014 H4⟩ A damaged or newer store names its reason and choices.
+        ServiceError::Store(s) => return crate::state_cmd::store_unavailable(s),
         ServiceError::App(app) => return app.clone().into_envelope(),
         ServiceError::Bind(io) => (
             Code::ServiceUnavailable,
@@ -130,7 +156,7 @@ pub(crate) fn state_dir_unsafe(e: &ConfigError) -> Envelope<ErrorData> {
     .into_envelope()
 }
 
-fn load_config(paths: &Paths) -> Result<Config, ConfigError> {
+pub(crate) fn load_config(paths: &Paths) -> Result<Config, ConfigError> {
     use std::io::Read as _;
     let path = paths.config_dir.join("config.toml");
     // ⟨M05; review M05-W4-R02⟩ A regular file only, opened without waiting (a FIFO refuses).
@@ -147,8 +173,9 @@ fn load_config(paths: &Paths) -> Result<Config, ConfigError> {
 
 /// Whether another instance holds `<state>/service.lock`, read from the existing file
 /// without creating anything (the login entry's yield; module docs). A lock this call can
-/// take is released again at once.
-fn instance_holds_lock(state_dir: &std::path::Path) -> bool {
+/// take is released again at once. ⟨M08 W4-RF3b, item 7⟩ Also an on-demand start's check,
+/// after the runtime it spawned exited (`crate::client`).
+pub(crate) fn instance_holds_lock(state_dir: &std::path::Path) -> bool {
     let Ok(file) = std::fs::OpenOptions::new()
         .read(true)
         .open(state_dir.join("service.lock"))
@@ -171,10 +198,13 @@ pub fn run(ctx: &Ctx, detach: bool, login: bool, runner: bool) -> ExitCode {
     // start-up timings (`serve`, `Service::start_with`).
     let begun = std::time::Instant::now();
     // M04 U1: the login entry yields to a running instance before it touches anything.
+    // ⟨M08 W4-RF3b, item 7⟩ It says so in one line on stderr, its only destination before the
+    // log is opened (a session manager keeps it; systemd's journal does).
     if login
         && let Ok(paths) = ctx.paths()
         && instance_holds_lock(&paths.state_dir)
     {
+        output::diagnostic(LOGIN_YIELD);
         return ExitCode::Success;
     }
     // A login entry has no terminal: it logs like the detached on-demand runtime. On
@@ -228,6 +258,9 @@ pub fn run(ctx: &Ctx, detach: bool, login: bool, runner: bool) -> ExitCode {
     }
     let config = match load_config(&paths) {
         Ok(c) => c,
+        Err(e @ ConfigError::RetiredStrictDisconnect) => {
+            return fail(ctx, error(Code::UsageError, &e.to_string()));
+        }
         Err(e) => return fail(ctx, error(Code::ConfigConflict, &e.to_string())),
     };
     let rt = match Service::runtime() {
@@ -366,10 +399,12 @@ async fn serve(
     );
     let service = match Service::start_with(paths, config, options, token.clone()).await {
         Ok(service) => service,
-        // The login entry yields when another instance won the lock in between.
+        // The login entry yields when another instance won the lock in between. ⟨M08 W4-RF3b,
+        // item 7⟩ One line in its log, which is open by now.
         Err(ServiceError::Instance(heimdall_runtime::instance::InstanceError::AlreadyRunning))
             if login =>
         {
+            tracing::info!("{LOGIN_YIELD}");
             return Ok(());
         }
         Err(e) => return Err(Box::new(service_error(&e))),
@@ -504,6 +539,167 @@ pub fn current_thread() -> Result<tokio::runtime::Runtime, Envelope<ErrorData>> 
                 &format!("cannot build the executor: {}", e.kind()),
             )
         })
+}
+
+/// `service stop --preview` (ADR-0014 §3.2 item 2, §3.3, §3.4, H2): strictly read-only,
+/// never starts a runtime, changes nothing on disk, and leaves any running runtime running.
+pub fn stop_preview(ctx: &Ctx) -> ExitCode {
+    let paths = match ctx.paths() {
+        Ok(p) => p,
+        Err(e) => return fail(ctx, *e),
+    };
+    let preview = match heimdall_runtime::stop_preview::collect(&paths) {
+        Ok(preview) => preview,
+        Err(heimdall_runtime::stop_preview::StopPreviewError::UntrustedAdvertisement(kind)) => {
+            return fail(
+                ctx,
+                error(
+                    Code::ServiceUnavailable,
+                    &format!("the runtime advertisement is not trusted: {kind:?}"),
+                ),
+            );
+        }
+        Err(heimdall_runtime::stop_preview::StopPreviewError::StateUnreadable(why)) => {
+            return fail(ctx, preview_state_unreadable(&why));
+        }
+    };
+    let human = stop_preview_lines(&preview);
+    let data = match serde_json::to_value(&preview) {
+        Ok(v) => v,
+        Err(_) => {
+            return fail(
+                ctx,
+                error(
+                    Code::InternalError,
+                    "the stop preview could not be rendered",
+                ),
+            );
+        }
+    };
+    let env = Envelope::ok(data);
+    output::emit_rendered(&env, ctx.json, &human);
+    ExitCode::Success
+}
+
+/// ⟨W4B-1⟩ `service stop --preview` when a runtime is running and its store cannot be read:
+/// `STATE_UNAVAILABLE` (reason `state_newer_than_build` for a store newer than this build), no
+/// list, and the reason. What stopping would interrupt is unknown, so nothing is listed as if it
+/// were complete. A store of another schema is the usual case: an update's new executable, or
+/// `heimdall.previous`, asked about the runtime the installed executable runs.
+fn preview_state_unreadable(
+    why: &heimdall_runtime::stop_preview::StateUnreadable,
+) -> Envelope<ErrorData> {
+    use heimdall_runtime::stop_preview::StateUnreadable;
+    let remedy = match why {
+        StateUnreadable::OtherVersion { .. } => {
+            "ask with the executable the runtime runs (`heimdall service status` names its \
+             version)"
+        }
+        StateUnreadable::Unreadable(_) => "retry, or check the state with `heimdall state status`",
+    };
+    let error = heimdall_app::OpError::new(
+        Code::StateUnavailable,
+        format!(
+            "a runtime is running, but its state could not be read ({why}): what stopping it \
+             would interrupt is unknown, so nothing is listed. To see the list, {remedy}. \
+             Nothing was changed."
+        ),
+    )
+    .with_effect(EffectStatus::None);
+    match why {
+        StateUnreadable::OtherVersion { newer: true } => error
+            .with_reason(heimdall_contract::envelope::reason::STATE_NEWER_THAN_BUILD)
+            .into_envelope(),
+        _ => error.into_envelope(),
+    }
+}
+
+/// Human summary of a [`heimdall_contract::lifecycle::StopPreview`].
+fn stop_preview_lines(p: &heimdall_contract::lifecycle::StopPreview) -> String {
+    let mut out = String::new();
+    if !p.running {
+        out.push_str("No runtime is running; stopping interrupts nothing.\n");
+    } else {
+        out.push_str("Stopping the runtime would interrupt:\n");
+        out.push_str(
+            "  New connections and signatures through Heimdall endpoints stop until the runtime starts again.\n",
+        );
+        out.push_str(&format!(
+            "  Open operations: {} (in-flight operations settle or are recovered/reported after restart)\n",
+            p.open_operations
+        ));
+        out.push_str(&format!(
+            "  Held bindings: {} (children keep running; their endpoints are gone until restart)\n",
+            p.held_bindings
+        ));
+        out.push_str(&format!(
+            "  In-memory working keys: {} (zeroized on stop; re-issued within unchanged terms after restart)\n",
+            p.in_memory_keys
+        ));
+        if p.owned_connections.is_empty() {
+            out.push_str("  Owned connections: none\n");
+        } else {
+            out.push_str(&format!(
+                "  Owned connections ({}):\n",
+                p.owned_connections.len()
+            ));
+            for item in &p.owned_connections {
+                out.push_str(&format!(
+                    "    {} {} ({})\n",
+                    item.kind, item.id, item.effect
+                ));
+            }
+        }
+        if p.environment_endpoints.is_empty() {
+            out.push_str("  Environment endpoints: none\n");
+        } else {
+            out.push_str(&format!(
+                "  Environment endpoints ({}):\n",
+                p.environment_endpoints.len()
+            ));
+            for item in &p.environment_endpoints {
+                out.push_str(&format!(
+                    "    {} {} ({})\n",
+                    item.kind, item.id, item.effect
+                ));
+            }
+        }
+        if p.remote.is_empty() {
+            out.push_str("  Remote transport and runner: none\n");
+        } else {
+            out.push_str(&format!(
+                "  Remote transport and runner ({}):\n",
+                p.remote.len()
+            ));
+            for item in &p.remote {
+                out.push_str(&format!(
+                    "    {} {} ({})\n",
+                    item.kind, item.id, item.effect
+                ));
+            }
+        }
+    }
+    if p.migration_backups > 0 {
+        out.push_str(&format!(
+            "Migration backups present (residue): {}\n",
+            p.migration_backups
+        ));
+    }
+    if let Some(note) = &p.issuer_key_access {
+        let access = if note.may_lose_access {
+            "without a Developer ID signature on macOS, updating the binary may deny the issuer access to its CA key"
+        } else {
+            "this macOS build carries a Developer ID signature"
+        };
+        let backup = if note.offline_backup_recorded {
+            "an offline backup is recorded"
+        } else {
+            "no offline backup is recorded"
+        };
+        out.push_str(&format!("macOS issuer key access: {access}; {backup}.\n"));
+    }
+    out.push_str("Nothing was changed.\n");
+    out
 }
 
 /// `service stop`.
@@ -776,7 +972,7 @@ pub const LOGIN_ROOT_ENV: &str = "HEIMDALL_TEST_LOGIN_ROOT";
 /// # Errors
 /// A release build with the variable set, or a value that is not an absolute directory
 /// (a `Software\HeimdallTest\…` subkey on Windows).
-fn login_root() -> Result<Option<std::path::PathBuf>, String> {
+pub(crate) fn login_root() -> Result<Option<std::path::PathBuf>, String> {
     let Some(value) = std::env::var_os(LOGIN_ROOT_ENV) else {
         return Ok(None);
     };
@@ -1249,5 +1445,33 @@ mod tests {
                 assert!(out.human.contains("created"), "{}", out.human);
             }
         }
+    }
+
+    /// ⟨M08 W4-RF1b, W4-RF1 question 4⟩ The instance lock's refusal says that a running
+    /// `heimdall doctor` or `heimdall support bundle` can hold the lock briefly, and its next
+    /// action is a retry once that finishes; nothing was changed.
+    #[test]
+    fn the_lock_refusal_names_the_diagnostic_reads_and_says_to_retry() {
+        let env = service_error(&ServiceError::Instance(
+            heimdall_runtime::instance::InstanceError::AlreadyRunning,
+        ));
+        assert_eq!(env.code, Code::ServiceUnavailable);
+        let message = &env.data.error.message;
+        for part in [
+            "another runtime instance is already running",
+            "a running `heimdall doctor` or `heimdall support bundle` holds the instance lock \
+             briefly",
+            "retry when that finishes",
+        ] {
+            assert!(message.contains(part), "{part:?} is not in {message:?}");
+        }
+        assert_eq!(env.data.error.effect_status, EffectStatus::None);
+        let next = env.next.expect("a next action");
+        assert_eq!(next.action, "retry_after");
+        assert_eq!(next.retry_after_ms, Some(LOCK_HELD_RETRY_MS));
+        assert_eq!(
+            env.data.error.next, next,
+            "the detail's next action is the envelope's"
+        );
     }
 }

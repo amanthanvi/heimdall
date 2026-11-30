@@ -172,6 +172,7 @@ impl MgmtKeyUnavailable {
 
 /// K_mgmt custody, as the controller operations see it (implemented over
 /// `heimdall_credential::mgmt::MgmtKeyStore`).
+#[async_trait::async_trait]
 pub trait MgmtKeyPort: Send + Sync {
     /// Whether K_mgmt can be used now, read without interaction.
     ///
@@ -185,6 +186,20 @@ pub trait MgmtKeyPort: Send + Sync {
     /// # Errors
     /// [`MgmtKeyUnavailable`].
     fn public_key(&self, create: bool) -> Result<MgmtKeyInfo, MgmtKeyUnavailable>;
+
+    /// ⟨M08 W4 SEC-5, ruling 3⟩ [`Self::check`], then [`Self::public_key`] without `create`:
+    /// whether K_mgmt can be used now, and its public half. Every session-opening operation
+    /// calls this first, on an async executor (the service's, for `transport rotate`'s
+    /// announcement). A port over a store that can wait (the Linux Secret Service, up to 5 s
+    /// for each) runs both off the executor; the default runs them in place, for a port that
+    /// never waits.
+    ///
+    /// # Errors
+    /// [`MgmtKeyUnavailable`].
+    async fn ready(&self) -> Result<MgmtKeyInfo, MgmtKeyUnavailable> {
+        self.check()?;
+        self.public_key(false)
+    }
 
     /// Destroy this device's K_mgmt (device retirement only).
     ///
@@ -892,6 +907,9 @@ pub struct EnvironmentStatus {
     /// them from.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub remote: Option<crate::remote_status::RemoteStatus>,
+    /// A controller-side restore hold while issuance is waiting for reconciliation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub restore_hold: Option<heimdall_contract::views::environment::EnvironmentRestoreHold>,
 }
 
 /// `status`' report: the controller's own view (no session is opened).
@@ -904,6 +922,23 @@ pub struct StatusReport {
     pub environments: Vec<EnvironmentStatus>,
 }
 
+/// ⟨M08 W4 SEC-5F, item 2⟩ What happened on the runner during `environment remove`: the
+/// controller always completes its local forget, whatever the runner answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteRemoveOutcome {
+    /// The runner confirmed this device's client was revoked.
+    Revoked,
+    /// No revocation ran on the runner (a limited record that cannot revoke a client, a
+    /// runner that could not be reached, or a refusal with `effect_status: none`): this
+    /// device's client may still be enrolled on the runner.
+    Pending,
+    /// The revoke request was sent and the runner's answer was lost or unreadable (or
+    /// reported an unconfirmed effect): this device's client may or may not have been
+    /// revoked on the runner.
+    Unknown,
+}
+
 /// `remove`'s outcome.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RemoveOutcome {
@@ -913,10 +948,18 @@ pub struct RemoveOutcome {
     pub client: ClientId,
     /// The role the record held.
     pub role: Role,
-    /// Whether this device's client was revoked on the runner first. `false` for a
-    /// limited record: it is forgotten here only, and an owner must still revoke that
-    /// client on the runner.
+    /// Whether this device's client was confirmed revoked on the runner first. `false` for
+    /// a limited record (forgotten here only) or ⟨M08 W4 SEC-5F, item 2⟩ when an owner
+    /// record's remote revoke was not confirmed (`remote_outcome` is `pending` or `unknown`).
     pub revoked_on_runner: bool,
+    /// ⟨M08 W4 SEC-5F, item 2⟩ Outcome of the remote revocation step (`revoked`, `pending`,
+    /// or `unknown`).
+    pub remote_outcome: RemoteRemoveOutcome,
+    /// ⟨M08 W4 SEC-5F, item 2⟩ Overall effect status: `applied` when both remote revoke and
+    /// local forget succeeded; `partial` when local forget succeeded and the remote revoke
+    /// did not run (`pending`); `unknown` when local forget succeeded and the remote
+    /// revoke's outcome could not be confirmed (`unknown`).
+    pub effect_status: heimdall_contract::envelope::EffectStatus,
 }
 
 /// `retire`'s outcome.
@@ -993,7 +1036,11 @@ fn role_name(role: Role) -> String {
 
 /// Map a runner's response: `OK` is its data; `APPROVAL_REQUIRED` or `INTERACTION_REQUIRED`
 /// carrying the runner's `decision_ref` is returned as that refusal with the reference
-/// unchanged (the controller never decides); any other error is the runner's error detail.
+/// unchanged (the controller never decides); any other error is the runner's refusal as
+/// [`peer_refusal`] keeps it. ⟨M08 W4 SEC-1, S1-02⟩ No text of the runner's is kept: a
+/// `decision_ref` only in the form a runtime generates ([`is_generated_decision_ref`]), the
+/// reason only as a stable token, and never its message. ⟨SEC-5⟩ Its operation ID likewise
+/// only in the generated form ([`crate::remote_ingress::screen_peer_operation_id`]).
 ///
 /// # Errors
 /// [`OpError`].
@@ -1001,7 +1048,11 @@ pub fn runner_result(envelope: Envelope<serde_json::Value>) -> Result<serde_json
     if envelope.code == Code::Ok {
         return Ok(envelope.data);
     }
-    let decision_ref = envelope.next.as_ref().and_then(|n| n.decision_ref.clone());
+    let decision_ref = envelope
+        .next
+        .as_ref()
+        .and_then(|n| n.decision_ref.clone())
+        .filter(|d| is_generated_decision_ref(d));
     if matches!(
         envelope.code,
         Code::ApprovalRequired | Code::InteractionRequired
@@ -1015,14 +1066,93 @@ pub fn runner_result(envelope: Envelope<serde_json::Value>) -> Result<serde_json
         )
         .with_decision(decision_ref));
     }
-    let operation_id = envelope.operation_id.clone();
+    let operation_id =
+        crate::remote_ingress::screen_peer_operation_id(envelope.operation_id.clone());
     match serde_json::from_value::<ErrorData>(envelope.data) {
-        Ok(data) => Err(OpError::from_detail(data.error, operation_id)),
+        Ok(data) => Err(peer_refusal(data.error, operation_id)),
         Err(_) => Err(OpError::new(
             Code::OutcomeUnknown,
             "the runner's response could not be read",
         )),
     }
+}
+
+/// ⟨M08 W4 SEC-1, S1-02⟩ The longest reason a peer's refusal keeps ([`is_reason_token`]).
+pub const MAX_PEER_REASON_BYTES: usize = 64;
+
+/// ⟨M08 W4 SEC-1, S1-02⟩ Whether `reason` is a stable `snake_case` token (the grammar of
+/// `heimdall_contract::envelope::reason`) of at most [`MAX_PEER_REASON_BYTES`]: a lowercase
+/// ASCII letter, then lowercase letters, digits and `_`.
+#[must_use]
+pub fn is_reason_token(reason: &str) -> bool {
+    let bytes = reason.as_bytes();
+    bytes.len() <= MAX_PEER_REASON_BYTES
+        && bytes.first().is_some_and(u8::is_ascii_lowercase)
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_')
+}
+
+/// ⟨M08 W4 SEC-1, S1-02⟩ Whether `nonce` has the form a runner generates for an
+/// invitation's activation probe (32 lowercase hex digits,
+/// `heimdall_remote::invitations`).
+#[must_use]
+pub fn is_generated_nonce(nonce: &str) -> bool {
+    is_lower_hex(nonce, 32)
+}
+
+fn is_lower_hex(text: &str, len: usize) -> bool {
+    text.len() == len
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// ⟨M08 W4 SEC-1, S1-02⟩ Whether `decision_ref` has the form a runtime generates for a
+/// decision ID (`dec_` and 32 lowercase hex digits,
+/// `heimdall_contract::ids::DecisionId::from_random_bytes`): the only reference a peer's
+/// answer can carry to this controller's output.
+#[must_use]
+pub fn is_generated_decision_ref(decision_ref: &str) -> bool {
+    decision_ref
+        .strip_prefix("dec_")
+        .is_some_and(|hex| is_lower_hex(hex, 32))
+}
+
+/// ⟨M08 W4 SEC-1, S1-02; spec §14⟩ A peer's refusal (`data.error` of a runner's or a
+/// management session's answer) as this controller keeps it, before anything is stored,
+/// shown or logged. A peer's text is untrusted, and in machine-read output it would be a
+/// prompt-injection channel, so:
+///
+/// * the code and the effect status are kept; ⟨M08 W4 SEC-5, ruling 8⟩ a `Code::Unknown`
+///   is kept only when it matches `[A-Z][A-Z0-9_]*` and is at most 64 bytes, and mapped to
+///   `UNKNOWN_CODE` otherwise ([`crate::remote_ingress::screen_peer_code`]);
+/// * the reason is kept only when it is a stable token ([`is_reason_token`]), and dropped
+///   otherwise;
+/// * the message is this controller's own fixed text for that code and reason;
+/// * the peer's resource, next action and configuration entries are not kept: the next
+///   action is this build's default for the code.
+#[must_use]
+pub fn peer_refusal(
+    detail: heimdall_contract::envelope::ErrorDetail,
+    operation_id: Option<heimdall_contract::ids::OperationId>,
+) -> OpError {
+    let code = crate::remote_ingress::screen_peer_code(detail.code);
+    let reason = detail.reason.filter(|r| is_reason_token(r));
+    let message = match &reason {
+        Some(r) => format!(
+            "the runner answered {} (reason {r}); a runner's own message is not shown",
+            code.as_str()
+        ),
+        None => format!(
+            "the runner answered {}; a runner's own message is not shown",
+            code.as_str()
+        ),
+    };
+    let mut e = OpError::new(code, message).with_effect(detail.effect_status);
+    e.reason = reason;
+    e.operation_id = operation_id;
+    e
 }
 
 /// Check a route's pins: every hop has 1 to [`MAX_HOST_KEYS`] key lines.
@@ -1072,15 +1202,13 @@ impl<'a> RemoteEnvController<'a> {
     }
 
     /// K_mgmt must be usable before any session opens; a locked store refuses with
-    /// `mgmt_key_store_locked` and nothing is sent.
-    fn key_ready(&self) -> Result<MgmtKeyInfo, OpError> {
+    /// `mgmt_key_store_locked` and nothing is sent. ⟨M08 W4 SEC-5, ruling 3⟩ Async so a
+    /// platform store check + load never blocks an async service executor.
+    async fn key_ready(&self) -> Result<MgmtKeyInfo, OpError> {
         self.ports
             .key
-            .check()
-            .map_err(MgmtKeyUnavailable::to_error)?;
-        self.ports
-            .key
-            .public_key(false)
+            .ready()
+            .await
             .map_err(MgmtKeyUnavailable::to_error)
     }
 
@@ -1105,12 +1233,9 @@ impl<'a> RemoteEnvController<'a> {
                 reason::ENVIRONMENT_IDENTITY_MISMATCH,
             ));
         }
-        if session
-            .hello()
-            .client
-            .as_ref()
-            .is_some_and(|c| *c != record.client)
-        {
+        // ⟨M08 W4 SEC-3b, S2-09⟩ A hello that names no client does not name the recorded
+        // one: held, as another client is.
+        if session.hello().client.as_ref() != Some(&record.client) {
             return Err(refuse(
                 Code::CapabilityUnavailable,
                 "the runner bound this session to another client than this controller's \
@@ -1147,13 +1272,31 @@ impl<'a> RemoteEnvController<'a> {
         Ok(record)
     }
 
+    async fn revoke_on_session(
+        session: &mut dyn ManagementSession,
+        environment: &EnvironmentId,
+        client: &ClientId,
+    ) -> Result<serde_json::Value, OpError> {
+        let raw = runner_result(
+            session
+                .call(ManagementCall::Environment(
+                    RemoteEnvironmentRequest::RevokeClient {
+                        environment: environment.clone(),
+                        client: client.clone(),
+                    },
+                ))
+                .await?,
+        )?;
+        crate::remote_ingress::screen_revoke_client_answer(raw, environment, client)
+    }
+
     async fn call_recorded(
         &self,
         environment: &EnvironmentId,
         call: ManagementCall,
     ) -> Result<serde_json::Value, OpError> {
         let record = self.record(environment)?;
-        self.key_ready()?;
+        self.key_ready().await?;
         let mut session = self.open_recorded(&record).await?;
         runner_result(session.call(call).await?)
     }
@@ -1220,7 +1363,21 @@ impl<'a> RemoteEnvController<'a> {
             .map_err(after_bootstrap)?;
         let hello = session.hello().clone();
         drop(session);
-        if hello.role.is_some_and(|r| r != Role::Owner) {
+        // ⟨M08 W4-RF1, W4R-03⟩ The hello's environment and client are recorded: both are
+        // runner-generated, so they are taken only in their generated form.
+        if !crate::remote_ingress::is_generated_id(
+            hello.environment.as_str(),
+            EnvironmentId::PREFIX,
+        ) || hello
+            .client
+            .as_ref()
+            .is_some_and(|c| !crate::remote_ingress::is_generated_id(c.as_str(), ClientId::PREFIX))
+        {
+            return Err(crate::remote_ingress::unreadable_runner_response());
+        }
+        // ⟨M08 W4 SEC-3b, S2-09⟩ A hello that names no role did not enroll this device as
+        // owner either.
+        if hello.role != Some(Role::Owner) {
             return Err(refuse(
                 Code::CapabilityUnavailable,
                 "the runner did not enroll this device as owner",
@@ -1284,7 +1441,7 @@ impl<'a> RemoteEnvController<'a> {
             ));
         }
         // K_mgmt first: a locked store refuses before the owner is asked anything.
-        self.key_ready()?;
+        self.key_ready().await?;
         let confirmed = self.ports.confirm.confirm(&Confirmation::InviteKey {
             environment: input.environment.clone(),
             role: input.role,
@@ -1313,12 +1470,34 @@ impl<'a> RemoteEnvController<'a> {
         let request_epoch = response.request_epoch;
         match runner_result(response) {
             Ok(data) => {
-                let created: InviteCreated = serde_json::from_value(data).map_err(|_| {
+                let unreadable = || {
                     OpError::new(
                         Code::OutcomeUnknown,
                         "the runner's invitation result could not be read",
                     )
-                })?;
+                };
+                let created: InviteCreated =
+                    serde_json::from_value(data).map_err(|_| unreadable())?;
+                // ⟨M08 W4 SEC-1, S1-02⟩ The probe nonce goes into the bundle this command
+                // prints: only in the form a runner generates it, never the runner's text.
+                if created
+                    .nonce
+                    .as_deref()
+                    .is_some_and(|n| !is_generated_nonce(n))
+                {
+                    return Err(unreadable());
+                }
+                // ⟨M08 W4-RF1, W4R-03⟩ So do the invitation and client IDs, which the runner
+                // generates: only in their generated form.
+                if !crate::remote_ingress::is_generated_id(
+                    created.invitation.as_str(),
+                    InvitationId::PREFIX,
+                ) || !crate::remote_ingress::is_generated_id(
+                    created.client.as_str(),
+                    ClientId::PREFIX,
+                ) {
+                    return Err(unreadable());
+                }
                 Ok(InviteOutcome::Created(Box::new(InvitationBundle {
                     environment: record.environment.clone(),
                     route: record.route.clone(),
@@ -1367,6 +1546,21 @@ impl<'a> RemoteEnvController<'a> {
         bundle: &InvitationBundle,
         own_endpoint: Option<heimdall_contract::ids::IrohEndpointId>,
     ) -> Result<RemoteEnvironmentRecord, OpError> {
+        // ⟨M08 W4-RF1, W4R-03⟩ The bundle's environment and client are recorded; a runner
+        // generated both (`invite`'s result), so a bundle naming one outside its generated
+        // form is refused before anything is asked or sent.
+        if !crate::remote_ingress::is_generated_id(
+            bundle.environment.as_str(),
+            EnvironmentId::PREFIX,
+        ) || !crate::remote_ingress::is_generated_id(bundle.client.as_str(), ClientId::PREFIX)
+        {
+            return Err(OpError::new(
+                Code::UsageError,
+                "the invitation bundle names an environment or client ID that is not in the \
+                 form a runner generates: nothing was sent",
+            )
+            .with_effect(heimdall_contract::envelope::EffectStatus::None));
+        }
         check_pins(&bundle.route)?;
         let host_fingerprints = bundle
             .route
@@ -1377,7 +1571,7 @@ impl<'a> RemoteEnvController<'a> {
             .collect::<Result<Vec<_>, _>>()?;
         // K_mgmt first: a locked store, or a bundle for another key, refuses before the user
         // is asked anything.
-        let key = self.key_ready()?;
+        let key = self.key_ready().await?;
         if key.fingerprint != bundle.key_fingerprint {
             return Err(OpError::new(
                 Code::UsageError,
@@ -1404,11 +1598,9 @@ impl<'a> RemoteEnvController<'a> {
                 standing: SessionStanding::Joining,
             })
             .await?;
-        let mismatched_client = session
-            .hello()
-            .client
-            .as_ref()
-            .is_some_and(|c| *c != bundle.client);
+        // ⟨M08 W4 SEC-3b, S2-09⟩ A hello that names no client does not name the
+        // invitation's.
+        let mismatched_client = session.hello().client.as_ref() != Some(&bundle.client);
         if session.hello().environment != bundle.environment || mismatched_client {
             return Err(refuse(
                 Code::CapabilityUnavailable,
@@ -1489,15 +1681,10 @@ impl<'a> RemoteEnvController<'a> {
         environment: &EnvironmentId,
         client: &ClientId,
     ) -> Result<serde_json::Value, OpError> {
-        self.owner_record(environment, "revoking a client")?;
-        self.call_recorded(
-            environment,
-            ManagementCall::Environment(RemoteEnvironmentRequest::RevokeClient {
-                environment: environment.clone(),
-                client: client.clone(),
-            }),
-        )
-        .await
+        let record = self.owner_record(environment, "revoking a client")?;
+        self.key_ready().await?;
+        let mut session = self.open_recorded(&record).await?;
+        Self::revoke_on_session(session.as_mut(), environment, client).await
     }
 
     /// ⟨rev6.3; ADR-0006 §18.7 item 4⟩ `transport rotate`'s announcement: send this
@@ -1543,14 +1730,25 @@ impl<'a> RemoteEnvController<'a> {
         environment: &EnvironmentId,
         endpoint: &heimdall_contract::ids::IrohEndpointId,
     ) -> Result<serde_json::Value, OpError> {
-        self.call_recorded(
+        let record = self.record(environment)?;
+        self.key_ready().await?;
+        let mut session = self.open_recorded(&record).await?;
+        let raw = runner_result(
+            session
+                .call(ManagementCall::Environment(
+                    RemoteEnvironmentRequest::RotateEndpoint {
+                        environment: environment.clone(),
+                        endpoint: endpoint.clone(),
+                    },
+                ))
+                .await?,
+        )?;
+        crate::remote_ingress::screen_rotate_endpoint_answer(
+            raw,
             environment,
-            ManagementCall::Environment(RemoteEnvironmentRequest::RotateEndpoint {
-                environment: environment.clone(),
-                endpoint: endpoint.clone(),
-            }),
+            &record.client,
+            endpoint,
         )
-        .await
     }
 
     /// ⟨rev6.3; ADR-0006 §18.7 item 19⟩ `environment recheck`: run the four confirming
@@ -1573,7 +1771,7 @@ impl<'a> RemoteEnvController<'a> {
                 reason::ROLE_INSUFFICIENT,
             ));
         }
-        self.key_ready()?;
+        self.key_ready().await?;
         let mut session = self.open_recorded(&record).await?;
         if let Some(why) = session.probes_unavailable() {
             return Err(probes_unavailable(why, PROBES_UNAVAILABLE_RECHECK));
@@ -1585,7 +1783,7 @@ impl<'a> RemoteEnvController<'a> {
             )
             .with_effect(heimdall_contract::envelope::EffectStatus::None));
         };
-        runner_result(
+        let raw = runner_result(
             session
                 .call(ManagementCall::Environment(
                     RemoteEnvironmentRequest::RunnerPolicyRecheck {
@@ -1594,32 +1792,71 @@ impl<'a> RemoteEnvController<'a> {
                     },
                 ))
                 .await?,
-        )
+        )?;
+        crate::remote_ingress::screen_recheck_answer(raw, environment, &record.client)
     }
 
-    /// `environment remove`: revoke this device's client on that runner, then forget the
-    /// record (pins included). K_mgmt is kept: it may serve other runners.
+    /// `environment remove`: attempt to revoke this device's client on that runner, then
+    /// forget the record (pins included). K_mgmt is kept: it may serve other runners.
     ///
     /// ⟨M06 W5; ADR-0006 §18.9 item 6⟩ A record whose role is limited is forgotten
     /// **locally, without the revoke**: revoking a client is an owner's form, so this
     /// device cannot remove its own line. No session is opened and K_mgmt is not needed;
     /// the outcome says the client is still enrolled on the runner
-    /// ([`RemoveOutcome::revoked_on_runner`] is `false`), and an owner must revoke it there.
+    /// ([`RemoveOutcome::revoked_on_runner`] is `false`, [`RemoveOutcome::remote_outcome`]
+    /// is [`RemoteRemoveOutcome::Pending`], [`RemoveOutcome::effect_status`] is `partial`),
+    /// and an owner must revoke it there.
+    ///
+    /// ⟨M08 W4 SEC-5F, item 2⟩ For an owner record, once K_mgmt is ready, the local forget
+    /// **always completes whatever the runner answers**: an unreadable, unknown, or lost
+    /// runner reply never traps a controller with a stale record. When the runner confirms
+    /// the revocation, `remote_outcome` is `revoked` (`effect_status: applied`). When no
+    /// revocation ran (the runner could not be reached, rejected the hello, or refused with
+    /// `effect_status: none`), `remote_outcome` is `pending` (`effect_status: partial`).
+    /// When the revoke was sent and its answer was unreadable, lost, or unconfirmed,
+    /// `remote_outcome` is `unknown` (`effect_status: unknown`).
     ///
     /// # Errors
-    /// [`OpError`]: the revocation failed (nothing is forgotten, so it can be retried).
+    /// [`OpError`]: no such record, a locked or unavailable K_mgmt store (for an owner
+    /// record, before any session opens), or a local registry write failure.
     pub async fn remove(&self, environment: &EnvironmentId) -> Result<RemoveOutcome, OpError> {
+        use heimdall_contract::envelope::EffectStatus;
         let record = self.record(environment)?;
-        let revoked_on_runner = record.role == Role::Owner;
-        if revoked_on_runner {
-            self.revoke_client(environment, &record.client).await?;
-        }
+        let remote_outcome = if record.role != Role::Owner {
+            RemoteRemoveOutcome::Pending
+        } else {
+            self.key_ready().await?;
+            match self.open_recorded(&record).await {
+                Err(_) => RemoteRemoveOutcome::Pending,
+                Ok(mut session) => {
+                    match Self::revoke_on_session(session.as_mut(), environment, &record.client)
+                        .await
+                    {
+                        Ok(_) => RemoteRemoveOutcome::Revoked,
+                        Err(error)
+                            if error.code != Code::OutcomeUnknown
+                                && error.effect_status == EffectStatus::None =>
+                        {
+                            RemoteRemoveOutcome::Pending
+                        }
+                        Err(_) => RemoteRemoveOutcome::Unknown,
+                    }
+                }
+            }
+        };
         self.ports.registry.remove(environment).await?;
+        let effect_status = match remote_outcome {
+            RemoteRemoveOutcome::Revoked => EffectStatus::Applied,
+            RemoteRemoveOutcome::Pending => EffectStatus::Partial,
+            RemoteRemoveOutcome::Unknown => EffectStatus::Unknown,
+        };
         Ok(RemoveOutcome {
             environment: environment.clone(),
             client: record.client,
             role: record.role,
-            revoked_on_runner,
+            revoked_on_runner: remote_outcome == RemoteRemoveOutcome::Revoked,
+            remote_outcome,
+            effect_status,
         })
     }
 
@@ -1640,9 +1877,9 @@ impl<'a> RemoteEnvController<'a> {
         if record.role == Role::Owner {
             return Ok(None);
         }
-        self.key_ready()?;
+        self.key_ready().await?;
         let mut session = self.open_recorded(&record).await?;
-        let view = runner_result(
+        let raw = runner_result(
             session
                 .call(ManagementCall::Inspect(Box::new(
                     heimdall_contract::request::InspectRequest {
@@ -1657,6 +1894,7 @@ impl<'a> RemoteEnvController<'a> {
                 )))
                 .await?,
         )?;
+        let view = crate::remote_ingress::screen_runner_view_answer(raw, environment)?;
         Ok(Some(view))
     }
 
@@ -1667,13 +1905,15 @@ impl<'a> RemoteEnvController<'a> {
     /// [`OpError`].
     pub async fn update(&self, environment: &EnvironmentId) -> Result<serde_json::Value, OpError> {
         self.owner_record(environment, "updating the runner")?;
-        self.call_recorded(
-            environment,
-            ManagementCall::Environment(RemoteEnvironmentRequest::Update {
-                environment: environment.clone(),
-            }),
-        )
-        .await
+        let raw = self
+            .call_recorded(
+                environment,
+                ManagementCall::Environment(RemoteEnvironmentRequest::Update {
+                    environment: environment.clone(),
+                }),
+            )
+            .await?;
+        crate::remote_ingress::screen_update_answer(&raw)
     }
 
     /// `environment status`: the controller's own view (no session; module docs).
@@ -1706,6 +1946,7 @@ impl<'a> RemoteEnvController<'a> {
                 .map(|record| EnvironmentStatus {
                     record,
                     remote: None,
+                    restore_hold: None,
                 })
                 .collect(),
         })
@@ -1723,7 +1964,7 @@ impl<'a> RemoteEnvController<'a> {
     /// kept and the records of the runners already revoked are forgotten, so a retry
     /// continues with the rest).
     pub async fn retire(&self) -> Result<RetireOutcome, OpError> {
-        let key = self.key_ready()?;
+        let key = self.key_ready().await?;
         let mut records = self.ports.registry.list()?;
         records.sort_by(|a, b| a.environment.cmp(&b.environment));
         let confirmed = self.ports.confirm.confirm(&Confirmation::RetireDevice {
@@ -1762,16 +2003,7 @@ impl<'a> RemoteEnvController<'a> {
             }
             let outcome = async {
                 let mut session = self.open_recorded(record).await?;
-                runner_result(
-                    session
-                        .call(ManagementCall::Environment(
-                            RemoteEnvironmentRequest::RevokeClient {
-                                environment: record.environment.clone(),
-                                client: record.client.clone(),
-                            },
-                        ))
-                        .await?,
-                )
+                Self::revoke_on_session(session.as_mut(), &record.environment, &record.client).await
             }
             .await;
             match outcome {

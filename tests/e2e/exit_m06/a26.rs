@@ -286,10 +286,9 @@ fn route_ssh(
         .env("HOME", &j.runner.account)
         .env("HEIMDALL_HOME", &j.runner.home)
         .env("HEIMDALL_TEST_SSH_HOME", &j.runner.account)
-        .env(
-            "HEIMDALL_TEST_IROH_KEY_STORE",
-            j.runner.iroh_store.as_ref().unwrap(),
-        )
+        // ⟨M08 W4-RF4b⟩ The runner's three fixture key stores (its K_iroh fixture store
+        // among them), for the `route connect` helper this `ssh` starts.
+        .envs(j.runner.store_env())
         .arg("-F")
         .arg(&config)
         .args(["-T", "-o", "BatchMode=yes"])
@@ -1338,9 +1337,9 @@ pub(crate) fn local_owner_terminal(
         ("HEIMDALL_TEST_SSH_HOME", path(&runner.account)),
         ("HEIMDALL_TEST_TIME_SYNC", "synchronized".to_owned()),
     ];
-    if let Some(store) = &runner.iroh_store {
-        env.push(("HEIMDALL_TEST_IROH_KEY_STORE", path(store)));
-    }
+    // ⟨M08 W4-RF4b⟩ All three fixture key stores (the K_iroh one is the runner's fixture
+    // store when it has one), as `Runner::command` names them.
+    env.extend(runner.store_env());
     super::world::on_terminal(&runner.home, &env, args, answer)
 }
 

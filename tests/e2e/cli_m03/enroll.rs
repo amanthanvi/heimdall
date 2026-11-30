@@ -844,9 +844,10 @@ pub(super) mod world {
                 .to_owned()
         }
 
-        /// The environment every heimdall process of this world gets.
+        /// The environment every heimdall process of this world gets: ⟨M08 W4-RF4b;
+        /// AGENTS.md⟩ with scratch key stores, never the account's.
         pub fn env(&self) -> Vec<(OsString, OsString)> {
-            vec![
+            let mut env: Vec<(OsString, OsString)> = vec![
                 ("PATH".into(), "/usr/bin:/bin".into()),
                 ("HOME".into(), self.home.git_home.clone().into_os_string()),
                 (
@@ -858,7 +859,12 @@ pub(super) mod world {
                     "SSH_AUTH_SOCK".into(),
                     self.home.decoy_agent().endpoint().locator(),
                 ),
-            ]
+            ];
+            env.extend(
+                heimdall_testkit::home::fixture_store_env(&self.home.root)
+                    .map(|(k, v)| (k.into(), v)),
+            );
+            env
         }
 
         /// `heimdall <args>`, stdin closed.

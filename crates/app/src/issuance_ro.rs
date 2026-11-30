@@ -200,7 +200,8 @@ pub fn assess(
             e,
             ISSUER_FACTS.subject_registered,
             *time,
-            now.wall,
+            // The issuer child's one read-only observation, in both roles (no mark here).
+            heimdall_domain::time::Instants::single(now.wall),
             Limits::default().verification_max_validity,
         )?
         .map_err(IssuerRefusal::Verification),

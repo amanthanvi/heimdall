@@ -244,6 +244,7 @@ impl World {
             cutoff: None,
             report_at: t0(),
             prepared_at: t0(),
+            policy_revision: None,
         }
     }
 

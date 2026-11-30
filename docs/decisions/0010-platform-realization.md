@@ -118,6 +118,9 @@ probe IDs P-…), **[I]** inference to be proved by the M04 tests named in the p
   **Limitation (M04-CL-R03):** its claim-table values are judged against the runtime's verified
   client. When `[clients].ssh` names another client than System32's in-box `ssh.exe`, which the Mode A
   Git item uses, the values reflect the configured client, not the one Mode A runs.
+  **⟨2026-11-26, M08 U7b D07⟩** `[clients].ssh` and the other path overrides are
+  deferred to post-1.0. In 1.0 the Windows runtime and Mode A both use the in-box
+  System32 OpenSSH client.
 
 **Non-claims:** every process of the same Windows user, in any distribution, can run `ssh.exe` against
 the same endpoints [S16].
@@ -325,6 +328,15 @@ the same endpoints [S16].
    Anything else is `route_dependency_out_of_scope`. Readiness reports the route dependency, and the
    pair's lock continuity is the weaker of the two hops.
 
+⟨Amendment, 2026-11-26, M08 W4 SEC-2, S4-01, orchestrator ruling⟩ A
+section offering a Heimdall-managed credential and each required jump use
+catalog-only trust from ADR-0012 §5.2. A missing approved key makes this
+access unready. A jump using a fixed identity still requires its own pin.
+A direct catalog alias offering only the owner's fixed identity uses the
+catalog pin when the catalog holds an approved key. Without an approved key,
+its original section remains usable with the owner's `known_hosts` and
+readiness and doctor report that source as information.
+
 **Forwarding:**
 3. **Agent forwarding is off by default.** P never renders `ForwardAgent`. A managed certificate lacks
    `permit-agent-forwarding`, so a user's own `ssh -A` on a managed alias is refused by the destination.
@@ -362,6 +374,10 @@ the same endpoints [S16].
      the lock.
    - **Same lifecycle everywhere:** an owned resource, removed by uninstall.
    - **Setup offers it** when managed credentials are configured. It is never silent.
+   - **⟨2026-11-26, M08 U7b D10⟩** Setup's summary names
+     `heimdall service autostart enable` when managed credentials are configured and
+     the supported login entry is absent. Setup itself leaves login registration as
+     found. Owners enable it with the separate attended command.
 2. **Headless Linux** is reported plainly: `issuer_store_unavailable`, `lock_signal_unavailable` and no
    boot persistence of managed credentials (ADR-0008 D1).
 3. **Time after a restart** (ADR-0006 §10): a source counts as `synchronized` only when it is a

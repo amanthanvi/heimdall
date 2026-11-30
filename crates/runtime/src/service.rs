@@ -477,6 +477,13 @@ pub struct ManagedOptions {
     /// diagnostics ([`ClientConfig::start_diagnostics`]). A release build has no such field.
     #[cfg(debug_assertions)]
     pub issuer_start_diagnostics: bool,
+    /// **Test configuration only** (debug builds; ⟨M08 W4-RF4; J74-1⟩): why the enrollment
+    /// host starts no client for an enrollment's effective-configuration check (`ssh -G`
+    /// with the step's pins and alias, which reads the account's own configuration): the
+    /// CLI's in-box client guard (`testcfg::inbox_client_guard`). The check is then refused
+    /// and nothing is started. A release build has no such field.
+    #[cfg(debug_assertions)]
+    pub enrollment_client_refusal: Option<String>,
     /// Arguments placed before `--` on every `ssh` the connection supervisor runs, and
     /// the environment of those children (tests: the client isolation arguments and a
     /// scratch `HOME`; production: none, the runtime's own).
@@ -497,6 +504,8 @@ impl Default for ManagedOptions {
             test_key_seed: None,
             #[cfg(debug_assertions)]
             issuer_start_diagnostics: false,
+            #[cfg(debug_assertions)]
+            enrollment_client_refusal: None,
             connection_client_args: Vec::new(),
             connection_client_env: None,
         }
@@ -1912,6 +1921,19 @@ impl PublicKeySource for CatalogKeys {
         read(&self.store, |tx| tx.identity(identity))
             .flatten()
             .map(|r| r.public_key)
+    }
+
+    fn catalog_host_keys(
+        &self,
+        alias: &heimdall_domain::projection::ManagedAliasSpec,
+    ) -> Result<Vec<String>, String> {
+        let pair = heimdall_domain::scope::AccessPair {
+            destination: alias.destination.clone(),
+            account: alias.account.clone(),
+        };
+        self.store
+            .transaction(|tx| heimdall_app::routes::catalog_pins(tx, &pair))
+            .map_err(|_| "the destination's catalog host keys could not be read".to_owned())
     }
 }
 
@@ -3568,6 +3590,10 @@ impl ManagedParts {
                     target: t,
                     endpoints: vec![control_locator.clone(), registry.environment().locator],
                     windows: c.platform.is_windows(),
+                    #[cfg(debug_assertions)]
+                    refusal: m.enrollment_client_refusal.clone(),
+                    #[cfg(not(debug_assertions))]
+                    refusal: None,
                 });
             // ⟨R3-A, §17.22 item 7⟩ The managed sources' evidence comparison reads the
             // same evaluator and client.
@@ -3795,6 +3821,10 @@ struct RuntimeEnrollmentHost {
     target: LocalTargetEvaluator,
     endpoints: Vec<String>,
     windows: bool,
+    /// ⟨M08 W4-RF4; J74-1⟩ Test configuration only ([`ManagedOptions::enrollment_client_refusal`]):
+    /// the effective-configuration check is refused, and starts nothing. Always `None` in a
+    /// release build.
+    refusal: Option<String>,
 }
 
 /// A path as the enrollment port names it: absolute, `/` separators.
@@ -3980,6 +4010,9 @@ impl heimdall_app::enrollment::EnrollmentHost for RuntimeEnrollmentHost {
     ) -> Result<String, heimdall_app::enrollment::HostError> {
         use std::io::Read as _;
         let fail = |what: &str| heimdall_app::enrollment::HostError(what.to_owned());
+        if let Some(why) = &self.refusal {
+            return Err(fail(why));
+        }
         let (client, _) = self
             .client
             .as_ref()
@@ -4048,6 +4081,7 @@ mod enrollment_host_tests {
             target: LocalTargetEvaluator::new(paths, Env::default(), Platform::current()),
             endpoints: vec![slash_path(&runtime_dir.join("signing.sock"))],
             windows: false,
+            refusal: None,
         }
     }
 
@@ -4138,6 +4172,59 @@ mod enrollment_host_tests {
         assert!(h.heimdall_endpoints().contains(&slash_path(&run)));
         assert!(!h.endpoint_valid(&slash_path(&run.join("signing.sock"))));
         assert!(!h.endpoint_valid("/nonexistent/agent.sock"));
+    }
+
+    /// ⟨M08 W4-RF4; J74-1⟩ Under the test configuration's refusal
+    /// (`ManagedOptions::enrollment_client_refusal`, the CLI's in-box client guard), the
+    /// effective-configuration check starts nothing, and says why; without it the same
+    /// client runs. The client is a script that leaves a marker when it is started.
+    #[cfg(unix)]
+    #[test]
+    fn a_refused_enrollment_host_starts_no_client_for_the_effective_configuration_check() {
+        use heimdall_contract::enrollment::{
+            AccessPins, NarrowingPins, RemoteStage, RemoteStep, StepPins, TargetPins, TrustPins,
+        };
+        use std::os::unix::fs::PermissionsExt as _;
+        let tmp = tempfile::tempdir().unwrap();
+        let marker = tmp.path().join("started");
+        let client = tmp.path().join("ssh");
+        std::fs::write(
+            &client,
+            format!("#!/bin/sh\ntouch '{}'\necho 'user x'\n", marker.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&client, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let step = RemoteStep {
+            stage: RemoteStage::Inspect,
+            step_token: "t".into(),
+            client: slash_path(&client),
+            pins: StepPins {
+                target: TargetPins(Vec::new()),
+                host_trust: TrustPins(Vec::new()),
+                existing_access: AccessPins(Vec::new()),
+                narrowing: NarrowingPins(Vec::new()),
+            },
+            alias: "hm-target-0123456789abcdef".into(),
+            remote_command: "sh".into(),
+            script: String::new(),
+            timeout_ms: 5_000,
+            hard_deadline_ms: 10_000,
+            not_after_remote: None,
+        };
+        let mut h = host(tmp.path());
+        h.client = Some((client, None));
+        h.refusal = Some("HEIMDALL_TEST_SSH_HOME is set: refused".to_owned());
+        let refused = h.effective_config(&step).unwrap_err();
+        assert!(
+            refused.0.contains("HEIMDALL_TEST_SSH_HOME"),
+            "{}",
+            refused.0
+        );
+        assert!(!marker.exists(), "the refused check started the client");
+        // The control: without the refusal the same client is started.
+        h.refusal = None;
+        let _ = h.effective_config(&step);
+        assert!(marker.exists(), "the control never started the client");
     }
 }
 

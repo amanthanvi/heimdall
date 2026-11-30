@@ -62,6 +62,24 @@ pub enum ReadOutcome {
 /// tests (in memory). Every method is a single observation; none may follow a symlink on the
 /// last component except [`FsView::canonicalize`].
 pub trait FsView {
+    /// Whether a path is safe to inspect passively in this filesystem namespace.
+    /// Classification must not open the path.
+    fn allows_local_path(&self, _path: &Path) -> bool {
+        true
+    }
+
+    /// ⟨W4A-1⟩ Whether a link in this namespace can lead to a path that
+    /// [`FsView::allows_local_path`] would refuse, so that opening through the link reaches
+    /// a remote filesystem a text check never saw. Windows: yes (a symbolic link or a
+    /// junction can name a UNC share, and opening a path through it contacts the share).
+    /// Elsewhere: no (`allows_local_path` refuses nothing there). When it can, the observer
+    /// resolves a pointer only after [`FsView::kind`] has seen every component of the
+    /// pointer's path, from the root down, to be a plain directory (the last one a
+    /// directory or a regular file). This is a property of the namespace, and opens nothing.
+    fn links_can_reach_remote(&self) -> bool {
+        cfg!(windows)
+    }
+
     /// `lstat`: the entry itself, never following a last-component symlink. `Ok(None)` is
     /// absent.
     fn kind(&self, path: &Path) -> io::Result<Option<FsKind>>;
@@ -155,7 +173,14 @@ pub fn observe_workspace(
     if cwd.is_empty() || cwd.contains('\0') {
         return Err(ObserveError::BadCwd);
     }
-    let start = fs.canonicalize(Path::new(cwd)).map_err(|e| io_err(&e))?;
+    let cwd = Path::new(cwd);
+    if !fs.allows_local_path(cwd) {
+        return Err(ObserveError::Io(io::ErrorKind::PermissionDenied));
+    }
+    let start = fs.canonicalize(cwd).map_err(|e| io_err(&e))?;
+    if !fs.allows_local_path(&start) {
+        return Err(ObserveError::Io(io::ErrorKind::PermissionDenied));
+    }
     if fs.kind(&start).map_err(|e| io_err(&e))? != Some(FsKind::Dir) {
         return Err(ObserveError::BadCwd);
     }
@@ -232,6 +257,46 @@ fn resolve(base: &Path, text: &str) -> PathBuf {
     }
 }
 
+fn canonicalize_pointer(fs: &dyn FsView, base: &Path, text: &str) -> Option<PathBuf> {
+    if !fs.allows_local_path(Path::new(text)) {
+        return None;
+    }
+    let path = resolve(base, text);
+    if !fs.allows_local_path(&path) {
+        return None;
+    }
+    if fs.links_can_reach_remote() && !no_link_on(fs, &path) {
+        return None;
+    }
+    let canonical = fs.canonicalize(&path).ok()?;
+    fs.allows_local_path(&canonical).then_some(canonical)
+}
+
+/// ⟨W4A-1⟩ Whether every component of `path` is a plain entry, seen through
+/// [`FsView::kind`] from the root down: each one a directory, the last one a directory or
+/// a regular file. `kind` never follows its last component, and every earlier component was
+/// already seen to be a directory, so this walk follows no link itself. The first link (a
+/// symbolic link or a junction), other entry or absent component ends it with `false`, and
+/// nothing deeper is looked at, so the `canonicalize` that follows has no link to follow.
+/// The roots and `..` components are not looked at: neither is a link, and the next
+/// component's `kind` checks the entry after them.
+fn no_link_on(fs: &dyn FsView, path: &Path) -> bool {
+    let mut prefixes: Vec<&Path> = path
+        .ancestors()
+        .filter(|prefix| prefix.file_name().is_some())
+        .collect();
+    prefixes.reverse();
+    let last = prefixes.len().saturating_sub(1);
+    prefixes
+        .iter()
+        .enumerate()
+        .all(|(i, prefix)| match fs.kind(prefix) {
+            Ok(Some(FsKind::Dir)) => true,
+            Ok(Some(FsKind::File)) => i == last,
+            _ => false,
+        })
+}
+
 /// Read a one-line pointer file (bounded, no-follow) and return its path text, without the
 /// trailing newline. `prefix` is stripped when given (`gitdir: `).
 fn read_pointer(fs: &dyn FsView, file: &Path, prefix: Option<&str>) -> Option<String> {
@@ -260,17 +325,20 @@ fn read_pointer(fs: &dyn FsView, file: &Path, prefix: Option<&str>) -> Option<St
 ///
 /// 1. `root/.git` holds one `gitdir: <path>` line; a relative path is resolved against the
 ///    root; the result is **canonicalized** (this resolves `..` and symlinks, so no text
-///    prefix of the line is ever trusted);
+///    prefix of the line is ever trusted). Where a link can reach a remote filesystem
+///    ([`FsView::links_can_reach_remote`]: Windows), a path with a link on it is refused
+///    before it is canonicalized, so nothing is opened through the link;
 /// 2. that entry is a directory whose parent directory is named `worktrees`; the common
 ///    directory is the parent's parent (a submodule's `.git/modules/<n>` fails here);
 /// 3. `<entry>/gitdir` (bounded, no-follow) holds the worktree's `.git` path; resolved
-///    (relative against the entry) and canonicalized, it must equal the canonical path of
+///    (relative against the entry) and canonicalized (with step 1's refusal of a link where
+///    links can reach a remote filesystem), it must equal the canonical path of
 ///    this root's `.git` file **and** have the same file identity (a copied worktree's
 ///    back-link still names the original).
 fn verify_linked_worktree(fs: &dyn FsView, root: &Path) -> Option<(String, Option<FileIdentity>)> {
     let dot_git = root.join(GIT_NAME);
     let pointer = read_pointer(fs, &dot_git, Some("gitdir: "))?;
-    let entry = fs.canonicalize(&resolve(root, &pointer)).ok()?;
+    let entry = canonicalize_pointer(fs, root, &pointer)?;
     if fs.kind(&entry).ok()? != Some(FsKind::Dir) {
         return None;
     }
@@ -284,7 +352,7 @@ fn verify_linked_worktree(fs: &dyn FsView, root: &Path) -> Option<(String, Optio
     }
 
     let backlink_text = read_pointer(fs, &entry.join("gitdir"), None)?;
-    let backlink = fs.canonicalize(&resolve(&entry, &backlink_text)).ok()?;
+    let backlink = canonicalize_pointer(fs, &entry, &backlink_text)?;
     let own = fs.canonicalize(&dot_git).ok()?;
     if backlink != own {
         return None;

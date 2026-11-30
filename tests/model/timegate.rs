@@ -38,9 +38,9 @@ use heimdall_contract::request::DeadlineIntent;
 use heimdall_contract::{Code, GrantState, Timestamp};
 use heimdall_domain::lifecycle::{GrantEvent, grant_transition};
 use heimdall_domain::time::{
-    Admission, AttendedTimeConfirmation, Clock, Deadline, GrantAnchor, SyncStatus, TimeAnchor,
-    TimePolicy, TimeStatus, TimeSync, TimeUncertainty, admission, anchor_grant, is_expired,
-    resolve_deadline,
+    Admission, AttendedTimeConfirmation, Clock, Deadline, GrantAnchor, Instants, SyncStatus,
+    TimeAnchor, TimePolicy, TimeStatus, TimeSync, TimeUncertainty, admission, anchor_grant,
+    is_expired, resolve_deadline,
 };
 use heimdall_store::{FaultAction, FaultHook, FaultPoint, Store};
 use heimdall_testkit::{ScriptedTimeSync, VirtualClock, assert_no_canary};
@@ -158,7 +158,7 @@ impl Model {
         let gate = TimeGate::new(store.clone(), clock.clone(), sync.clone(), policy);
         let deadline = resolve_deadline(
             &DeadlineIntent::Duration(intent.to_owned()),
-            clock.wall(),
+            Instants::single(clock.wall()),
             MAX_WINDOW,
         )
         .unwrap();
@@ -891,7 +891,7 @@ async fn safe_persists_anchor_and_mark_atomically() {
     let first = m.gate.check().await.unwrap();
     let p = m.persisted();
     assert_eq!(p.runtime_anchor, Some(first.anchor.clone()));
-    assert_eq!(p.high_water, Some(first.wall()));
+    assert_eq!(p.high_water, Some(first.comparison_wall()));
 
     m.clock.advance(10 * MINUTE);
     let before = m.persisted();
@@ -902,13 +902,13 @@ async fn safe_persists_anchor_and_mark_atomically() {
     scan_error(&e);
     assert_eq!(m.persisted(), before, "neither anchor nor mark moved");
     assert_eq!(before.runtime_anchor, Some(first.anchor.clone()));
-    assert_eq!(before.high_water, Some(first.wall()));
+    assert_eq!(before.high_water, Some(first.comparison_wall()));
 
     let second = m.gate.check().await.unwrap();
     let p = m.persisted();
     assert_eq!(p.runtime_anchor, Some(second.anchor.clone()));
-    assert_eq!(p.high_water, Some(second.wall()));
-    assert_eq!(second.wall(), shift(t0(), 20 * 60));
+    assert_eq!(p.high_water, Some(second.comparison_wall()));
+    assert_eq!(second.comparison_wall(), shift(t0(), 20 * 60));
 }
 
 /// R2: an unsynchronized `Safe` pass advances the mark but keeps the anchor.
@@ -991,10 +991,8 @@ async fn anchor_grant_in_the_same_boot_keeps_the_minimum() {
     assert_eq!(m.grant_anchor(), original);
 
     // Same bound, accepted within a tolerance: budget cut by it, bound kept.
-    let tolerant = SafeNow {
-        tolerance_used: 30 * SECOND,
-        ..safe.clone()
-    };
+    let mut tolerant = safe.clone();
+    tolerant.tolerance_used = 30 * SECOND;
     let got = m
         .gate
         .anchor_grant(&m.grant, &tolerant, m.deadline.effective)

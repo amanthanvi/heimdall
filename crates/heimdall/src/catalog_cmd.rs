@@ -457,7 +457,9 @@ async fn adopt_from_agent<P: Prompter>(
         None | Some("agent") => {}
         Some(_) => return usage("--active-probe for an agent listing is `agent`"),
     }
-    let local = match crate::doctor_cmd::local_context(ctx) {
+    // ⟨M08 W4-RF1b⟩ The store as before W4-RF1: read-only, never holding the instance lock.
+    let local = match crate::doctor_cmd::local_context(ctx, crate::doctor_cmd::open_store_read_only)
+    {
         Ok(l) => l,
         Err(o) => return o,
     };
@@ -625,7 +627,7 @@ fn lapses_at(
     endpoint: &EndpointRef,
     listed: &BTreeSet<String>,
 ) -> Vec<(IdentityId, u64)> {
-    let Ok(store) = crate::doctor_cmd::open_store(ctx) else {
+    let Ok(store) = crate::doctor_cmd::open_store_read_only(ctx) else {
         return Vec::new();
     };
     let now = heimdall_contract::Timestamp::now();

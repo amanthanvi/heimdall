@@ -201,7 +201,10 @@ impl Operations {
             kind,
             request_id: request_id.clone(),
         };
-        let now = self.timegate().check().await?.wall();
+        // ⟨M08 W4-RF3, W4C-R4⟩ Keys are classified at the comparison instant; the operation,
+        // its journal and its decision record are written at the raw reading (`now`).
+        let at = self.timegate().check().await?.instants();
+        let now = at.base;
         // Replays and conflicting reuses first: a replay never recomputes anything.
         {
             let (k, h) = (key.clone(), hash);
@@ -210,7 +213,7 @@ impl Operations {
                     let key_hash = k.hash().map_err(|_| store_conflict("key hash"))?;
                     let record = tx.idempotency_record(&k)?;
                     let marker = tx.expired_key_marker(&key_hash)?;
-                    Ok(classify(record.as_ref(), marker.as_ref(), h, now))
+                    Ok(classify(record.as_ref(), marker.as_ref(), h, at.comparison))
                 })
                 .await?;
             match outcome {
@@ -254,7 +257,7 @@ impl Operations {
         let pk_file = None::<String>;
         let r = self
             .write(move |tx, emit| {
-                match replay_in(tx, &key, hash, now)? {
+                match replay_in(tx, &key, hash, at.comparison)? {
                     Ok(None) => {}
                     Ok(Some(id)) => return Ok(Ok(Err(id))),
                     Err(e) => return Ok(Err(e)),
@@ -383,7 +386,10 @@ impl Operations {
             kind,
             request_id: request_id.clone(),
         };
-        let now = self.narrowing_now().await;
+        // ⟨M08 W4-RF3, W4C-R4⟩ The key is classified at the comparison instant; records
+        // carry the raw reading (`now`).
+        let at = self.narrowing_instants().await;
+        let now = at.base;
         // A target change evaluates the target first (no write).
         let proposed = if mode == VerifyMode::TargetChange {
             let eid = enrollment.clone();
@@ -432,7 +438,7 @@ impl Operations {
         let attended = caller.is_attended();
         let r = self
             .write(move |tx, emit| {
-                match replay_in(tx, &key, hash, now)? {
+                match replay_in(tx, &key, hash, at.comparison)? {
                     Ok(None) => {}
                     Ok(Some(id)) => return Ok(Ok((id, false))),
                     Err(e) => return Ok(Err(e)),
@@ -660,7 +666,10 @@ impl Operations {
             kind,
             request_id: request_id.clone(),
         };
-        let now = self.narrowing_now().await;
+        // ⟨M08 W4-RF3, W4C-R4⟩ The key is classified at the comparison instant; records
+        // carry the raw reading (`now`).
+        let at = self.narrowing_instants().await;
+        let now = at.base;
         // A held host-key change carries a freshly evaluated target (D5 §6.8).
         let eid = enrollment.clone();
         let found = self
@@ -699,7 +708,7 @@ impl Operations {
         let attended = caller.is_attended();
         let r = self
             .write(move |tx, emit| {
-                match replay_in(tx, &key, hash, now)? {
+                match replay_in(tx, &key, hash, at.comparison)? {
                     Ok(None) => {}
                     Ok(Some(id)) => return Ok(Ok(id)),
                     Err(e) => return Ok(Err(e)),
@@ -1324,7 +1333,10 @@ impl Operations {
             kind,
             request_id: request_id.clone(),
         };
-        let now = self.narrowing_now().await;
+        // ⟨M08 W4-RF3, W4C-R4⟩ The key is classified at the comparison instant; records
+        // carry the raw reading (`now`).
+        let at = self.narrowing_instants().await;
+        let now = at.base;
         let request = Request::Enrollment(EnrollmentRequest::Remove {
             target: target.clone(),
             request_id,
@@ -1342,7 +1354,7 @@ impl Operations {
             .unwrap_or_default();
         let r = self
             .write(move |tx, emit| {
-                match replay_in(tx, &key, hash, now)? {
+                match replay_in(tx, &key, hash, at.comparison)? {
                     Ok(None) => {}
                     Ok(Some(id)) => return Ok(Ok(id)),
                     Err(e) => return Ok(Err(e)),

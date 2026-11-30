@@ -103,6 +103,7 @@ fn assess_in(
     let tolerance_used = dtime::accepted_tolerance(&input);
     Ok(match status {
         TimeStatus::Safe => Some(SafeNow {
+            mark: dtime::next_high_water(high_water, now.wall),
             anchor: now,
             sync,
             tolerance_used,
@@ -284,7 +285,7 @@ impl Operations {
             }
             let ctx = grant_context(tx, &g)?;
             let bound = bound_of(tx, &g, ctx.profile.as_ref())?;
-            if dtime::is_expired(safe.wall(), bound)
+            if dtime::is_expired(safe.comparison_wall(), bound)
                 || gate.admission(tx, &gid, &safe)? != Admission::Open
             {
                 return Ok(Err(SignRefusal::DeadlinePassed));
@@ -293,7 +294,7 @@ impl Operations {
                 return Ok(Err(SignRefusal::MechanismNotConfigured));
             }
             // ADR-0006 §13.5 ruling 2: a moved generation re-validates automatically.
-            if revalidate_chain(tx, &env, &adapters, &g, safe.wall())?.is_err() {
+            if revalidate_chain(tx, &env, &adapters, &g, safe.instants())?.is_err() {
                 return Ok(Err(SignRefusal::StaleGeneration));
             }
             if effective_lock_behavior(tx, &env, &g, ctx.profile.as_ref(), floor)?
@@ -351,7 +352,9 @@ impl Operations {
             if pair != scope.pair {
                 return Ok(Err(SignRefusal::KeyNotServed));
             }
-            let now = safe.wall();
+            // ⟨M08 W4-RF3, W4C-R4⟩ The entry's window is judged at the comparison instant;
+            // the verification bound `now + max_validity` is measured from the raw reading.
+            let now = safe.instants();
             let entry = tx.verification_entries(&op)?.into_iter().find(|e| {
                 e.state == IssuanceState::Published
                     && e.purpose == VerificationPurpose::Positive
@@ -359,8 +362,8 @@ impl Operations {
                     && e.pair == scope.pair
                     && e.bounds.ca_fingerprint.as_ref() == Some(&scope.ca)
                     && e.bounds.subject_fingerprint == key
-                    && e.bounds.valid_after <= now
-                    && now < e.bounds.valid_before
+                    && e.bounds.valid_after <= now.comparison
+                    && now.comparison < e.bounds.valid_before
             });
             let Some(entry) = entry else {
                 return Ok(Err(SignRefusal::KeyNotServed));

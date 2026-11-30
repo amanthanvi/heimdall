@@ -6,11 +6,13 @@ Heimdall never updates itself. An update is you running a newer archive's instal
 
 ## Before you update
 
-```planned
+```
 heimdall service stop --preview
 ```
 
-This lists what stopping the runtime interrupts and changes nothing. In short:
+Run this first: an update starts with the stop preview. The install script does not show it
+for you; it only asks whether a runtime is running and refuses while one is. The preview lists
+what stopping the runtime interrupts and changes nothing. In short:
 
 - **New connections and signatures** through Heimdall wait until the runtime starts again.
 - **Sessions that are already open keep running.** Heimdall does not close a shell you are in.
@@ -24,7 +26,7 @@ This lists what stopping the runtime interrupts and changes nothing. In short:
 ## Update
 
 1. Verify the new archive against `SHA256SUMS` from the repository (see `install.md`).
-2. Stop the runtime: `heimdall service stop`.
+2. Read the stop preview above, then stop the runtime: `heimdall service stop`.
    The install script refuses while a Heimdall process started from the installed
    executable is running, and asks the installed executable whether a runtime is running.
    `-AssumeStopped` (Windows) or `--assume-stopped` (macOS, Linux) skips that question and

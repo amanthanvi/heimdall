@@ -234,7 +234,7 @@ pub fn open_locked(
     // refuses (a newer schema, a fence) gets no note: it is not touched.
     let found = generation_version(&db)?;
     note_migration(&state, &current, None, found, now);
-    let (store, before) = Store::open_generation(&db, faults)?;
+    let (store, before) = Store::open_generation(&db, faults, fs)?;
     let after = store.schema_version()?;
     if after != before {
         note_migration(&state, &current, Some(before), after, now);
@@ -250,6 +250,12 @@ pub fn open_locked(
 /// No generation was ever published: adopt the flat family when there is one, else install.
 /// `interrupted` is the operation an earlier start left unfinished (its staged leftover is
 /// already gone).
+///
+/// ⟨M08 W4 U2b-3a; W3-R05⟩ An interrupted install whose home then got a flat family (a build
+/// that predates generations created it) is recovered: the flat family is adopted, its
+/// adoption's intent replacing the stale install's. Only an **unfenced** family: one fenced
+/// for an adoption that no adoption intent explains is refused (`adoption_intent_missing`),
+/// and nothing is changed.
 fn first_publication(
     state: &StateDir<&dyn Fs>,
     interrupted: Option<Operation>,
@@ -326,6 +332,13 @@ fn probe_flat(flat: &Path) -> Result<Option<FlatProbe>> {
         fenced,
         environment,
     }))
+}
+
+/// ⟨M08 U2b-3b⟩ Whether there is a readable flat store at `flat` (read-only checks only, as
+/// start-up makes them): `Ok(false)` when there is none, an error when it is newer, damaged or
+/// fenced without an intent. For a restore's and a reset's plan.
+pub(crate) fn probe_flat_readable(flat: &Path) -> Result<bool> {
+    probe_flat(flat).map(|p| p.is_some())
 }
 
 /// Steps 1 to 5 of the adoption, through `heimdall-stategen`'s order.

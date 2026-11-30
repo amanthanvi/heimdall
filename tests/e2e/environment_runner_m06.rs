@@ -995,12 +995,18 @@ mod driver_e2e {
                     "internal".into(),
                     "issuer".into(),
                 ],
-                env: vec![
+                // ⟨M08 W4-RF4b; AGENTS.md⟩ With the scratch key stores (the issuer's,
+                // K_mgmt's and K_iroh's) in the account's scratch home.
+                env: [
                     env("HOME", account.as_os_str()),
                     env("HEIMDALL_HOME", home.as_os_str()),
                     env("HEIMDALL_TEST_SSH_HOME", account.as_os_str()),
-                    env("HEIMDALL_TEST_SECRET_STORE", "scratch".as_ref()),
-                ],
+                ]
+                .into_iter()
+                .chain(
+                    heimdall_testkit::home::fixture_store_env(account).map(|(k, v)| (k.into(), v)),
+                )
+                .collect(),
             },
             Arc::new(heimdall_runtime::platform::process_start_time),
         ));
@@ -1370,6 +1376,7 @@ mod driver_e2e {
         let entry = serde_json::to_value(heimdall_app::remote_env::EnvironmentStatus {
             record: pin.clone(),
             remote: Some(back),
+            restore_hold: None,
         })
         .unwrap();
         assert_eq!(entry["environment"], environment.as_str());
@@ -1671,9 +1678,9 @@ mod driver_e2e {
                 .as_str()
                 .unwrap_or_else(|| panic!("the pending answer names no operation: {answer}"))
                 .to_owned();
-            answer = j
-                .controller
-                .json(&["operation", "wait", &operation, "--timeout-ms", "60000"]);
+            // ⟨M08 W4 SEC-4, item 5⟩ Waited for until it settles: an answer from a wait that
+            // ran out is not the operation's result.
+            answer = wait_settled(|args| j.controller.json(args), &operation);
         }
         assert_eq!(
             answer["code"],
@@ -1681,10 +1688,16 @@ mod driver_e2e {
             "{answer}\n{}\n{}\n{}",
             j.controller.stderr(),
             std::fs::read_to_string(j.runner.account.join("runtime.stderr")).unwrap_or_default(),
-            j.controller.status(&environment)
+            status_diagnostic(&j.controller, &environment)
         );
+        // The settled answer's data is the `ensure`'s own (`wait_settled`).
         let ready = answer["data"].clone();
-        let grant = GrantId::parse(ready["grant_id"].as_str().unwrap()).unwrap();
+        let grant = GrantId::parse(
+            ready["grant_id"]
+                .as_str()
+                .unwrap_or_else(|| panic!("the settled answer names no grant: {answer}")),
+        )
+        .unwrap();
         assert_eq!(ready["environment_id"], environment.as_str());
         assert_eq!(ready["credential_mechanism"], "managed_certificate");
         assert_eq!(ready["refresh_dependency"], "controller");
@@ -1831,6 +1844,167 @@ mod driver_e2e {
         let (ok, out) = onward_login(&dir, &j.destination, &account, &endpoint, &listed[0]);
         assert!(!ok, "no onward login after the revoke: {out}");
         drop(j);
+    }
+
+    /// ⟨M08 W4-T1⟩ How long the runner's waiting `ensure` may take to settle once the
+    /// controller's host signs on its own pass (every 30 s). A quiet machine needs one pass.
+    /// The bound is headroom for a loaded one: a single 120 s wait ran out in a gate that
+    /// another build slowed to about 2.5 h.
+    const OPERATION_STOPS: Duration = Duration::from_secs(600);
+
+    /// ⟨M08 W4-T1⟩ `operation wait` on `runner`, repeated until `operation` has stopped
+    /// (settled, or an unknown outcome) or `total` has passed, each wait at most 120 s. A wait
+    /// that ends first answers `OK` with the operation still active (`next: observe`, exit
+    /// 5): the contract's answer to a caller's timeout, not the operation's end. Returns the
+    /// last answer.
+    ///
+    /// ⟨M08 W4-RF1, W4T-1⟩ Each `operation wait` child has a wall-clock deadline: its own
+    /// `--timeout-ms` plus [`WAIT_GRACE`], never past `total` and the grace. A child still
+    /// running then (a runtime that stalls after the handshake) is stopped by its exact PID
+    /// ([`run_bounded`]) and the wait ends with a diagnostic answer instead of a result. An
+    /// answer that is not JSON is returned as a diagnostic too: nothing here panics.
+    fn wait_until_stopped(runner: &Runner, operation: &str, total: Duration) -> Value {
+        let start = Instant::now();
+        loop {
+            let left = total.saturating_sub(start.elapsed());
+            let wait = left
+                .min(Duration::from_secs(120))
+                .max(Duration::from_millis(1));
+            let mut cmd = runner.command();
+            cmd.args(["--json", "operation", "wait", operation])
+                .args(["--timeout-ms", &wait.as_millis().to_string()]);
+            let waited = run_bounded(cmd, wait + WAIT_GRACE);
+            let Some(status) = waited.status else {
+                return serde_json::json!({
+                    "harness": format!(
+                        "`operation wait` did not answer within {:?}: stopped (exact PID)",
+                        wait + WAIT_GRACE
+                    ),
+                    "stderr": String::from_utf8_lossy(&waited.stderr),
+                });
+            };
+            let Ok(answer) = serde_json::from_slice::<Value>(&waited.stdout) else {
+                return serde_json::json!({
+                    "harness": format!("`operation wait` answered no JSON ({status})"),
+                    "stdout": String::from_utf8_lossy(&waited.stdout),
+                    "stderr": String::from_utf8_lossy(&waited.stderr),
+                });
+            };
+            let active = matches!(
+                answer["data"]["state"].as_str(),
+                Some("queued" | "running" | "awaiting_approval")
+            );
+            if !active || start.elapsed() >= total {
+                return answer;
+            }
+        }
+    }
+
+    /// ⟨M08 W4-RF1, W4T-1⟩ How long past its own `--timeout-ms` an `operation wait` child may
+    /// run before it is stopped: the CLI's start and its connection, on a loaded machine.
+    const WAIT_GRACE: Duration = Duration::from_secs(60);
+
+    /// ⟨M08 W4-RF1, W4T-1⟩ What [`run_bounded`] saw: the child's exit status (`None` when it
+    /// was stopped at its deadline, or could not be started) and its two streams.
+    struct Bounded {
+        status: Option<std::process::ExitStatus>,
+        stdout: Vec<u8>,
+        stderr: Vec<u8>,
+    }
+
+    /// ⟨M08 W4-RF1, W4T-1⟩ Run `cmd` (standard input closed, both outputs read on their own
+    /// threads) for at most `deadline` of wall-clock time. A child still running then is
+    /// stopped by its exact PID (`Child::kill` on the handle this call spawned, never a name
+    /// or pattern) and reaped. Never panics: a child that cannot be started is reported in
+    /// `stderr`.
+    fn run_bounded(mut cmd: Command, deadline: Duration) -> Bounded {
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = match cmd.spawn() {
+            Ok(child) => child,
+            Err(e) => {
+                return Bounded {
+                    status: None,
+                    stdout: Vec::new(),
+                    stderr: format!("not started: {:?}", e.kind()).into_bytes(),
+                };
+            }
+        };
+        let read = |stream: Option<Box<dyn std::io::Read + Send>>| {
+            stream.map(|mut s| {
+                std::thread::spawn(move || {
+                    let mut bytes = Vec::new();
+                    let _ = s.read_to_end(&mut bytes);
+                    bytes
+                })
+            })
+        };
+        let stdout = read(
+            child
+                .stdout
+                .take()
+                .map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
+        );
+        let stderr = read(
+            child
+                .stderr
+                .take()
+                .map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
+        );
+        let start = Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break Some(status),
+                Ok(None) if start.elapsed() < deadline => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break None;
+                }
+            }
+        };
+        let joined = |h: Option<std::thread::JoinHandle<Vec<u8>>>| {
+            h.and_then(|h| h.join().ok()).unwrap_or_default()
+        };
+        Bounded {
+            status,
+            stdout: joined(stdout),
+            stderr: joined(stderr),
+        }
+    }
+
+    /// ⟨M08 W4-RF1, W4T-1⟩ The controller's `environment status` entry for `environment`, for
+    /// a failure's message: bounded like [`run_bounded`], and a description in place of the
+    /// entry when it cannot be had. Never panics, so it never hides the failure it explains.
+    fn status_diagnostic(
+        controller: &ControllerRuntime,
+        environment: &heimdall_contract::ids::EnvironmentId,
+    ) -> String {
+        let mut cmd = controller.command();
+        cmd.args(["--json", "environment", "status"]);
+        let run = run_bounded(cmd, Duration::from_secs(60));
+        if run.status.is_none() {
+            return "environment status did not answer within 60 s".to_owned();
+        }
+        let Ok(report) = serde_json::from_slice::<Value>(&run.stdout) else {
+            return format!(
+                "environment status answered no JSON: {}",
+                String::from_utf8_lossy(&run.stderr)
+            );
+        };
+        report["data"]["environments"]
+            .as_array()
+            .and_then(|all| {
+                all.iter()
+                    .find(|e| e["environment"] == environment.as_str())
+            })
+            .map_or_else(
+                || format!("no entry for the runner in: {report}"),
+                Value::to_string,
+            )
     }
 
     /// ⟨M06 W5 `sourceb`; m06-plan §2 item 3 "Record source (b)"; ADR-0005 §3.5 condition 8
@@ -2028,22 +2202,19 @@ mod driver_e2e {
                 .unwrap_or_else(|| panic!("the pending answer names no operation: {answer}"))
                 .to_owned();
             // 3. Nothing was forwarded: the controller's host adopts and signs on its own
-            // pass (every 30 s).
-            let waited = j
-                .runner
-                .command()
-                .args(["--json", "operation", "wait", &operation])
-                .args(["--timeout-ms", "120000"])
-                .stdin(Stdio::null())
-                .output()
-                .unwrap();
-            answer = serde_json::from_slice(&waited.stdout).unwrap_or_else(|_| {
-                panic!(
-                    "{} {}",
-                    String::from_utf8_lossy(&waited.stdout),
-                    String::from_utf8_lossy(&waited.stderr)
-                )
-            });
+            // pass (every 30 s). ⟨M08 W4-T1⟩ The wait repeats until the operation stops, and
+            // the operation must have succeeded: an `OK` alone can be a wait that ran out.
+            answer = wait_until_stopped(&j.runner, &operation, OPERATION_STOPS);
+            assert_eq!(
+                answer["data"]["state"],
+                "succeeded",
+                "the runner's ensure did not succeed within {OPERATION_STOPS:?}: \
+                 {answer}\n{}\n{}\n{}",
+                j.controller.stderr(),
+                std::fs::read_to_string(j.runner.account.join("runtime.stderr"))
+                    .unwrap_or_default(),
+                status_diagnostic(&j.controller, &environment)
+            );
             grant
         } else {
             GrantId::parse(answer["data"]["grant_id"].as_str().unwrap_or_default()).unwrap()
@@ -2053,7 +2224,7 @@ mod driver_e2e {
             "{answer}\n{}\n{}\n{}",
             j.controller.stderr(),
             std::fs::read_to_string(j.runner.account.join("runtime.stderr")).unwrap_or_default(),
-            j.controller.status(&environment)
+            status_diagnostic(&j.controller, &environment)
         );
         // `operation wait` answers the operation, with the `ensure` result inside.
         let ready = match answer["data"].get("result") {

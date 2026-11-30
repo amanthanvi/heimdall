@@ -339,8 +339,9 @@ heimdall access ensure
   --require-unattended
   --issuer-ca <FINGERPRINT>  [hidden conflicts=--environment]
 heimdall access release
-  <BINDING_ID>  [positional required_unless=--request-id conflicts=--request-id]
+  <BINDING_ID>  [positional required_unless=--request-id]
   --request-id <REQUEST_ID>
+  --request-epoch <N>  [requires=--request-id,binding_id]
 heimdall access revoke
   <GRANT_ID>  [positional required]
   --request-id <REQUEST_ID>

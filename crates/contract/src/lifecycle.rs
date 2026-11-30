@@ -83,12 +83,11 @@ pub const REQUEST_STALE_NEXT: &str = "new_request_id";
 
 /// ⟨H5⟩ The doctor finding for an integration entry (login entry, shell hook, route helper,
 /// WSL helper) that names an executable path which no longer holds this executable, with
-/// its repair command (ADR-0014 §3.2 item 12). Declared; `doctor` produces it in U2b.
+/// its repair command (ADR-0014 §3.2 item 12). Emitted by `doctor` (`crate::doctor::finding::EXECUTABLE_MOVED`).
 pub const EXECUTABLE_MOVED: &str = "executable_moved";
 
-/// ⟨H6⟩ The residue kinds a lifecycle step leaves for the owner (ADR-0014 §3.4). Declared;
-/// `RemainingArtifactKind` gains them with their emitters (U2b), so `setup-result`'s
-/// published schema is unchanged now.
+/// ⟨H6⟩ The residue kinds a lifecycle step leaves for the owner (ADR-0014 §3.4), matching
+/// `crate::setup::RemainingArtifactKind`'s M08 variants.
 pub mod residue_kind {
     /// A migration backup, `<store>.v<N>.backup*`.
     pub const MIGRATION_BACKUP: &str = "migration_backup";
@@ -98,12 +97,15 @@ pub mod residue_kind {
     pub const PREVIOUS_BINARY: &str = "previous_binary";
     /// A Heimdall include block the owner moved to the other global Git file.
     pub const GIT_BLOCK_MOVED: &str = "git_block_moved";
-    /// Every kind, in ADR-0014 §7 H6's order.
+    /// ⟨W4B-3⟩ A file in Heimdall's log directory (ADR-0014 §3.4, "logs").
+    pub const LOG: &str = "log";
+    /// Every kind, in ADR-0014 §7 H6's order, then the ones added since.
     pub const ALL: &[&str] = &[
         MIGRATION_BACKUP,
         EARLIER_STORE_GENERATION,
         PREVIOUS_BINARY,
         GIT_BLOCK_MOVED,
+        LOG,
     ];
 }
 
@@ -168,8 +170,38 @@ pub struct SupportBundleManifest {
 pub enum BundleIdentifiers {
     /// Every identifier is a pseudonym; the inverse map stays on the machine.
     Pseudonymized,
-    /// Identifiers typed as public were written as they are.
+    /// Identifiers typed as public were written as they are. Labels and key comments stay
+    /// placeholders even then.
     Included,
+}
+
+/// ⟨H1; M08 W4-RF1, U6b ruling 3⟩ `support bundle --json`'s data: the bundle's digest and
+/// size, how much was withheld, how identifiers were treated, and either where the two files
+/// were written or (with `--preview`) the preview itself. A declared schema
+/// (`support-bundle`), promoted with the others in M07's P.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct SupportBundleResult {
+    /// Whether the bundle and its inverse map were written (`false` for a preview).
+    pub written: bool,
+    /// The SHA-256 of the bundle's manifest (the bundle's digest), lowercase hex.
+    pub manifest_sha256: String,
+    /// The bundle's length in bytes.
+    pub bytes: u64,
+    /// Every value withheld.
+    pub withheld_total: u64,
+    /// `pseudonymized`, or `included` with `--include-identifiers`.
+    pub identifiers: BundleIdentifiers,
+    /// The number of pseudonyms the inverse map resolves.
+    pub pseudonyms: u64,
+    /// Where the bundle was written (a written bundle only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub out: Option<String>,
+    /// Where its inverse map was written, beside it (a written bundle only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inverse_map: Option<String>,
+    /// The preview, its exact bytes between the marker lines (`--preview` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<String>,
 }
 
 /// One file of a support bundle.
@@ -332,6 +364,31 @@ pub struct StateStatus {
     /// A staged generation that never became current (removed at start-up).
     #[serde(default)]
     pub staged_leftover: bool,
+    /// Restore holds recorded in the current store, ordered by kind and reference.
+    #[serde(default)]
+    pub holds: Vec<StateRestoreHold>,
+    /// Whether damage to the request ledger blocks new requests that would change state.
+    #[serde(default)]
+    pub ledger_damaged: bool,
+    /// Whether the current state is corrupt.
+    #[serde(default)]
+    pub state_corrupt: bool,
+    /// The most recent modification time recorded for a local migration backup.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_backup_at: Option<Timestamp>,
+}
+
+/// A restore hold in the current state store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct StateRestoreHold {
+    /// What is held (`client`, `invitation`, `exposure`, `environment` or `grant`).
+    pub kind: String,
+    /// The ID of the held item, or the exposure kind.
+    pub reference: String,
+    /// The epoch at which the hold was recorded.
+    pub epoch: RestoreEpoch,
+    /// When the hold was recorded.
+    pub created_at: Timestamp,
 }
 
 /// ⟨H3⟩ `heimdall state restore --backup <file>`: attended, typed confirmation. It recovers
@@ -394,8 +451,8 @@ pub struct RepairReport {
 // --- H4, H10: the restore event ------------------------------------------------------------
 
 /// The event type a restore emits (`state_restored`), one for H4's and H10's (ruling on
-/// ASK-H10). Declared: `EventType` gains it with its emitter (U2b), so the `event` schema is
-/// unchanged now.
+/// ASK-H10). ⟨M08 U2b-3b⟩ Live: `crate::event::EventType::StateRestored`, emitted by the
+/// restore into the restored generation (`heimdall_app::state_restore`).
 pub const STATE_RESTORED_EVENT: &str = "state_restored";
 
 /// ⟨H4, H10⟩ The payload of a `state_restored` event: what the restore ended

@@ -57,6 +57,12 @@ pub const IDENT_MAX_LEN: usize = 256;
 pub const KEY_RUN_MIN: usize = 16;
 /// Shortest pure-hex run treated as key-like.
 pub const HEX_RUN_MIN: usize = 32;
+/// ⟨M08 W4-RF1, W4U-03⟩ Longest run of letters in a path segment that may still be a word
+/// ([`has_random_looking_segment`]).
+pub const PATH_LETTERS_MAX: usize = 16;
+/// ⟨M08 W4-RF1, W4U-03⟩ Shortest run of letters in a path segment judged by its vowel density
+/// ([`has_random_looking_segment`]).
+pub const PATH_VOWEL_RUN_MIN: usize = 8;
 
 /// The canary marker (`HEIMDALL_CANARY_`, ADR-0004 §4), normalized: lower case with every
 /// character that is not an ASCII letter or digit removed, so `heimdall-canary` and
@@ -168,6 +174,27 @@ impl IdentKind {
         IdentKind::HeimdallId,
     ];
 
+    /// ⟨M08 U6b⟩ The kinds identifier inclusion may write as they are (m08-plan U6b, "identifier
+    /// inclusion never exports a word-like value typed as an identifier, unless its type is an
+    /// enumerated identifier kind"): a user name, a host name, an alias, a path, a fingerprint
+    /// and a Heimdall ID. A label and a key comment are names the owner wrote freely, so they
+    /// can be word-like secrets the checks cannot recognize: with `--include-identifiers` they
+    /// stay pseudonyms.
+    pub const INCLUDABLE: [IdentKind; 6] = [
+        IdentKind::User,
+        IdentKind::Host,
+        IdentKind::Alias,
+        IdentKind::Path,
+        IdentKind::Fingerprint,
+        IdentKind::HeimdallId,
+    ];
+
+    /// Whether this kind is one of [`IdentKind::INCLUDABLE`].
+    #[must_use]
+    pub fn includable(self) -> bool {
+        Self::INCLUDABLE.contains(&self)
+    }
+
     /// The placeholder prefix: a pseudonym is `<prefix>-<n>`, `n` counting from 1 per kind.
     #[must_use]
     pub fn prefix(self) -> &'static str {
@@ -267,6 +294,37 @@ pub fn screen_identifier(kind: IdentKind, value: &str) -> Result<(), Withheld> {
         _ if has_key_like_run(value) => Err(Withheld::FailedSecretCheck),
         _ => Ok(()),
     }
+}
+
+/// ⟨M08 W4-RF1, W4U-03; m08-plan U6 (U6a's review)⟩ Whether a path has a segment that looks
+/// random: a run of letters over [`PATH_LETTERS_MAX`] characters, or one of at least
+/// [`PATH_VOWEL_RUN_MIN`] letters of which fewer than one in five is a vowel (`a e i o u y`).
+/// Such a run is a generated name (a private directory, a session or cache key) more often
+/// than a word, which [`has_key_like_run`] accepts when its case is uniform. Under
+/// `--include-identifiers` a path that has one is withheld whole instead of written as
+/// itself; withholding more is the safe direction.
+#[must_use]
+pub fn has_random_looking_segment(path: &str) -> bool {
+    path.split(['/', '\\'])
+        .flat_map(|segment| segment.split(|c: char| !c.is_ascii_alphabetic()))
+        .any(|letters| {
+            letters.len() > PATH_LETTERS_MAX
+                || (letters.len() >= PATH_VOWEL_RUN_MIN && low_vowel_density(letters))
+        })
+}
+
+/// Fewer than one letter in five of `letters` is a vowel.
+fn low_vowel_density(letters: &str) -> bool {
+    let vowels = letters
+        .bytes()
+        .filter(|b| {
+            matches!(
+                b.to_ascii_lowercase(),
+                b'a' | b'e' | b'i' | b'o' | b'u' | b'y'
+            )
+        })
+        .count();
+    vowels * 5 < letters.len()
 }
 
 /// Code shape (module documentation).

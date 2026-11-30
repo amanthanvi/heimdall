@@ -452,7 +452,14 @@ impl Txn<'_> {
     /// ⟨M08 U2b-2; ADR-0014 §3.6 step 4⟩ A settled key's fence record is a marker too: it goes
     /// once its `marker_until` has passed. An unresolved key's fence (`settled_at` NULL) is
     /// never purged. The count includes the fences removed.
+    ///
+    /// ⟨M08 U2b-3a⟩ First, on the same time (the retention pass's, which the time gate
+    /// accepted), every terminal record by the ledger's digest whose marker window has ended
+    /// becomes trimmable, a settled fence purged here among them: the request ledger's trim
+    /// may then drop those keys' entries (`crate::fence`, module docs). The terminal records
+    /// themselves are removed by the trim, not here.
     pub fn purge_markers_before(&mut self, now: Timestamp) -> Result<u64> {
+        self.mark_request_terminals_trimmable(now)?;
         let n = self.tx.execute(
             "DELETE FROM idempotency_markers WHERE marker_until <= ?1",
             [codec::ts(now)],
@@ -941,7 +948,14 @@ impl Txn<'_> {
     /// tombstone; the walk continues past ancestors without one (whatever their
     /// state) and stops at a grant with no parent or with no grant row. A cycle in
     /// the parent chain is [`StoreError::Corrupt`].
+    ///
+    /// ⟨M08 W4 SEC-3b, R1; ADR-0006 §7.4 as amended 2026-11-27⟩ A grant whose row is
+    /// `revoked` denies exactly as its tombstone does, for itself and through every
+    /// descendant. The runner's retention pass can prune known-grant tombstones for
+    /// `revoked` or `expired` rows (`Txn::prune_runner_history`). Both states are terminal;
+    /// an expired grant and its terminal descendants remain unusable after pruning.
     pub fn denied_ancestor(&mut self, grant: &GrantId) -> Result<Option<GrantId>> {
+        let revoked = codec::enum_str(&heimdall_contract::GrantState::Revoked)?;
         let mut current = grant.clone();
         let mut seen = BTreeSet::new();
         loop {
@@ -956,15 +970,21 @@ impl Txn<'_> {
             if tombstoned {
                 return Ok(Some(current));
             }
-            let parent: Option<Option<String>> = self
+            let row: Option<(Option<String>, String)> = self
                 .tx
                 .query_row(
-                    "SELECT parent FROM grants WHERE id = ?1",
+                    "SELECT parent, state FROM grants WHERE id = ?1",
                     [current.as_str()],
-                    |r| r.get(0),
+                    |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?;
-            match parent.flatten() {
+            let Some((parent, state)) = row else {
+                return Ok(None);
+            };
+            if state == revoked {
+                return Ok(Some(current));
+            }
+            match parent {
                 Some(p) => current = parse_grant_id(&p)?,
                 None => return Ok(None),
             }
@@ -1707,6 +1727,17 @@ impl Txn<'_> {
             sql_in_list(&operation_states(OperationState::is_unresolved))?
         );
         self.docs(&sql, [])
+    }
+
+    /// ⟨M08 W4-RF1, W4U-08; ADR-0014 §5.1⟩ The last `limit` settled operations (`succeeded`,
+    /// `failed`, `cancelled`: quiescent and not unresolved), newest first. Read-only.
+    pub fn recent_settled_operations(&mut self, limit: u32) -> Result<Vec<OperationRecord>> {
+        let sql = format!(
+            "SELECT record_json FROM operations WHERE state IN ({}) \
+             ORDER BY created_at DESC, id DESC LIMIT ?1",
+            sql_in_list(&operation_states(OperationState::is_settled))?
+        );
+        self.docs(&sql, [limit])
     }
 
     // --- R8: neutral event sequences -----------------------------------------------------

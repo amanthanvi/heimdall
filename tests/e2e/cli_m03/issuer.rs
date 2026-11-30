@@ -273,7 +273,6 @@ impl Rig {
         let path: OsString = std::env::var_os("PATH").unwrap_or_default();
         #[cfg(not(windows))]
         let path: OsString = "/usr/bin:/bin".into();
-        #[cfg_attr(not(windows), allow(unused_mut))]
         let mut env: Vec<(OsString, OsString)> = vec![
             ("PATH".into(), path),
             ("HOME".into(), self.account.clone().into()),
@@ -288,9 +287,19 @@ impl Rig {
             ("GIT_CONFIG_NOSYSTEM".into(), "1".into()),
             ("TERM".into(), "dumb".into()),
         ];
+        env.extend(self.key_stores());
         #[cfg(windows)]
         env.extend(super::windows_console::system_env());
         env
+    }
+
+    /// ⟨M08 W4-RF4b; AGENTS.md⟩ The K_mgmt and K_iroh fixture stores of every `heimdall`
+    /// this rig starts (the issuer store is [`Rig::store_value`]): in the rig's scratch
+    /// directory, never the account's.
+    fn key_stores(&self) -> impl Iterator<Item = (OsString, OsString)> {
+        heimdall_testkit::home::fixture_key_store_env(self.tmp.path())
+            .into_iter()
+            .map(|(k, v)| (k.into(), v))
     }
 
     fn start(&mut self) {
@@ -299,13 +308,16 @@ impl Rig {
         let child = heimdall_issuer::client::ChildCommand {
             program: self.program.clone(),
             args: vec!["internal".into(), "issuer".into()],
-            env: vec![
+            env: [
                 ("HEIMDALL_HOME".into(), self.home.clone().into()),
                 (
                     "HEIMDALL_TEST_SECRET_STORE".into(),
                     self.store_value().into(),
                 ),
-            ],
+            ]
+            .into_iter()
+            .chain(self.key_stores())
+            .collect(),
         };
         let token = tokio_util::sync::CancellationToken::new();
         let service_token = token.clone();
@@ -543,7 +555,8 @@ impl Rig {
             .env("HEIMDALL_TEST_SSH_HOME", &self.account)
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("PATH", "/usr/bin:/bin")
-            .env("HEIMDALL_TEST_SECRET_STORE", self.store_value());
+            .env("HEIMDALL_TEST_SECRET_STORE", self.store_value())
+            .envs(self.key_stores());
         // ⟨M03 wave 6⟩ Windows: the system variables and this process's PATH.
         #[cfg(windows)]
         cmd.envs(super::windows_console::system_env())
@@ -3079,13 +3092,16 @@ async fn real_issuer_with(
     let command = heimdall_issuer::client::ChildCommand {
         program: rig.program.clone(),
         args: vec!["internal".into(), "issuer".into()],
-        env: vec![
+        env: [
             ("HEIMDALL_HOME".into(), rig.home.clone().into()),
             (
                 "HEIMDALL_TEST_SECRET_STORE".into(),
                 rig.store_value().into(),
             ),
-        ],
+        ]
+        .into_iter()
+        .chain(rig.key_stores())
+        .collect(),
     };
     let mut config = heimdall_runtime::service::issuer_client_config(
         command,

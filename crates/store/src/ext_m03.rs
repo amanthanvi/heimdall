@@ -308,6 +308,20 @@ pub const TABLE_RECOVERY: &[(&str, RecoveryClass)] = &[
         "request_fences",
         RecoveryClass::Discarded("request replay fences; local"),
     ),
+    // ⟨M08 U2b-3a⟩ Migration 0016 (ADR-0014 §3.6 step 4): the request keys' terminal records by
+    // the ledger's digest, written by `crate::fence` and `Txn::purge_operations_before`; replay
+    // bookkeeping like the fences.
+    (
+        "request_terminals",
+        RecoveryClass::Discarded("request terminal records for the ledger's trim; local"),
+    ),
+    // ⟨M08 U2b-3b⟩ Migration 0017 (ADR-0014 §3.6's table, H9, H10): what a restore put on
+    // hold. A row is a reason, never authority, and the purge's inventory compares the
+    // records it refers to (`remote_clients`, `remote_invitations`, the transport tables).
+    (
+        "restore_holds",
+        RecoveryClass::Discarded("why a restore quarantined, voided or ended an item; local"),
+    ),
 ];
 
 /// ⟨M06⟩ Why a migration-0009 table is `Discarded` in wave 0 ([`TABLE_RECOVERY`]).
@@ -379,6 +393,9 @@ pub const META_RECOVERY: &[(&str, Option<&str>)] = &[
     // ⟨ADR-0008 §17.32 item 7⟩ An unfinished security action on a remote system.
     ("remote_revocation:", None),
     ("remote_revocation_claim_seq", Some("a local counter")),
+    // ⟨M08 W4 SEC-3b⟩ `crate::ext_effects`: the runner's policy-revision order, so a pruned
+    // row's `runner_seq` is never assigned again.
+    ("remote_policy_seq", Some("a local counter")),
     (
         "cleanup_intent:",
         Some("an access grant's local cleanup (ADR-0008 §17.32 item 6: out)"),
@@ -2731,11 +2748,16 @@ mod tests {
         ("ext_runner.rs", include_str!("ext_runner.rs")),
         ("ext_effects.rs", include_str!("ext_effects.rs")),
         ("ext_m07.rs", include_str!("ext_m07.rs")),
+        ("grant_live_tests.rs", include_str!("grant_live_tests.rs")),
         // ⟨M08 U2b-1⟩ The generation layout (it writes only `meta`).
         ("layout.rs", include_str!("layout.rs")),
         ("lib.rs", include_str!("lib.rs")),
         ("migrations.rs", include_str!("migrations.rs")),
         ("fence.rs", include_str!("fence.rs")),
+        // ⟨M08 U2b-3b⟩ Restore, reset and repair (it writes the staged generation's tables),
+        // and the durable pre-migration backup's tests.
+        ("restore.rs", include_str!("restore.rs")),
+        ("backup_tests.rs", include_str!("backup_tests.rs")),
     ];
 
     /// Every `mod` of `lib.rs` names an embedded source, so a new module cannot hide a writer

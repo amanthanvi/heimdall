@@ -1,0 +1,20 @@
+s1-harness temp=default before=3777 after=3777
+  new: 7bbddcf0-3686-4cf4-a290-7ebcd774e239.tmp kind=file created=12:39:18.366
+  gone: 3549a97b-eff7-457a-89db-dec32b6cd90c.tmp
+s3-w4b-link-walk temp=default before=3777 after=3777
+s3-w4b-installer-51 temp=default before=3777 after=3778
+  new: f7a8608f-5858-4d14-8c99-ca02ecc765a9.tmp kind=file created=12:44:09.140
+s3-w4b-installer-pwsh temp=default before=3778 after=3778
+  new: 1156635b-3d81-491a-b1a7-5b758fc9d34f.tmp kind=file created=12:45:09.135
+  gone: f7a8608f-5858-4d14-8c99-ca02ecc765a9.tmp
+s4-unc-fs temp=default before=3778 after=3778
+s4-remote-class temp=default before=3778 after=3778
+s4-include temp=default before=3778 after=3777
+  gone: 60d2c183-3e20-4787-9e86-cacf44af120f.tmp
+s4-worktree temp=default before=3777 after=3777
+s4-ssh-sysdir temp=default before=3777 after=3777
+s4-wsl-sysdir temp=default before=3777 after=3778
+  new: 8c6a466c-2fbc-4483-bd28-443bb8db04b5.tmp kind=file created=12:47:09.138
+s4-owner-only temp=<R>\tmp-owner before=0 after=0
+s4-widened-db temp=<R>\tmp-owner before=0 after=0
+s5 temp=default before=3778 after=3778

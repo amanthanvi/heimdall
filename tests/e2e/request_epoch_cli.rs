@@ -45,9 +45,23 @@ impl Scratch {
         Paths::under(&self.dir.path().join("hh")).state_dir
     }
 
+    /// The state directory, created as the product creates it (`Paths::ensure`: mode `0700`,
+    /// or the protected owner-only DACL on Windows). ⟨M08 W4-RF4, J74-2⟩ A plain
+    /// `create_dir_all` inherits TEMP's ACL on Windows, which the store rightly refuses
+    /// (`StateDirUnsafe`).
+    fn ensured_state_dir(&self) -> PathBuf {
+        let paths = Paths::under(&self.dir.path().join("hh"));
+        paths.ensure().unwrap();
+        paths.state_dir
+    }
+
     /// `heimdall --json --non-interactive <args>` in the scratch environment, waited for at
     /// most a minute (then killed).
     fn heimdall(&self, args: &[&str]) -> Output {
+        self.heimdall_with_output(args, true)
+    }
+
+    fn heimdall_with_output(&self, args: &[&str], json: bool) -> Output {
         let root = self.dir.path();
         let bin = std::env::var("HEIMDALL_E2E_BIN")
             .ok()
@@ -71,8 +85,7 @@ impl Scratch {
             .env("LANG", "C")
             .env("TERM", "dumb")
             .current_dir(root)
-            .args(["--json", "--non-interactive"])
-            .args(args)
+            .arg("--non-interactive")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -87,7 +100,10 @@ impl Scratch {
                 .env("TEMP", root)
                 .env("TMP", root);
         }
-        let mut child = cmd.spawn().unwrap();
+        if json {
+            cmd.arg("--json");
+        }
+        let mut child = cmd.args(args).spawn().unwrap();
         let started = Instant::now();
         while child.try_wait().unwrap().is_none() {
             if started.elapsed() > Duration::from_secs(60) {
@@ -302,6 +318,120 @@ fn run_reports_its_minted_request_id_with_the_epoch() {
     );
 }
 
+/// ⟨M08 W4 U2b-3a⟩ `run --parent-binding` without `--request-id` reports the request ID it
+/// minted on stderr with the epoch beside it, as `run` does (`--request-id <id> --request-epoch
+/// <n>`), once its session has bound one. Passed back, the pair is the invocation's kept pair:
+/// answered at that epoch with nothing reported again, and refused `REQUEST_STALE` once the
+/// epoch has risen. (The parent binding does not exist, so nothing is ever delegated or
+/// launched.)
+#[test]
+fn run_parent_binding_reports_its_minted_request_id_with_the_epoch() {
+    let scratch = Scratch::new();
+    let _stop = StopOnDrop(&scratch);
+    #[cfg(windows)]
+    let shell = std::path::Path::new(&std::env::var_os("SystemRoot").expect("SystemRoot"))
+        .join("System32")
+        .join("cmd.exe")
+        .to_str()
+        .unwrap()
+        .to_owned();
+    #[cfg(not(windows))]
+    let shell = "/bin/sh".to_owned();
+    let program = ["--", shell.as_str()];
+    let base = [
+        "run",
+        "--parent-binding",
+        "binding_00112233445566778899aabbccddeeff",
+    ];
+    let first: Vec<&str> = base.iter().chain(&program).copied().collect();
+    let out = scratch.heimdall(&first);
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    let line = stderr
+        .lines()
+        .find(|l| l.starts_with("heimdall: request ID "))
+        .unwrap_or_else(|| panic!("no minted request ID reported: {stderr}"));
+    let (id, retry) = line["heimdall: request ID ".len()..]
+        .split_once("; retry with ")
+        .unwrap_or_else(|| panic!("the epoch is not reported beside the ID: {line}"));
+    assert_eq!(
+        retry,
+        format!("--request-id {id} --request-epoch 0"),
+        "{line}"
+    );
+    let again: Vec<String> = base
+        .iter()
+        .copied()
+        .chain(retry.split(' '))
+        .chain(program.iter().copied())
+        .map(str::to_owned)
+        .collect();
+    let (out, answer) = run(&scratch, &again);
+    assert_ne!(answer["code"], "REQUEST_STALE", "{answer}");
+    assert_eq!(answer["request_id"], id, "{answer}");
+    assert_eq!(answer["request_epoch"], 0, "{answer}");
+    assert!(
+        !String::from_utf8_lossy(&out.stderr).contains("heimdall: request ID "),
+        "a given request ID is not reported again: {out:?}"
+    );
+    scratch.stop();
+    scratch.raise_epoch(1);
+    let (out, stale) = run(&scratch, &again);
+    assert_eq!(out.status.code(), Some(6), "{stale}");
+    assert_eq!(stale["code"], "REQUEST_STALE", "{stale}");
+    assert_eq!(
+        (&stale["request_id"], &stale["request_epoch"]),
+        (&answer["request_id"], &answer["request_epoch"])
+    );
+}
+
+/// ⟨M08 W4 U2b-3a; U0-Q7(a), ASK-FLAGS⟩ `access release --request-id` / `--request-epoch`,
+/// with their check: the release is keyed by its request ID and reports the pair; the same
+/// pair after the epoch has risen is refused `REQUEST_STALE` (exit 6) before anything is
+/// written; without `--request-id` a release sends none, as before; and `--request-epoch`
+/// without `--request-id` is a usage error before anything is sent.
+#[test]
+fn access_release_takes_a_request_id_and_its_epoch() {
+    let scratch = Scratch::new();
+    let _stop = StopOnDrop(&scratch);
+    let binding = "binding_00112233445566778899aabbccddeeff";
+    let release = ["access", "release", binding];
+    let (_, first) = run(&scratch, &with(&release, &["--request-id", "r-release"]));
+    assert_ne!(first["code"], "REQUEST_STALE", "{first}");
+    assert_eq!(first["request_id"], "r-release", "{first}");
+    assert_eq!(first["request_epoch"], 0, "{first}");
+    let (_, plain) = run(&scratch, &with(&release, &[]));
+    assert!(
+        plain["request_id"].is_null(),
+        "no request ID is minted: {plain}"
+    );
+    assert_eq!(plain["request_epoch"], 0, "{plain}");
+    let (out, usage) = run(&scratch, &with(&release, &["--request-epoch", "0"]));
+    assert_eq!(out.status.code(), Some(2), "{usage}");
+    scratch.stop();
+    scratch.raise_epoch(1);
+    let before = scratch.footprint();
+    let (out, stale) = run(
+        &scratch,
+        &with(
+            &release,
+            &["--request-id", "r-release", "--request-epoch", "0"],
+        ),
+    );
+    assert_eq!(out.status.code(), Some(6), "{stale}");
+    assert_eq!(stale["code"], "REQUEST_STALE", "{stale}");
+    assert_eq!(stale["data"]["error"]["reason"], "restore_epoch_stale");
+    assert_eq!(stale["data"]["error"]["effect_status"], "none");
+    assert_eq!(
+        (&stale["request_id"], &stale["request_epoch"]),
+        (&first["request_id"], &first["request_epoch"])
+    );
+    assert_eq!(
+        scratch.footprint(),
+        before,
+        "nothing written, nothing appended"
+    );
+}
+
 /// ADR-0014 §3.6 step 3 through the CLI: each command that sends a mutating request with
 /// `--request-id` and a `--request-epoch` that is not current is refused `REQUEST_STALE`,
 /// exit 6, effect `none`, and reports the pair; the store and the request ledger are as they
@@ -331,6 +461,7 @@ fn stale_epoch_is_refused_before_any_write_through_the_cli() {
     let commands: Vec<Vec<&str>> = vec![
         vec!["access", "ensure", "--profile", "dev", "--work-id", "w1"],
         vec!["access", "revoke", grant],
+        vec!["access", "release", binding],
         vec!["access", "delegate", "--parent", binding, "--work-id", "w2"],
         vec!["access", "stop", "--work", "w3"],
         vec!["access", "default-profile", "dev"],
@@ -498,4 +629,362 @@ fn stale_epoch_is_refused_before_any_write_through_the_wrapper() {
         answer["request_epoch"], 5,
         "bound to the hello's epoch: {answer}"
     );
+}
+
+/// Every file under `dir` with its bytes. Keep SQLite's sidecars in the comparison.
+fn tree(dir: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    fn walk(
+        base: &std::path::Path,
+        dir: &std::path::Path,
+        out: &mut std::collections::BTreeMap<String, Vec<u8>>,
+    ) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else {
+                out.insert(
+                    p.strip_prefix(base).unwrap().to_string_lossy().into_owned(),
+                    std::fs::read(&p).unwrap(),
+                );
+            }
+        }
+    }
+    let mut out = std::collections::BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+#[test]
+fn status_chores_leave_the_stopped_store_byte_identical() {
+    let scratch = Scratch::new();
+    let state = scratch.ensured_state_dir();
+    drop(
+        heimdall_runtime::state_store::open_locked(
+            &state,
+            Arc::new(NoFaults),
+            heimdall_contract::Timestamp::now(),
+        )
+        .unwrap(),
+    );
+    let before = tree(&state);
+    let _ = scratch.heimdall(&["status"]);
+    let after = tree(&state);
+    assert_eq!(
+        after.keys().collect::<Vec<_>>(),
+        before.keys().collect::<Vec<_>>()
+    );
+    assert!(after == before, "status changed the stopped store");
+}
+
+#[test]
+fn state_status_reports_healthy_and_damaged_state_without_writes() {
+    use heimdall_store::layout::stategen::ledger::{LEDGER, RECORD_LEN};
+    let scratch = Scratch::new();
+    let state = scratch.ensured_state_dir();
+    let opened = heimdall_runtime::state_store::open_locked(
+        &state,
+        Arc::new(NoFaults),
+        heimdall_contract::Timestamp::now(),
+    )
+    .unwrap();
+    let current = opened.current.name.as_str().to_owned();
+    drop(opened);
+    let before = tree(&state);
+    let out = scratch.heimdall(&["state", "status"]);
+    let env = envelope(&out);
+    assert!(out.status.success(), "{env}");
+    let data = &env["data"];
+    assert_eq!(data["current"]["generation"], current);
+    assert_eq!(data["schema_version"], heimdall_store::SCHEMA_VERSION);
+    assert_eq!(data["health"], "ok");
+    assert_eq!(data["ledger"], "absent");
+    assert_eq!(data["ledger_damaged"], false);
+    assert_eq!(data["state_corrupt"], false);
+    assert_eq!(data["holds"], serde_json::json!([]));
+    let human = scratch.heimdall_with_output(&["state", "status"], false);
+    assert!(human.status.success());
+    let human = String::from_utf8(human.stdout).unwrap();
+    assert!(
+        human.contains(&current) && human.contains("Schema version"),
+        "{human}"
+    );
+    assert!(tree(&state) == before, "state status changed healthy state");
+
+    let db = heimdall_store::layout::db_path(&state).unwrap();
+    std::fs::write(&db, b"damaged beyond reading").unwrap();
+    std::fs::write(state.join(LEDGER), [1; RECORD_LEN]).unwrap();
+    let before = tree(&state);
+    let out = scratch.heimdall(&["state", "status"]);
+    let env = envelope(&out);
+    assert!(out.status.success(), "{env}");
+    assert_eq!(env["data"]["current"]["generation"], current);
+    assert_eq!(env["data"]["health"], "corrupt");
+    assert_eq!(env["data"]["ledger"], "damaged");
+    assert_eq!(env["data"]["ledger_damaged"], true);
+    assert_eq!(env["data"]["state_corrupt"], true);
+    let human = scratch.heimdall_with_output(&["state", "status"], false);
+    assert!(human.status.success());
+    let human = String::from_utf8(human.stdout).unwrap();
+    assert!(
+        human.contains("State could not be read: it is damaged")
+            && human.contains("Request ledger is damaged"),
+        "{human}"
+    );
+    assert!(tree(&state) == before, "state status changed damaged state");
+}
+
+fn restored_store(scratch: &Scratch) -> (heimdall_contract::ids::EnvironmentId, String) {
+    use heimdall_contract::controller_record::{
+        ManagementHop, ManagementRoute, RemoteEnvironmentPin,
+    };
+    use heimdall_contract::ids::{
+        AccountName, ClientId, DestinationId, EnvironmentId, IrohEndpointId, KeyFingerprint,
+    };
+    use heimdall_contract::remote::Role;
+    use heimdall_store::ext_transport::{TransportKeyRecord, TransportKeyState};
+    let state = scratch.ensured_state_dir();
+    let at: heimdall_contract::Timestamp = "2026-11-27T09:00:00Z".parse().unwrap();
+    let _lock = heimdall_runtime::InstanceLock::try_acquire(&state).unwrap();
+    let opened =
+        heimdall_runtime::state_store::open_locked(&state, Arc::new(NoFaults), at).unwrap();
+    let environment = EnvironmentId::from_random_bytes([8; 16]);
+    let pin = RemoteEnvironmentPin {
+        environment: environment.clone(),
+        destination: DestinationId::parse("runner1").unwrap(),
+        route: ManagementRoute {
+            runner: ManagementHop {
+                hostname: "runner.example".into(),
+                port: None,
+                account: AccountName::parse("deploy").unwrap(),
+                host_keys: vec!["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA".into()],
+            },
+            jump: None,
+        },
+        client: ClientId::from_random_bytes([9; 16]),
+        role: Role::Owner,
+        key_fingerprint: KeyFingerprint::parse(&format!("SHA256:{}", "K".repeat(43))).unwrap(),
+        label: None,
+        pinned_at: at,
+    };
+    opened
+        .store
+        .transaction(|tx| {
+            tx.put_remote_environment_pin(
+                &environment,
+                &pin.destination,
+                &pin.route.runner.account,
+                &pin.key_fingerprint,
+                &serde_json::to_string(&pin).unwrap(),
+                at,
+            )?;
+            tx.insert_transport_key(&TransportKeyRecord {
+                endpoint: IrohEndpointId::parse(&"a".repeat(64)).unwrap(),
+                store_kind: "fixture".into(),
+                store_ref: "fixture-item".into(),
+                state: TransportKeyState::Active,
+                created_at: at,
+                destroyed_at: None,
+            })
+        })
+        .unwrap();
+    let backup = opened.current.dir.join(format!(
+        "{}.v{}.backup",
+        heimdall_store::layout::DB_FILE,
+        heimdall_store::SCHEMA_VERSION
+    ));
+    let db = opened.current.dir.join(heimdall_store::layout::DB_FILE);
+    drop(opened);
+    Store::open_read_only_quiescent(&db, Arc::new(NoFaults))
+        .unwrap()
+        .vacuum_into(&backup)
+        .unwrap();
+    let backup_at = std::fs::metadata(&backup).unwrap().modified().unwrap();
+    let backup_at = heimdall_contract::Timestamp::try_from(backup_at)
+        .unwrap()
+        .to_string();
+    heimdall_runtime::state_store::restore_locked(
+        &state,
+        &backup,
+        at,
+        false,
+        Duration::from_secs(7 * 86400),
+    )
+    .unwrap();
+    (environment, backup_at)
+}
+
+#[test]
+fn state_status_lists_restore_holds_and_last_backup() {
+    let scratch = Scratch::new();
+    let (environment, backup_at) = restored_store(&scratch);
+    let before = tree(&scratch.state_dir());
+    let out = scratch.heimdall(&["state", "status"]);
+    let env = envelope(&out);
+    assert!(out.status.success(), "{env}");
+    let holds = env["data"]["holds"].as_array().unwrap();
+    assert!(
+        holds
+            .iter()
+            .any(|h| h["kind"] == "environment" && h["reference"] == environment.as_str())
+    );
+    assert!(
+        holds
+            .iter()
+            .any(|h| h["kind"] == "exposure" && h["reference"] == "transport")
+    );
+    assert_eq!(env["data"]["last_backup_at"], backup_at);
+    let human = scratch.heimdall_with_output(&["state", "status"], false);
+    assert!(human.status.success());
+    let human = String::from_utf8(human.stdout).unwrap();
+    assert!(
+        human.contains(environment.as_str()) && human.contains(&backup_at),
+        "{human}"
+    );
+    assert!(
+        tree(&scratch.state_dir()) == before,
+        "state status changed restored state"
+    );
+}
+
+#[test]
+fn environment_status_explains_a_controller_restore_hold() {
+    let scratch = Scratch::new();
+    let (environment, _) = restored_store(&scratch);
+    let args = &["environment", "status", environment.as_str()];
+    let out = scratch.heimdall(args);
+    let env = envelope(&out);
+    assert!(out.status.success(), "{env}");
+    let entry = &env["data"]["environments"][0];
+    assert_eq!(entry["issuance"], "awaiting_resync", "{entry}");
+    assert_eq!(entry["restore_hold"]["reason"], "state_restored", "{entry}");
+    assert_eq!(
+        entry["restore_hold"]["next_action"], "reconcile_runner",
+        "{entry}"
+    );
+    let human = scratch.heimdall_with_output(args, false);
+    assert!(human.status.success());
+    let human = String::from_utf8(human.stdout).unwrap();
+    assert!(
+        human.contains("held after state restore") && human.contains("reconcile with the runner"),
+        "{human}"
+    );
+}
+
+#[test]
+fn rotating_exposure_disabled_by_restore_answers_the_restore_reason() {
+    let scratch = Scratch::new();
+    restored_store(&scratch);
+    let env = envelope(&scratch.heimdall(&["transport", "rotate"]));
+    assert_eq!(env["code"], "CAPABILITY_UNAVAILABLE", "{env}");
+    assert_eq!(
+        env["data"]["error"]["reason"], "exposure_disabled_after_restore",
+        "{env}"
+    );
+}
+
+/// ⟨M08 U2b-3b; ADR-0014 H4; m08-plan U2b⟩ `corrupt_store_stops_unsafe_operations_and_offers_recovery`
+/// (real binary): with the served generation's database damaged, and separately with the
+/// pointer naming a generation that is gone, `status`, `access ensure` and `doctor` each name
+/// the recovery choices (`heimdall state restore`, `heimdall state reset`), `status` and
+/// `ensure` answering `STATE_UNAVAILABLE` / `state_corrupt` (exit 5) with next
+/// `owner_decision`, and nothing under the state directory is written. With the store newer
+/// than this build, the answer is `state_newer_than_build` (next `change_client`).
+#[test]
+fn corrupt_store_stops_unsafe_operations_and_offers_recovery() {
+    for damage in ["database", "pointer", "newer"] {
+        let scratch = Scratch::new();
+        {
+            let _stop = StopOnDrop(&scratch);
+            let (out, made) = run(&scratch, &with(ADD, &[]));
+            assert!(out.status.success(), "{made}");
+            scratch.stop();
+        }
+        let state = scratch.state_dir();
+        let db = heimdall_store::layout::db_path(&state).unwrap();
+        match damage {
+            "database" => {
+                for suffix in ["-wal", "-shm"] {
+                    let mut name = db.as_os_str().to_owned();
+                    name.push(suffix);
+                    let _ = std::fs::remove_file(PathBuf::from(name));
+                }
+                std::fs::write(&db, b"damaged beyond reading").unwrap();
+            }
+            "pointer" => std::fs::remove_dir_all(state.join("generations")).unwrap(),
+            _ => {
+                // A build one schema version ahead wrote it (the store's test support).
+                let ahead = heimdall_store::migrations::Migration {
+                    version: heimdall_store::SCHEMA_VERSION + 1,
+                    name: "ahead",
+                    sql: "CREATE TABLE ahead_of_this_build (x INTEGER) STRICT;",
+                };
+                drop(Store::open_ahead_of_this_build(&db, Arc::new(NoFaults), &[ahead]).unwrap());
+            }
+        }
+        let before = tree(&state);
+        let ensure = [
+            "access",
+            "ensure",
+            "--profile",
+            "p1",
+            "--work-id",
+            "w1",
+            "--until",
+            "1h",
+            "--request-id",
+            "r-e",
+        ];
+        for argv in [&["status"][..], &ensure[..]] {
+            let out = scratch.heimdall(argv);
+            let env = envelope(&out);
+            assert_eq!(out.status.code(), Some(5), "{damage} {argv:?}: {env}");
+            assert_eq!(env["code"], "STATE_UNAVAILABLE", "{damage} {argv:?}: {env}");
+            let error = &env["data"]["error"];
+            if damage == "newer" {
+                assert_eq!(error["reason"], "state_newer_than_build", "{env}");
+                assert_eq!(error["next"]["action"], "change_client", "{env}");
+            } else {
+                assert_eq!(error["reason"], "state_corrupt", "{env}");
+                assert_eq!(error["next"]["action"], "owner_decision", "{env}");
+                let message = error["message"].as_str().unwrap();
+                assert!(
+                    message.contains("heimdall state restore")
+                        && message.contains("heimdall state reset"),
+                    "{damage} {argv:?}: {message}"
+                );
+            }
+            assert!(tree(&state) == before, "{damage} {argv:?}: state changed");
+        }
+        let out = scratch.heimdall(&["doctor", "--no-local-exec"]);
+        let env = envelope(&out);
+        let findings = env["data"]["findings"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let finding = findings
+            .iter()
+            .find(|f| f["code"] == "state_unavailable")
+            .unwrap_or_else(|| panic!("{damage}: no state finding: {env}"));
+        if damage != "newer" {
+            assert_eq!(finding["reason"], "state_corrupt", "{finding}");
+            let message = finding["message"].as_str().unwrap();
+            assert!(message.contains("heimdall state restore"), "{message}");
+            assert!(message.contains("heimdall state reset"), "{message}");
+        } else {
+            assert_eq!(finding["reason"], "state_newer_than_build", "{finding}");
+        }
+        // Doctor's own SQLite readers may create the empty log and index. They do not
+        // belong to the `status` chores and are outside this read-only regression.
+        let without_sidecars = |mut files: std::collections::BTreeMap<String, Vec<u8>>| {
+            files.retain(|name, bytes| {
+                !name.ends_with("-shm") && !(name.ends_with("-wal") && bytes.is_empty())
+            });
+            files
+        };
+        assert!(
+            without_sidecars(tree(&state)) == without_sidecars(before),
+            "{damage}: doctor changed state"
+        );
+    }
 }

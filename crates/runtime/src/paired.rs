@@ -465,17 +465,92 @@ pub fn state_db_of_home(home: &Path) -> heimdall_store::Result<PathBuf> {
 /// runner's, the write lock not obtained in time, or the store's failure: nothing was
 /// recorded. The caller refuses its session all the same and notes the failure
 /// ([`note_unrecorded_downgrade`]).
+///
+/// ⟨M08 W4 U2b-3b; W3-R01's W4 half⟩ **The pointer is checked again after the write.** A
+/// restore or a reset makes another generation current by the pointer switch, under the
+/// instance lock the bridge does not hold. The restore reads the replaced generation inside
+/// a `BEGIN IMMEDIATE` transaction it holds until after the switch
+/// (`heimdall_store::restore`), so the bridge's transaction commits either before that read
+/// (the row is in the replaced generation before it is read, and is carried forward) or after
+/// the switch. In the second case the pointer no longer names the generation the bridge opened,
+/// and this fails ([`StoreError::Corrupt`]), so the caller queues the event in the fail-closed
+/// marker and the runtime records it in the generation it serves. A reset is the same switch.
+/// ⟨M08 W4 SEC-3b⟩ The bridge's own transaction also reads the pointer again under its write
+/// lock and refuses before it writes (`ext_runner::bridge_record_runner_downgrade`, "Why the
+/// pointer is read inside the transaction"), so that late write no longer lands in the
+/// replaced generation as residue; this check after it stays, as the caller's own.
 pub fn record_owner_only_in_home(
     home: &Path,
     cause: OwnerOnlyCause,
     now: Timestamp,
 ) -> heimdall_store::Result<()> {
-    heimdall_store::ext_runner::bridge_record_runner_downgrade(
-        &state_db_of_home(home)?,
-        cause.token(),
-        now,
-    )
-    .map(drop)
+    record_owner_only_in_home_with(home, cause, now, None)
+}
+
+/// Test support (`restore_window_tests`): [`record_owner_only_in_home`] with `faults` as the
+/// hook of the bridge's store (its `BeforeTransaction` fires after the bridge opened the
+/// database and before its transaction: the window a restore can switch in). Never used by
+/// production code.
+///
+/// # Errors
+/// As [`record_owner_only_in_home`].
+#[doc(hidden)]
+pub fn record_owner_only_in_home_with_faults(
+    home: &Path,
+    cause: OwnerOnlyCause,
+    now: Timestamp,
+    faults: Arc<dyn heimdall_store::FaultHook>,
+) -> heimdall_store::Result<()> {
+    record_owner_only_in_home_with(home, cause, now, Some(faults))
+}
+
+fn record_owner_only_in_home_with(
+    home: &Path,
+    cause: OwnerOnlyCause,
+    now: Timestamp,
+    faults: Option<Arc<dyn heimdall_store::FaultHook>>,
+) -> heimdall_store::Result<()> {
+    let state_dir = crate::Paths::under(home).state_dir;
+    let opened = heimdall_store::layout::pointed_generation(&state_dir)?;
+    let db = state_db_of_home(home)?;
+    let written = match faults {
+        None => heimdall_store::ext_runner::bridge_record_runner_downgrade(&db, cause.token(), now),
+        Some(faults) => heimdall_store::ext_runner::bridge_record_runner_downgrade_with_faults(
+            &db,
+            cause.token(),
+            now,
+            faults,
+        ),
+    };
+    if heimdall_store::layout::pointed_generation(&state_dir)? != opened {
+        return Err(heimdall_store::StoreError::Corrupt(
+            "a restore or a reset made another store generation current during the bridge's write"
+                .to_owned(),
+        ));
+    }
+    written.map(drop)
+}
+
+/// ⟨M08 W4 U2b-3b; ADR-0014 §3.6 step 6⟩ **Reauthorize** a paired management client a restore
+/// quarantined: the owner's decision, attended at this machine (the caller confirms it). It
+/// removes the client's hold (`heimdall_store::restore`), so a hello the client sends after it
+/// is admitted again. It reopens nothing else: the client's pre-restore request IDs stay
+/// refused by their epoch and answered by their fences, and its decision references stay
+/// stale. A revoked client is never reauthorized (its tombstone stands). Returns whether a
+/// hold was removed.
+///
+/// # Errors
+/// The store's.
+pub fn reauthorize_client(store: &Store, client: &ClientId) -> heimdall_store::Result<bool> {
+    store.transaction(|tx| {
+        if tx
+            .remote_client(client)?
+            .is_some_and(|c| c.state == ClientState::Revoked)
+        {
+            return Ok(false);
+        }
+        tx.lift_client_hold(client)
+    })
 }
 
 /// ⟨ADR-0012 §3.2 "How the downgrade is kept"⟩ The marker, in a home's log directory, of a
@@ -1214,11 +1289,14 @@ pub fn recheck_view(tx: &mut Txn<'_>, now: &ClockReading) -> heimdall_store::Res
 /// transaction ([`recheck_view`]), and the rows are removed only at the epoch judged. A
 /// runner that is not downgraded answers `lifted: false` (idempotent by convergence).
 ///
+/// The CLI uses this path when the runtime is offline, after terminal confirmation. The
+/// runtime checks attendance for `runner_local.policy_recheck` before the request fence.
+///
 /// # Errors
 ///
-/// `INTERACTION_REQUIRED` unattended; `driver_unavailable` on a store that is not a
-/// runner's; `CAPABILITY_UNAVAILABLE` / `management_sshd_unverified` with the
-/// [`LiftRefusal`]'s statement; `STATE_UNAVAILABLE`.
+/// `INTERACTION_REQUIRED` when unattended; `driver_unavailable` on a store that is not a runner's;
+/// `CAPABILITY_UNAVAILABLE` /
+/// `management_sshd_unverified` with the [`LiftRefusal`]'s statement; `STATE_UNAVAILABLE`.
 pub fn lift_downgrade(
     store: &Store,
     now: &ClockReading,
@@ -1231,6 +1309,13 @@ pub fn lift_downgrade(
         )
         .with_effect(EffectStatus::None));
     }
+    apply_downgrade_lift(store, now)
+}
+
+fn apply_downgrade_lift(
+    store: &Store,
+    now: &ClockReading,
+) -> heimdall_app::error::OpResult<serde_json::Value> {
     // ⟨M06-W3-R03⟩ A pending marker is a downgrade event not yet in the store: record it
     // first (its row moves the epoch, so evidence from before it lifts nothing below). A
     // marker that cannot be recorded and removed refuses the lift: the runner would be
@@ -1289,6 +1374,25 @@ pub fn iroh_endpoint_ok(id: &IrohEndpointId) -> bool {
         let _ = id;
         true
     }
+}
+
+/// ⟨M08 W4 SEC-3b, S2-03; ADR-0012 §2.3 item 1⟩ The refusal of a `join` or a
+/// `rotate_endpoint` whose Iroh endpoint ID the Iroh library does not accept
+/// ([`iroh_endpoint_ok`]): `USAGE_ERROR`, effect none, before anything is read or written. Such
+/// an ID never reaches `remote_client_endpoints`, so no client, a limited one included, can put
+/// an entry in the serve allowlist that is not an endpoint key. `None` when there is no
+/// endpoint or it is accepted.
+fn endpoint_refusal(endpoint: Option<&IrohEndpointId>) -> Option<Envelope<serde_json::Value>> {
+    endpoint.filter(|e| !iroh_endpoint_ok(e)).map(|_| {
+        value_of(
+            OpError::new(
+                Code::UsageError,
+                "the Iroh endpoint ID is not a valid endpoint ID: nothing was recorded",
+            )
+            .with_effect(EffectStatus::None)
+            .into_envelope(),
+        )
+    })
 }
 
 /// What `heimdall remote init` enrolls (ADR-0012 §3.3 step 3; ADR-0006 §18.7 item 8).
@@ -1701,6 +1805,68 @@ impl PairedRunner {
         }
     }
 
+    /// ⟨M08 W4 U2b-3b; ADR-0014 §3.6's table, H10⟩ The refusal of a bound session whose client
+    /// or invitation a restore put on hold, or `None`. A management client quarantined by a
+    /// restore is not admitted until reauthorized at this machine (`CAPABILITY_UNAVAILABLE` /
+    /// `client_quarantined_after_restore`, next `owner_decision`); a pending client whose
+    /// invitation the restore voided cannot join it (`invitation_void_after_restore`). A hold
+    /// that cannot be read refuses too (`STATE_UNAVAILABLE`): never admitted on a failed read.
+    /// The dispatcher asks this at the hello, before the session is bound.
+    #[must_use]
+    pub fn hold_refusal(
+        &self,
+        session: &PairedSession,
+    ) -> Option<Envelope<heimdall_contract::envelope::ErrorData>> {
+        use heimdall_contract::envelope::{NextAction, reason};
+        use heimdall_store::restore::HoldKind;
+        let held = self.store.transaction(|tx| {
+            let invitation = tx
+                .remote_client(&session.client)?
+                .and_then(|c| c.invitation)
+                .map(|i| i.as_str().to_owned());
+            let void = match &invitation {
+                Some(id) if session.pending => tx.restore_hold(HoldKind::Invitation, id)?.is_some(),
+                _ => false,
+            };
+            let quarantined = tx
+                .restore_hold(HoldKind::Client, session.client.as_str())?
+                .is_some();
+            Ok((void, quarantined))
+        });
+        let refuse = |reason: &str, message: &str| {
+            OpError::new(Code::CapabilityUnavailable, message.to_owned())
+                .with_reason(reason)
+                .with_effect(EffectStatus::None)
+                .with_next(NextAction {
+                    action: "owner_decision".to_owned(),
+                    ..NextAction::default()
+                })
+                .into_envelope()
+        };
+        match held {
+            Ok((true, _)) => Some(refuse(
+                reason::INVITATION_VOID_AFTER_RESTORE,
+                "this invitation was voided when the runner's state was restored: it cannot be \
+                 joined. Ask the runner's owner for a new invitation",
+            )),
+            Ok((false, true)) => Some(refuse(
+                reason::CLIENT_QUARANTINED_AFTER_RESTORE,
+                "this client was quarantined when the runner's state was restored, and it is not \
+                 admitted again: the runner's owner revokes it and invites this device again \
+                 (`heimdall environment revoke-client`, then `heimdall environment invite`)",
+            )),
+            Ok((false, false)) => None,
+            Err(_) => Some(
+                OpError::new(
+                    Code::StateUnavailable,
+                    "the runner's state store could not be read".to_owned(),
+                )
+                .with_effect(EffectStatus::None)
+                .into_envelope(),
+            ),
+        }
+    }
+
     /// The caller of a paired session (ADR-0012 §3.7): `{principal, role, remote_client}`,
     /// never attended, non-interactive.
     #[must_use]
@@ -1746,7 +1912,11 @@ impl PairedRunner {
         let answer = match verdict {
             Check::Refuse(r) => {
                 if matches!(r, Refusal::ClientRevoked | Refusal::InvitationExpired) {
-                    // Whatever revoked it, this client's other sessions end too.
+                    // Whatever revoked it, forget any cached time sample from it and end its
+                    // other sessions too.
+                    if let Some(rt) = &self.runtime {
+                        rt.time().invalidate_client(&session.client);
+                    }
                     self.revocations.send_modify(|n| *n = n.wrapping_add(1));
                 }
                 return Frame::Answer(refused(r));
@@ -1956,6 +2126,10 @@ impl PairedRunner {
         let Some(join) = JoinRequest::from_request(request) else {
             return refused(Refusal::NotAvailableRemotely);
         };
+        // ⟨M08 W4 SEC-3b, S2-03⟩ Before anything is read or written.
+        if let Some(refusal) = endpoint_refusal(join.iroh_endpoint.as_ref()) {
+            return refusal;
+        }
         let now = self.time_reading().await;
         // ⟨§18.7 item 16; ADR-0012 §3.2 "How the downgrade is kept"⟩ The policy check runs
         // before the commit, for an activation only, inside the commit's transaction: the
@@ -2258,6 +2432,10 @@ impl PairedRunner {
         else {
             return refused(Refusal::NotAvailableRemotely);
         };
+        // ⟨M08 W4 SEC-3b, S2-03⟩ Before anything is read or written.
+        if let Some(refusal) = endpoint_refusal(Some(&rotate.endpoint)) {
+            return refusal;
+        }
         let rotated = match heimdall_remote::invitations::rotate_endpoint(
             &self.store,
             self.environment(),
@@ -2360,22 +2538,14 @@ impl PairedRunner {
         }
     }
 
-    /// ⟨M06 W3; ADR-0006 §18.7 item 7⟩ A runner-local decision (`issuer_trust`, the time
-    /// source): the **local** owner only, and for the widening forms an attended session
-    /// (the CLI attends and asks for the typed `yes` first). A paired caller is refused
-    /// (`INTERACTION_REQUIRED`, reason `local_owner_required`, as `heimdall_remote::roles` refuses it before dispatch), a
-    /// local caller that is not the owner `role_insufficient`.
-    pub async fn runner_local(
+    /// ⟨M06 W3; ADR-0006 §18.7 item 7; M08 W4 SEC-3a⟩ A runner-local decision (`issuer_trust`,
+    /// the time source, owner enrollment, downgrade lift): caller identity and attendance for
+    /// widening forms were enforced once before the request fence in `dispatch::pre_fence_refusal`.
+    /// Source changes invalidate the runner's cached time sample and outstanding challenges.
+    pub(crate) async fn runner_local(
         &self,
-        caller: &Caller,
         request: heimdall_contract::remote::RunnerLocalRequest,
     ) -> Envelope<serde_json::Value> {
-        if caller.context.remote_client.is_some() {
-            return refused(Refusal::LocalOwnerRequired);
-        }
-        if !caller.context.has_global_access() {
-            return refused(Refusal::RoleInsufficient);
-        }
         if let heimdall_contract::remote::RunnerLocalRequest::EnrollOwner {
             client,
             public_key,
@@ -2388,18 +2558,27 @@ impl PairedRunner {
                 public_key: public_key.clone(),
                 iroh_endpoint: iroh_endpoint.clone(),
             };
-            return self.enroll_owner(caller.is_attended(), enrollment).await;
+            return self.enroll_owner(enrollment).await;
         }
         let store = Arc::clone(&self.store);
+        let runtime = self.runtime.clone();
         let now = self.clock.wall();
-        let attended = caller.is_attended();
         // ⟨§18.7 item 19⟩ The attended lift, judged on this runtime's own clock.
         let reading = ClockReading::of(self.clock.as_ref());
-        let applied = tokio::task::spawn_blocking(move || match &request {
-            heimdall_contract::remote::RunnerLocalRequest::PolicyRecheck { .. } => {
-                lift_downgrade(&store, &reading, attended)
+        let applied = tokio::task::spawn_blocking(move || {
+            use heimdall_contract::remote::RunnerLocalRequest;
+            let apply = || crate::runner::apply_runner_local(&store, now, &request);
+            match (&request, runtime) {
+                (RunnerLocalRequest::PolicyRecheck { .. }, _) => {
+                    apply_downgrade_lift(&store, &reading)
+                }
+                (
+                    RunnerLocalRequest::DesignateTimeSource { .. }
+                    | RunnerLocalRequest::ClearTimeSource,
+                    Some(rt),
+                ) => rt.time().change_source(apply),
+                _ => apply(),
             }
-            _ => crate::runner::runner_local(&store, now, attended, &request),
         })
         .await;
         match applied {
@@ -2416,18 +2595,11 @@ impl PairedRunner {
     }
 
     /// ⟨M06-W2-R02⟩ `runner_local.enroll_owner`: `remote init` while this runtime runs. The
-    /// attended local owner only (the CLI attends and asks for the typed `yes` first). The
-    /// records commit ([`enroll_owner`]); the line is then written by the runtime's own
+    /// attended local owner only (enforced before the fence in `dispatch::pre_fence_refusal`).
+    /// The records commit ([`enroll_owner`]); the line is then written by the runtime's own
     /// reconciler, under the line lock and from the row as it is then (so a revocation still
     /// wins); a first endpoint reaches the serve child by its replacement (U56-Q10).
-    async fn enroll_owner(
-        &self,
-        attended: bool,
-        enrollment: OwnerEnrollment,
-    ) -> Envelope<serde_json::Value> {
-        if !attended {
-            return refused(Refusal::InteractionRequired);
-        }
+    async fn enroll_owner(&self, enrollment: OwnerEnrollment) -> Envelope<serde_json::Value> {
         let Some(command) = self.options.command.clone() else {
             return refused(Refusal::LinesUnavailable);
         };
@@ -2615,6 +2787,10 @@ impl PairedRunner {
             Ok(t) => t,
             Err(r) => return refused(r),
         };
+        // ⟨M08 W4 SEC-3a, S2-02⟩ Forget any cached time sample from the revoked client at once.
+        if let Some(rt) = &self.runtime {
+            rt.time().invalidate_client(client);
+        }
         self.revocations.send_modify(|n| *n = n.wrapping_add(1));
         let iroh = match self.serve_control() {
             Some(serve) => serve.apply_narrowing().await,
@@ -3440,5 +3616,232 @@ mod adoption_window_tests {
         drop(policy);
         let restarted = RunnerPolicy::with_store(ManagementPolicy::Verified, served.clone());
         assert_eq!(restarted.current(), ManagementPolicy::OwnerOnly);
+    }
+}
+
+/// ⟨M08 W4 U2b-3b; W3-R01's W4 half⟩ A restore or a reset committed between the bridge's open
+/// of the database and its write.
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod restore_window_tests {
+    use std::sync::Mutex;
+
+    use heimdall_store::layout;
+    use heimdall_store::{FaultAction, FaultHook, FaultPoint, NoFaults};
+
+    use super::*;
+
+    /// What runs in the window: a restore of `backup`, or a reset.
+    enum Switch {
+        Restore(PathBuf),
+        Reset,
+    }
+
+    /// The hook of the bridge's store: at `BeforeTransaction` (the bridge has opened the
+    /// database the pointer named and checked its schema; its transaction has not begun) the
+    /// switch runs to completion, under the instance lock this test holds for it.
+    struct SwitchInTheWindow {
+        state_dir: PathBuf,
+        switch: Switch,
+        now: Timestamp,
+        done: Mutex<Option<String>>,
+    }
+
+    impl FaultHook for SwitchInTheWindow {
+        fn at(&self, point: FaultPoint) -> FaultAction {
+            let mut done = self.done.lock().unwrap();
+            if point == FaultPoint::BeforeTransaction && done.is_none() {
+                let name = match &self.switch {
+                    Switch::Restore(backup) => {
+                        crate::state_store::restore_locked(
+                            &self.state_dir,
+                            backup,
+                            self.now,
+                            false,
+                            std::time::Duration::from_secs(7 * 24 * 3600),
+                        )
+                        .unwrap_or_else(|e| panic!("the restore: {e}"))
+                        .current
+                        .name
+                    }
+                    Switch::Reset => {
+                        crate::state_store::reset_locked(&self.state_dir, self.now, false)
+                            .unwrap_or_else(|e| panic!("the reset: {e}"))
+                            .current
+                            .name
+                    }
+                };
+                *done = Some(name.as_str().to_owned());
+            }
+            FaultAction::Continue
+        }
+    }
+
+    fn downgrade(store: &Store) -> Option<String> {
+        store
+            .transaction(|tx| tx.runner_downgrade())
+            .unwrap()
+            .map(|d| d.cause)
+    }
+
+    /// `the_bridge_write_after_a_restore_or_reset_switch_fails_to_the_marker`: the pointer
+    /// no longer names the generation the bridge opened, so its write fails and the caller's
+    /// fallback queues the event in the marker; the generation now served carries the
+    /// downgrade once the marker is applied (for the restore, whose store is a runner's: the
+    /// carry-forward read the replaced generation before the bridge's write committed, so the
+    /// marker is the only way the event reaches it).
+    #[test]
+    fn the_bridge_write_after_a_restore_or_reset_switch_fails_to_the_marker() {
+        let at: Timestamp = "2026-11-27T09:00:00Z".parse().unwrap();
+        let cause = OwnerOnlyCause::SessionAgent;
+        for reset in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let home = dir.path().canonicalize().unwrap();
+            let paths = crate::Paths::under(&home);
+            paths.ensure().unwrap();
+            let opened =
+                crate::state_store::open_locked(&paths.state_dir, Arc::new(NoFaults), at).unwrap();
+            init_runner(&opened.store).unwrap();
+            let before = opened.current.name.as_str().to_owned();
+            drop(opened);
+            let backup = dir.path().join("backup.db");
+            Store::open_read_only(
+                &layout::db_path(&paths.state_dir).unwrap(),
+                Arc::new(NoFaults),
+            )
+            .unwrap()
+            .vacuum_into(&backup)
+            .unwrap();
+            let _lock = crate::InstanceLock::try_acquire(&paths.state_dir).unwrap();
+            let hook = Arc::new(SwitchInTheWindow {
+                state_dir: paths.state_dir.clone(),
+                switch: if reset {
+                    Switch::Reset
+                } else {
+                    Switch::Restore(backup)
+                },
+                now: at,
+                done: Mutex::new(None),
+            });
+            let recorded = record_owner_only_in_home_with_faults(&home, cause, at, hook.clone());
+            let switched = hook
+                .done
+                .lock()
+                .unwrap()
+                .take()
+                .expect("the switch ran in the window");
+            assert_ne!(switched, before);
+            assert_eq!(
+                layout::pointed_generation(&paths.state_dir)
+                    .unwrap()
+                    .unwrap()
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy(),
+                switched.as_str(),
+                "reset {reset}: the switch is in place"
+            );
+            assert!(
+                matches!(recorded, Err(heimdall_store::StoreError::Corrupt(_))),
+                "reset {reset}: the bridge's write after the switch did not fail: {recorded:?}"
+            );
+            // The caller's fallback: the event is queued in the marker.
+            note_unrecorded_downgrade(&paths.log_dir, cause, at).unwrap();
+            assert_eq!(
+                unrecorded_downgrade(&paths.log_dir).map(|n| n.cause),
+                Some(cause)
+            );
+            if !reset {
+                let served = Arc::new(
+                    Store::open(
+                        &layout::db_path(&paths.state_dir).unwrap(),
+                        Arc::new(NoFaults),
+                    )
+                    .unwrap(),
+                );
+                assert_eq!(
+                    downgrade(&served),
+                    None,
+                    "not carried: written after the read"
+                );
+                let policy = RunnerPolicy::with_store(ManagementPolicy::Verified, served.clone());
+                assert!(policy.marker_pending(), "the marker lowers the runner");
+                policy.drain_pending(at);
+                assert_eq!(
+                    downgrade(&served).as_deref(),
+                    Some(cause.token()),
+                    "the served generation carries the downgrade"
+                );
+                assert_eq!(policy.current(), ManagementPolicy::OwnerOnly);
+            }
+        }
+    }
+
+    /// ⟨M08 W4 SEC-3b; U2b-3b open item 1⟩
+    /// `the_bridges_own_transaction_refuses_after_a_restore_or_reset_switch_and_leaves_no_residue`:
+    /// the same window, at the store's write itself (no caller's re-check after it). The
+    /// bridge opened the database the pointer named; a restore or a reset switched the pointer
+    /// before the bridge's `BEGIN IMMEDIATE` began. The bridge's transaction must find that the
+    /// pointer no longer names the generation it opened and refuse **before** its upsert, so
+    /// the replaced generation holds no downgrade row (no residue): the event reaches the
+    /// served generation only through the caller's marker.
+    #[test]
+    fn the_bridges_own_transaction_refuses_after_a_restore_or_reset_switch_and_leaves_no_residue() {
+        let at: Timestamp = "2026-11-27T09:00:00Z".parse().unwrap();
+        let cause = OwnerOnlyCause::SessionPty;
+        for reset in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let home = dir.path().canonicalize().unwrap();
+            let paths = crate::Paths::under(&home);
+            paths.ensure().unwrap();
+            let opened =
+                crate::state_store::open_locked(&paths.state_dir, Arc::new(NoFaults), at).unwrap();
+            init_runner(&opened.store).unwrap();
+            drop(opened);
+            let backup = dir.path().join("backup.db");
+            let replaced_db = layout::db_path(&paths.state_dir).unwrap();
+            Store::open_read_only(&replaced_db, Arc::new(NoFaults))
+                .unwrap()
+                .vacuum_into(&backup)
+                .unwrap();
+            let _lock = crate::InstanceLock::try_acquire(&paths.state_dir).unwrap();
+            let hook = Arc::new(SwitchInTheWindow {
+                state_dir: paths.state_dir.clone(),
+                switch: if reset {
+                    Switch::Reset
+                } else {
+                    Switch::Restore(backup)
+                },
+                now: at,
+                done: Mutex::new(None),
+            });
+            // The store's write alone, on the database the bridge resolved before the switch.
+            let recorded = heimdall_store::ext_runner::bridge_record_runner_downgrade_with_faults(
+                &replaced_db,
+                cause.token(),
+                at,
+                hook.clone(),
+            );
+            assert!(
+                hook.done.lock().unwrap().is_some(),
+                "reset {reset}: the switch ran in the window"
+            );
+            assert_ne!(
+                layout::db_path(&paths.state_dir).unwrap(),
+                replaced_db,
+                "reset {reset}: another generation is current"
+            );
+            let replaced = Store::open_read_only(&replaced_db, Arc::new(NoFaults)).unwrap();
+            assert_eq!(
+                downgrade(&replaced),
+                None,
+                "reset {reset}: the bridge's write landed in the replaced generation (residue); \
+                 its result was {recorded:?}"
+            );
+            assert!(
+                matches!(recorded, Err(heimdall_store::StoreError::Corrupt(_))),
+                "reset {reset}: the bridge's transaction did not refuse: {recorded:?}"
+            );
+        }
     }
 }

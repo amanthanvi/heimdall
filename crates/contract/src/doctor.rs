@@ -512,6 +512,22 @@ pub mod finding {
         MANAGED_DIR_UNSAFE,
         ISSUER_STORE_ACCESS_DENIED,
     ];
+
+    /// ⟨M08 H5⟩ An integration entry (login entry, route helper, WSL helper, or runner
+    /// forced command) points to an executable path that no longer holds this executable,
+    /// reported with its repair command and never silently rewritten (ADR-0014 §3.2 item 12,
+    /// §3.4).
+    pub const EXECUTABLE_MOVED: &str = crate::lifecycle::EXECUTABLE_MOVED;
+
+    /// ⟨M08 U2b-4; W4-RF4, review W4B-8⟩ The rollback preview's warning that Heimdall's Git
+    /// include block was moved to the other global Git file, which the rollback leaves for the
+    /// owner to remove (ADR-0014 §3.4). The same token is the residue kind uninstall lists
+    /// (`crate::lifecycle::residue_kind::GIT_BLOCK_MOVED`).
+    pub const GIT_BLOCK_MOVED: &str = crate::lifecycle::residue_kind::GIT_BLOCK_MOVED;
+
+    /// ⟨M08⟩ The findings M08 adds (ADR-0014 H5; ⟨W4-RF4⟩ U2b-4's moved Git block); [`ALL`]
+    /// stays M02's list.
+    pub const M08: &[&str] = &[EXECUTABLE_MOVED, GIT_BLOCK_MOVED];
 }
 
 /// How a probe level ended.
@@ -707,6 +723,18 @@ mod tests {
         }
         assert_eq!(finding::ALL.len(), 40);
         assert!(!seen.contains("inherited_identities"), "withdrawn in r2");
+        // ⟨W4B-8⟩ The later milestones' findings share the namespace: unique across every
+        // list, snake_case. The rollback preview's moved Git block is one of them, so a
+        // setup plan's finding code is one of `finding`'s values.
+        for code in finding::M03.iter().chain(finding::M04).chain(finding::M08) {
+            assert!(
+                code.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b == b'_' || b.is_ascii_digit()),
+                "{code}"
+            );
+            assert!(seen.insert(*code), "duplicate {code}");
+        }
+        assert!(finding::M08.contains(&"git_block_moved"));
     }
 
     #[test]

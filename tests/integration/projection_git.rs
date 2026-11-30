@@ -4871,3 +4871,200 @@ fn native_writer_refuses_a_distribution_intent() {
     ));
     assert_eq!(fx.tree(), before, "nothing was written");
 }
+
+/// ⟨W4B-2; the W4B reviewer's probe, kept⟩ ADR-0007 §12.41 item 2: when the recorded global
+/// Git file holds no block, the rollback removes P_git alone, whatever the state of the other
+/// global Git file. Here the owner removed Heimdall's block from `~/.gitconfig` by hand, and the
+/// other file (`$XDG_CONFIG_HOME/git/config`) cannot be read: a dotfile manager's link whose
+/// target is gone (the probe's case, Unix), or a directory (every platform). Heimdall never
+/// wrote that file. The check for a moved block is best-effort: the rollback is planned (P_git's
+/// removal only), and the file it could not check is named in a finding. The control is the
+/// same unreadable file with the block still in the recorded file.
+#[test]
+fn rollback_removes_p_git_alone_whatever_the_other_global_git_file() {
+    let original = b"[user]\n\tname = Scratch\n";
+    let mut cases = vec!["directory"];
+    if cfg!(unix) {
+        cases.push("dangling link");
+    }
+    for case in cases {
+        for block_removed_by_owner in [false, true] {
+            let fx = Fx::new();
+            std::fs::write(fx.global(), original).unwrap();
+            let (intent, sink) = apply_git(&fx);
+            if block_removed_by_owner {
+                std::fs::write(fx.global(), original).unwrap();
+            }
+            let xdg = fx.xdg_dir().join("git").join("config");
+            create_owner_only_dir_all(xdg.parent().unwrap());
+            if case == "directory" {
+                create_owner_only_dir_all(&xdg);
+            } else {
+                #[cfg(unix)]
+                std::os::unix::fs::symlink(
+                    fx.home_dir().join("dotfiles-gone").join("gitconfig"),
+                    &xdg,
+                )
+                .unwrap();
+            }
+            let preview = fx.writer().preview(
+                &fx.spec(Some(record_of(&fx, &intent, &sink))),
+                &PreviewIntent::Rollback {
+                    keep_key_files: true,
+                    items: [ProjectionItem::Git].into_iter().collect(),
+                    distribution: None,
+                },
+            );
+            let plan = preview.unwrap_or_else(|e| {
+                panic!(
+                    "{case}, block_removed_by_owner={block_removed_by_owner}: the rollback was \
+                     refused over a file Heimdall never wrote: {e:?}"
+                )
+            });
+            if block_removed_by_owner {
+                assert_eq!(git_steps(&plan), vec![FileRole::GitManaged], "{case}");
+                assert!(
+                    plan.view
+                        .findings
+                        .iter()
+                        .any(|f| f.code == finding::GIT_CONFIG_UNREADABLE
+                            && f.message.contains("git/config")),
+                    "{case}: the unchecked other file is not named: {:?}",
+                    plan.view.findings
+                );
+            }
+        }
+    }
+}
+
+/// ⟨W4B-2⟩ A file the rollback must read and cannot (here the recorded global Git file, which
+/// is a directory) refuses the preview, and the refusal names the file.
+#[test]
+fn a_rollback_refusal_names_the_file_it_could_not_read() {
+    let fx = Fx::new();
+    std::fs::write(fx.global(), b"[user]\n\tname = Scratch\n").unwrap();
+    let (intent, sink) = apply_git(&fx);
+    std::fs::remove_file(fx.global()).unwrap();
+    create_owner_only_dir_all(&fx.global());
+    let preview = fx.writer().preview(
+        &fx.spec(Some(record_of(&fx, &intent, &sink))),
+        &PreviewIntent::Rollback {
+            keep_key_files: true,
+            items: [ProjectionItem::Git].into_iter().collect(),
+            distribution: None,
+        },
+    );
+    match preview {
+        Err(heimdall_app::ports::PreviewError::Unavailable(message)) => assert!(
+            message.contains(".gitconfig"),
+            "the refusal does not name the file: {message}"
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// ⟨M08 U2b-4; ADR-0014 §3.4; ADR-0007 §12.41 Git residual 1⟩ When the owner moved
+/// Heimdall's Git include block from the recorded global file to the other global Git file
+/// (in either direction, and whether the recorded file was restored or deleted), rollback
+/// reports `git_block_moved` with provenance, removes `P_git` alone, and leaves the moved
+/// block untouched for the owner to remove by hand.
+#[test]
+fn rollback_reports_a_moved_git_block() {
+    use heimdall_contract::doctor::FindingSeverity;
+    use heimdall_contract::lifecycle::residue_kind::GIT_BLOCK_MOVED;
+
+    // Direction 1: applied to ~/.gitconfig, owner moved B_git to $XDG_CONFIG_HOME/git/config.
+    for delete_recorded in [false, true] {
+        let fx = Fx::new();
+        let original = b"[user]\n\tname = Scratch\n";
+        std::fs::write(fx.global(), original).unwrap();
+        let (intent, sink) = apply_git(&fx);
+        let with_block = std::fs::read(fx.global()).unwrap();
+        let xdg = create_xdg(&fx, &with_block);
+        if delete_recorded {
+            std::fs::remove_file(fx.global()).unwrap();
+        } else {
+            std::fs::write(fx.global(), original).unwrap();
+        }
+
+        let plan = rollback_git(&fx, &intent, &sink);
+        assert_eq!(
+            git_steps(&plan),
+            vec![FileRole::GitManaged],
+            "delete_recorded={delete_recorded}: rollback plans P_git removal only"
+        );
+        let finding = plan
+            .view
+            .findings
+            .iter()
+            .find(|f| f.code == GIT_BLOCK_MOVED)
+            .unwrap_or_else(|| {
+                panic!(
+                    "delete_recorded={delete_recorded}: expected {GIT_BLOCK_MOVED} finding, got {:?}",
+                    plan.view.findings
+                )
+            });
+        assert_eq!(finding.severity, FindingSeverity::Warning);
+        assert!(finding.provenance.is_some(), "{finding:?}");
+        assert!(
+            finding
+                .provenance
+                .as_ref()
+                .unwrap()
+                .path_display
+                .contains("git/config")
+                || finding
+                    .provenance
+                    .as_ref()
+                    .unwrap()
+                    .path_display
+                    .contains("git\\config"),
+            "{:?}",
+            finding.provenance
+        );
+
+        let r = fx
+            .writer()
+            .apply(&plan.intent(), &mut Sink::default())
+            .unwrap();
+        assert!(applied_git(&r.items), "{r:?}");
+        assert_eq!(
+            std::fs::read(&xdg).unwrap(),
+            with_block,
+            "rollback never edits the other global file where the owner moved B_git"
+        );
+    }
+
+    // Direction 2: applied to $XDG_CONFIG_HOME/git/config, owner moved B_git to ~/.gitconfig.
+    let fx = Fx::new();
+    let original = b"[user]\n\tname = Xdg\n";
+    let xdg = create_xdg(&fx, original);
+    let (intent, sink) = apply_git(&fx);
+    let with_block = std::fs::read(&xdg).unwrap();
+    write_private(&fx.global(), &with_block);
+    write_private(&xdg, original);
+
+    let plan = rollback_git(&fx, &intent, &sink);
+    assert_eq!(git_steps(&plan), vec![FileRole::GitManaged]);
+    let finding = plan
+        .view
+        .findings
+        .iter()
+        .find(|f| f.code == GIT_BLOCK_MOVED)
+        .unwrap_or_else(|| panic!("expected {GIT_BLOCK_MOVED}, got {:?}", plan.view.findings));
+    assert_eq!(finding.severity, FindingSeverity::Warning);
+    assert!(
+        finding
+            .provenance
+            .as_ref()
+            .is_some_and(|p| p.path_display.contains(".gitconfig")),
+        "{:?}",
+        finding.provenance
+    );
+    let r = fx
+        .writer()
+        .apply(&plan.intent(), &mut Sink::default())
+        .unwrap();
+    assert!(applied_git(&r.items), "{r:?}");
+    assert_eq!(std::fs::read(fx.global()).unwrap(), with_block);
+}

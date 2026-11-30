@@ -167,6 +167,8 @@ impl Home {
         }
         cmd.env_remove("HEIMDALL_LOG");
         cmd.env("HEIMDALL_HOME", self.path());
+        // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+        cmd.envs(heimdall_testkit::home::fixture_store_env(self.path()));
         for (k, v) in &self.env {
             cmd.env(k, v);
         }

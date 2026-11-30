@@ -29,6 +29,7 @@ use heimdall_contract::request::PolicyAction;
 use heimdall_contract::{Code, Timestamp};
 use heimdall_domain::decision::{DecisionKind, DecisionRecord, DecisionState};
 use heimdall_domain::policy::{ScopeDelta, StandingPolicy, coalescing_key};
+use heimdall_domain::time::Instants;
 use heimdall_domain::workspace::{DecisionBasis, DecisionCooldown};
 use heimdall_store::Txn;
 
@@ -99,7 +100,9 @@ impl Extension {
 
 /// ⟨M05⟩ Raise, join or refuse the review of `delta` on `policy` for a requester in
 /// `environment`, inside the caller's transaction at the caller's assessed `now` (no
-/// record is written under uncertain time: the caller refuses first). `own` is the
+/// record is written under uncertain time: the caller refuses first). ⟨M08 W4-RF3,
+/// W4C-R4⟩ A cooldown or a pending record is judged live at `now.comparison`; a new
+/// record's `created_at` and `expires_at` come from `now.base`. `own` is the
 /// runtime's environment (admission of the delta's environments); `decision_id` and
 /// `lifetime` are the new record's, if one is written.
 ///
@@ -117,7 +120,7 @@ pub(crate) fn raise_extension(
     own: &EnvironmentId,
     environment: &EnvironmentId,
     delta: &ScopeDelta,
-    now: Timestamp,
+    now: Instants,
     decision_id: DecisionId,
     lifetime: Duration,
 ) -> heimdall_store::Result<Result<Extension, OpError>> {
@@ -154,7 +157,7 @@ pub(crate) fn raise_extension(
     }
     let key = coalescing_key(&p.id, p.revision, environment, &added);
     if let Some(c) = tx.decision_cooldown(&key)? {
-        if now < c.until && c.revision == p.revision {
+        if now.comparison < c.until && c.revision == p.revision {
             return Ok(Ok(Extension::Cooldown {
                 decision: c.decision,
                 retry_after: c.until,
@@ -166,7 +169,7 @@ pub(crate) fn raise_extension(
     let current = tx.authority_generation()?;
     let existing = tx.pending_decisions()?.into_iter().find(|d| {
         matches!(&d.kind, DecisionKind::WidenPolicy { action: a } if *a == action)
-            && now < d.expires_at
+            && now.comparison < d.expires_at
             && d.generation == current
     });
     if let Some(d) = existing {
@@ -193,8 +196,8 @@ pub(crate) fn raise_extension(
         id: decision_id,
         kind: DecisionKind::WidenPolicy { action },
         generation: current,
-        created_at: now,
-        expires_at: plus(now, lifetime),
+        created_at: now.base,
+        expires_at: plus(now.base, lifetime),
         state: DecisionState::Pending,
         decided_at: None,
     };
@@ -289,7 +292,7 @@ impl Operations {
         let pid = policy.clone();
         self.write(move |tx, emit| {
             let now = match gate.check(tx)? {
-                Ok(s) => s.wall(),
+                Ok(s) => s.instants(),
                 Err(u) => return Ok(Err(uncertain(&u))),
             };
             let Some(p) = tx.policy(&pid)? else {

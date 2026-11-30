@@ -395,10 +395,11 @@ fn is_root(members: &Members, id: &GrantId) -> bool {
 
 /// The commit time, read inside the commit transaction: the gate's accepted time, else
 /// the raw wall clock (as `Operations::narrowing_now`; narrowing never waits for safe
-/// time).
+/// time). ⟨M08 W4-RF3, W4C-R4⟩ A recorded instant (and the report's elapsed time, measured
+/// from a raw `requested_at`): the raw safe reading, never the high-water mark.
 pub(super) fn commit_time(gate: &TxnGate, tx: &mut Txn<'_>) -> heimdall_store::Result<Timestamp> {
     Ok(match gate.check(tx)? {
-        Ok(s) => s.wall(),
+        Ok(s) => s.base_wall(),
         Err(_) => gate.clock().wall(),
     })
 }
@@ -1001,7 +1002,7 @@ pub(super) fn policy_reader(env: EnvironmentId, action: PolicyAction) -> SetRead
         };
         let mut out: Vec<GrantId> = Vec::new();
         let mut seen: BTreeSet<GrantId> = BTreeSet::new();
-        for g in tx.grants_due(Timestamp::MAX)? {
+        for g in tx.live_grants()? {
             if !g.state.permits_use() || seen.contains(&g.id) {
                 continue;
             }
@@ -1059,7 +1060,7 @@ fn removes_permission(old: &EnvironmentPermissions, new: &EnvironmentPermissions
 fn live_grants_of(tx: &mut Txn<'_>, env: &EnvironmentId) -> heimdall_store::Result<Vec<GrantId>> {
     let mut out: Vec<GrantId> = Vec::new();
     let mut seen: BTreeSet<GrantId> = BTreeSet::new();
-    for g in tx.grants_due(Timestamp::MAX)? {
+    for g in tx.live_grants()? {
         if !g.state.permits_use() || g.environment != *env || seen.contains(&g.id) {
             continue;
         }
@@ -1181,7 +1182,9 @@ impl Operations {
 impl Operations {
     /// ⟨§17.16 R1⟩ The policy write of `Operations::policy`: every action commits
     /// through the narrowing protocol over [`policy_reader`]'s set (empty, so the
-    /// zero-gate commit, unless the action narrows the stored policy).
+    /// zero-gate commit, unless the action narrows the stored policy). ⟨M08 W4 SEC-4,
+    /// S3-03⟩ The commit gets the protocol's [`CommitCtx`], so the grants a cutoff
+    /// withdraws have their keys destroyed under the gates, as the targeted form's do.
     pub(super) async fn policy_commit<R, F>(
         &self,
         req: &PolicyAction,
@@ -1190,18 +1193,16 @@ impl Operations {
     ) -> Result<R, OpError>
     where
         R: Send + 'static,
-        F: FnOnce(&mut Txn<'_>, &mut Emit) -> heimdall_store::Result<R> + Send + 'static,
+        F: FnOnce(&mut Txn<'_>, &mut Emit, &mut CommitCtx) -> heimdall_store::Result<R>
+            + Send
+            + 'static,
     {
         let kind = match req {
             PolicyAction::Cutoff { .. } => NarrowingKind::Cutoff,
             _ => NarrowingKind::Policy,
         };
         let reader = policy_reader(self.environment().clone(), req.clone());
-        let n = self
-            .narrow(kind, requested_at, reader, move |tx, emit, _| {
-                commit(tx, emit)
-            })
-            .await?;
+        let n = self.narrow(kind, requested_at, reader, commit).await?;
         Ok(n.value)
     }
 }

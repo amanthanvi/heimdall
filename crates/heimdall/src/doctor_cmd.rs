@@ -1,8 +1,11 @@
 //! `heimdall doctor` (m02-plan U9; ADR-0007 §6; spec §10.2).
 //!
 //! The doctor runs **in this process** (`heimdall_localenv::doctor::run`): it never
-//! starts the runtime and reads the store **read-only** (`Store::open_read_only`, which
-//! never creates, migrates or repairs). Its [`LocalContext`] is filled here (ADR-0007
+//! starts the runtime and reads the store **read-only**, never creating, migrating or
+//! repairing it (⟨M08 W4-RF1, U6b ruling 1⟩ through [`open_db_holding_instance_lock`], which
+//! writes no file of the store's family into a home whose runtime is stopped, and there holds
+//! the instance lock while it reads; ⟨M08 W4-RF1b⟩ only the doctor and the support bundle open
+//! the store that way). Its [`LocalContext`] is filled here (ADR-0007
 //! §12.17 item 10): the account's SSH paths (or, in a debug build's test
 //! configuration, `HEIMDALL_TEST_SSH_HOME`, with the isolation-only client arguments
 //! `-F`, the two known-hosts files and `BatchMode`, ADR-0007 §9), this process's
@@ -74,7 +77,7 @@ use std::path::PathBuf;
 use heimdall_contract::Timestamp;
 use heimdall_contract::catalog::{CatalogRequest, WithdrawReason};
 use heimdall_contract::doctor::{AliasDefinition, DoctorReport, Finding, FindingSeverity, finding};
-use heimdall_contract::envelope::{Envelope, NextAction, ResourceRef, Warning};
+use heimdall_contract::envelope::{Envelope, NextAction, ResourceRef, Warning, reason};
 use heimdall_contract::ids::IdentityId;
 use heimdall_contract::provider::{InteractionKind, ProbeLevel};
 use heimdall_contract::request::Request;
@@ -122,7 +125,7 @@ pub(crate) fn run(ctx: &Ctx, args: DoctorArgs) -> ExitCode {
             Err(_) => return usage("unknown probe level").emit(ctx),
         }
     }
-    let local = match local_context(ctx) {
+    let local = match local_context(ctx, open_store_holding_instance_lock) {
         Ok(l) => l,
         Err(o) => return o.emit(ctx),
     };
@@ -139,19 +142,52 @@ pub(crate) fn run(ctx: &Ctx, args: DoctorArgs) -> ExitCode {
         redact: args.redact,
     };
     let mut local = local;
-    local.managed = managed_facts(ctx);
+    local.managed = managed_facts(ctx, open_store_holding_instance_lock);
     let mut prompt = TerminalPrompt;
     crate::setup_cmd::block(ctx, doctor(ctx, &local, request, &mut prompt))
 }
 
-/// Authorize, run, record lapses, render.
+/// ⟨M08 W4-RF1, W4U-06⟩ Whether a doctor run may contact a running runtime (it never starts
+/// one): `heimdall doctor` may (the issuer's status, a lapse's record); the support bundle's
+/// doctor pass never does (ADR-0014 §5.1), and the bundle records what it did not collect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RuntimeContact {
+    /// A running runtime may be asked (never started).
+    Allowed,
+    /// No connection to a runtime is made.
+    Never,
+}
+
+/// Authorize, run, record lapses, render ([`doctor_with`], a running runtime may be asked).
 pub(crate) async fn doctor<P: Prompter>(
     ctx: &Ctx,
     local: &LocalContext,
     request: DoctorRequest,
     p: &mut P,
 ) -> Outcome {
+    doctor_with(ctx, local, request, p, RuntimeContact::Allowed).await
+}
+
+/// Authorize, run, record lapses, render; `contact` says whether a running runtime may be
+/// asked ([`RuntimeContact`]).
+pub(crate) async fn doctor_with<P: Prompter>(
+    ctx: &Ctx,
+    local: &LocalContext,
+    request: DoctorRequest,
+    p: &mut P,
+    contact: RuntimeContact,
+) -> Outcome {
     let wants_real_tree = REAL_TREE.iter().any(|l| request.levels.contains(l));
+    // ⟨M08 W4-RF4; J74-1⟩ A real-tree probe's client carries the scratch `-F` only under
+    // `HEIMDALL_TEST_SSH_HOME` (Windows debug builds: `testcfg::inbox_client_guard`).
+    if wants_real_tree
+        && let Err(m) = crate::testcfg::inbox_client_guard(
+            &|n| std::env::var_os(n),
+            crate::testcfg::InboxLaunch::ScratchConfig,
+        )
+    {
+        return usage(&m);
+    }
     // ADR-0007 §12.31 item 2 (Q02): a skipped authorization never authorizes. The run is
     // given the flag only when the step authorized; otherwise it runs without it (so no
     // real-tree level can run, whatever its own pass sees) and every real-tree record is
@@ -183,7 +219,7 @@ pub(crate) async fn doctor<P: Prompter>(
     if let Some(reason) = not_authorized {
         decline_real_tree(&mut report, reason);
     }
-    if request.levels.contains(&ProbeLevel::Agent) {
+    if contact == RuntimeContact::Allowed && request.levels.contains(&ProbeLevel::Agent) {
         record_lapses(ctx, &mut report).await;
     }
     // ⟨ADR-0008 §17.25 item 13⟩ Only where managed certificates are set up (an issuer CA
@@ -195,10 +231,17 @@ pub(crate) async fn doctor<P: Prompter>(
     }
     // ⟨ADR-0008 §17.28 item 6⟩ The issuer's access-list denial, as the running runtime's
     // `issuer.status` reports it (never starting one; the doctor never reads a CA key).
-    if ca_registered(ctx)
+    // ⟨M08 W4-RF1, W4U-06⟩ Only when the run may contact a runtime.
+    if contact == RuntimeContact::Allowed
+        && ca_registered(ctx)
         && let Some(f) = issuer_store_finding(ctx).await
     {
         report.findings.push(f);
+    }
+    // ⟨M08 U2b-3b; ADR-0014 H4⟩ A damaged or newer store, or a damaged request ledger, with
+    // its recovery choices (read only; the doctor never repairs it).
+    if let Some(f) = state_store_finding(ctx) {
+        report.findings.insert(0, f);
     }
     // ⟨M06 W3; ADR-0012 §2.1 ⟨2026-11-21⟩⟩ The Iroh serve port the last start could not bind,
     // read read-only from the store (the runtime recorded it; it is never started here).
@@ -208,6 +251,7 @@ pub(crate) async fn doctor<P: Prompter>(
     // ⟨M06 W3; ADR-0012 §7.4 ⟨2026-11-21⟩⟩ A delivered cutoff that fired early because the
     // runner's time was uncertain stays fired; say so (read-only, from the store).
     report.findings.extend(early_cutoff_findings(ctx));
+    report.findings.extend(report_over_limit_findings(ctx));
     // ⟨ADR-0006 §18.7 "Also ruled", 2026-11-21⟩ A runner whose home, `~/.ssh` or
     // authorized_keys would fail sshd's `StrictModes`: reported, never fixed.
     if let Some(f) = runner_strict_modes_finding(ctx) {
@@ -223,6 +267,11 @@ pub(crate) async fn doctor<P: Prompter>(
     if let Some(f) = runner_downgrade_unrecorded_finding(ctx) {
         report.findings.push(f);
     }
+    // ⟨M08 U2b-4; ADR-0014 §3.2 item 12, §3.4, H5⟩ Any owned integration entry left at an
+    // old executable path is reported with its repair command, never silently rewritten.
+    report
+        .findings
+        .extend(executable_moved_findings(ctx, local, request.redact));
     let value = serde_json::to_value(&report).unwrap_or_default();
     let human = output::render_doctor(&value);
     let mut env = Envelope::ok(value);
@@ -387,7 +436,7 @@ fn decline_real_tree(report: &mut DoctorReport, reason: &'static str) {
 /// `interaction_declaration_lapsed` with `recorded: true|false` (module docs).
 async fn record_lapses(ctx: &Ctx, report: &mut DoctorReport) {
     let lapsed: Vec<(String, IdentityId, u64)> = {
-        let Ok(store) = open_store(ctx) else {
+        let Ok(store) = open_store_holding_instance_lock(ctx) else {
             return;
         };
         let now = Timestamp::now();
@@ -510,12 +559,141 @@ fn isolation(paths: &SshPaths) -> Vec<OsString> {
     ]
 }
 
+/// ⟨M08 W4-RF1, U6b ruling 1 (W4U-05), W4U-07; W4-RF1b⟩ The store opened read-only for one read
+/// ([`open_store_read_only`], or [`open_store_holding_instance_lock`] for `heimdall doctor` and
+/// the support bundle): it dereferences to the store, and holds the instance lock for as long as
+/// it lives when the open took it.
+pub(crate) struct ReadOnlyStore {
+    store: Store,
+    _lock: Option<heimdall_runtime::InstanceLock>,
+}
+
+impl std::ops::Deref for ReadOnlyStore {
+    type Target = Store;
+
+    fn deref(&self) -> &Store {
+        &self.store
+    }
+}
+
+/// ⟨M08 W4-RF1, W4U-07⟩ Whether a runtime holds the instance lock of `state_dir`: the lock,
+/// taken here without blocking when none does (released when it is dropped).
+enum Quiet {
+    /// No runtime holds it: this process does now, so none can start meanwhile.
+    Held(heimdall_runtime::InstanceLock),
+    /// A runtime holds it: it serves the store.
+    Running,
+    /// No runtime has ever started in this home (no lock file, and none is created here), or
+    /// the lock could not be tried.
+    Unknown,
+}
+
+fn quiet(state_dir: &std::path::Path) -> Quiet {
+    // Taking the lock creates its file when it is missing: never in a home whose runtime has
+    // not started (that would write into it).
+    if std::fs::symlink_metadata(state_dir.join("service.lock")).is_err() {
+        return Quiet::Unknown;
+    }
+    match heimdall_runtime::InstanceLock::try_acquire(state_dir) {
+        Ok(lock) => Quiet::Held(lock),
+        Err(heimdall_runtime::instance::InstanceError::AlreadyRunning) => Quiet::Running,
+        Err(_) => Quiet::Unknown,
+    }
+}
+
+/// ⟨M08 W4-RF1, U6b ruling 1 (W4U-05), W4U-07⟩ Open `db`, the store of `state_dir`, for a
+/// diagnostic read (`heimdall doctor`, and the support bundle's doctor pass and store read)
+/// that writes nothing into a home whose runtime is stopped. ⟨M08 W4-RF1b⟩ For those two only,
+/// and never across a prompt: while it holds the instance lock, a runtime start is refused
+/// (`service_cmd`'s refusal says so). Every other reader opens [`open_store_read_only`].
+///
+/// * **a runtime holds the instance lock** (it serves the store, whose log and index exist):
+///   the normal read-only open ([`Store::open_read_only`]);
+/// * **no runtime holds it:** this open takes it without blocking, for as long as the
+///   returned store lives, so no runtime starts under the read, and opens the store
+///   quiescent ([`Store::open_read_only_quiescent`]: with no write-ahead log, an immutable
+///   open that creates no file of the family). A verdict of that open (damaged, newer or
+///   older, a fenced family) is the store's own and is returned as it is; any other failure
+///   (a family the no-write open cannot read, such as a log left without its index) falls
+///   back to the read-only open, still under the lock;
+/// * **no runtime has ever started here** (no lock file) or the lock cannot be tried: the
+///   quiescent open without the lock. A lost race with a runtime starting meanwhile fails
+///   safe: any failure falls back to the read-only open (which may create the log and its
+///   index), never to a report of damage that is not there.
+///
+/// # Errors
+/// The store's.
+pub(crate) fn open_db_holding_instance_lock(
+    state_dir: &std::path::Path,
+    db: &std::path::Path,
+) -> Result<ReadOnlyStore, heimdall_store::StoreError> {
+    use heimdall_store::StoreError;
+    let faults = || std::sync::Arc::new(heimdall_store::NoFaults);
+    let unlocked = |store| ReadOnlyStore { store, _lock: None };
+    match quiet(state_dir) {
+        Quiet::Running => Store::open_read_only(db, faults()).map(unlocked),
+        Quiet::Held(lock) => match Store::open_read_only_quiescent(db, faults()) {
+            Ok(store) => Ok(ReadOnlyStore {
+                store,
+                _lock: Some(lock),
+            }),
+            Err(
+                e @ (StoreError::Corrupt(_)
+                | StoreError::NewerSchema { .. }
+                | StoreError::OlderSchema { .. }
+                | StoreError::AdoptionFenced),
+            ) => Err(e),
+            Err(_) => Store::open_read_only(db, faults()).map(|store| ReadOnlyStore {
+                store,
+                _lock: Some(lock),
+            }),
+        },
+        Quiet::Unknown => Store::open_read_only_quiescent(db, faults())
+            .or_else(|_| Store::open_read_only(db, faults()))
+            .map(unlocked),
+    }
+}
+
+/// ⟨M08 W4-RF1, W4U-07⟩ Run `read` while no runtime can start in `state_dir`: under the
+/// instance lock when no runtime holds it (taken without blocking, released after `read`).
+/// ⟨M08 W4-RF1b⟩ The doctor's only.
+fn while_holding_instance_lock<T>(state_dir: &std::path::Path, read: impl FnOnce() -> T) -> T {
+    let lock = quiet(state_dir);
+    let out = read();
+    drop(lock);
+    out
+}
+
+/// How a reader opens the state store ([`open_store_read_only`] or
+/// [`open_store_holding_instance_lock`]); [`local_context`]'s caller names one.
+pub(crate) type OpenStore = fn(&Ctx) -> Result<ReadOnlyStore, String>;
+
 /// The state store, opened read-only (never created, migrated or repaired), where the
-/// pointer names it (⟨M08 U2b-1⟩ `heimdall_store::layout::db_path`).
-pub(crate) fn open_store(ctx: &Ctx) -> Result<Store, String> {
+/// pointer names it (⟨M08 U2b-1⟩ `heimdall_store::layout::db_path`), for `heimdall doctor`
+/// and the support bundle's doctor pass **only** (⟨M08 W4-RF1b⟩): through
+/// [`open_db_holding_instance_lock`], which writes no file of the store's family into a
+/// stopped home, and there holds the instance lock for as long as the store lives (a runtime
+/// start meanwhile is refused).
+pub(crate) fn open_store_holding_instance_lock(ctx: &Ctx) -> Result<ReadOnlyStore, String> {
+    let paths = ctx.paths().map_err(|_| "paths".to_owned())?;
+    // ⟨M08 W4-RF1, U6b ruling 1⟩ One helper for every diagnostic read: no file of the
+    // store's family is written into a stopped home.
+    heimdall_store::layout::db_path(&paths.state_dir)
+        .and_then(|db| open_db_holding_instance_lock(&paths.state_dir, &db))
+        .map_err(|e| e.to_string())
+}
+
+/// ⟨M08 W4-RF1b, W4-RF1 question 5⟩ The state store, opened read-only as every reader but
+/// `heimdall doctor` and the support bundle opens it (`catalog_cmd`, `setup_cmd`), with the
+/// open it had before W4-RF1: `Store::open_read_only` (never created, migrated or repaired)
+/// where the pointer names it. It **never takes the instance lock**, so a runtime can start
+/// while it is open (setup's service-start step, for one). In a home whose runtime is stopped,
+/// SQLite may create the store's log and its index, as before W4-RF1.
+pub(crate) fn open_store_read_only(ctx: &Ctx) -> Result<ReadOnlyStore, String> {
     let paths = ctx.paths().map_err(|_| "paths".to_owned())?;
     heimdall_store::layout::db_path(&paths.state_dir)
         .and_then(|db| Store::open_read_only(&db, std::sync::Arc::new(heimdall_store::NoFaults)))
+        .map(|store| ReadOnlyStore { store, _lock: None })
         .map_err(|e| e.to_string())
 }
 
@@ -530,8 +708,8 @@ fn locator(e: &heimdall_contract::provider::EndpointRef) -> EndpointLocator {
 
 /// The catalog as the doctor reads it (module docs); empty when the store cannot be
 /// read (no state yet, or another schema), which the report then simply lacks.
-pub(crate) fn catalog(ctx: &Ctx, config_dir: &std::path::Path) -> Vec<CatalogAlias> {
-    let Ok(store) = open_store(ctx) else {
+fn catalog(ctx: &Ctx, config_dir: &std::path::Path, open: OpenStore) -> Vec<CatalogAlias> {
+    let Ok(store) = open(ctx) else {
         return Vec::new();
     };
     let now = Timestamp::now();
@@ -587,8 +765,11 @@ pub(crate) fn catalog(ctx: &Ctx, config_dir: &std::path::Path) -> Vec<CatalogAli
         .collect()
 }
 
-/// The doctor's [`LocalContext`] (module docs; ADR-0007 §12.17 item 10).
-pub(crate) fn local_context(ctx: &Ctx) -> Result<LocalContext, Outcome> {
+/// The doctor's [`LocalContext`] (module docs; ADR-0007 §12.17 item 10). ⟨M08 W4-RF1b⟩ `open`
+/// is how its store reads open the store: [`open_store_holding_instance_lock`] for `heimdall
+/// doctor` and the support bundle's doctor pass, [`open_store_read_only`] for every other
+/// caller.
+pub(crate) fn local_context(ctx: &Ctx, open: OpenStore) -> Result<LocalContext, Outcome> {
     let hooks = crate::testcfg::launch_hooks(&|n| std::env::var_os(n))
         .map_err(|m| crate::setup_cmd::usage(&m))?;
     let paths = ssh_paths(&hooks)?;
@@ -605,9 +786,9 @@ pub(crate) fn local_context(ctx: &Ctx) -> Result<LocalContext, Outcome> {
     );
     local.client_isolation = isolation;
     local.managed_file = Some(heimdall.config_dir.join("ssh_config"));
-    local.catalog = catalog(ctx, &heimdall.config_dir);
-    local.routes_unused = routes_unused(ctx);
-    local.alias_case_collisions = alias_case_collisions(ctx);
+    local.catalog = catalog(ctx, &heimdall.config_dir, open);
+    local.routes_unused = routes_unused(ctx, open);
+    local.alias_case_collisions = alias_case_collisions(ctx, open);
     Ok(local)
 }
 
@@ -616,11 +797,12 @@ pub(crate) fn local_context(ctx: &Ctx) -> Result<LocalContext, Outcome> {
 /// `alias_collision` report. Read from the store read-only; empty when it cannot be read.
 fn alias_case_collisions(
     ctx: &Ctx,
+    open: OpenStore,
 ) -> Vec<(
     heimdall_contract::ids::DestinationId,
     heimdall_contract::ids::DestinationId,
 )> {
-    let Ok(store) = open_store(ctx) else {
+    let Ok(store) = open(ctx) else {
         return Vec::new();
     };
     store
@@ -638,8 +820,8 @@ fn alias_case_collisions(
 /// has approved routes only the route helper can use (`heimdall_app::routes::helper_pins`
 /// is `Some`) and whose pair does not prefer managed certificates: ordinary `ssh` uses
 /// none of those routes. Read from the store read-only; empty when it cannot be read.
-fn routes_unused(ctx: &Ctx) -> std::collections::BTreeSet<String> {
-    let Ok(store) = open_store(ctx) else {
+fn routes_unused(ctx: &Ctx, open: OpenStore) -> std::collections::BTreeSet<String> {
+    let Ok(store) = open(ctx) else {
         return std::collections::BTreeSet::new();
     };
     store
@@ -667,9 +849,11 @@ fn routes_unused(ctx: &Ctx) -> std::collections::BTreeSet<String> {
 }
 
 /// The projection conflict the passive doctor reports now (ADR-0007 §12.19 item 7):
-/// `None` when there is none. Static only, no local query, no alias evaluation.
+/// `None` when there is none. Static only, no local query, no alias evaluation. ⟨M08 W4-RF1b⟩
+/// `setup repair`'s check: the store is opened [`open_store_read_only`].
 pub(crate) fn projection_conflict(ctx: &Ctx) -> Result<Option<ConflictKind>, String> {
-    let local = local_context(ctx).map_err(|_| "doctor_unavailable".to_owned())?;
+    let local =
+        local_context(ctx, open_store_read_only).map_err(|_| "doctor_unavailable".to_owned())?;
     let mut request = DoctorRequest::passive();
     request.local_queries = LocalQueries::Disabled;
     request.aliases = Some(Vec::new());
@@ -690,7 +874,9 @@ pub(crate) fn projection_conflict(ctx: &Ctx) -> Result<Option<ConflictKind>, Str
 
 /// The doctor's M03 facts (module docs), read-only: the managed aliases whose slot is
 /// free, and the managed directory trees to check. Empty when the store cannot be read.
-pub(crate) fn managed_facts(ctx: &Ctx) -> ManagedFacts {
+/// `open` is the caller's store open: [`open_store_holding_instance_lock`] for `doctor` and the
+/// bundle's doctor pass, [`open_store_read_only`] for the long-lived TUI.
+pub(crate) fn managed_facts(ctx: &Ctx, open: OpenStore) -> ManagedFacts {
     let mut facts = ManagedFacts::default();
     if let Ok(paths) = ctx.paths() {
         // `heimdall_credential::endpoints::BINDING_DIR` and the slot level of
@@ -700,8 +886,8 @@ pub(crate) fn managed_facts(ctx: &Ctx) -> ManagedFacts {
             (paths.state_dir.clone(), "managed".to_owned()),
         ];
     }
-    facts.free_slots = free_slots(ctx);
-    let (stale, inconclusive) = enrollment_facts(ctx, Timestamp::now());
+    facts.free_slots = free_slots(ctx, open);
+    let (stale, inconclusive) = enrollment_facts(ctx, Timestamp::now(), open);
     facts.stale_evidence = stale;
     facts.inconclusive_reverifications = inconclusive;
     facts
@@ -731,11 +917,12 @@ const INCONCLUSIVE_REASONS: [&str; 3] = [
 fn enrollment_facts(
     ctx: &Ctx,
     now: Timestamp,
+    open: OpenStore,
 ) -> (
     Vec<heimdall_localenv::doctor::EnrollmentFact>,
     Vec<heimdall_localenv::doctor::EnrollmentFact>,
 ) {
-    let Ok(store) = open_store(ctx) else {
+    let Ok(store) = open(ctx) else {
         return (Vec::new(), Vec::new());
     };
     store
@@ -830,10 +1017,10 @@ fn enrollment_facts_in(
 /// applied, and whose slot in this installation's environment is not held (ADR-0008
 /// D10 item 2: ordinary `ssh <alias>` then fails closed). Read-only; none when the
 /// store cannot be read or no environment was created yet.
-fn free_slots(ctx: &Ctx) -> Vec<FreeSlot> {
+fn free_slots(ctx: &Ctx, open: OpenStore) -> Vec<FreeSlot> {
     use heimdall_domain::enrollment::{PreferredMechanism, ProjectionStatus};
     use heimdall_domain::managed::SlotState;
-    let Ok(store) = open_store(ctx) else {
+    let Ok(store) = open(ctx) else {
         return Vec::new();
     };
     store
@@ -1013,7 +1200,7 @@ pub(crate) const TRANSPORT_SERVE_PORT_UNBINDABLE: &str = "transport_serve_port_u
 /// (`Txn::transport_serve_bind_failure`); `None` when there is none or the store cannot be
 /// read.
 fn transport_port_finding(ctx: &Ctx) -> Option<Finding> {
-    let store = open_store(ctx).ok()?;
+    let store = open_store_holding_instance_lock(ctx).ok()?;
     let port = store
         .transaction(|tx| tx.transport_serve_bind_failure())
         .ok()
@@ -1054,7 +1241,7 @@ pub(crate) const CUTOFF_FIRED_UNDER_UNCERTAIN_TIME: &str = "cutoff_fired_under_u
 /// One finding per cutoff this installation knows fired early under uncertain time
 /// (`heimdall_app::remote_status::early_cutoffs`); none when the store cannot be read.
 fn early_cutoff_findings(ctx: &Ctx) -> Vec<Finding> {
-    let Ok(store) = open_store(ctx) else {
+    let Ok(store) = open_store_holding_instance_lock(ctx) else {
         return Vec::new();
     };
     store
@@ -1062,6 +1249,43 @@ fn early_cutoff_findings(ctx: &Ctx) -> Vec<Finding> {
         .unwrap_or_default()
         .iter()
         .map(|(environment, cutoff)| early_cutoff_finding_of(environment.as_ref(), cutoff))
+        .collect()
+}
+
+/// ⟨M08 W4 SEC-3b, R5⟩ The finding code for a runner whose authority report is over its size
+/// limit (proposed for `heimdall_contract::doctor::finding`).
+pub(crate) const RUNNER_REPORT_OVER_LIMIT: &str = "runner_report_over_limit";
+
+/// One finding per runner this controller records whose last resynchronization was refused
+/// because its authority report is over its size limit
+/// (`heimdall_app::remote_status::reports_over_limit`); none when the store cannot be read.
+fn report_over_limit_findings(ctx: &Ctx) -> Vec<Finding> {
+    let Ok(store) = open_store_holding_instance_lock(ctx) else {
+        return Vec::new();
+    };
+    store
+        .transaction(heimdall_app::remote_status::reports_over_limit)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(environment, statement, next)| Finding {
+            code: RUNNER_REPORT_OVER_LIMIT.to_owned(),
+            severity: FindingSeverity::Warning,
+            subject: ResourceRef {
+                kind: "environment".to_owned(),
+                id: Some(environment.as_str().to_owned()),
+            },
+            level: ProbeLevel::Static,
+            provenance: None,
+            message: format!(
+                "on runner {}: {statement}. Next: {next}",
+                environment.as_str()
+            ),
+            next: NextAction {
+                action: "owner_decision".to_owned(),
+                ..NextAction::default()
+            },
+            reason: Some(reason::RESPONSE_TOO_LARGE.to_owned()),
+        })
         .collect()
 }
 
@@ -1112,7 +1336,7 @@ pub(crate) const RUNNER_SSH_STRICT_MODES: &str = "runner_ssh_strict_modes";
 /// (`m06_cmd::strict_modes_problems`). `None` on any other installation, when nothing is
 /// wrong, or when the store cannot be read. Nothing is changed.
 fn runner_strict_modes_finding(ctx: &Ctx) -> Option<Finding> {
-    let store = open_store(ctx).ok()?;
+    let store = open_store_holding_instance_lock(ctx).ok()?;
     if !store
         .transaction(heimdall_runtime::paired::is_runner)
         .unwrap_or(false)
@@ -1160,9 +1384,7 @@ fn runner_owner_only_finding(ctx: &Ctx) -> Option<Finding> {
     if !db.exists() {
         return None;
     }
-    let store =
-        heimdall_store::Store::open_read_only(&db, std::sync::Arc::new(heimdall_store::NoFaults))
-            .ok()?;
+    let store = open_db_holding_instance_lock(&paths.state_dir, &db).ok()?;
     heimdall_runtime::paired::recorded_owner_only(&store).map(runner_owner_only_finding_of)
 }
 
@@ -1195,6 +1417,38 @@ fn runner_owner_only_finding_of(cause: heimdall_runtime::paired::OwnerOnlyCause)
     }
 }
 
+/// ⟨M08 U2b-3b; ADR-0014 H4⟩ The finding code for a state store that stops unsafe operations
+/// (proposed for `heimdall_contract::doctor::finding`): its reason is the answer's
+/// (`state_corrupt`, `state_newer_than_build`, `ledger_damaged`).
+pub(crate) const STATE_UNAVAILABLE_FINDING: &str = "state_unavailable";
+
+/// The finding for a store this build refuses, or a damaged request ledger
+/// (`crate::state_cmd::{state_refusal, ledger_refusal}`, read only), with the recovery choices
+/// as its message and next action. `None` for a store it serves.
+fn state_store_finding(ctx: &Ctx) -> Option<Finding> {
+    let paths = ctx.paths().ok()?;
+    // ⟨M08 W4-RF1, U6b ruling 1⟩ Read while no runtime can start, so a starting runtime is
+    // never reported as damage.
+    let refused = while_holding_instance_lock(&paths.state_dir, || {
+        crate::state_cmd::state_refusal(&paths.state_dir)
+            .or_else(|| crate::state_cmd::ledger_refusal(&paths.state_dir))
+    })?;
+    let detail = refused.data.error;
+    Some(Finding {
+        code: STATE_UNAVAILABLE_FINDING.to_owned(),
+        severity: FindingSeverity::Problem,
+        subject: ResourceRef {
+            kind: "state_store".to_owned(),
+            id: None,
+        },
+        level: ProbeLevel::Static,
+        provenance: None,
+        message: detail.message,
+        next: detail.next,
+        reason: detail.reason,
+    })
+}
+
 /// ⟨ADR-0012 §3.2 "How the downgrade is kept"⟩ The finding code for a runner whose bridge
 /// refused a management session but could not record the owner-only downgrade (proposed
 /// for `heimdall_contract::doctor::finding`).
@@ -1210,12 +1464,7 @@ fn runner_downgrade_unrecorded_finding(ctx: &Ctx) -> Option<Finding> {
     // Whether the downgrade stands all the same (a later event recorded it): only a row
     // that is read and absent says it does not.
     let standing = heimdall_store::layout::db_path(&paths.state_dir)
-        .and_then(|db| {
-            heimdall_store::Store::open_read_only(
-                &db,
-                std::sync::Arc::new(heimdall_store::NoFaults),
-            )
-        })
+        .and_then(|db| open_db_holding_instance_lock(&paths.state_dir, &db))
         .ok()
         .map(|store| heimdall_runtime::paired::recorded_owner_only(&store).is_some());
     Some(runner_downgrade_unrecorded_finding_of(noted, standing))
@@ -1266,6 +1515,420 @@ fn runner_downgrade_unrecorded_finding_of(
     }
 }
 
+/// ⟨M08 U2b-4; ADR-0014 §3.2 item 12, §3.4, H5⟩ Check integration entries that name the
+/// executable path (login entry, route helper `ProxyCommand` in P, Windows WSL helper, and
+/// runner forced command in `authorized_keys`) strictly read-only. Every owned entry left at
+/// an old path becomes an `executable_moved` finding with its repair command; foreign entries
+/// and files are never modified.
+fn executable_moved_findings(ctx: &Ctx, local: &LocalContext, redact: bool) -> Vec<Finding> {
+    let Ok(current_exe) = std::env::current_exe() else {
+        return Vec::new();
+    };
+    let Ok(paths) = ctx.paths() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    if let Some(f) =
+        login_entry_moved_finding(ctx, &paths, &local.paths.account_home, &current_exe, redact)
+    {
+        out.push(f);
+    }
+    out.extend(route_helper_moved_findings(
+        &paths.config_dir.join("ssh_config"),
+        &local.paths.account_home,
+        &current_exe,
+        redact,
+    ));
+    #[cfg(windows)]
+    if let Some(f) = wsl_helper_moved_finding(ctx, &local.paths.account_home, &current_exe, redact)
+    {
+        out.push(f);
+    }
+    if open_store_holding_instance_lock(ctx)
+        .and_then(|s| {
+            s.transaction(heimdall_runtime::paired::is_runner)
+                .map_err(|e| e.to_string())
+        })
+        .unwrap_or(false)
+    {
+        out.extend(runner_forced_command_moved_findings(
+            &local.paths.user_dir.join("authorized_keys"),
+            &local.paths.account_home,
+            &current_exe,
+            redact,
+        ));
+    }
+    out
+}
+
+/// Whether `recorded` names the same live executable as `current`. A path that no longer
+/// exists on disk is never the same executable.
+fn same_executable(recorded: &std::path::Path, current: &std::path::Path) -> bool {
+    if recorded == current {
+        return true;
+    }
+    match (
+        std::fs::canonicalize(recorded),
+        std::fs::canonicalize(current),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+fn display_or_redact(home: &std::path::Path, path: &std::path::Path, redact: bool) -> String {
+    if redact {
+        "<redacted>".to_owned()
+    } else {
+        heimdall_localenv::paths::display_path(home, path)
+    }
+}
+
+fn login_kind_word(kind: heimdall_runtime::autostart::LoginKind) -> &'static str {
+    use heimdall_runtime::autostart::LoginKind as K;
+    match kind {
+        K::RunValue => "run_value",
+        K::LaunchAgent => "launch_agent",
+        K::SystemdUser => "systemd_user",
+        K::None => "none",
+    }
+}
+
+/// Check Heimdall's own login entry (read-only). A foreign entry is never reported as moved
+/// and never rewritten.
+fn login_entry_moved_finding(
+    ctx: &Ctx,
+    paths: &heimdall_runtime::Paths,
+    account_home: &std::path::Path,
+    current_exe: &std::path::Path,
+    redact: bool,
+) -> Option<Finding> {
+    let root = crate::service_cmd::login_root().ok()?;
+    if root.is_none() && ctx.home.is_some() {
+        return None;
+    }
+    let token = heimdall_runtime::autostart::installation_token(&paths.state_dir);
+    let host = heimdall_runtime::autostart::system_host(&token, root.as_deref());
+    login_entry_moved_finding_on(&*host, account_home, current_exe, redact)
+}
+
+fn login_entry_moved_finding_on(
+    host: &dyn heimdall_runtime::autostart::LoginHost,
+    account_home: &std::path::Path,
+    current_exe: &std::path::Path,
+    redact: bool,
+) -> Option<Finding> {
+    use heimdall_runtime::autostart::EntryState;
+    let Ok(EntryState::Owned(cmd)) = host.observe() else {
+        return None;
+    };
+    if same_executable(&cmd.exe, current_exe) {
+        return None;
+    }
+    let old = display_or_redact(account_home, &cmd.exe, redact);
+    let now = display_or_redact(account_home, current_exe, redact);
+    let loc = if redact {
+        "<redacted>".to_owned()
+    } else {
+        host.location()
+    };
+    Some(Finding {
+        code: finding::EXECUTABLE_MOVED.to_owned(),
+        severity: FindingSeverity::Problem,
+        subject: ResourceRef {
+            kind: "login_entry".to_owned(),
+            id: Some(login_kind_word(host.kind()).to_owned()),
+        },
+        level: ProbeLevel::Static,
+        provenance: None,
+        message: format!(
+            "the login entry at {loc} points to {old}, which is not this executable ({now}); \
+             Heimdall left the entry untouched. Update it with `heimdall service autostart enable`"
+        ),
+        next: NextAction {
+            action: "owner_decision".to_owned(),
+            ..NextAction::default()
+        },
+        reason: None,
+    })
+}
+
+/// Parse a Heimdall route-helper `ProxyCommand` line (`ProxyCommand "<abs>" route connect …`)
+/// and return the executable path when it is absolute.
+fn extract_route_helper_exe(line: &str) -> Option<PathBuf> {
+    let trimmed = line.trim_start();
+    if trimmed.is_empty() || trimmed.starts_with('#') {
+        return None;
+    }
+    let kw_len = "proxycommand".len();
+    if trimmed.len() <= kw_len || !trimmed[..kw_len].eq_ignore_ascii_case("proxycommand") {
+        return None;
+    }
+    let after_kw = &trimmed[kw_len..];
+    let first_ch = after_kw.chars().next()?;
+    if !first_ch.is_ascii_whitespace() && first_ch != '=' {
+        return None;
+    }
+    let mut rest = after_kw.trim_start();
+    if let Some(stripped) = rest.strip_prefix('=') {
+        rest = stripped.trim_start();
+    }
+    let (exe, tail) = if let Some(quoted) = rest.strip_prefix('"') {
+        let end = quoted.find('"')?;
+        (&quoted[..end], &quoted[end + 1..])
+    } else {
+        let end = rest.find(char::is_whitespace)?;
+        (&rest[..end], &rest[end..])
+    };
+    let mut words = tail.split_whitespace();
+    if words.next() != Some("route") || words.next() != Some("connect") {
+        return None;
+    }
+    let path = PathBuf::from(exe);
+    path.is_absolute().then_some(path)
+}
+
+/// Read a bounded regular file (at most 1 MiB) as UTF-8 text; returns `None` if absent,
+/// not a regular file, unreadable, or larger than the bound.
+fn read_bounded_text(path: &std::path::Path) -> Option<String> {
+    use std::io::Read as _;
+    const MAX: u64 = 1 << 20;
+    let file = crate::input_file::open_regular(path).ok()?;
+    let mut buf = Vec::new();
+    file.take(MAX + 1).read_to_end(&mut buf).ok()?;
+    if buf.len() as u64 > MAX {
+        return None;
+    }
+    String::from_utf8(buf).ok()
+}
+
+/// Check Heimdall's managed SSH configuration file `p_path` for route-helper `ProxyCommand`
+/// lines whose executable moved.
+fn route_helper_moved_findings(
+    p_path: &std::path::Path,
+    account_home: &std::path::Path,
+    current_exe: &std::path::Path,
+    redact: bool,
+) -> Vec<Finding> {
+    let Some(text) = read_bounded_text(p_path) else {
+        return Vec::new();
+    };
+    let p_display = display_or_redact(account_home, p_path, redact);
+    let now = display_or_redact(account_home, current_exe, redact);
+    let mut seen: BTreeSet<PathBuf> = BTreeSet::new();
+    let mut out = Vec::new();
+    for (idx, line) in text.lines().enumerate() {
+        let Some(exe) = extract_route_helper_exe(line) else {
+            continue;
+        };
+        if same_executable(&exe, current_exe) || !seen.insert(exe.clone()) {
+            continue;
+        }
+        let old = display_or_redact(account_home, &exe, redact);
+        out.push(Finding {
+            code: finding::EXECUTABLE_MOVED.to_owned(),
+            severity: FindingSeverity::Problem,
+            subject: ResourceRef {
+                kind: "projection".to_owned(),
+                id: Some("route_helper".to_owned()),
+            },
+            level: ProbeLevel::Static,
+            provenance: Some(heimdall_contract::doctor::ConfigProvenance {
+                path_display: p_display.clone(),
+                line: u32::try_from(idx + 1).unwrap_or(u32::MAX),
+            }),
+            message: format!(
+                "the route helper in {p_display} points to {old}, which is not this executable \
+                 ({now}); Heimdall left the file untouched. Re-render it with `heimdall setup apply`"
+            ),
+            next: NextAction {
+                action: "owner_decision".to_owned(),
+                ..NextAction::default()
+            },
+            reason: None,
+        });
+    }
+    out
+}
+
+/// Parse a Heimdall runner forced-command line in `authorized_keys`
+/// (`restrict,command="exec \"<exe>\" remote serve …" … heimdall-mgmt:<cid>`) and return
+/// the executable path when the line carries Heimdall's management marker and an absolute
+/// executable path. Lines without the `heimdall-mgmt:` marker are left alone.
+fn extract_runner_forced_exe(line: &str) -> Option<PathBuf> {
+    let trimmed = line.trim();
+    if trimmed.is_empty() || trimmed.starts_with('#') {
+        return None;
+    }
+    let has_marker = trimmed
+        .split_whitespace()
+        .last()
+        .is_some_and(|tok| tok.starts_with("heimdall-mgmt:"));
+    if !has_marker {
+        return None;
+    }
+    let start = trimmed.find("command=\"")? + "command=\"".len();
+    let mut command = String::new();
+    let mut chars = trimmed[start..].chars();
+    let mut closed = false;
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => command.push(chars.next()?),
+            '"' => {
+                closed = true;
+                break;
+            }
+            other => command.push(other),
+        }
+    }
+    if !closed {
+        return None;
+    }
+    let rest = command.trim_start();
+    let rest = rest
+        .strip_prefix("exec")
+        .filter(|s| s.starts_with(char::is_whitespace))
+        .map_or(rest, str::trim_start);
+    let (exe, tail) = if let Some(quoted) = rest.strip_prefix('"') {
+        let end = quoted.find('"')?;
+        (&quoted[..end], &quoted[end + 1..])
+    } else {
+        let end = rest.find(char::is_whitespace)?;
+        (&rest[..end], &rest[end..])
+    };
+    let mut words = tail.split_whitespace();
+    if words.next() != Some("remote") || words.next() != Some("serve") {
+        return None;
+    }
+    let path = PathBuf::from(exe);
+    path.is_absolute().then_some(path)
+}
+
+/// Check a runner's `authorized_keys` for Heimdall management lines whose forced command
+/// points to an old executable path. Never modifies `authorized_keys`.
+fn runner_forced_command_moved_findings(
+    ak_path: &std::path::Path,
+    account_home: &std::path::Path,
+    current_exe: &std::path::Path,
+    redact: bool,
+) -> Vec<Finding> {
+    let Some(text) = read_bounded_text(ak_path) else {
+        return Vec::new();
+    };
+    let ak_display = display_or_redact(account_home, ak_path, redact);
+    let now = display_or_redact(account_home, current_exe, redact);
+    let mut seen: BTreeSet<PathBuf> = BTreeSet::new();
+    let mut out = Vec::new();
+    for (idx, line) in text.lines().enumerate() {
+        let Some(exe) = extract_runner_forced_exe(line) else {
+            continue;
+        };
+        if same_executable(&exe, current_exe) || !seen.insert(exe.clone()) {
+            continue;
+        }
+        let old = display_or_redact(account_home, &exe, redact);
+        out.push(Finding {
+            code: finding::EXECUTABLE_MOVED.to_owned(),
+            severity: FindingSeverity::Problem,
+            subject: ResourceRef {
+                kind: "environment".to_owned(),
+                id: Some("runner_forced_command".to_owned()),
+            },
+            level: ProbeLevel::Static,
+            provenance: Some(heimdall_contract::doctor::ConfigProvenance {
+                path_display: ak_display.clone(),
+                line: u32::try_from(idx + 1).unwrap_or(u32::MAX),
+            }),
+            // ⟨W4B-12⟩ The repair is the controller's: `remote init` needs the owner client
+            // and key that only a controller's bootstrap passes.
+            message: format!(
+                "a runner management line in {ak_display} points to {old}, which is not this \
+                 executable ({now}); Heimdall left authorized_keys untouched. On the controller, \
+                 run `heimdall environment add --destination <destination> --account <account> \
+                 --runner-program <path> --runner-home <path> --runner-sha256 <sha256>` with \
+                 this executable's path as `--runner-program`, to write the management line \
+                 again"
+            ),
+            next: NextAction {
+                action: "owner_decision".to_owned(),
+                ..NextAction::default()
+            },
+            reason: None,
+        });
+    }
+    out
+}
+
+#[cfg(windows)]
+fn wsl_helper_moved_finding(
+    ctx: &Ctx,
+    account_home: &std::path::Path,
+    current_exe: &std::path::Path,
+    redact: bool,
+) -> Option<Finding> {
+    let has_wsl = open_store_holding_instance_lock(ctx)
+        .and_then(|s| {
+            s.transaction(|tx| {
+                let mode_a = !tx.wsl_distributions()?.is_empty();
+                let mode_b = tx.managed_environments()?.into_iter().any(|e| {
+                    e.state == heimdall_domain::environment::ManagedState::Active
+                        && matches!(
+                            e.realization,
+                            heimdall_domain::environment::EnvironmentRealization::Wsl { .. }
+                        )
+                });
+                Ok(mode_a || mode_b)
+            })
+            .map_err(|e| e.to_string())
+        })
+        .unwrap_or(false);
+    if !has_wsl {
+        return None;
+    }
+    let helper = {
+        #[cfg(debug_assertions)]
+        {
+            std::env::var_os(crate::testcfg::WSL_HELPER_ENV)
+                .map(PathBuf::from)
+                .or_else(|| {
+                    current_exe
+                        .parent()
+                        .map(|d| d.join("linux-x86_64").join("heimdall"))
+                })
+        }
+        #[cfg(not(debug_assertions))]
+        {
+            current_exe
+                .parent()
+                .map(|d| d.join("linux-x86_64").join("heimdall"))
+        }
+    }?;
+    if helper.is_file() {
+        return None;
+    }
+    let expected = display_or_redact(account_home, &helper, redact);
+    Some(Finding {
+        code: finding::EXECUTABLE_MOVED.to_owned(),
+        severity: FindingSeverity::Problem,
+        subject: ResourceRef {
+            kind: "environment".to_owned(),
+            id: Some("wsl_helper".to_owned()),
+        },
+        level: ProbeLevel::Static,
+        provenance: None,
+        message: format!(
+            "the WSL helper expected beside this executable at {expected} is missing; reinstall \
+             from the Windows archive with `install.ps1` so the executable and WSL helper stay \
+             paired"
+        ),
+        next: NextAction {
+            action: "owner_decision".to_owned(),
+            ..NextAction::default()
+        },
+        reason: None,
+    })
+}
+
 /// Whether an issuer CA is registered: one that is neither `deleted` nor `retired`.
 fn ca_registered_in(tx: &mut heimdall_store::Txn<'_>) -> heimdall_store::Result<bool> {
     use heimdall_contract::issuer::CaState;
@@ -1278,7 +1941,7 @@ fn ca_registered_in(tx: &mut heimdall_store::Txn<'_>) -> heimdall_store::Result<
 /// Whether an issuer CA is registered in the store, read read-only (`false` when the
 /// store cannot be read).
 fn ca_registered(ctx: &Ctx) -> bool {
-    open_store(ctx)
+    open_store_holding_instance_lock(ctx)
         .and_then(|s| s.transaction(ca_registered_in).map_err(|e| e.to_string()))
         .unwrap_or(false)
 }
@@ -1289,7 +1952,21 @@ fn ca_registered(ctx: &Ctx) -> bool {
 /// persisted. Empty when the store cannot be read.
 pub(crate) fn pending_chores(ctx: &Ctx) -> Vec<PendingChore> {
     use std::sync::Arc;
-    let Ok(store) = open_store(ctx) else {
+    let Ok(paths) = ctx.paths() else {
+        return Vec::new();
+    };
+    let live = heimdall_runtime::instance::InstanceInfo::read_valid(&paths.runtime_dir)
+        .ok()
+        .flatten()
+        .is_some();
+    let Ok(store) = heimdall_store::layout::db_path(&paths.state_dir).and_then(|db| {
+        let faults = Arc::new(heimdall_store::NoFaults);
+        if live {
+            Store::open_read_only(&db, faults)
+        } else {
+            Store::open_read_only_quiescent(&db, faults)
+        }
+    }) else {
         return Vec::new();
     };
     let store = Arc::new(store);
@@ -2056,6 +2733,235 @@ mod tests {
                 "; pending chore: run `heimdall time confirm` (time_confirmation_after_reboot)"
             ),
             "{message}"
+        );
+    }
+
+    /// ⟨M08 U2b-4; ADR-0014 §3.2 item 12, H5⟩ An owned login entry, route helper or runner
+    /// forced command pointing to an old path is reported as `executable_moved` with its
+    /// repair command and never silently rewritten; a foreign login entry is untouched and
+    /// not reported as owned.
+    #[test]
+    fn executable_moved_reports_owned_entries_and_leaves_foreign_untouched() {
+        use heimdall_runtime::autostart::{
+            EntryState, LoginCommand, LoginError, LoginHost, LoginKind,
+        };
+        let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let current = dir.path().join("bin/heimdall");
+        std::fs::create_dir_all(current.parent().unwrap_or(dir.path()))
+            .unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(&current, b"current").unwrap_or_else(|e| panic!("{e}"));
+        let old = dir.path().join("old-bin/heimdall");
+
+        #[derive(Debug)]
+        struct StubHost {
+            state: EntryState,
+        }
+        impl LoginHost for StubHost {
+            fn kind(&self) -> LoginKind {
+                LoginKind::LaunchAgent
+            }
+            fn location(&self) -> String {
+                "~/Library/LaunchAgents/io.example.heimdall.test.plist".into()
+            }
+            fn observe(&self) -> Result<EntryState, LoginError> {
+                Ok(self.state.clone())
+            }
+            fn render(&self, _: &LoginCommand) -> Result<String, LoginError> {
+                unreachable!()
+            }
+            fn install(
+                &self,
+                _: &LoginCommand,
+            ) -> Result<heimdall_runtime::autostart::InstallOutcome, LoginError> {
+                unreachable!()
+            }
+            fn remove(&self) -> Result<heimdall_runtime::autostart::RemoveOutcome, LoginError> {
+                unreachable!()
+            }
+        }
+
+        let moved_host = StubHost {
+            state: EntryState::Owned(LoginCommand::new(&old).unwrap_or_else(|e| panic!("{e}"))),
+        };
+        let f = login_entry_moved_finding_on(&moved_host, dir.path(), &current, false)
+            .unwrap_or_else(|| panic!("expected executable_moved finding"));
+        assert_eq!(f.code, finding::EXECUTABLE_MOVED);
+        assert_eq!(f.severity, FindingSeverity::Problem);
+        assert!(
+            f.message.contains("heimdall service autostart enable"),
+            "{}",
+            f.message
+        );
+        let redacted = login_entry_moved_finding_on(&moved_host, dir.path(), &current, true)
+            .unwrap_or_else(|| panic!("expected redacted finding"));
+        assert!(
+            !redacted.message.contains("old-bin") && redacted.message.contains("<redacted>"),
+            "{}",
+            redacted.message
+        );
+
+        let same_host = StubHost {
+            state: EntryState::Owned(LoginCommand::new(&current).unwrap_or_else(|e| panic!("{e}"))),
+        };
+        assert!(login_entry_moved_finding_on(&same_host, dir.path(), &current, false).is_none());
+
+        let foreign_host = StubHost {
+            state: EntryState::Foreign,
+        };
+        assert!(login_entry_moved_finding_on(&foreign_host, dir.path(), &current, false).is_none());
+
+        // Route helper in managed ssh_config.
+        let p = dir.path().join("ssh_config");
+        let p_content = format!(
+            "Host lab\n    ProxyCommand \"{}\" route connect --destination lab --account deploy\n",
+            old.display()
+        );
+        std::fs::write(&p, &p_content).unwrap_or_else(|e| panic!("{e}"));
+        let rf = route_helper_moved_findings(&p, dir.path(), &current, false);
+        assert_eq!(rf.len(), 1);
+        assert_eq!(rf[0].code, finding::EXECUTABLE_MOVED);
+        assert!(
+            rf[0].message.contains("heimdall setup apply"),
+            "{}",
+            rf[0].message
+        );
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap_or_default(),
+            p_content,
+            "doctor must never rewrite ssh_config"
+        );
+
+        // Runner forced command in authorized_keys (ManagementLine::render format, plus a
+        // foreign line without the `heimdall-mgmt:` marker that must be ignored).
+        // ⟨M08 W4-RF4, J74-4⟩ A management line names POSIX paths only
+        // (`heimdall_remote::line::check_abs_path`), and a runner is a Unix account:
+        // `remote init` cannot render its line on Windows ("the forced command's paths are not
+        // from the permitted character set"). So the moved line below is found on Unix. On
+        // Windows the old executable's path is Windows-shaped: the renderer refuses it, and a
+        // line naming it, which Heimdall never writes, is not reported. Before J74-4 this test
+        // put a Windows path into the line and expected a finding.
+        #[cfg(windows)]
+        let old = dir.path().join("old-bin").join("heimdall.exe");
+        let old_text = old.display().to_string();
+        let ak = dir.path().join("authorized_keys");
+        let ak_line = |client: &str, comment: &str| {
+            format!(
+                "restrict,command=\"exec \\\"{old_text}\\\" remote serve --client {client} --home \\\"/tmp/h\\\"\" ssh-ed25519 AAAA {comment}\n"
+            )
+        };
+        let ak_content =
+            ak_line("cl_1", "test heimdall-mgmt:cl_1") + &ak_line("foreign", "foreign-comment");
+        std::fs::write(&ak, &ak_content).unwrap_or_else(|e| panic!("{e}"));
+        let rff = runner_forced_command_moved_findings(&ak, dir.path(), &current, false);
+        #[cfg(windows)]
+        {
+            assert!(
+                heimdall_remote::line::ServeCommand::new(&old_text, "/tmp/h").is_err(),
+                "a Windows path is never in a management line"
+            );
+            assert!(rff.is_empty(), "{rff:?}");
+        }
+        #[cfg(not(windows))]
+        {
+            assert!(
+                heimdall_remote::line::ServeCommand::new(&old_text, "/tmp/h").is_ok(),
+                "the line above is one Heimdall renders: {old_text}"
+            );
+            assert_eq!(rff.len(), 1);
+            assert_eq!(rff[0].code, finding::EXECUTABLE_MOVED);
+            assert_eq!(rff[0].provenance.as_ref().map(|p| p.line), Some(1));
+            assert!(
+                rff[0].message.contains("heimdall environment add")
+                    && rff[0].message.contains("--runner-program <path>")
+                    && !rff[0].message.contains("remote init"),
+                "{}",
+                rff[0].message
+            );
+        }
+        assert_eq!(
+            std::fs::read_to_string(&ak).unwrap_or_default(),
+            ak_content,
+            "doctor must never rewrite authorized_keys"
+        );
+    }
+
+    /// ⟨M08 W4-RF4; H5, ADR-0014 §3.2 item 12⟩ Windows: with a WSL distribution recorded, a
+    /// WSL helper missing beside this executable is `executable_moved`, naming where it was
+    /// expected and the reinstall; with the helper there, or with no state or no WSL
+    /// distribution, there is none. Native Windows only.
+    #[cfg(windows)]
+    #[test]
+    fn a_missing_wsl_helper_beside_the_executable_is_a_finding_when_wsl_is_in_use() {
+        assert!(
+            std::env::var_os(crate::testcfg::WSL_HELPER_ENV).is_none(),
+            "the helper redirect would replace the path under test"
+        );
+        let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let exe_dir = dir.path().join("bin");
+        std::fs::create_dir_all(&exe_dir).unwrap_or_else(|e| panic!("{e}"));
+        let current = exe_dir.join("heimdall.exe");
+        std::fs::write(&current, b"current").unwrap_or_else(|e| panic!("{e}"));
+        let mut ctx = tty();
+        ctx.home = Some(dir.path().join("home"));
+        assert!(
+            wsl_helper_moved_finding(&ctx, dir.path(), &current, false).is_none(),
+            "no state, no finding"
+        );
+        let paths = ctx.paths().unwrap_or_else(|e| panic!("{e:?}"));
+        paths.ensure().unwrap_or_else(|e| panic!("{e}"));
+        let db =
+            heimdall_store::layout::db_path(&paths.state_dir).unwrap_or_else(|e| panic!("{e}"));
+        drop(
+            Store::open(&db, std::sync::Arc::new(heimdall_store::NoFaults))
+                .unwrap_or_else(|e| panic!("{e}")),
+        );
+        assert!(
+            wsl_helper_moved_finding(&ctx, dir.path(), &current, false).is_none(),
+            "no WSL distribution, no finding"
+        );
+        let store = Store::open(&db, std::sync::Arc::new(heimdall_store::NoFaults))
+            .unwrap_or_else(|e| panic!("{e}"));
+        let record = heimdall_domain::environment::WslDistributionRecord {
+            guid: heimdall_contract::environment::DistributionGuid::parse(
+                "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0",
+            )
+            .unwrap_or_else(|e| panic!("{e:?}")),
+            name: "scratch".to_owned(),
+            mode_a: true,
+            mode_b: None,
+            cleanup_pending: false,
+            account: None,
+            namespace: None,
+            updated_at: heimdall_contract::Timestamp::now(),
+        };
+        store
+            .transaction(|tx| tx.put_wsl_distribution(&record))
+            .unwrap_or_else(|e| panic!("{e}"));
+        drop(store);
+        let f = wsl_helper_moved_finding(&ctx, dir.path(), &current, false)
+            .unwrap_or_else(|| panic!("a missing WSL helper with Mode A recorded is a finding"));
+        assert_eq!(f.code, finding::EXECUTABLE_MOVED);
+        assert_eq!(f.severity, FindingSeverity::Problem);
+        assert_eq!(f.subject.id.as_deref(), Some("wsl_helper"));
+        assert!(
+            f.message.contains("linux-x86_64") && f.message.contains("install.ps1"),
+            "{}",
+            f.message
+        );
+        let redacted = wsl_helper_moved_finding(&ctx, dir.path(), &current, true)
+            .unwrap_or_else(|| panic!("expected the redacted finding"));
+        assert!(
+            !redacted.message.contains("linux-x86_64") && redacted.message.contains("<redacted>"),
+            "{}",
+            redacted.message
+        );
+        let helper = exe_dir.join("linux-x86_64").join("heimdall");
+        std::fs::create_dir_all(helper.parent().unwrap_or(&exe_dir))
+            .unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(&helper, b"helper").unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            wsl_helper_moved_finding(&ctx, dir.path(), &current, false).is_none(),
+            "the helper is beside the executable: no finding"
         );
     }
 }

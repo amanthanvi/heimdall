@@ -515,10 +515,11 @@ fn held_error(reason_name: &str, msg: &str) -> OpError {
 
 impl Operations {
     /// The safe wall time (or the raw wall time when time is uncertain, with
-    /// `false`: approvals are then not valid, failing closed).
+    /// `false`: approvals are then not valid, failing closed). ⟨M08 W4-RF3, W4C-R4⟩ Its
+    /// callers ask whether an approval's validity has ended: the comparison instant.
     pub(super) async fn safe_now(&self) -> (Timestamp, bool) {
         match self.timegate().check().await {
-            Ok(s) => (s.wall(), true),
+            Ok(s) => (s.comparison_wall(), true),
             Err(_) => (self.narrowing_now().await, false),
         }
     }
@@ -812,18 +813,26 @@ impl Operations {
                 )
                 .with_operation(ctx.op.id.clone())
             };
-            let mut out = ports
-                .host
-                .effective_config(&remote)
-                .map_err(|_| unpinnable())?;
+            // ⟨M08 W4 records; the RF4b ruling⟩ The host's refusal (fixed, nonsecret text, such
+            // as the debug test-configuration guard naming the missing variable) is carried in
+            // the message, so the diagnostic says why the check could not run.
+            let host_refused = |e: crate::enrollment::HostError| {
+                refuse(
+                    Code::CapabilityUnavailable,
+                    reason::HOST_TRUST_UNPINNABLE,
+                    &format!(
+                        "the client's effective configuration could not be checked ({})",
+                        e.0
+                    ),
+                )
+                .with_operation(ctx.op.id.clone())
+            };
+            let mut out = ports.host.effective_config(&remote).map_err(host_refused)?;
             let mut gss = false;
             if step::client_lists_gssapi_kex(&out) {
                 gss = true;
                 remote = build(true)?;
-                out = ports
-                    .host
-                    .effective_config(&remote)
-                    .map_err(|_| unpinnable())?;
+                out = ports.host.effective_config(&remote).map_err(host_refused)?;
             }
             step::check_effective(&out, &remote.pins).map_err(|_| unpinnable())?;
             checked = Some(gss);

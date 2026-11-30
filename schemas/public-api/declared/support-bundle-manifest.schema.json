@@ -104,7 +104,7 @@
           "const": "pseudonymized"
         },
         {
-          "description": "Identifiers typed as public were written as they are.",
+          "description": "Identifiers typed as public were written as they are. Labels and key comments stay\nplaceholders even then.",
           "type": "string",
           "const": "included"
         }

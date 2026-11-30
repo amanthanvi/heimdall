@@ -10,7 +10,9 @@
 //! * a grant another controller tombstoned on the runner is **marked revoked in this ledger**
 //!   (its tombstone is written here, so a reservation made before is voided at publish and no
 //!   new one is admitted), and its counted certificates enter the residual
-//!   ([`reconcile_in`]);
+//!   ([`reconcile_in`]). ⟨M08 W4 SEC-1, S2-04⟩ Only a grant this controller delivered to
+//!   that runner: an entry naming anything else is dropped and counted, and changes nothing
+//!   here;
 //! * a paused or cut-off policy blocks issuance for that scope ([`IssuerBarrier::permit`]).
 //!
 //! [`IssuerBarrier`] is the gate. It is process state, one entry per runner environment, and
@@ -68,7 +70,13 @@
 //! delivered revisions are not this controller's to acknowledge. They count exactly as the
 //! report states them: **in force** blocks this controller too; one the runner reports as
 //! lifted does not, with no acknowledgement here (the delivering controller stays blocked
-//! by it until its own two keys clear).
+//! by it until its own two keys clear). ⟨M08 W4 SEC-1, S3-02⟩ An in-force row is judged as
+//! this controller's own rows are: a cutoff that fired early under uncertain time refuses
+//! whatever its instant. ⟨SEC-5, ruling 4⟩ Which policies an in-force row covers
+//! ([`revision_applies`]): `all` every issuance; `policy:P` an answer naming `P` or naming no
+//! policy; a `profile:` or `workspace:` scope, or one this build does not know, every policy,
+//! because only membership could show otherwise and the report does not carry it. The time
+//! a policy was created is never evidence that a row does not apply.
 //!
 //! Which standing policy a grant really belongs to is still the runner's statement until the
 //! controller holds its own policy record (m06-plan W4, record source (b)).
@@ -137,14 +145,18 @@ pub fn counted_residual(
     tx: &mut Txn<'_>,
     grant: &GrantId,
 ) -> heimdall_store::Result<CountedResidual> {
-    let entries = tx.issuance_entries(grant)?;
+    Ok(counted_residual_of(&tx.issuance_entries(grant)?))
+}
+
+/// [`counted_residual`] of a grant's entries, already read.
+fn counted_residual_of(entries: &[IssuanceEntry]) -> CountedResidual {
     if entries.is_empty() {
-        return Ok(CountedResidual::Unknown);
+        return CountedResidual::Unknown;
     }
-    Ok(match heimdall_domain::issuance::residual(&entries) {
+    match heimdall_domain::issuance::residual(entries) {
         Some(t) => CountedResidual::Until(t),
         None => CountedResidual::NoneOutstanding,
-    })
+    }
 }
 
 /// The new-authentication residual of a counted history with the destination clock's error
@@ -200,6 +212,40 @@ pub struct Reconciliation {
     pub report: AuthorityReport,
     /// The grants of this ledger the report shows tombstoned.
     pub revoked: Vec<RevokedByReport>,
+    /// ⟨M08 W4 SEC-1, S2-04⟩ The report's tombstone entries (tombstoned grants and cascade
+    /// entries) this reconciliation did not take: each grant this controller did not deliver
+    /// to that runner (a grant of this installation, another runner's, an ID it never
+    /// issued for), and each entry past [`MAX_RECONCILED_TOMBSTONES`]. Nothing is written
+    /// for them. The report itself still refuses issuance for every grant it names, in this
+    /// session (rule 4).
+    pub ignored_tombstones: usize,
+}
+
+/// ⟨M08 W4 SEC-1, S2-04⟩ The most distinct tombstone entries (tombstoned grants and cascade
+/// entries) one reconciliation takes from a report, newest first; the rest are counted in
+/// [`Reconciliation::ignored_tombstones`].
+pub const MAX_RECONCILED_TOMBSTONES: usize = 4096;
+
+/// ⟨M08 W4 SEC-1, S2-04; spec §8.1⟩ Whether `grant` is one this controller delivered to the
+/// runner `environment`. Never a grant of this installation: a runner's report does not alter
+/// authority in another environment.
+///
+/// ⟨M08 W4-RF1, W4R-02⟩ Keyed by the (environment, grant) pair: this controller's
+/// delivered-grant record of `grant` **for that runner** (never a record or issuance entry
+/// found by the grant ID alone), and no delivery of the same ID to any other runner. A
+/// tombstone is keyed by the grant ID alone, so one written for an ID two runners were
+/// delivered (a store written before the delivery check refused that) would deny the other
+/// runner's grant too.
+fn delivered_to(
+    tx: &mut Txn<'_>,
+    environment: &EnvironmentId,
+    grant: &GrantId,
+) -> heimdall_store::Result<bool> {
+    if tx.grant(grant)?.is_some() {
+        return Ok(false);
+    }
+    Ok(tx.delivered_grant(environment, grant)?.is_some()
+        && !crate::remote_status_driver::delivered_elsewhere(tx, environment, grant)?)
 }
 
 /// Read `report` against this controller's ledger, in the caller's transaction (module
@@ -208,8 +254,20 @@ pub struct Reconciliation {
 /// issuance entry for it (the issuer child's own check reads this ledger, so a grant another
 /// controller revoked is refused there too, and stays refused after this session). The
 /// counted residual of each grant this ledger has entries for is returned. Reserved entries
-/// are left to the publish, which voids them on the tombstone. A report for another environment than `environment` is not read: `None`,
-/// nothing written (the caller holds the environment, `environment_identity_mismatch`).
+/// are left to the publish, which voids them on the tombstone. A report for another
+/// environment than `environment` is not read: `None`, nothing written (the caller holds
+/// the environment, `environment_identity_mismatch`).
+///
+/// ⟨M08 W4 SEC-1, S2-04; spec §8.1; ADR-0012 §3.10 T-RA6⟩ Only for a grant this controller
+/// delivered to **that** runner ([`delivered_to`]). The report is the runner's word, and a
+/// runner's word does not alter authority elsewhere: an entry naming a grant of this
+/// installation, a grant delivered to another runner, or an ID this controller never issued
+/// for is dropped and counted ([`Reconciliation::ignored_tombstones`]), and nothing is
+/// written for it. At most [`MAX_RECONCILED_TOMBSTONES`] distinct entries are taken, newest
+/// first (the report lists tombstones in the runner's apply order). So the store's
+/// tombstone write, which also moves this controller's authority generation, happens only
+/// for a grant of that runner that this controller delivered and that has no tombstone here
+/// yet.
 ///
 /// # Errors
 ///
@@ -225,12 +283,23 @@ pub fn reconcile_in(
     }
     let mut seen = BTreeSet::new();
     let mut revoked = Vec::new();
-    for t in &report.tombstones {
+    let mut ignored = 0usize;
+    for t in report.tombstones.iter().rev() {
         for grant in std::iter::once(&t.grant).chain(t.cascade.iter()) {
-            if !seen.insert(grant.clone()) {
+            if seen.contains(grant) {
                 continue;
             }
-            let residual = counted_residual(tx, grant)?;
+            if seen.len() >= MAX_RECONCILED_TOMBSTONES {
+                ignored += 1;
+                continue;
+            }
+            seen.insert(grant.clone());
+            let entries = tx.issuance_entries(grant)?;
+            if !delivered_to(tx, environment, grant)? {
+                ignored += 1;
+                continue;
+            }
+            let residual = counted_residual_of(&entries);
             let marked_now = tx.tombstone(grant)?.is_none();
             if marked_now {
                 tx.insert_tombstone(&Tombstone {
@@ -259,6 +328,7 @@ pub fn reconcile_in(
         at: now,
         report,
         revoked,
+        ignored_tombstones: ignored,
     }))
 }
 
@@ -356,17 +426,44 @@ pub fn lift_shown(report: &AuthorityReport, effect: &OutboxEffect) -> bool {
 }
 
 /// [`lift_shown`] over a report's delivered revisions alone.
+///
+/// ⟨M08 W4 SEC-3b, R2; ADR-0012 §7.4 as amended 2026-11-27⟩ When the report carries the
+/// effect's own row, that row decides, as before. When it does not, because the runner
+/// coalesced the effect into its producer's in-force row of the same scope and kind, or
+/// pruned the lifted row after this controller recorded the lift, the rows of the same
+/// producer, scope and kind decide: any of them in force shows no lift (a runner restored
+/// from before the lift blocks again); otherwise one of them lifted, or this controller's
+/// own record that a complete report showed the lift ([`OutboxEffect::lift_seen_at`]), shows
+/// it. With none of these, nothing shows a lift (fail closed).
 #[must_use]
 pub fn lift_shown_among(revisions: &[PolicyRevisionRecord], effect: &OutboxEffect) -> bool {
-    matches!(
+    if !matches!(
         effect.ack.as_ref().map(|a| &a.record),
         Some(AppliedRecord::PolicyRevision { .. })
-    ) && matches!(
-        effect.key.target,
-        EffectTarget::PolicyPause { .. } | EffectTarget::PolicyCutoff { .. }
-    ) && revisions
-        .iter()
-        .any(|r| revision_of(r, effect) && !r.in_force)
+    ) {
+        return false;
+    }
+    let kind = match effect.key.target {
+        EffectTarget::PolicyPause { .. } => PolicyRevisionKind::Pause,
+        EffectTarget::PolicyCutoff { .. } => PolicyRevisionKind::Cutoff,
+        _ => return false,
+    };
+    if let Some(own) = revisions.iter().find(|r| revision_of(r, effect)) {
+        return !own.in_force;
+    }
+    let scope = heimdall_store::ext_effects::target_ref(&effect.key.target);
+    let mut lifted = false;
+    for row in revisions.iter().filter(|r| {
+        r.producer == effect.key.producer
+            && r.kind == kind
+            && scope.as_deref() == Some(r.scope_key.as_str())
+    }) {
+        if row.in_force {
+            return false;
+        }
+        lifted = true;
+    }
+    lifted || effect.lift_seen_at.is_some()
 }
 
 /// Whether the report's delivered revision `row` is the durable record of the outbox
@@ -377,6 +474,52 @@ fn revision_of(row: &PolicyRevisionRecord, effect: &OutboxEffect) -> bool {
         && row.revision == effect.key.target.generation()
         && heimdall_store::ext_effects::target_ref(&effect.key.target).as_deref()
             == Some(row.scope_key.as_str())
+}
+
+/// ⟨M08 W4 SEC-1, S3-02⟩ What one delivered revision that covers the grant's policy refuses,
+/// judged as this controller's own outbox rows are: a pause refuses; a cutoff that **fired**
+/// (it took effect at the runner's apply because the runner's time was uncertain,
+/// [`PolicyRevisionRecord::fired_uncertain_at`]) refuses whatever its instant; a cutoff
+/// whose instant has passed refuses; a future one bounds the certificate (`cut`).
+fn revision_refusal(
+    row: &PolicyRevisionRecord,
+    cut: &mut impl FnMut(Timestamp) -> bool,
+) -> Option<BarrierRefusal> {
+    match row.kind {
+        PolicyRevisionKind::Pause => Some(BarrierRefusal::PolicyPaused),
+        PolicyRevisionKind::Cutoff => (row.fired_uncertain_at.is_some()
+            || row.cutoff_at.is_some_and(cut))
+        .then_some(BarrierRefusal::PolicyCutoff),
+    }
+}
+
+/// ⟨M08 W4 SEC-5, ruling 4; ADR-0012 §7.4⟩ Whether the delivered revision `row`, while it is
+/// in force, applies to issuance under the runner's policy `policy` (`None`: the answer names
+/// none). Only membership could show that a row does not apply, never the time a policy was
+/// created (a policy created after a row fired carries none of its state):
+///
+/// * `all` applies to every issuance, as this controller's own rows do
+///   (`PolicyTarget::All => true`);
+/// * `policy:P` applies exactly when `policy` is `P`, or is `None`;
+/// * `profile:` and `workspace:` apply unless the report shows `policy` outside the scope by
+///   membership. An [`AuthorityReport`] never does: its policies carry no profile or
+///   workspace. So they apply;
+/// * a scope this build does not know (`unknown`) applies: fail closed.
+///
+/// The barrier judges with it, and so does `environment status`'s last-known readiness
+/// (`crate::remote_status::status_of`).
+#[must_use]
+pub fn revision_applies(row: &PolicyRevisionRecord, policy: Option<&PolicyId>) -> bool {
+    match row.scope_key.strip_prefix("policy:") {
+        Some(named) => policy.is_none_or(|p| p.as_str() == named),
+        None => true,
+    }
+}
+
+/// Whether `row` names a single policy: every other row applies whatever policy the answer
+/// names ([`revision_applies`]).
+fn names_one_policy(row: &PolicyRevisionRecord) -> bool {
+    row.scope_key.starts_with("policy:")
 }
 
 #[derive(Debug, Clone)]
@@ -577,14 +720,16 @@ impl IssuerBarrier {
             .filter(|r| !lifted.iter().any(|e| revision_of(r, e)))
             .filter(|r| r.in_force || own.iter().any(|e| revision_of(r, e)))
             .collect();
-        // A delivered cutoff of every policy applies whatever the grant's policy.
-        for row in &revisions {
-            if row.kind == PolicyRevisionKind::Cutoff
-                && row.scope_key == "all"
-                && let Some(at) = row.cutoff_at
-                && cut(at)
-            {
-                return Ok(Err(BarrierRefusal::PolicyCutoff));
+        // A delivered revision of every policy applies whatever the grant's policy.
+        // ⟨M08 W4 SEC-1, S3-02⟩ Judged as this controller's own rows are: a cutoff that
+        // fired refuses outright, whatever its instant (a future one only bounds a cutoff
+        // that has not fired), also when another controller delivered it. ⟨SEC-5, ruling 4⟩
+        // So does every other row that names no single policy (`profile:`, `workspace:`, a
+        // scope this build does not know): it applies whatever policy the answer names,
+        // including one created after it fired ([`revision_applies`]).
+        for row in revisions.iter().filter(|r| !names_one_policy(r)) {
+            if let Some(refusal) = revision_refusal(row, &mut cut) {
+                return Ok(Err(refusal));
             }
         }
         if answered {
@@ -616,16 +761,12 @@ impl IssuerBarrier {
                 }
             }
             // And the delivered revisions naming it, should the runner hold no such policy.
-            let key = heimdall_store::ext_effects::policy_scope_key(policy);
-            for row in revisions.iter().filter(|r| r.scope_key == key) {
-                match (row.kind, row.cutoff_at) {
-                    (PolicyRevisionKind::Pause, _) => {
-                        return Ok(Err(BarrierRefusal::PolicyPaused));
-                    }
-                    (PolicyRevisionKind::Cutoff, Some(at)) if cut(at) => {
-                        return Ok(Err(BarrierRefusal::PolicyCutoff));
-                    }
-                    _ => {}
+            for row in revisions
+                .iter()
+                .filter(|r| names_one_policy(r) && revision_applies(r, Some(policy)))
+            {
+                if let Some(refusal) = revision_refusal(row, &mut cut) {
+                    return Ok(Err(refusal));
                 }
             }
         }
@@ -706,5 +847,171 @@ impl IssuerBarrier {
             }
         }
         Ok(Err(refusal))
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use heimdall_contract::ids::{ClientId, EffectId, ProfileId, WorkspaceId};
+    use heimdall_store::ext_effects::{
+        AuthorityReport, PolicyRevisionKind, PolicyRevisionRecord, ReportedPolicy,
+    };
+    use heimdall_store::{NoFaults, Store};
+
+    use super::*;
+
+    /// ⟨M08 W4 SEC-5, ruling 4; ADR-0012 §7.4⟩ While a delivered revision row is in force,
+    /// the time a policy was created (here: listed, not paused, no `cutoff_at`) is never
+    /// evidence that the row does not apply ([`revision_applies`]):
+    /// * `all` applies, before the runner is asked (`permit`) and to its answer;
+    /// * `policy:P` applies to an answer naming `P`, and an answer naming no policy is
+    ///   refused by the naming rule; before the runner is asked it holds nothing yet;
+    /// * `profile:`, `workspace:` and a scope this build does not know apply whatever the
+    ///   answer names (the report shows no membership), so they hold before the runner is
+    ///   asked too.
+    #[test]
+    fn fired_cutoff_scope_rules_do_not_exempt_later_policies_or_unknown_scopes() {
+        let store = Store::open_in_memory(Arc::new(NoFaults)).unwrap();
+        let env = EnvironmentId::from_random_bytes([1; 16]);
+        let grant = GrantId::from_random_bytes([2; 16]);
+        let producer = ClientId::from_random_bytes([3; 16]);
+        let new_policy = PolicyId::parse("created_after").unwrap();
+        let other_policy = PolicyId::parse("other_policy").unwrap();
+        let t0: Timestamp = "2026-11-26T12:00:00Z".parse().unwrap();
+        let fired = t0.checked_add(Duration::from_secs(3600)).unwrap();
+        let future_at = t0.checked_add(Duration::from_secs(6 * 3600)).unwrap();
+
+        let cases = [
+            (
+                "all",
+                "all".to_owned(),
+                PolicyTarget::All,
+                Some(&new_policy),
+                Err(BarrierRefusal::PolicyCutoff),
+                Err(BarrierRefusal::PolicyCutoff),
+            ),
+            (
+                "policy:same",
+                format!("policy:{}", new_policy.as_str()),
+                PolicyTarget::Policy {
+                    policy_id: new_policy.clone(),
+                },
+                Some(&new_policy),
+                Err(BarrierRefusal::PolicyCutoff),
+                Ok(()),
+            ),
+            (
+                "policy:other",
+                format!("policy:{}", other_policy.as_str()),
+                PolicyTarget::Policy {
+                    policy_id: other_policy.clone(),
+                },
+                Some(&new_policy),
+                Ok(()),
+                Ok(()),
+            ),
+            (
+                "policy:unnamed",
+                format!("policy:{}", other_policy.as_str()),
+                PolicyTarget::Policy {
+                    policy_id: other_policy.clone(),
+                },
+                None,
+                Err(BarrierRefusal::PolicyUnnamed { paused: false }),
+                Ok(()),
+            ),
+            (
+                "profile:ops",
+                "profile:ops".to_owned(),
+                PolicyTarget::Profile {
+                    profile: ProfileId::parse("ops").unwrap(),
+                },
+                Some(&new_policy),
+                Err(BarrierRefusal::PolicyCutoff),
+                Err(BarrierRefusal::PolicyCutoff),
+            ),
+            (
+                "workspace:ws",
+                format!(
+                    "workspace:{}",
+                    WorkspaceId::from_random_bytes([9; 16]).as_str()
+                ),
+                PolicyTarget::Workspace {
+                    workspace: WorkspaceId::from_random_bytes([9; 16]),
+                },
+                Some(&new_policy),
+                Err(BarrierRefusal::PolicyCutoff),
+                Err(BarrierRefusal::PolicyCutoff),
+            ),
+            (
+                "unknown_scope",
+                crate::remote_status::UNKNOWN_SCOPE_KEY.to_owned(),
+                PolicyTarget::All,
+                Some(&new_policy),
+                Err(BarrierRefusal::PolicyCutoff),
+                Err(BarrierRefusal::PolicyCutoff),
+            ),
+        ];
+
+        let mut wrong = Vec::new();
+        for (label, scope_key, scope, answer_policy, wanted, wanted_before_asking) in cases {
+            let barrier = IssuerBarrier::new();
+            let report = AuthorityReport {
+                environment: env.clone(),
+                authority_generation: 1,
+                tombstones: Vec::new(),
+                policy_revisions: vec![PolicyRevisionRecord {
+                    scope_key,
+                    scope,
+                    producer: producer.clone(),
+                    revision: 1,
+                    runner_seq: 1,
+                    kind: PolicyRevisionKind::Cutoff,
+                    effect: EffectId::from_random_bytes([4; 16]),
+                    received_at: t0,
+                    cutoff_at: Some(future_at),
+                    fired_uncertain_at: Some(fired),
+                    in_force: true,
+                }],
+                // `new_policy` was created after the cutoff fired: not paused, no `cutoff_at`.
+                policies: vec![ReportedPolicy {
+                    policy: new_policy.clone(),
+                    revision: 1,
+                    paused: false,
+                    cutoff_at: None,
+                }],
+                certificates: Vec::new(),
+                time_bounded: true,
+                pending_grants: Vec::new(),
+            };
+            barrier.admit(Reconciliation {
+                environment: env.clone(),
+                at: t0,
+                report,
+                revoked: Vec::new(),
+                ignored_tombstones: 0,
+            });
+            let got = store
+                .transaction(|tx| barrier.permit_answer(tx, &env, &grant, answer_policy, t0))
+                .unwrap()
+                .map(|_| ());
+            if got != wanted {
+                wrong.push(format!("{label}: got {got:?}, wanted {wanted:?}"));
+            }
+            let before_asking = store
+                .transaction(|tx| barrier.permit(tx, &env, &grant, None, t0))
+                .unwrap()
+                .map(|_| ());
+            if before_asking != wanted_before_asking {
+                wrong.push(format!(
+                    "{label}, before asking: got {before_asking:?}, wanted {wanted_before_asking:?}"
+                ));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 }

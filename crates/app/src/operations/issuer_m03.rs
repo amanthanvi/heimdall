@@ -756,8 +756,10 @@ impl Operations {
         let decided = self
             .write(move |tx, emit| {
                 // A decision's lifetime is measured on accepted time only (G10).
-                let now = match gate.check(tx)? {
-                    Ok(s) => s.wall(),
+                // ⟨M08 W4-RF3, W4C-R4⟩ Pending records are live at the comparison instant; a new
+                // record's `created_at` and `expires_at` come from the raw reading.
+                let (now, base) = match gate.check(tx)? {
+                    Ok(s) => (s.comparison_wall(), s.base_wall()),
                     Err(u) => return Ok(Err(uncertain(&u))),
                 };
                 if let Err(e) = register_admissible(tx, &ask.facts())? {
@@ -831,8 +833,8 @@ impl Operations {
                     id: decision_id,
                     kind: ask.kind(register_disclosures(ask.restored_without_log, acknowledged)),
                     generation: current,
-                    created_at: now,
-                    expires_at: plus(now, lifetime),
+                    created_at: base,
+                    expires_at: plus(base, lifetime),
                     state: DecisionState::Pending,
                     decided_at: None,
                 };
@@ -906,8 +908,10 @@ impl Operations {
         let lifetime = self.inner.config.limits.decision_lifetime;
         let decided = self
             .write(move |tx, emit| {
-                let now = match gate.check(tx)? {
-                    Ok(s) => s.wall(),
+                // ⟨M08 W4-RF3, W4C-R4⟩ Pending records are live at the comparison instant; a new
+                // record's `created_at` and `expires_at` come from the raw reading.
+                let (now, base) = match gate.check(tx)? {
+                    Ok(s) => (s.comparison_wall(), s.base_wall()),
                     Err(u) => return Ok(Err(uncertain(&u))),
                 };
                 let abandoned = match retire_check(tx, &ca)? {
@@ -932,8 +936,8 @@ impl Operations {
                         abandoned_enrollments: abandoned,
                     },
                     generation: current,
-                    created_at: now,
-                    expires_at: plus(now, lifetime),
+                    created_at: base,
+                    expires_at: plus(base, lifetime),
                     state: DecisionState::Pending,
                     decided_at: None,
                 };

@@ -140,7 +140,7 @@ impl Rt {
     }
 
     fn env(&self) -> Vec<(&'static str, String)> {
-        vec![
+        let mut env = vec![
             ("HEIMDALL_HOME", self.home.to_string_lossy().into_owned()),
             ("HOME", self.account.to_string_lossy().into_owned()),
             ("GIT_CONFIG_NOSYSTEM", "1".to_owned()),
@@ -150,7 +150,13 @@ impl Rt {
                 "HEIMDALL_TEST_SSH_HOME",
                 self.account.to_string_lossy().into_owned(),
             ),
-        ]
+        ];
+        // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+        env.extend(
+            heimdall_testkit::home::fixture_store_env(self.ws.root())
+                .map(|(k, v)| (k, v.to_string_lossy().into_owned())),
+        );
+        env
     }
 
     fn command(&self, program: &str) -> Command {

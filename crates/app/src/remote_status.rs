@@ -63,6 +63,51 @@ use crate::remote_status_barrier::{IssuerBarrier, RevokedByReport, reconcile_in}
 /// The reason recorded for a runner this controller has never reached.
 pub const NEVER_CONNECTED: &str = "never_connected";
 
+/// ⟨M08 W4 SEC-3b, R5; ADR-0012 §7.4 as amended 2026-11-27⟩ What `environment status` and
+/// `doctor` say for a runner whose last resynchronization was refused because its authority
+/// report is over its size limit (`USAGE_ERROR` / `response_too_large`; nothing was
+/// reconciled and the issuer's barrier stays closed).
+pub const REPORT_OVER_LIMIT: &str = "the runner's authority report is over its size limit; \
+     remote issuance stays closed until history ages out (retention)";
+
+/// ⟨M08 W4 SEC-3b, R5⟩ The owner's next action with [`REPORT_OVER_LIMIT`].
+pub const REPORT_OVER_LIMIT_NEXT: &str = "nothing is needed for history that ages out: issuance \
+     reopens by itself at the first resynchronization whose report is under the limit \
+     (`retention.operations` on the runner, and 30 days more for revokes of grant IDs it never \
+     held). To reopen sooner, revoke a controller that flooded the runner (`heimdall \
+     environment revoke-client`), then lift its delivered pauses and cutoffs at the runner";
+
+/// ⟨M08 W4 SEC-3b, R5⟩ [`REPORT_OVER_LIMIT`] and [`REPORT_OVER_LIMIT_NEXT`] for a runner whose
+/// last attempt failed that way (its contact record's reason is `response_too_large`); `None`
+/// otherwise.
+#[must_use]
+pub fn report_over_limit(contact: &RemoteContact) -> Option<(&'static str, &'static str)> {
+    contact
+        .last_failure
+        .as_ref()
+        .is_some_and(|f| f.reason == reason::RESPONSE_TOO_LARGE)
+        .then_some((REPORT_OVER_LIMIT, REPORT_OVER_LIMIT_NEXT))
+}
+
+/// ⟨M08 W4 SEC-3b, R5⟩ Every runner this controller records whose last attempt found its
+/// authority report over the size limit ([`report_over_limit`]), for `doctor`: the
+/// environment, the statement and the owner's next action.
+///
+/// # Errors
+///
+/// The store's.
+pub fn reports_over_limit(
+    tx: &mut Txn<'_>,
+) -> heimdall_store::Result<Vec<(EnvironmentId, &'static str, &'static str)>> {
+    let mut out = Vec::new();
+    for pin in crate::remote_status_driver::pins(tx)? {
+        if let Some((statement, next)) = report_over_limit(&tx.remote_contact(&pin.environment)?) {
+            out.push((pin.environment, statement, next));
+        }
+    }
+    Ok(out)
+}
+
 /// A runner's connectivity as this controller sees it (ADR-0012 §7.1): `connected` while a
 /// management session is open; else `unreachable` with the last failure's reason when the
 /// last attempt failed (or the runner was never reached); else `disconnected` since the last
@@ -153,9 +198,15 @@ pub struct EarlyCutoff {
 }
 
 impl EarlyCutoff {
-    /// The row as an early cutoff, when it fired early.
+    /// The row as an early cutoff, when it fired early and is still in force. ⟨M08 W4-RF1,
+    /// W4R-06; ADR-0012 §7.4⟩ A row the runner's owner lifted (attended) stays in the
+    /// runner's history with its in-force flag cleared: it is no longer a cutoff in effect,
+    /// and neither `environment status` nor `doctor` reports it.
     #[must_use]
     pub fn of(row: &heimdall_store::ext_effects::PolicyRevisionRecord) -> Option<Self> {
+        if !row.in_force {
+            return None;
+        }
         Some(Self {
             scope: row.scope_key.clone(),
             producer: row.producer.clone(),
@@ -168,11 +219,19 @@ impl EarlyCutoff {
     /// The finding in words (`environment status` and `doctor`).
     #[must_use]
     pub fn statement(&self) -> String {
-        format!(
-            "the cutoff of {} set for {} took effect early, at {}, because the runner's time \
-             was uncertain; it stays in effect until an attended clear_cutoff at the runner",
-            self.scope, self.at, self.fired_at
-        )
+        if self.fired_at < self.at {
+            format!(
+                "the cutoff of {} set for {} took effect early, at {}, because the runner's time \
+                 was uncertain; it stays in effect until an attended clear_cutoff at the runner",
+                self.scope, self.at, self.fired_at
+            )
+        } else {
+            format!(
+                "the cutoff of {} set for {} fired while time was uncertain, at {}; \
+                 it stays in effect until an attended clear_cutoff at the runner",
+                self.scope, self.at, self.fired_at
+            )
+        }
     }
 }
 
@@ -308,6 +367,7 @@ pub fn status_of(
         .flat_map(|r| r.cutoffs_fired_early.iter())
         .filter_map(EarlyCutoff::of)
         .collect();
+    let delivered = tx.delivered_grants(Some(environment))?;
     let mut by_grant: BTreeMap<String, (GrantId, Timestamp)> = BTreeMap::new();
     let mut observed_at = None;
     if let Some(report) = &contact.last_report {
@@ -317,6 +377,29 @@ pub fn status_of(
                 .entry(c.grant.as_str().to_owned())
                 .and_modify(|(_, t)| *t = (*t).min(c.valid_before))
                 .or_insert((c.grant.clone(), c.valid_before));
+        }
+        // ⟨M08 W4 SEC-5, item 7.1; ADR-0012 §7.4⟩ A cutoff that fired at the runner while its
+        // time was uncertain, and is still in force there, bounds every grant it applies to
+        // at the instant it fired, whatever the certificates' `valid_before` (the runner ends
+        // such a grant by its next scheduler pass): the last-known readiness ends there too.
+        // Which grants it applies to is the barrier's rule
+        // ([`crate::remote_status_barrier::revision_applies`]), over the runner's policy its
+        // prepare answer named (`None` when it named none, or when no answer is recorded).
+        for (grant, offline_until) in by_grant.values_mut() {
+            let policy = delivered
+                .iter()
+                .find(|d| d.grant == *grant)
+                .and_then(|d| d.prepared.as_ref())
+                .and_then(|p| p.policy.as_ref());
+            let fired = report
+                .cutoffs_fired_early
+                .iter()
+                .filter(|r| r.in_force && crate::remote_status_barrier::revision_applies(r, policy))
+                .filter_map(|r| r.fired_uncertain_at)
+                .min();
+            if let Some(fired) = fired {
+                *offline_until = (*offline_until).min(fired);
+            }
         }
     }
     let last_known_readiness = by_grant
@@ -334,8 +417,7 @@ pub fn status_of(
             })
         })
         .collect();
-    let mut issuance_failures: Vec<IssuanceFailed> = tx
-        .delivered_grants(Some(environment))?
+    let mut issuance_failures: Vec<IssuanceFailed> = delivered
         .into_iter()
         .filter_map(|d| {
             d.last_failure.map(|f| IssuanceFailed {
@@ -554,6 +636,9 @@ pub struct ResyncOutcome {
     pub acknowledged: Vec<EffectAck>,
     /// The grants of this controller's ledger the report showed tombstoned.
     pub revoked: Vec<RevokedByReport>,
+    /// ⟨M08 W4 SEC-1, S2-04⟩ The report's tombstone entries the reconciliation did not take
+    /// (`Reconciliation::ignored_tombstones`): nothing was written for them.
+    pub ignored_tombstones: usize,
     /// The runner's report.
     pub report: AuthorityReport,
     /// The time sample.
@@ -669,7 +754,8 @@ pub async fn resync(
             "the runner's environment ID does not match this controller's pin",
         ));
     }
-    if channel.client().is_some_and(|c| *c != pin.client) {
+    // ⟨M08 W4 SEC-3b, S2-09⟩ A hello that names no client does not name the pinned one.
+    if channel.client() != Some(&pin.client) {
         return Err(hold(
             "the runner bound this session to another client than this controller's record",
         ));
@@ -694,23 +780,32 @@ pub async fn resync(
                 target: row.key.target.clone(),
             })
             .await?;
-        let ack: EffectAck = data(response, "acknowledgement")?;
+        let mut ack: EffectAck = data(response, "acknowledgement")?;
         if ack.key != row.key {
             return Err(OpError::new(
                 Code::OutcomeUnknown,
                 "the runner acknowledged another effect than the one delivered",
             ));
         }
+        // ⟨M08 W4-RF1, W4R-04⟩ The right key with another body acknowledges nothing.
+        if !receipt_matches(&row.key.target, &ack.record) {
+            return Err(OpError::new(
+                Code::OutcomeUnknown,
+                "the runner's acknowledgement does not record the effect delivered",
+            ));
+        }
+        screen_ack(&mut ack);
         let at = clock.wall();
         store.transaction(|tx| tx.acknowledge_remote_effect(&ack, at))?;
         acknowledged.push(ack);
     }
 
     // 3. the authority report.
-    let report: AuthorityReport = data(
+    let mut report: AuthorityReport = data(
         channel.call(RunnerRequest::AuthorityReport).await?,
         "authority report",
     )?;
+    screen_report(&mut report)?;
 
     // 4. the issuer's reconciliation barrier.
     let at = clock.wall();
@@ -719,6 +814,20 @@ pub async fn resync(
         let r = reconcile_in(tx, environment, read, at)?;
         if let Some(r) = &r {
             tx.note_remote_report(environment, at, &r.report)?;
+            // ⟨M08 W4 SEC-3b, R2; ADR-0012 §7.4 as amended 2026-11-27⟩ Each delivered pause or
+            // cutoff of this controller that this complete report shows lifted is recorded,
+            // in the same commit: the runner may prune its lifted row once this session goes
+            // on (its time sample, step 5), and the barrier then counts this record instead.
+            for row in tx.remote_effect_outbox(Some(environment), false)? {
+                if row.lift_seen_at.is_none()
+                    && crate::remote_status_barrier::lift_shown_among(
+                        &r.report.policy_revisions,
+                        &row,
+                    )
+                {
+                    tx.note_remote_lift_seen(environment, &row.key, at)?;
+                }
+            }
         }
         Ok(r)
     })?
@@ -728,6 +837,7 @@ pub async fn resync(
         ));
     };
     let revoked = reconciliation.revoked.clone();
+    let ignored_tombstones = reconciliation.ignored_tombstones;
     barrier.admit(reconciliation);
 
     // 5. the time sample.
@@ -739,10 +849,112 @@ pub async fn resync(
     Ok(ResyncOutcome {
         acknowledged,
         revoked,
+        ignored_tombstones,
         report,
         time,
         time_bounded,
     })
+}
+
+/// ⟨M08 W4-RF1, W4R-04; ADR-0012 §7.2, §7.4⟩ Whether `record`, the body of a receipt whose key
+/// names an effect of `target`, is that effect's durable record: a grant revoke's is a
+/// tombstone of that same grant (⟨W4R-03⟩ its cascade naming grants in their generated
+/// form), a pause's or a cutoff's is a policy revision. A receipt that fails this
+/// acknowledges nothing: the effect stays pending and is delivered again.
+fn receipt_matches(
+    target: &EffectTarget,
+    record: &heimdall_store::ext_effects::AppliedRecord,
+) -> bool {
+    use heimdall_store::ext_effects::AppliedRecord;
+    match (target, record) {
+        (
+            EffectTarget::GrantRevoke { grant, .. },
+            AppliedRecord::GrantTombstone {
+                grant: recorded,
+                cascade,
+                ..
+            },
+        ) => {
+            recorded == grant
+                && cascade
+                    .iter()
+                    .all(|g| crate::remote_ingress::is_generated_id(g.as_str(), GrantId::PREFIX))
+        }
+        (
+            EffectTarget::PolicyPause { .. } | EffectTarget::PolicyCutoff { .. },
+            AppliedRecord::PolicyRevision { .. },
+        ) => true,
+        _ => false,
+    }
+}
+
+/// ⟨M08 W4 SEC-1, S1-02⟩ The scope key kept for a delivered revision whose typed scope has
+/// none in this build (never the runner's text): it names no single policy, so the
+/// issuer's barrier holds it against every policy.
+pub const UNKNOWN_SCOPE_KEY: &str = "unknown";
+
+/// ⟨M08 W4 SEC-1, S1-02; spec §14⟩ The one free string of a runner's authority report, each
+/// delivered revision's `scope_key`, replaced at the ingress by the canonical key of the
+/// row's own typed scope (`heimdall_store::ext_effects::scope_key`), computed here. What this
+/// controller reconciles, stores (`ObservedReport`) and shows (`EarlyCutoff`, `environment
+/// status`) is then never the runner's text. Everything else in a report is typed.
+///
+/// ⟨M08 W4-RF1, W4R-03; spec §14.2⟩ The IDs the runner itself generates are held to their
+/// generated form, `<prefix>_<32 lowercase hex>` ([`crate::remote_ingress::is_generated_id`]):
+/// an installed certificate's grant and issuing client (stored in the contact record, shown in
+/// status), a pending grant's ID (recorded by the adoption under a standing policy, or as a
+/// refused pending grant) and a delivered revision's producer (shown with an early cutoff). A
+/// report with one outside it is refused whole, `OUTCOME_UNKNOWN`, before anything of it is
+/// reconciled or stored. The IDs another controller chose and the runner only relays (a
+/// revision's effect and scope, a tombstone's grants) refuse nothing: refusing would let any
+/// paired controller of the runner close this controller's issuance, and dropping them would
+/// hide a narrowing from the barrier. A revision whose scope names a workspace outside the
+/// generated form is kept under the key `unknown` ([`UNKNOWN_SCOPE_KEY`]), which the barrier
+/// holds against every policy as it holds a `workspace:` key.
+fn screen_report(report: &mut AuthorityReport) -> Result<(), OpError> {
+    use crate::remote_ingress::is_generated_id as generated;
+    let runner_generated = report.certificates.iter().all(|c| {
+        generated(c.grant.as_str(), GrantId::PREFIX)
+            && generated(c.issuer.as_str(), ClientId::PREFIX)
+    }) && report
+        .pending_grants
+        .iter()
+        .all(|p| generated(p.grant.as_str(), GrantId::PREFIX))
+        && report
+            .policy_revisions
+            .iter()
+            .all(|r| generated(r.producer.as_str(), ClientId::PREFIX));
+    if !runner_generated {
+        return Err(OpError::new(
+            Code::OutcomeUnknown,
+            "the runner's authority report could not be read",
+        ));
+    }
+    for row in &mut report.policy_revisions {
+        row.scope_key = match &row.scope {
+            PolicyTarget::Workspace { workspace }
+                if !generated(
+                    workspace.as_str(),
+                    heimdall_contract::ids::WorkspaceId::PREFIX,
+                ) =>
+            {
+                UNKNOWN_SCOPE_KEY.to_owned()
+            }
+            scope => scope_key(scope).unwrap_or_else(|| UNKNOWN_SCOPE_KEY.to_owned()),
+        };
+    }
+    Ok(())
+}
+
+/// ⟨M08 W4 SEC-1, S1-02⟩ [`screen_report`] for an acknowledgement, before it is stored: a
+/// policy revision's `scope_key` is the canonical key of the effect this controller
+/// delivered (the acknowledgement's key is checked equal to it first).
+fn screen_ack(ack: &mut EffectAck) {
+    if let heimdall_store::ext_effects::AppliedRecord::PolicyRevision { scope_key, .. } =
+        &mut ack.record
+    {
+        *scope_key = target_ref(&ack.key.target).unwrap_or_else(|| UNKNOWN_SCOPE_KEY.to_owned());
+    }
 }
 
 /// One time exchange: the runner's nonce, answered at once with this controller's clock. A

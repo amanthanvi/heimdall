@@ -122,7 +122,7 @@ An emergency restart that cannot wait prints the same list (spec §15.2).
 | An orphaned macOS keychain item after a restore | `issuer status` (existing) | the user, in Keychain Access |
 | A login entry or hook left at an old path | doctor (`executable_moved`) | the named repair command |
 | Remote enrollments and M06 pairings | uninstall's inventory (existing; M06 adds pairings) | `enroll remove`, `environment remove`; never promised for an offline target |
-| A Heimdall include block the owner moved to the other global Git file | the rollback's result (new; Git residual 1 of ADR-0007 §12.41) | the user |
+| A Heimdall include block the owner moved to the other global Git file | the rollback preview (the finding `git_block_moved`) and uninstall (the residue kind `git_block_moved`); Git residual 1 of ADR-0007 §12.41. ⟨2026-11-29, ruling on W4B-8⟩ The rollback's result carrying it is on the post-1.0 list: after the rollback the block is dead configuration, because Git skips a missing include target | the user |
 | Conflict and quarantine copies, logs | uninstall (existing) | the user, or the purge |
 
 ### 3.5 Platform notes the tests cover

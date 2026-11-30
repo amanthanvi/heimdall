@@ -206,8 +206,14 @@ reason() {
     [ -n "$r" ] || r=$(jget "$1" data reason)
     echo "$r"
 }
-# The test configuration every heimdall call of the managed flow runs under.
-hmx() { env HEIMDALL_HOME="$HH" HEIMDALL_TEST_SECRET_STORE=scratch HEIMDALL_TEST_SSH_HOME="$H" "$HM" "$@"; }
+# The test configuration every heimdall call of the managed flow runs under. ⟨M08 W4-RF4b;
+# AGENTS.md⟩ Its key stores are scratch, never the account's: the scratch issuer store, a K_mgmt
+# fixture file (created only if one is written) and a K_iroh store path that does not exist
+# (refused for every operation, so none is created).
+hmx() {
+    env HEIMDALL_HOME="$HH" HEIMDALL_TEST_SECRET_STORE=scratch HEIMDALL_TEST_MGMT_STORE="fixture-file:$S/k_mgmt.fixture" \
+        HEIMDALL_TEST_IROH_KEY_STORE="$S/no-iroh-store" HEIMDALL_TEST_SSH_HOME="$H" "$HM" "$@"
+}
 hmcli() {
     # hmcli OUT ARGS...: heimdall --json --non-interactive ARGS, stdout to OUT.
     local out=$1
@@ -219,6 +225,7 @@ on_pty() {
     local out=$1
     shift
     python3 -I "$lib/pty-answer.py" "$out" yes 180 -- env HEIMDALL_HOME="$HH" HEIMDALL_TEST_SECRET_STORE=scratch \
+        HEIMDALL_TEST_MGMT_STORE="fixture-file:$S/k_mgmt.fixture" HEIMDALL_TEST_IROH_KEY_STORE="$S/no-iroh-store" \
         HEIMDALL_TEST_SSH_HOME="$H" "$HM" --json "$@"
 }
 WSL_ONLY="m03_wsl_account_form_registry_is_the_default_path m03_wsl_strictmodes_refuses_a_world_writable_registry"
@@ -446,7 +453,8 @@ setup setup-apply-existing-access "$rc"
 
 # The CA (header): issuer init first, then the e2e suites' provisioning when it cannot register.
 python3 -I "$S/pty-drive.py" "$S/init.txt" 180 "Type 'yes' to register this CA: " yes "Type 'written'" written -- \
-    env HEIMDALL_HOME="$HH" HEIMDALL_TEST_SECRET_STORE=scratch HEIMDALL_TEST_SSH_HOME="$H" "$HM" --json issuer init \
+    env HEIMDALL_HOME="$HH" HEIMDALL_TEST_SECRET_STORE=scratch HEIMDALL_TEST_MGMT_STORE="fixture-file:$S/k_mgmt.fixture" \
+    HEIMDALL_TEST_IROH_KEY_STORE="$S/no-iroh-store" HEIMDALL_TEST_SSH_HOME="$H" "$HM" --json issuer init \
     --backup-out "$S/ca-backup.key"
 rc=$?
 echo "fact issuer-init-scratch-store=exit $rc, $(jget "$S/init.txt" code), $(reason "$S/init.txt")"

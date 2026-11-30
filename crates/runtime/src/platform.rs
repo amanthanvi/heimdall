@@ -1265,6 +1265,33 @@ pub fn rename_replacing(from: &std::path::Path, to: &std::path::Path) -> std::io
     }
 }
 
+/// ⟨M08 W4-RF4, review W4B-11⟩ A fresh scratch directory in the system's temporary
+/// directory, named `<prefix>-<pid>-<random>` and created **exclusively** and owner-only:
+/// mode `0700` on Unix, and on Windows the protected owner-only DACL
+/// `D:P(A;OICI;GA;;;<user>)` ([`state_dir_acl::create_protected_dir`]), which the files
+/// created or copied into it inherit. A plain `create_dir` would inherit the temporary
+/// directory's ACL, which on some Windows machines lets a local group read it. The caller
+/// removes the directory when it is done. The stop preview and uninstall copy a state
+/// database family into one for a read that writes nothing beside the original.
+///
+/// # Errors
+/// The directory could not be created (one by that name already exists, or the descriptor
+/// or the directory could not be made).
+pub fn private_scratch_dir(prefix: &str) -> std::io::Result<std::path::PathBuf> {
+    use std::hash::BuildHasher as _;
+    let tag =
+        std::hash::RandomState::new().hash_one((std::process::id(), std::time::Instant::now()));
+    let dir = std::env::temp_dir().join(format!("{prefix}-{}-{tag:016x}", std::process::id()));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt as _;
+        std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
+    }
+    #[cfg(windows)]
+    state_dir_acl::create_protected_dir(&dir)?;
+    Ok(dir)
+}
+
 /// The Windows state directory's ACL (ADR-0010 §1 item 7; ADR-0006 §13.12 item 4): a
 /// fresh directory is created with an explicit **protected, owner-only** DACL
 /// ([`create_protected_dir`]), and an existing one is checked with [`check_owner_only`]
@@ -2190,5 +2217,54 @@ mod state_dir_acl_tests {
             aces: vec![],
         };
         assert_eq!(judge_inside(&null, ME), Verdict::NoDacl);
+    }
+}
+
+/// ⟨M08 W4-RF4, review W4B-11⟩ [`private_scratch_dir`] is owner-only, and on Windows a copy
+/// made inside it inherits that, whatever the temporary directory grants. Each test removes
+/// what it creates, pass or fail.
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod private_scratch_dir_tests {
+    use super::private_scratch_dir;
+
+    /// The scratch directory, removed when the test ends, pass or fail.
+    struct Removed(std::path::PathBuf);
+
+    impl Drop for Removed {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_private_scratch_dir_is_mode_0700_in_the_temporary_directory() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = Removed(private_scratch_dir("hm-scratch-test").unwrap());
+        let meta = std::fs::symlink_metadata(&dir.0).unwrap();
+        assert!(meta.is_dir());
+        assert_eq!(meta.permissions().mode() & 0o777, 0o700);
+        assert_eq!(dir.0.parent(), Some(std::env::temp_dir().as_path()));
+    }
+
+    /// Native Windows only: before W4B-11 the directory inherited TEMP's ACL (`NotProtected`).
+    #[cfg(windows)]
+    #[test]
+    fn a_private_scratch_dir_is_owner_only_and_a_copy_inside_inherits_it() {
+        use super::state_dir_acl::{Verdict, check_owner_only, dacl_facts, judge_inside};
+        let dir = Removed(private_scratch_dir("hm-scratch-test").unwrap());
+        assert_eq!(check_owner_only(&dir.0).unwrap(), Verdict::OwnerOnly);
+        // The source sits in TEMP itself, with TEMP's inherited ACL.
+        let source = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(source.path(), b"fixture").unwrap();
+        let copy = dir.0.join("state.db");
+        std::fs::copy(source.path(), &copy).unwrap();
+        let user = heimdall_ipc::windows::current_user_sid().unwrap();
+        assert_eq!(
+            judge_inside(&dacl_facts(&copy).unwrap(), &user),
+            Verdict::OwnerOnly,
+            "the copy did not inherit the scratch directory's owner-only entry"
+        );
     }
 }

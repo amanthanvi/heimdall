@@ -611,6 +611,11 @@
           "description": "⟨M06⟩ Revision 6: `route.health` for every attempt, `route.failed_over` its subtype\n(payload [`crate::route::RouteHealthPayload`]). Declared, not emitted by wave 0.",
           "type": "string",
           "const": "route"
+        },
+        {
+          "description": "⟨rev7; ADR-0014 H4, H10; M08 U2b-3b⟩ A restore made this generation current: what it\nended, quarantined and voided (payload [`crate::lifecycle::StateRestoredPayload`];\n[`crate::lifecycle::STATE_RESTORED_EVENT`]). The restore writes it into the restored\ngeneration before the pointer moves, so it is the first event a restarted runtime\nserves after the restore.",
+          "type": "string",
+          "const": "state_restored"
         }
       ]
     },
@@ -1022,6 +1027,17 @@
         "path_display": {
           "description": "Display path.",
           "type": "string"
+        },
+        "sensitivity": {
+          "description": "Optional sensitivity class. Heimdall sets this only from its own residue table\n(ADR-0014 §3.4), never from input.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemainingArtifactSensitivity"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1061,6 +1077,56 @@
           "description": "The quarantine directory.",
           "type": "string",
           "const": "quarantine"
+        },
+        {
+          "description": "A pre-migration backup (`<store>.v<N>.backup*`): old state with public metadata.",
+          "type": "string",
+          "const": "migration_backup"
+        },
+        {
+          "description": "An earlier store generation kept by a restore or reset: the old state in full,\nwith its operation record.",
+          "type": "string",
+          "const": "earlier_store_generation"
+        },
+        {
+          "description": "The previous binary kept by an update (`heimdall.previous`).",
+          "type": "string",
+          "const": "previous_binary"
+        },
+        {
+          "description": "A Heimdall Git include block the owner moved to the other global Git file.",
+          "type": "string",
+          "const": "git_block_moved"
+        },
+        {
+          "description": "⟨W4B-3⟩ A file in Heimdall's log directory: redacted diagnostics (ADR-0014 §3.4, \"logs\").",
+          "type": "string",
+          "const": "log"
+        }
+      ]
+    },
+    "RemainingArtifactSensitivity": {
+      "description": "The kind of information an artifact left by uninstall may contain (ADR-0014 §3.4).",
+      "oneOf": [
+        {
+          "description": "User configuration or preserved copies that may contain secrets.",
+          "type": "string",
+          "const": "secret_material"
+        },
+        {
+          "description": "Current, earlier or recovery state and its authority records or operation history.",
+          "type": "string",
+          "const": "authority_records"
+        },
+        {
+          "description": "Local path references or other identifiers.",
+          "type": "string",
+          "const": "identifiers"
+        },
+        {
+          "description": "A distributed executable without user data.",
+          "type": "string",
+          "const": "public"
         }
       ]
     },

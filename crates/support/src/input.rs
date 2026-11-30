@@ -143,8 +143,10 @@ pub struct StoreContents {
 pub struct RowCount {
     /// The table.
     pub table: Code,
-    /// The number of rows.
-    pub count: u64,
+    /// The number of rows: ⟨M08 W4-RF1, W4U-10⟩ written only as a count
+    /// ([`crate::Safe::Count`]); any other value (a count its declaration does not type as
+    /// one) is withheld and counted.
+    pub count: Value,
 }
 
 /// One operation: its code, state, effect status and times.

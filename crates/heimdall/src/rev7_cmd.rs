@@ -1,7 +1,11 @@
 //! ⟨rev7⟩ The skeletons of the commands revision 7 declares before their units land
-//! (ADR-0013 §1.3; ADR-0014 §7 H1–H3; the contract owner's rulings on Q8 and ASK-H3):
-//! `support bundle` (H1), `service stop --preview` (H2) and `state status|restore|reset|repair`
-//! (H3, Q8). ⟨M07 W10 Q7⟩ `inspect request <REQUEST_ID>` is served (`cli::run_client`).
+//! (ADR-0013 §1.3; ADR-0014 §7 H1–H3; the contract owner's rulings on U0-Q7, Q8 and ASK-H3).
+//! Every one has landed, so no command answers from here now: ⟨M07 W10 Q7⟩ `inspect request
+//! <REQUEST_ID>` is served (`cli::run_client`). ⟨M08 U2b-3b⟩ `state status`, `state restore`,
+//! `state reset` and `state repair` have landed (`crate::state_cmd`). ⟨M08 U2b-4⟩ `service
+//! stop --preview` (H2) has landed (`crate::service_cmd::stop_preview`). ⟨M08 U6b⟩ `support
+//! bundle` (H1) has landed (`crate::support_cmd`). The envelope stays for the next declared
+//! command.
 //!
 //! Each answers one envelope, whatever flags it is given: `USAGE_ERROR` (exit 2), effect
 //! `none`, next `fix_request`, "this command is not available in this build". It answers
@@ -17,16 +21,34 @@ use crate::output;
 
 /// The refusal's message, assembled at run time (the earlier milestones' source guards scan
 /// for the retired wave-0 text, which this is not: it names no milestone).
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "no declared command is a skeleton now (module docs); kept for the next one"
+    )
+)]
 fn message() -> String {
     ["this command is not available", "in this build"].join(" ")
 }
 
 /// The envelope a declared command answers until its unit lands.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "no declared command is a skeleton now (module docs); kept for the next one"
+    )
+)]
 pub(crate) fn envelope() -> Envelope<serde_json::Value> {
     output::error_value(error(Code::UsageError, &message()))
 }
 
 /// Print [`envelope`] and return its exit code.
+#[expect(
+    dead_code,
+    reason = "no declared command is a skeleton now (module docs); kept for the next one"
+)]
 pub(crate) fn not_available(ctx: &Ctx) -> ExitCode {
     let env = envelope();
     output::emit(&env, ctx.json);
@@ -47,21 +69,13 @@ mod tests {
     /// envelope until its unit replaces it").
     #[test]
     fn every_declared_command_answers_not_available_and_touches_nothing() {
-        let lines: &[&[&str]] = &[
-            &["support", "bundle", "--preview"],
-            &[
-                "support",
-                "bundle",
-                "--out",
-                "@OUT",
-                "--include-identifiers",
-            ],
-            &["state", "status"],
-            &["state", "restore", "--backup", "state.db.v13.backup"],
-            &["state", "reset"],
-            &["state", "repair"],
-            &["service", "stop", "--preview"],
-        ];
+        // ⟨M08 U6b⟩ `support bundle` left this list with its unit (`crate::support_cmd`); it
+        // runs the doctor's static pass, so it is never dispatched in this process (whose
+        // environment points at the account's real SSH configuration), only in its own tests.
+        // ⟨M07 W10 Q7⟩ `inspect request` left it with its unit (`cli::run_client`); the state
+        // and `service stop --preview` lines left it with theirs (M08 U2b-3b, U2b-4). No
+        // declared command is a skeleton now.
+        let lines: &[&[&str]] = &[];
         let env = envelope();
         assert_eq!(env.code, Code::UsageError);
         let v = serde_json::to_value(&env).unwrap();

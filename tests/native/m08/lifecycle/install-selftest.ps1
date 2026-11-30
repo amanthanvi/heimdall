@@ -107,6 +107,8 @@ try {
     $Q = Join-Path $T "prefix-run"; [void](Install $a1 $Q)
     $r = Install $a2 $Q @() @{ HM_INSTALL_TEST_STATUS = "@running" }
     Check "an update is refused while a runtime runs, and says how to stop it" (($r.Code -eq 1) -and ($r.Out -match "heimdall service stop") -and ((Pair $Q) -eq (V "1.0.0")) -and -not (Test-Path -LiteralPath (Join-Path $Q ".heimdall.new.exe")))
+    # ⟨W4B-7; ADR-0014 §4.3⟩ The refusal names the stop preview, which shows what stopping interrupts.
+    Check "the refusal names the stop preview" ($r.Out -match "heimdall service stop --preview")
     $r = Install $a2 $Q @() @{ HM_INSTALL_TEST_STATUS = "@empty" }
     Check "W01-R03: no output from the installed executable refuses the update (unknown is not none)" (($r.Code -eq 1) -and ($r.Out -match "cannot tell whether") -and ((Pair $Q) -eq (V "1.0.0")))
     $r = Install $a2 $Q @() @{ HM_INSTALL_TEST_STATUS = "@error" }

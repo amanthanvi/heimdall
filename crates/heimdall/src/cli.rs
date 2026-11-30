@@ -793,14 +793,21 @@ pub enum AccessCommand {
     /// Drop this consumer's reference to a binding.
     Release {
         /// Binding ID.
-        #[arg(required_unless_present = "request_id", conflicts_with = "request_id")]
+        #[arg(required_unless_present = "request_id")]
         binding_id: Option<String>,
-        // ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ A selector, not this release's own request
-        // ID, so it takes no `--request-epoch`.
+        // ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ Without a binding ID, a selector, not this
+        // release's own request ID, so it takes no `--request-epoch`. ⟨M08 W4 U2b-3a;
+        // U0-Q7(a)⟩ With one, the release's idempotency request ID.
         /// Release the binding your request under this request ID made (a `run`'s or
-        /// `connect`'s, or an `ensure`'s) instead of naming the binding.
+        /// `connect`'s, or an `ensure`'s) instead of naming the binding. With a binding ID:
+        /// the release's idempotency request ID, checked as the same request on a retry.
         #[arg(long)]
         request_id: Option<String>,
+        /// The restore epoch the request ID was first sent with (the answer's `request_epoch`):
+        /// give it with the same `--request-id` to retry. Without it, the runtime's current epoch
+        /// is used.
+        #[arg(long, value_name = "N", requires_all = ["request_id", "binding_id"])]
+        request_epoch: Option<u64>,
     },
     // spec §6.7.
     /// Revoke a grant and its descendants.
@@ -821,13 +828,13 @@ pub enum AccessCommand {
     /// Pause automatic activation for a policy, a profile, a workspace or all (owner
     /// channel; narrowing).
     Pause {
-        /// What to pause: a policy ID, or one target (M05).
+        /// What to pause: a policy ID, or one target.
         #[command(flatten)]
         target: AccessTarget,
     },
     /// Resume automatic activation (widening: needs an owner decision).
     Resume {
-        /// What to resume: a policy ID, or one target (M05).
+        /// What to resume: a policy ID, or one target.
         #[command(flatten)]
         target: AccessTarget,
     },
@@ -835,7 +842,7 @@ pub enum AccessCommand {
     /// Schedule (or clear) a hard stop for a policy, a profile, a workspace or all. An
     /// earlier cutoff applies at once; a later one or `--clear` needs an owner decision.
     Cutoff {
-        /// What to cut off: a policy ID, or one target (M05).
+        /// What to cut off: a policy ID, or one target.
         #[command(flatten)]
         target: AccessTarget,
         /// RFC 3339 instant with explicit offset.
@@ -1474,7 +1481,7 @@ pub enum ServiceCommand {
     Status,
     /// Ask the runtime to drain and stop.
     Stop {
-        // ⟨rev7⟩ ADR-0014 H2: a skeleton until its unit lands (`rev7_cmd`).
+        // ⟨M08 U2b-4⟩ ADR-0014 H2 (`service_cmd::stop_preview`).
         /// Only list what stopping would interrupt; change nothing.
         #[arg(long)]
         preview: bool,
@@ -1693,30 +1700,34 @@ pub struct ImportArgs {
 #[derive(Debug, Subcommand)]
 pub enum SupportCommand {
     /// Write a support bundle: codes, counts and pseudonyms only, never secrets or free
-    /// text. The preview shows the exact bytes that would be written.
+    /// text. The preview shows the exact bytes that would be written. Writing a bundle needs
+    /// the owner present (a terminal and a typed yes); scripts and agents use --preview.
     Bundle {
-        /// Show the bundle and write nothing.
+        /// Show the bundle and write nothing (what scripts and agents use).
         #[arg(long)]
         preview: bool,
-        /// The file to write (created new, owner-only).
+        /// The file to write (created new, owner-only). The inverse map is written beside the
+        /// bundle; keep both off shared storage.
+        /// Its name must be valid UTF-8 (the files are put at their names by a rename of text).
         #[arg(long, value_name = "FILE", required_unless_present = "preview")]
         out: Option<PathBuf>,
-        /// Write identifiers typed as public (aliases, host names) instead of pseudonyms.
+        /// Write identifiers typed as public (aliases, host names) instead of pseudonyms;
+        /// labels and key comments stay placeholders even then.
         #[arg(long)]
         include_identifiers: bool,
     },
 }
 
-/// ⟨rev7⟩ `state` subcommands (ADR-0014 H3, U0-Q8): skeletons answering "not available in
-/// this build" until their unit lands. Restore, reset and repair are attended, with a typed
-/// confirmation, and never run under `--non-interactive`.
+/// ⟨rev7⟩ `state` subcommands (ADR-0014 H3, U0-Q8). ⟨M08 U2b-3b⟩ Status, restore, reset
+/// and repair are built (`state_cmd`): status is read-only; restore, reset and repair are
+/// attended, with a typed confirmation, and never run under `--non-interactive`.
 #[derive(Debug, Subcommand)]
 pub enum StateCommand {
     /// The state store's health, its current generation, earlier generations and backups
     /// (read-only).
     Status,
     /// Restore identity and configuration from a backup of this installation. It recovers
-    /// no access: grants end, policies pause, paired clients need reauthorization.
+    /// no access: grants end, policies pause, paired clients are revoked and invited again.
     Restore {
         /// The backup file.
         #[arg(long, value_name = "FILE")]
@@ -2101,18 +2112,26 @@ pub fn dispatch(cli: Cli) -> ExitCode {
             return service_cmd::run(&ctx, detach, login, runner);
         }
         Some(Command::Service(ServiceCommand::Status)) => return service_cmd::status(&ctx),
-        // ⟨rev7⟩ ADR-0014 H2: the preview answers "not available" until its unit lands.
+        // ⟨M08 U2b-4⟩ ADR-0014 H2: read-only stop preview; changes nothing.
         Some(Command::Service(ServiceCommand::Stop { preview: true })) => {
-            return crate::rev7_cmd::not_available(&ctx);
+            return service_cmd::stop_preview(&ctx);
         }
         Some(Command::Service(ServiceCommand::Stop { preview: false })) => {
             return service_cmd::stop(&ctx);
         }
-        // ⟨rev7⟩ ADR-0014 H1, H3, Q8: skeletons, whatever their flags (the ruling on
-        // ASK-H3), before any runtime contact, home creation or file read.
-        Some(Command::Support(_) | Command::State(_)) => {
-            return crate::rev7_cmd::not_available(&ctx);
+        // ⟨M08 U2b-3b⟩ ADR-0014 H3, U0-Q8: the attended restore, reset and repair
+        // (`state_cmd`), before any runtime contact.
+        Some(Command::State(StateCommand::Restore { backup })) => {
+            return crate::state_cmd::restore(&ctx, &backup);
         }
+        Some(Command::State(StateCommand::Reset)) => return crate::state_cmd::reset(&ctx),
+        Some(Command::State(StateCommand::Repair)) => return crate::state_cmd::repair(&ctx),
+        Some(Command::State(StateCommand::Status)) => return crate::state_cmd::status(&ctx),
+        // ⟨M08 U6b⟩ ADR-0014 §5.1, H1: the support bundle, before any runtime contact (it
+        // never starts or asks the runtime).
+        Some(Command::Support(command)) => return crate::support_cmd::run(&ctx, command),
+        // ⟨M07 W10 Q7⟩ `inspect request <REQUEST_ID>` is served (`run_client`), no longer a
+        // skeleton.
         // M02 commands: each handler owns its command (all wired in wave 4).
         Some(Command::Setup(args)) => return setup_cmd::run(&ctx, args),
         Some(Command::Connect(args)) => return connect_cmd::run(&ctx, args),
@@ -2535,9 +2554,14 @@ async fn access(ctx: &Ctx, command: AccessCommand) -> Result<Done, Done> {
         AccessCommand::Allow(_) | AccessCommand::Stop(_) | AccessCommand::DefaultProfile(_) => {
             Err(Done::of(usage("unsupported command")))
         }
+        // ⟨M07 W10 Q7⟩ `--request-id` alone is a selector (ADR-0006 §19.5 Q7). ⟨M08 W4
+        // U2b-3a; U0-Q7(a)⟩ `--request-id` is optional, and minted by no one: a release
+        // without it is sent as before. `--request-epoch` travels as every command's
+        // (`Ctx::request_epoch`).
         AccessCommand::Release {
             binding_id,
             request_id,
+            request_epoch: _,
         } => {
             let req = ReleaseRequest {
                 binding_id: binding_id
@@ -3763,13 +3787,10 @@ mod tests {
         use clap::CommandFactory as _;
         fn walk(cmd: &clap::Command, path: &mut Vec<String>, found: &mut Vec<String>) {
             let ids: Vec<&str> = cmd.get_arguments().map(|a| a.get_id().as_str()).collect();
-            // ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ The one exception: `access release
-            // --request-id` is a selector of the caller's own binding, not the release's own
-            // request ID, so it has no `--request-epoch`.
-            if path.join(" ") == "access release" {
-                assert!(ids.contains(&"request_id"), "{path:?}");
-                assert!(!ids.contains(&REQUEST_EPOCH_ARG), "{path:?}");
-            } else if ids.contains(&"request_id") {
+            // ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `access release --request-id` without a binding
+            // ID is a selector of the caller's own binding and takes no `--request-epoch`
+            // (checked below); ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ with one, the epoch is the release's.
+            if ids.contains(&"request_id") {
                 found.push(path.join(" "));
                 assert!(
                     ids.contains(&REQUEST_EPOCH_ARG),
@@ -3794,7 +3815,9 @@ mod tests {
         }
         let mut found = Vec::new();
         walk(&Cli::command(), &mut Vec::new(), &mut found);
-        assert_eq!(found.len(), 20, "{found:?}");
+        // ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ `access release` is the 21st.
+        assert_eq!(found.len(), 21, "{found:?}");
+        assert!(found.iter().any(|p| p == "access release"), "{found:?}");
         let epoch = |argv: &[&str]| {
             parse_args(std::iter::once("heimdall").chain(argv.iter().copied()))
                 .map(|c| c.request_epoch)
@@ -3824,6 +3847,35 @@ mod tests {
             ])
             .unwrap(),
             Some(RestoreEpoch(3))
+        );
+        assert_eq!(
+            epoch(&[
+                "access",
+                "release",
+                "binding_x",
+                "--request-id",
+                "r",
+                "--request-epoch",
+                "5"
+            ])
+            .unwrap(),
+            Some(RestoreEpoch(5))
+        );
+        // ⟨M07 W10 Q7⟩ The selector form takes no epoch.
+        assert!(
+            epoch(&[
+                "access",
+                "release",
+                "--request-id",
+                "r",
+                "--request-epoch",
+                "5"
+            ])
+            .is_err()
+        );
+        assert_eq!(
+            epoch(&["access", "release", "--request-id", "r"]).unwrap(),
+            None
         );
         assert_eq!(
             epoch(&[

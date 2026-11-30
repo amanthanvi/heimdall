@@ -125,22 +125,32 @@ impl Runner {
     /// does not exist (`<home>-no-iroh-store`), which the debug build's store refuses for
     /// every operation (`Unavailable(Missing)`), so no K_iroh is ever created, as before.
     fn fixture_stores(&self, cmd: &mut Command) {
+        cmd.envs(self.store_env());
+    }
+
+    /// ⟨M08 W4-RF4b⟩ [`Self::fixture_stores`] as variables, for the helpers that pass an
+    /// environment list ([`runner_attended`], `lift::at_runner`, `a26`'s runner commands).
+    pub(crate) fn store_env(&self) -> [(&'static str, String); 3] {
         let beside = |suffix: &str| {
             let mut name = self.home.file_name().unwrap().to_os_string();
             name.push(suffix);
             self.home.with_file_name(name)
         };
-        cmd.env("HEIMDALL_TEST_SECRET_STORE", "scratch")
-            .env(
+        let iroh = self
+            .iroh_store
+            .clone()
+            .unwrap_or_else(|| beside("-no-iroh-store"));
+        [
+            ("HEIMDALL_TEST_SECRET_STORE", "scratch".to_owned()),
+            (
                 "HEIMDALL_TEST_MGMT_STORE",
                 format!("fixture-file:{}", beside("-mgmt-store").display()),
-            )
-            .env(
+            ),
+            (
                 "HEIMDALL_TEST_IROH_KEY_STORE",
-                self.iroh_store
-                    .clone()
-                    .unwrap_or_else(|| beside("-no-iroh-store")),
-            );
+                iroh.to_string_lossy().into_owned(),
+            ),
+        ]
     }
 
     /// ⟨W5⟩ Give this installation a fixture K_iroh store: a new owner-only directory
@@ -704,10 +714,21 @@ impl ControllerRuntime {
                 "HEIMDALL_TEST_MGMT_STORE",
                 format!("fixture-file:{}", self.mgmt.display()),
             )
+            .env("HEIMDALL_TEST_IROH_KEY_STORE", self.no_iroh_store())
             .arg("--home")
             .arg(&self.home)
             .stdin(Stdio::null());
         cmd
+    }
+
+    /// ⟨M08 W4-RF4b; AGENTS.md⟩ This installation's K_iroh store: a scratch path beside the
+    /// home that does not exist (`<home>-no-iroh-store`), which the debug build refuses for
+    /// every operation, so no K_iroh is created and the account's store is never reached
+    /// (as [`Runner`]'s without a fixture store).
+    fn no_iroh_store(&self) -> PathBuf {
+        let mut name = self.home.file_name().unwrap().to_os_string();
+        name.push("-no-iroh-store");
+        self.home.with_file_name(name)
     }
 
     pub(crate) fn json(&self, args: &[&str]) -> Value {
@@ -1386,6 +1407,7 @@ impl ControllerRuntime {
                     "HEIMDALL_TEST_MGMT_STORE",
                     format!("fixture-file:{}", self.mgmt.display()),
                 ),
+                ("HEIMDALL_TEST_IROH_KEY_STORE", path(&self.no_iroh_store())),
             ],
             args,
             prompt,
@@ -1397,17 +1419,14 @@ impl ControllerRuntime {
 /// [`on_terminal`] as the runner's local owner.
 pub(crate) fn runner_attended(runner: &Runner, args: &[&str]) -> (i32, Value) {
     let path = |p: &Path| p.to_string_lossy().into_owned();
-    on_terminal(
-        &runner.home,
-        &[
-            ("HOME", path(&runner.account)),
-            ("HEIMDALL_HOME", path(&runner.home)),
-            ("HEIMDALL_TEST_SSH_HOME", path(&runner.account)),
-            ("HEIMDALL_TEST_TIME_SYNC", "synchronized".to_owned()),
-        ],
-        args,
-        None,
-    )
+    let mut env = vec![
+        ("HOME", path(&runner.account)),
+        ("HEIMDALL_HOME", path(&runner.home)),
+        ("HEIMDALL_TEST_SSH_HOME", path(&runner.account)),
+        ("HEIMDALL_TEST_TIME_SYNC", "synchronized".to_owned()),
+    ];
+    env.extend(runner.store_env());
+    on_terminal(&runner.home, &env, args, None)
 }
 
 /// The grant a pending `ACCEPTED` answer names.
@@ -1423,4 +1442,59 @@ pub(crate) fn pending_grant(answer: &Value) -> GrantId {
             .unwrap_or_else(|| panic!("the pending answer names no grant: {answer}")),
     )
     .unwrap()
+}
+
+/// ⟨M08 W4 SEC-4, item 5⟩ How long a waiting `ensure` may take to settle under repeated
+/// `operation wait`s of at most [`SETTLE_WAIT`] each: headroom for a loaded machine, as for
+/// W4-T1's runner-side wait (`environment_runner_m06::driver_e2e::OPERATION_STOPS`).
+pub(crate) const SETTLE_WITHIN: Duration = Duration::from_secs(600);
+
+/// ⟨M08 W4 SEC-4, item 5⟩ The longest single `operation wait` of [`wait_settled`].
+pub(crate) const SETTLE_WAIT: Duration = Duration::from_secs(120);
+
+/// ⟨M08 W4 SEC-4, item 5⟩ Whether `answer`, to an `ensure` or to an `operation wait` on it,
+/// still shows the operation active: `ACCEPTED` (the pending state; a forwarded `ensure`'s
+/// wait answers it again when the wait runs out), or `OK` with the operation still `queued`,
+/// `running` or `awaiting_approval` (`next: observe`, a wait served from the operation's own
+/// record that ran out). Either is the caller's wait ending, not the operation's result.
+pub(crate) fn still_active(answer: &Value) -> bool {
+    answer["code"] == "ACCEPTED"
+        || matches!(
+            answer["data"]["state"].as_str(),
+            Some("queued" | "running" | "awaiting_approval")
+        )
+}
+
+/// ⟨M08 W4 SEC-4, item 5⟩ `operation wait <operation>` through `json` (one `heimdall --json`
+/// run of the arguments given), repeated until the operation settles, each wait at most
+/// [`SETTLE_WAIT`] and all of them together at most [`SETTLE_WITHIN`]; still active after that
+/// fails the test. Returns the operation's own answer: a wait served from the operation's
+/// record (an operation view: `data.state`, its `code` and its stored `data.result`) becomes
+/// that operation's code with its result as `data`, as a settled operation renders; a
+/// forwarded `ensure`'s wait already answers that way and is returned as it is.
+pub(crate) fn wait_settled(json: impl Fn(&[&str]) -> Value, operation: &str) -> Value {
+    let start = Instant::now();
+    loop {
+        let left = SETTLE_WITHIN.saturating_sub(start.elapsed());
+        let ms = left.min(SETTLE_WAIT).as_millis().max(1).to_string();
+        let answer = json(&["operation", "wait", operation, "--timeout-ms", &ms]);
+        if !still_active(&answer) {
+            let view = &answer["data"];
+            return match (view.get("state"), view.get("result")) {
+                (Some(state), Some(result)) if view.get("operation_id").is_some() => {
+                    serde_json::json!({
+                        "code": view["code"],
+                        "state": state,
+                        "operation_id": view["operation_id"],
+                        "data": result,
+                    })
+                }
+                _ => answer,
+            };
+        }
+        assert!(
+            start.elapsed() < SETTLE_WITHIN,
+            "operation {operation} did not settle within {SETTLE_WITHIN:?}: {answer}"
+        );
+    }
 }

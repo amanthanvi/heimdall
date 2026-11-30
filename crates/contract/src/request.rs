@@ -986,10 +986,11 @@ pub struct ReleaseRequest {
     /// unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub binding_id: Option<BindingId>,
-    /// ⟨rev7; M07 W10 Q7⟩ A selector, not the release's own request ID: release the binding
-    /// the caller's own request under this ID made (a launch's: its first step's binding; an
-    /// `ensure` or `delegate`'s: its binding). The release is not keyed under it and takes no
-    /// request epoch. Omitted when absent.
+    /// ⟨rev7; M07 W10 Q7⟩ A selector: release the binding the caller's own request under this
+    /// ID made (a launch's: its first step's binding; an `ensure` or `delegate`'s: its
+    /// binding). ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ The request fence also keys the release by it
+    /// (ADR-0006 §7.1) and checks the restore epoch its frame carries (H13) before anything
+    /// runs. Omitted when absent, so every earlier release's wire form is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<RequestId>,
 }
@@ -1852,6 +1853,8 @@ impl Request {
             Request::Bind(r) => Some(&r.request_id),
             Request::Delegate(r) => Some(&r.request_id),
             Request::Revoke(r) => Some(&r.request_id),
+            // ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ Optional on `release`.
+            Request::Release(r) => r.request_id.as_ref(),
             Request::Setup(r) => r.request_id(),
             Request::Catalog(r) => Some(r.request_id()),
             Request::Enrollment(
@@ -1897,7 +1900,6 @@ impl Request {
             Request::Inspect(_)
             | Request::Observe(_)
             | Request::Cancel(_)
-            | Request::Release(_)
             | Request::Policy(_)
             | Request::Decide(_)
             | Request::ConfirmTime(_)

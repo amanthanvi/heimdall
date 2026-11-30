@@ -19,7 +19,9 @@
 //!   pseudonym (`host-1`, `user-1`, `path-1`, `fp-1`, `comment-1`, `id-1`; same value and
 //!   kind, same pseudonym; a counter per kind). The [`InverseMap`] is returned beside the
 //!   bundle and is never in its bytes. With [`Options::include_identifiers`] the value
-//!   itself is written instead, still only when it passes the identifier checks;
+//!   itself is written instead, still only when it passes the identifier checks, and ⟨M08
+//!   U6b⟩ only for a kind that may be included ([`IdentKind::INCLUDABLE`]: user, host,
+//!   alias, path, fingerprint, Heimdall ID); a label or a key comment stays a pseudonym;
 //! * a [`Secret`] or [`FreeText`] holds no text at all, so it is never written: the
 //!   bundle notes that the field was withheld and counts it per field in the manifest.
 //!   The log is exported as per-code counts with first and last times, never as lines.

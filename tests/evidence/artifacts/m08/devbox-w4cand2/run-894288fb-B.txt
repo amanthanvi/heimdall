@@ -1,0 +1,19 @@
+== d11-e2e-epoch
+== d11-e2e-epoch: exit 0
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.69s
+== d12-e2e-generations
+== d12-e2e-generations: exit 0
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.36s
+== d13-e2e-bundle
+== d13-e2e-bundle: exit 0
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.01s
+== d14-a20
+== d14-a20: exit 0
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 33.53s
+== d15a-purge-unit
+== d15a-purge-unit: exit 0
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 409 filtered out; finished in 0.15s
+== d15b-uninstall-unit
+== d15b-uninstall-unit: exit 0
+test result: ok. 83 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 35.39s
+== done

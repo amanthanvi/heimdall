@@ -703,7 +703,7 @@ mod pty {
             let g = &self.home.git_home;
             let mut path = self.stubs.clone().into_os_string();
             path.push(":/usr/bin:/bin");
-            vec![
+            let mut env: Vec<(OsString, OsString)> = vec![
                 ("PATH".into(), path),
                 ("HOME".into(), g.clone().into_os_string()),
                 (
@@ -725,7 +725,13 @@ mod pty {
                     self.home.decoy_agent().endpoint().locator(),
                 ),
                 ("TERM".into(), "xterm-256color".into()),
-            ]
+            ];
+            // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+            env.extend(
+                heimdall_testkit::home::fixture_store_env(&self.home.root)
+                    .map(|(k, v)| (k.into(), v)),
+            );
+            env
         }
 
         /// `heimdall tui` on `pty`; waits until the runtime's listing and the static
@@ -1344,6 +1350,11 @@ mod windows_console {
             ("GIT_CONFIG_NOSYSTEM".to_owned(), "1".to_owned()),
             ("PATH".to_owned(), format!(r"{system}\System32")),
         ];
+        // ⟨M08 W4-RF4b; AGENTS.md⟩ Scratch key stores, never the account's.
+        env.extend(
+            heimdall_testkit::home::fixture_store_env(account)
+                .map(|(k, v)| (k.to_owned(), v.to_string_lossy().into_owned())),
+        );
         for k in ["SystemRoot", "windir", "ComSpec", "PATHEXT", "TEMP", "TMP"] {
             if let Ok(v) = std::env::var(k) {
                 env.push((k.to_owned(), v));

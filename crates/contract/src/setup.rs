@@ -754,6 +754,32 @@ pub enum RemainingArtifactKind {
     RecoveryRecord,
     /// The quarantine directory.
     Quarantine,
+    /// A pre-migration backup (`<store>.v<N>.backup*`): old state with public metadata.
+    MigrationBackup,
+    /// An earlier store generation kept by a restore or reset: the old state in full,
+    /// with its operation record.
+    EarlierStoreGeneration,
+    /// The previous binary kept by an update (`heimdall.previous`).
+    PreviousBinary,
+    /// A Heimdall Git include block the owner moved to the other global Git file.
+    GitBlockMoved,
+    /// ⟨W4B-3⟩ A file in Heimdall's log directory: redacted diagnostics (ADR-0014 §3.4, "logs").
+    Log,
+}
+
+/// The kind of information an artifact left by uninstall may contain (ADR-0014 §3.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum RemainingArtifactSensitivity {
+    /// User configuration or preserved copies that may contain secrets.
+    SecretMaterial,
+    /// Current, earlier or recovery state and its authority records or operation history.
+    AuthorityRecords,
+    /// Local path references or other identifiers.
+    Identifiers,
+    /// A distributed executable without user data.
+    Public,
 }
 
 /// An artifact left for the owner.
@@ -763,6 +789,10 @@ pub struct RemainingArtifact {
     pub kind: RemainingArtifactKind,
     /// Display path.
     pub path_display: String,
+    /// Optional sensitivity class. Heimdall sets this only from its own residue table
+    /// (ADR-0014 §3.4), never from input.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sensitivity: Option<RemainingArtifactSensitivity>,
 }
 
 /// An apply, rollback or repair result (schema `setup-result`). A held operation's
@@ -834,5 +864,34 @@ mod tests {
             distribution: None,
         };
         assert_eq!(empty.validate(), Err(PreviewIntentError::NoItems));
+    }
+
+    #[test]
+    fn remaining_artifact_kind_includes_lifecycle_residue_kinds() {
+        let pairs = [
+            (
+                RemainingArtifactKind::MigrationBackup,
+                crate::lifecycle::residue_kind::MIGRATION_BACKUP,
+            ),
+            (
+                RemainingArtifactKind::EarlierStoreGeneration,
+                crate::lifecycle::residue_kind::EARLIER_STORE_GENERATION,
+            ),
+            (
+                RemainingArtifactKind::PreviousBinary,
+                crate::lifecycle::residue_kind::PREVIOUS_BINARY,
+            ),
+            (
+                RemainingArtifactKind::GitBlockMoved,
+                crate::lifecycle::residue_kind::GIT_BLOCK_MOVED,
+            ),
+        ];
+        for (kind, wire) in pairs {
+            assert_eq!(serde_json::to_value(kind).unwrap(), wire);
+            assert_eq!(
+                serde_json::from_value::<RemainingArtifactKind>(wire.into()).unwrap(),
+                kind
+            );
+        }
     }
 }

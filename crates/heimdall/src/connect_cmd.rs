@@ -130,6 +130,14 @@ pub(crate) fn run(ctx: &Ctx, args: ConnectArgs) -> ExitCode {
         Ok(h) => h,
         Err(m) => return launch_flow::fail(ctx, &mut None, Failure::usage(&m)),
     };
+    // ⟨M08 W4-RF4; J74-1⟩ Windows debug builds: under the run/connect test configuration the
+    // selected client (the in-box ssh.exe) is never started without the pinned redirect
+    // below; nothing else is read or started first (`testcfg::inbox_client_guard`).
+    if let Err(m) =
+        testcfg::inbox_client_guard(&|n| std::env::var_os(n), testcfg::InboxLaunch::Selected)
+    {
+        return launch_flow::fail(ctx, &mut None, Failure::usage(&m));
+    }
     let mut meta = match launch_flow::open_side_channel(&launch) {
         Ok(m) => m,
         Err(f) => return launch_flow::fail(ctx, &mut None, f),
