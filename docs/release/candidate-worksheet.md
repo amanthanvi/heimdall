@@ -1,8 +1,8 @@
 # Candidate worksheet: Heimdall 1.0.0-rc.1
 
-plan §10.3; m08-plan §2 U8 and §12. **Phase A, 2026-11-30, on `main` `872921c2`.** Fields that do not depend on the
-release candidate are filled. Each field that does depend on it names where its value comes from, and what fills it at
-phase B. M09-T04 audits this worksheet against all 80 requirements and 36 cases, and M09-T05 records the decision. The
+plan §10.3; m08-plan §2 U8 and §12. **Phase B, 2026-11-30, on C1 `8ea666d7`, the code freeze** (phase A was on `main`
+`872921c2`). The candidate, C3, is C1 plus the claims constants (`m08-rc-order` §1), and does not exist yet. Fields that
+do not depend on the candidate are filled. Each field that does depend on it names where its value comes from. M09-T04 audits this worksheet against all 80 requirements and 36 cases, and M09-T05 records the decision. The
 decision field at the end stays empty.
 
 **Evidence discipline.** No field below is filled from a pre-candidate run. Where an earlier run exists it is named as
@@ -12,8 +12,8 @@ supplementary, pre-candidate, and it sets nothing.
 
 | Field | Value | Source, and what fills it |
 |---|---|---|
-| Version | `1.0.0-rc.1` | The lead's bump (U8 brief; ADR-0014 §7 H8). Today `main` reads `0.1.0-m01` (`Cargo.toml:45`, `[workspace.package]`), mirrored in `Cargo.lock`, `fuzz/Cargo.lock`, `crates/domain/src/claims.rs`, `crates/support/src/screen.rs` and `docs/user/adapters.md` |
-| Tested commit | pending | The candidate commit the lead names. The records' `build_commit` |
+| Version | `1.0.0-rc.1` | C1 `8ea666d7`, the lead's bump and the code freeze (ADR-0014 §7 H8): `Cargo.toml:45` (`[workspace.package]`), mirrored in `Cargo.lock`, `fuzz/Cargo.lock`, `crates/support/src/screen.rs` and `docs/user/adapters.md`. The claims table's `signer_builds` follow at C3 |
+| Tested commit | pending | C3, the candidate commit: C1 plus the claims constants in `crates/domain/src/claims.rs` and their test (`m08-rc-order` §1). The records' `build_commit` |
 | Archive commit | pending | The tested commit's child, which changes only the matrix (`tools/release/README.md`) |
 | Date | pending | The candidate's records (`started_at`) |
 | Stable or a named preview | not decided here | M09-T05 (m08-plan §7.6) |
@@ -37,21 +37,22 @@ not the candidate's.
 
 ## 3. Stack and dependency versions
 
-The candidate's values come from its `BUILD-RECORD.json` and SBOMs. On `main` `872921c2` they are:
+The candidate's values come from its `BUILD-RECORD.json` and SBOMs. At C1 `8ea666d7` they are (unchanged since `main`
+`872921c2`):
 - **Toolchain:** Rust 1.99.1 (`rust-toolchain.toml`; `rust-version` in `Cargo.toml`), edition 2024.
 - **Locked crates:** 553 packages in `Cargo.lock`. Among them: ratatui 0.30.2, crossterm 0.29.0, tokio 1.54.1,
   rusqlite 0.41.1 (libsqlite3-sys 0.39.1), ssh-key 0.6.7, clap 4.6.7, serde 1.0.229, and, for the iroh preview only,
   iroh 1.4.2 and rustls 0.23.46.
 - **Accepted dependency residual:** RUSTSEC-2026-0620, curve25519-dalek 4.1.3's AVX-512 backend
-  (`docs/architecture/dependencies.md`). The fuzz campaign runs in the Mac's Linux arm64 container, or its record names
-  the host CPU (hand-off 8).
+  (`docs/architecture/dependencies.md`). The fuzz campaign runs in the Mac's Linux arm64 container, on an Apple M5 Max
+  (aarch64), which its record names (hand-off 8).
 
 ## 4. Gate ADR status
 
 Source: the gate ledger in `docs/architecture/m08-exit.md` §3, which is generated from `tests/native/m08/claim-audit.json`.
-It is re-read at phase B.
+Re-read at phase B (C1): unchanged.
 
-| Gate | Status at phase A | What is open |
+| Gate | Status at phase B (C1) | What is open |
 |---|---|---|
 | G01 | open (ADR-0001 proposed; ADR-0004 §4 provisional floors) | the floors' clean-machine confirmation (the owner's PC window; B15); the baseline worksheet (B7, M09) |
 | G02 | recorded; Q-D open | practical distribution and signing (U3, U4 at the candidate), or `preview-only` |
@@ -88,7 +89,7 @@ It is re-read at phase B.
 | A17 Crash and stale cleanup | `m01-a17-local-restart-recovery.json` (verified at `b89743ae`) | M01-A17-local | pending (the exit suite at the candidate) |
 | A18 Export, clones, and workspace trust | `m05-a18-portable-trust.json` (blocked at `85e67bfe`) | M05-A18 | pending (the exit suite at the candidate) |
 | A19 Structured operations and uncertainty | `m01-a19-operations.json` (verified at `b89743ae`) | M01-A19 | pending (the exit suite at the candidate) |
-| A20 TUI and accessible operation | none yet (M07's exit is not recorded; `progress.md`: M07 W9 `in_progress`) | M07-A20 | pending (the exit suite at the candidate) |
+| A20 TUI and accessible operation | none yet (M07's exit is not recorded) | M07-A20 | pending (the exit suite at the candidate) |
 | A21 Truly passive doctor | `m02-a21-passive-doctor.json` (verified at `e4f43f84`) | A29, M02-A21 | pending (the exit suite at the candidate) |
 | A22 Configuration precedence and conflicts | `m02-a22-configuration-precedence.json` (verified at `e4f43f84`) | M02-A22 | pending (the exit suite at the candidate) |
 | A23 Multiplexing and deadline effects | `m03-a23-deadline-connections.json` (verified at `2b79aac1`) | CLAIMS-A07-A23, M03-A23 | pending (the exit suite at the candidate) |
@@ -107,13 +108,22 @@ It is re-read at phase B.
 | A36 Release claim audit | none | none | M09's (the release claim audit; M09-T04) |
 
 **The 80 requirements.** At the candidate, each comes from the records' `requirement_ids` and plan.md's traceability
-table. On `main`, 72 of the 80 are named by at least one M08 section. The other 8 are:
-- R-DI-08, R-QU-01, R-QU-07 and R-QU-08: their case is A36 (M00, M09).
-- R-QU-06 and R-UX-08: their cases are A02 and A30 (M09).
-- R-AP-05 (A19, A17; M07) and R-RT-07 (A08, A17; M04): their cases are rerun (M01-A19, M01-A17-local, M01-A08), but those
-  groups do not name the requirement.
+table. On `main`, 72 of the 80 are named by at least one M08 section. The other 8 are below, each with the cases that
+cover it at the candidate or "M09" (the orchestrator's ruling on U8's Q12, 2026-11-30). No earlier milestone's case
+index is edited to name them. Their requirement text, owner and cases are spec.md's and plan.md's traceability tables.
 
-M09-T04 rules on these 8.
+| Requirement | Owner (plan.md) | Cases (spec.md) | Covered at the candidate by | Otherwise |
+|---|---|---|---|---|
+| R-DI-08: freeze version floors, schema and command compatibility, license and consequential defaults through recorded gates | M00 | A36 | none | M09 (A36, the release claim audit, M09-T04) |
+| R-QU-01: a versioned client, provider and environment matrix with verified, limited and untested states | M00 | A36 | none | M09 (A36) |
+| R-QU-07: requirements traced to owning milestones and acceptance evidence; no planned test marked passed | M00 | A36 | none | M09 (A36) |
+| R-QU-08: independent review for public security claims; residual risks and missing review documented | M09 | A36 | none | M09 (A36; the review is M09-T03) |
+| R-QU-06: routine friction compared with correctly configured baseline tools | M09 | A02, A30 | A02's rerun (section M05-A02), which does not name the requirement | M09 (A02's M09 run and A30) |
+| R-UX-08: users can explain automatic access and stop it without understanding leases or certificates | M09 | A30 | none | M09 (A30) |
+| R-AP-05: resumable bounded event streams with snapshot and cursor semantics and deduplication | M07 | A19, A17 | A19 and A17's reruns (sections M01-A19 and M01-A17-local), which do not name the requirement | none |
+| R-RT-07: recover supported unexpired state after restart without reviving pauses or resetting identities | M04 | A08, A17 | A08 and A17's reruns (sections A31, M01-A08, M04-A08-login and M01-A17-local), which do not name the requirement | none |
+
+M09-T04 decides these 8 (the orchestrator's ruling).
 
 ## 6. Platform coverage
 
@@ -126,7 +136,7 @@ the relabelled compatibility matrix (`tools/release/matrix.py --check --candidat
 | Linux x86-64, the devbox | developer | runs (the Linux harness) |
 | Windows 11 x86-64, the PC | developer | runs (a staged PC job: the Windows harness, the packaging and exact-name steps) |
 | Windows controller journey; cross-host journey | developer | run, if the lead stages them (the M06 regression rows) |
-| Linux arm64 release archive, a capped container on the Mac | none | runs: the lifecycle journeys, benchmarks, soak, fuzz (supplementary for native arm64) |
+| Linux arm64 release archive, a capped container on the Mac | none | runs: the lifecycle journeys, A33's defaults audit and artifact scan, the benchmarks, the soak and the fuzz campaign (supplementary for native arm64) |
 | Linux x86-64 clean machine, a fresh WSL2 distribution | clean-machine | blocked: the owner's idle window on the PC |
 | WSL distributions, Mode B, containers, the login entry (regression rows) | | blocked: the owner's idle window on the PC |
 | Lock procedures (macOS, Windows, Mode B) | | blocked: the owner at a lockable console |
@@ -139,8 +149,15 @@ the relabelled compatibility matrix (`tools/release/matrix.py --check --candidat
 At the candidate these come from the exit record: every `ignored` result, every `excluded_without_rationale`, every
 `platform_only` exclusion and its rationale. A36's rule applies: no planned or skipped test is labelled passed. Known on
 `main`:
-- The two in-box-client tests are `#[ignore]`d in the harness run and run by exact name in their own scenario
-  (`m08-windows-exact`).
+- Four in-box-client tests are `#[ignore]`d in the harness run. PC job RC-3.3 runs each by exact name, one command
+  each, in their own scenario (`m08-windows-exact`; the orchestrator's Q11 ruling):
+  `remote_env::ssh::tests::the_windows_inbox_client_preflight_from_a_pseudoconsole`,
+  `remote_env::ssh::tests::the_windows_inbox_client_accepts_the_preflight_options`,
+  `routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing` and
+  `routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing`.
+- `prompt.rs`'s Windows `ctrl_c` arm (88247016): Windows arm compiled natively (RC-3.1's msvc build and
+  `clippy-windows`), not natively exercised. The pty `\x03` cases of `e2e_cli_m03` cover the Unix arm (the
+  orchestrator's ruling on RC-3.6: no new test).
 - The soak's growth workloads are child entries, run by `run-soak.sh`.
 - Windows has no native test of `remove_flat_backups` while the flat-backups purge test is `#[cfg(unix)]` (hand-off 2).
 
@@ -180,7 +197,12 @@ reviewed in M09-T03, ADR-0009 §3). Their probes run in the exit suite's RESIDUA
 1. **Rollback across a state format change** (hand-off 11, the orchestrator's ruling of 2026-11-30). No test covers going
    back across a state format change. The older build refuses a newer store, and that refusal is tested (M07's RF4
    record; `older_build_on_newer_store_refuses_and_touches_nothing`). It does not block 1.0, because no earlier
-   supported release exists. `docs/operations/update-and-rollback.md` names only the tested path.
+   supported release exists. `docs/operations/update-and-rollback.md` names only the tested path. Rolling back across
+   a state format change gets a generic message from the older build (H4; the orchestrator's ruling of 2026-11-30): on
+   the newer store its `connect` answers `STATE_UNAVAILABLE`, "this installation's kind cannot be read; nothing was
+   launched", and doesn't say the store is newer than the executable (A33R,
+   `tests/evidence/artifacts/m08/a33r-af88b1a4/README.md`). The older build cannot be changed, and the journey allows
+   that outcome.
 2. **RT1 Q5:** an ended grant stays in the controller's delivered set, and each pass gets `CREDENTIAL_EXPIRED`. A fix
    touches about four crates and needs a contract decision (`docs/architecture/m08-w3-units.md`).
 3. **RT1 N1:** nothing retries a failed binding-file rewrite. The files keep naming the replaced key, and a login through
@@ -189,23 +211,50 @@ reviewed in M09-T03, ADR-0009 §3). Their probes run in the exit suite's RESIDUA
    It should confirm that the label left `gui/<uid>` (bounded), and say so.
 5. **`cli.rs:3035`:** the event-stream loop registers Ctrl-C late. **`service_cmd.rs:452`:** the non-Unix
    `stop_on_signal`. Neither is a confirmation.
-6. **The M02 inventory script's `jq` filter** (`tests/native/m02/refresh-inventory.sh:74-77`) errors and is skipped. It is
-   fixed before any run that goes through it (hand-off 5; `tests/native/m08/refresh-inventory.sh` refuses until then).
+6. **The M02 inventory script's `jq` filter** (`tests/native/m02/refresh-inventory.sh:74-77`): fixed in `0ea5a91e`
+   (m08/a33h, before C1), so no longer an obligation (hand-off 5).
 7. From the limitation statement: `reauthorize_client`; `ReportedPolicy` membership in the runner's report; automatic
    removal of the management lines at uninstall; client path overrides; report paging.
 8. The issuer reservation's hardening: a reservation row that names its runtime instance, so a restarted child refuses
    an earlier instance's reservation (m08-plan §7.1).
 9. Not a residual: `routes_trust`'s mechanism is fixed by RT1 (`a26_iroh_routes_trust`).
+10. **An update retires the key files it drops** (PC4e (a)). Today a key file an update stops using keeps its record until
+    a rollback, so replacing keys through updates grows the projection record's read (`docs/user/limitations.md`).
+11. **`uninstall` reads the projection record in pages** before its rollback, not whole. Today, past 768 KiB, `uninstall`
+    is refused with `response_too_large`, and `heimdall setup rollback` is the way out.
+12. **The `response_too_large` refusal of `connect`, `run`, `delegate`, `setup status` and `uninstall` names
+    `heimdall setup rollback` as its next step,** not `narrow_request`, which an owner can't act on there.
 
-**Claim-audit entries still open** (`docs/architecture/m08-exit.md` §5): LIM-062, LIM-063, LIM-109, and the 19
-claims-table entries (Q1).
+Items 10 to 12 are the orchestrator's ruling of 2026-11-30 on U8's finding that `uninstall` is refused past the limit.
+They don't block 1.0.
+
+**Claim-audit entries still open** (`docs/architecture/m08-exit.md` §5): the 19 claims-table entries, until C3's
+`claims.rs` cites the C2 record (Q1). LIM-062 names its tests, and LIM-063 and LIM-109 are narrowed (Q5).
 
 ## 9. Known limitations
 
 Sources: `docs/user/limitations.md`, `docs/release-notes/v1-candidate.md`, and
 `docs/release-notes/m03-macos-ca-key-access.md` (kept while macOS releases are ad-hoc signed: B13). Every sentence has a
-claim-audit row. At phase A, 160 rows are intended, 22 open, 3 template and 13 mapped (pointers only). The audit runs at
-the candidate build (`claim_audit.py --check --build <candidate>`).
+claim-audit row. At phase A, 160 rows were intended, 22 open, 3 template and 13 mapped (pointers only).
+
+**Phase B (on C1):**
+- Every sentence M07 wave 10 added has its row.
+- LIM-062 names its tests.
+- LIM-063 and LIM-109 are narrowed to what a test or a decision shows (the orchestrator's Q5 ruling). LIM-109 now says
+  that no test checks that a key is never synced.
+- **Four W10 sentences are narrowed,** because the code or a test contradicted them (the lead's and the orchestrator's
+  acceptance of 2026-11-30):
+  - **Unfinished operations:** not only `outcome_unknown`. A setup operation open at a restart without a projection
+    writer stays `running`.
+  - **Setup's policies offer:** it isn't made, rather than refused.
+  - **The projection record's key files:** an update keeps a key file's record until a rollback. The sentences now say
+    what refuses past 768 KiB, the way out (`heimdall setup rollback`) and what that undoes.
+  - **The shell hook after a move:** it runs the old `heimdall` while that is still there.
+- **A new sentence** says the stated counts are estimates, and the 768 KiB limit is what is tested.
+- **The audit's state:** 202 rows intended, 19 open (the claims-table rows, until C3), 3 template and 13 mapped.
+
+The 19 claims-table rows follow C3's `claims.rs`. The audit runs at the candidate build
+(`claim_audit.py --check --build <candidate>`).
 
 ## 10. Independent-review status
 
@@ -221,8 +270,22 @@ the candidate build (`claim_audit.py --check --build <candidate>`).
   (ADR-0014 §6.1). Supplementary, pre-candidate: rehearsals 1 and 2 at `76595543`
   (`tests/evidence/artifacts/m08/bench-rehearsal/README.md`).
 - **`tests/evidence/m08-a34-soak.json`:** pending. The 72-hour soak on the candidate's archive lands at least 72 hours
-  after it starts (ADR-0014 §6.2–§6.5). Supplementary, pre-candidate: the six-hour rehearsal
-  (`tests/evidence/artifacts/m08/soak-rehearsal-6h/README.md`).
+  after it starts (ADR-0014 §6.2–§6.5).
+  - **Lane L's previous build:** `3716ae1f`'s Linux arm64 archive, sha256
+    `09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df`, schema 14 (accepted 2026-11-30). A33R rebuilt it
+    byte-identical (`tests/evidence/artifacts/m08/a33r-af88b1a4/README.md`).
+  - **Lanes M and R:** lane M is a debug build on the scratch store; lane R is not run (blocked: M06's containers).
+  - **Supplementary, pre-candidate:** the six-hour rehearsal (`tests/evidence/artifacts/m08/soak-rehearsal-6h/README.md`).
+- **`tests/evidence/m08-fuzz-campaign.json`:** pending. All 24 targets start from zero on C3's build.
+  - **One container,** because MemTotal is under 12 GiB and the VM has under 35 GB free.
+  - **It stops at** min(25 GiB, the VM's free disk − 10 GB) of fuzz volume, about 23.5 GB at the figures below.
+- **Docker's figures** (2026-11-30, by A33R; Docker Desktop's settings not changed): NCPU 8; MemTotal
+  10,379,169,792 bytes; the VM's disk 61,202,244 KiB in total, with 32,738,204 KiB free.
+
+**The freeze check** (`m08-rc-order` §1). Both outputs are recorded here and in the soak record before the soak starts:
+1. `git diff --name-only C1 C3`: pending (C3 does not exist yet). It may list only `crates/domain/src/claims.rs` and
+   files under `tests/evidence/`.
+2. `git diff --stat C1 C3 -- crates/`: pending. It may show only `crates/domain/src/claims.rs`.
 
 ## 12. Update and rollback test
 
@@ -234,16 +297,26 @@ Source: `tests/evidence/m08-a31-lifecycle.json`, pending. These run at the candi
 
 The rollback rows carry hand-off 11's limitation (§8, item 1).
 
+**Supplementary, pre-candidate:** A33R (2026-11-30) ran both journeys from `3716ae1f`'s archive to main `af88b1a4`'s.
+- **Result:** exit 0, 35 steps ok and 0 failed each.
+- **Every A31 step was ok,** including `a31_connect_after_update` and `a31_a_pre_migration_backup_exists`, which A33H's
+  rehearsal had failed.
+- **Evidence:** `tests/evidence/artifacts/m08/a33r-af88b1a4/README.md`.
+
+It sets no status.
+
 ## 13. Outstanding runs at the candidate
 
 Each run is the lead's. Each record is finalized as its run's output exists:
-- **The combined exit suite** (macOS, the devbox and a staged PC job): waits on the candidate commit and on the M02 `jq`
-  fix (Q4).
+- **The combined exit suite** (macOS, the devbox and a staged PC job): waits on the candidate commit.
+  - The `jq` fix is in (`0ea5a91e`).
+  - The case index's phase B fixes land after C3.
+  - The required inventory is generated then, at a commit whose `.rs` files are C3's.
 - **U3b** (the archives, the clean-machine journeys, reproducibility): the candidate commit. The clean machines wait on
   the PC window and B15.
 - **U4b** (provenance: build records, SBOMs, notices): the candidate's archives.
-- **U1a** (the fuzz campaign; only the targets whose inputs changed are rerun): the candidate commit.
-- **The `--features iroh` matrix run:** the candidate commit and the `jq` fix. PC job 77 is supplementary,
+- **U1a** (the fuzz campaign: all 24 targets from zero on C3's build, one container): the candidate commit.
+- **The `--features iroh` matrix run:** the candidate commit (the `jq` fix is in). PC job 77 is supplementary,
   pre-candidate evidence.
 - **U5b** (the benchmarks, then the 72-hour soak): the candidate's archives. The soak lands last.
 - **The claim audit at the candidate build:** every record above.
@@ -269,8 +342,7 @@ Each of these rows stays blocked, or not started, without the input named.
 | The release-managed soak row | `m08-a34-soak.json` | B3 or B11 |
 | Signature claims beyond macOS ad-hoc | `m08-release-artifacts.json` | B13 (macOS), B16 (Windows, `SHA256SUMS`) |
 | The regression sections' lock procedures (macOS, Windows, M04's Mode B lock row) | `m08-exit-claims.json` | the owner at a lockable console |
-| The defaults audit | `m08-a33-secrets.json` | none: no harness exists (Q2). A unit builds it, or the orchestrator rules the row |
-| The scan of the update artifacts beyond the archives | `m08-a33-secrets.json` | none: no harness exists (Q3) |
+| The soak's runner lane (lane R) | `m08-a34-soak.json` | M06's containers (`m08-rc-order` §3) |
 
 ## 15. Authorizations still missing
 

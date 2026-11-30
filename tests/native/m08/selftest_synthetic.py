@@ -13,15 +13,24 @@ What is pinned:
     index does not declare dropped and named, its blocked rows with where they came from (none
     with rows false), its scenario target and platform_only entries for the targets it pulls in;
     M01's form (no platforms; reasons in platform_only_rationale) counts as macos, linux and
-    windows; a missing index or group is an error;
+    windows; a missing index or group is an error; ⟨phase B⟩ a renamed test is read under its new
+    name with its platform_only, child and platform_required entries, and a stale or unreasoned
+    rename is an error;
   * the index checks refuse a linked record outside tests/evidence/m08-*.json and an account
-    outside developer, fresh-account and clean-machine;
+    outside developer, fresh-account and clean-machine, and ⟨phase B⟩ an observation target a
+    reference pulls in that the index's own list (what run-macos.sh reads) lacks;
   * a linked row: not_started while its record does not exist, in_progress while the record is at
     another build, the record's own status at this build, never more;
+  * ⟨phase B⟩ a record entry's own environment joins that record's environment only, and its
+    supplementary, pre-candidate runs are cited in that record only, each with its standing and no
+    row; a malformed or dangling citation stops the run and fails the static check;
   * a full run: every exit-record row is labelled `<platform> · <section>` (one per section and
     platform), the case records keep plain labels, every row of a platform carries its runs.json
     account, and the exit record carries the claim audit and the gate ledger and stays below
-    verified while an audit row is not mapped;
+    verified while an audit row is not mapped; ⟨phase B, Q9⟩ tools/release/matrix.py's own
+    selector takes exactly one exit row for `<platform label> · <section>`, and its support check
+    accepts that row for a matrix row naming the platform's prefix and account (the binding form
+    `matrix.py --check --candidate` reads);
   * the claim audit's checks: a sentence without an entry, a stale entry, a basis test that its
     section does not require or that no source defines, a step that is not its scenario's, an
     unknown state, and any lock_continuity claims-table entry (M04-F4) are problems;
@@ -147,6 +156,32 @@ class Reuse(unittest.TestCase):
         self.assertIn("t_m::q", out["platform_only"])
         self.assertNotIn("t_m::r", out["platform_only"])
 
+    def test_a_renamed_test_is_read_under_its_new_name_with_its_entries(self):
+        e = earlier_index()
+        e["child_entries"] = {"t_a::only_unix": {"note": "child"}}
+        e["groups"]["E1"]["platform_required"] = {"linux": {"t_a": ["only_unix"]}}
+        (self.root / "e.json").write_text(json.dumps(e))
+        out = self.expand({"reuse": [{"index": "e.json", "group": "E1", "renamed": {"t_a::only_unix": "only_unix_v2"},
+                                      "renamed_reason": "abc1234 renamed it"}]})
+        sec = out["groups"]["R"]
+        self.assertEqual(sec["tests"]["t_a"], ["x", "only_unix_v2"])
+        self.assertEqual(sec["platform_required"]["linux"]["t_a"], ["only_unix_v2"])
+        self.assertIn("t_a::only_unix_v2", out["platform_only"])
+        self.assertNotIn("t_a::only_unix", out["platform_only"])
+        self.assertIn("t_a::only_unix_v2", out["child_entries"])
+        self.assertEqual(sec["reused"][0]["renamed"], {"t_a::only_unix": "only_unix_v2"})
+        self.assertEqual(sec["reused"][0]["renamed_reason"], "abc1234 renamed it")
+
+    def test_a_stale_or_unreasoned_rename_is_an_error(self):
+        for ref in ({"renamed": {"t_a::absent": "new"}, "renamed_reason": "r"},
+                    {"renamed": {"t_b::x": "new"}, "renamed_reason": "r"},
+                    {"renamed": {"t_a::x": "new"}},
+                    {"renamed": {"t_a::x": "new"}, "renamed_reason": " "},
+                    {"renamed": {"x": "new"}, "renamed_reason": "r"},
+                    {"renamed": {}, "renamed_reason": "r"}):
+            with self.assertRaises(m08.ReuseError, msg=str(ref)):
+                self.expand({"reuse": [dict({"index": "e.json", "group": "E1"}, **ref)]})
+
     def test_a_missing_index_or_group_is_an_error(self):
         with self.assertRaises(m08.ReuseError):
             self.expand({"reuse": [{"index": "absent.json", "group": "E1"}]})
@@ -165,6 +200,14 @@ class IndexChecks(unittest.TestCase):
                               "blocked_rows": [{"platform": "r", "status": "blocked", "blocked_on": "B2", "account": "admin"}]}
         problems = m08.m08_index_problems(idx)
         self.assertEqual(len(problems), 4, problems)
+
+    def test_the_own_observation_list_must_hold_every_pulled_in_target(self):
+        raw = {"observation_targets": ["t_a"]}
+        self.assertEqual(m08.observation_problems(raw, {"observation_targets": ["t_a"]}), [])
+        problems = m08.observation_problems(raw, {"observation_targets": ["t_a", "t_b"]})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("t_b", problems[0])
+        self.assertEqual(len(m08.observation_problems({"observation_targets": []}, {"observation_targets": ["t_a"]})), 1)
 
 
 class Linked(unittest.TestCase):
@@ -230,7 +273,9 @@ class FullRun(unittest.TestCase):
             "evidence_paths": ["synthetic"], "common_limitations": ["synthetic"], "extra_rows": {}, "platforms": {},
             "records": {
                 "G1": {"case_id": "G1", "path": str(d / "out" / "m08-g1.json"), "requirement_ids": ["R-SE-05"],
-                       "summary": "synthetic g1", "limitations": []},
+                       "summary": "synthetic g1", "limitations": [], "environment": {"observer": "synthetic caps"},
+                       "supplementary_pre_candidate": [{"what": "a synthetic rehearsal",
+                                                        "artifacts": "tests/native/m08/README.md"}]},
                 "X": {"case_id": m08.EXIT_CASE_ID, "path": str(d / "out" / "m08-exit-claims.json"),
                       "requirement_ids": ["R-SE-05"], "summary": "synthetic exit", "limitations": []},
             },
@@ -289,7 +334,47 @@ class FullRun(unittest.TestCase):
         if ex["observed_result"]["claim_audit"]["open"]:
             self.assertIn("claim_audit_gate", ex["observed_result"])
         self.assertEqual(recs["m08-g1.json"]["status"], "verified")
+        self.assertEqual(recs["m08-g1.json"]["environment"]["observer"], "synthetic caps")
+        self.assertEqual(recs["m08-g1.json"]["environment"]["build_host"], {"uname": "synthetic"})
+        self.assertNotIn("observer", ex["environment"])
         self.assertTrue(all(m08.LABEL_SEP not in r["platform"] for r in recs["m08-g1.json"]["observed_result"]["rows"]))
+        g1 = recs["m08-g1.json"]["observed_result"]
+        self.assertEqual(g1["supplementary_pre_candidate"], [
+            {"what": "a synthetic rehearsal", "artifacts": "tests/native/m08/README.md",
+             "standing": m08.SUPPLEMENTARY_STANDING}])
+        self.assertFalse(any("synthetic rehearsal" in json.dumps(r) for r in g1["rows"]))
+        self.assertNotIn("supplementary_pre_candidate", ex["observed_result"])
+
+    def test_a_malformed_or_dangling_supplementary_citation_stops_the_run(self):
+        cfg = json.loads((self.dir / "runs.json").read_text())
+        for bad in ([{"what": "x"}], [{"what": "x", "artifacts": "tests/native/m08/no-such-README.md"}],
+                    [{"what": "x", "artifacts": "tests/native/m08/README.md", "standing": "verified"}], []):
+            cfg["records"]["G1"]["supplementary_pre_candidate"] = bad
+            (self.dir / "runs.json").write_text(json.dumps(cfg))
+            rc, _, err = self.run_gen("--write")
+            self.assertEqual(rc, 2, (bad, err))
+            self.assertIn("supplementary_pre_candidate", err)
+            self.assertFalse((self.dir / "out" / "m08-g1.json").exists(), bad)
+            with self.assertRaises(ValueError):
+                m08.supplementary_entries(cfg["records"]["G1"], "G1")
+
+
+    def test_a_matrix_binding_selects_one_labelled_exit_row(self):
+        rc, summary, err = self.run_gen("--write")
+        ex = json.loads((self.dir / "out" / "m08-exit-claims.json").read_text())
+        matrix = load("matrix_st", HERE.parents[2] / "tools" / "release" / "matrix.py")
+        label = PLATS["windows"]["label"]
+        row = matrix.selected_subrow(ex, f"{label}{m08.LABEL_SEP}G1")
+        self.assertEqual((row["platform"], row["status"], row["account"]),
+                         (f"{label}{m08.LABEL_SEP}G1", "verified", "fresh-account"))
+        binding = [{"record": "m08-exit-claims.json", "platform": f"{label}{m08.LABEL_SEP}G1"}]
+        matrix.support_matches_row({"platform": "windows-11-x86_64", "account": "fresh-account"}, binding,
+                                   {"m08-exit-claims.json": ex})
+        with self.assertRaises(ValueError):  # the account kind is the row's own
+            matrix.support_matches_row({"platform": "windows-11-x86_64", "account": "clean-machine"}, binding,
+                                       {"m08-exit-claims.json": ex})
+        with self.assertRaises(ValueError):  # a platform label alone matches one row per section
+            matrix.selected_subrow(ex, label)
 
 
 C1 = "8ea666d728baa52aa0a8ac3b588a227af61d8bc8"

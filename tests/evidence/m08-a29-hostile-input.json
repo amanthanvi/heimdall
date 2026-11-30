@@ -13,36 +13,44 @@
   "build_commit": null,
   "artifact_digest": null,
   "environment": {
-    "phase": "A (record skeleton)",
-    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
-    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+    "phase": "B (record skeleton)",
+    "base_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+    "candidate": "C3: C1 plus the claims constants in crates/domain/src/claims.rs and their test (m08-rc-order §1); not yet made"
   },
   "provider_versions": [],
   "started_at": null,
   "commands_or_harness": [
-    "planned at the candidate (not executed): tests/native/m08/refresh-inventory.sh, then the combined exit suite on macOS (tools/validation/check.sh and the m08-packaging-macos steps through tests/native/m08/steps-to-log.py), on the devbox (the M02-format Linux harness) and on Windows (a staged PC job: the M02 Windows harness, the m08-packaging-windows and m08-windows-exact steps), then python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write"
+    "tests/native/m08/refresh-inventory.sh with this case index, at a commit whose .rs files are the candidate's (the Linux scan with the iroh-feature targets, the Windows scan)",
+    "macOS, the build host, at C3: tests/native/m08/run-macos.sh (tools/validation/check.sh with every workspace test through heavy-gate, the observation pass over the index's observation_targets, the iroh-feature targets with --show-output), then the m08-packaging-macos commands through tests/native/m08/steps-to-log.py",
+    "the devbox, at C3: the candidate's debug test binaries cross-built on the Mac (zig shims, glibc 2.31 floor) and run in batches under the free-space floor (tests/native/m06/run-linux-batches.sh)",
+    "the PC, job RC-3 at C3: RC-3.1 the M06 Windows harness over every test binary with the iroh feature (tests/native/m06/run-windows-local.ps1), RC-3.3 the four in-box-client tests by exact name (cargo test --locked -p heimdall-app --lib -- --ignored --exact <name>, one command each), RC-3.4 the windows-controller journey (tests/native/m06/record-windows-controller.ps1, and run-windows-controller.ps1 -WithoutProgramData), RC-3.7 the m08-packaging-windows scripts under Windows PowerShell 5.1 and PowerShell 7",
+    "the cross-host journey at C3: tests/native/m06/run-crosshost.sh (the Mac as controller, the devbox as runner)",
+    "the release container (the Mac's Docker, linux/arm64): tests/native/m08/lifecycle/run-journey.sh with the previous archive and the candidate's, plain and --kill-before-update, each with A33's --keep and --canaries; tests/native/m08/a33/artifact-scan.py; tests/native/m08/a33/defaults-audit.sh",
+    "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at <RFC 3339> --commit <the candidate SHA> --bin <platform>:<name>=<path>...",
+    "python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write",
+    "python3 -I tools/validation/validate-records.py"
   ],
   "observed_result": {
-    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
+    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) before the candidate C3 exists. No run at the candidate has happened, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
     "summary": "Hostile input and authorization forgery at the exit build: every indexed adversarial and property test, every spec §14.3 item's tests and the skill's lint pass; every fuzz target met the stopping rule with no open finding; no test shows an unauthorized mutation or authority, an unbounded parser, a silent denial, or request content treated as consent (R-SE-05, R-SE-01, R-SE-02, R-SE-03, R-SE-06, R-RT-03, R-AP-08).",
     "rows_planned_at_the_rc": [
       {
         "platform": "linux-x86_64 (devbox; headless)",
         "account": "developer",
         "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
+        "waits_on": "the candidate's run of this section (C3)"
       },
       {
         "platform": "macos-arm64 (build host)",
         "account": "developer",
         "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
+        "waits_on": "the candidate's run of this section (C3)"
       },
       {
         "platform": "windows-11-x86_64 (native msvc, local mode)",
         "account": "developer",
         "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
+        "waits_on": "the candidate's run of this section (C3)"
       },
       {
         "platform": "the cross-user rows (another account's attempt on the control and signing endpoints at the exit build)",

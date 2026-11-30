@@ -38,6 +38,9 @@
 #        world; listed in that file's header).
 #   M07  tests/native/m07/selftest.sh (the evidence generator over synthetic logs, its own modes and
 #        the inventory wrapper; listed in that file's header).
+#   M08  tests/native/m08/selftest.sh (the exit suite's generator over synthetic inputs, the index's
+#        source check, the claim audit and its ledger, the steps tool, A33's self-test and the
+#        wrappers; listed in that file's header).
 #   M05W tests/native/m05/run-wsl-hook-windows.ps1 -SelfTest (the WSL hook harness's helpers, its
 #        reuse of the M02 and M04 runners' functions, `bash -n` of the scripts it sends into the
 #        distribution), when pwsh is available; the synthetic bundle it writes is then imported
@@ -513,6 +516,28 @@ if [ -f "$m07_dir/selftest.sh" ]; then
     fi
 else
     check "M07 selftest: tests/native/m07/selftest.sh exists" false
+fi
+
+# --- M08 harnesses (m08-plan §2 U8, the combined exit suite; Q8, granted 2026-11-30) ------------
+
+m08_dir="$root/tests/native/m08"
+if [ -f "$m08_dir/selftest.sh" ]; then
+    bash "$m08_dir/selftest.sh" >"$T/m08-selftest.out" 2>&1 </dev/null
+    m08_rc=$?
+    cat "$T/m08-selftest.out"
+    m08_line=$(grep '^m08-selftest: ' "$T/m08-selftest.out" | tail -1)
+    m08_pass=$(printf '%s\n' "$m08_line" | sed -n 's/^m08-selftest: \([0-9][0-9]*\) passed.*/\1/p')
+    m08_fail=$(printf '%s\n' "$m08_line" | sed -n 's/^m08-selftest: [0-9][0-9]* passed, \([0-9][0-9]*\) failed.*/\1/p')
+    if [ -n "$m08_pass" ] && [ -n "$m08_fail" ]; then
+        passes=$((passes + m08_pass))
+        fails=$((fails + m08_fail))
+        check "M08 selftest: its exit code agrees with its totals ($m08_pass passed, $m08_fail failed)" \
+            exit_agrees "$m08_rc" "$m08_fail"
+    else
+        check "M08 selftest: it ran to its summary line" false
+    fi
+else
+    check "M08 selftest: tests/native/m08/selftest.sh exists" false
 fi
 
 # --- M04 harnesses (ADR-0010 §11; the Mode B native rows) ---------------------------------

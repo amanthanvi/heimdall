@@ -15,6 +15,8 @@
 #   m08_audit_*       claim_audit.py --self-test (the splitter, the ledger table) and --check over
 #                     the committed audit, documents and gate ledger (structure; no build)
 #   m08_steps_*       steps-to-log.py --self-test
+#   m08_a33_*         tests/native/m08/a33/selftest.sh (A33H's artifact scan, defaults audit and
+#                     journey hooks over synthetic inputs; no executable, container or network)
 #   m08_wrapper_*     refresh-inventory.sh refuses while the M02 script has the jq filter that
 #                     errors (hand-off 5), and otherwise reaches it with the M08 generator, the
 #                     harness directory, HM_FEATURE=iroh and HM_FEATURE_UNIT, passing
@@ -67,6 +69,15 @@ check "m08_audit_check_accepts_the_committed_audit_documents_and_ledger" \
 [ -s "$T/audit.out" ] && grep -E '^claim audit: ' "$T/audit.out" | grep -v '; 0 problem(s)$' | head -10
 (cd "$root" && PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$here/steps-to-log.py" --self-test) >"$T/steps.out" 2>&1
 check "m08_steps_self_test" bash -c '[ "$1" = 0 ] && ! grep -q "^FAIL" "$2"' _ "$?" "$T/steps.out"
+
+# --- A33H's harnesses ------------------------------------------------------------------------
+
+bash "$here/a33/selftest.sh" >"$T/a33.out" 2>&1 </dev/null
+a33_rc=$?
+a33_line=$(grep '^a33-selftest.sh: ' "$T/a33.out" | tail -1)
+check "m08_a33_selftest (${a33_line#a33-selftest.sh: })" \
+    bash -c '[ "$1" = 0 ] && grep -qE "^a33-selftest.sh: [0-9]+ passed, 0 failed$" "$2"' _ "$a33_rc" "$T/a33.out"
+[ "$a33_rc" = 0 ] || grep -E '^FAIL' "$T/a33.out" | head -10
 
 # --- the wrapper -------------------------------------------------------------------------------
 

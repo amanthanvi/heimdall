@@ -16,18 +16,25 @@
   "build_commit": null,
   "artifact_digest": null,
   "environment": {
-    "phase": "A (record skeleton)",
-    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
-    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+    "phase": "B (record skeleton)",
+    "base_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+    "candidate": "C3: C1 plus the claims constants in crates/domain/src/claims.rs and their test (m08-rc-order §1); not yet made"
   },
   "provider_versions": [],
   "started_at": null,
   "commands_or_harness": [
-    "planned at the candidate (not executed): tests/native/m08/refresh-inventory.sh, then the combined exit suite on macOS (tools/validation/check.sh and the m08-packaging-macos steps through tests/native/m08/steps-to-log.py), on the devbox (the M02-format Linux harness) and on Windows (a staged PC job: the M02 Windows harness, the m08-packaging-windows and m08-windows-exact steps), then python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write",
-    "planned at the candidate (not executed): tests/native/m08/lifecycle/run-journey.sh (journey.sh --build release, with and without --kill-before-update) in the capped release container; the clean-machine first journey on a fresh disposable WSL2 distribution (U3b) when the owner's PC window is available"
+    "tests/native/m08/refresh-inventory.sh with this case index, at a commit whose .rs files are the candidate's (the Linux scan with the iroh-feature targets, the Windows scan)",
+    "macOS, the build host, at C3: tests/native/m08/run-macos.sh (tools/validation/check.sh with every workspace test through heavy-gate, the observation pass over the index's observation_targets, the iroh-feature targets with --show-output), then the m08-packaging-macos commands through tests/native/m08/steps-to-log.py",
+    "the devbox, at C3: the candidate's debug test binaries cross-built on the Mac (zig shims, glibc 2.31 floor) and run in batches under the free-space floor (tests/native/m06/run-linux-batches.sh)",
+    "the PC, job RC-3 at C3: RC-3.1 the M06 Windows harness over every test binary with the iroh feature (tests/native/m06/run-windows-local.ps1), RC-3.3 the four in-box-client tests by exact name (cargo test --locked -p heimdall-app --lib -- --ignored --exact <name>, one command each), RC-3.4 the windows-controller journey (tests/native/m06/record-windows-controller.ps1, and run-windows-controller.ps1 -WithoutProgramData), RC-3.7 the m08-packaging-windows scripts under Windows PowerShell 5.1 and PowerShell 7",
+    "the cross-host journey at C3: tests/native/m06/run-crosshost.sh (the Mac as controller, the devbox as runner)",
+    "the release container (the Mac's Docker, linux/arm64): tests/native/m08/lifecycle/run-journey.sh with the previous archive and the candidate's, plain and --kill-before-update, each with A33's --keep and --canaries; tests/native/m08/a33/artifact-scan.py; tests/native/m08/a33/defaults-audit.sh",
+    "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at <RFC 3339> --commit <the candidate SHA> --bin <platform>:<name>=<path>...",
+    "python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write",
+    "python3 -I tools/validation/validate-records.py"
   ],
   "observed_result": {
-    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
+    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) before the candidate C3 exists. No run at the candidate has happened, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
     "summary": "Packaging, update, recovery and uninstall at the exit build: no hidden build dependency, truthful checksums and signature statements, the SSH setup preserved, no identity reset, and the remaining remote enrollment explicit (R-DI-01, R-DI-02, R-DI-03, R-DI-04, R-DI-05, R-RT-08, R-CR-06, R-EN-01, R-EN-04, R-QU-02).",
     "rows_planned_at_the_rc": [
       {
@@ -40,25 +47,25 @@
         "platform": "linux-x86_64 (devbox; headless)",
         "account": "developer",
         "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
+        "waits_on": "the candidate's run of this section (C3)"
       },
       {
         "platform": "macos-arm64 (build host)",
         "account": "developer",
         "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
+        "waits_on": "the candidate's run of this section (C3)"
       },
       {
         "platform": "linux-arm64 release archive in a capped container on the Mac (supplementary; the native row is B9's)",
         "account": null,
         "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
+        "waits_on": "the candidate's run of this section (C3)"
       },
       {
         "platform": "windows-11-x86_64 (native msvc, local mode)",
         "account": "developer",
         "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
+        "waits_on": "the candidate's run of this section (C3)"
       },
       {
         "platform": "windows-11-x86_64 clean machine (the archive's first journey on a clean Windows VM or Windows Sandbox)",
@@ -107,15 +114,6 @@
         "waits_on": "the linked record's own run at the candidate"
       }
     ],
-    "rollback_rows": {
-      "steps": [
-        "a31_rollback_puts_the_previous_executable_back",
-        "a31_rollback_never_changes_the_environment_identity",
-        "a31_roll_forward_puts_the_newer_executable_back",
-        "a31_the_refused_rollback_changed_nothing"
-      ],
-      "limitation": "Rollback across a state format change is not tested (hand-off 11, the orchestrator's ruling of 2026-11-30). The older build refuses a newer store, and that refusal is tested (M07's RF4 record; e2e_store_generations older_build_on_newer_store_refuses_and_touches_nothing; the journey's a31_rollback_never_changes_the_environment_identity). It does not block 1.0, because no earlier supported release exists; going back across a format change is a post-1.0 obligation (docs/release/candidate-worksheet.md, residuals). docs/operations/update-and-rollback.md names only the tested path."
-    },
     "supplementary_pre_candidate": [
       {
         "what": "PC job 75 at 894288fb (the W4 candidate, Windows): the M02 harness exit 0 (152 binaries, 3,872 passed, 0 failed, 52 ignored), the named W4 rows ok, the SEC-2 rows passed",
@@ -131,21 +129,41 @@
         "what": "devbox-rt1 and PC job 76 at 7be04615 (RT1's runner-side and Windows controller-of-runners rows; the controller-driver suite 80 passed on the devbox, 78 on Windows, where its two #[cfg(unix)] tests do not compile)",
         "artifacts": "tests/evidence/artifacts/m08/pc-job76-7be04615/README.md",
         "standing": "supplementary, pre-candidate: sets no status of this record"
+      },
+      {
+        "what": "A33R (2026-11-30), the update journey on main af88b1a4's Linux arm64 archive (sha256 936c3f57e9ff9e5b1dc9fe3e704239b26bd5c5bd101bcf7d9bbec759a5c63b7d) from 3716ae1f's (09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df) in the release container: run-journey.sh --keep --canaries, plain and --kill-before-update, each exit 0 with 35 steps ok and 0 failed, every A31 step ok (a31_connect_after_update and a31_a_pre_migration_backup_exists included)",
+        "artifacts": "tests/evidence/artifacts/m08/a33r-af88b1a4/README.md",
+        "standing": "supplementary, pre-candidate: sets no status of this record"
       }
-    ]
+    ],
+    "rollback_rows": {
+      "steps": [
+        "a31_rollback_puts_the_previous_executable_back",
+        "a31_rollback_never_changes_the_environment_identity",
+        "a31_roll_forward_puts_the_newer_executable_back",
+        "a31_the_refused_rollback_changed_nothing"
+      ],
+      "limitations": [
+        "Rollback across a state format change is not tested (the orchestrator's ruling of 2026-11-30, hand-off 11): the older build's refusal of a newer store is tested, and going back across a format change is a post-1.0 obligation, since no earlier supported release exists. docs/operations/update-and-rollback.md names only the tested path.",
+        "Rolling back across a state format change gets a generic message from the older build (H4; the orchestrator's ruling of 2026-11-30): on the newer store the older build's connect answers STATE_UNAVAILABLE, \"this installation's kind cannot be read; nothing was launched\", and does not say that the store is newer than the executable (A33R, tests/evidence/artifacts/m08/a33r-af88b1a4/README.md). The older build cannot be changed, and the journey allows that outcome."
+      ]
+    }
   },
   "evidence_paths": [
     "tests/native/m08/case-index.json",
     "tests/native/m08/runs.json",
     "tests/native/m08/lifecycle/README.md",
-    "docs/operations/update-and-rollback.md"
+    "docs/operations/update-and-rollback.md",
+    "tests/evidence/artifacts/m08/a33r-af88b1a4/README.md"
   ],
   "limitations": [
     "Rollback across a state format change is not tested (the orchestrator's ruling of 2026-11-30, hand-off 11): the older build's refusal of a newer store is tested, and going back across a format change is a post-1.0 obligation, since no earlier supported release exists. docs/operations/update-and-rollback.md names only the tested path.",
+    "Rolling back across a state format change gets a generic message from the older build (H4; the orchestrator's ruling of 2026-11-30): on the newer store the older build's connect answers STATE_UNAVAILABLE, \"this installation's kind cannot be read; nothing was launched\", and does not say that the store is newer than the executable (A33R, tests/evidence/artifacts/m08/a33r-af88b1a4/README.md). The older build cannot be changed, and the journey allows that outcome.",
     "Adoption of the generation layout is one-way (ADR-0014 §3.2 item 8): the rollback rows show the older build refusing and changing nothing, not serving the store.",
     "Power loss is not tested anywhere: the generation switch's fault sets kill the process and inject I/O errors (ADR-0014 §3.6 \"Platforms\").",
     "Windows has no native test of remove_flat_backups unless the candidate adds one: purge_sweep::tests::the_purge_deletes_the_state_logs_and_flat_migration_backups is #[cfg(unix)] (crates/heimdall/src/purge_sweep.rs), so on Windows the flat-backups purge is compiled and linted, not verified (PC job 75's gap, hand-off 2). Checked at the candidate; the Windows row's limitation says so while it holds.",
     "A fresh account on a developer machine is not a clean machine (ADR-0014 §4.8): its rows are separate and close no clean-machine row.",
+    "prompt.rs's Windows ctrl_c arm (88247016; the enroll and state confirmation prompts): Windows arm compiled natively (RC-3.1's msvc build and clippy-windows), not natively exercised. The Unix arm is covered by e2e_cli_m03's pty \\x03 cases (the orchestrator's ruling on RC-3.6: no new test).",
     "Blocked: the Windows and macOS clean-machine rows (B15); the Windows and macOS fresh-account rows (B2, B3); arm64 native (B9); a real-account login after logout (B12).",
     "Status discipline (m08-plan §7.6, M01 rule E15): verified rows mean the required tests ran and passed on that platform in this run; not an independent review. The lowest-row rule applies: a row blocked on a named owner input keeps its record blocked, and no claim is widened to cover it."
   ]

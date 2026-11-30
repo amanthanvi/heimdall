@@ -31,6 +31,13 @@ M08 additions:
     index's own entry, then the reference expanded last (the case index lists M01 to M07 in
     order, so the most recent milestone wins). A reference to a missing index or group stops
     every mode (exit 2).
+    ⟨M08 phase B⟩ A reference may also carry `"renamed": {"<target>::<old name>": "<new name>"}`
+    with `"renamed_reason"` (the commit that renamed the test, and why): a test the referenced
+    group names exactly, which a later commit renamed without editing that milestone's index, is
+    read under its new name, and so are its `platform_only`, `child_entries`, `macro_tests` and
+    `build_host_paths` entries. The earlier index is never edited. A rename whose old name is not
+    an exact test of the group, or with no reason, stops every mode (exit 2); the section's
+    `reused` note keeps the rename and its reason.
   * **Row labels in the exit record.** The exit record (case_id `m08-exit-claims`) holds every
     section's rows; each copy's platform reads `<platform label> · <section id>`, so a matrix
     binding (tools/release/matrix.py `selected_subrow`) selects exactly one row per section and
@@ -46,6 +53,15 @@ M08 additions:
     and never more than the record says. This is how A29 holds its fuzz row, A31 its provenance
     row and the exit record the benchmark and soak records, which are written from their own
     runs (m08-plan §7.5).
+  * **A record's own environment** (phase B). A runs.json record entry may carry `environment`, an
+    object merged into that record's `environment` (the run's environment and host facts stay):
+    the A33 record names its observer container's capabilities there.
+  * **Supplementary, pre-candidate runs** (phase B). A runs.json record entry may carry
+    `supplementary_pre_candidate`: a list of `{"what", "artifacts"}` objects (a run before the
+    candidate, and the repository path of its README), copied into that record's
+    `observed_result.supplementary_pre_candidate` with `standing` set to SUPPLEMENTARY_STANDING.
+    They set no row and no status: the record's rows and status come from this run only. An
+    entry without both strings, or with any other key, stops the run (exit 2).
   * **The claim audit and the gate ledger** (m08-plan §1.5, §2 U8, §7.5). The exit record's
     `observed_result` also holds `claim_audit` (tests/native/m08/claim_audit.py's evaluation of
     tests/native/m08/claim-audit.json at this build) and `gate_ledger` (the same file's ledger).
@@ -80,7 +96,9 @@ M08 additions:
     for that evaluation, keyed by the platform objects the checks passed, and never read from a
     platform object. Without a declaration none of this runs.
   * **--check-index** (no run, no inventory, no build): expands the index, runs every index
-    check, prints each section's size and what its references dropped. **--check-sources**
+    check, prints each section's size and what its references dropped. ⟨M08 phase B⟩ It also
+    requires the index's own `observation_targets` to hold every one its references pull in:
+    tests/native/m02/run-macos.sh reads that list from the file with jq, unexpanded. **--check-sources**
     (no build: it reads `cargo metadata --no-deps` and the `.rs` sources): every exact test name
     the expanded index requires has a `fn <name>` somewhere under crates/ or tests/, every target
     is a workspace test target or a scenario, and every scenario step it requires is a step of
@@ -140,9 +158,13 @@ m07.RECORD_PREFIX = "m08-"
 
 ROOT = ev.ROOT
 ACCOUNTS = ("developer", "fresh-account", "clean-machine")
-REUSE_KEYS = {"index", "group", "rows", "platform_map"}
+REUSE_KEYS = {"index", "group", "rows", "platform_map", "renamed", "renamed_reason"}
 M01_PLATFORMS = ["macos", "linux", "windows"]
 LABEL_SEP = " · "
+# ⟨phase B⟩ A run before the candidate is cited, never counted (m08-plan §7.6; the orchestrator's
+# rulings of 2026-11-30): see supplementary_entries().
+SUPPLEMENTARY_STANDING = "supplementary, pre-candidate: sets no status of this record"
+SUPPLEMENTARY_KEYS = {"what", "artifacts"}
 
 
 class ReuseError(Exception):
@@ -171,6 +193,43 @@ def _map_platforms(names, pmap, plats):
         q = pmap.get(p, p)
         (kept if q in plats else dropped).append(q if q in plats else p)
     return kept, dropped
+
+
+def _renames(ref, group, where):
+    """({"<target>::<old>": "<new>"}, reason, the group's tests and platform_required with the
+    renames applied) for one reference (module docstring); raises ReuseError."""
+    ren = ref.get("renamed")
+    tests = copy.deepcopy(group.get("tests") or {})
+    required = copy.deepcopy(group.get("platform_required") or {})
+    if ren is None:
+        return {}, None, tests, required
+    reason = ref.get("renamed_reason")
+    if not isinstance(ren, dict) or not ren or not all(
+            isinstance(k, str) and "::" in k and isinstance(v, str) and v.strip() and "::" not in v
+            for k, v in ren.items()):
+        raise ReuseError(f"{where}: renamed maps \"<target>::<old name>\" to a new test name")
+    if not (isinstance(reason, str) and reason.strip()):
+        raise ReuseError(f"{where}: renamed needs a renamed_reason")
+    for key, new in ren.items():
+        target, old = key.split("::", 1)
+        spec = tests.get(target)
+        if not isinstance(spec, list) or old not in spec:
+            raise ReuseError(f"{where}: renamed {key}: not an exact test of {ref['group']}")
+        tests[target] = [new if n == old else n for n in spec]
+        for by_target in required.values():
+            if old in (by_target.get(target) or []):
+                by_target[target] = [new if n == old else n for n in by_target[target]]
+    return dict(ren), reason.strip(), tests, required
+
+
+def _rekey(entries, ren):
+    """A referenced index's {"<target>::<name>": entry} with renamed names re-keyed."""
+    out = {}
+    for key, entry in (entries or {}).items():
+        if key in ren:
+            key = f"{_target(key)}::{ren[key]}"
+        out[key] = entry
+    return out
 
 
 def _m01_platform_only(group):
@@ -218,13 +277,14 @@ def expand_reuse(index, root=None):
                 if not isinstance(group, dict):
                     raise ReuseError(f"{where}: {ref['index']} has no group {ref['group']!r}")
                 pmap = ref.get("platform_map") or {}
+                ren, ren_reason, group_tests, group_required = _renames(ref, group, where)
                 m01 = "platforms" not in src
                 declared = M01_PLATFORMS if m01 else list(group.get("declared_platforms") or [])
                 kept, dropped = _map_platforms(declared, pmap, plats)
                 tests = sec.setdefault("tests", {})
                 src_scen = src.get("scenario_targets") or {}
                 pulled, dropped_targets = [], []
-                for target, spec in (group.get("tests") or {}).items():
+                for target, spec in group_tests.items():
                     if target in src_scen:
                         st_kept, _ = _map_platforms(src_scen[target].get("platforms", []), pmap, plats)
                         if not st_kept:
@@ -238,7 +298,7 @@ def expand_reuse(index, root=None):
                     _merge_spec(tests, target, spec)
                     pulled.append(target)
                 sec["declared_platforms"] = sorted(set(sec.get("declared_platforms", [])) | set(kept))
-                for p, by_target in (group.get("platform_required") or {}).items():
+                for p, by_target in group_required.items():
                     q = pmap.get(p, p)
                     if q not in plats:
                         continue
@@ -258,18 +318,21 @@ def expand_reuse(index, root=None):
                 if not sec.get("title"):
                     sec["title"] = group.get("title")
                 sec["requirement_ids"] = sorted(set(sec.get("requirement_ids", [])) | set(group.get("requirement_ids", [])))
-                src_po = _m01_platform_only(group) if m01 else (src.get("platform_only") or {})
+                src_po = _rekey(_m01_platform_only(group) if m01 else src.get("platform_only"), ren)
                 for key, entry in src_po.items():
                     if _target(key) in pulled:
                         inherited_po[key] = entry
                 for name in ("child_entries", "macro_tests", "build_host_paths"):
-                    for key, entry in (src.get(name) or {}).items():
+                    for key, entry in _rekey(src.get(name), ren).items():
                         if _target(key) in pulled:
                             index.setdefault(name, {}).setdefault(key, copy.deepcopy(entry))
                 obs.extend(t for t in (src.get("observation_targets") or []) if t in pulled and t not in obs)
-                notes.append({"index": ref["index"], "group": ref["group"],
-                              "dropped_platforms": sorted(set(dropped)),
-                              "dropped_scenario_targets": sorted(dropped_targets)})
+                note = {"index": ref["index"], "group": ref["group"],
+                        "dropped_platforms": sorted(set(dropped)),
+                        "dropped_scenario_targets": sorted(dropped_targets)}
+                if ren:
+                    note.update(renamed=ren, renamed_reason=ren_reason)
+                notes.append(note)
     po = {}
     for key, entry in inherited_po.items():
         where = [p for p in (entry.get("platforms") or []) if p in cargo]
@@ -420,12 +483,48 @@ def install_m08_evaluate():
 install_m08_evaluate()
 
 
+def supplementary_entries(meta, where):
+    """A runs.json record entry's `supplementary_pre_candidate` list, each item with its standing.
+
+    None when the entry has none. Each item holds exactly a non-empty `what` and `artifacts`, a
+    repository path that exists; anything else raises ValueError (the run stops)."""
+    items = meta.get("supplementary_pre_candidate")
+    if items is None:
+        return None
+    if not isinstance(items, list) or not items:
+        raise ValueError(f"{where}: supplementary_pre_candidate is a non-empty list")
+    out = []
+    for i, item in enumerate(items):
+        if (not isinstance(item, dict) or set(item) != SUPPLEMENTARY_KEYS
+                or not all(isinstance(item[k], str) and item[k].strip() for k in SUPPLEMENTARY_KEYS)):
+            raise ValueError(f"{where}: supplementary_pre_candidate[{i}] holds exactly a non-empty what and artifacts")
+        if not (ROOT / item["artifacts"]).is_file():
+            raise ValueError(f"{where}: supplementary_pre_candidate[{i}]: {item['artifacts']} is not a file in the tree")
+        out.append({"what": item["what"], "artifacts": item["artifacts"], "standing": SUPPLEMENTARY_STANDING})
+    return out
+
+
 def install_m08_records():
     records = ev.records
 
     def records_m08(cfg, summary, plats):
         out = records(cfg, summary, plats)
+        by_path = {meta.get("path"): meta for meta in cfg["records"].values()}
         for path, rec in out:
+            # ⟨phase B⟩ A record entry's own environment (an object) joins that record's: the A33
+            # record names its observer container's capabilities, which no host fact carries.
+            meta = by_path.get(path) or {}
+            extra = meta.get("environment")
+            if isinstance(extra, dict) and extra:
+                rec["environment"] = {**rec["environment"], **extra}
+            # ⟨phase B⟩ Runs before the candidate are cited with their standing; they add no row.
+            try:
+                supp = supplementary_entries(meta, path)
+            except ValueError as e:
+                print(f"records: {e}", file=sys.stderr)
+                sys.exit(2)
+            if supp:
+                rec["observed_result"]["supplementary_pre_candidate"] = supp
             if rec["case_id"] == EXIT_CASE_ID:
                 spec = importlib.util.spec_from_file_location("claim_audit", HERE / "claim_audit.py")
                 audit = importlib.util.module_from_spec(spec)
@@ -771,6 +870,16 @@ def source_problems(index):
     return problems
 
 
+def observation_problems(raw, expanded):
+    """⟨M08 phase B⟩ tests/native/m02/run-macos.sh reads `observation_targets` from the case index
+    file itself (jq, no reuse expansion), and stops when the list is empty: the index's own list
+    must hold every observation target its references pull in."""
+    own = raw.get("observation_targets") or []
+    return [f"observation_targets: {t} is pulled in by a reference but not in the index's own list, "
+            "which tests/native/m02/run-macos.sh reads" for t in expanded.get("observation_targets") or []
+            if t not in own]
+
+
 def cmd_static(argv):
     mode = "--check-sources" if "--check-sources" in argv else "--check-index"
     if "--config" not in argv:
@@ -779,6 +888,12 @@ def cmd_static(argv):
     cfg = ev.load_json(argv[argv.index("--config") + 1])
     index = ev.load_json(cfg["case_index"])
     problems = ev.check_index(index)
+    problems += observation_problems(json.loads(Path(cfg["case_index"]).read_text(encoding="utf-8")), index)
+    for rid, meta in (cfg.get("records") or {}).items():
+        try:
+            supplementary_entries(meta, f"record {rid}")
+        except ValueError as e:
+            problems.append(str(e))
     if mode == "--check-sources":
         problems += source_problems(index)
     for kind in ("groups", "exit_claims"):

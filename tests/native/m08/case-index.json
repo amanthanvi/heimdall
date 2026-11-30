@@ -1,7 +1,28 @@
 {
- "description": "M08-U8 case index, phase A (m08-plan §2 U8, §7, rules 7 and 8): the combined exit suite. In the M02 format (tests/native/m02/case-index.json description), read by tests/native/m08/m08-evidence.py, which is m07-evidence.py with the M08 constants and the `reuse` expansion (earlier milestones' groups are reused by reference, never copied: each `reuse` entry is expanded from that milestone's case index as it is in the tree when the index is read, so a later change to an earlier group is picked up at the candidate). Sections: M08's own exit cases A29, A31 and A33 (m08-plan §7.1 to §7.3) at the exit platforms (\"all\" means macOS arm64, the Linux devbox and Windows 11, debug builds; m08-plan §7), with the release rows of §4.2 as their own platforms or index rows; CLAIMS-A07-A23, the claims table's re-verification at the candidate's version (u0-plan ASK-VERSION: every CLAIMS entry pins its signer build); RESIDUALS, the probe of every RESIDUALS entry; A34-PRE, the soak's preconditions (m08-w3-units §2b, GRANT-LIVE and U2b-3); and one regression section per earlier exit group (M01-<id> to M07-<id>), whose rows go into the exit record so that every claim and matrix row can name a row at the candidate build (m08-plan §2 U8, the claim audit; tools/release/README.md, candidate bindings). Platforms: macos (the build host), linux (the devbox, debug, headless) and windows (Windows 11, native msvc) run cargo; the earlier milestones' procedure and scenario platforms keep their names (M04's windows-lock is windows-lock-modeb here, because M03's windows-lock is a procedure); M08 adds release-container (the release journey in the Mac's capped Linux arm64 container) and clean-wsl (the Linux x86-64 clean-machine row in a fresh disposable WSL2 distribution, m08-plan §4.2). A platform that does not run at the candidate is `unavailable` in runs.json with its exact missing input, so its rows are blocked on it. Rows no run produces are index rows (blocked_rows): blocked with blocked_on (an owner input of m08-plan §12), not_started with not_configured (a harness that does not exist yet), or deferred_with_decision with the decision. Rows written from their own runs (the fuzz campaign, the release artifacts, the benchmarks, the soak) are linked_records, whose status is the linked record's at the same build and never more. M08's own sections reuse earlier groups with \"rows\": false and drop platforms outside m08-plan §7 (platform_map to null): their owner-input rows are the ones m08-plan §7 names; the regression sections carry every earlier row. Nothing here sets a status: phase A has no run at the candidate.",
+ "description": "M08-U8 case index (phase A, corrected in phase B; m08-plan §2 U8, §7, rules 7 and 8): the combined exit suite. In the M02 format (tests/native/m02/case-index.json description), read by tests/native/m08/m08-evidence.py, which is m07-evidence.py with the M08 constants and the `reuse` expansion (earlier milestones' groups are reused by reference, never copied: each `reuse` entry is expanded from that milestone's case index as it is in the tree when the index is read, so a later change to an earlier group is picked up at the candidate). Sections: M08's own exit cases A29, A31 and A33 (m08-plan §7.1 to §7.3) at the exit platforms (\"all\" means macOS arm64, the Linux devbox and Windows 11, debug builds; m08-plan §7), with the release rows of §4.2 as their own platforms or index rows; CLAIMS-A07-A23, the claims table's re-verification at the candidate's version (u0-plan ASK-VERSION: every CLAIMS entry pins its signer build); RESIDUALS, the probe of every RESIDUALS entry; A34-PRE, the soak's preconditions (m08-w3-units §2b, GRANT-LIVE and U2b-3); and one regression section per earlier exit group (M01-<id> to M07-<id>), whose rows go into the exit record so that every claim and matrix row can name a row at the candidate build (m08-plan §2 U8, the claim audit; tools/release/README.md, candidate bindings). Platforms: macos (the build host), linux (the devbox, debug, headless) and windows (Windows 11, native msvc) run cargo; the earlier milestones' procedure and scenario platforms keep their names (M04's windows-lock is windows-lock-modeb here, because M03's windows-lock is a procedure); M08 adds release-container (the release journey in the Mac's capped Linux arm64 container) and clean-wsl (the Linux x86-64 clean-machine row in a fresh disposable WSL2 distribution, m08-plan §4.2). A platform that does not run at the candidate is `unavailable` in runs.json with its exact missing input, so its rows are blocked on it. Rows no run produces are index rows (blocked_rows): blocked with blocked_on (an owner input of m08-plan §12), not_started with not_configured (a harness that does not exist yet), or deferred_with_decision with the decision. Rows written from their own runs (the fuzz campaign, the release artifacts, the benchmarks, the soak) are linked_records, whose status is the linked record's at the same build and never more. M08's own sections reuse earlier groups with \"rows\": false and drop platforms outside m08-plan §7 (platform_map to null): their owner-input rows are the ones m08-plan §7 names; the regression sections carry every earlier row. Nothing here sets a status: phase A has no run at the candidate.",
  "build_host": "macos",
- "observation_targets": [],
+ "observation_targets": [
+  "e2e_exit_m06",
+  "e2e_exit_m05",
+  "integration_managed_signer",
+  "e2e_exit_m03",
+  "e2e_enroll_m03",
+  "integration_enroll_verify",
+  "e2e_route_m04",
+  "integration_doctor",
+  "e2e_platform_m04",
+  "e2e_cli_m03",
+  "integration_enroll_registry",
+  "e2e_deadline_m03",
+  "integration_connections",
+  "integration_projection",
+  "integration_projection_replace",
+  "integration_git_observe",
+  "integration_sshconf_vs_ssh_g",
+  "integration_session_lock",
+  "e2e_hook_m05",
+  "e2e_environment_runner_m06"
+ ],
  "platforms": {
   "macos": {
    "runs": "cargo"
@@ -75,6 +96,20 @@
    ],
    "rationale": "#[cfg(unix)] (tests/e2e/cli_m03/issuer.rs): the probe of issuer_cleanup_cancelled_kill_on_drop_signals_unreaped_child (ADR-0008 §17.34 item 3), a Unix signal-delivery residual"
   },
+  "e2e_cli_m05::posix_hooks_run_only_the_installed_heimdall": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/cli_m05.rs): the POSIX hooks (bash and zsh) run the installed heimdall by its path, never a decoy first on PATH; the PowerShell hook's half is e2e_m07_powershell_hook (M07-A27-M07)"
+  },
+  "e2e_cli_m05::a_posix_hook_whose_heimdall_is_gone_does_nothing": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/cli_m05.rs): a POSIX hook whose heimdall is removed or not executable prints nothing and starts nothing; the PowerShell hook's half is powershell_hook_missing_executable_leaves_the_error_history_alone (M07-A27-M07)"
+  },
   "e2e_cli_m03::issuer::issuer_init_replace_orphan_recovers_a_fresh_installation_from_its_orphan": {
    "platforms": [
     "macos"
@@ -118,6 +153,13 @@
     "linux"
    ],
    "rationale": "#[cfg(unix)] (tests/e2e/support_bundle_m08.rs): a pty drives both prompts while another process starts the runtime; on Windows, support_cmd::tests::the_diagnostic_open_holds_the_instance_lock_while_it_reads pins that the hold ends with the read, before the prompt"
+  },
+  "e2e_cli_m01::service_stop_refuses_an_endpoint_another_process_serves_and_signals_nothing": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/cli_m01.rs): the replacement endpoint is a Unix socket; on Windows there is no signal fallback by design (ADR-0006 §13.6 item 8, service_cmd::fallback). It replaces M01's test of the same rule (renamed in M01-A17-local's reference), which M01's index lists for macOS and Linux without a rationale"
   }
  },
  "macro_tests": {},
@@ -161,7 +203,11 @@
     "a31_the_refused_rollback_changed_nothing": "the newer build serves the same identity after the refused rollback",
     "a31_uninstall_restores_the_users_ssh_config_byte_for_byte": "uninstall restores the user's ~/.ssh/config byte for byte",
     "a31_unrelated_alias_unchanged": "an unrelated alias's effective configuration (ssh -G) is unchanged",
-    "a31_no_runtime_left_running": "no recorded runtime PID is alive at the end"
+    "a31_no_runtime_left_running": "no recorded runtime PID is alive at the end",
+    "a33_fixture_session_through_the_alias": "A33's hook: a fixture session through the projected alias, with this run's canaries (tests/native/m08/a33/journey-hooks.sh; --canaries plan item session)",
+    "a33_heimdall_run_session": "A33's hook: a heimdall run session with its canary (plan item run)",
+    "a33_connect_session_with_keystrokes": "A33's hook: a heimdall connect session with canary keystrokes (plan item connect)",
+    "a33_kept_for_the_scan": "A33's hook: the journey's state, logs, residue and outputs kept in the --keep directory for the artifact scan"
    }
   },
   "lifecycle-journey-release-kill": {
@@ -272,14 +318,70 @@
     "build_release_wsl_selftest": "build-release-wsl-selftest.ps1: PASS"
    }
   },
+  "a33-defaults-audit": {
+   "platforms": [
+    "release-container"
+   ],
+   "source": "tests/native/m08/a33/defaults-audit.sh --dir <the candidate archives and SHA256SUMS> --archive <the Linux arm64 candidate archive> --out <new dir>, in the Mac's Docker (linux/arm64): the product container as run-journey.sh's (--init, 2 CPUs, 2 GiB, 512 processes, Docker's default capabilities, not privileged, no published port), run 1 with --network none and run 2 on a new --internal network, each with the observer sidecar: --cap-drop ALL --cap-add NET_RAW SYS_PTRACE DAC_READ_SEARCH, no-new-privileges, a read-only root, 1 CPU, 512 MiB, 64 processes, in the product container's network and pid namespaces; its stdout's `test <step> ... ok|FAILED|skipped (...)` lines under `### a33-defaults-audit`",
+   "steps": {
+    "a33_defaults_run1_no_network_containers_unprivileged_no_published_port": "run 1 (--network none): neither container privileged, published or on the host's network; the product with no capability added, the observer with exactly NET_RAW, SYS_PTRACE and DAC_READ_SEARCH; no interface but loopback up",
+    "a33_defaults_run1_no_network_first_journey_completes": "run 1: the one-archive first journey (a default install from the archive alone, setup, a login, heimdall connect, the runtime's view, the fixture sessions, the support bundle preview, uninstall) exits 0 with every step passed",
+    "a33_defaults_run1_no_network_observer_complete": "run 1: the observer ran across the whole window, stopped at its end, dropped no packet, saw a Heimdall process and read its maps",
+    "a33_defaults_run2_internal_network_containers_unprivileged_no_published_port": "run 2 (a new --internal network): the same container checks, with an interface to that network up",
+    "a33_defaults_run2_internal_network_first_journey_completes": "run 2: the same first journey completes",
+    "a33_defaults_run2_internal_network_observer_complete": "run 2: the observer is complete, as in run 1",
+    "a33_defaults_run2_no_packet_leaves_loopback": "run 2: no packet on any interface but loopback inside the window, and the kernel's counters show none sent",
+    "a33_defaults_no_listening_tcp_or_udp_socket": "both runs: no listening TCP socket and no bound UDP or raw socket beyond the named fixture endpoints (the journey's sshd on 127.0.0.1; Docker's resolver in run 2)",
+    "a33_defaults_no_heimdall_network_socket": "no Heimdall process held an IPv4 or IPv6 socket in any state, and every open socket is tied to its process or explained by its addresses",
+    "a33_defaults_loopback_traffic_explained": "every loopback flow is the journey's ssh to its fixture sshd, or a lookup through Docker's resolver by a program that is not Heimdall",
+    "a33_defaults_control_endpoint_is_per_user": "each listening Unix socket Heimdall holds is under the account home, owned by the account and owner-only",
+    "a33_defaults_store_and_logs_hold_no_session_content": "no fixture-session canary in Heimdall's store (also read through SQLite), logs, configuration or runtime files; the control is found in the store; the sessions ran",
+    "a33_defaults_account_files_hold_no_canary": "no canary in the account's other files, new files in the world-writable directories, or the product's kept outputs (the support bundle preview, the stop preview, uninstall's answer)",
+    "a33_defaults_transport_off_until_asked_for": "no transport-key, route-consent, remote-client, invitation or client-endpoint row; no route names the Iroh transport; the stop preview lists no transport or runner; no Heimdall UDP socket",
+    "a33_defaults_no_bundle_until_asked_for": "no support, inverse-map, recovery or export bundle anywhere; the preview wrote nothing and showed the bundle",
+    "a33_defaults_no_extension_loads": "every executable mapping of a Heimdall process is a Heimdall executable or an allowed system library; every child, and every program a Heimdall process became, is a system program; no skill, agent directory or other executable in the account's files",
+    "a33_defaults_no_self_update": "the installed executable, while the runtime served, is the archive's",
+    "a33_defaults_local_history_is_owner_only": "Heimdall's directories are 0700 and the account's; the store is there; the log keeps at most heimdall.log and one previous file below the rotation size",
+    "a33_privacy_usage_data_telemetry": "docs/security/privacy-defaults.md, the row 'Usage data, telemetry' (read from the document at run time; tests/native/m08/a33/README.md lists what is checked and what is not)",
+    "a33_privacy_network_connections_made_by_heimdall_itself": "docs/security/privacy-defaults.md, the row 'Network connections made by Heimdall itself' (read from the document at run time; tests/native/m08/a33/README.md lists what is checked and what is not)",
+    "a33_privacy_listening_network_ports": "docs/security/privacy-defaults.md, the row 'Listening network ports' (read from the document at run time; tests/native/m08/a33/README.md lists what is checked and what is not)",
+    "a33_privacy_recording_of_commands_output_or_keystrokes": "docs/security/privacy-defaults.md, the row 'Recording of commands, output or keystrokes' (read from the document at run time; tests/native/m08/a33/README.md lists what is checked and what is not)",
+    "a33_privacy_reachability_through_a_relay_or_peer_to_peer_transport": "docs/security/privacy-defaults.md, the row 'Reachability through a relay or peer-to-peer transport' (read from the document at run time; tests/native/m08/a33/README.md lists what is checked and what is not)",
+    "a33_privacy_plug_ins_helpers_or_skills_installed_or_loaded_automatically": "docs/security/privacy-defaults.md, the row 'Plug-ins, helpers or skills installed or loaded automatically' (read from the document at run time; tests/native/m08/a33/README.md lists what is checked and what is not)",
+    "a33_privacy_update_checks_and_self_update": "docs/security/privacy-defaults.md, the row 'Update checks and self-update' (read from the document at run time; tests/native/m08/a33/README.md lists what is checked and what is not)",
+    "a33_privacy_local_history": "docs/security/privacy-defaults.md, the row 'Local history' (read from the document at run time; tests/native/m08/a33/README.md lists what is checked and what is not)",
+    "a33_privacy_support_bundles": "docs/security/privacy-defaults.md, the row 'Support bundles' (read from the document at run time; tests/native/m08/a33/README.md lists what is checked and what is not)",
+    "a33_privacy_rows_all_mapped": "every row of docs/security/privacy-defaults.md has a check, and no check names a row the document no longer has"
+   }
+  },
+  "a33-artifact-scan": {
+   "platforms": [
+    "release-container"
+   ],
+   "source": "tests/native/m08/a33/artifact-scan.py over the candidate archives, the lifecycle journeys' --keep directories (run-journey.sh --keep --canaries, plain and --kill-before-update) and the PC's install.ps1 output (job RC-3.7, a33_installer_output); its stdout's step lines under `### a33-artifact-scan`",
+   "steps": {
+    "a33_scan_inputs_complete": "every input file was read, install.sh's output was kept, and uninstall listed its residue",
+    "a33_archives_hold_no_canary_or_private_key": "no canary or private key in any member of the candidate archives",
+    "a33_previous_binary_holds_no_canary_or_private_key": "a previous-binary copy exists and holds no canary or private key",
+    "a33_previous_binary_is_an_archive_executable": "the previous-binary copy is byte-identical to a scanned archive's executable (or the journey's older one)",
+    "a33_migration_backups_hold_no_canary_or_private_key": "a migration backup or earlier store generation exists and holds no canary or private key",
+    "a33_other_residue_matches_its_stated_sensitivity": "the rest of uninstall's residue holds no hit (the configuration canary only in secret_material residue)",
+    "a33_install_sh_output_holds_no_canary_or_private_key": "install.sh's captured output holds no canary or private key",
+    "a33_install_ps1_output_holds_no_canary_or_private_key": "install.ps1's captured output from the PC (job RC-3.7's a33_installer_output) holds no canary or private key; skipped without it, never passed",
+    "a33_backups_listed_as_residue_with_their_sensitivity": "uninstall lists a migration backup, every residue item carries the product's sensitivity, and nothing backup-like on disk is unlisted",
+    "a33_scan_controls": "the public-blob control is found in the listed residue, and the configuration canary in a secret_material snapshot"
+   }
+  },
   "m08-windows-exact": {
    "platforms": [
     "windows"
    ],
-   "source": "on the PC at the candidate (the staged PC job): the #[ignore]d tests that need the in-box OpenSSH client, each run alone by exact name (`cargo test -p heimdall-app --lib -- --ignored --exact <name>`), its real exit code turned into `test <name> ... ok|FAILED` by tests/native/m08/steps-to-log.py under `### m08-windows-exact` (a separate target, so the harness run's `ignored` line for the same test never meets this result)",
+   "source": "on the PC at the candidate (the staged PC job): the #[ignore]d tests that need the in-box OpenSSH client, each run alone by exact name (`cargo test --locked -p heimdall-app --lib -- --ignored --exact <name>`), its real exit code turned into `test <name> ... ok|FAILED` by tests/native/m08/steps-to-log.py under `### m08-windows-exact` (a separate target, so the harness run's `ignored` line for the same test never meets this result)",
    "steps": {
-    "routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing": "a route check started without ProgramData: filled from the operating system (ssh -G reads the alias and the jump hop verifies), or, with a fill that sets nothing, unreadable and nothing starts (U1b F6)",
-    "routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing": "a jump leg started without ProgramData: filled, the in-box client starts; with a fill that sets nothing, nothing starts (U1b F6)"
+    "remote_env::ssh::tests::the_windows_inbox_client_preflight_from_a_pseudoconsole": "the in-box client's management preflight started from a pseudoconsole, with a scratch -F configuration and the isolation options, against the closed loopback port 1: with ProgramData it reads connection refused, as without a pseudoconsole; without it, nothing starts (ssh_client_not_started) (PC job RC-3.3 x1)",
+    "remote_env::ssh::tests::the_windows_inbox_client_accepts_the_preflight_options": "the in-box Win32-OpenSSH client accepts the preflight's exact arguments with a Windows pin path and a Windows -F path: ssh -G with SSH_AUTH_SOCK removed, then the preflight to the closed loopback port 1 (PC job 42's bootstrap failure; PC job RC-3.3 x2)",
+    "routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing": "a route check started without ProgramData: filled from the operating system (ssh -G reads the alias and the jump hop verifies), or, with a fill that sets nothing, unreadable and nothing starts (U1b F6; PC job RC-3.3 x4)",
+    "routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing": "a jump leg started without ProgramData: filled, the in-box client starts; with a fill that sets nothing, nothing starts (U1b F6; PC job RC-3.3 x3)"
    }
   }
  },
@@ -689,7 +791,6 @@
     "heimdall_stategen-unit": "*",
     "heimdall_store-unit": [
      "restore::tests::*",
-     "restore_tests::*",
      "fence::tests::*",
      "backup_tests::*"
     ],
@@ -880,7 +981,8 @@
    "declared_platforms": [
     "macos",
     "linux",
-    "windows"
+    "windows",
+    "release-container"
    ],
    "reuse": [
     {
@@ -906,6 +1008,54 @@
     "heimdall_support-unit": "*",
     "heimdall-unit": [
      "support_cmd::tests::*"
+    ],
+    "a33-defaults-audit": [
+     "a33_defaults_run1_no_network_containers_unprivileged_no_published_port",
+     "a33_defaults_run1_no_network_first_journey_completes",
+     "a33_defaults_run1_no_network_observer_complete",
+     "a33_defaults_run2_internal_network_containers_unprivileged_no_published_port",
+     "a33_defaults_run2_internal_network_first_journey_completes",
+     "a33_defaults_run2_internal_network_observer_complete",
+     "a33_defaults_run2_no_packet_leaves_loopback",
+     "a33_defaults_no_listening_tcp_or_udp_socket",
+     "a33_defaults_no_heimdall_network_socket",
+     "a33_defaults_loopback_traffic_explained",
+     "a33_defaults_control_endpoint_is_per_user",
+     "a33_defaults_store_and_logs_hold_no_session_content",
+     "a33_defaults_account_files_hold_no_canary",
+     "a33_defaults_transport_off_until_asked_for",
+     "a33_defaults_no_bundle_until_asked_for",
+     "a33_defaults_no_extension_loads",
+     "a33_defaults_no_self_update",
+     "a33_defaults_local_history_is_owner_only",
+     "a33_privacy_usage_data_telemetry",
+     "a33_privacy_network_connections_made_by_heimdall_itself",
+     "a33_privacy_listening_network_ports",
+     "a33_privacy_recording_of_commands_output_or_keystrokes",
+     "a33_privacy_reachability_through_a_relay_or_peer_to_peer_transport",
+     "a33_privacy_plug_ins_helpers_or_skills_installed_or_loaded_automatically",
+     "a33_privacy_update_checks_and_self_update",
+     "a33_privacy_local_history",
+     "a33_privacy_support_bundles",
+     "a33_privacy_rows_all_mapped"
+    ],
+    "a33-artifact-scan": [
+     "a33_scan_inputs_complete",
+     "a33_archives_hold_no_canary_or_private_key",
+     "a33_previous_binary_holds_no_canary_or_private_key",
+     "a33_previous_binary_is_an_archive_executable",
+     "a33_migration_backups_hold_no_canary_or_private_key",
+     "a33_other_residue_matches_its_stated_sensitivity",
+     "a33_install_sh_output_holds_no_canary_or_private_key",
+     "a33_install_ps1_output_holds_no_canary_or_private_key",
+     "a33_backups_listed_as_residue_with_their_sensitivity",
+     "a33_scan_controls"
+    ],
+    "lifecycle-journey-release": [
+     "a33_fixture_session_through_the_alias",
+     "a33_heimdall_run_session",
+     "a33_connect_session_with_keystrokes",
+     "a33_kept_for_the_scan"
     ]
    },
    "linked_records": [
@@ -916,22 +1066,12 @@
    ],
    "blocked_rows": [
     {
-     "platform": "the defaults audit (defaults_audit: a default install, setup and first journey in a container with no network; a second run on an internal network with a capture showing no packet leaving loopback and no listening TCP or UDP socket; no session content in the store or the logs; the transport and every bundle off; nothing loads an extension)",
-     "status": "not_started",
-     "not_configured": "no defaults_audit harness exists on main 872921c2 (m08-plan §7.3, U7b's test; docs/security/privacy-defaults.md names its rows); a unit must build it, or the orchestrator rules the row"
-    },
-    {
-     "platform": "update artifacts beyond the archives (the previous-binary copy, the migration backups and the install scripts' output scanned for canaries and private keys; the backups listed as residue with their sensitivity)",
-     "status": "not_started",
-     "not_configured": "no harness scans these at the candidate (m08-plan §7.3 'update artifacts'); the archive scan is the linked release-artifacts row; the residue listing is A31's e2e_store_generations uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings"
-    },
-    {
      "platform": "the cross-user rows (another account reading the bundle, the map and the state)",
      "status": "blocked",
      "blocked_on": "B2: the disposable second Windows account (one elevation consent)"
     }
    ],
-   "note": "m08-plan §7.3. The bundle rows run on every exit platform; the defaults audit and the archive scan are the Mac container's."
+   "note": "m08-plan §7.3. The bundle rows run on every exit platform. The release-container row is A33H's (tests/native/m08/a33/README.md): the defaults audit, the artifact scan of the update artifacts, and the lifecycle journey's A33 hook steps, so the journey runs with --keep and --canaries (plan session, run, connect). The candidate archives' own scan stays the linked release-artifacts row; the cross-user rows are B2's."
   },
   "CLAIMS-A07-A23": {
    "title": "The claims table at the candidate's version: M03's A07 and A23 groups (the claimed fields' tests) rerun on each claim platform with its host facts (the OS release and the OpenSSH client the entries' bounds must equal; claims_table.py), so the claims update can pin each entry to 1.0.0-rc.1 (u0-plan ASK-VERSION)",
@@ -1091,6 +1231,10 @@
     ],
     "heimdall-unit": [
      "a_failure_after_the_store_write_names_the_orphan_as_its_resource",
+     "client::resolution_tests::no_internal_resolution_traverses",
+     "tui::worker::tests::a_refresh_traverses_every_list_but_the_projections",
+     "activate_cmd::tests::each_template_has_one_slot_that_rendering_fills",
+     "m06_cmd::tests::route_add_addresses_are_canonical_and_bounded",
      "the_os_fill_reaches_an_m06_launch_without_program_data"
     ],
     "integration_issuer_store": [
@@ -1101,12 +1245,33 @@
     "e2e_exit_m06": [
      "pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
     ],
+    "e2e_setup_dispatch": [
+     "e2e_supervisor_cleaner_deletes_after_rollback_through_the_service"
+    ],
+    "e2e_cli_m01": [
+     "cli_exits_2_not_1"
+    ],
     "heimdall_app-unit": [
+     "operations::pages_m07::tests::over_budget_whole_list_is_response_too_large",
+     "remote_env::tests::a_limited_record_reads_the_runners_view_and_forgets_locally",
+     "operations::pages_m07::tests::limited_roles_page_their_visible_subjects",
+     "operations::pages_m07::tests::a_long_policy_history_pages_within_the_item_bound",
      "an_iroh_leg_without_the_driver_is_driver_unavailable_and_fails_over",
+     "transport::tests::interface_binds_are_canonical_and_transport_bounds_refuse",
+     "routes::ops::tests::interface_bind_addresses_are_canonical",
+     "routes::ops::tests::direct_addresses_are_stored_canonically_and_refused_otherwise",
      "runner_success_data_is_screened_at_remote_ingress",
      "a_windows_client_without_program_data_is_never_started",
      "an_unusable_program_data_is_refused_as_a_missing_one_is",
      "an_inherited_unusable_program_data_starts_no_windows_client"
+    ],
+    "e2e_cli_m07": [
+     "status_answers_over_a_settled_history_past_the_answer_budget"
+    ],
+    "e2e_cli_m05": [
+     "posix_hooks_run_only_the_installed_heimdall",
+     "m05_help_and_shell_script_goldens",
+     "a_posix_hook_whose_heimdall_is_gone_does_nothing"
     ],
     "heimdall_remote-unit": [
      "limited_roles_need_verification_and_probes_confirm"
@@ -1115,7 +1280,7 @@
    "note": "Generated from claim-audit.json's bases: a sentence that loses its test loses its row. Platform-only tests carry platform_only rationales."
   },
   "WINDOWS-EXACT": {
-   "title": "The claim audit's Windows tests that need the in-box OpenSSH client and are #[ignore]d in the harness run: run by exact name on the PC (docs/user/limitations.md, the ProgramData bullet)",
+   "title": "The #[ignore]d Windows tests that need the in-box OpenSSH client, run by exact name on the PC, one command each (PC job RC-3.3; the orchestrator's Q11 ruling): the claim audit's ProgramData pair (docs/user/limitations.md) and the management preflight pair",
    "requirement_ids": [
     "R-SE-03"
    ],
@@ -1124,10 +1289,13 @@
    ],
    "tests": {
     "m08-windows-exact": [
+     "remote_env::ssh::tests::the_windows_inbox_client_preflight_from_a_pseudoconsole",
+     "remote_env::ssh::tests::the_windows_inbox_client_accepts_the_preflight_options",
      "routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing",
      "routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing"
     ]
-   }
+   },
+   "note": "Exactly the four parents PC job RC-3.3 runs (x1 to x4), each `cargo test --locked -p heimdall-app --lib -- --ignored --exact <name>`, which must give exactly 1 passed; never a child test."
   },
   "CANDIDATE-CHECKS": {
    "title": "The candidate's static release checks on the build host: every matrix candidate binding names a record at the candidate build, every claims-table entry's record and bounds hold at the candidate's version, and the claim audit passes at the candidate build (m08-plan §2 U7b and U8; plan §10.2)",
@@ -1190,7 +1358,11 @@
    "reuse": [
     {
      "index": "tests/native/m01/case-index.json",
-     "group": "A17-local"
+     "group": "A17-local",
+     "renamed": {
+      "e2e_cli_m01::service_stop_falls_back_to_a_signal_when_the_control_endpoint_is_unusable": "service_stop_refuses_an_endpoint_another_process_serves_and_signals_nothing"
+     },
+     "renamed_reason": "M07 wave 10's 2f55a86a (the ADR-0006 §13.7 item 8 narrowing, the orchestrator's ruling of 2026-11-30) replaced the test: service stop now signals only a verified advertised runtime, so an endpoint another process serves is refused (endpoint_untrusted) and nothing is signalled; the narrowed fallback is covered by service_cmd's unit tests. M01's index still names the old test, and is not edited."
     }
    ]
   },

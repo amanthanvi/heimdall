@@ -1,7 +1,7 @@
 {
- "description": "M08-U8 claim audit (m08-plan §2 U8, §1.4, §7.5) and gate ledger (§1.5); phase A, against main. Every sentence of the audited documents and every claims-table entry has a row: its kind, its basis at the candidate build and its state. States: mapped (the basis holds; for a pointer, nothing is claimed), intended (the basis is named and is confirmed at the rc: its section's rows verified, or its record or decision in the tree), open (the basis is not yet shown; at the rc the sentence is mapped, narrowed or removed), template (a release-notes skeleton line filled from the rc's records), removed. Phase A sets no state from a pre-candidate run. Checked by tests/native/m08/claim_audit.py --check.",
- "phase": "A",
- "base_commit": "872921c2",
+ "description": "M08-U8 claim audit (m08-plan §2 U8, §1.4, §7.5) and gate ledger (§1.5); phase A, against main. Every sentence of the audited documents and every claims-table entry has a row: its kind, its basis at the candidate build and its state. States: mapped (the basis holds; for a pointer, nothing is claimed), intended (the basis is named and is confirmed at the rc: its section's rows verified, or its record or decision in the tree), open (the basis is not yet shown; at the rc the sentence is mapped, narrowed or removed), template (a release-notes skeleton line filled from the rc's records), removed. Phase A sets no state from a pre-candidate run. Checked by tests/native/m08/claim_audit.py --check. Phase B (M08 U8, on C1 8ea666d7, the release candidate's code freeze): every sentence M07 wave 10 added to docs/user/limitations.md has a row; LIM-062 names its tests; LIM-063 and LIM-109 are narrowed (the orchestrator's Q5 ruling); four W10 sentences that the code or a test contradicted are narrowed (status's outcome_unknown, setup's policies offer, the projection record's key files, the shell hook after a move), with the projection record's refusal, its way out and its cost, and a sentence saying the counts are estimates (the lead's and the orchestrator's acceptance of 2026-11-30).",
+ "phase": "B",
+ "base_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
  "docs": [
   "docs/user/limitations.md",
   "docs/release-notes/v1-candidate.md",
@@ -764,7 +764,7 @@
     {
      "section": "A31",
      "tests": [
-      "heimdall_store-unit::restore_tests::restore_quarantines_a_later_revoked_management_client_at_the_store",
+      "heimdall_store-unit::restore::tests::restore_quarantines_a_later_revoked_management_client_at_the_store",
       "integration_request_epoch::restore_quarantines_a_later_revoked_management_client"
      ]
     },
@@ -1041,27 +1041,30 @@
     {
      "section": "A31",
      "tests": [
-      "heimdall_store-unit::restore_tests::restore_keeps_a_later_revoked_grant_ended_at_the_store",
-      "heimdall_store-unit::restore_tests::restore_pauses_policies_with_the_earlier_cutoff",
-      "heimdall_store-unit::restore_tests::restore_disables_exposure_and_closes_pending_widening_decisions"
+      "heimdall_store-unit::restore::tests::restore_keeps_a_later_revoked_grant_ended_at_the_store",
+      "heimdall_store-unit::restore::tests::restore_pauses_policies_with_the_earlier_cutoff",
+      "heimdall_store-unit::restore::tests::restore_disables_exposure_and_closes_pending_widening_decisions"
      ]
     }
    ],
-   "state": "open",
-   "note": "the restore's tests pin the later-revoked grant, the paused policies and the disabled exposure; which test shows that restore ends every grant (not only a later-revoked one) is to be named at the rc, or the clause narrowed"
+   "state": "intended",
+   "note": "Q5 (the orchestrator's ruling, 2026-11-30): the tests are named at the rc. 'Every grant': restore_keeps_a_later_revoked_grant_ended_at_the_store ends both grants active in the backup (grants_ended = [1, 2]), leaves no grant live (live_grants() is empty), and gives the grant nothing revoked later an authority_withdrawn tombstone and a restore hold, so it pins every non-terminal grant, not only a later-revoked one. 'Pauses standing policies with a cutoff': restore_pauses_policies_with_the_earlier_cutoff (both policies paused; the earlier cutoff kept, otherwise one at the restore time). 'Disables Iroh exposure': restore_disables_exposure_and_closes_pending_widening_decisions (the key withdrawn and destroyed, the serve port and route consents cleared, the exposure held). Store level: heimdall state restore calls the same restore (heimdall_runtime::state_store::restore_locked)."
   },
   {
    "id": "LIM-063",
    "doc": "docs/user/limitations.md",
-   "text": "`heimdall state restore` lists each change.",
+   "text": "Afterwards, `heimdall state status` lists what the restore holds back, such as each paired runner environment and the Iroh exposure.",
    "kind": "behaviour",
    "basis": [
     {
-     "section": "A31"
+     "section": "A31",
+     "tests": [
+      "e2e_request_epoch::state_status_lists_restore_holds_and_last_backup"
+     ]
     }
    ],
-   "state": "open",
-   "note": "the test that pins state restore's change list is to be named at the rc: candidates are heimdall-unit state_cmd::tests::restore_is_attended_and_refuses_another_environments_backup (the attended plan) and e2e_request_epoch state_status_lists_restore_holds_and_last_backup (the holds afterwards); if neither asserts the listed changes, the sentence is narrowed or removed"
+   "state": "intended",
+   "note": "Q5: narrowed in phase B. The sentence was '`heimdall state restore` lists each change.' No test asserts the restore command's own listing (the store's restore tests assert the lists it returns, not what the CLI prints), so the sentence now says what a test shows: state_status_lists_restore_holds_and_last_backup restores a store with a paired runner environment and a transport key, then `heimdall state status` lists the environment and exposure holds (JSON and human output) and changes nothing. The restore holds every paired runner environment (crates/store/src/restore.rs, the environment pins loop)."
   },
   {
    "id": "LIM-064",
@@ -1209,6 +1212,623 @@
     }
    ],
    "state": "intended"
+  },
+  {
+   "id": "LIM-131",
+   "doc": "docs/user/limitations.md",
+   "text": "A managed SSH file another program edits while `setup apply` updates it is not taken over.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M02-A22",
+     "tests": [
+      "model_setup::pc4e_a_retry_after_a_failed_update_loses_no_file",
+      "integration_projection::a22_edit_of_managed_file_is_never_overwritten",
+      "model_setup::managed_file_edited_is_resolved_by_rollback_and_never_by_rerender"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "W10 (PC4e). A racer's bytes in P during an update's exchange end it Failed/CONFIG_CONFLICT with nothing committed; an edited P is never overwritten or re-rendered."
+  },
+  {
+   "id": "LIM-132",
+   "doc": "docs/user/limitations.md",
+   "text": "The update is refused, and later applies refuse with `managed_file_edited`.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M02-A22",
+     "tests": [
+      "model_setup::pc4e_a_retry_after_a_failed_update_loses_no_file",
+      "model_setup::a_plan_that_reports_a_conflict_but_changes_nothing_is_refused_by_the_driver",
+      "e2e_cli_m02::unix::a22_cli_setup_conflict_then_repair"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "W10 (PC4e). The driver and the CLI (exit 6) refuse an apply over an edited P with managed_file_edited, writing nothing, for attended and unattended callers."
+  },
+  {
+   "id": "LIM-133",
+   "doc": "docs/user/limitations.md",
+   "text": "Run the rollback the message names: it keeps the edited file as `ssh_config.hm-conflict-<generation>`.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "M02-A22",
+     "tests": [
+      "model_setup::pc4e_a_retry_after_a_failed_update_loses_no_file",
+      "model_setup::a_plan_that_reports_a_conflict_but_changes_nothing_is_refused_by_the_driver",
+      "model_setup::managed_file_edited_is_resolved_by_rollback_and_never_by_rerender",
+      "e2e_cli_m02::unix::a22_cli_setup_conflict_then_repair",
+      "integration_projection::a22_rollback_keeps_edited_p_under_conflict_name_never_over_another"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "The CLI names heimdall setup rollback (a22_cli_setup_conflict_then_repair); the driver's message names the hm-conflict file (crates/app/src/setup.rs), the CLI's says 'kept as a conflict file' (crates/heimdall/src/setup_cmd.rs). The rename never replaces another file."
+  },
+  {
+   "id": "LIM-134",
+   "doc": "docs/user/limitations.md",
+   "text": "Then apply again.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "M02-A22",
+     "tests": [
+      "model_setup::pc4e_a_retry_after_a_failed_update_loses_no_file"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "After the rollback the apply ends Succeeded/OK, P holds both aliases and one cleanup pass deletes nothing."
+  },
+  {
+   "id": "LIM-135",
+   "doc": "docs/user/limitations.md",
+   "text": "A key file an update no longer uses stays until a rollback or uninstall.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "e2e_cli_m02::json::uninstall_restores_user_bytes_and_effective_config_and_reports_remaining_items"
+     ]
+    },
+    {
+     "section": "M02-A22",
+     "tests": [
+      "model_setup::a_rollback_of_a_p_well_over_the_bound_is_previewed_and_applied",
+      "integration_projection::a22_apply_then_rollback_restores_user_bytes_exactly"
+     ]
+    },
+    {
+     "decision": "crates/app/src/setup.rs hand_to_cleaner (ADR-0007 §5.4, §5.8): an update plans no target-absent step, so a key file it no longer uses keeps its resource desired: present and committed_record keeps naming it; only a rollback (or uninstall's rollback) plans the key files' removal (PC4e (a), post-1.0)"
+    }
+   ],
+   "state": "intended",
+   "note": "Removal by a rollback and by uninstall is tested; that an update leaves the file is the design (hand_to_cleaner), not a test assertion."
+  },
+  {
+   "id": "LIM-136",
+   "doc": "docs/user/limitations.md",
+   "text": "It stays on disk and in Heimdall's record of the files it manages until `heimdall setup rollback` (without `--keep-key-files`) or `heimdall uninstall` removes it.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "e2e_cli_m02::json::uninstall_restores_user_bytes_and_effective_config_and_reports_remaining_items"
+     ]
+    },
+    {
+     "section": "M02-A22",
+     "tests": [
+      "model_setup::a_rollback_of_a_p_well_over_the_bound_is_previewed_and_applied",
+      "integration_projection::a22_apply_then_rollback_restores_user_bytes_exactly"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_setup_dispatch::e2e_supervisor_cleaner_deletes_after_rollback_through_the_service"
+     ]
+    },
+    {
+     "decision": "crates/app/src/setup.rs hand_to_cleaner (ADR-0007 §5.4, §5.8): an update plans no target-absent step, so a key file it no longer uses keeps its resource desired: present and committed_record keeps naming it; only a rollback (or uninstall's rollback) plans the key files' removal (PC4e (a), post-1.0)"
+    }
+   ],
+   "state": "intended",
+   "note": "The rollback tests go through the driver and the service, not the setup rollback CLI; --keep-key-files is parsed (u9_command_lines_parse) and not exercised for SSH."
+  },
+  {
+   "id": "LIM-137",
+   "doc": "docs/user/limitations.md",
+   "text": "A few views still come from one answer of at most 768 KiB.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m01::cli_exits_2_not_1",
+      "heimdall_app-unit::operations::pages_m07::tests::over_budget_whole_list_is_response_too_large"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall-unit::client::resolution_tests::no_internal_resolution_traverses"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "PAGE_BUDGET_BYTES = 768 << 10 (crates/contract/src/page.rs); cli_exits_2_not_1 asserts limit_bytes 786,432; the source scan pins the remaining whole-read sites."
+  },
+  {
+   "id": "LIM-138",
+   "doc": "docs/user/limitations.md",
+   "text": "The list commands read in pages, but a few views read one list whole.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall-unit::client::resolution_tests::no_internal_resolution_traverses",
+      "e2e_cli_m01::cli_exits_2_not_1",
+      "heimdall-unit::tui::worker::tests::a_refresh_traverses_every_list_but_the_projections"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "destination list lists 2,000 entries by pages while the whole read refuses; the scan lists the whole-read sites (status's operations, the projection record, setup status, uninstall, the policies, the runner view)."
+  },
+  {
+   "id": "LIM-139",
+   "doc": "docs/user/limitations.md",
+   "text": "Past its threshold each refuses with `response_too_large` (exit 2), and nothing changes:",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m01::cli_exits_2_not_1",
+      "heimdall_app-unit::operations::pages_m07::tests::over_budget_whole_list_is_response_too_large"
+     ]
+    },
+    {
+     "decision": "every whole read goes through pages_m07::whole_read_fits (crates/app/src/operations.rs inspect): USAGE_ERROR / response_too_large, effect none, next narrow_request (ADR-0013 §4, §13 Q-C1)"
+    }
+   ],
+   "state": "intended",
+   "note": "The refusal is tested for inspect destinations and the app's whole read; the views listed share whole_read_fits. Setup's offer is not refused (it is not made; see the policies sentence)."
+  },
+  {
+   "id": "LIM-140",
+   "doc": "docs/user/limitations.md",
+   "text": "`status` (its operation counts) refuses at about 2,000 unfinished operations; finished ones are counted, never listed.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m07::status_answers_over_a_settled_history_past_the_answer_budget"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m01::cli_exits_2_not_1",
+      "heimdall_app-unit::operations::pages_m07::tests::over_budget_whole_list_is_response_too_large"
+     ]
+    },
+    {
+     "decision": "ADR-0013 §13 Q-C1 and Q-C3 (ruled 2026-11-29, M07 W10 PC4c): the reads that can exceed one answer are known 1.0 limits, with their thresholds and remedies stated here; server-side aggregates and CLI page flags are post-1.0; the count is an estimate from record sizes (progress.md, M07 W10 PC4c and PC4d), not asserted by any test; the sentence 'These counts are estimates from record sizes; the 768 KiB limit is what is tested.' says so"
+    }
+   ],
+   "state": "intended",
+   "note": "3,000 settled operations (over twice the budget stored) are counted exactly and never listed; about 2,000 is the estimate ADR-0013 §13 Q-C3 accepts (PC4c measured about 2,177)."
+  },
+  {
+   "id": "LIM-141",
+   "doc": "docs/user/limitations.md",
+   "text": "Operations stay unfinished as `outcome_unknown` while something they need to reconcile, such as a provider, is unreachable.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M01-A19",
+     "tests": [
+      "model_lifecycle::outcome_unknown_is_quiescent_not_settled_until_reconciled"
+     ]
+    },
+    {
+     "section": "M02-ADR-0006-13.20-3",
+     "tests": [
+      "model_operations::u0b_adapter_bound::u0b_reconcile_timeout_matches_each_call_sites_error_arm",
+      "model_operations::u0b_adapter_bound::u0b_prepare_timeout_while_running_is_outcome_unknown"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "Narrowed in phase B (the lead's and the orchestrator's acceptance of 2026-11-30 (Q5: M08 narrows U7's documents)): it said 'only as outcome_unknown', but a setup operation open at a restart without a projection writer stays running, reported driver_unavailable (model_operations::u0b_phase2::u0b_restart_dispatches_every_operation_kind; crates/runtime/src/service.rs, account_projection(..).and_then(wire))."
+  },
+  {
+   "id": "LIM-142",
+   "doc": "docs/user/limitations.md",
+   "text": "Make it reachable again, then run `heimdall service stop` and any command: the restarted runtime reconciles each one from its own records.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "M01-A06",
+     "tests": [
+      "model_operations::a06_lost_reply_then_restart_reconciles_without_a_second_effect",
+      "integration_runtime::u8b::restart_recovery_reconciles_an_attempted_receipt_without_preparing_again",
+      "e2e_cli_m01::a06_service_killed_after_the_effect_while_ensure_waits_then_restart_reconciles_once"
+     ]
+    },
+    {
+     "decision": "ADR-0013 §13 Q-C3 accepts this remedy"
+    }
+   ],
+   "state": "intended",
+   "note": "A restart reconciles from the operation's own records with one effect (tested with a kill and an explicit start); service stop followed by an on-demand start is not tested as such."
+  },
+  {
+   "id": "LIM-143",
+   "doc": "docs/user/limitations.md",
+   "text": "`access default-profile` and the TUI's Settings read every policy, and refuse at about 1,300 policies; setup then stops offering a personal default.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall-unit::client::resolution_tests::no_internal_resolution_traverses"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m01::cli_exits_2_not_1",
+      "heimdall_app-unit::operations::pages_m07::tests::over_budget_whole_list_is_response_too_large"
+     ]
+    },
+    {
+     "decision": "ADR-0013 §13 Q-C1 and Q-C3 (ruled 2026-11-29, M07 W10 PC4c): the reads that can exceed one answer are known 1.0 limits, with their thresholds and remedies stated here; server-side aggregates and CLI page flags are post-1.0; the count is an estimate from record sizes (progress.md, M07 W10 PC4c and PC4d), not asserted by any test; the sentence 'These counts are estimates from record sizes; the 768 KiB limit is what is tested.' says so"
+    }
+   ],
+   "state": "intended",
+   "note": "Narrowed in phase B (the lead's and the orchestrator's acceptance of 2026-11-30 (Q5: M08 narrows U7's documents)): it said setup's offer refuses too, but on a refused read the offer is not made and the setup result is unchanged (crates/heimdall/src/setup_cmd.rs offer_personal_default, inspect(..Policies).await.ok()?). The scan pins m05_cmd::policies (access default-profile) and the offer as whole policies reads; the TUI's Settings read is code (crates/heimdall/src/tui/worker.rs). 1,300 has no recorded derivation beyond its commit (910c8321)."
+  },
+  {
+   "id": "LIM-144",
+   "doc": "docs/user/limitations.md",
+   "text": "Remove the saved policies you no longer use: run `heimdall project untrust` in each workspace you no longer trust.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "M05-A02",
+     "tests": [
+      "e2e_cli_m05::project_trust_status_reconcile_untrust"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "After untrust, inspect policies lists only the personal policies (#[cfg(unix)] in M05's index); nothing ties it to a refused read."
+  },
+  {
+   "id": "LIM-145",
+   "doc": "docs/user/limitations.md",
+   "text": "A harness or script that runs `heimdall inspect bindings` reads every live binding, and refuses at about 1,200 of them.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m01::cli_exits_2_not_1",
+      "heimdall_app-unit::operations::pages_m07::tests::over_budget_whole_list_is_response_too_large"
+     ]
+    },
+    {
+     "decision": "ADR-0013 §13 Q-C1 and Q-C3 (ruled 2026-11-29, M07 W10 PC4c): the reads that can exceed one answer are known 1.0 limits, with their thresholds and remedies stated here; server-side aggregates and CLI page flags are post-1.0; the count is an estimate from record sizes (progress.md, M07 W10 PC4c and PC4d), not asserted by any test; the sentence 'These counts are estimates from record sizes; the 768 KiB limit is what is tested.' says so (786,432 // 638 in PC4c)"
+    }
+   ],
+   "state": "intended",
+   "note": "A raw heimdall inspect <subject> is a whole read that refuses over the budget (tested for destinations); nothing bindings-specific is tested."
+  },
+  {
+   "id": "LIM-146",
+   "doc": "docs/user/limitations.md",
+   "text": "Release the bindings you are done with.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "decision": "ADR-0013 §13 Q-C1 and Q-C3 (ruled 2026-11-29, M07 W10 PC4c): the reads that can exceed one answer are known 1.0 limits, with their thresholds and remedies stated here; server-side aggregates and CLI page flags are post-1.0; the read's size is that of the live bindings, so releasing them shrinks it"
+    }
+   ],
+   "state": "intended",
+   "note": "No test shows a release bringing inspect bindings back under the budget."
+  },
+  {
+   "id": "LIM-147",
+   "doc": "docs/user/limitations.md",
+   "text": "`setup status`, `connect` and `run`'s pre-launch check, uninstall and the TUI's projection state read the record of every file Heimdall projects.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall-unit::client::resolution_tests::no_internal_resolution_traverses",
+      "heimdall-unit::tui::worker::tests::a_refresh_traverses_every_list_but_the_projections"
+     ]
+    },
+    {
+     "decision": "connect and run call launch_flow::projection_record (crates/heimdall/src/connect_cmd.rs, run_cmd.rs); so does delegate's pre-launch check (delegate_cmd.rs)"
+    }
+   ],
+   "state": "intended",
+   "note": "The scan pins launch_flow::projection_record, setup status and uninstall as whole projections reads; the TUI test pins its whole read."
+  },
+  {
+   "id": "LIM-148",
+   "doc": "docs/user/limitations.md",
+   "text": "A key file's record is deleted once a rollback or uninstall has retired the file and cleanup has finished with it (removed, or left in place because it changed).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "model_operations::pc4d_key_churn_leaves_no_converged_projection_row",
+      "model_operations::pc4d_a_readded_key_file_is_fresh_and_stale_writers_cannot_touch_it"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_setup_dispatch::e2e_supervisor_cleaner_deletes_after_rollback_through_the_service"
+     ]
+    },
+    {
+     "section": "M02-A22",
+     "tests": [
+      "integration_store::m02::delete_projection_resource_is_a_cas_and_a_recommitted_file_is_fresh",
+      "integration_projection::a22_cleanup_entry_modified_after_quarantine_move_is_kept"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "Rewritten in phase B (the lead's and the orchestrator's acceptance of 2026-11-30 (Q5: M08 narrows U7's documents)): the sentence said a retired key file's record goes, 'so replacing keys does not grow this read: it stays under about 525 KiB', which the update rule contradicts (next sentence). The churn test retires its rows by writing the store; the service test deletes after a rollback; the left-in-place half is the cleaner's (a22_cleanup_entry_modified_after_quarantine_move_is_kept), with no test of the row's deletion in that case."
+  },
+  {
+   "id": "LIM-149",
+   "doc": "docs/user/limitations.md",
+   "text": "A key file an update stopped using keeps its record until then (above), so replacing keys through updates grows this read until a rollback.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "crates/app/src/setup.rs hand_to_cleaner (ADR-0007 §5.4, §5.8): an update plans no target-absent step, so a key file it no longer uses keeps its resource desired: present and committed_record keeps naming it; only a rollback (or uninstall's rollback) plans the key files' removal (PC4e (a), post-1.0)"
+    }
+   ],
+   "state": "intended",
+   "note": "Added in phase B (the lead's and the orchestrator's acceptance of 2026-11-30 (Q5: M08 narrows U7's documents)); the design, not a test (the update half of the key-file sentence above)."
+  },
+  {
+   "id": "LIM-150",
+   "doc": "docs/user/limitations.md",
+   "text": "Records of files whose removal keeps failing also stay, and about 360 of them beside the largest set of live files make the read refuse.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "model_operations::g04_unavailable_cleanup_is_retried_by_the_single_supervisor_with_bounded_backoff"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m01::cli_exits_2_not_1",
+      "heimdall_app-unit::operations::pages_m07::tests::over_budget_whole_list_is_response_too_large"
+     ]
+    },
+    {
+     "decision": "the count is an estimate from record sizes (progress.md, M07 W10 PC4c and PC4d), not asserted by any test; the sentence 'These counts are estimates from record sizes; the 768 KiB limit is what is tested.' says so (about 360: PC4c)"
+    }
+   ],
+   "state": "intended",
+   "note": "Rewritten in phase B (it said 'Only the records …'). A removal that keeps failing is retried with bounded backoff and its row stays (tested on an Endpoint resource, not a projection row); about 360 is an estimate."
+  },
+  {
+   "id": "LIM-151",
+   "doc": "docs/user/limitations.md",
+   "text": "Past 768 KiB, `setup status`, the pre-launch check of `connect`, `run` and `delegate`, `uninstall` and the TUI's projection state are refused with `response_too_large` (exit 2), and nothing is launched or removed.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m01::cli_exits_2_not_1",
+      "heimdall_app-unit::operations::pages_m07::tests::over_budget_whole_list_is_response_too_large"
+     ]
+    },
+    {
+     "decision": "the orchestrator's addition of 2026-11-30, from the code: inspect projections is a whole read (whole_read_fits: USAGE_ERROR / response_too_large, effect none); setup status (setup_cmd.rs status), launch_flow::projection_record (the pre-launch check of connect, run and delegate), uninstall_after_recovery (before its rollback; the uninstall fence ends with the session, dispatch.rs ConnectionScope) and the TUI's whole read (tui/worker.rs WHOLE_READ_SUBJECTS) pass the refusal through"
+    }
+   ],
+   "state": "intended",
+   "note": "Added in phase B. No test pushes the projection record past the budget; the refusal and its code are the whole-read tests'."
+  },
+  {
+   "id": "LIM-152",
+   "doc": "docs/user/limitations.md",
+   "text": "`heimdall setup rollback` does not read the record whole, so it still runs, and once cleanup has removed the key files it retires, the read fits again.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M02-A22",
+     "tests": [
+      "model_setup::a_rollback_of_a_p_well_over_the_bound_is_previewed_and_applied"
+     ]
+    },
+    {
+     "section": "A29",
+     "tests": [
+      "model_operations::pc4d_key_churn_leaves_no_converged_projection_row"
+     ]
+    },
+    {
+     "decision": "the setup rollback path reads no projections whole (setup_cmd.rs: its only whole projections read is setup status); the runtime plans the rollback from its store"
+    }
+   ],
+   "state": "intended",
+   "note": "Added in phase B. A rollback is not tested with the record past the budget."
+  },
+  {
+   "id": "LIM-153",
+   "doc": "docs/user/limitations.md",
+   "text": "It undoes the whole setup, not just the last apply: it removes the lines Heimdall added to your SSH and Git configuration, the SSH file it manages with every alias in it, and the key files unless you add `--keep-key-files`; run `heimdall setup apply` again afterwards to get the aliases back.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M02-A22",
+     "tests": [
+      "model_setup::a_rollback_of_a_p_well_over_the_bound_is_previewed_and_applied",
+      "integration_projection::a22_apply_then_rollback_restores_user_bytes_exactly",
+      "model_setup::pc4e_a_retry_after_a_failed_update_loses_no_file"
+     ]
+    },
+    {
+     "decision": "setup rollback's plan: the CLI rolls back every item (crates/heimdall/src/setup_cmd.rs:766-774, rollback_intent: Ssh and Git); crates/localenv/src/projection/plan.rs:200-211 plans both; plan_ssh_rollback (:770) splices Heimdall's block out of the user's SSH configuration, hands P and, unless keep_key_files, every key file of the live SSH item to the cleaner (:814-833) and drops the item's aliases (:835); plan_git_rollback (:1387) removes the Git block; the CLI's help: 'Remove the projection and restore your files to the consented state' (crates/heimdall/src/cli.rs:452)"
+    }
+   ],
+   "state": "intended",
+   "note": "Added in phase B (the orchestrator's clause of 2026-11-30): the cost of the way out. The rollback tests plan the key files' removal and restore the user's bytes; after a rollback an apply brings the aliases back (pc4e_a_retry_after_a_failed_update_loses_no_file)."
+  },
+  {
+   "id": "LIM-154",
+   "doc": "docs/user/limitations.md",
+   "text": "Fix what blocks a failing removal, then run `heimdall service stop` and any command: the restarted runtime tries each removal again.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "decision": "crates/runtime/src/supervisor.rs: the cleanup retry map is in memory and made fresh when the runtime starts, so a restarted runtime tries each removal again (M07 W10 PC4d: inferred from the code, not tested)"
+    }
+   ],
+   "state": "intended",
+   "note": "Not tested (PC4d says so)."
+  },
+  {
+   "id": "LIM-155",
+   "doc": "docs/user/limitations.md",
+   "text": "A limited runner's `environment status` reads that runner's one environment record, which is under 2 KiB.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::remote_env::tests::a_limited_record_reads_the_runners_view_and_forgets_locally",
+      "heimdall_app-unit::operations::pages_m07::tests::limited_roles_page_their_visible_subjects"
+     ]
+    },
+    {
+     "decision": "the count is an estimate from record sizes (progress.md, M07 W10 PC4c and PC4d), not asserted by any test; the sentence 'These counts are estimates from record sizes; the 768 KiB limit is what is tested.' says so"
+    }
+   ],
+   "state": "intended",
+   "note": "One limited session, one inspect environments, the one-record view; 2 KiB is not asserted."
+  },
+  {
+   "id": "LIM-156",
+   "doc": "docs/user/limitations.md",
+   "text": "These counts are estimates from record sizes; the 768 KiB limit is what is tested.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m01::cli_exits_2_not_1",
+      "heimdall_app-unit::operations::pages_m07::tests::over_budget_whole_list_is_response_too_large"
+     ]
+    },
+    {
+     "decision": "ADR-0013 §13 Q-C1 and Q-C3 (ruled 2026-11-29, M07 W10 PC4c): the reads that can exceed one answer are known 1.0 limits, with their thresholds and remedies stated here; server-side aggregates and CLI page flags are post-1.0; added in phase B (the lead's and the orchestrator's acceptance of 2026-11-30 (Q5: M08 narrows U7's documents))"
+    }
+   ],
+   "state": "intended",
+   "note": "Added in phase B: no test asserts 2,000, 1,300, 1,200, 360 or 2 KiB."
+  },
+  {
+   "id": "LIM-157",
+   "doc": "docs/user/limitations.md",
+   "text": "Only a policy's newest 32 applied revisions are shown.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::operations::pages_m07::tests::a_long_policy_history_pages_within_the_item_bound"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "A policy with 400 revisions lists POLICY_HISTORY_LISTED (32, crates/contract/src/trust.rs) of them, the newest."
+  },
+  {
+   "id": "LIM-158",
+   "doc": "docs/user/limitations.md",
+   "text": "`heimdall inspect policies` and the TUI's policy history list the newest 32 revisions of each policy.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::operations::pages_m07::tests::a_long_policy_history_pages_within_the_item_bound"
+     ]
+    },
+    {
+     "decision": "the whole read uses the same history builder (crates/app/src/operations/trust_m05.rs); the TUI shows what it is given"
+    }
+   ],
+   "state": "intended",
+   "note": "Tested for the page and select forms; the whole read and the TUI past 32 revisions are code."
+  },
+  {
+   "id": "LIM-159",
+   "doc": "docs/user/limitations.md",
+   "text": "`inspect policies` gives the total (`history_total`) and says when older ones are left out (`history_truncated`); the TUI's policy history pane does not say that the list is cut.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::operations::pages_m07::tests::a_long_policy_history_pages_within_the_item_bound"
+     ]
+    },
+    {
+     "decision": "the TUI's Policy carries neither history_total nor history_truncated (crates/heimdall/src/tui/m05.rs)"
+    }
+   ],
+   "state": "intended",
+   "note": "history_total 400 and history_truncated true are asserted; the TUI clause is code."
+  },
+  {
+   "id": "LIM-160",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall keeps the older revisions in its records, but no command shows them in 1.0.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::operations::pages_m07::tests::a_long_policy_history_pages_within_the_item_bound"
+     ]
+    },
+    {
+     "decision": "the store has no delete for policy history; every read lists at most POLICY_HISTORY_LISTED"
+    }
+   ],
+   "state": "intended",
+   "note": "history_total counts every stored revision (the test seeds them)."
   },
   {
    "id": "LIM-072",
@@ -1503,6 +2123,139 @@
     }
    ],
    "state": "intended"
+  },
+  {
+   "id": "LIM-161",
+   "doc": "docs/user/limitations.md",
+   "text": "The shell hook runs the `heimdall` that printed it, by its full path.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m05::posix_hooks_run_only_the_installed_heimdall",
+      "e2e_cli_m05::m05_help_and_shell_script_goldens",
+      "heimdall-unit::activate_cmd::tests::each_template_has_one_slot_that_rendering_fills"
+     ]
+    },
+    {
+     "section": "M07-A27-M07",
+     "tests": [
+      "e2e_m07_powershell_hook::powershell_hook_activates_and_warms_the_default",
+      "e2e_m07_powershell_hook::powershell_hook_recovers_from_hostile_state"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "bash and zsh run the installed binary, never a decoy first on PATH (#[cfg(unix)]); the PowerShell hook tests pass without asserting anything where no PowerShell host is installed, so Windows carries that half."
+  },
+  {
+   "id": "LIM-162",
+   "doc": "docs/user/limitations.md",
+   "text": "If you move, reinstall or upgrade `heimdall` to another path (a package manager's versioned directory, for example), already-open shells' hooks run the old `heimdall` while it is still there, and stay silent once it is gone; open a new shell, or run `heimdall shell init` again.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m05::a_posix_hook_whose_heimdall_is_gone_does_nothing",
+      "e2e_cli_m05::posix_hooks_run_only_the_installed_heimdall"
+     ]
+    },
+    {
+     "section": "M07-A27-M07",
+     "tests": [
+      "e2e_m07_powershell_hook::powershell_hook_missing_executable_leaves_the_error_history_alone"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "Narrowed in phase B (the lead's and the orchestrator's acceptance of 2026-11-30 (Q5: M08 narrows U7's documents)): it said the hooks 'stay silent', which holds once the old binary is gone; a package manager that keeps the old version leaves the hook running it (the hook runs its path, never PATH)."
+  },
+  {
+   "id": "LIM-163",
+   "doc": "docs/user/limitations.md",
+   "text": "A bare `heimdall` in your shell's startup line is found through `PATH` once, when the shell starts.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m05::posix_hooks_run_only_the_installed_heimdall"
+     ]
+    },
+    {
+     "section": "M07-A27-M07",
+     "tests": [
+      "e2e_m07_powershell_hook::powershell_hook_writes_nothing_to_stdout"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "After it loads, the hook never consults PATH; no test loads from a bare name and then changes PATH."
+  },
+  {
+   "id": "LIM-164",
+   "doc": "docs/user/limitations.md",
+   "text": "Use the line `heimdall shell init --help` prints: it names `heimdall` by its full path.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m05::m05_help_and_shell_script_goldens"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "The help is matched against tests/contracts/golden/cli-help-m05/shell-init.txt with the canonical path as a placeholder."
+  },
+  {
+   "id": "LIM-165",
+   "doc": "docs/user/limitations.md",
+   "text": "An Iroh endpoint cannot bind a zoned IPv6 address.",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "ADR-0006 §19.10 (R-A's reading for binds; 64f12a53): the planner parses a bind address as an IpAddr, which carries no zone (crates/transport-iroh/src/policy.rs)"
+    }
+   ],
+   "state": "intended",
+   "note": "The Iroh transport is a source-build preview, not in the release."
+  },
+  {
+   "id": "LIM-166",
+   "doc": "docs/user/limitations.md",
+   "text": "An interface bind address takes no zone (`%…`), so `fe80::1%2` is refused when you set it.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::transport::tests::interface_binds_are_canonical_and_transport_bounds_refuse",
+      "heimdall_app-unit::routes::ops::tests::interface_bind_addresses_are_canonical"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "transport enable refuses fe80::1%2 USAGE_ERROR/fix_request and creates no key; route add refuses any zone."
+  },
+  {
+   "id": "LIM-167",
+   "doc": "docs/user/limitations.md",
+   "text": "A route's direct addresses can still name a link-local address with a numeric zone.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::routes::ops::tests::direct_addresses_are_stored_canonically_and_refused_otherwise",
+      "heimdall-unit::m06_cmd::tests::route_add_addresses_are_canonical_and_bounded"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "[fe80::1%2]:22 is stored as given; the CLI accepts --address [fe80::1%3]:22."
   },
   {
    "id": "LIM-090",
@@ -1834,15 +2587,41 @@
   {
    "id": "LIM-109",
    "doc": "docs/user/limitations.md",
-   "text": "Management and transport keys are never synced, but encrypted backups can hold them (Time Machine, account backups).",
+   "text": "Encrypted backups can hold management and transport keys (Time Machine, account backups).",
    "kind": "limit",
    "basis": [
     {
-     "decision": "ADR-0012 §2.4 item 2: management and transport keys live in non-synchronizable, this-device-only store items (crates/credential/src/iroh.rs, iroh_macos.rs)"
+     "decision": "a platform property: the stores ADR-0012 §2.4 item 2 names (the macOS login keychain file, Windows DPAPI blobs in the local application data, the Secret Service login collection) are on-disk data a full backup of the device copies; Heimdall states it so that a device is replaced by retiring and revoking it, not by restoring it (the next sentences)"
     }
    ],
-   "state": "open",
-   "note": "no test pins the store items' non-synchronizable attribute; the clause about encrypted backups is a platform fact. To map at the rc: a store test of the attribute, or the orchestrator keeps the sentence on the decision, or it is removed"
+   "state": "intended",
+   "note": "Q5: narrowed in phase B. The sentence was 'Management and transport keys are never synced, but encrypted backups can hold them (Time Machine, account backups).' No test pins that a store item is never synchronized (a unit test of the item attributes would need product source, which the code freeze forbids), so the never-synced claim is withdrawn and the next sentences say where the keys live and that this is not tested."
+  },
+  {
+   "id": "LIM-129",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall keeps them in this device's key store: the macOS login keychain, Windows DPAPI in the local (non-roaming) application data, or the Secret Service login collection (ADR-0012 §2.4).",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "ADR-0012 §2.4 items 2 and 3 and §3.4: K_mgmt and K_iroh live only in a verified platform store (no plaintext or owner-only file, no export, no backup format); crates/credential/src/mgmt.rs and iroh.rs (module documentation)"
+    }
+   ],
+   "state": "intended",
+   "note": "Q5 (phase B): where the keys live is the design (ADR-0012 §2.4); debug builds run on fixture stores, so no test exercises a product store here."
+  },
+  {
+   "id": "LIM-130",
+   "doc": "docs/user/limitations.md",
+   "text": "These stores were chosen because they keep a key on the device, but no Heimdall test checks that a key is never synced.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "ADR-0012 §2.4 item 2 (a non-synchronizable, this-device-only item: a file-based keychain item is never iCloud-synchronized; DPAPI in the local, non-roaming application data); the orchestrator's ruling on Q5 (2026-11-30): no unit test of the store item attributes in 1.0, because it would need product source"
+    }
+   ],
+   "state": "intended",
+   "note": "Q5 (phase B): states what is not verified."
   },
   {
    "id": "LIM-110",
@@ -2093,7 +2872,7 @@
     {
      "section": "A31",
      "tests": [
-      "heimdall_store-unit::restore_tests::restore_names_an_unreadable_carried_row_and_leaves_the_earlier_generation"
+      "heimdall_store-unit::restore::tests::restore_names_an_unreadable_carried_row_and_leaves_the_earlier_generation"
      ]
     }
    ],
@@ -2108,7 +2887,7 @@
     {
      "section": "A31",
      "tests": [
-      "heimdall_store-unit::restore_tests::restore_names_an_unreadable_carried_row_and_leaves_the_earlier_generation"
+      "heimdall_store-unit::restore::tests::restore_names_an_unreadable_carried_row_and_leaves_the_earlier_generation"
      ]
     }
    ],
@@ -3243,13 +4022,13 @@
    "gate": "G08",
    "recorded_in": "ADR-0006 (proposed, baseline); ADR-0013 (proposed, revision 3)",
    "status": "open",
-   "open": "Ratification after M07's U9 (progress.md: M07-T00 in_progress; M07 W9 in_progress)"
+   "open": "Ratification after M07's U9 (progress.md: M07-T00 in_progress; M07 W10 in_progress, merged into main at af88b1a4; M07's exit is not recorded)"
   },
   {
    "gate": "G09",
    "recorded_in": "Ruled (Q7): ADR-0008's effect table, ADR-0010 §5 and M03's A23 record (with A05, A07, A08) together are the record; ADR-0014's header states it",
    "status": "recorded (ruled)",
-   "open": "A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase A"
+   "open": "A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase B"
   }
  ]
 }

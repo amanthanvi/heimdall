@@ -342,8 +342,13 @@ def ledger(root=ROOT):
     return load_audit(Path(root) / "tests" / "native" / "m08" / "claim-audit.json").get("gate_ledger", [])
 
 
-def ledger_md(rows):
-    lines = ["| Gate | Recorded in | Status at phase A | Open |", "|---|---|---|---|"]
+def ledger_phase(root=ROOT):
+    """The audit's phase (A, B, ...): the ledger's status column is read at it."""
+    return load_audit(Path(root) / "tests" / "native" / "m08" / "claim-audit.json").get("phase", "A")
+
+
+def ledger_md(rows, phase="A"):
+    lines = [f"| Gate | Recorded in | Status at phase {phase} | Open |", "|---|---|---|---|"]
     for g in rows:
         cells = [g["gate"], g["recorded_in"], g["status"], g["open"]]
         lines.append("| " + " | ".join(str(c).replace("|", "\\|").replace("\n", " ") for c in cells) + " |")
@@ -358,7 +363,7 @@ def ledger_doc_problems(root=ROOT):
     if LEDGER_BEGIN not in text or LEDGER_END not in text:
         return ["docs/architecture/m08-exit.md: no gate ledger markers"]
     body = text.split(LEDGER_BEGIN, 1)[1].split(LEDGER_END, 1)[0].strip()
-    if body != ledger_md(ledger(root)):
+    if body != ledger_md(ledger(root), ledger_phase(root)):
         return ["docs/architecture/m08-exit.md: the gate ledger differs from claim-audit.json (claim_audit.py --ledger-md)"]
     return []
 
@@ -399,7 +404,7 @@ def main(argv):
             print(f"{digest(s)}\t{s}")
         return 0
     if "--ledger-md" in argv:
-        print(ledger_md(ledger()))
+        print(ledger_md(ledger(), ledger_phase()))
         return 0
     if "--check" in argv:
         build = argv[argv.index("--build") + 1] if "--build" in argv else None

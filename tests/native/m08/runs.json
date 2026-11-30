@@ -1,5 +1,5 @@
 {
- "$comment": "Configuration of the M08 combined exit suite (m08-plan §7) for tests/native/m08/m08-evidence.py. TEMPLATE, phase A (main 872921c2): no native run at the candidate has happened, and no record is generated from this file yet. At the candidate (phase B) the native-run step sets build_commit (the candidate SHA), started_at, artifacts_root (tests/evidence/artifacts/m08/exit-<commit>), environment and artifact digests (tests/native/m06/fill-run-facts.py, as M06 did), regenerates tests/native/m08/required-inventory.json at that commit (tests/native/m08/refresh-inventory.sh), and only then runs --write. Every logs, commands_logs and facts path is relative to artifacts_root; a missing file stops the generator before anything is written. The `unavailable` entries below are the expected state at the candidate (each names its missing input); a platform that does run removes its entry. A platform's `account` (developer, fresh-account, clean-machine) is copied onto its rows for the matrix's candidate bindings (tools/release/README.md). The packaging scenarios' logs (macos/packaging.txt, windows/packaging.txt) and the Windows exact-name log (windows/exact.txt, the m08-windows-exact scenario) come from tests/native/m08/steps-to-log.py over each command's real exit code.",
+ "$comment": "Configuration of the M08 combined exit suite (m08-plan §7) for tests/native/m08/m08-evidence.py. TEMPLATE for the candidate (phase B wiring, written at C1 8ea666d7; no status comes from it): a copy under the artifacts root is filled from the candidate's own runs at C3 and only then read by --write. Fill: build_commit (the C3 SHA), started_at, artifacts_root (tests/evidence/artifacts/m08/exit-<C3 short>), environment and the digests with tests/native/m06/fill-run-facts.py; remove the `unavailable` entry of every platform that ran. The required inventory is tests/native/m08/refresh-inventory.sh's, generated with this case index at a commit whose crates/ and tests/ .rs files are C3's (its sources_sha256 must be the candidate's; the index C3 carries is C1's, whose defects the phase B commits fix). Every logs, commands_logs and facts path is relative to artifacts_root; a missing file stops the generator before anything is written. Logs merge by test name with the later file winning, so a rerun's log is never listed beside the run it repeats; its commands log may be (a nonzero exit is kept). Per platform: macos, run-macos.sh at C3 (check.txt, observations.txt, features.txt, host.txt, commands.txt) and the m08-packaging-macos steps through steps-to-log.py (packaging.txt, packaging-commands.txt); linux, tests/native/m06/run-linux-batches.sh at C3, whose printed logs, commands_logs and facts replace linux/tests.txt; windows, PC job RC-3: RC-3.1's bundle imported by tests/native/m02/import-windows-bundle.py (tests.txt, commands.txt, host.txt), RC-3.7's rows through steps-to-log.py --target m08-packaging-windows (packaging.txt, packaging-commands.txt) and RC-3.3's rows through steps-to-log.py --target m08-windows-exact (exact.txt, exact-commands.txt), with x1 remote_env::ssh::tests::the_windows_inbox_client_preflight_from_a_pseudoconsole, x2 remote_env::ssh::tests::the_windows_inbox_client_accepts_the_preflight_options, x3 routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing and x4 routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing as the step names, each step's exit code 0 only when its command exited 0 and its result line reads exactly `1 passed; 0 failed`; windows-controller, RC-3.4's d1-out (tests.txt, commands.txt, host.txt) with d2-out's commands.txt as windows-controller-noprogdata/commands.txt; runner-crosshost, tests/native/m06/run-crosshost.sh at C3; release-container, tests/native/m08/lifecycle/run-journey.sh with the previous archive and the candidate's, plain (journey.txt) and --kill-before-update (journey-kill.txt), each with --keep <empty dir> --canaries <file made by a33lib.py make, plan session,run,connect>, then tests/native/m08/a33/artifact-scan.py over the archives, both kept directories and RC-3.7's install.ps1 output (a33-artifact-scan.txt) and tests/native/m08/a33/defaults-audit.sh on the Linux arm64 candidate archive (a33-defaults-audit.txt), each file the command's stdout with its `### <target>` header, commands.txt one `exit N: <command>` line per command and host.txt the container facts (image and archive digests). A platform's `account` (developer, fresh-account, clean-machine) is copied onto its rows for the matrix's candidate bindings (tools/release/README.md). The `unavailable` entries below are the expected state at the candidate (each names its missing input).",
  "case_index": "tests/native/m08/case-index.json",
  "required_inventory": "tests/native/m08/required-inventory.json",
  "summary_out": "tests/evidence/artifacts/m08/exit-PENDING/case-summary.json",
@@ -9,12 +9,12 @@
  "started_at": null,
  "environment": {},
  "commands": [
-  "tests/native/m08/refresh-inventory.sh (regenerates tests/native/m08/required-inventory.json at the candidate commit, with the Linux scan including the iroh-feature targets and the Windows scan)",
-  "macOS, the build host: tools/validation/check.sh (every workspace test, through heavy-gate), the observation pass, the iroh-feature targets with --show-output, then the m08-packaging-macos commands through tests/native/m08/steps-to-log.py",
-  "the devbox: the debug test binaries of the candidate cross-built on the Mac (zig shims, glibc 2.31 floor) and run in batches under the free-space rules (tests/native/m06/run-linux-batches.sh)",
-  "the PC (a staged job): the m02 Windows harness over every test binary of the candidate with -Feature iroh, the windows-controller journey (tests/native/m06/record-windows-controller.ps1), and the m08-packaging-windows scripts under Windows PowerShell 5.1 and PowerShell 7",
-  "the cross-host journey: tests/native/m06/run-crosshost.sh (the Mac as controller, the devbox as runner)",
-  "the release container: tests/native/m08/lifecycle/run-journey.sh with the previous archive and the candidate's, plain and --kill-before-update",
+  "tests/native/m08/refresh-inventory.sh with this case index, at a commit whose .rs files are the candidate's (the Linux scan with the iroh-feature targets, the Windows scan)",
+  "macOS, the build host, at C3: tests/native/m08/run-macos.sh (tools/validation/check.sh with every workspace test through heavy-gate, the observation pass over the index's observation_targets, the iroh-feature targets with --show-output), then the m08-packaging-macos commands through tests/native/m08/steps-to-log.py",
+  "the devbox, at C3: the candidate's debug test binaries cross-built on the Mac (zig shims, glibc 2.31 floor) and run in batches under the free-space floor (tests/native/m06/run-linux-batches.sh)",
+  "the PC, job RC-3 at C3: RC-3.1 the M06 Windows harness over every test binary with the iroh feature (tests/native/m06/run-windows-local.ps1), RC-3.3 the four in-box-client tests by exact name (cargo test --locked -p heimdall-app --lib -- --ignored --exact <name>, one command each), RC-3.4 the windows-controller journey (tests/native/m06/record-windows-controller.ps1, and run-windows-controller.ps1 -WithoutProgramData), RC-3.7 the m08-packaging-windows scripts under Windows PowerShell 5.1 and PowerShell 7",
+  "the cross-host journey at C3: tests/native/m06/run-crosshost.sh (the Mac as controller, the devbox as runner)",
+  "the release container (the Mac's Docker, linux/arm64): tests/native/m08/lifecycle/run-journey.sh with the previous archive and the candidate's, plain and --kill-before-update, each with A33's --keep and --canaries; tests/native/m08/a33/artifact-scan.py; tests/native/m08/a33/defaults-audit.sh",
   "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at <RFC 3339> --commit <the candidate SHA> --bin <platform>:<name>=<path>...",
   "python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write",
   "python3 -I tools/validation/validate-records.py"
@@ -27,6 +27,7 @@
   "tests/native/m08/refresh-inventory.sh",
   "tests/native/m08/steps-to-log.py",
   "tests/native/m08/README.md",
+  "tests/native/m08/a33/README.md",
   "tests/native/m07/m07-evidence.py",
   "tests/native/m06/m06-evidence.py",
   "tests/native/m05/m05-evidence.py",
@@ -197,7 +198,8 @@
     "windows-controller/tests.txt"
    ],
    "commands_logs": [
-    "windows-controller/commands.txt"
+    "windows-controller/commands.txt",
+    "windows-controller-noprogdata/commands.txt"
    ],
    "facts": [
     "windows-controller/host.txt"
@@ -221,7 +223,10 @@
   "release-container": {
    "label": "linux-arm64 release archive in a capped container on the Mac (supplementary; the native row is B9's)",
    "logs": [
-    "release-container/tests.txt"
+    "release-container/journey.txt",
+    "release-container/journey-kill.txt",
+    "release-container/a33-defaults-audit.txt",
+    "release-container/a33-artifact-scan.txt"
    ],
    "commands_logs": [
     "release-container/commands.txt"
@@ -266,6 +271,24 @@
     "The fuzz row is the fuzz campaign's own record, at this build or not counted (linked).",
     "Stated residual for 1.0: a certificate request reserved just before a runtime restart can be signed again within 60 s of the restart, never published and still counted (docs/user/limitations.md; adversarial_issuer_reservation_replay pins its bounds).",
     "Blocked: the cross-user rows (B2); the arm64 native rows (B9)."
+   ],
+   "supplementary_pre_candidate": [
+    {
+     "what": "U1b's pass over the spec §14.3 table at m08/w3 3a7ed285 (every cited test file and test present; the three partly covered rows given tests, passing on macOS)",
+     "artifacts": "docs/architecture/m08-plan.md"
+    },
+    {
+     "what": "PC job 75 at 894288fb (the W4 candidate, Windows): the M02 harness exit 0 (152 binaries, 3,872 passed, 0 failed, 52 ignored), the named W4 rows ok, the SEC-2 rows passed",
+     "artifacts": "tests/evidence/artifacts/m08/pc-job75-894288fb/README.md"
+    },
+    {
+     "what": "devbox-w4cand at b986c486 and devbox-w4cand2 at 894288fb (the W4 candidate, Linux x86-64)",
+     "artifacts": "tests/evidence/artifacts/m08/devbox-w4cand2/README.md"
+    },
+    {
+     "what": "devbox-rt1 and PC job 76 at 7be04615 (RT1's runner-side and Windows controller-of-runners rows; the controller-driver suite 80 passed on the devbox, 78 on Windows, where its two #[cfg(unix)] tests do not compile)",
+     "artifacts": "tests/evidence/artifacts/m08/pc-job76-7be04615/README.md"
+    }
    ]
   },
   "A31": {
@@ -286,11 +309,31 @@
    "summary": "Packaging, update, recovery and uninstall at the exit build: no hidden build dependency, truthful checksums and signature statements, the SSH setup preserved, no identity reset, and the remaining remote enrollment explicit (R-DI-01, R-DI-02, R-DI-03, R-DI-04, R-DI-05, R-RT-08, R-CR-06, R-EN-01, R-EN-04, R-QU-02).",
    "limitations": [
     "Rollback across a state format change is not tested (the orchestrator's ruling of 2026-11-30, hand-off 11): the older build's refusal of a newer store is tested, and going back across a format change is a post-1.0 obligation, since no earlier supported release exists. docs/operations/update-and-rollback.md names only the tested path.",
+    "Rolling back across a state format change gets a generic message from the older build (H4; the orchestrator's ruling of 2026-11-30): on the newer store the older build's connect answers STATE_UNAVAILABLE, \"this installation's kind cannot be read; nothing was launched\", and does not say that the store is newer than the executable (A33R, tests/evidence/artifacts/m08/a33r-af88b1a4/README.md). The older build cannot be changed, and the journey allows that outcome.",
     "Adoption of the generation layout is one-way (ADR-0014 §3.2 item 8): the rollback rows show the older build refusing and changing nothing, not serving the store.",
     "Power loss is not tested anywhere: the generation switch's fault sets kill the process and inject I/O errors (ADR-0014 §3.6 \"Platforms\").",
     "Windows has no native test of remove_flat_backups unless the candidate adds one: purge_sweep::tests::the_purge_deletes_the_state_logs_and_flat_migration_backups is #[cfg(unix)] (crates/heimdall/src/purge_sweep.rs), so on Windows the flat-backups purge is compiled and linted, not verified (PC job 75's gap, hand-off 2). Checked at the candidate; the Windows row's limitation says so while it holds.",
     "A fresh account on a developer machine is not a clean machine (ADR-0014 §4.8): its rows are separate and close no clean-machine row.",
+    "prompt.rs's Windows ctrl_c arm (88247016; the enroll and state confirmation prompts): Windows arm compiled natively (RC-3.1's msvc build and clippy-windows), not natively exercised. The Unix arm is covered by e2e_cli_m03's pty \\x03 cases (the orchestrator's ruling on RC-3.6: no new test).",
     "Blocked: the Windows and macOS clean-machine rows (B15); the Windows and macOS fresh-account rows (B2, B3); arm64 native (B9); a real-account login after logout (B12)."
+   ],
+   "supplementary_pre_candidate": [
+    {
+     "what": "PC job 75 at 894288fb (the W4 candidate, Windows): the M02 harness exit 0 (152 binaries, 3,872 passed, 0 failed, 52 ignored), the named W4 rows ok, the SEC-2 rows passed",
+     "artifacts": "tests/evidence/artifacts/m08/pc-job75-894288fb/README.md"
+    },
+    {
+     "what": "devbox-w4cand at b986c486 and devbox-w4cand2 at 894288fb (the W4 candidate, Linux x86-64)",
+     "artifacts": "tests/evidence/artifacts/m08/devbox-w4cand2/README.md"
+    },
+    {
+     "what": "devbox-rt1 and PC job 76 at 7be04615 (RT1's runner-side and Windows controller-of-runners rows; the controller-driver suite 80 passed on the devbox, 78 on Windows, where its two #[cfg(unix)] tests do not compile)",
+     "artifacts": "tests/evidence/artifacts/m08/pc-job76-7be04615/README.md"
+    },
+    {
+     "what": "A33R (2026-11-30), the update journey on main af88b1a4's Linux arm64 archive (sha256 936c3f57e9ff9e5b1dc9fe3e704239b26bd5c5bd101bcf7d9bbec759a5c63b7d) from 3716ae1f's (09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df) in the release container: run-journey.sh --keep --canaries, plain and --kill-before-update, each exit 0 with 35 steps ok and 0 failed, every A31 step ok (a31_connect_after_update and a31_a_pre_migration_backup_exists included)",
+     "artifacts": "tests/evidence/artifacts/m08/a33r-af88b1a4/README.md"
+    }
    ]
   },
   "A33": {
@@ -303,9 +346,28 @@
     "R-DI-07"
    ],
    "summary": "Secrets and data minimization at the exit build: no secret leakage or plaintext fallback; the support bundle's preview is the written bundle and holds only codes, typed values and pseudonyms; the archives hold no canary or key; telemetry and transcript collection are off by default (R-CR-03, R-CR-04, R-SE-08, R-DI-07).",
+   "environment": {
+    "a33_product_container": "run-journey.sh's settings: image hm-m08-soak:1, --init, 2 CPUs, 2 GiB, 512 processes, the repository and the archive read-only, Docker's default capabilities (none added), not privileged, no published port; run 1 --network none, run 2 on a new docker network create --internal network",
+    "a33_observer_container": "--cap-drop ALL --cap-add NET_RAW SYS_PTRACE DAC_READ_SEARCH, no-new-privileges, a read-only root file system, 1 CPU, 512 MiB, 64 processes, in the product container's network and pid namespaces (--network container:<product> --pid container:<product>); it reads /proc and writes only its output directory (accepted 2026-11-30)"
+   },
    "limitations": [
-    "Not started: the defaults audit (no harness on main 872921c2) and the scan of the update artifacts beyond the archives.",
+    "The defaults audit and the update-artifact scan are A33H's harnesses (tests/native/m08/a33/README.md), on the Linux arm64 candidate archive in the Mac's containers: macOS and Windows installs are not audited there; memory is not inspected; a socket opened and closed between two 0.1 s samples is not tied to its process (the capture still sees its packets); the platform key store is not inspected (no Secret Service in the container); the retention periods need days of trusted time and are the unit tests' (docs/security/privacy-defaults.md).",
+    "The install.ps1 output the scan reads comes from PC job RC-3.7 (a33_installer_output); without it that step is skipped, never passed.",
     "Blocked: the cross-user rows (B2)."
+   ],
+   "supplementary_pre_candidate": [
+    {
+     "what": "PC job 75 at 894288fb (the W4 candidate, Windows): the M02 harness exit 0 (152 binaries, 3,872 passed, 0 failed, 52 ignored), the named W4 rows ok, the SEC-2 rows passed",
+     "artifacts": "tests/evidence/artifacts/m08/pc-job75-894288fb/README.md"
+    },
+    {
+     "what": "devbox-w4cand at b986c486 and devbox-w4cand2 at 894288fb (the W4 candidate, Linux x86-64)",
+     "artifacts": "tests/evidence/artifacts/m08/devbox-w4cand2/README.md"
+    },
+    {
+     "what": "A33R (2026-11-30), A33H's harnesses on main af88b1a4's Linux arm64 archives: the artifact scan over both archives, each journey's kept output and PC job 57's install.ps1 output, exit 0 with 10 of 10 steps ok (both kept outputs); the defaults audit on the af88b1a4 archive, exit 0 with 28 of 28 steps ok, the observer with exactly the accepted capability set",
+     "artifacts": "tests/evidence/artifacts/m08/a33r-af88b1a4/README.md"
+    }
    ]
   },
   "CLAIMS-A07-A23": {
@@ -318,6 +380,7 @@
    ],
    "summary": "The claimed fields' tests (M03's A07 and A23 groups) at the candidate's version, on each claim platform, with the host facts the claims table's bounds must equal (claims_table.py; u0-plan ASK-VERSION).",
    "limitations": [
+    "At the candidate this record is the C4 confirmation: A07 and A23 on C3's build on all three platforms, which must pass (the Q1 condition). The claims table cites the C2 version of this file (record_commit), which holds the runs on C1's build (8ea666d7); C3 differs from C1 only by the claims constants in crates/domain/src/claims.rs and their test.",
     "Debug test-configured runs: no custody field is claimed (lock_continuity stays not_verified, F03)."
    ]
   },
@@ -338,7 +401,8 @@
    ],
    "summary": "M08's exit evidence (plan §5 M08): A29, A31, A33 and A34 at the candidate; runtime behaviour and release claims matching the shipped builds (every earlier exit group rerun at the candidate, the claim audit); unsupported claims removed or blocked; no state migration resetting authority or silently adopting a new identity. The claim audit and the gate ledger are part of this record. M08 does not decide go, preview-only or no-go.",
    "limitations": [
-    "Rows blocked solely on named owner inputs (m08-plan §12) and rows deferred by decision do not prevent M08's exit (m08-plan §7.6); they are the rows a go would have to waive (docs/release/candidate-worksheet.md)."
+    "Rows blocked solely on named owner inputs (m08-plan §12) and rows deferred by decision do not prevent M08's exit (m08-plan §7.6); they are the rows a go would have to waive (docs/release/candidate-worksheet.md).",
+    "prompt.rs's Windows ctrl_c arm (88247016; the enroll and state confirmation prompts): Windows arm compiled natively (RC-3.1's msvc build and clippy-windows), not natively exercised. The Unix arm is covered by e2e_cli_m03's pty \\x03 cases (the orchestrator's ruling on RC-3.6: no new test)."
    ]
   }
  }

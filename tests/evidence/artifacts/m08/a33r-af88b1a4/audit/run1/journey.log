@@ -1,0 +1,40 @@
+test a31_old_archive_matches_the_external_index ... ok
+test a31_new_archive_matches_the_external_index ... ok
+fact archives=one
+test a31_archive_carries_its_install_script ... ok
+test a31_install_from_the_archive_alone ... ok
+test a31_install_edits_no_shell_profile ... ok
+test a31_install_does_not_touch_dot_ssh ... ok
+fact installed-version=heimdall 0.1.0-m01
+test fixture_sshd ... ok
+test a31_setup_apply ... ok
+test a31_alias_names_only_scratch_identities ... ok
+test a31_login_after_install ... ok
+test a31_connect_through_the_runtime ... ok
+fact a33-stop-preview-exit=0 code=OK
+test a33_runtime_view_recorded ... ok
+test a33_fixture_session_through_the_alias ... ok
+fact a33-profile-create-code=OK
+fact a33-run-exit=0
+test a33_heimdall_run_session ... ok
+fact a33-connect-exit=0
+test a33_connect_session_with_keystrokes ... ok
+fact a33-preview-exit=0 code=OK
+test a33_support_bundle_preview_writes_nothing ... ok
+test a31_a_session_is_held_open ... ok
+test a31_environment_identity_readable ... ok
+test a31_runtime_pid_recorded ... ok
+test a31_update_is_refused_while_the_runtime_runs ... skipped (one archive)
+test a31_update_keeps_the_previous_executable ... skipped (one archive)
+test a31_the_held_session_survives_the_update ... skipped (one archive)
+test a31_update_keeps_the_environment_identity ... skipped (one archive)
+test a31_rollback_puts_the_previous_executable_back ... skipped (one archive)
+test a31_rollback_never_changes_the_environment_identity ... skipped (one archive)
+fact uninstall-code=OK
+fact uninstall-remaining=[{'kind': 'backup', 'path_display': '~/.local/state/heimdall/backups/ssh_config.20261130T140943Z.orig', 'sensitivity': 'secret_material'}, {'kind': 'state_store', 'path_display': '~/.local/state/heimdall/generations/g-7a7cb3900c11954cb0ed66452a7ef4b9/state.db', 'sensitivity': 'authority_records'}, {
+test a31_uninstall_restores_the_users_ssh_config_byte_for_byte ... ok
+test a31_unrelated_alias_unchanged ... ok
+fact recorded-runtime-pids=1
+test a31_no_runtime_left_running ... ok
+test a33_kept_for_the_scan ... ok
+journey: PASS

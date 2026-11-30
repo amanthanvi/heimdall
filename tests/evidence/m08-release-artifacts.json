@@ -10,9 +10,9 @@
   "build_commit": null,
   "artifact_digest": null,
   "environment": {
-    "phase": "A (record skeleton)",
-    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
-    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+    "phase": "B (record skeleton)",
+    "base_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+    "candidate": "C3: C1 plus the claims constants in crates/domain/src/claims.rs and their test (m08-rc-order §1); not yet made"
   },
   "provider_versions": [],
   "started_at": null,
@@ -20,7 +20,7 @@
     "planned at the candidate (not executed): tools/packaging/build-release.sh on the Mac for aarch64-apple-darwin, x86_64-unknown-linux-gnu and aarch64-unknown-linux-gnu; tools/packaging/build-release.ps1 on the PC for x86_64-pc-windows-msvc; verify_artifact.py on every archive against SHA256SUMS; the build records, SBOMs and notices (U4b); the same-host rebuild pair (U3b reproducibility)"
   ],
   "observed_result": {
-    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
+    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) before the candidate C3 exists. No run at the candidate has happened, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
     "fields_filled_at_the_rc": [
       "each archive's sha256 and its executable's sha256",
       "SHA256SUMS",

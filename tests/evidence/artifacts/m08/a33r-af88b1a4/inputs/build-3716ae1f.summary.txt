@@ -1,0 +1,7 @@
+a33r: start 2026-11-30T13:37:32Z 1-min load=21.59 head=3716ae1fb916c92b099af0161bb506843f0ded84 porcelain=0
+== build-release: aarch64-unknown-linux-gnu at 3716ae1fb916 (tree clean: yes)
+== archive: target/release-artifacts/heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz
+== sha256:  09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df
+== index:   target/release-artifacts/SHA256SUMS (external; commit it, never pack it)
+== not yet in the tree, so not packaged: LICENSE SECURITY.md
+a33r: end 2026-11-30T13:47:47Z rc=0

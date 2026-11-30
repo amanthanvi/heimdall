@@ -16,17 +16,25 @@
   "build_commit": null,
   "artifact_digest": null,
   "environment": {
-    "phase": "A (record skeleton)",
-    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
-    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+    "phase": "B (record skeleton)",
+    "base_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+    "candidate": "C3: C1 plus the claims constants in crates/domain/src/claims.rs and their test (m08-rc-order §1); not yet made"
   },
   "provider_versions": [],
   "started_at": null,
   "commands_or_harness": [
-    "planned at the candidate (not executed): tests/native/m08/refresh-inventory.sh, then the combined exit suite on macOS (tools/validation/check.sh and the m08-packaging-macos steps through tests/native/m08/steps-to-log.py), on the devbox (the M02-format Linux harness) and on Windows (a staged PC job: the M02 Windows harness, the m08-packaging-windows and m08-windows-exact steps), then python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write"
+    "tests/native/m08/refresh-inventory.sh with this case index, at a commit whose .rs files are the candidate's (the Linux scan with the iroh-feature targets, the Windows scan)",
+    "macOS, the build host, at C3: tests/native/m08/run-macos.sh (tools/validation/check.sh with every workspace test through heavy-gate, the observation pass over the index's observation_targets, the iroh-feature targets with --show-output), then the m08-packaging-macos commands through tests/native/m08/steps-to-log.py",
+    "the devbox, at C3: the candidate's debug test binaries cross-built on the Mac (zig shims, glibc 2.31 floor) and run in batches under the free-space floor (tests/native/m06/run-linux-batches.sh)",
+    "the PC, job RC-3 at C3: RC-3.1 the M06 Windows harness over every test binary with the iroh feature (tests/native/m06/run-windows-local.ps1), RC-3.3 the four in-box-client tests by exact name (cargo test --locked -p heimdall-app --lib -- --ignored --exact <name>, one command each), RC-3.4 the windows-controller journey (tests/native/m06/record-windows-controller.ps1, and run-windows-controller.ps1 -WithoutProgramData), RC-3.7 the m08-packaging-windows scripts under Windows PowerShell 5.1 and PowerShell 7",
+    "the cross-host journey at C3: tests/native/m06/run-crosshost.sh (the Mac as controller, the devbox as runner)",
+    "the release container (the Mac's Docker, linux/arm64): tests/native/m08/lifecycle/run-journey.sh with the previous archive and the candidate's, plain and --kill-before-update, each with A33's --keep and --canaries; tests/native/m08/a33/artifact-scan.py; tests/native/m08/a33/defaults-audit.sh",
+    "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at <RFC 3339> --commit <the candidate SHA> --bin <platform>:<name>=<path>...",
+    "python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write",
+    "python3 -I tools/validation/validate-records.py"
   ],
   "observed_result": {
-    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
+    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) before the candidate C3 exists. No run at the candidate has happened, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
     "summary": "M08's exit evidence (plan §5 M08): A29, A31, A33 and A34 at the candidate; runtime behaviour and release claims matching the shipped builds (every earlier exit group rerun at the candidate, the claim audit); unsupported claims removed or blocked; no state migration resetting authority or silently adopting a new identity. The claim audit and the gate ledger are part of this record. M08 does not decide go, preview-only or no-go.",
     "sections": [
       "A29",
@@ -108,28 +116,28 @@
         "record": "tests/evidence/m08-a34-soak.json"
       }
     ],
-    "claim_audit_at_phase_a": {
+    "claim_audit_at_phase_b": {
       "source": "tests/native/m08/claim-audit.json",
       "documents": [
         "docs/user/limitations.md",
         "docs/release-notes/v1-candidate.md",
         "docs/release-notes/m03-macos-ca-key-access.md"
       ],
-      "sentences": 165,
+      "sentences": 204,
       "sentences_by_kind": {
         "pointer": 13,
-        "behaviour": 71,
-        "decision": 10,
-        "limit": 41,
+        "behaviour": 87,
+        "decision": 12,
+        "limit": 55,
         "openssh": 4,
-        "procedure": 23,
+        "procedure": 30,
         "template": 3
       },
       "claims_table_entries": 19,
       "residuals": 14,
-      "not_mapped": 185,
+      "not_mapped": 224,
       "check_problems": 0,
-      "note": "a static check on main, not a run: no row is mapped from a pre-candidate run"
+      "note": "a static check on C1 with phase B's documents, not a run: no row is mapped from a pre-candidate run; the 19 claims-table rows follow C3's claims.rs"
     },
     "gate_ledger": [
       {
@@ -190,6 +198,7 @@
     "docs/release/candidate-worksheet.md"
   ],
   "limitations": [
-    "Rows blocked solely on named owner inputs (m08-plan §12) and rows deferred by decision do not prevent M08's exit (m08-plan §7.6); they are the rows a go would have to waive (docs/release/candidate-worksheet.md)."
+    "Rows blocked solely on named owner inputs (m08-plan §12) and rows deferred by decision do not prevent M08's exit (m08-plan §7.6); they are the rows a go would have to waive (docs/release/candidate-worksheet.md).",
+    "prompt.rs's Windows ctrl_c arm (88247016; the enroll and state confirmation prompts): Windows arm compiled natively (RC-3.1's msvc build and clippy-windows), not natively exercised. The Unix arm is covered by e2e_cli_m03's pty \\x03 cases (the orchestrator's ruling on RC-3.6: no new test)."
   ]
 }
