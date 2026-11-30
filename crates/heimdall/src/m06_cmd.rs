@@ -518,14 +518,24 @@ fn parse_endpoint(text: &str) -> Result<heimdall_contract::ids::IrohEndpointId, 
 /// runtime runs the same check before it records anything. The message names the flag's
 /// position and the class, never the URL (a refused one may hold a credential).
 fn relay_policy(relays: &[String]) -> Result<heimdall_contract::route::ExposurePolicy, OpError> {
-    heimdall_contract::route::ExposurePolicy {
+    let given = heimdall_contract::route::ExposurePolicy {
         infrastructure: heimdall_contract::route::InfrastructureProfile::Custom {
             relays: relays.to_vec(),
         },
         ..heimdall_contract::route::ExposurePolicy::default()
+    };
+    // ⟨rev7; D20⟩ An over-long URL is `item_too_large`, as the runtime answers it.
+    if relays
+        .iter()
+        .any(|r| r.len() > heimdall_contract::route::RELAY_URL_MAX_BYTES)
+    {
+        return heimdall_app::routes::ops::canonical_exposure(&given);
     }
-    .with_normalized_relays()
-    .map_err(|(i, why)| usage(&format!("--relay {} is refused: {}", i + 1, why.message())))
+    let policy = given
+        .with_normalized_relays()
+        .map_err(|(i, why)| usage(&format!("--relay {} is refused: {}", i + 1, why.message())))?;
+    // ⟨rev7; D20⟩ At most 8 distinct relays per route (`item_too_large`).
+    heimdall_app::routes::ops::canonical_exposure(&policy)
 }
 
 /// Send `request` to the runtime (started when none runs: these are effectful), requiring
@@ -599,14 +609,13 @@ fn route_request(command: RouteCommand) -> Result<heimdall_contract::route::Rout
                     via: parse_destination(&j)?,
                 },
                 (None, None, Some(e)) => {
-                    for addr in &a.addresses {
-                        if addr.parse::<std::net::SocketAddr>().is_err() {
-                            return Err(usage("--address takes ip:port"));
-                        }
-                    }
+                    // ⟨rev7; D20, ruling R-A⟩ Each `--address` in its one spelling, within
+                    // its bounds, as the runtime checks it (`item_too_large` over a bound).
+                    let direct_addresses =
+                        heimdall_app::routes::ops::canonical_direct_addresses(&a.addresses)?;
                     RouteSpec::Iroh {
                         endpoint: parse_endpoint(&e)?,
-                        direct_addresses: a.addresses,
+                        direct_addresses,
                         external_roost: false,
                     }
                 }
@@ -925,7 +934,9 @@ impl HelperPorts<'_> {
             .await;
     }
 
-    /// The catalog facts of the jump destination of `route`.
+    /// The catalog facts of the jump destination of `route`, by point lookups of exactly
+    /// that destination and its identity in one read-only transaction; `None` when the
+    /// destination is absent or not managed, or the read failed.
     fn jump_facts(&self, route: &heimdall_domain::catalog::ApprovedRoute) -> Option<JumpFacts> {
         let state =
             heimdall_store::Store::open_read_only(&self.db, Arc::new(heimdall_store::NoFaults))
@@ -1004,6 +1015,17 @@ impl heimdall_app::routes::RouteHelperPorts for HelperPorts<'_> {
             .map_err(|_| heimdall_app::routes::RouteHelperError::Unavailable)
     }
 
+    /// ⟨rev7; ruled 2026-11-25⟩ The pair's route facts by key, never the whole catalog.
+    async fn route_view_of(
+        &self,
+        pair: &heimdall_domain::scope::AccessPair,
+    ) -> Result<heimdall_domain::catalog::RouteCatalogView, heimdall_app::routes::RouteHelperError>
+    {
+        heimdall_store::Store::open_read_only(&self.db, Arc::new(heimdall_store::NoFaults))
+            .and_then(|s| heimdall_app::routes::route_catalog_view_of(&s, &pair.destination))
+            .map_err(|_| heimdall_app::routes::RouteHelperError::Unavailable)
+    }
+
     async fn jump_hop(
         &self,
         route: &heimdall_domain::catalog::ApprovedRoute,
@@ -1011,9 +1033,12 @@ impl heimdall_app::routes::RouteHelperPorts for HelperPorts<'_> {
         binding: &heimdall_app::routes::RouteBinding,
     ) -> Result<heimdall_app::routes::JumpHop, heimdall_app::routes::RouteHelperError> {
         use heimdall_app::routes::RouteHelperError;
+        // ⟨rev7⟩ ADR-0013 §6.3 (D21): a hop that is absent or malformed (no managed catalog
+        // destination), or unreadable (the read failed), leaves this route undetermined; the
+        // route is not attempted, as any route refused here.
         let facts = self
             .jump_facts(route)
-            .ok_or(RouteHelperError::Unavailable)?;
+            .ok_or(RouteHelperError::NoUsableRoute(reason::ROUTE_UNDETERMINED))?;
         // ⟨ADR-0012 §5.4; ADR-0010 §5 item 2⟩ The same-grant check, on every jump attempted:
         // the binding the alias's endpoint serves for the jump pair is the binding resolved
         // for the final pair (so its grant, and the certificate the endpoint lists for the
@@ -6492,6 +6517,82 @@ mod tests {
         );
     }
 
+    /// ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.3, D21) through the route helper's own port:
+    /// `deleted_hop_fails_closed` and `failed_hop_lookup_fails_closed`. The jump's catalog facts
+    /// are read by point lookups of exactly the hop; a hop that is absent from the store (the
+    /// row deleted), one that is not a managed destination, and a store that cannot be read
+    /// each leave the route `route_undetermined` (the route is not attempted), never
+    /// `Unavailable` read as "no route". The same-grant check is unchanged: a hop that is
+    /// present is still built only for the final pair's own binding
+    /// ([`a_managed_jump_hop_needs_the_final_pairs_own_binding`]).
+    #[test]
+    fn a_hop_that_is_absent_or_unreadable_leaves_the_helper_route_undetermined() {
+        use heimdall_app::routes::{RouteBinding, RouteHelperError, RouteHelperPorts as _};
+        use heimdall_contract::environment::JumpAccess;
+        let dir = tempfile::tempdir().unwrap();
+        let paths = helper_paths(dir.path());
+        std::fs::create_dir_all(&paths.state_dir).unwrap();
+        let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+        let store = heimdall_store::Store::open(&db, Arc::new(heimdall_store::NoFaults)).unwrap();
+        let route = approved_jump("jump");
+        let ctx = Ctx {
+            json: true,
+            non_interactive: true,
+            home: Some(dir.path().join("hm")),
+            stdin_tty: false,
+            request_epoch: None,
+        };
+        let binding = RouteBinding {
+            binding: heimdall_contract::ids::BindingId::from_random_bytes([1; 16]),
+            grant: heimdall_contract::ids::GrantId::from_random_bytes([2; 16]),
+            endpoint: "/run/hm/signing.sock".into(),
+            pairs: std::collections::BTreeSet::new(),
+        };
+        let hop = |db: PathBuf, access: JumpAccess| {
+            let ports = HelperPorts {
+                ctx: &ctx,
+                db,
+                paths: helper_paths(dir.path()),
+                endpoint: "/run/hm/signing.sock".into(),
+                pin_text: None,
+            };
+            let route = route.clone();
+            let binding = binding.clone();
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async move { ports.jump_hop(&route, access, &binding).await })
+        };
+        let undetermined = RouteHelperError::NoUsableRoute(reason::ROUTE_UNDETERMINED);
+        // The hop's row is absent (deleted): for a managed jump and for existing access alike.
+        for access in [JumpAccess::Managed, JumpAccess::Existing] {
+            assert_eq!(hop(db.clone(), access).unwrap_err(), undetermined);
+        }
+        // The hop is listed but is not a managed destination (malformed as a hop).
+        store
+            .transaction(|tx| {
+                tx.upsert_destination(&heimdall_domain::catalog::DestinationRecord {
+                    id: route.jump.clone(),
+                    alias: "bast".into(),
+                    revision: 1,
+                    definition: heimdall_domain::catalog::DestinationDefinition::Observed,
+                    label: None,
+                    updated_at: "2026-11-25T09:00:00Z".parse().unwrap(),
+                })
+            })
+            .unwrap();
+        assert_eq!(
+            hop(db.clone(), JumpAccess::Managed).unwrap_err(),
+            undetermined
+        );
+        // The lookup itself fails: the store cannot be opened.
+        assert_eq!(
+            hop(dir.path().join("absent.db"), JumpAccess::Managed).unwrap_err(),
+            undetermined
+        );
+    }
+
     /// ⟨M06 W5; ADR-0006 §18.9 item 8⟩ `route add --iroh <E> --relay <URL>` names the relays
     /// in the request's exposure policy (the widening the runtime then records as a local
     /// decision); without `--relay` the request carries no policy, as before; a relay
@@ -6596,6 +6697,88 @@ mod tests {
                 refused.message
             );
             assert!(!refused.message.contains("hunter2"), "{bad}");
+        }
+    }
+
+    /// ⟨rev7; D20, ruling R-A⟩ `route add --iroh <E> --address …` sends each address in its
+    /// one spelling and refuses, before any contact, an address that is not one (`USAGE_ERROR`,
+    /// `fix_request`), an entry over 64 bytes, a fourth address and a ninth relay (each
+    /// `item_too_large`).
+    #[test]
+    fn route_add_addresses_are_canonical_and_bounded() {
+        use heimdall_contract::route::{RouteRequest, RouteSpec};
+        let parse = |line: &[&str]| {
+            let mut argv = vec!["heimdall", "route", "add", "lab", "--iroh", EP];
+            argv.extend_from_slice(line);
+            match Cli::try_parse_from(&argv).map(|c| c.command) {
+                Ok(Some(Command::Route(r))) => route_request(r),
+                other => panic!("{line:?}: {other:?}"),
+            }
+        };
+        let request = parse(&[
+            "--address",
+            "192.0.2.1:22",
+            "--address",
+            "[2001:0DB8:0000::0001]:2222",
+            "--address",
+            "[fe80::1%3]:22",
+        ])
+        .unwrap();
+        let RouteRequest::Add {
+            route: RouteSpec::Iroh {
+                direct_addresses, ..
+            },
+            ..
+        } = request
+        else {
+            panic!("an Iroh add");
+        };
+        assert_eq!(
+            direct_addresses,
+            ["192.0.2.1:22", "[2001:db8::1]:2222", "[fe80::1%3]:22"]
+        );
+        let long = format!("[fe80::1%{}]:22", "0".repeat(60));
+        let relays: Vec<String> = (0..9)
+            .map(|i| format!("https://relay{i}.invalid./"))
+            .collect();
+        let mut nine = Vec::new();
+        for r in &relays {
+            nine.extend(["--relay", r.as_str()]);
+        }
+        let four = [
+            "--address",
+            "192.0.2.1:1",
+            "--address",
+            "192.0.2.1:2",
+            "--address",
+            "192.0.2.1:3",
+            "--address",
+            "192.0.2.1:4",
+        ];
+        for (line, reason, what) in [
+            (
+                vec!["--address", "[2001:db8::1%3]:22"],
+                None,
+                "a global zone",
+            ),
+            (
+                vec!["--address", "[fe80::1%eth0]:22"],
+                None,
+                "an interface zone",
+            ),
+            (vec!["--address", "lab:22"], None, "a host name"),
+            (
+                vec!["--address", long.as_str()],
+                Some("item_too_large"),
+                "over 64 bytes",
+            ),
+            (four.to_vec(), Some("item_too_large"), "four addresses"),
+            (nine, Some("item_too_large"), "nine relays"),
+        ] {
+            let e = parse(&line).unwrap_err();
+            assert_eq!(e.code, Code::UsageError, "{what}");
+            assert_eq!(e.reason.as_deref(), reason, "{what}");
+            assert_eq!(e.next.action, "fix_request", "{what}");
         }
     }
 
@@ -7610,6 +7793,12 @@ mod tests {
                 message: format!("{instruction}; {canary}"),
                 reason: Some(format!("{canary} {instruction}")),
                 entries: Vec::new(),
+                field: None,
+                bound: None,
+                unit: None,
+                section: None,
+                narrow: None,
+                limit_bytes: None,
             },
             None,
         );

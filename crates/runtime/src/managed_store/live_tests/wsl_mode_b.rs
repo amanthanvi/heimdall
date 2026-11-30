@@ -688,10 +688,7 @@ async fn wsl_mode_b_ensure_realizes_serves_and_withdraws_by_generation() {
     p.ops
         .release(
             &caller(),
-            heimdall_contract::request::ReleaseRequest {
-                binding_id: a.binding_id.clone(),
-                request_id: None,
-            },
+            heimdall_contract::request::ReleaseRequest::binding(a.binding_id.clone()),
         )
         .await
         .unwrap_or_else(|e| panic!("release: {} {}", e.code, e.message));

@@ -20,7 +20,7 @@ use heimdall_contract::ExitCode;
 use heimdall_contract::envelope::Envelope;
 use heimdall_contract::ids::ConnectionId;
 use heimdall_contract::managed::{ConnectionEntry, ConnectionsRequest, ConnectionsView};
-use heimdall_contract::request::{InspectRequest, InspectSubject, Request};
+use heimdall_contract::request::{InspectSubject, Request};
 
 use crate::cli::{ConnectionsArgs, ConnectionsCommand};
 use crate::client::Ctx;
@@ -89,14 +89,14 @@ async fn list(ctx: &Ctx) -> Outcome {
         Ok(c) => c,
         Err(o) => return o,
     };
-    let env = client
-        .request(Request::Inspect(InspectRequest {
-            subject: InspectSubject::Connections,
-            preview: None,
-            cwd: None,
-            redact: false,
-        }))
-        .await;
+    // ⟨PC4b⟩ Every live connection, by traversal, answered as the whole read was.
+    let env = crate::client::traverse_request(
+        &mut client,
+        crate::client::traversal_of(InspectSubject::Connections),
+        None,
+    )
+    .await
+    .unwrap_or_else(|refused| *refused);
     let human = if env.code.is_success() {
         render_list(&env.data)
     } else {

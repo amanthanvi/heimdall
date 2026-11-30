@@ -719,7 +719,8 @@ async fn pending_sessions_reach_only_the_probe_and_join() {
             .state;
         assert_eq!(state, ClientState::Active);
         // Its next session is an ordinary one for its role: no remote-control/1, so neither
-        // join nor the probe is negotiated.
+        // join nor the probe is negotiated, and the role cannot hold it: refused by role
+        // before dispatch (⟨M07 W10 S2-08⟩ ADR-0006 §19.10).
         let mut next = rig
             .connect(hello(Some(&inv.client), &[], false))
             .await
@@ -731,10 +732,9 @@ async fn pending_sessions_reach_only_the_probe_and_join() {
                 .capabilities
                 .contains(capability::REMOTE_CONTROL_V1)
         );
-        assert_eq!(
-            next.request(join_request(&inv.join)).await.unwrap().code,
-            Code::SchemaUnsupported
-        );
+        let env = next.request(join_request(&inv.join)).await.unwrap();
+        assert_eq!(env.code, Code::CapabilityUnavailable, "{env:?}");
+        assert_eq!(reason_of(&env).as_deref(), Some(reason::ROLE_INSUFFICIENT));
         assert_eq!(
             next.request(req(r#"{"op":"inspect","subject":"capabilities"}"#))
                 .await
@@ -824,7 +824,8 @@ async fn paired_widening_is_confirmed_runner_locally_and_replays_its_result() {
     );
     // T-RA4: a viewer's widening request is role_insufficient, with no record: it cannot
     // negotiate `remote-control/1` (role_insufficient at the hello), its session refuses the
-    // form before dispatch, and past the gate the runtime's check refuses it by role.
+    // form before dispatch by role (⟨M07 W10 S2-08⟩ role first, ADR-0006 §19.10), and past
+    // the gate the runtime's check refuses it by role.
     let env = rejected(
         rig.connect(hello(
             Some(&viewer),
@@ -836,10 +837,9 @@ async fn paired_widening_is_confirmed_runner_locally_and_replays_its_result() {
     assert_eq!(reason_of(&env).as_deref(), Some(reason::ROLE_INSUFFICIENT));
     let mut v = rig.connect(hello(Some(&viewer), &[], false)).await.unwrap();
     let viewer_invite = req(&invite.replace("inv-1", "inv-v"));
-    assert_eq!(
-        v.request(viewer_invite.clone()).await.unwrap().code,
-        Code::SchemaUnsupported
-    );
+    let env = v.request(viewer_invite.clone()).await.unwrap();
+    assert_eq!(env.code, Code::CapabilityUnavailable, "{env:?}");
+    assert_eq!(reason_of(&env).as_deref(), Some(reason::ROLE_INSUFFICIENT));
     let mut bound_viewer = rig.dispatcher.clone();
     Dispatcher::bind_paired(&mut bound_viewer, &hello(Some(&viewer), &[], false)).unwrap();
     let env = bound_viewer.handle(&paired_session(), viewer_invite).await;
@@ -1537,14 +1537,15 @@ async fn the_owner_only_downgrade_lifts_only_on_fresh_agreeing_evidence_attended
     assert_eq!(downgrade().unwrap().epoch, 1);
 
     // A limited client cannot leave evidence: its session never negotiates
-    // `remote-control/1`, so the form is refused before dispatch (the role table itself
-    // answers `role_insufficient`: `roles::tests`).
+    // `remote-control/1`, which its role cannot hold, so the form is refused by role before
+    // dispatch (⟨M07 W10 S2-08⟩ ADR-0006 §19.10; the role table answers the same: `roles::tests`).
     let mut limited = rig.connect(hello(Some(&viewer), &[], false)).await.unwrap();
     let env = limited
         .request(recheck_request(&rig.environment, &PROBES_AGREE))
         .await
         .unwrap();
-    assert_eq!(env.code, Code::SchemaUnsupported, "{env:?}");
+    assert_eq!(env.code, Code::CapabilityUnavailable, "{env:?}");
+    assert_eq!(reason_of(&env).as_deref(), Some(reason::ROLE_INSUFFICIENT));
     assert_eq!(evidence(), None);
 
     // A paired owner cannot lift: the form has no remote decision path.
@@ -2121,15 +2122,15 @@ async fn paired_runner_forms_reach_the_runner_runtime_and_other_runtimes_refuse_
             "{refused:?}"
         );
     }
-    // Without negotiating it, the form never dispatches.
+    // Without negotiating it, the form never dispatches: refused by role, which cannot hold
+    // runner/1 (⟨M07 W10 S2-08⟩ ADR-0006 §19.10).
     let mut r = rig
         .connect(hello(Some(&requester), &[], false))
         .await
         .unwrap();
-    assert_eq!(
-        r.request(challenge.clone()).await.unwrap().code,
-        Code::SchemaUnsupported
-    );
+    let env = r.request(challenge.clone()).await.unwrap();
+    assert_eq!(env.code, Code::CapabilityUnavailable, "{env:?}");
+    assert_eq!(reason_of(&env).as_deref(), Some(reason::ROLE_INSUFFICIENT));
     // The local owner is not a controller: the runtime refuses it.
     let mut l = rig
         .connect(hello(None, &[capability::RUNNER_V1], false))
@@ -2477,4 +2478,177 @@ async fn join_and_rotate_endpoint_refuse_an_endpoint_iroh_does_not_accept() {
         vec![(inv.client.clone(), IrohEndpointId::parse(ep_b).unwrap())]
     );
     rig.stop().await;
+}
+
+/// ⟨M07 W10 routes1⟩ `inspect capabilities` over a session: the capability names it lists,
+/// checked sorted and without repeats.
+async fn listed(session: &mut ControlClient<DuplexStream>) -> BTreeSet<String> {
+    let env = session
+        .request(req(r#"{"op":"inspect","subject":"capabilities"}"#))
+        .await
+        .unwrap();
+    assert_eq!(env.code, Code::Ok, "{env:?}");
+    let list: Vec<String> = env.data["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_str().unwrap().to_owned())
+        .collect();
+    let set: BTreeSet<String> = list.iter().cloned().collect();
+    assert_eq!(
+        list,
+        set.iter().cloned().collect::<Vec<_>>(),
+        "sorted, no repeats"
+    );
+    set
+}
+
+/// ⟨M07 W10 routes1⟩ What a new hello from `client` that offers and requires every one of
+/// `caps` is granted now: it is refused if any of them is not available to `client`.
+async fn granted(
+    rig: &Rig,
+    client: Option<&ClientId>,
+    caps: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    let mut h = hello(client, &[], false);
+    h.capabilities = caps.clone();
+    h.required = caps.clone();
+    rig.connect(h).await.unwrap().server().capabilities.clone()
+}
+
+/// ⟨M07 W10 routes1⟩ A hello that asks for only what `inspect capabilities` needs, so the
+/// listed set cannot be the session's negotiated one.
+fn narrow(client: Option<&ClientId>) -> ClientHello {
+    let mut h = hello(client, &[], false);
+    h.capabilities = [capability::OPERATIONS_V1, capability::SCHEMA_DISCOVERY_V1]
+        .map(str::to_owned)
+        .into();
+    h
+}
+
+/// ⟨M07 W10 routes1; orchestrator ruling 2026-11-30⟩ `inspect capabilities` lists exactly what
+/// this runtime offers to the caller's role (the dispatcher's offer filtered by the role's
+/// allowed set), never the session's own request intersection, and each list equals what a
+/// hello requiring all of it is granted at that moment:
+/// * a plain runtime lists none of the conditional offers (`routes/1`, `transport-iroh/1`,
+///   `remote-control/1`, `runner/1`), and no `request-epoch/1` without a request fence; with
+///   the route and transport forms served it lists `routes/1` and `transport-iroh/1`;
+/// * a runner lists `remote-control/1` to the local and the paired owner, and `runner/1` only
+///   with its runner runtime;
+/// * a limited role's list is the offer cut to its role: nothing the role cannot hold.
+///
+/// The offer cannot change within one session here (the dispatcher's runner runtime and route
+/// service are fixed when it is built), so the "current offer at answer time" half of the
+/// ruling is shown only by the session reading `offered_capabilities` when it answers.
+#[tokio::test]
+async fn inspect_capabilities_lists_the_runtimes_offer_for_the_callers_role() {
+    use capability as c;
+    let conditional = [
+        c::ROUTES_V1,
+        c::TRANSPORT_IROH_V1,
+        c::REMOTE_CONTROL_V1,
+        c::RUNNER_V1,
+    ];
+
+    // A plain runtime, no request fence.
+    let plain = Rig::new(false).await;
+    let mut s = plain.connect(narrow(None)).await.unwrap();
+    let got = listed(&mut s).await;
+    for absent in conditional.iter().chain(&[c::REQUEST_EPOCH_V1]) {
+        assert!(!got.contains(*absent), "{absent}: {got:?}");
+    }
+    assert!(got.contains(c::SERVICE_CONTROL_V1), "{got:?}");
+    assert_eq!(got, granted(&plain, None, &got).await);
+
+    // The same kind of runtime with the route and transport forms served.
+    let mut routed = Rig::new(false).await;
+    {
+        use heimdall_runtime::supervise_transport::{
+            NoPeerEndpoints, RouteTransport, ServeSpawn, SupervisorConfig, TransportSupervisor,
+        };
+        // No serve child is ever started (nothing here serves).
+        let supervisor = Arc::new(TransportSupervisor::new(
+            routed.store.clone(),
+            Arc::new(NoPeerEndpoints),
+            SupervisorConfig::new(ServeSpawn {
+                program: std::path::PathBuf::from("/nonexistent/heimdall"),
+                args: Vec::new(),
+                env: Vec::new(),
+            }),
+        ));
+        routed.dispatcher =
+            routed
+                .dispatcher
+                .clone()
+                .with_route_transport(Arc::new(RouteTransport::new(
+                    routed.store.clone(),
+                    supervisor,
+                    Arc::new(TransportFakes::default()),
+                    Arc::new(heimdall_app::transport::StorePeerEnrollments),
+                )));
+    }
+    let mut s = routed.connect(narrow(None)).await.unwrap();
+    let got = listed(&mut s).await;
+    assert!(got.contains(c::ROUTES_V1), "{got:?}");
+    assert!(got.contains(c::TRANSPORT_IROH_V1), "{got:?}");
+    assert!(!got.contains(c::REMOTE_CONTROL_V1), "{got:?}");
+    assert_eq!(got, granted(&routed, None, &got).await);
+
+    // A runner with its runner runtime: the local and the paired owner.
+    let rig = Rig::new(true).await;
+    let owner = rig.enroll(1, Role::Owner);
+    let requester = rig.enroll(2, Role::Requester);
+    let viewer = rig.enroll(3, Role::Viewer);
+    for client in [None, Some(&owner)] {
+        let mut s = rig.connect(narrow(client)).await.unwrap();
+        assert!(!s.server().capabilities.contains(c::RUNNER_V1));
+        let got = listed(&mut s).await;
+        assert!(got.contains(c::REMOTE_CONTROL_V1), "{client:?}: {got:?}");
+        assert!(got.contains(c::RUNNER_V1), "{client:?}: {got:?}");
+        assert!(!got.contains(c::ROUTES_V1), "{client:?}: {got:?}");
+        assert_eq!(got, granted(&rig, client, &got).await, "{client:?}");
+    }
+    // A limited role: the offer cut to its role.
+    for (client, role) in [(&requester, Role::Requester), (&viewer, Role::Viewer)] {
+        let mut s = rig.connect(narrow(Some(client))).await.unwrap();
+        let got = listed(&mut s).await;
+        let allowed = capability::for_role(role);
+        assert!(
+            got.iter().all(|n| allowed.contains(&n.as_str())),
+            "{role:?}: {got:?}"
+        );
+        let offer_for_role: BTreeSet<String> = rig
+            .dispatcher
+            .offered_capabilities()
+            .into_iter()
+            .filter(|n| allowed.contains(&n.as_str()))
+            .collect();
+        assert_eq!(got, offer_for_role, "{role:?}");
+        for absent in conditional {
+            assert!(!got.contains(absent), "{role:?}: {absent}");
+        }
+        assert_eq!(got, granted(&rig, Some(client), &got).await, "{role:?}");
+    }
+
+    // A runner without its runner runtime: `remote-control/1`, no `runner/1`.
+    let mut bare = Rig::new(true).await;
+    let bare_owner = bare.enroll(1, Role::Owner);
+    bare.dispatcher = OperationsDispatcher::new(
+        bare.ops.clone(),
+        EventRelay::spawn(&bare.ops, bare.stop.clone()),
+        bare.clock.clone(),
+    )
+    .with_runner(Arc::new(PairedRunner::new(
+        bare.store.clone(),
+        bare.ops.clone(),
+        bare.clock.clone(),
+        RunnerOptions::default(),
+    )));
+    for client in [None, Some(&bare_owner)] {
+        let mut s = bare.connect(narrow(client)).await.unwrap();
+        let got = listed(&mut s).await;
+        assert!(got.contains(c::REMOTE_CONTROL_V1), "{client:?}: {got:?}");
+        assert!(!got.contains(c::RUNNER_V1), "{client:?}: {got:?}");
+        assert_eq!(got, granted(&bare, client, &got).await, "{client:?}");
+    }
 }

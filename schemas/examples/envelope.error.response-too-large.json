@@ -1,0 +1,20 @@
+{
+  "schema_version": "1",
+  "state": "failed",
+  "code": "USAGE_ERROR",
+  "data": {
+    "error": {
+      "code": "USAGE_ERROR",
+      "effect_status": "none",
+      "retryable": false,
+      "next": {"action": "narrow_request"},
+      "message": "the whole destinations list does not fit one answer; read it in pages",
+      "reason": "response_too_large",
+      "section": "destinations",
+      "narrow": "page",
+      "limit_bytes": 786432
+    }
+  },
+  "warnings": [],
+  "next": {"action": "narrow_request"}
+}

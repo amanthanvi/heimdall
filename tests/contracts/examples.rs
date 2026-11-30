@@ -157,9 +157,22 @@ const EXAMPLES: &[(&str, Kind)] = &[
     ("envelope.error.resync.json", Kind::EnvelopeError),
     ("envelope.error.outcome-unknown.json", Kind::EnvelopeError),
     ("envelope.error.decision-stale.json", Kind::EnvelopeError),
+    // ⟨rev7; D19, PC4⟩ `response_too_large`: a read refused before anything is sent, and a
+    // reply that did not fit after its request ran.
+    (
+        "envelope.error.response-too-large.json",
+        Kind::EnvelopeError,
+    ),
+    (
+        "envelope.error.response-too-large-after-dispatch.json",
+        Kind::EnvelopeError,
+    ),
     ("event.operation-state-changed.json", Kind::Event),
     ("snapshot.operations.json", Kind::Snapshot),
     ("request.ensure.json", Kind::Request),
+    // ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1): `inspect`'s `page` and `select` forms (`pages/1`).
+    ("request.inspect.page.json", Kind::Request),
+    ("request.inspect.select.json", Kind::Request),
     ("request.revoke.json", Kind::Request),
     ("request.policy-cutoff.json", Kind::Request),
     ("request.observe-events.json", Kind::Request),
@@ -572,6 +585,43 @@ fn error_examples_cover_every_exit_class_and_agree_with_the_code_table() {
     );
 }
 
+/// ⟨rev7; D19, PC4⟩ ADR-0013 §4: a read refused `response_too_large` before anything is sent
+/// has effect `none`, next `narrow_request` and its typed `ResponseTooLarge` detail; a reply
+/// that did not fit after its request ran keeps the effect (never `none`), the operation and
+/// next `observe` naming it. Both exit 2, the code's class.
+#[test]
+fn response_too_large_examples_carry_their_typed_detail_and_true_effect() {
+    use heimdall_contract::envelope::reason;
+    let read: Envelope<ErrorData> =
+        serde_json::from_value(load("envelope.error.response-too-large.json").1).unwrap();
+    let after: Envelope<ErrorData> =
+        serde_json::from_value(load("envelope.error.response-too-large-after-dispatch.json").1)
+            .unwrap();
+    for env in [&read, &after] {
+        assert_eq!(env.code, Code::UsageError);
+        assert_eq!(env.code.exit_code(), ExitCode::Usage);
+        let e = &env.data.error;
+        assert_eq!(e.reason.as_deref(), Some(reason::RESPONSE_TOO_LARGE));
+        assert!(e.response_too_large().is_some());
+        assert_eq!(env.next.as_ref(), Some(&e.next));
+    }
+    let r = &read.data.error;
+    assert_eq!(r.effect_status, EffectStatus::None);
+    assert_eq!(r.next.action, "narrow_request");
+    assert!(read.operation_id.is_none());
+    let t = r.response_too_large().unwrap();
+    assert_eq!(
+        (t.limit_bytes, t.section.as_deref(), t.narrow.as_deref()),
+        (786_432, Some("destinations"), Some("page"))
+    );
+    let a = &after.data.error;
+    assert_eq!(a.effect_status, EffectStatus::Applied);
+    assert_eq!(a.next.action, "observe");
+    assert!(after.operation_id.is_some());
+    assert_eq!(a.next.operation_id, after.operation_id);
+    assert_eq!(a.limit_bytes, Some(1_048_576));
+}
+
 #[test]
 fn state_matches_code_in_the_examples() {
     // overview section 7: state derives from the code.
@@ -785,11 +835,15 @@ fn attend_and_subscribed_examples_parse_to_the_documented_shapes() {
         subscription,
         cursor,
         snapshot,
+        backlog,
+        resync_reason,
     } = serde_json::from_value(subscribed.clone()).unwrap()
     else {
         panic!("not a subscribed frame");
     };
     assert_eq!((in_reply_to, subscription), (2, 1));
+    // ⟨rev7; D6⟩ A snapshot start without a cursor: neither a backlog count nor a reason.
+    assert_eq!((backlog, resync_reason), (None, None));
     let snapshot: Snapshot<Value> = snapshot.expect("snapshot present");
     // With a snapshot, the stream continues after the snapshot's own boundary.
     assert_eq!(snapshot.cursor, cursor);
@@ -800,4 +854,24 @@ fn attend_and_subscribed_examples_parse_to_the_documented_shapes() {
     assert_eq!(back, resumed);
     assert!(back.get("snapshot").is_none(), "omitted, not null");
     assert!(validate(&schema_doc(Kind::ServerMessage), &resumed).is_ok());
+    // ⟨rev7; D6, PC6⟩ A backlog start says exactly how many event frames follow; a snapshot
+    // start from a cursor says why the cursor was not resumed. Both validate and
+    // round-trip; an unknown reason does not validate.
+    let mut backlog = resumed;
+    backlog["backlog"] = serde_json::json!(3);
+    assert_eq!(Kind::ServerMessage.round_trip(&backlog), backlog);
+    assert!(validate(&schema_doc(Kind::ServerMessage), &backlog).is_ok());
+    let (_, mut restarted) = load("ipc.server-message.subscribed.json");
+    for reason in [
+        "history_trimmed",
+        "backlog_too_long",
+        "event_too_large",
+        "cursor_invalid",
+    ] {
+        restarted["resync_reason"] = serde_json::json!(reason);
+        assert_eq!(Kind::ServerMessage.round_trip(&restarted), restarted);
+        assert!(validate(&schema_doc(Kind::ServerMessage), &restarted).is_ok());
+    }
+    restarted["resync_reason"] = serde_json::json!("not_a_reason");
+    assert!(validate(&schema_doc(Kind::ServerMessage), &restarted).is_err());
 }

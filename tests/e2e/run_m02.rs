@@ -2774,10 +2774,12 @@ mod a11 {
         IdentitySourceSpec, IdentitySpec, ProfileSpec, WithdrawReason,
     };
     use heimdall_contract::ids::{
-        AccountName, DecisionId, DestinationId, IdentityId, PolicyId, ProfileId, RequestId,
+        AccountName, DecisionId, DestinationId, IdentityId, PolicyId, ProfileId, RequestId, WorkId,
     };
     use heimdall_contract::provider::{EndpointKind, EndpointRef};
-    use heimdall_contract::request::{AccessPairRef, DecideRequest, InteractionMode, Verdict};
+    use heimdall_contract::request::{
+        AccessPairRef, DecideRequest, EnsureRequest, InteractionMode, Verdict, WaitMode,
+    };
     use heimdall_contract::setup::{PreviewIntent, SetupPlan, SetupRequest};
     use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
     use heimdall_localenv::env::{Env, Platform};
@@ -3710,8 +3712,40 @@ mod a11 {
         assert_launched(&w, "now", &out);
     }
 
-    /// The `ensure` the CLI replays: an `access ensure` with `request_id`, which also
-    /// names the work (so `run --request-id <it>` replays it).
+    /// ⟨M07 W10 Q2⟩ A `run --request-id <it>` interrupted between its `ensure` and its
+    /// `bind`: the run's first step exactly as the CLI sends it (profile `work`, the request
+    /// ID naming the work, `launch_step`; delivery preferences are not hashed), with no
+    /// bind after it. The `run --request-id <it>` that follows replays this ensure and
+    /// binds its binding (ADR-0006 §19.5 Q2: the marked launch pairing is one request).
+    fn run_interrupted_after_ensure(w: &World, request_id: &str) {
+        let caller = Caller {
+            context: w.owner(),
+            attendance: Attendance::Unattended,
+            interaction: InteractionMode::NonInteractive,
+        };
+        let req = EnsureRequest {
+            profile: Some(ProfileId::parse("work").unwrap()),
+            profile_revision: None,
+            scope: Default::default(),
+            environment: None,
+            work_id: WorkId::parse(request_id).unwrap(),
+            until: None,
+            required_capabilities: Default::default(),
+            request_id: rid(request_id),
+            interaction: InteractionMode::NonInteractive,
+            wait: WaitMode::Sync { timeout_ms: 30_000 },
+            connection: None,
+            context: None,
+            covered_only: false,
+            pair_issuers: Vec::new(),
+            launch_step: true,
+        };
+        let ops = w.ops().clone();
+        let done = w.on(async move { ops.ensure(&caller, req).await }).unwrap();
+        assert_eq!(done.code, heimdall_contract::Code::AccessReady);
+    }
+
+    /// A standalone `access ensure` with `request_id`, which also names the work.
     fn ensure_first(w: &World, request_id: &str) {
         let out = w.run_cli(
             &os(&[
@@ -3739,11 +3773,14 @@ mod a11 {
     /// as the doctor would, U9 owning the doctor command); the `run` that replays that
     /// `ensure` gets a fresh `bind` result and is refused. Also across a runtime restart
     /// between `ensure` and `bind` (the restart restores history, never eligibility).
+    /// ⟨M07 W10 Q2⟩ The `ensure` is a `run` interrupted before its `bind`
+    /// ([`run_interrupted_after_ensure`]); a standalone `access ensure` under the ID is
+    /// another request (`q2_a_standalone_ensure_then_run_…`).
     #[test]
     fn a11_lapse_recorded_by_failed_listing_between_ensure_and_bind_refuses_launch() {
         for restart in [false, true] {
             let (mut w, id) = World::single(true);
-            ensure_first(&w, "req-lapse");
+            run_interrupted_after_ensure(&w, "req-lapse");
             if restart {
                 w.restart();
             }
@@ -3757,12 +3794,13 @@ mod a11 {
     }
 
     /// The withdrawal and re-declaration cases with a runtime restart between `ensure`
-    /// and `bind` (m02-plan U8: "each of the above also runs after a runtime restart").
+    /// and `bind` (m02-plan U8: "each of the above also runs after a runtime restart"):
+    /// ⟨M07 W10 Q2⟩ a `run` interrupted between them, retried under its request ID.
     #[test]
     fn a11_withdrawal_and_redeclaration_after_a_restart_between_ensure_and_bind_refuse() {
         for redeclare in [false, true] {
             let (mut w, id) = World::single(true);
-            ensure_first(&w, "req-restart");
+            run_interrupted_after_ensure(&w, "req-restart");
             w.restart();
             w.withdraw(&id, WithdrawReason::Owner);
             if redeclare {
@@ -3781,6 +3819,55 @@ mod a11 {
                 assert_refused(&w, "r", &out, "interaction_unknown");
             }
         }
+    }
+
+    /// Every listed binding with its state, from `inspect bindings`.
+    fn bindings(w: &World) -> Vec<(String, String)> {
+        let out = w.run_cli(&os(&["--json", "inspect", "bindings"]), &[]);
+        assert_eq!(out.code(), Some(0), "{}", out.stderr);
+        let env: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let mut all: Vec<(String, String)> = env["data"]["bindings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| {
+                (
+                    b["binding_id"].as_str().unwrap().to_owned(),
+                    b["state"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        all.sort();
+        all
+    }
+
+    /// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2⟩ A request ID names one request per kind, plus the
+    /// marked launch pairing: a standalone `access ensure X` followed by `run X` is two
+    /// requests under one ID, so the run's ensure (marked `launch_step`) is
+    /// `REQUEST_CONFLICT`, `next: new_request_id`, before any effect: no new binding, the
+    /// ensure's binding unchanged, nothing launched. Before Q2 the run adopted the ensure's
+    /// binding and launched with it.
+    #[test]
+    fn q2_a_standalone_ensure_then_run_under_its_request_id_is_refused_before_any_effect() {
+        let (w, _) = World::single(true);
+        ensure_first(&w, "req-adopt");
+        let before = bindings(&w);
+        assert_eq!(before.len(), 1, "{before:?}");
+        let out = w.run_cli(
+            &w.run_args("adopt", true, &["--request-id", "req-adopt"]),
+            &[],
+        );
+        assert_eq!(code_of(&out), "REQUEST_CONFLICT", "{}", out.stderr);
+        assert_eq!(out.envelope()["next"]["action"], "new_request_id");
+        assert_ne!(out.code(), Some(0), "{}", out.stderr);
+        assert!(!w.launched("adopt"), "the run launched");
+        assert_eq!(bindings(&w), before, "no binding was made or changed");
+        // A fresh request ID is a new request: the run launches.
+        let out = w.run_cli(
+            &w.run_args("fresh", true, &["--request-id", "req-fresh"]),
+            &[],
+        );
+        assert_launched(&w, "fresh", &out);
     }
 
     /// Wait until the holder pass has released `binding` (its holder, a `run` that

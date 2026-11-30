@@ -296,6 +296,7 @@ async fn delegated_parent(
                 work_id: WorkId::parse(&format!("w-{tag}-child")).unwrap(),
                 request_id: RequestId::parse(&format!("r-{tag}-child")).unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await
@@ -320,13 +321,7 @@ async fn delegated_parent(
 
 async fn release(p: &Process, binding: &BindingId) -> serde_json::Value {
     p.ops
-        .release(
-            &caller(),
-            ReleaseRequest {
-                binding_id: binding.clone(),
-                request_id: None,
-            },
-        )
+        .release(&caller(), ReleaseRequest::binding(binding.clone()))
         .await
         .unwrap()
         .data

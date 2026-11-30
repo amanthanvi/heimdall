@@ -1,0 +1,14 @@
+HEIMDALL_E2E_BIN set=False
+   Compiling heimdall v0.1.0-m01 (<R>\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.06s
+     Running ..\..\tests\e2e\store_generations_cli.rs (target\debug\deps\e2e_store_generations-df03c77a72e126e6.exe)
+
+running 5 tests
+test windows_generation_directory_not_owner_only_is_refused ... ok
+test moved_executable_is_a_doctor_finding_and_never_a_silent_break ... ok
+test older_build_on_newer_store_refuses_and_touches_nothing ... ok
+test stop_preview_lists_what_stopping_interrupts ... ok
+test uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s
+

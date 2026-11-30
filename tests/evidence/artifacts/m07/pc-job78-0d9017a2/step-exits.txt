@@ -1,0 +1,12 @@
+s0 toolchain exit=0
+f1-plat exit=0 running=32 passed=13 failed=0 ignored=19 filtered=0 HEIMDALL_E2E_BIN set=False
+f1-gen exit=0 running=5 passed=5 failed=0 ignored=0 filtered=0 HEIMDALL_E2E_BIN set=False
+f2-a14 exit=0 running=1 passed=1 failed=0 ignored=0 filtered=31 HEIMDALL_E2E_BIN set=False
+f2-inherited exit=0 running=1 passed=1 failed=0 ignored=0 filtered=31 HEIMDALL_E2E_BIN set=False
+f2-gen exit=0 running=1 passed=1 failed=0 ignored=0 filtered=4 HEIMDALL_E2E_BIN set=False
+s1 exit=0
+r2-a14 exit=101 running=1 passed=0 failed=1 ignored=0 filtered=31 HEIMDALL_E2E_BIN set=False
+r2-inherited exit=101 running=1 passed=0 failed=1 ignored=0 filtered=31 HEIMDALL_E2E_BIN set=False
+r2-gen exit=101 running=1 passed=0 failed=1 ignored=0 filtered=4 HEIMDALL_E2E_BIN set=False
+s2 restore exit=0 porcelain_lines=0
+s2 exit=0 (0 = revert rows failed as expected and restore clean)

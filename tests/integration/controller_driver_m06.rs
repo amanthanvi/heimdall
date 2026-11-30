@@ -952,6 +952,9 @@ async fn moving_a_delivered_cutoff_later_requires_a_named_lift(targeted: bool) {
                     preview: None,
                     cwd: None,
                     redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
                 },
             )
             .await
@@ -1394,6 +1397,9 @@ mod w4_rf3 {
                     preview: None,
                     cwd: None,
                     redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
                 },
             )
             .await
@@ -2093,6 +2099,9 @@ mod w4_rf3 {
                         preview: None,
                         cwd: None,
                         redact: false,
+                        select: None,
+                        page: None,
+                        request_id: None,
                     },
                 )
                 .await
@@ -5006,6 +5015,7 @@ mod grant_path {
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         }
     }
 
@@ -5180,6 +5190,7 @@ mod grant_path {
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         };
         let ask = forwarded_ask(&base, now).unwrap();
         assert_eq!(ask.pairs, BTreeSet::from([pair("h1")]));
@@ -5203,6 +5214,58 @@ mod grant_path {
             assert_eq!(e.code, Code::UsageError);
             assert_eq!(e.effect_status, heimdall_contract::EffectStatus::None);
         }
+    }
+
+    /// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2⟩ A forwarded launch step carries `launch_step`
+    /// unchanged and the runner's canonical hash includes it: the same marked request again
+    /// reads the same grant, and the same request ID without the marker is another request,
+    /// which the runner refuses `REQUEST_CONFLICT` with nothing recorded here.
+    #[tokio::test]
+    async fn a_forwarded_launch_step_keeps_its_marker_in_the_runners_hash() {
+        let (r, _materialized) = runner_rig().await;
+        let a = issuing_controller(&r);
+        let d = driver(&a);
+        let mut s = managed(&r, &controller_a());
+        d.on_session(&a.pin, &mut s).await.unwrap();
+        let marked = EnsureRequest {
+            launch_step: true,
+            ..ensure_request(&r, "fwd-launch", &["h1"])
+        };
+        let Forwarded::Pending { grant, .. } = d
+            .forward_ensure(&a.pin, &mut s, &marked, &ca_of(&r))
+            .await
+            .unwrap()
+        else {
+            panic!("the grant waits for its issuer");
+        };
+        let Forwarded::Pending { grant: again, .. } = d
+            .forward_ensure(&a.pin, &mut s, &marked, &ca_of(&r))
+            .await
+            .unwrap()
+        else {
+            panic!("still pending");
+        };
+        assert_eq!(again, grant, "the marked request replays on the runner");
+        let records = || {
+            a.store
+                .transaction(|tx| tx.delivered_grants(Some(&r.w.env)))
+                .unwrap()
+        };
+        let before = records();
+        let unmarked = EnsureRequest {
+            launch_step: false,
+            ..marked.clone()
+        };
+        let e = d
+            .forward_ensure(&a.pin, &mut s, &unmarked, &ca_of(&r))
+            .await
+            .unwrap_err();
+        assert_eq!(e.code, Code::RequestConflict, "{e:?}");
+        assert_eq!(
+            records(),
+            before,
+            "nothing is recorded for the refused request"
+        );
     }
 
     /// The product path, end to end on the library level: a forwarded `ensure` is admitted by
@@ -7627,6 +7690,7 @@ mod sec5_ensure_ingress {
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         }
     }
 
@@ -7904,6 +7968,12 @@ mod sec5_ensure_ingress {
                         message: "pending".into(),
                         reason: None,
                         entries: Vec::new(),
+                        field: None,
+                        bound: None,
+                        unit: None,
+                        section: None,
+                        narrow: None,
+                        limit_bytes: None,
                     },
                     setup: None,
                 })
@@ -8023,6 +8093,12 @@ mod sec5_ensure_ingress {
                         message: "pending".into(),
                         reason: None,
                         entries: Vec::new(),
+                        field: None,
+                        bound: None,
+                        unit: None,
+                        section: None,
+                        narrow: None,
+                        limit_bytes: None,
                     },
                     setup: None,
                 })
@@ -8106,6 +8182,12 @@ mod sec5_ensure_ingress {
                         message: "pending".into(),
                         reason: None,
                         entries: Vec::new(),
+                        field: None,
+                        bound: None,
+                        unit: None,
+                        section: None,
+                        narrow: None,
+                        limit_bytes: None,
                     },
                     setup: None,
                 })
@@ -8626,6 +8708,12 @@ mod sec5_ensure_ingress {
                         message: "pending".into(),
                         reason: None,
                         entries: Vec::new(),
+                        field: None,
+                        bound: None,
+                        unit: None,
+                        section: None,
+                        narrow: None,
+                        limit_bytes: None,
                     },
                     setup: None,
                 })

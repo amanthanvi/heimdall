@@ -1,4 +1,6 @@
-Print the shell integration script for `zsh`, `bash` or `powershell`
+Print the shell integration script for `zsh`, `bash` or `powershell`.
+
+The script runs the `heimdall` that printed it, by its full path. If you move or reinstall `heimdall` to another path, run `heimdall shell init` again; the old hook stays silent.
 
 Usage: heimdall shell init [OPTIONS] <SHELL>
 
@@ -25,3 +27,9 @@ Options:
 
   -h, --help
           Print help (see a summary with '-h')
+
+To load the hook in every new shell, add one line to your shell's startup file. It names this heimdall by its full path, so no other heimdall found on PATH runs when the shell starts:
+
+  zsh (~/.zshrc):          eval "$(@HEIMDALL_PROGRAM@ shell init zsh)"
+  bash (~/.bashrc):        eval "$(@HEIMDALL_PROGRAM@ shell init bash)"
+  PowerShell ($PROFILE):   Invoke-Expression ((& @HEIMDALL_PROGRAM@ shell init powershell) -join "`n")

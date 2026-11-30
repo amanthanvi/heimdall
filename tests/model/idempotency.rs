@@ -251,6 +251,7 @@ fn ensure_req(rid: &str, work: &str, h: &str, until: Option<&str>) -> EnsureRequ
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 

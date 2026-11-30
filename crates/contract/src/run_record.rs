@@ -36,6 +36,12 @@ pub enum RunRecord {
         /// The binding, when one was created.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         binding_id: Option<BindingId>,
+        /// ⟨rev7; M07 W10 Q4⟩ Runner work only: every agent the launch looked at, with its
+        /// provenance (reporting only). Nothing was launched, so no entry was passed.
+        /// Omitted when empty (every launch that is not runner work, and a record written
+        /// before the field existed).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        launch_provenance: Vec<LaunchProvenanceEntry>,
     },
     /// An **attempt** to launch, written in full before exec or spawn.
     Launching {
@@ -57,6 +63,12 @@ pub enum RunRecord {
         /// `core.sshCommand` at some scope).
         #[serde(default)]
         consumer_overrides: Vec<ConsumerOverride>,
+        /// ⟨rev7; M07 W10 Q4⟩ Runner work only: every agent the launch looked at, with its
+        /// provenance and whether the work gets it (reporting only). Omitted when empty
+        /// (every launch that is not runner work, and a record written before the field
+        /// existed).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        launch_provenance: Vec<LaunchProvenanceEntry>,
     },
     /// Windows only: `CreateProcessW` returned; positive proof of launch.
     Spawned {
@@ -89,11 +101,10 @@ impl RunRecord {
 
 /// ⟨rev7⟩ Where an agent that runner work would inherit comes from (the contract owner's
 /// ruling on U0-Q4), with M06's values (`heimdall_runtime::runner_launch`'s
-/// `DependencyProvenance`). **Standalone, not attached:** the `launching` and
-/// `prelaunch_failed` records gain a `launch_provenance` list in the change that emits it
-/// (U3); today the report is a stderr line only. The unattended refusal already carries its
-/// reason under the code it answers (`CAPABILITY_UNAVAILABLE` / `controller_dependency` or
-/// `dependency_provenance_unknown`).
+/// `DependencyProvenance`). ⟨M07 W10 Q4⟩ Reported in the `launching` and `prelaunch_failed`
+/// records' `launch_provenance` list (reporting only), beside the stderr line. The unattended
+/// refusal carries its reason under the code it answers (`CAPABILITY_UNAVAILABLE` /
+/// `controller_dependency` or `dependency_provenance_unknown`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -108,10 +119,12 @@ pub enum LaunchProvenance {
     Unknown,
 }
 
-/// ⟨rev7⟩ One inherited agent's provenance, as a run record will report it.
+/// ⟨rev7⟩ One agent's provenance, as a run record reports it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LaunchProvenanceEntry {
-    /// The source the agent would come from (for example `SSH_AUTH_SOCK`).
+    /// Which agent: `SSH_AUTH_SOCK` (the one the launching process inherited), or a name
+    /// for an agent the binding or the alias names (docs/api/local-protocol.md, "Launch
+    /// provenance"). Never a socket or pipe path, and never the variable's value.
     pub source: String,
     /// Its provenance.
     pub provenance: LaunchProvenance,
@@ -242,6 +255,7 @@ mod tests {
             binding_id: None,
             pid: 4242,
             consumer_overrides: Vec::new(),
+            launch_provenance: Vec::new(),
         }
     }
 
@@ -270,6 +284,7 @@ mod tests {
             reason: None,
             operation_id: None,
             binding_id: None,
+            launch_provenance: Vec::new(),
         };
         assert_eq!(
             classify(&[old], RunPlatform::Unix),

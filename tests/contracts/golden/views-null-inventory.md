@@ -86,7 +86,7 @@ keys, which every role gets.
 |---|---|---|---|---|
 | `bindings[]` | `BindingView` | present (`ops:9739-9879`, wrap `ops:9875`) | present | no |
 | `bindings[].binding_id`, `.grant_id`, `.work_id`, `.profile`, `.profile_revision`, `.state`, `.created_at` | string ×4, int, `active`/`released`, timestamp | present (`ops:9810-9818`) | present | no |
-| `bindings[].request_id` | string | not emitted | **declared**: omitted except to the caller that created the binding | no (new) |
+| `bindings[].request_id` | string | emitted to the exact creating caller only (M07 W10 Q7; omitted otherwise and for bindings made before it) | **declared**: omitted except to the caller that created the binding | no (new) |
 | `preview` | `PreviewView`, tagged by `outcome` | omitted without `--preview` (`ops:10144-10149`, built at `ops:10245-10273`) | same | no |
 | `preview.snapshot.profile`, `.profile_revision`, `.requested{pairs, capabilities}`, `.deadline` | string, int, object, timestamp | present (`ops:10250-10256`) | present | no |
 | `preview.snapshot.mechanism` | string | null without a resolved adapter (`ops:10249`, `ops:10255`) | omitted then | **yes** |

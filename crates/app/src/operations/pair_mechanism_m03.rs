@@ -331,7 +331,8 @@ pub(super) fn no_mechanism(
     {
         return e.with_reason(why);
     }
-    e
+    // ⟨M07 W10 Q3; ADR-0006 §19.5 Q3⟩ No more specific reason: "ask for less".
+    e.with_table_reason(reason::MECHANISM_MINIMUM_UNMET)
 }
 
 /// ⟨M05⟩ What resolving a request's `context` established (ADR-0006 revision 5 §17
@@ -382,11 +383,14 @@ pub(crate) fn ensure_hash_extra(
             }
         }
     }
-    if extra.is_empty() {
+    let extra = if extra.is_empty() {
         serde_json::Value::Null
     } else {
         serde_json::Value::Object(extra)
-    }
+    };
+    // ⟨M07 W10 Q2⟩ Only when set: a launch's first step is another request than a
+    // standalone `ensure` under the same ID.
+    heimdall_domain::idempotency::with_launch_step(extra, req.launch_step)
 }
 
 /// What the pre-admission check found.
@@ -518,6 +522,7 @@ mod tests {
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         }
     }
 

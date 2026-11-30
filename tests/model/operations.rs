@@ -475,6 +475,7 @@ fn ensure_req(request_id: &str, work: &str, pairs: &[(&str, &str)]) -> EnsureReq
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 
@@ -682,6 +683,19 @@ async fn a19_denied_decision_fails_the_operation_and_its_grant() {
         .ensure(&attended(501), approval_req("req-c", "work-c"))
         .await);
     assert_eq!(replay.code, Code::CapabilityUnavailable);
+    // ⟨M07 W10 Q3; ADR-0006 §19.5 Q3⟩ The person said no: `decision_denied`, next `none`
+    // (stop, do not ask again) as the reason table says, and no effect.
+    assert_eq!(
+        replay.reason.as_deref(),
+        Some(heimdall_contract::envelope::reason::DECISION_DENIED)
+    );
+    let table = heimdall_contract::reasons::rows()
+        .into_iter()
+        .find(|r| r.reason == "decision_denied" && r.code == "CAPABILITY_UNAVAILABLE")
+        .map(|r| r.next_action);
+    assert_eq!(Some(replay.next.action.as_str()), table);
+    assert_eq!(replay.next.action, "none");
+    assert_eq!(replay.effect_status, EffectStatus::None);
     assert_eq!(w.effects(), 0);
 }
 
@@ -1140,6 +1154,9 @@ async fn a19_uncertain_time_stops_activation_but_passive_reads_continue_with_a_w
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await);
@@ -1163,6 +1180,9 @@ async fn a19_inspect_reports_capabilities_decisions_and_previews_without_effects
                 }),
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await);
@@ -1187,6 +1207,9 @@ async fn a19_inspect_reports_capabilities_decisions_and_previews_without_effects
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await);
@@ -1610,10 +1633,7 @@ async fn a29_another_principals_binding_is_not_found_or_not_owner() {
         .ops
         .release(
             &foreign,
-            ReleaseRequest {
-                binding_id: done.data.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(done.data.binding_id.clone()),
         )
         .await);
     assert_eq!(rel.code, Code::CapabilityUnavailable);
@@ -1640,6 +1660,7 @@ async fn a29_another_principals_binding_is_not_found_or_not_owner() {
                 work_id: WorkId::parse("child").unwrap(),
                 request_id: RequestId::parse("del-x").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await);
@@ -1837,10 +1858,7 @@ async fn release_is_idempotent_and_the_last_reference_releases_without_revoking(
         .ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: done.data.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(done.data.binding_id.clone()),
         )
         .await);
     assert_eq!(first.data["outcome"]["outcome"], "released");
@@ -1849,10 +1867,7 @@ async fn release_is_idempotent_and_the_last_reference_releases_without_revoking(
         .ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: done.data.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(done.data.binding_id.clone()),
         )
         .await);
     assert_eq!(second.data["outcome"]["outcome"], "already_released");
@@ -1867,10 +1882,9 @@ async fn release_is_idempotent_and_the_last_reference_releases_without_revoking(
         .ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: heimdall_contract::ids::BindingId::from_random_bytes([3; 16]),
-                request_id: None,
-            },
+            ReleaseRequest::binding(heimdall_contract::ids::BindingId::from_random_bytes(
+                [3; 16],
+            )),
         )
         .await);
     assert_eq!(unknown.code, Code::NotFound);
@@ -1893,6 +1907,7 @@ async fn delegate_creates_a_narrower_child_and_refuses_a_wider_or_longer_one() {
         work_id: WorkId::parse(&format!("child-{rid}")).unwrap(),
         request_id: RequestId::parse(rid).unwrap(),
         required_capabilities: RequiredCapabilities::default(),
+        launch_step: false,
     };
     let c = ok(w
         .ops
@@ -2070,6 +2085,7 @@ fn u10_delegate(parent: &EnsureData, rid: &str, until: &str) -> DelegateRequest 
         work_id: WorkId::parse(&format!("child-{rid}")).unwrap(),
         request_id: RequestId::parse(rid).unwrap(),
         required_capabilities: RequiredCapabilities::default(),
+        launch_step: false,
     }
 }
 
@@ -2175,10 +2191,7 @@ async fn u10_a07_releasing_a_parent_with_a_live_child_keeps_it_active_until_the_
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(
@@ -2199,10 +2212,7 @@ async fn u10_a07_releasing_a_parent_with_a_live_child_keeps_it_active_until_the_
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: child.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(child.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&child.grant_id).state, GrantState::Released);
@@ -3120,6 +3130,304 @@ async fn g03_cleanup_of_generation_n_never_deletes_its_replacement_created_at_th
     }
 }
 
+/// ⟨M07 W10 PC4d⟩ The projection resources of [`env_id`]: a key file's row at the
+/// path `keys/<n>.pub` with a fresh file identity, or P's.
+fn pc4d_row(
+    role: heimdall_domain::projection::FileRole,
+    path: &str,
+    ino: u64,
+    generation: u64,
+    desired: heimdall_domain::resource::ResourceState,
+) -> heimdall_domain::resource::ManagedResource {
+    use heimdall_domain::projection::{
+        FileIdentity, ProjectionLocator, Sha256Hex, projection_resource_id,
+    };
+    use heimdall_domain::resource::{
+        ManagedResource, OwnerRef, ResourceGeneration, ResourceKind, ResourceState,
+    };
+    let locator = ProjectionLocator {
+        role,
+        path: path.into(),
+        identity: FileIdentity::Unix {
+            dev: 1,
+            ino,
+            birth: Some(i128::from(ino)),
+        },
+        sha256: Sha256Hex::of(path.as_bytes()),
+    };
+    ManagedResource {
+        id: projection_resource_id(&env_id(), role, path),
+        kind: ResourceKind::ConfigProjection,
+        owner: OwnerRef::Projection {
+            environment: env_id(),
+        },
+        generation: ResourceGeneration(generation),
+        desired,
+        observed: ResourceState::Present,
+        last_operation: None,
+        locator: locator.canonical().unwrap(),
+        updated_at: t0(),
+    }
+}
+
+fn pc4d_identity(
+    r: &heimdall_domain::resource::ManagedResource,
+) -> heimdall_domain::projection::FileIdentity {
+    serde_json::from_str::<heimdall_domain::projection::ProjectionLocator>(&r.locator)
+        .unwrap()
+        .identity
+}
+
+/// The serialized size of `inspect projections` (the whole read) and its resource count.
+async fn pc4d_inspect(w: &World) -> (usize, usize) {
+    use heimdall_contract::request::{InspectRequest, InspectSubject};
+    let r = ok(w
+        .ops
+        .inspect(
+            &unattended(501),
+            InspectRequest {
+                subject: InspectSubject::Projections,
+                preview: None,
+                cwd: None,
+                redact: false,
+                select: None,
+                page: None,
+                request_id: None,
+            },
+        )
+        .await);
+    (
+        serde_json::to_vec(&r.data).unwrap().len(),
+        r.data["projections"].as_array().unwrap().len(),
+    )
+}
+
+/// ⟨M07 W10 PC4d⟩ Key churn keeps the projection record bounded. Each cycle projects a
+/// new key file (`desired: present`), retires it (`desired: absent`, as setup's
+/// `hand_to_cleaner` does) and runs the supervisor's cleanup pass, which deletes the
+/// converged row in the transaction that confirms the file gone. Over 400 cycles (more
+/// retired rows than the ~360 that, kept, push a full live set's `inspect projections`
+/// past its budget, PC4c) the stored rows and the read stay exactly as they were.
+#[tokio::test]
+async fn pc4d_key_churn_leaves_no_converged_projection_row() {
+    use heimdall_domain::projection::FileRole;
+    use heimdall_domain::resource::ResourceState;
+    let w = World::new().await;
+    let cleaner = Arc::new(FakeCleaner::default());
+    let sup = supervisor_with(
+        &w,
+        &cleaner,
+        Arc::new(heimdall_app::reconcile::NoCleanupHook),
+    );
+    let p = pc4d_row(
+        FileRole::ManagedSsh,
+        "/scratch/heimdall/ssh_config",
+        1,
+        1,
+        ResourceState::Present,
+    );
+    w.store
+        .transaction(|tx| tx.put_projection_resource(&p, None))
+        .unwrap();
+    let baseline = pc4d_inspect(&w).await;
+    assert_eq!(baseline.1, 1);
+    const CYCLES: u64 = 400;
+    for cycle in 1..=CYCLES {
+        let path = format!("/scratch/heimdall/keys/SHA256_{cycle:043}.pub");
+        let live = pc4d_row(
+            FileRole::Key,
+            &path,
+            1_000 + cycle,
+            cycle,
+            ResourceState::Present,
+        );
+        let retired = heimdall_domain::resource::ManagedResource {
+            desired: ResourceState::Absent,
+            ..live.clone()
+        };
+        w.store
+            .transaction(|tx| {
+                tx.put_projection_resource(&live, None)?;
+                tx.put_projection_resource(&retired, Some((live.generation, &pc4d_identity(&live))))
+            })
+            .unwrap();
+        cleaner.install(&live.locator, cycle);
+        assert_eq!(
+            pc4d_inspect(&w).await.1,
+            2,
+            "cycle {cycle}: retired, not yet cleaned"
+        );
+        let report = sup.cleanup_pass().await.unwrap();
+        assert_eq!(report.deleted, vec![live.id.clone()], "cycle {cycle}");
+        assert_eq!(
+            cleaner.slot(&live.locator),
+            None,
+            "cycle {cycle}: the file is gone"
+        );
+        assert!(
+            w.store
+                .transaction(|tx| tx.resource(&live.id))
+                .unwrap()
+                .is_none(),
+            "cycle {cycle}: the converged row is deleted"
+        );
+        assert_eq!(pc4d_inspect(&w).await, baseline, "cycle {cycle}");
+    }
+    let rows = w
+        .store
+        .transaction(|tx| tx.projection_resources(&env_id()))
+        .unwrap();
+    assert_eq!(rows, vec![p], "only the live P remains, untouched");
+    // Nothing is left to clean.
+    let again = sup.cleanup_pass().await.unwrap();
+    assert!(again.deleted.is_empty() && again.superseded.is_empty());
+    w.events();
+}
+
+/// ⟨M07 W10 PC4d⟩ A key file re-added after its row was pruned (the same fingerprint, so the
+/// same path and resource ID) gets a new row at a newer generation and is reconciled like
+/// any other; a stale writer at the pruned row's generation and identity can neither
+/// overwrite nor delete it; and a replacement created at the cleanup executor's deletion
+/// boundary survives the executor's converged delete of the generation it planned.
+#[tokio::test]
+async fn pc4d_a_readded_key_file_is_fresh_and_stale_writers_cannot_touch_it() {
+    use heimdall_app::reconcile::{Action, CleanupPoint, plan};
+    use heimdall_domain::projection::FileRole;
+    use heimdall_domain::resource::{ManagedResource, ResourceGeneration, ResourceState};
+    use heimdall_store::StoreError;
+    let path = "/scratch/heimdall/keys/SHA256_readded.pub";
+    let w = World::new().await;
+    let cleaner = Arc::new(FakeCleaner::default());
+    let sup = supervisor_with(
+        &w,
+        &cleaner,
+        Arc::new(heimdall_app::reconcile::NoCleanupHook),
+    );
+    // Generation 3: projected, retired, cleaned and pruned.
+    let old = pc4d_row(FileRole::Key, path, 30, 3, ResourceState::Absent);
+    let old_identity = pc4d_identity(&old);
+    w.store
+        .transaction(|tx| tx.put_projection_resource(&old, None))
+        .unwrap();
+    cleaner.install(&old.locator, 3);
+    assert_eq!(
+        sup.cleanup_pass().await.unwrap().deleted,
+        vec![old.id.clone()]
+    );
+    assert!(
+        w.store
+            .transaction(|tx| tx.resource(&old.id))
+            .unwrap()
+            .is_none()
+    );
+    // Re-added at generation 5 (a later commit: the record's generations only grow).
+    let new = pc4d_row(FileRole::Key, path, 50, 5, ResourceState::Present);
+    assert_eq!(new.id, old.id, "the same path is the same resource");
+    w.store
+        .transaction(|tx| tx.put_projection_resource(&new, None))
+        .unwrap();
+    let stored = w
+        .store
+        .transaction(|tx| tx.resource(&new.id))
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored, new);
+    assert!(stored.generation > old.generation);
+    assert_eq!(
+        plan(&stored),
+        Action::None,
+        "projected and wanted: nothing to do"
+    );
+    assert!(sup.cleanup_pass().await.unwrap().deleted.is_empty());
+    // Stale writers at the pruned row's generation and identity are refused.
+    let stale = ManagedResource {
+        desired: ResourceState::Absent,
+        ..old.clone()
+    };
+    w.store
+        .transaction(|tx| {
+            assert!(matches!(
+                tx.put_projection_resource(&stale, Some((old.generation, &old_identity))),
+                Err(StoreError::GenerationConflict(_))
+            ));
+            assert!(matches!(
+                tx.put_projection_resource(&stale, None),
+                Err(StoreError::GenerationConflict(_))
+            ));
+            assert!(matches!(
+                tx.delete_projection_resource(&old.id, (old.generation, &old_identity)),
+                Err(StoreError::GenerationConflict(_))
+            ));
+            // A wanted row is never pruned, even at its own generation and identity.
+            assert!(matches!(
+                tx.delete_projection_resource(&new.id, (new.generation, &pc4d_identity(&new))),
+                Err(StoreError::GenerationConflict(_))
+            ));
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        w.store
+            .transaction(|tx| tx.resource(&new.id))
+            .unwrap()
+            .unwrap(),
+        new,
+        "the re-added row is unchanged"
+    );
+
+    // Retired again, it is reconciled and pruned like the first time.
+    let retired = ManagedResource {
+        desired: ResourceState::Absent,
+        ..new.clone()
+    };
+    w.store
+        .transaction(|tx| {
+            tx.put_projection_resource(&retired, Some((new.generation, &pc4d_identity(&new))))
+        })
+        .unwrap();
+    cleaner.install(&new.locator, 5);
+    assert_eq!(
+        sup.cleanup_pass().await.unwrap().deleted,
+        vec![new.id.clone()]
+    );
+    assert!(
+        w.store
+            .transaction(|tx| tx.resource(&new.id))
+            .unwrap()
+            .is_none()
+    );
+
+    // At the deletion boundary: generation N+1 replaces N after the guard; the executor's
+    // converged delete is bound to N and leaves N+1's row alone.
+    let w = World::new().await;
+    let cleaner = Arc::new(FakeCleaner::default());
+    let n = pc4d_row(FileRole::Key, path, 70, 7, ResourceState::Absent);
+    w.store
+        .transaction(|tx| tx.put_projection_resource(&n, None))
+        .unwrap();
+    cleaner.install(&n.locator, 7);
+    let hook = Arc::new(ReplaceAt {
+        point: CleanupPoint::Guarded,
+        store: w.store.clone(),
+        cleaner: cleaner.clone(),
+        fired: AtomicUsize::new(0),
+    });
+    let sup = supervisor_with(&w, &cleaner, hook.clone());
+    let report = sup.cleanup_pass().await.unwrap();
+    assert_eq!(hook.fired.load(Ordering::SeqCst), 1);
+    assert!(report.deleted.is_empty(), "{report:?}");
+    assert_eq!(report.superseded, vec![n.id.clone()]);
+    let survivor = w
+        .store
+        .transaction(|tx| tx.resource(&n.id))
+        .unwrap()
+        .unwrap();
+    assert_eq!(survivor.generation, ResourceGeneration(8));
+    assert_eq!(survivor.desired, ResourceState::Present);
+    assert_eq!(survivor.observed, ResourceState::Present);
+    w.events();
+}
+
 /// N06 (b): repeated `AdapterError::Unavailable` is retried only by the single
 /// supervisor executor, with `Backoff` spacing on the continuous clock (0.5 s,
 /// 1 s, 2 s, ... ), capped at `max_attempts` (8) calls, then a stable
@@ -3228,10 +3536,7 @@ async fn g02_a_revoked_child_frees_its_parent_without_revoking_it() {
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&parent.grant_id).state, GrantState::Active);
@@ -3909,10 +4214,7 @@ async fn r136_3_a_child_entering_revoking_releases_its_parent_reference() {
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&parent.grant_id).state, GrantState::Active);
@@ -3965,10 +4267,7 @@ async fn r136_3_an_expired_child_releases_its_parent_reference() {
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&parent.grant_id).state, GrantState::Active);
@@ -4146,10 +4445,7 @@ async fn r136_6_cutoff_direction_and_narrowing_under_uncertain_time() {
         .ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: b.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(b.binding_id.clone()),
         )
         .await);
     assert_eq!(rl.data["grant_state"], "released");
@@ -4825,10 +5121,7 @@ async fn r139_2_a_parent_kept_alive_by_its_child_revalidates_after_an_unrelated_
     ok(w.ops
         .release(
             &unattended(501),
-            ReleaseRequest {
-                binding_id: parent.binding_id.clone(),
-                request_id: None,
-            },
+            ReleaseRequest::binding(parent.binding_id.clone()),
         )
         .await);
     assert_eq!(w.grant(&parent.grant_id).state, GrantState::Active);
@@ -5230,6 +5523,9 @@ async fn r1310_view(w: &World, grant: &heimdall_contract::ids::GrantId) -> serde
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await);
@@ -9327,6 +9623,9 @@ async fn r1320_1_a_pending_cleanup_intent_is_visible_until_its_call_is_made() {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await);
@@ -11290,6 +11589,9 @@ mod m02_integration {
             preview: None,
             cwd: None,
             redact: false,
+            select: None,
+            page: None,
+            request_id: None,
         }
     }
 
@@ -12664,33 +12966,55 @@ mod u0b_adapter_bound {
         assert_eq!(w.fake.hangs_dropped(), 1);
 
         // An uncovered grant's immediate call times out: counted as made (QR17).
-        let w = bounded_world(vec![FakeStep::ApplyThenHang(outcome())], Arc::new(NoFaults)).await;
-        let op = hung_ensure(&w, "u0b-rv-imm").await;
-        // Both immediate calls hang: the cancellation's (the attempt in flight),
-        // and the one after the preparation's own bound.
-        w.fake.arm(FakeStep::HangRevoke);
-        w.fake.arm(FakeStep::HangRevoke);
-        ok(w.ops
-            .cancel(
-                &unattended(501),
-                CancelRequest {
-                    operation_id: op.clone(),
-                },
-            )
-            .await);
-        until("the marker's release", || {
-            w.ops.preparing_operations().is_empty()
+        //
+        // ⟨M07 W10 PC4e⟩ On its own current-thread runtime with tokio's clock paused, so
+        // the three bounds (the preparation's, the cancellation's call, the return
+        // path's call) end in the order of their virtual deadlines. With real time, a
+        // loaded host could start the cancellation's call only after the preparation's
+        // 200 ms bound had passed, and the run then took another path (1 or 2 hangs
+        // dropped, not 3). A paused clock advances only when no task can run and no
+        // `spawn_blocking` work (every store write) is in progress, so no real delay
+        // moves it: the cancellation always comes while the preparation is in flight.
+        std::thread::spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .start_paused(true)
+                .build()
+                .unwrap()
+                .block_on(async {
+                    let w =
+                        bounded_world(vec![FakeStep::ApplyThenHang(outcome())], Arc::new(NoFaults))
+                            .await;
+                    let op = hung_ensure(&w, "u0b-rv-imm").await;
+                    // Both immediate calls hang: the cancellation's (the attempt in flight),
+                    // and the one after the preparation's own bound.
+                    w.fake.arm(FakeStep::HangRevoke);
+                    w.fake.arm(FakeStep::HangRevoke);
+                    ok(w.ops
+                        .cancel(
+                            &unattended(501),
+                            CancelRequest {
+                                operation_id: op.clone(),
+                            },
+                        )
+                        .await);
+                    until("the marker's release", || {
+                        w.ops.preparing_operations().is_empty()
+                    })
+                    .await;
+                    until("the intent's removal", || intent_of(&w, &op).is_none()).await;
+                    assert_eq!(w.fake.hangs_dropped(), 3, "the preparation and both calls");
+                    assert!(
+                        w.fake.revocations.lock().unwrap().is_empty(),
+                        "no call answered"
+                    );
+                    w.fake.release_hangs();
+                    tokio::task::yield_now().await;
+                    assert_eq!(w.fake.work_after_drop(), 0);
+                });
         })
-        .await;
-        until("the intent's removal", || intent_of(&w, &op).is_none()).await;
-        assert_eq!(w.fake.hangs_dropped(), 3, "the preparation and both calls");
-        assert!(
-            w.fake.revocations.lock().unwrap().is_empty(),
-            "no call answered"
-        );
-        w.fake.release_hangs();
-        tokio::task::yield_now().await;
-        assert_eq!(w.fake.work_after_drop(), 0);
+        .join()
+        .unwrap();
     }
 
     /// `u0b_adapter_bound_covers_only_the_adapter_call`. One adapter slot. Two
@@ -14703,6 +15027,9 @@ mod u0b_phase2 {
                     preview: None,
                     cwd: None,
                     redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
                 },
             )
             .await);
@@ -15547,6 +15874,9 @@ mod wave0_fail_closed {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             }))
             .await;
         assert_eq!(inspect.code, Code::Ok);
@@ -15577,6 +15907,9 @@ async fn inspect_operations(w: &World) -> Completed<serde_json::Value> {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await)
@@ -16244,6 +16577,7 @@ fn delegation(
         work_id: WorkId::parse(work).unwrap(),
         request_id: RequestId::parse(rid).unwrap(),
         required_capabilities: RequiredCapabilities::default(),
+        launch_step: false,
     }
 }
 
@@ -16333,4 +16667,456 @@ async fn w0_r03b_equal_delegations_in_a_managed_environment_coalesce() {
             .len(),
         1
     );
+}
+
+// =================================================================================
+// ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `inspect request`, `release --request-ref`, and
+// `inspect bindings`' `request_id`
+// =================================================================================
+
+mod q7_request_view {
+    use super::*;
+    use heimdall_contract::lifecycle::RestoreEpoch;
+    use heimdall_contract::request::{InspectRequest, InspectSubject, LaunchBinding};
+    use heimdall_store::fence::{RequestFence, ledger_digest, restored_before_completion};
+
+    fn rid(s: &str) -> RequestId {
+        RequestId::parse(s).unwrap()
+    }
+
+    fn inspect_request(id: &str) -> InspectRequest {
+        InspectRequest {
+            subject: InspectSubject::Request,
+            preview: None,
+            cwd: None,
+            redact: false,
+            select: None,
+            page: None,
+            request_id: Some(rid(id)),
+        }
+    }
+
+    async fn view(w: &World, caller: &Caller, id: &str) -> serde_json::Value {
+        ok(w.ops.inspect(caller, inspect_request(id)).await).data
+    }
+
+    fn by_request(id: &str) -> ReleaseRequest {
+        ReleaseRequest {
+            binding_id: None,
+            request_id: None,
+            request_ref: Some(rid(id)),
+        }
+    }
+
+    /// A launch's first step: an `ensure` with `launch_step`.
+    fn launch_ensure(id: &str, work: &str) -> EnsureRequest {
+        EnsureRequest {
+            launch_step: true,
+            ..ensure_req(id, work, &[("h1", "deploy")])
+        }
+    }
+
+    /// The launch `bind` of `binding` under `id`.
+    fn launch_bind(binding: &heimdall_contract::ids::BindingId, id: &str) -> BindRequest {
+        BindRequest {
+            binding_id: binding.clone(),
+            form: BindForm::Launch(LaunchBinding {
+                executable: if cfg!(windows) {
+                    r"C:\fixture\bin\tool.exe".into()
+                } else {
+                    "/opt/fixture/bin/tool".into()
+                },
+                holder: None,
+            }),
+            request_id: rid(id),
+        }
+    }
+
+    fn revoke(grant: &heimdall_contract::ids::GrantId, id: &str) -> RevokeRequest {
+        RevokeRequest {
+            grant_id: Some(grant.clone()),
+            request_id: rid(id),
+            target: None,
+        }
+    }
+
+    fn expect(view: &serde_json::Value, state: &str, op: &OperationId, code: &str) {
+        assert_eq!(view["state"], state, "{view}");
+        assert_eq!(view["operation_id"], op.as_str(), "{view}");
+        assert_eq!(view["code"], code, "{view}");
+        assert_eq!(view["request_epoch"], 0, "{view}");
+    }
+
+    fn not_found(view: &serde_json::Value, epoch: u64) {
+        assert_eq!(
+            view,
+            &serde_json::json!({"state": "not_found", "request_epoch": epoch})
+        );
+    }
+
+    /// A completed launch (`run`: the marked first step, then the launch `bind` of its
+    /// binding, both under X) answers the bind's record, and `release --request-ref X` releases
+    /// the first step's binding (the one the bind named); a second release is
+    /// `already_released` with no other effect.
+    #[tokio::test]
+    async fn a_completed_launch_answers_its_bind_and_releases_its_binding() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let first = ok(w.ops.ensure(&me, launch_ensure("q7-run", "q7-run-w")).await);
+        w.clock.advance(MINUTE);
+        let bind = ok(w
+            .ops
+            .bind(&me, launch_bind(&first.data.binding_id, "q7-run"))
+            .await);
+        let bind_op = bind.operation_id.clone().unwrap();
+        assert_ne!(Some(&bind_op), first.operation_id.as_ref());
+        let v = view(&w, &me, "q7-run").await;
+        expect(&v, "completed", &bind_op, bind.code.as_str());
+        let released = ok(w.ops.release(&me, by_request("q7-run")).await);
+        assert_eq!(released.data["binding_id"], first.data.binding_id.as_str());
+        assert_eq!(released.data["outcome"]["outcome"], "released");
+        let again = ok(w.ops.release(&me, by_request("q7-run")).await);
+        assert_eq!(again.data["binding_id"], first.data.binding_id.as_str());
+        assert_eq!(again.data["outcome"]["outcome"], "already_released");
+        // Release is never revoke, by ID or by binding.
+        assert!(w.fake.revocations.lock().unwrap().is_empty());
+        // The release is not keyed under X: the view still answers the bind.
+        expect(
+            &view(&w, &me, "q7-run").await,
+            "completed",
+            &bind_op,
+            bind.code.as_str(),
+        );
+    }
+
+    /// A run interrupted between its steps (the first step under X, no bind) answers the first
+    /// step's record, and its binding is the one a release by X releases.
+    #[tokio::test]
+    async fn an_interrupted_launch_answers_and_releases_its_first_step() {
+        let mut w = World::new().await;
+        let me = unattended(501);
+        let first = ok(w.ops.ensure(&me, launch_ensure("q7-cut", "q7-cut-w")).await);
+        w.restart().await;
+        let op = first.operation_id.clone().unwrap();
+        expect(
+            &view(&w, &me, "q7-cut").await,
+            "completed",
+            &op,
+            first.code.as_str(),
+        );
+        let released = ok(w.ops.release(&me, by_request("q7-cut")).await);
+        assert_eq!(released.data["binding_id"], first.data.binding_id.as_str());
+        assert_eq!(released.data["outcome"]["outcome"], "released");
+    }
+
+    /// The cross-kind residual (a caller error, ADR-0006 §19.5 Q2): `ensure X`, then `revoke X`.
+    /// The view answers the most recently created record; with equal creation times, the
+    /// greater operation ID. A release by X then names the revoke, which made no binding:
+    /// refused, effect `none`, nothing released.
+    #[tokio::test]
+    async fn the_cross_kind_residual_answers_the_most_recent_record() {
+        let w = World::new().await;
+        let me = unattended(501);
+        // Later by creation time.
+        let e = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-x", "q7-x-w", &[("h1", "deploy")]))
+            .await);
+        w.clock.advance(MINUTE);
+        let r = ok(w.ops.revoke(&me, revoke(&e.data.grant_id, "q7-x")).await);
+        let r_op = r.operation_id.clone().unwrap();
+        expect(
+            &view(&w, &me, "q7-x").await,
+            "completed",
+            &r_op,
+            r.code.as_str(),
+        );
+        let refused = err(w.ops.release(&me, by_request("q7-x")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.reason.as_deref(), Some("request_made_no_binding"));
+        assert_eq!(refused.next.action, "fix_request");
+        assert_eq!(refused.effect_status, EffectStatus::None);
+        let binding = w.bindings_for("q7-x-w");
+        assert_eq!(
+            binding[0].state,
+            heimdall_domain::binding::BindingState::Active
+        );
+        // Equal creation times: the greater operation ID.
+        let e = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-tie", "q7-tie-w", &[("h1", "deploy")]))
+            .await);
+        let r = ok(w.ops.revoke(&me, revoke(&e.data.grant_id, "q7-tie")).await);
+        let (e_op, r_op) = (e.operation_id.unwrap(), r.operation_id.unwrap());
+        let (latest, code) = if r_op > e_op {
+            (r_op, r.code)
+        } else {
+            (e_op, e.code)
+        };
+        expect(
+            &view(&w, &me, "q7-tie").await,
+            "completed",
+            &latest,
+            code.as_str(),
+        );
+    }
+
+    /// The view is scoped to the caller's exact namespace: another principal (the local owner
+    /// with its global access included), or the same principal in another role, answers
+    /// `not_found`, and a release by X from either is `NOT_FOUND`, effect `none`.
+    #[tokio::test]
+    async fn another_callers_request_id_is_not_found() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let first = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-mine", "q7-mine-w", &[("h1", "deploy")]))
+            .await);
+        let op = first.operation_id.clone().unwrap();
+        expect(
+            &view(&w, &me, "q7-mine").await,
+            "completed",
+            &op,
+            first.code.as_str(),
+        );
+        for other in [unattended(502), limited(501)] {
+            not_found(&view(&w, &other, "q7-mine").await, 0);
+            let refused = err(w.ops.release(&other, by_request("q7-mine")).await);
+            assert_eq!(refused.code, Code::NotFound);
+            assert_eq!(refused.effect_status, EffectStatus::None);
+        }
+        // Never received.
+        not_found(&view(&w, &me, "q7-never").await, 0);
+        let refused = err(w.ops.release(&me, by_request("q7-never")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.effect_status, EffectStatus::None);
+        assert_eq!(
+            w.bindings_for("q7-mine-w")[0].state,
+            heimdall_domain::binding::BindingState::Active
+        );
+    }
+
+    /// A request awaiting approval is `in_progress` with no code, and a release by its ID is
+    /// `NOT_FOUND` / `request_in_progress`, next `observe` its operation (it made no binding
+    /// yet); a fenced one is `request_made_no_binding`. A fenced key (a restore's `REQUEST_STALE` fence, here a
+    /// fixture fence row) is `completed` with `REQUEST_STALE` and the fence's epoch, whether its
+    /// record was carried (here: the waiting request) or not, and a release by it is refused.
+    /// A found record answers its own epoch, `not_found` the current one.
+    #[tokio::test]
+    async fn in_progress_and_fenced_requests() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let waiting = err(w
+            .ops
+            .ensure(&me, approval_req("q7-wait", "q7-wait-w"))
+            .await);
+        let wait_op = waiting.operation_id.clone().unwrap();
+        let v = view(&w, &me, "q7-wait").await;
+        assert_eq!(
+            v,
+            serde_json::json!({
+                "state": "in_progress",
+                "operation_id": wait_op.as_str(),
+                "request_epoch": 0,
+            })
+        );
+        let refused = err(w.ops.release(&me, by_request("q7-wait")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.reason.as_deref(), Some("request_in_progress"));
+        assert_eq!(refused.next.action, "observe");
+        assert_eq!(refused.next.operation_id.as_ref(), Some(&wait_op));
+        assert_eq!(refused.effect_status, EffectStatus::None);
+        let done = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-old", "q7-old-w", &[("h1", "deploy")]))
+            .await);
+        // The fences, and the epoch raised past them (as a restore does).
+        w.store
+            .transaction(|tx| {
+                for id in ["q7-wait", "q7-gone"] {
+                    tx.insert_request_fence(&RequestFence {
+                        key_digest: ledger_digest(&me.context, "ensure", &rid(id))?,
+                        epoch: RestoreEpoch(1),
+                        answer: restored_before_completion(),
+                        created_at: t0(),
+                        settlement: None,
+                    })?;
+                }
+                tx.raise_restore_epoch_for_test(RestoreEpoch(2))
+            })
+            .unwrap();
+        let v = view(&w, &me, "q7-wait").await;
+        assert_eq!(
+            v,
+            serde_json::json!({
+                "state": "completed",
+                "operation_id": wait_op.as_str(),
+                "code": "REQUEST_STALE",
+                "request_epoch": 1,
+            })
+        );
+        let v = view(&w, &me, "q7-gone").await;
+        assert_eq!(
+            v,
+            serde_json::json!({"state": "completed", "code": "REQUEST_STALE", "request_epoch": 1})
+        );
+        for id in ["q7-wait", "q7-gone"] {
+            let refused = err(w.ops.release(&me, by_request(id)).await);
+            assert_eq!(refused.code, Code::NotFound);
+            assert_eq!(refused.reason.as_deref(), Some("request_made_no_binding"));
+            assert_eq!(refused.next.action, "fix_request");
+            assert_eq!(refused.effect_status, EffectStatus::None);
+        }
+        // The fence is the caller's own: another caller still sees nothing.
+        not_found(&view(&w, &unattended(502), "q7-gone").await, 2);
+        // A record from before the raise keeps its epoch; `not_found` answers the current one.
+        let op = done.operation_id.clone().unwrap();
+        expect(
+            &view(&w, &me, "q7-old").await,
+            "completed",
+            &op,
+            done.code.as_str(),
+        );
+        not_found(&view(&w, &me, "q7-never").await, 2);
+    }
+
+    /// A first step that failed made no binding: a release by its ID is refused, effect
+    /// `none`; the view answers it `completed` with its code.
+    #[tokio::test]
+    async fn a_failed_first_step_is_refused_a_release() {
+        let w = World::with(Setup {
+            script: vec![FakeStep::Fail(
+                heimdall_app::ports::AdapterError::Unavailable("fixture".into()),
+            )],
+            ..Setup::default()
+        })
+        .await;
+        let me = unattended(501);
+        let failed = err(w
+            .ops
+            .ensure(&me, launch_ensure("q7-fail", "q7-fail-w"))
+            .await);
+        let op = failed.operation_id.clone().unwrap();
+        assert_eq!(w.op(&op).state, OperationState::Failed);
+        let v = view(&w, &me, "q7-fail").await;
+        assert_eq!(v["state"], "completed");
+        assert_eq!(v["operation_id"], op.as_str());
+        assert_eq!(v["code"], failed.code.as_str());
+        let refused = err(w.ops.release(&me, by_request("q7-fail")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.reason.as_deref(), Some("request_made_no_binding"));
+        assert_eq!(refused.next.action, "fix_request");
+        assert_eq!(refused.effect_status, EffectStatus::None);
+    }
+
+    /// A kind that makes no binding (a `revoke` alone under X) is refused a release by X
+    /// (`NOT_FOUND` / `request_made_no_binding`), effect `none`; a release naming both or
+    /// neither of a binding and a `request_ref` is `USAGE_ERROR`, effect `none`; `inspect` takes
+    /// a request ID with subject `request` alone.
+    #[tokio::test]
+    async fn the_usage_refusals() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let e = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-e", "q7-e-w", &[("h1", "deploy")]))
+            .await);
+        ok(w.ops.revoke(&me, revoke(&e.data.grant_id, "q7-rev")).await);
+        let refused = err(w.ops.release(&me, by_request("q7-rev")).await);
+        assert_eq!(refused.code, Code::NotFound);
+        assert_eq!(refused.reason.as_deref(), Some("request_made_no_binding"));
+        assert_eq!(refused.next.action, "fix_request");
+        assert_eq!(refused.effect_status, EffectStatus::None);
+        // ⟨ruling R1⟩ Exactly one of `binding_id` and `request_ref`: neither (with or without
+        // the release's own `request_id`) and both (with or without one) are refused.
+        for req in [
+            ReleaseRequest {
+                binding_id: None,
+                request_id: None,
+                request_ref: None,
+            },
+            ReleaseRequest {
+                binding_id: None,
+                request_id: Some(rid("q7-e")),
+                request_ref: None,
+            },
+            ReleaseRequest {
+                binding_id: Some(e.data.binding_id.clone()),
+                request_id: None,
+                request_ref: Some(rid("q7-e")),
+            },
+            ReleaseRequest {
+                binding_id: Some(e.data.binding_id.clone()),
+                request_id: Some(rid("q7-rel")),
+                request_ref: Some(rid("q7-e")),
+            },
+        ] {
+            let refused = err(w.ops.release(&me, req).await);
+            assert_eq!(refused.code, Code::UsageError);
+            assert_eq!(refused.effect_status, EffectStatus::None);
+        }
+        let mut no_id = inspect_request("q7-e");
+        no_id.request_id = None;
+        let mut other_subject = inspect_request("q7-e");
+        other_subject.subject = InspectSubject::Operations;
+        let mut with_preview = inspect_request("q7-e");
+        with_preview.redact = true;
+        for req in [no_id, other_subject, with_preview] {
+            let refused = err(w.ops.inspect(&me, req).await);
+            assert_eq!(refused.code, Code::UsageError);
+        }
+        assert_eq!(
+            w.bindings_for("q7-e-w")[0].state,
+            heimdall_domain::binding::BindingState::Active
+        );
+    }
+
+    /// `inspect bindings` shows a binding's `request_id` to its exact caller only: the local
+    /// owner of another principal (global access) and the same principal in another role list
+    /// the binding without it. A binding written without the field (every binding before it
+    /// existed) reads, and re-encodes byte-identically.
+    #[tokio::test]
+    async fn bindings_show_their_request_id_to_their_own_caller_only() {
+        let w = World::new().await;
+        let me = unattended(501);
+        let e = ok(w
+            .ops
+            .ensure(&me, ensure_req("q7-b", "q7-b-w", &[("h1", "deploy")]))
+            .await);
+        let bid = e.data.binding_id.as_str();
+        let bindings = |caller: Caller| {
+            let w = &w;
+            async move {
+                let req = InspectRequest {
+                    request_id: None,
+                    subject: InspectSubject::Bindings,
+                    ..inspect_request("q7-b")
+                };
+                ok(w.ops.inspect(&caller, req).await).data["bindings"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|b| b["binding_id"] == bid)
+                    .cloned()
+                    .expect("listed")
+            }
+        };
+        assert_eq!(bindings(unattended(501)).await["request_id"], "q7-b");
+        for other in [unattended(502), limited(501)] {
+            let item = bindings(other).await;
+            assert!(item.get("request_id").is_none(), "{item}");
+        }
+        assert_eq!(
+            w.bindings_for("q7-b-w")[0].request_id.as_ref(),
+            Some(&rid("q7-b"))
+        );
+        // The pre-field document shape.
+        let mut old = w.bindings_for("q7-b-w")[0].clone();
+        old.request_id = None;
+        let text = serde_json::to_string(&old).unwrap();
+        assert!(!text.contains("request_id"), "{text}");
+        let decoded: heimdall_domain::binding::BindingRecord = serde_json::from_str(&text).unwrap();
+        assert_eq!(decoded.request_id, None);
+        assert_eq!(serde_json::to_string(&decoded).unwrap(), text);
+    }
 }

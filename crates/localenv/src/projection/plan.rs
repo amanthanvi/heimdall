@@ -172,11 +172,14 @@ pub fn preview(
     intent
         .validate()
         .map_err(|e| PreviewError::Unavailable(e.to_string()))?;
+    // ⟨M07 W10 PC4e⟩ Above every record item and every resource row (a failed attempt's
+    // rows carry its generation without a record item), so a retry is strictly newer.
     let generation = spec
         .record
         .as_ref()
         .and_then(|r| r.items.values().map(|i| i.generation).max())
         .unwrap_or(0)
+        .max(spec.generation_floor)
         .checked_add(1)
         .ok_or_else(|| PreviewError::Unavailable("generation overflow".to_owned()))?;
     let distribution_git = distribution_git_only(config, intent)?;
@@ -2299,6 +2302,15 @@ impl<'a> Builder<'a> {
     }
 
     /// A whole-file step, or `None` when the file already holds exactly these bytes.
+    ///
+    /// ⟨M07 W10 PC4e⟩ Except a file handed to the cleaner ([`Self::retired`]: a committed
+    /// rollback's P or key file, a file a failed attempt exchanged into place), which
+    /// holds these bytes but whose row is `desired: absent`: it is re-staged
+    /// ([`Self::recommit_step`]), written fresh with the same bytes, so it gets a new
+    /// identity, and committed with this generation, so its row is `desired: present`
+    /// again. It is never adopted: the cleaner deletes by the identity and digest its row
+    /// names (`cleaner::delete_locator`), so a file kept under the retired identity could
+    /// be deleted after this commit; a re-staged one cannot be.
     fn whole_step(
         &mut self,
         role: FileRole,
@@ -2308,7 +2320,10 @@ impl<'a> Builder<'a> {
         let current = self.read(role, path)?;
         let target = rendered.sha256();
         if current.as_deref().map(Sha256Hex::of).as_ref() == Some(&target) {
-            return Ok(None);
+            if !self.retired(path) {
+                return Ok(None);
+            }
+            return self.recommit_step(role, path, rendered).map(Some);
         }
         let name = file_name(path)?;
         let staged = self.staged_name(&name)?;
@@ -2328,6 +2343,26 @@ impl<'a> Builder<'a> {
             staged_name: Some(staged),
             displaced_name: displaced,
         }))
+    }
+
+    /// ⟨M07 W10 PC4e⟩ Whether `path` is a file handed to the cleaner
+    /// ([`ProjectionSpec::retired_paths`]). Compared as the resource rows compare paths
+    /// (`projection_resource_id` hashes the path string the step names), and on Windows
+    /// also across case and separators, so a spelling the rows do not tell apart is
+    /// never missed: a needless re-stage costs a write, a missed one a live file.
+    fn retired(&self, path: &Path) -> bool {
+        let windows = self.config.platform.is_windows();
+        let key = |p: &str| {
+            if windows {
+                p.replace('/', "\\").to_lowercase()
+            } else {
+                p.to_owned()
+            }
+        };
+        let Some(path) = path.to_str().map(key) else {
+            return false;
+        };
+        self.spec.retired_paths.iter().any(|r| key(r) == path)
     }
 
     /// ⟨§17.22 item 16 (R2F-Q2)⟩ Whether any alias's pair has a stored preference whose
@@ -3774,6 +3809,8 @@ mod tests {
             aliases: Vec::new(),
             record: None,
             consent: ConsentRecord::default(),
+            generation_floor: 0,
+            retired_paths: Vec::new(),
         };
         (config, spec)
     }
@@ -4100,6 +4137,8 @@ mod own_removal {
                 items,
             }),
             consent: ConsentRecord::default(),
+            generation_floor: 0,
+            retired_paths: Vec::new(),
         };
         let intent = PreviewIntent::Rollback {
             keep_key_files: true,

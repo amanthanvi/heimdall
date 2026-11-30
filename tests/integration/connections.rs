@@ -949,6 +949,7 @@ mod unix {
                 created_at: Timestamp::now(),
                 released_at: None,
                 state: BindingState::Active,
+                request_id: None,
             };
             let origin = GrantOrigin {
                 profile: ProfileId::parse("dev").unwrap(),

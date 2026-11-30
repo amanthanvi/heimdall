@@ -262,6 +262,11 @@ elif args[:2] == ["access", "ensure"]:
     if options == ["--require-unattended"]:
         refuse("CAPABILITY_UNAVAILABLE", "narrow_request", 4,
                effect="partial" if mode == "effect" else "none")
+    if profile == "said-no":  # the person denied the decision the request waited on
+        emit("CAPABILITY_UNAVAILABLE", 4,
+             {"error": {"code": "CAPABILITY_UNAVAILABLE", "effect_status": "none",
+                        "reason": "decision_denied", "next": {"action": "none"}}},
+             {"action": "none"}, state="failed", operation_id=OP)
     if options == ["--pair", "h3:deploy"]:
         if mode == "approval-code":
             refuse("APPROVAL_REQUIRED", "observe", 3, decision_ref=DECISION, operation_id=OP)
@@ -1920,6 +1925,22 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(record["final_state"], {"state": "failed", "code": "CAPABILITY_UNAVAILABLE"})
         self.assertTrue(record["transitions"][-1]["by_table"])
 
+    def test_a_request_the_person_said_no_to_is_reported_and_never_asked_again(self):
+        # ADR-0006 §19.5 Q3: `CAPABILITY_UNAVAILABLE`, `decision_denied`, next `none`,
+        # answered to the request itself. The goal fails with the code, after one call
+        # and no handoff; nothing is narrowed or sent again.
+        record = h2.run_goal(self.planner(), self.access("said-no"))
+        self.assertFalse(record["success"])
+        self.assertEqual(self.path(record), [("start", "CAPABILITY_UNAVAILABLE", "none", "failed")])
+        self.assertEqual(record["final_state"], {"state": "failed", "code": "CAPABILITY_UNAVAILABLE"})
+        self.assertTrue(record["transitions"][-1]["by_table"])
+        self.assertEqual((record["calls"], record["human_handoffs"], record["invalid_retries"]),
+                         (1, 0, 0))
+        self.assertEqual(self.handoffs, [])
+        # Expected, with effect `none`, it is the refusal the goal asked to see.
+        record = h2.run_goal(self.planner(), self.access("said-no", expect_refusal="CAPABILITY_UNAVAILABLE"))
+        self.assertTrue(record["success"], record)
+
     def test_an_operation_that_is_still_going_is_not_read_as_ended(self):
         # M07-W5-R02, away from a release: the view says `running` and carries
         # `ACCESS_READY` with a binding. Nothing is ready, and nothing is held.
@@ -2388,6 +2409,21 @@ class PlannerTests(unittest.TestCase):
         # Each binding was released once, the newest first.
         self.assertEqual(self.calls()[len(held):], [["access", "release", binding]
                                                     for binding in reversed(held)])
+
+    def test_a_release_answer_that_may_have_run_is_uncertain_never_refused(self):
+        # Ruled 2026-11-28 (D19/PC4): a release answered with an error whose effect says it
+        # may have run (`applied` or `unknown`, as `response_too_large` after dispatch does)
+        # is read by its effect, never refused from the code alone. Effect `none` is still
+        # a refusal.
+        for effect, reading in (("applied", h2.UNCERTAIN), ("unknown", h2.UNCERTAIN),
+                                ("none", h2.REFUSED)):
+            with self.subTest(effect=effect):
+                facts = {"code": "USAGE_ERROR",
+                         "next": {"action": "observe", "operation_id": "op_sample"},
+                         "data": {"error": {"effect_status": effect,
+                                            "reason": "response_too_large"}}}
+                answer = h2.Reading("USAGE_ERROR", "observe", effect, facts)
+                self.assertEqual(h2.release_says("release", answer, True), reading)
 
     def test_a_refused_release_is_recorded_and_the_rest_are_still_released(self):
         many = "binding_many_{}".format

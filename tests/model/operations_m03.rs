@@ -388,6 +388,7 @@ fn ensure_req(request_id: &str, pairs: &[(&str, &str)]) -> EnsureRequest {
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 
@@ -1313,13 +1314,32 @@ async fn pending_projection_refused_only_for_managed_only_minimums() {
     // An ordinary request resolves to the existing mechanism.
     let fine = ok(w.ensure(ensure_req("r9-fine", &[("h1", "deploy")])).await);
     assert_eq!(fine.data.credential_mechanism, "fake_agent");
-    // Without a pending projection the same minimum is M01's refusal (no M03 reason).
+    // Without a pending projection the same minimum is M01's refusal, with no M03 reason:
+    // ⟨M07 W10 Q3; ADR-0006 §19.5 Q3⟩ `mechanism_minimum_unmet` ("ask for less"), with the
+    // next action the reason table gives it and no effect.
     let mut plain = ensure_req("r9-plain", &[("h2", "deploy")]);
     plain.required_capabilities.destination_scope_at_least =
         Some(DestinationScopeEnforcement::VerifiedServerPrincipals);
     let e = err(w.ensure(plain).await);
     assert_eq!(e.code, Code::CapabilityUnavailable);
-    assert_eq!(e.reason, None);
+    assert_eq!(
+        e.reason.as_deref(),
+        Some(heimdall_contract::envelope::reason::MECHANISM_MINIMUM_UNMET)
+    );
+    assert_eq!(e.next.action, table_next(&e), "{e:?}");
+    assert_eq!(e.next.action, "narrow_request");
+    assert_eq!(e.effect_status, EffectStatus::None);
+}
+
+/// The `next.action` the reason table (`schema show reasons`) gives `e`'s reason under its
+/// code.
+fn table_next(e: &OpError) -> &'static str {
+    let reason = e.reason.as_deref().expect("a reason");
+    heimdall_contract::reasons::rows()
+        .into_iter()
+        .find(|r| r.reason == reason && r.code == e.code.as_str())
+        .map(|r| r.next_action)
+        .expect("the reason is a row of the table under its code")
 }
 
 fn m02_hash(req: &EnsureRequest) -> RequestHash {

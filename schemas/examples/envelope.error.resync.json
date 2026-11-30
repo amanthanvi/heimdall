@@ -9,10 +9,11 @@
       "effect_status": "none",
       "retryable": false,
       "resource": {"kind": "environment"},
-      "next": {"action": "resync", "cursor": "Y3Vyc29yLXNuYXBzaG90"},
-      "message": "cursor expired; resume from the snapshot cursor"
+      "reason": "history_trimmed",
+      "next": {"action": "resync"},
+      "message": "the events after this cursor cannot be paged (history_trimmed); take a fresh snapshot (no cursor) and continue from its cursor"
     }
   },
   "warnings": [],
-  "next": {"action": "resync", "cursor": "Y3Vyc29yLXNuYXBzaG90"}
+  "next": {"action": "resync"}
 }

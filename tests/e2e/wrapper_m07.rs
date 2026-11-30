@@ -69,7 +69,8 @@ const OPERATIONS: &str = "operation_state_changed";
 const CURRENT: &str = "1";
 const EXTRA_CAPABILITY: &str = "wrapper-unknown/1";
 
-// Baseline CLI and driver vocabulary. U3/U4b can replace the explicit endpoint seam.
+// Baseline CLI and driver vocabulary. The driver's endpoint and environment come from
+// `service status`'s verified discovery (ADR-0013 §8, D12).
 mod names {
     pub const RUN: &[&str] = &["service", "run", "--detach"];
     pub const STATUS: &[&str] = &["--json", "service", "status"];
@@ -77,8 +78,10 @@ mod names {
     pub const APPROVE: &[&str] = &["--json", "decision", "approve"];
     pub const SHOW_SCHEMA: &[&str] = &["schema", "show"];
     pub const CONTROL: &str = "run/control.sock";
+    pub const CONTROL_ENDPOINT: &str = "control_endpoint";
     pub const HELLO: &str = "hello";
     pub const REQUEST: &str = "request";
+    pub const INSPECT_ALL: &str = "inspect_all";
     pub const ATTEND: &str = "attend";
     pub const SUBSCRIBE: &str = "subscribe";
     pub const STEP: &str = "step";
@@ -152,6 +155,8 @@ struct World {
     ssh_home: PathBuf,
     bin: PathBuf,
     environment: Option<String>,
+    /// ⟨M07 S2-07; D12⟩ The control endpoint `service status` reported it connected to.
+    control_endpoint: Option<PathBuf>,
 }
 
 impl World {
@@ -174,6 +179,7 @@ impl World {
             ssh_home,
             bin,
             environment: None,
+            control_endpoint: None,
         };
         world.check_env(&world.command(&world.bin));
         world
@@ -312,7 +318,12 @@ impl World {
             let service = self.service.as_mut().unwrap();
             if status.status.success() {
                 let data = &parse(&status.stdout)["data"];
+                // Discovery (D12): the verified peer's PID, the endpoint connected to.
                 assert_eq!(data["pid"].as_u64(), Some(u64::from(service.0.id())));
+                assert!(data["protocol"].is_u64(), "{data}");
+                let endpoint = PathBuf::from(field(data, names::CONTROL_ENDPOINT));
+                assert_eq!(endpoint, self.heimdall_home.join(names::CONTROL));
+                self.control_endpoint = Some(endpoint);
                 let environment = field(data, "environment_id");
                 if let Some(previous) = &self.environment {
                     assert!(
@@ -369,7 +380,10 @@ impl World {
             std::fs::write(dir.join(name), source).unwrap();
         }
         let script = dir.join("journey.py");
-        let path = self.heimdall_home.join(names::CONTROL);
+        let path = self
+            .control_endpoint
+            .clone()
+            .expect("start the runtime first");
         let output = tempfile::NamedTempFile::new_in(&self.home.root).unwrap();
         let error = tempfile::tempfile_in(&self.home.root).unwrap();
         let mut process = self.spawn(
@@ -605,6 +619,20 @@ fn hello_inspect_and_version_skew() {
     let inspect = driver.request(names::INSPECT, json!({"subject":"destinations"}));
     code(&inspect, "OK");
     assert!(inspect["data"]["items"].is_array());
+    // ⟨PC4b⟩ The whole list by its pages (`pages/1`): the same items, no page fields.
+    let all = driver.call(names::INSPECT_ALL, json!({"subject":"destinations"}));
+    code(&all["result"], "OK");
+    let by_id = |items: &Value| {
+        let mut items = items.as_array().unwrap().clone();
+        items.sort_by_key(|i| i["destination_id"].as_str().unwrap().to_owned());
+        items
+    };
+    assert_eq!(
+        by_id(&all["result"]["data"]["items"]),
+        by_id(&inspect["data"]["items"])
+    );
+    assert!(all["result"]["data"].get("more").is_none());
+    assert!(all["result"]["data"].get("next_page_token").is_none());
     for options in [
         json!({"major":"2"}),
         json!({
@@ -837,6 +865,14 @@ fn event_checkpoint_survives_disconnect_and_resumes_the_same_filter() {
     assert!(resumed["sent"][0]["filter"] == filter);
     assert!(resumed["sent"][0]["from_cursor"] == previous);
     assert!(resumed["head"]["snapshot"].is_null());
+    // ⟨rev7; D6⟩ A backlog start: the head counts the missed frames exactly (at least the
+    // offline ensure's), and names no restart reason.
+    assert!(
+        resumed["head"]["backlog"].as_u64().is_some_and(|n| n >= 1),
+        "{}",
+        resumed["head"]
+    );
+    assert!(resumed["head"].get("resync_reason").is_none());
     assert!(resumed["cursor"] == previous);
     assert_eq!(resumed["applied"], json!([]));
     let checkpoint = applied_event(&mut driver, field(&second, "operation_id"));
@@ -885,6 +921,13 @@ fn expired_history_recovers_with_one_subscription_and_replacement_snapshot() {
     loop {
         let page = driver.request(names::EVENTS, json!({"cursor":checkpoint,"filter":filter}));
         if page["code"] == "RESYNC_REQUIRED" {
+            // ⟨rev7; PC10⟩ Its reason, and no cursor: the recovery is a fresh snapshot.
+            assert_eq!(page["data"]["error"]["reason"], "history_trimmed", "{page}");
+            assert!(page["next"].get("cursor").is_none(), "{page}");
+            assert!(
+                page["data"]["error"]["next"].get("cursor").is_none(),
+                "{page}"
+            );
             break;
         }
         code(&page, "OK");

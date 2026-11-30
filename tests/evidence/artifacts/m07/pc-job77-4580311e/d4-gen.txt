@@ -1,0 +1,57 @@
+   Compiling heimdall v0.1.0-m01 (<R>\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.37s
+     Running ..\..\tests\e2e\store_generations_cli.rs (target\debug\deps\e2e_store_generations-df03c77a72e126e6.exe)
+
+running 1 test
+===== JOB77-DIAG uninstall envelope =====
+{"schema_version":"1","state":"failed","code":"SERVICE_UNAVAILABLE","data":{"error":{"code":"SERVICE_UNAVAILABLE","effect_status":"unknown","message":"the runtime connection was lost","next":{"action":"retry_after"},"retryable":true}},"warnings":[],"next":null}
+===== JOB77-DIAG CLI stderr (last 200 of 6) =====
+JOB77-DIAG request: kind="uninstall_fence.acquire"
+JOB77-DIAG request: kind="inspect"
+JOB77-DIAG page request: subject=Operations page=0 token_len=None limit=Some(500)
+JOB77-DIAG request: kind="inspect"
+JOB77-DIAG transport failure: connection closed mid-frame / Truncated
+JOB77-DIAG page answer: page=0 code=ServiceUnavailable items=None more=None next_token=false
+===== JOB77-DIAG log dir: ["heimdall.log"] =====
+===== JOB77-DIAG runtime log, matching lines =====
+----- heimdall.log -----
+2026-11-30T06:51:54.719431Z  INFO heimdall_runtime::service: the request fence is ready restore_epoch=0
+2026-11-30T06:51:54.719749Z  WARN heimdall_runtime::service: time is uncertain at start-up; activation is stopped
+2026-11-30T06:51:54.753935Z  WARN heimdall_runtime::supervisor: time is uncertain; activation, signing and issuance are stopped
+===== JOB77-DIAG runtime log, last 200 of 8 =====
+----- heimdall.log -----
+redacted diagnostics2026-11-30T06:51:54.709461Z  INFO heimdall::service_cmd: the runtime starts prestart_ms=83
+2026-11-30T06:51:54.719180Z  INFO heimdall_runtime::service: the state store was opened began=Served
+2026-11-30T06:51:54.719431Z  INFO heimdall_runtime::service: the request fence is ready restore_epoch=0
+2026-11-30T06:51:54.719749Z  WARN heimdall_runtime::service: time is uncertain at start-up; activation is stopped
+2026-11-30T06:51:54.737152Z  INFO heimdall_runtime::service: the runtime advertised its endpoints store_ms=9 projection_ms=5 recovery_ms=3 managed_ms=5 advertise_ms=3 total_ms=27
+2026-11-30T06:51:54.737195Z  INFO heimdall_runtime::service: runtime started
+2026-11-30T06:51:54.753935Z  WARN heimdall_runtime::supervisor: time is uncertain; activation, signing and issuance are stopped
+===== JOB77-DIAG end =====
+
+thread 'uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings' (45436) panicked at crates\heimdall\..\..\tests\e2e\store_generations_cli.rs:1082:5:
+uninstall --json failed: Output { status: ExitStatus(ExitStatus(5)), stdout: "{\"schema_version\":\"1\",\"state\":\"failed\",\"code\":\"SERVICE_UNAVAILABLE\",\"data\":{\"error\":{\"code\":\"SERVICE_UNAVAILABLE\",\"effect_status\":\"unknown\",\"message\":\"the runtime connection was lost\",\"next\":{\"action\":\"retry_after\"},\"retryable\":true}},\"warnings\":[],\"next\":null}\n", stderr: "JOB77-DIAG request: kind=\"uninstall_fence.acquire\"\nJOB77-DIAG request: kind=\"inspect\"\nJOB77-DIAG page request: subject=Operations page=0 token_len=None limit=Some(500)\nJOB77-DIAG request: kind=\"inspect\"\nJOB77-DIAG transport failure: connection closed mid-frame / Truncated\nJOB77-DIAG page answer: page=0 code=ServiceUnavailable items=None more=None next_token=false\n" }
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_store_generations::uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings
+             at <R>\c1\tests\e2e\store_generations_cli.rs:1082
+   3: e2e_store_generations::uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings::closure$0
+             at <R>\c1\tests\e2e\store_generations_cli.rs:924
+   4: core::ops::function::FnOnce::call_once<e2e_store_generations::uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   5: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+test uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings ... FAILED
+
+failures:
+
+failures:
+    uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.04s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_store_generations`

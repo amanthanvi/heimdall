@@ -99,6 +99,40 @@ Short, and meant to be read once.
   exactly.** `heimdall doctor` and `heimdall setup` report a user `Host` line naming a managed
   alias as a literal (letter case aside). A wildcard pattern (`Host web*`) or a `Match` block
   that would also cover the alias is not reported.
+- **A managed SSH file another program edits while `setup apply` updates it is not taken
+  over.** The update is refused, and later applies refuse with `managed_file_edited`. Run the
+  rollback the message names: it keeps the edited file as `ssh_config.hm-conflict-<generation>`.
+  Then apply again.
+- **A key file an update no longer uses stays until a rollback or uninstall.** It stays on disk
+  and in Heimdall's record of the files it manages until `heimdall setup rollback` (without
+  `--keep-key-files`) or `heimdall uninstall` removes it.
+- **A few views still come from one answer of at most 768 KiB.** The list commands read in
+  pages, but a few views read one list whole. Past its threshold each refuses with
+  `response_too_large` (exit 2), and nothing changes:
+  - `status` (its operation counts) refuses at about 2,000 unfinished operations; finished
+    ones are counted, never listed. Operations stay unfinished only as `outcome_unknown`,
+    while something they need to reconcile, such as a provider, is unreachable. Make it
+    reachable again, then run `heimdall service stop` and any command: the restarted runtime
+    reconciles each one from its own records.
+  - `access default-profile`, setup's offer and the TUI's Settings read every policy, and
+    refuse at about 1,300 policies. Remove the saved policies you no longer use: run `heimdall
+    project untrust` in each workspace you no longer trust.
+  - A harness or script that runs `heimdall inspect bindings` reads every live binding, and
+    refuses at about 1,200 of them. Release the bindings you are done with.
+  - `setup status`, `connect` and `run`'s pre-launch check, uninstall and the TUI's
+    projection state read the record of every file Heimdall projects. A retired key file's
+    record is deleted once cleanup has finished with the file, either removed or left in place
+    because it changed, so replacing keys does not grow this read: it stays under about 525 KiB. Only the records of files whose removal keeps
+    failing stay, and about 360 of them beside the largest set of live files make the
+    read refuse. Fix what blocks the removal, then run `heimdall service stop` and any
+    command: the restarted runtime tries each removal again.
+  - A limited runner's `environment status` reads that runner's one environment record, which
+    is under 2 KiB.
+- **Only a policy's newest 32 applied revisions are shown.** `heimdall inspect policies` and
+  the TUI's policy history list the newest 32 revisions of each policy. `inspect policies` gives
+  the total (`history_total`) and says when older ones are left out (`history_truncated`); the
+  TUI's policy history pane does not say that the list is cut. Heimdall keeps the older
+  revisions in its records, but no command shows them in 1.0.
 - **Writing a support bundle needs you present.** `heimdall support bundle --out <file>`
   writes only after you see the bundle at a terminal and type yes; there is no way to write
   one without a terminal in 1.0. Scripts and agents use `heimdall support bundle --preview`,
@@ -120,6 +154,16 @@ Short, and meant to be read once.
 - **The Iroh transport is not in this release.** It is a preview you can build from source
   (`cargo build --features iroh`), with no support claim. Direct and jump routes work without it.
   A route can still list an Iroh leg; this release skips that leg and tries the route's others.
+- **The shell hook runs the `heimdall` that printed it, by its full path.** If you move,
+  reinstall or upgrade `heimdall` to another path (a package manager's versioned directory, for
+  example), already-open shells' hooks stay silent; open a new shell, or run `heimdall shell
+  init` again.
+- **A bare `heimdall` in your shell's startup line is found through `PATH` once, when the shell
+  starts.** Use the line `heimdall shell init --help` prints: it names `heimdall` by its full
+  path.
+- **An Iroh endpoint cannot bind a zoned IPv6 address.** An interface bind address takes no
+  zone (`%…`), so `fe80::1%2` is refused when you set it. A route's direct addresses can still
+  name a link-local address with a numeric zone.
 - **A remote runner you cannot reach hears about a revoke, pause or cutoff when it reconnects.**
   Until then its certificates already issued stay valid until they expire; the status view
   shows the latest such expiry.

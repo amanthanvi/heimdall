@@ -445,6 +445,72 @@ fn wider_or_longer_request_launches_nothing() {
     w.stop_runtime();
 }
 
+/// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2⟩ A standalone `access delegate` and a
+/// `run --parent-binding` under the same request ID are two requests: the run's `delegate`
+/// (marked `launch_step`) is `REQUEST_CONFLICT`, `next: new_request_id`, before any effect.
+/// No grant is created, the program never runs, and the standalone child is not adopted.
+#[cfg(unix)]
+#[test]
+fn a_standalone_delegate_then_run_parent_binding_under_its_request_id_is_refused() {
+    let w = world();
+    let parent = w.ensure_on(&w.profile_of(0), "m05-q2-parent", "m05-q2-parent-req");
+    let parent_binding = parent["binding_id"].as_str().unwrap().to_owned();
+    let first = w.pairs[0].pair_arg();
+    let delegated = w.cli(&[
+        "--json",
+        "access",
+        "delegate",
+        "--parent",
+        &parent_binding,
+        "--pair",
+        &first,
+        "--work-id",
+        "m05-q2-child",
+        "--request-id",
+        "m05-q2-child",
+    ]);
+    assert_eq!(delegated.code, 0, "{delegated:?}");
+    let grants = || {
+        w.open_store()
+            .transaction(|tx| tx.grants_due(heimdall_contract::Timestamp::MAX))
+            .unwrap()
+            .len()
+    };
+    let before = grants();
+    let dir = w.subdir("q2");
+    let instructions = dir.join("instructions.json");
+    std::fs::write(
+        &instructions,
+        serde_json::to_vec(&serde_json::json!({
+            "ssh_add": world::openssh("ssh-add"),
+            "logins": [],
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let meta = dir.join("run.ndjson");
+    let out = run_child(
+        &w,
+        &parent_binding,
+        &[
+            "--scope",
+            &first,
+            "--request-id",
+            "m05-q2-child",
+            "--meta-file",
+            meta.to_str().unwrap(),
+        ],
+        Some(&instructions),
+    );
+    assert_ne!(out.code, 0, "{out:?}");
+    let env = envelope(&out.stderr);
+    assert_eq!(env["code"], "REQUEST_CONFLICT", "{env}");
+    assert_eq!(env["next"]["action"], "new_request_id", "{env}");
+    assert!(!dir.join("result.json").exists(), "the program never ran");
+    assert_eq!(grants(), before, "no grant was created");
+    w.stop_runtime();
+}
+
 /// Flag rules, before any runtime contact or home creation (every platform).
 #[test]
 fn parent_binding_flags_are_validated_before_any_runtime_contact() {

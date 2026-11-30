@@ -31,7 +31,10 @@ class JourneyClient(Client):
 
 class Journey:
     def __init__(self, endpoint, environment):
-        # U3/U4b: verified-hello discovery is held. Both values come from the harness.
+        # Both values come from the harness, which reads them from `heimdall service status
+        # --json` (ADR-0013 §8 "Discovery", D12): `data.control_endpoint` and
+        # `data.environment_id`, from the CLI's verified connection. The client checks the
+        # endpoint and the hello's environment ID again itself.
         self.endpoint = endpoint
         self.environment = environment
         self.stream = None
@@ -53,12 +56,19 @@ class Journey:
             result = client.request(kind, **fields)
             return {"result": result, "requests_sent": len(client.sent)}
 
-    def attend(self):
-        # Only this denial probe sends Attend. The wrapper allowlist never sends it.
+    def inspect_all(self, subject, fields=None):
+        # Every item of a list, read by its pages (`Client.inspect_all`).
         with self.connect() as client:
-            before = client.request("inspect", subject="bindings")
+            result = client.inspect_all(subject, **(fields or {}))
+            return {"result": result, "requests_sent": len(client.sent)}
+
+    def attend(self):
+        # Only this denial probe sends Attend. The wrapper allowlist never sends it. The
+        # bindings are read whole by their pages, before and after.
+        with self.connect() as client:
+            before = client.inspect_all("bindings")
             denied = client._result(client._exchange("attend"))
-            after = client.request("inspect", subject="bindings")
+            after = client.inspect_all("bindings")
             return {"before": before, "denied": denied, "after": after}
 
     def subscribe(self, filter=None):
@@ -79,7 +89,8 @@ class Journey:
         return {**self.stream_state(), "head": head, "sent": self.stream_client.sent}
 
     def stream_state(self):
-        return {"cursor": self.stream.cursor, "ending": self.stream.ending, "applied": self.applied}
+        return {"cursor": self.stream.cursor, "ending": self.stream.ending, "gap": self.stream.gap,
+                "applied": self.applied}
 
     def step(self):
         self.applied.clear()
@@ -124,6 +135,7 @@ class Journey:
 COMMANDS = {
     "hello": Journey.hello,
     "request": Journey.request,
+    "inspect_all": Journey.inspect_all,
     "attend": Journey.attend,
     "subscribe": Journey.subscribe,
     "step": Journey.step,

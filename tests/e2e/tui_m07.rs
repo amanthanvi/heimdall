@@ -755,8 +755,11 @@ mod pty {
 
         /// How many destinations the catalog lists (the imported ones and the test
         /// configuration's fixture destinations).
+        /// ⟨PC4b⟩ Through `destination list --json`, which reads the whole catalog by
+        /// traversal (a raw `inspect destinations` of a catalog over 768 KiB is refused
+        /// `response_too_large`, ADR-0013 §6.1): every destination, each exactly once.
         fn destination_count(&self) -> usize {
-            let v = self.json(&["--json", "inspect", "destinations"]);
+            let v = self.json(&["--json", "destination", "list"]);
             ["items", "destinations"]
                 .iter()
                 .find_map(|k| v["data"][k].as_array())
@@ -1239,10 +1242,12 @@ mod pty {
     /// 79 ms for 5000 managed rows in the review's TestBackend probe.)
     ///
     /// **Why 4000 and not 5000.** A managed destination is about 254 bytes of `inspect
-    /// destinations`, and one answer is one control frame of at most 1 MiB: at 5000 the
-    /// runtime answers `INTERNAL_ERROR`, "response exceeds the frame limit" (observed
-    /// here; U3's D19 and paged loading are later work), and the TUI then has no
-    /// connection rows at all. 4000 is the largest round catalog the runtime can list.
+    /// destinations`, and one answer was one control frame of at most 1 MiB: at 5000 the
+    /// runtime answered `INTERNAL_ERROR`, "response exceeds the frame limit" (observed
+    /// before U3's D19), and the TUI then had no connection rows at all. ⟨PC4b⟩ The TUI and
+    /// `destination list` now read the catalog by traversal, so a catalog over one answer's
+    /// 768 KiB budget (this one: 4000 managed destinations) loads whole; the round catalog
+    /// stays 4000 so the samples stay comparable with the earlier runs.
     #[test]
     fn a20_key_latency_settings_and_activity() {
         const MANAGED: usize = 4000;

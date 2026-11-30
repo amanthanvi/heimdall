@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ResponseTooLarge",
-  "description": "⟨rev7⟩ The typed detail of a `USAGE_ERROR` / `response_too_large` refusal (ADR-0013 §4,\nD19). **Standalone, not attached:** `ErrorDetail` gains these fields in the change that\nemits them (U3, PC4), with the CLI and the wrapper.",
+  "description": "⟨rev7⟩ The typed detail of a `USAGE_ERROR` / `response_too_large` refusal (ADR-0013 §4,\nD19). **Attached** (PC1, PC4): [`ErrorDetail`] carries `limit_bytes`, `section`, `narrow`\nand `resource` ([`ErrorDetail::response_too_large`]). A read refused before anything is\nsent has effect `none` and next `narrow_request`; a reply that does not fit after its\nrequest ran keeps the request's true effect, its operation and next `observe`.",
   "type": "object",
   "properties": {
     "limit_bytes": {

@@ -46,8 +46,8 @@ use crate::cli::{
 use crate::client::Ctx;
 use crate::prompt::Answer;
 use crate::setup_cmd::{
-    Outcome, block, decided_request, failure, inspect, non_interactive_reason, not_confirmed,
-    request_id, session, usage,
+    Outcome, block, decided_request, failure, non_interactive_reason, not_confirmed, request_id,
+    session, traverse_inspect, usage,
 };
 
 /// The decision text of `declare-interaction` (ADR-0007 §7).
@@ -59,8 +59,9 @@ fn pretty(v: &serde_json::Value) -> String {
     crate::output::human_json(v)
 }
 
-/// One read (never starts the runtime), rendered.
-async fn read(
+/// ⟨PC4b⟩ One list output (never starts the runtime): the whole list, read by traversal
+/// ([`crate::setup_cmd::traverse_inspect`]), rendered as its whole read was.
+async fn traverse_read(
     ctx: &Ctx,
     subject: InspectSubject,
     pick: impl Fn(serde_json::Value) -> Result<serde_json::Value, Outcome>,
@@ -69,7 +70,53 @@ async fn read(
         Ok(c) => c,
         Err(o) => return o,
     };
-    match inspect(&mut client, subject).await.and_then(pick) {
+    match traverse_inspect(&mut client, subject).await.and_then(pick) {
+        Ok(data) => {
+            let human = pretty(&data);
+            Outcome::of(Envelope::ok(data)).with_human(human)
+        }
+        Err(o) => o,
+    }
+}
+
+/// ⟨rev7⟩ One item of `subject` read by a point lookup of exactly `wanted` (ADR-0013 §6.3):
+/// by ID (`id_key`), and for destinations by alias too; an ID match comes first. A refused
+/// lookup is refused with its own code; no item is `NOT_FOUND` (`what`).
+async fn lookup_one<S: Session>(
+    s: &mut S,
+    subject: InspectSubject,
+    id_key: &str,
+    wanted: &str,
+    what: &str,
+) -> Result<serde_json::Value, Outcome> {
+    let aliases = if subject == InspectSubject::Destinations {
+        vec![wanted.to_owned()]
+    } else {
+        Vec::new()
+    };
+    let found = crate::client::lookup(s, subject, &[wanted.to_owned()], &aliases)
+        .await
+        .map_err(|e| Outcome::of(*e))?;
+    found
+        .item(id_key, wanted)
+        .or_else(|| found.item("alias", wanted))
+        .cloned()
+        .ok_or_else(|| not_found(what))
+}
+
+/// ⟨rev7⟩ [`lookup_one`] on a read-only session (never starts the runtime), rendered.
+async fn show_by_lookup(
+    ctx: &Ctx,
+    subject: InspectSubject,
+    id_key: &str,
+    wanted: &str,
+    what: &str,
+) -> Outcome {
+    let mut client = match session(ctx, false).await {
+        Ok(c) => c,
+        Err(o) => return o,
+    };
+    match lookup_one(&mut client, subject, id_key, wanted, what).await {
         Ok(data) => {
             let human = pretty(&data);
             Outcome::of(Envelope::ok(data)).with_human(human)
@@ -100,30 +147,18 @@ fn not_found(what: &str) -> Outcome {
     Outcome::of(failure(Code::NotFound, &format!("no such {what}"), None))
 }
 
-/// The item of `items` (under `key`) whose `id_key` or `alias` equals `wanted`.
-fn find(
-    data: &serde_json::Value,
-    key: &str,
-    id_key: &str,
-    wanted: &str,
-) -> Option<serde_json::Value> {
-    data.get("items")
-        .or_else(|| data.get(key))?
-        .as_array()?
-        .iter()
-        .find(|d| {
-            d.get(id_key).and_then(|v| v.as_str()) == Some(wanted)
-                || d.get("alias").and_then(|v| v.as_str()) == Some(wanted)
-                || d.get("id").and_then(|v| v.as_str()) == Some(wanted)
-        })
-        .cloned()
-}
-
-/// A destination's ID from its ID or alias (the catalog listing, read-only).
+/// A destination's ID from its ID or alias (⟨rev7⟩ a point lookup of exactly that name,
+/// read-only).
 async fn destination_id(ctx: &Ctx, wanted: &str) -> Result<DestinationId, Outcome> {
     if let Ok(mut client) = session(ctx, false).await
-        && let Ok(data) = inspect(&mut client, InspectSubject::Destinations).await
-        && let Some(d) = find(&data, "destinations", "destination_id", wanted)
+        && let Ok(d) = lookup_one(
+            &mut client,
+            InspectSubject::Destinations,
+            "destination_id",
+            wanted,
+            "destination",
+        )
+        .await
         && let Some(id) = d
             .get("destination_id")
             .or_else(|| d.get("id"))
@@ -145,12 +180,15 @@ async fn destination_flow(ctx: &Ctx, command: DestinationCommand) -> Outcome {
     match command {
         // ⟨M03⟩ wave 5 (U12): catalog `SetPreference` (`m03_cmd`).
         DestinationCommand::Prefer(a) => crate::m03_cmd::destination_prefer(ctx, a).await,
-        DestinationCommand::List => read(ctx, InspectSubject::Destinations, Ok).await,
+        DestinationCommand::List => traverse_read(ctx, InspectSubject::Destinations, Ok).await,
         DestinationCommand::Show { destination } => {
-            read(ctx, InspectSubject::Destinations, |data| {
-                find(&data, "destinations", "destination_id", &destination)
-                    .ok_or_else(|| not_found("destination"))
-            })
+            show_by_lookup(
+                ctx,
+                InspectSubject::Destinations,
+                "destination_id",
+                &destination,
+                "destination",
+            )
             .await
         }
         DestinationCommand::Remove {
@@ -258,7 +296,7 @@ fn identity_id(s: &str) -> Result<IdentityId, Outcome> {
 
 async fn identity_flow(ctx: &Ctx, command: IdentityCommand) -> Outcome {
     match command {
-        IdentityCommand::List => read(ctx, InspectSubject::Identities, Ok).await,
+        IdentityCommand::List => traverse_read(ctx, InspectSubject::Identities, Ok).await,
         IdentityCommand::Remove {
             identity,
             request_id: given,
@@ -641,23 +679,20 @@ async fn stored_profile(
     id: &ProfileId,
 ) -> Result<(BTreeSet<AccessPairRef>, Option<String>), Outcome> {
     let mut client = session(ctx, true).await?;
-    let data = inspect(&mut client, InspectSubject::Profiles).await?;
-    let item = data
-        .get("items")
-        .or_else(|| data.get("profiles"))
-        .and_then(|v| v.as_array())
-        .and_then(|items| {
-            items
-                .iter()
-                .find(|p| {
-                    p.get("profile_id")
-                        .or_else(|| p.get("id"))
-                        .and_then(|v| v.as_str())
-                        == Some(id.as_str())
-                })
-                .cloned()
-        })
-        .ok_or_else(|| not_found("profile"))?;
+    let item = lookup_one(
+        &mut client,
+        InspectSubject::Profiles,
+        "profile_id",
+        id.as_str(),
+        "profile",
+    )
+    .await?;
+    Ok(profile_pairs_and_label(&item))
+}
+
+/// A listed profile's pairs and label. ⟨rev7; D9, PC3⟩ An unset label is an omitted key
+/// (it was `null`): both read as no label.
+fn profile_pairs_and_label(item: &serde_json::Value) -> (BTreeSet<AccessPairRef>, Option<String>) {
     let scope = item.get("scope").cloned().unwrap_or_default();
     let raw = scope
         .get("pairs")
@@ -669,30 +704,20 @@ async fn stored_profile(
         .get("label")
         .and_then(|l| l.as_str())
         .map(str::to_owned);
-    Ok((pairs, label))
+    (pairs, label)
 }
 
 async fn profile_flow(ctx: &Ctx, command: ProfileCommand) -> Outcome {
     match command {
-        ProfileCommand::List => read(ctx, InspectSubject::Profiles, Ok).await,
+        ProfileCommand::List => traverse_read(ctx, InspectSubject::Profiles, Ok).await,
         ProfileCommand::Show { profile } => {
-            read(ctx, InspectSubject::Profiles, |data| {
-                data.get("items")
-                    .or_else(|| data.get("profiles"))
-                    .and_then(|v| v.as_array())
-                    .and_then(|items| {
-                        items
-                            .iter()
-                            .find(|p| {
-                                p.get("profile_id")
-                                    .or_else(|| p.get("id"))
-                                    .and_then(|v| v.as_str())
-                                    == Some(profile.as_str())
-                            })
-                            .cloned()
-                    })
-                    .ok_or_else(|| not_found("profile"))
-            })
+            show_by_lookup(
+                ctx,
+                InspectSubject::Profiles,
+                "profile_id",
+                &profile,
+                "profile",
+            )
             .await
         }
         ProfileCommand::Create {
@@ -808,6 +833,24 @@ mod tests {
             fingerprint: format!("SHA256:fixture-{n}"),
             public_blob: vec![n; 4],
         }
+    }
+
+    /// ⟨rev7; D9, PC3⟩ `profile update` keeps the stored label: a listed profile without a
+    /// `label` key reads as one with `"label": null` did (no label), and a set one as before.
+    #[test]
+    fn a_listed_profiles_omitted_label_reads_as_null_did() {
+        let item = serde_json::json!({"profile_id": "dev", "revision": 1,
+            "pairs": [{"destination": "lab", "account": "deploy"}],
+            "capabilities": ["ssh-authentication"]});
+        let mut null = item.clone();
+        null["label"] = serde_json::Value::Null;
+        let omitted = profile_pairs_and_label(&item);
+        assert_eq!(omitted, profile_pairs_and_label(&null));
+        assert_eq!(omitted.0.len(), 1);
+        assert_eq!(omitted.1, None);
+        let mut set = item.clone();
+        set["label"] = "signing".into();
+        assert_eq!(profile_pairs_and_label(&set).1.as_deref(), Some("signing"));
     }
 
     /// ADR-0007 §12.30 item 12: `identity adopt --from-agent --fingerprint <fp>` adopts

@@ -55,6 +55,8 @@ pub mod ext_transport;
 pub mod ext_runner;
 // ⟨M06 U4⟩ Typed narrowing effects: the outbox, acknowledgements and policy revisions (ADR-0012 §7).
 pub mod ext_effects;
+// ⟨rev7⟩ m07-plan U3: the keyset reads of `inspect`'s pages and the restore epoch they bind.
+pub mod ext_m07;
 // ⟨M08 U2b-2⟩ The restore epoch and the replay fence (ADR-0014 H9, §3.6).
 pub mod fence;
 // ⟨M08 U2b-1⟩ The generation layout (ADR-0014 §3.6, H12): the pointer, the generations and
@@ -64,7 +66,9 @@ pub mod migrations;
 // ⟨M08 U2b-3b⟩ Restore, reset and repair (ADR-0014 §3.6, H3, H9, H10; ADR-0006 §19.4, U0-Q8).
 pub mod restore;
 
-pub use ext::{DecisionCompletion, EndOutcome, SetupAdmitted, StoredEvent, StoredEventPage};
+pub use ext::{
+    BoundedEventPage, DecisionCompletion, EndOutcome, SetupAdmitted, StoredEvent, StoredEventPage,
+};
 pub use ext_m03::{
     IssuerRecord, LostInstances, ManagedSlot, OpenEnrollmentOperation, OutstandingObligations,
 };
@@ -250,6 +254,10 @@ pub(crate) fn fire(hook: &dyn FaultHook, point: FaultPoint) -> Result<()> {
 }
 
 /// Tables the current schema must contain; a versioned file missing one is corrupt.
+/// ⟨M07 W10⟩ The tables [`Store::read_self_environment_record`] reads, unchanged since
+/// `0001_init.sql`.
+const KIND_READ_TABLES: &[&str] = &["meta", "environments"];
+
 const REQUIRED_TABLES: &[&str] = &[
     "meta",
     "operations",
@@ -365,6 +373,10 @@ const META_WINDOWS_PIPE_TOKEN: &str = "windows_environment_pipe_token";
 /// it is damaged ([`StoreError::Corrupt`], `state_corrupt`), never epoch 0 (review U0-R06):
 /// [`verify_schema`] refuses it at every open.
 const META_RESTORE_EPOCH: &str = "restore_epoch";
+/// ⟨rev7⟩ ADR-0013 §6.2: the 32-byte key of the page tokens' HMAC-SHA256, generated once from
+/// the OS RNG by the first page served ([`Txn::page_token_key`]) and kept as 64 lowercase hex
+/// characters. Never exported, printed or logged.
+const META_PAGE_TOKEN_KEY: &str = "page_token_hmac_key";
 
 /// ⟨rev7; review U0-RC04⟩ The stored restore epoch's only form: canonical decimal (`0`, or a
 /// nonzero digit then digits), no sign, no leading zero, no whitespace, within `u64`. Anything
@@ -378,6 +390,46 @@ pub(crate) fn parse_restore_epoch(text: &str) -> Option<u64> {
             .is_some_and(|b| (b'1'..=b'9').contains(b))
             && text.bytes().all(|b| b.is_ascii_digit()));
     if canonical { text.parse().ok() } else { None }
+}
+
+/// ⟨rev7⟩ ADR-0013 §6.2: the page tokens' 32-byte MAC key ([`Txn::page_token_key`]). Its
+/// `Debug` form shows no byte of it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PageTokenKey([u8; 32]);
+
+impl PageTokenKey {
+    /// The key's bytes, for the MAC only.
+    #[must_use]
+    pub fn expose(&self) -> &[u8; 32] {
+        &self.0
+    }
+
+    fn to_hex(&self) -> String {
+        use std::fmt::Write as _;
+        self.0.iter().fold(String::with_capacity(64), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        })
+    }
+
+    fn from_hex(text: &str) -> Option<Self> {
+        let bytes = text.as_bytes();
+        if bytes.len() != 64 || !bytes.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+            return None;
+        }
+        let mut out = [0u8; 32];
+        let (pairs, _) = bytes.as_chunks::<2>();
+        for (o, pair) in out.iter_mut().zip(pairs) {
+            *o = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
+        }
+        Some(Self(out))
+    }
+}
+
+impl std::fmt::Debug for PageTokenKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PageTokenKey(..)")
+    }
 }
 
 /// A Windows pipe token: 1 to 64 ASCII letters or digits (the credential crate's
@@ -449,6 +501,87 @@ impl Store {
         )
         .map_err(codec::classify)?;
         Self::read_only_from(conn, faults)
+    }
+
+    /// ⟨M07 W10; M08 A33H finding 1⟩ This installation's own environment record (the one
+    /// `meta.self_environment_id` names), read without writing anything, **from a store of this
+    /// schema or any older one**: the kind check `connect` and `run` make before the runtime
+    /// starts (`heimdall`'s `launch_flow::installation_is_runner`). The runtime migrates the
+    /// store when it starts, so the first `connect` after an update that crossed a migration
+    /// meets a store [`Store::open_read_only`] refuses ([`StoreError::OlderSchema`]); this read
+    /// does not.
+    ///
+    /// **The invariant it relies on:** `meta.self_environment_id` and
+    /// `environments.record_json` are as `0001_init.sql` created them, and no later migration
+    /// touches either (`tests::the_kind_read_tables_are_untouched_since_0001` fails if one
+    /// does). The record decodes with today's codec.
+    ///
+    /// It opens exactly as [`Store::open_read_only`] does (read-only, no mutex, the same busy
+    /// timeout; no platform-specific step on either side) and keeps every refusal of the
+    /// version check: a newer schema is [`StoreError::NewerSchema`], a fenced adoption
+    /// [`StoreError::AdoptionFenced`], a version-0 file with schema objects
+    /// [`StoreError::Corrupt`]. At this schema it is [`Store::open_read_only`] (the full schema
+    /// check). At an older one it runs the integrity check, sets `query_only`, `foreign_keys`
+    /// and `trusted_schema=OFF`, requires the two tables, and makes exactly the two reads; the
+    /// older-schema store never leaves this function. A store at version 0 (empty) is
+    /// [`StoreError::OlderSchema`]. `Ok(None)`: no self environment, or no record for it.
+    ///
+    /// # Errors
+    /// As above; a damaged file or record is [`StoreError::Corrupt`].
+    pub fn read_self_environment_record(
+        path: &Path,
+        faults: Arc<dyn FaultHook>,
+    ) -> Result<Option<heimdall_domain::environment::EnvironmentRecord>> {
+        let read = |tx: &mut Txn<'_>| {
+            let Some(id) = tx.self_environment()? else {
+                return Ok(None);
+            };
+            tx.environment(&id)
+        };
+        let conn = rusqlite::Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(codec::classify)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(codec::classify)?;
+        let current = migrations::check_version(&conn, migrations::MIGRATIONS)?;
+        if current == SCHEMA_VERSION {
+            return Self::read_only_from(conn, faults)?.transaction(read);
+        }
+        if current == 0 {
+            return Err(StoreError::OlderSchema {
+                found: current,
+                supported: SCHEMA_VERSION,
+            });
+        }
+        integrity_check(&conn)?;
+        conn.pragma_update(None, "query_only", "ON")
+            .map_err(codec::classify)?;
+        conn.pragma_update(None, "foreign_keys", "ON")
+            .map_err(codec::classify)?;
+        conn.pragma_update(None, "trusted_schema", "OFF")
+            .map_err(codec::classify)?;
+        for table in KIND_READ_TABLES {
+            let present: bool = conn
+                .query_row(
+                    "SELECT count(*) > 0 FROM sqlite_schema WHERE type = 'table' AND name = ?1",
+                    [table],
+                    |r| r.get(0),
+                )
+                .map_err(codec::classify)?;
+            if !present {
+                return Err(StoreError::Corrupt(format!(
+                    "required table {table} is missing"
+                )));
+            }
+        }
+        let older = Self {
+            conn: std::sync::Mutex::new(conn),
+            faults,
+            read_only: true,
+        };
+        older.transaction(read)
     }
 
     /// ⟨ADR-0008 §17.36 item 1 (audit E3)⟩ [`Store::open_read_only`] that writes **no**
@@ -735,6 +868,35 @@ impl Store {
         txn.tx.commit().map_err(codec::classify)?;
         fire(self.faults.as_ref(), FaultPoint::AfterCommit)?;
         Ok(out)
+    }
+
+    /// ⟨rev7⟩ ADR-0013 §6.2 (m07-plan U3, ruled 2026-11-25): the page tokens' MAC key and the
+    /// restore epoch, read together in one **read** (deferred) transaction, which takes no
+    /// write lock. The key is `None` until the first page creates it
+    /// ([`Txn::page_token_key`], under the write lock, which re-checks). A malformed key or
+    /// epoch is [`StoreError::Corrupt`].
+    pub fn read_page_token_key(&self) -> Result<(Option<PageTokenKey>, u64)> {
+        fire(self.faults.as_ref(), FaultPoint::BeforeTransaction)?;
+        let mut conn = self.lock();
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)
+            .map_err(codec::classify)?;
+        let mut txn = Txn { tx };
+        let read = (|| {
+            let key = txn
+                .meta(META_PAGE_TOKEN_KEY)?
+                .map(|text| {
+                    PageTokenKey::from_hex(&text).ok_or_else(|| {
+                        StoreError::Corrupt("the page token key is malformed".to_owned())
+                    })
+                })
+                .transpose()?;
+            Ok((key, txn.restore_epoch()?.0))
+        })()
+        .map_err(codec::reclassify)?;
+        // A read writes nothing: the transaction ends without a commit.
+        drop(txn);
+        Ok(read)
     }
 
     /// Schema version on disk.
@@ -1099,6 +1261,21 @@ impl Txn<'_> {
         let mut stmt = self.tx.prepare(sql)?;
         let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// ⟨rev7⟩ ADR-0013 §6.2: the page tokens' MAC key. The first call stores `fresh()` (32
+    /// bytes the caller draws from the OS RNG) in this transaction; every later one reads the
+    /// same key. A stored value that is not 64 lowercase hex characters is damage
+    /// ([`StoreError::Corrupt`]), never replaced silently. The key never leaves the process:
+    /// [`PageTokenKey`] prints no byte of it.
+    pub fn page_token_key(&mut self, fresh: impl FnOnce() -> [u8; 32]) -> Result<PageTokenKey> {
+        if let Some(text) = self.meta(META_PAGE_TOKEN_KEY)? {
+            return PageTokenKey::from_hex(&text)
+                .ok_or_else(|| StoreError::Corrupt("the page token key is malformed".to_owned()));
+        }
+        let key = PageTokenKey(fresh());
+        self.set_meta(META_PAGE_TOKEN_KEY, &key.to_hex())?;
+        Ok(key)
     }
 
     pub(crate) fn meta(&self, key: &str) -> Result<Option<String>> {
@@ -2199,6 +2376,96 @@ mod tests {
         }
     }
 
+    /// ⟨rev7; PC5⟩ The bounded page read sums stored lengths in SQL and materializes only the
+    /// rows it takes: a row past the byte budget (here, one whose document does not decode)
+    /// is never read, the first row is always taken whatever its size, and `more` says rows
+    /// may follow. The unbounded read of the same rows fails on the damaged one.
+    #[test]
+    fn a_bounded_event_page_materializes_only_the_rows_within_its_budget() {
+        let s = Store::open_in_memory(Arc::new(NoFaults)).unwrap();
+        let env = EnvironmentId::from_random_bytes([7; 16]);
+        let t0: Timestamp = "2026-10-01T00:00:00Z".parse().unwrap();
+        let event = |n: u8, pad: usize| Event {
+            schema_version: heimdall_contract::SchemaVersion::current(),
+            event_id: EventId::from_random_bytes([n; 16]),
+            event_type: heimdall_contract::event::EventType::ResourceChanged,
+            environment_id: env.clone(),
+            operation_id: None,
+            resource: None,
+            timestamp: t0,
+            cursor: heimdall_contract::event::Cursor(String::new()),
+            payload: serde_json::json!({ "pad": "x".repeat(pad) }),
+        };
+        let filter = heimdall_contract::event::EventFilter::default();
+        let seqs = s
+            .transaction(|tx| {
+                let mut out = Vec::new();
+                for (n, pad) in [(1, 3000), (2, 3000), (3, 3000), (4, 10)] {
+                    out.push(tx.append_event(&event(n, pad))?.1);
+                }
+                // Damage the third row: a document that does not decode, still over budget.
+                tx.tx.execute(
+                    "UPDATE events SET record_json = ?1 WHERE seq = ?2",
+                    rusqlite::params!["x".repeat(3000), i64::try_from(out[2]).unwrap()],
+                )?;
+                Ok(out)
+            })
+            .unwrap();
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, 0, &filter, 500, 5000))
+            .unwrap();
+        assert_eq!(
+            page.events.iter().map(|e| e.seq).collect::<Vec<_>>(),
+            [seqs[0]],
+            "the second row would pass the budget"
+        );
+        assert!(page.more);
+        // The first row is always taken, even over the budget.
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, 0, &filter, 500, 10))
+            .unwrap();
+        assert_eq!(page.events.len(), 1);
+        assert!(page.more);
+        // Up to the budget: two rows, then the damaged one stops the read unread.
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, 0, &filter, 500, 7000))
+            .unwrap();
+        assert_eq!(
+            page.events.iter().map(|e| e.seq).collect::<Vec<_>>(),
+            [seqs[0], seqs[1]]
+        );
+        assert!(page.more);
+        let unbounded = s.transaction(|tx| tx.stored_events_after(&env, 0, &filter, 500));
+        assert!(unbounded.is_err(), "{unbounded:?}");
+        // After the damaged row, the rest; `limit` bounds the count; the end is `more: false`.
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, seqs[2], &filter, 500, 7000))
+            .unwrap();
+        assert_eq!(
+            (
+                page.events.iter().map(|e| e.seq).collect::<Vec<_>>(),
+                page.more
+            ),
+            (vec![seqs[3]], false)
+        );
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, 0, &filter, 1, 1 << 20))
+            .unwrap();
+        assert_eq!((page.events.len(), page.more), (1, true));
+        assert_eq!((page.head_seq, page.tail_seq), (seqs[3], 0));
+        // ⟨W10A-03⟩ Exactly `limit` events left, all within the budget: one page, `more: false`.
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, seqs[2], &filter, 1, 1 << 20))
+            .unwrap();
+        assert_eq!(
+            (
+                page.events.iter().map(|e| e.seq).collect::<Vec<_>>(),
+                page.more
+            ),
+            (vec![seqs[3]], false)
+        );
+    }
+
     #[test]
     fn event_seq_marker_parses_only_store_markers() {
         let mut e = Event {
@@ -2847,6 +3114,7 @@ mod tests {
             created_at: ts("2026-10-01T00:00:00Z"),
             released_at: None,
             state: heimdall_domain::binding::BindingState::Active,
+            request_id: None,
         }
     }
 
@@ -3389,5 +3657,112 @@ mod tests {
         ] {
             assert_eq!(parse_restore_epoch(text), None, "{text:?}");
         }
+    }
+
+    /// ⟨M07 W10⟩ [`Store::read_self_environment_record`]'s invariant: no migration after
+    /// `0001_init.sql` names the `environments` table or the `self_environment_id` meta key
+    /// outside a comment. A migration that changes either must revisit that read, which
+    /// accepts older schemas on the strength of this.
+    #[test]
+    fn the_kind_read_tables_are_untouched_since_0001() {
+        fn names_word(sql: &str, word: &str) -> bool {
+            let is_word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            sql.match_indices(word).any(|(i, _)| {
+                let before = sql[..i].chars().next_back();
+                let after = sql[i + word.len()..].chars().next();
+                !before.is_some_and(is_word) && !after.is_some_and(is_word)
+            })
+        }
+        assert_eq!(migrations::MIGRATIONS[0].version, 1);
+        for m in &migrations::MIGRATIONS[1..] {
+            let code: String = m
+                .sql
+                .lines()
+                .map(|l| l.split("--").next().unwrap_or(""))
+                .collect::<Vec<_>>()
+                .join("\n")
+                .to_ascii_lowercase();
+            for word in ["environments", "self_environment_id"] {
+                assert!(
+                    !names_word(&code, word),
+                    "migration {} ({}) names `{word}`: revisit Store::read_self_environment_record",
+                    m.version,
+                    m.name
+                );
+            }
+        }
+    }
+
+    /// ⟨M07 W10⟩ The kind read accepts this schema and every older one back to 14 (the oldest
+    /// a released update starts from) and SCHEMA_VERSION - 1, where [`Store::open_read_only`]
+    /// refuses an older one; it still refuses a newer store and a file that is not a store.
+    #[test]
+    fn the_self_environment_record_reads_older_schemas_and_refuses_newer() {
+        use heimdall_contract::ids::DeviceId;
+        use heimdall_domain::environment::{
+            EnvironmentKind, EnvironmentPermissions, EnvironmentRecord,
+        };
+        let id = EnvironmentId::from_random_bytes([7; 16]);
+        let record = EnvironmentRecord {
+            id: id.clone(),
+            device: DeviceId::from_random_bytes([8; 16]),
+            kind: EnvironmentKind::RemoteRunner,
+            label: None,
+            permissions: EnvironmentPermissions::default(),
+        };
+        for version in [14, SCHEMA_VERSION - 1, SCHEMA_VERSION] {
+            let dir = tempfile::tempdir().unwrap();
+            let db = dir.path().join("state.db");
+            let store = Store::open_at_schema_version(&db, Arc::new(NoFaults), version).unwrap();
+            assert_eq!(store.schema_version().unwrap(), version);
+            store
+                .transaction(|tx| {
+                    tx.init_self_environment(&id)?;
+                    tx.upsert_environment(&record)
+                })
+                .unwrap();
+            drop(store);
+            let read = Store::read_self_environment_record(&db, Arc::new(NoFaults)).unwrap();
+            assert_eq!(
+                read.as_ref().map(|r| &r.kind),
+                Some(&EnvironmentKind::RemoteRunner)
+            );
+            assert_eq!(read.map(|r| r.id), Some(id.clone()), "schema {version}");
+            if version < SCHEMA_VERSION {
+                assert!(matches!(
+                    Store::open_read_only(&db, Arc::new(NoFaults)),
+                    Err(StoreError::OlderSchema { .. })
+                ));
+            }
+            // Read only: the schema version is unchanged.
+            let after = Store::open_at_schema_version(&db, Arc::new(NoFaults), version).unwrap();
+            assert_eq!(after.schema_version().unwrap(), version);
+        }
+        // A store with no self environment: no record.
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.db");
+        drop(Store::open_at_schema_version(&db, Arc::new(NoFaults), 14).unwrap());
+        assert_eq!(
+            Store::read_self_environment_record(&db, Arc::new(NoFaults)).unwrap(),
+            None
+        );
+        // A newer store is refused.
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.db");
+        const AHEAD: Migration = Migration {
+            version: SCHEMA_VERSION + 1,
+            name: "a_build_ahead",
+            sql: "CREATE TABLE a_build_ahead (x INTEGER) STRICT;",
+        };
+        drop(Store::open_ahead_of_this_build(&db, Arc::new(NoFaults), &[AHEAD]).unwrap());
+        assert!(matches!(
+            Store::read_self_environment_record(&db, Arc::new(NoFaults)),
+            Err(StoreError::NewerSchema { .. })
+        ));
+        // A file that is not a store is refused.
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.db");
+        std::fs::write(&db, b"not a database, just bytes long enough to be read").unwrap();
+        assert!(Store::read_self_environment_record(&db, Arc::new(NoFaults)).is_err());
     }
 }

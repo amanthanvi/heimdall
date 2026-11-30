@@ -1,0 +1,9 @@
+HEIMDALL_E2E_BIN set=False
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s
+     Running ..\..\tests\e2e\platform_m04.rs (target\debug\deps\e2e_platform_m04-2cb255b16e7c7ea5.exe)
+
+running 1 test
+test windows::native::a14_no_global_agent_takeover_inventory_identical ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 2.80s
+

@@ -111,6 +111,17 @@ server offers. Require only what the client needs, put every required
 capability in its offer, and check all required capabilities were negotiated.
 An optionally offered unknown capability can be left out of the intersection.
 A missing required capability or unsupported version is `SCHEMA_UNSUPPORTED`.
+After the hello, a request or subscription that needs a capability the session
+did not negotiate is refused `SCHEMA_UNSUPPORTED` with effect `none` and never
+runs. `inspect capabilities` needs `schema-discovery/1`. It lists what this
+runtime offers to your role when it answers, which can differ between runtimes
+and roles (for example `runner/1` only on a runner). `subscribe` and
+`observe` of `events` need `events/1`. The `pause`, `resume`, `cutoff` and
+`clear_cutoff` policy actions need `owner-policy/1`. Offer each capability your
+client uses. A paired session whose role cannot hold the capability gets
+`CAPABILITY_UNAVAILABLE` with reason `role_insufficient` (`invitation_pending`
+while its invitation is pending) instead. See
+[ADR-0006 §2.4 and §19.10][baseline].
 A malformed hello can receive `USAGE_ERROR`. A rejected hello has
 `type: "reject"` and the error envelope fields **at the top level**, followed by
 connection closure. A `goodbye` frame has `code` and `message` and ends the
@@ -150,7 +161,8 @@ fields and the shape of every referenced object.
 | Show or wait for an operation | `{"op":"observe","kind":"operation","operation_id":"…"}`. Add positive `wait_ms` for a bounded wait. Expiration of a wait does not cancel the operation. |
 | Read a snapshot or event page | `{"op":"observe","kind":"events","filter":{}}`. Supply `cursor` to request an event page, and optionally `limit`. |
 | Cancel an operation | `{"op":"cancel","operation_id":"…"}` |
-| Drop a consumer reference | `{"op":"release","binding_id":"…"}` |
+| Drop a consumer reference | `{"op":"release","binding_id":"…"}`, or `{"op":"release","request_ref":"…"}` to release the binding your request under that ID made (see below). Either form may carry its own `request_id`. |
+| Find what became of a request | `{"op":"inspect","subject":"request","request_id":"…"}` (see below). |
 | Revoke a grant and its descendants | `{"op":"revoke","grant_id":"…","request_id":"…"}`. Read local application and pending remote effects from the result. |
 
 The [envelope schema][envelope-schema] carries `schema_version`, optional
@@ -171,6 +183,58 @@ receives `INTERACTION_REQUIRED`. An attended caller using interactive mode
 receives `APPROVAL_REQUIRED`. Hand the decision reference to the owner to
 review and approve in an attended client. Use the original request ID with
 the same parameters to retrieve its recorded result.
+
+`CAPABILITY_UNAVAILABLE` (effect `none`) tells a client why in `data.error.reason`,
+and `next.action` is the one the reason table (`schema show reasons`) gives it
+(ADR-0006 §19.5 Q3):
+
+| Reason | Situation | `next.action` | What a client does |
+| --- | --- | --- | --- |
+| `mechanism_minimum_unmet` | no configured mechanism, or the prepared credential, meets the request's minimums (`required_capabilities`) | `narrow_request` | ask for less, or report it |
+| `decision_denied` | the person denied the decision the operation waited on | `none` | stop and report it; never ask again |
+| `route_undetermined` | no route to the destination could be determined | `narrow_request` | report it; do not look for another route |
+| `probes_unavailable` | M06's confirming probe cannot run on this device (a limited-role join or a policy recheck from a Windows controller) | `narrow_request` | run it from a macOS or Linux owner controller, or report it |
+
+A more specific reason, such as `projection_pending`, `lock_continuity_unverified` or
+`controller_dependency`, keeps its own entry in the table. A client that meets another
+reason uses the code's defaults.
+
+**Launch provenance (run records; ADR-0006 §19.5 Q4).** `heimdall run`, `run
+--parent-binding` and `connect` write run records to `--meta-fd` or `--meta-file`, not
+to this protocol. On a remote runner, their `launching` and `prelaunch_failed` records
+carry `launch_provenance`. This is a list of `{source, provenance, passed}` with one entry
+per agent the launch looked at, the binding's agents first. Elsewhere the list is empty and
+is omitted. Records written before the field existed have no list, and they read as an
+empty one. The field only reports: what is refused and what is passed are unchanged.
+
+- `provenance` is `runner_managed` (the runner's own signer), `independently_managed` (a
+  local signer verified as independent of any controller; nothing records one yet),
+  `controller_dependency` (an agent inherited from the SSH session that started the
+  runner's process) or `unknown` (anything else, an ordinary local path included).
+- `source` names the agent, never by its socket or pipe path and never by the variable's
+  value:
+  - `SSH_AUTH_SOCK` is the agent the launching process inherited.
+  - `binding:<identity_id>` is an agent a pair of the binding names, by the pair's
+    `identity` as `consumer.pairs[].identity` and `inspect identities` show it. When
+    several pairs name one agent, the first pair is used.
+  - `binding:signing_endpoint` is the binding's signing endpoint when no pair names it.
+    This is the runner signer's endpoint of a managed binding.
+  - `identity_agent:<profile>` is, for `connect` to an existing-access alias, an agent the
+    alias's own `IdentityAgent` names. `<profile>` is the first built-in invocation profile
+    that names it, one of the fixed set `shell`, `exec`, `subsystem:sftp`; never a
+    user-chosen label.
+- `passed` says whether the work gets the agent in `SSH_AUTH_SOCK`. It is always `false` in
+  `prelaunch_failed`, because nothing was launched.
+- The list is empty when the refusal precedes planning: a `connect` refused for an
+  undetermined `IdentityAgent` writes `prelaunch_failed` without entries in 1.0.
+- An unattended launch refused with `CAPABILITY_UNAVAILABLE` / `controller_dependency` or
+  `dependency_provenance_unknown` writes `prelaunch_failed` with that code and reason.
+  Its entries show which agent caused the refusal: the binding's entry with that provenance.
+  A client reports that agent and does not retry the work unattended. For
+  `controller_dependency`, the work needs an agent that does not come from the
+  controller's session. For `unknown`, the agent's custody must be established first. An
+  entry for the inherited `SSH_AUTH_SOCK` never causes a refusal: that agent is never
+  passed.
 
 Use the [code table][codes] for code defaults. Exit classes are a CLI
 convention. IPC sends envelopes.
@@ -205,6 +269,18 @@ ends on `more: false`, including an empty terminal page. Select and page
 are mutually exclusive. These are catalog pages, distinct from the
 currently supported `observe` event pages. See [ADR-0013 §6.1–6.2][paging].
 
+Every in-tree reader of a whole list traverses it this way: the CLI's list
+commands, the TUI and the reference wrapper's `inspect_all` (PC4b). Each asks
+for pages of 500 items, and each page still stops at the byte budget. A
+traversal shows every item that exists for its whole duration exactly once;
+an item added or removed during it may or may not appear. A token refused
+partway (`page_token_invalid`, for example after a restore) restarts the
+traversal once from the first page. A second refusal is reported, and no
+partial list is shown. A page carries only items and an asked-for `preview`.
+A reader that needs anything else from a whole read, such as `operations`'
+`counts`, the projection `record` or the policies' `default_profiles`, keeps
+that whole read. Over the budget, that read is refused.
+
 ### Idempotency and observation
 
 Mint a fresh `request_id` for each logical request that takes one. It is a
@@ -215,6 +291,16 @@ intent, work ID, scope and capability requirements. Delivery preferences
 such as wait and interaction do not change the hash. The runtime owns the
 canonical hash and settles a journaled request under the original key.
 
+Keep the pair. Every answer to a request that changes something carries the
+`request_id` it was sent under and the `request_epoch` (the restore epoch) it
+was bound to. A retry sends both unchanged: the frame's `request_epoch`, or
+the CLI's `--request-id` with `--request-epoch`. A request sent under an
+epoch older than the runtime's current one (a restore happened in between) is
+`REQUEST_STALE` / `restore_epoch_stale` and never runs: send it as new work,
+with a new ID. Without a kept epoch, the runtime binds the request to its
+current epoch (the hello's `restore_epoch`); a kept epoch is only sent to a
+runtime that offers `request-epoch/1`.
+
 The same key and parameters return the existing operation or recorded
 result. Changed parameters give `REQUEST_CONFLICT`. An expired key or retained
 expiry marker gives `REQUEST_EXPIRED`. Pending and unresolved keys stay
@@ -223,6 +309,70 @@ floor, followed by a 30-day expiry marker window. After that window an old ID
 can be admitted as new work. Observe an interrupted operation and reconcile
 `OUTCOME_UNKNOWN` before considering new work. The `retryable` field does
 not authorize a replay of a remote mutation. See [ADR-0006 §7][idempotency].
+
+A request ID names one request per kind, plus the marked launch pairing
+([ADR-0006 §19.5 Q2][q2-ruling]). A launch sends two kinds under one
+ID. Its first step is an `ensure` (`run`, `connect`, run by context) or a
+`delegate` (`run --parent-binding`) with `launch_step: true`. The launch
+`bind` of the binding that step made follows under the same ID. The marked
+step and that bind are one request, and a retried launch replays its first
+step and binds. A standalone `ensure` or `delegate` under an ID that a launch
+then reuses is a different request: the marked step is `REQUEST_CONFLICT`,
+next `new_request_id`, before any effect. A client that sends a launch's
+first step itself sets `launch_step`; anything else leaves it out. A raw
+`bind` naming a binding by ID is an explicit reference and is allowed under
+any request ID.
+
+Residual in 1.0: keys are per caller and kind. Apart from the marked launch
+pairing, reusing an ID under another kind (for example `revoke` after
+`ensure`) is not detected, before or after the record is purged. That is
+caller error with no authority effect: each kind's request is checked on
+its own. Mint a fresh ID per logical request. If you do reuse an ID across
+kinds, `inspect request` answers the most recently created of its records
+(ties by operation ID), and `release --request-ref` selects that same record;
+if that record is a raw `bind`, the release is refused
+(`request_made_no_binding`) and you release the binding by its ID.
+Both are still the caller's error, not a feature to rely on.
+
+`inspect request` (`{"op":"inspect","subject":"request","request_id":"…"}`,
+CLI `heimdall inspect request <REQUEST_ID>`, under `operations/1`) tells you
+what became of a request from its idempotency record ([ADR-0006 §19.5
+Q7][q7-ruling]). `data` is a `RequestView`: `state` (`in_progress`,
+`completed` or `not_found`), `operation_id` when the request made one, `code`
+when it completed, and `request_epoch`. It is scoped to your exact caller
+identity (principal, role and paired client). Another caller's ID answers
+`not_found`, as does an ID never received or one past retention: the answer
+cannot tell these apart. For a launch, it answers the launch `bind`'s record
+if there is one, else the first step's. Otherwise it answers the request's one
+record. `completed` means the record settled. For a launch, that means its
+`bind` settled, not that the launched command ran. A request fenced by a
+restore answers `completed` with `code: REQUEST_STALE`: send a new request
+with a new ID. Only `inspect request` takes `request_id`, and it takes no
+other parameter.
+
+A request sent to a remote environment is keyed only at the runner, so
+`inspect request` on the controller answers `not_found` for it in 1.0. To
+resume such a request, retry it with the **same** request ID: the runner
+replays it. Never mint a new ID to resume a request; a new ID is new work.
+
+`{"op":"release","request_ref":"…"}` (CLI `heimdall access release
+--request-ref <REQUEST_ID>`) releases the binding your request under that ID
+made: for a launch, its first step's binding; for an `ensure` or `delegate`,
+its binding. Exactly one of `binding_id` and `request_ref` is given; both or
+neither is `USAGE_ERROR`, effect `none`. Like any release, a release by
+`request_ref` may carry its own `request_id` with its `request_epoch` (CLI
+`--request-id` and `--request-epoch`): that is the release's own
+idempotency key, checked by the epoch and the replay fence as above, and it
+is never the referenced request's ID.
+Release only narrows your own binding. Every refusal is `NOT_FOUND` with
+effect `none`. No record, or another caller's: no reason, so the answer is
+no oracle. A request still running: reason `request_in_progress`, next
+`observe` with its `operation_id`; release once it settles. A request that
+made no binding (it completed without one, its first step failed or was
+fenced, or it is of a kind that makes none, a raw `bind` included): reason
+`request_made_no_binding`, next `fix_request`; release that binding by its
+ID. A release that is repeated, by either form,
+answers `already_released` and does nothing else.
 
 ## Events, snapshots and subscriptions
 
@@ -287,17 +437,33 @@ resubscription still cannot deliver that event, explicitly obtain a fresh
 snapshot without a cursor and save only the cursor of the snapshot you apply.
 See [ADR-0006 §8][events] and [ADR-0013 §5][checkpoint].
 
-**Planned (ADR-0013, provisional).** Every gap ends the stream. The typed reasons
-are `subscriber_lagged`, `history_trimmed` and `event_too_large`. Paired-client
+**Revision 7 (ADR-0013 §5).** Every gap ends the stream: one `resync_required`
+event with `subscription_ended: true`, then nothing. The typed reasons are
+`subscriber_lagged` (with `dropped`) and `history_trimmed`. Paired-client
 revocation sends one terminal `client` / `revoked` event and closes its
-connection. A resumed subscription head can include exact `backlog` (visible
-filter-matching event frames) or a fresh snapshot with `resync_reason`. The
-runtime chooses a snapshot if replay includes an undeliverable event.
-Snapshots become typed, filter-matched and whole-or-refused. Their limits
-are 1,000 operations, 256 pending decisions and 768 KiB serialized.
-Standalone event pages gain a 768 KiB budget and typed gap reasons without a
-replacement cursor. An event above the page budget that fits a frame can
-be returned on its own. See [ADR-0013 §5][checkpoint].
+connection. A resumed subscription head carries an exact `backlog` (the
+number of event frames that follow, at most 500) or a fresh snapshot with
+`resync_reason` (`cursor_invalid`, `history_trimmed`, `backlog_too_long`,
+`event_too_large`). The 500 counts the filter's events **before** the reader's
+visibility is applied, so the read stays bounded: a limited or paired reader
+that missed fewer than 500 events it may see can still receive a snapshot
+restart (`backlog_too_long`) instead of a backlog. Apply the snapshot and go on;
+nothing is lost. Snapshots are typed, filter-matched and whole-or-refused, with
+limits of 1,000 operations, 256 pending decisions and 768 KiB serialized.
+
+**Event pages (revision 7, ADR-0013 §5.6).** A page (`operation events
+--cursor`) holds up to `limit` events, 1 to 500 (a `limit` of 0 or over 500 is
+refused `USAGE_ERROR`, next `fix_request`, never clamped, as for inspect pages),
+within a 768 KiB budget; it stops before the event that would pass the budget,
+with `more: true` and the cursor of the last event read. A first event over the
+budget that fits one frame is returned alone. A page that cannot continue
+answers `RESYNC_REQUIRED` with `data.error.reason` (`cursor_invalid`,
+`history_trimmed`, `event_too_large`) and **no cursor**: recover from a fresh
+snapshot (subscribe or `observe events` without a cursor), never by retrying the
+same cursor. A page wraps its event in a response envelope slightly larger than a
+stream frame, so an event within 4 KiB of the frame limit is `event_too_large`
+in a page even though a stream still delivers it: read such an event from a
+subscription. See [ADR-0013 §5][checkpoint].
 
 ## Reader obligations
 
@@ -333,12 +499,16 @@ envelope shapes.
   read head. A refused cursor may still carry a `next.cursor` hint. It takes
   a snapshot application to checkpoint that boundary. There is no typed
   current response schema for these cases.
-- The snapshot schema leaves `data` open. Current `app::events::snapshot_data`
-  emits `environment_id`, `authority_generation`, `boundary_seq`,
-  `operations`, `operation` (nullable) and `pending_decisions`. Current
-  sections can be present even when a type filter excludes their events.
-  Keep the opaque cursor as the checkpoint. The proposed snapshot shape
-  changes these rules.
+- A snapshot's `data` is the typed `event-snapshot` (ADR-0013 §5.5, revision 7):
+  `environment_id`, `authority_generation`, and only the sections the filter can
+  maintain: `operations` if it admits `operation_state_changed`,
+  `pending_decisions` if it admits `decision` (owner only), and with
+  `filter.operation_id` only `operation`. Read a section only when it is present.
+  There is no `boundary_seq`. A section over its cap (1,000 operations, 256
+  decisions, 768 KiB in all) refuses the subscribe, and the cursorless
+  `observe events`, with `USAGE_ERROR` / `response_too_large`, naming the section
+  (`data.error.section`) and the narrowing to use (`data.error.narrow`); nothing
+  partial is sent. Keep the opaque cursor as the checkpoint.
 - The generic envelope schema leaves inspect payloads open. The code table
   returned by `inspect capabilities` is under `data.codes`. The destination
   listing described in ADR-0007 §12.24 uses `data.items`, including an empty
@@ -349,10 +519,13 @@ envelope shapes.
   the operation's own `state`. Read the recorded operation result for the
   work's outcome. The request schema describes the wait field but leaves this
   response behavior to `app::operations::observe`.
-- Current oversized control responses can be replaced by a correlated
-  `INTERNAL_ERROR` from `ipc::session::send_or_internal`. The proposed typed
-  refusal and preservation of a dispatched operation's effect are future
-  behavior.
+- An oversized control response is never `INTERNAL_ERROR` (revision 7, D19). A
+  read over the budget is refused before anything is sent: `USAGE_ERROR` /
+  `response_too_large`, effect `none`, next `narrow_request`, with `limit_bytes`
+  (and, for a list, the narrowing to use). A reply to a request that already ran
+  keeps its true effect: `applied` for a settled mutation, `unknown` for an
+  uncertain one, with the operation ID and next `observe`. Read the effect field,
+  never infer "nothing happened" from the reason.
 
 [client-schema]: ../../schemas/public-api/ipc.client-message.schema.json
 [server-schema]: ../../schemas/public-api/ipc.server-message.schema.json
@@ -364,6 +537,8 @@ envelope shapes.
 [wrapper]: ../../examples/reference-wrapper/
 [baseline]: ../decisions/0006-public-contract-baseline.md#2-local-ipc-spec-132-117-plan-3-g08-ipc-authentication-design
 [idempotency]: ../decisions/0006-public-contract-baseline.md#7-idempotency-spec-114-primitives-draft-5-domainidempotency
+[q2-ruling]: ../decisions/0006-public-contract-baseline.md#195-rulings-applied-u0-q1-to-q14
+[q7-ruling]: ../decisions/0006-public-contract-baseline.md#195-rulings-applied-u0-q1-to-q14
 [events]: ../decisions/0006-public-contract-baseline.md#8-events-and-cursors-spec-115-112-contractevent-appevents
 [versioning]: ../decisions/0006-public-contract-baseline.md#9-schema-versioning-spec-112-133-plan-45
 [freeze]: ../decisions/0013-public-contract-freeze.md#8-ipc-authentication-design-r07

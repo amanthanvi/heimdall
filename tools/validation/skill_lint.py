@@ -87,6 +87,8 @@ INSPECT_SUBJECTS = {
     "capabilities", "environments", "profiles", "destinations", "bindings", "grants",
     "operations", "decisions", "identities", "projections", "enrollments", "connections",
     "workspace", "policies",
+    # ⟨M07 W10 Q7; ruled 2026-11-29⟩ What became of your own request, by its ID.
+    "request",
 }
 ALLOWED = {
     ("inspect",): set(),
@@ -99,10 +101,17 @@ ALLOWED = {
     ("operation", "wait"): {"--timeout-ms"},
     ("operation", "events"): {"--operation", "--cursor", "--limit", "--follow", "--max-events"},
     ("operation", "cancel"): set(),
-    ("access", "release"): set(),
+    # ⟨M07 W10 Q7; ruling R1 of 2026-11-29⟩ `--request-ref` releases the binding your own
+    # request under that ID made. The release's own `--request-id` is not shown: a skill that
+    # showed it would also have to show its `--request-epoch`.
+    ("access", "release"): {"--request-ref"},
     ("access", "revoke"): {"--request-id"},
     # Discovery.
     ("schema", "show"): set(),
+    # ⟨PC4c; ruled 2026-11-29⟩ The catalog's list commands (read-only). They read the whole
+    # list in pages, so a catalog too large for one `inspect` answer still lists completely.
+    ("destination", "list"): set(),
+    ("profile", "list"): set(),
     # Human handoff: where Heimdall itself shows the decision. Read-only.
     ("decision", "list"): set(),
     ("tui",): set(),

@@ -96,7 +96,7 @@
           "minimum": 0
         },
         "request_id": {
-          "description": "**Revision 7, not emitted yet.** The request that created the binding, shown only to\nthe caller that created it. Omitted otherwise.",
+          "description": "**Revision 7** (M07 W10 Q7). The request that created the binding, shown only to the\nexact caller that created it (its idempotency namespace, role included). Omitted\notherwise, and for a binding made before the field existed.",
           "anyOf": [
             {
               "$ref": "#/$defs/RequestId"

@@ -372,9 +372,12 @@ class CleanRun(unittest.TestCase):
                 self.assertEqual(got, [want], (sid, want["platform"]))
             if any(r["status"] == "blocked" for r in INDEX["groups"][sid].get("blocked_rows", [])):
                 self.assertEqual(summary["groups"][sid]["status"], "blocked", sid)
-        a32 = [r for r in rows(summary, "A32") if r["status"] == "blocked"]
-        self.assertTrue(any("verified-hello discovery" in r["blocked_on"] for r in a32), a32)
-        self.assertNotIn("verified", {r["status"] for r in rows(summary, "A32") if r["platform"].startswith("windows-11 reference wrapper")})
+        # ⟨W10, ruled 2026-11-30⟩ A32's Windows wrapper-journey row is deferred past 1.0, with its
+        # decision; it never counts, so with every other A32 row verified the case verifies.
+        wrapper = [r for r in rows(summary, "A32") if r["platform"].startswith("windows-11 reference wrapper")]
+        self.assertEqual([r["status"] for r in wrapper], ["deferred_with_decision"], wrapper)
+        self.assertIn("Deferred past 1.0", wrapper[0]["decision"])
+        self.assertEqual(summary["groups"]["A32"]["status"], "verified")
 
     def test_the_deferred_row_stays_deferred_and_never_counts(self):
         # A synthetic deferred row: the case index carries none since W9's PC run (job 56) proved
@@ -431,8 +434,7 @@ class CleanRun(unittest.TestCase):
             self.assertEqual(ev.validate_record(rec), [], sid)
             self.assertNotIn("secret-thing", json.dumps(rec), sid)
         self.assertEqual(recs["CLI-standalone"]["status"], "verified")
-        self.assertEqual(recs["A32"]["status"], "blocked")
-        self.assertIn("verified-hello discovery", recs["A32"]["blocked_on"])
+        self.assertEqual(recs["A32"]["status"], "verified")
         # W9d removed TUI-standalone's blocked connect-step row: with every test passing it verifies.
         self.assertEqual(recs["TUI-standalone"]["status"], "verified")
         self.assertEqual(recs[A30]["status"], "blocked")
@@ -513,9 +515,12 @@ class IndexRows(unittest.TestCase):
         self.assertEqual(m07.index_row_problems(INDEX), [])
 
     def bad(self, change):
+        # ⟨W10⟩ The committed index carries no blocked row since A32's wrapper row was deferred
+        # (2026-11-30): a synthetic one, so the refusals of a malformed blocked row stay covered.
         index = reduced_index()
-        r = index["groups"]["A32"]["blocked_rows"][0]
-        self.assertEqual(r["status"], "blocked")
+        r = {"platform": "windows-11 synthetic blocked row", "status": "blocked",
+             "blocked_on": "synthetic: a missing input"}
+        index["groups"]["A32"].setdefault("blocked_rows", []).append(r)
         change(r)
         return index
 

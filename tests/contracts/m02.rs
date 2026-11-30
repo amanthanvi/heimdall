@@ -596,6 +596,7 @@ fn arb_record() -> impl Strategy<Value = RunRecord> {
                 reason: None,
                 operation_id: None,
                 binding_id: None,
+                launch_provenance: Vec::new(),
             },
             1 => RunRecord::Launching {
                 schema_version,
@@ -605,6 +606,7 @@ fn arb_record() -> impl Strategy<Value = RunRecord> {
                 binding_id: None,
                 pid: 1,
                 consumer_overrides: Vec::new(),
+                launch_provenance: Vec::new(),
             },
             2 => RunRecord::Spawned {
                 schema_version,
@@ -772,6 +774,12 @@ fn error_reasons_are_stable_snake_case_and_complete() {
         message: "m".to_owned(),
         reason: None,
         entries: Vec::new(),
+        field: None,
+        bound: None,
+        unit: None,
+        section: None,
+        narrow: None,
+        limit_bytes: None,
     };
     let v = serde_json::to_value(Envelope::failed(None, detail.clone())).unwrap();
     assert!(v["data"]["error"].get("reason").is_none());

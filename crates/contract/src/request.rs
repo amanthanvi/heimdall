@@ -400,6 +400,10 @@ pub enum InspectSubject {
     /// ⟨M05⟩ A portable bundle of catalog intent (`crate::project::PortableBundle`),
     /// redacted when the request says `redact`.
     Export,
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ What became of the request named by
+    /// [`InspectRequest::request_id`] (`crate::request_state::RequestView`), from the caller's
+    /// own idempotency records. Served under `operations/1`.
+    Request,
 }
 
 impl InspectSubject {
@@ -431,9 +435,32 @@ pub struct InspectRequest {
     /// false.
     #[serde(default, skip_serializing_if = "is_false")]
     pub redact: bool,
+    /// ⟨rev7⟩ ADR-0013 §6.1 (D2): a point lookup of 1 to 64 items of a list subject
+    /// ([`crate::page::Select`]), answered as a [`crate::page::Selection`]. Needs `pages/1`;
+    /// omitted when absent, so every earlier request is byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub select: Option<crate::page::Select>,
+    /// ⟨rev7⟩ ADR-0013 §6.1 (D2): one page of a list subject ([`crate::page::PageRequest`]),
+    /// answered as a [`crate::page::Page`]. Needs `pages/1`; never together with `select`
+    /// (`USAGE_ERROR` / `selector_invalid`). Omitted when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<crate::page::PageRequest>,
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ The request ID subject `request` looks up, with
+    /// that subject only (any other use is `USAGE_ERROR`). Omitted when absent, so every
+    /// earlier request is byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<RequestId>,
 }
 
 impl InspectRequest {
+    /// ⟨rev7⟩ Whether the request uses a `pages/1` form (`select` or `page`; ADR-0013 §6.1):
+    /// a session that did not negotiate `pages/1` is refused it `SCHEMA_UNSUPPORTED`, so a
+    /// runtime that does not serve the forms refuses them rather than ignores them.
+    #[must_use]
+    pub fn uses_pages_form(&self) -> bool {
+        self.select.is_some() || self.page.is_some()
+    }
+
     /// ⟨M05⟩ Whether the request uses a revision-5 form: one of revision 5's subjects, or
     /// `cwd` or `redact` on any subject (an M01–M03 runtime would ignore either). Joint
     /// wave 0 refuses it `driver_unavailable` before anything is read, and it needs
@@ -519,6 +546,14 @@ pub struct EnsureRequest {
     /// earlier request and its canonical hash are unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pair_issuers: Vec<PairIssuer>,
+    /// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2; ADR-0013 §12⟩ The first step of a launch
+    /// (`run`, `connect`) whose launch `bind` follows under the same request ID. A request ID
+    /// names one request per kind; this marked step and the launch `bind` of the binding it
+    /// made are one request, and a standalone `ensure` under the same ID is another
+    /// (`REQUEST_CONFLICT`, `next: new_request_id`). Enters the canonical hash only when
+    /// true; omitted when false, so every earlier request and its hash are unchanged.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub launch_step: bool,
 }
 
 /// ⟨rev6.4; ADR-0006 §18.8 item 1⟩ One entry of [`EnsureRequest::pair_issuers`]: the CA a
@@ -900,6 +935,14 @@ pub struct DelegateRequest {
     /// Minimum enforcement the child requires.
     #[serde(default)]
     pub required_capabilities: RequiredCapabilities,
+    /// ⟨M07 W10 Q2; ADR-0006 §19.5 Q2; ADR-0013 §12⟩ The first step of a launch
+    /// (`run --parent-binding`) whose launch `bind` follows under the same request ID. A request ID
+    /// names one request per kind; this marked step and the launch `bind` of the binding it
+    /// made are one request, and a standalone `delegate` under the same ID is another
+    /// (`REQUEST_CONFLICT`, `next: new_request_id`). Enters the canonical hash only when
+    /// true; omitted when false, so every earlier request and its hash are unchanged.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub launch_step: bool,
 }
 
 /// `observe` request (primitives-draft §4.5).
@@ -935,18 +978,41 @@ pub struct CancelRequest {
     pub operation_id: OperationId,
 }
 
-/// `release` request (drops this consumer's reference; primitives-draft §4.6).
+/// `release` request (drops this consumer's reference; primitives-draft §4.6). ⟨rev7; M07
+/// W10 Q7; ADR-0006 §19.5 Q7, corrected by ruling R1 of 2026-11-29⟩ Exactly one of
+/// `binding_id` and `request_ref` is present (the server refuses both or neither
+/// `USAGE_ERROR`, effect `none`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ReleaseRequest {
-    /// Binding reference to release.
-    pub binding_id: BindingId,
+    /// Binding reference to release. Every earlier request names it, so its wire form is
+    /// unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binding_id: Option<BindingId>,
     /// ⟨rev7; M08 W4 U2b-3a; U0-Q7(a)⟩ Idempotency request ID, optional: with one, the release
     /// is keyed by it like the other mutating requests (ADR-0006 §7.1) and carries the restore
     /// epoch it was first sent under (H13), so a retry is checked by the epoch and the replay
-    /// fence before anything runs. Omitted when absent, so every earlier release's wire form
-    /// is unchanged.
+    /// fence before anything runs. It is this release's own key, whichever form names the
+    /// binding. Omitted when absent, so every earlier release's wire form is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<RequestId>,
+    /// ⟨rev7; M07 W10 Q7; ruling R1⟩ A reference to an earlier request (as `decision_ref` is to
+    /// a decision): release the binding the caller's own request under this request ID made
+    /// (a launch's: its first step's binding; an `ensure`'s or `delegate`'s: its binding).
+    /// Never this release's own key. Omitted when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_ref: Option<RequestId>,
+}
+
+impl ReleaseRequest {
+    /// A release of `binding_id` (the form every earlier request has).
+    #[must_use]
+    pub fn binding(binding_id: BindingId) -> Self {
+        ReleaseRequest {
+            binding_id: Some(binding_id),
+            request_id: None,
+            request_ref: None,
+        }
+    }
 }
 
 /// `revoke` request (spec §6.7).
@@ -1656,6 +1722,10 @@ impl Request {
             Request::Revoke(r) if r.target.is_some() => {
                 Some(crate::ipc::capability::TRUSTED_WORK_V1)
             }
+            // ⟨rev7⟩ ADR-0013 §6.1: `select` and `page` need `pages/1`. A paged revision-5
+            // subject also needs `trusted-work/1`: the session gate checks every capability
+            // of [`Request::required_capabilities`], not only this one.
+            Request::Inspect(r) if r.uses_pages_form() => Some(crate::ipc::capability::PAGES_V1),
             Request::Inspect(r) if r.uses_m05_form() => {
                 Some(crate::ipc::capability::TRUSTED_WORK_V1)
             }
@@ -1671,6 +1741,54 @@ impl Request {
             | Request::Decide(_)
             | Request::ConfirmTime(_) => None,
         }
+    }
+
+    /// ⟨rev7; M07 W10⟩ Every capability a session must have negotiated to send this request:
+    /// [`Request::required_capability`], plus `trusted-work/1` for a `select` or `page` on a
+    /// revision-5 subject. Both forms are gated: a session that negotiated `pages/1` but not
+    /// `trusted-work/1` is refused the revision-5 subject paged exactly as it is refused it
+    /// whole (`SCHEMA_UNSUPPORTED`), so a page never serves a form the session did not
+    /// negotiate.
+    ///
+    /// ⟨M07 W10 S2-08; ADR-0006 §2.4⟩ Also the base capabilities beyond `operations/1`, listed
+    /// here rather than in [`Request::required_capability`], whose single answer stays the
+    /// form's own track capability:
+    /// * `owner-policy/1` for exactly the four actions §2.4 names, `pause`, `resume`, `cutoff`
+    ///   and `clear_cutoff`, plain or targeted (a targeted one needs `trusted-work/1` as
+    ///   well). Every other `policy` action keeps only its own gate.
+    /// * `events/1` for `observe` of `events`, a snapshot or an event page.
+    /// * `schema-discovery/1` for `inspect capabilities`, whatever else the form needs.
+    ///
+    /// The session gate consults the session's role first: a capability the role (or a
+    /// pending invitation) cannot hold is refused by role, never `SCHEMA_UNSUPPORTED`
+    /// (ADR-0006 §19.10).
+    pub fn required_capabilities(&self) -> impl Iterator<Item = &'static str> {
+        use crate::ipc::capability::{
+            EVENTS_V1, OWNER_POLICY_V1, SCHEMA_DISCOVERY_V1, TRUSTED_WORK_V1,
+        };
+        let paged_m05 = match self {
+            Request::Inspect(r) if r.uses_pages_form() && r.uses_m05_form() => {
+                Some(TRUSTED_WORK_V1)
+            }
+            _ => None,
+        };
+        let base = match self {
+            Request::Policy(
+                PolicyAction::Pause { .. }
+                | PolicyAction::Resume { .. }
+                | PolicyAction::Cutoff { .. }
+                | PolicyAction::ClearCutoff { .. },
+            ) => Some(OWNER_POLICY_V1),
+            Request::Observe(ObserveRequest::Events { .. }) => Some(EVENTS_V1),
+            Request::Inspect(r) if r.subject == InspectSubject::Capabilities => {
+                Some(SCHEMA_DISCOVERY_V1)
+            }
+            _ => None,
+        };
+        self.required_capability()
+            .into_iter()
+            .chain(paged_m05)
+            .chain(base)
     }
 
     /// Whether the request may only be served on an attended session and is
@@ -1868,6 +1986,34 @@ mod tests {
             verdict: Verdict::Deny,
         });
         assert_eq!(decide.required_capability(), None);
+    }
+
+    /// ⟨rev7; M07 W10⟩ A paged or selected revision-5 subject needs both `pages/1` and
+    /// `trusted-work/1`, so a session that negotiated only `pages/1` is refused it as it is
+    /// refused the whole read; an M01 subject paged needs `pages/1` alone.
+    #[test]
+    fn a_paged_revision5_subject_needs_both_capabilities() {
+        let caps = |wire: &str| {
+            let r: Request = serde_json::from_str(wire).unwrap();
+            r.required_capabilities().collect::<Vec<_>>()
+        };
+        assert_eq!(
+            caps(r#"{"op":"inspect","subject":"policies","page":{"limit":10}}"#),
+            [capability::PAGES_V1, capability::TRUSTED_WORK_V1]
+        );
+        assert_eq!(
+            caps(r#"{"op":"inspect","subject":"policies","select":{"ids":["x"]}}"#),
+            [capability::PAGES_V1, capability::TRUSTED_WORK_V1]
+        );
+        assert_eq!(
+            caps(r#"{"op":"inspect","subject":"policies"}"#),
+            [capability::TRUSTED_WORK_V1]
+        );
+        assert_eq!(
+            caps(r#"{"op":"inspect","subject":"destinations","page":{}}"#),
+            [capability::PAGES_V1]
+        );
+        assert!(caps(r#"{"op":"inspect","subject":"destinations"}"#).is_empty());
     }
 
     /// The checked-in examples (`schemas/examples/*shutdown*.json`) round-trip

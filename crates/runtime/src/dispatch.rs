@@ -1438,6 +1438,7 @@ impl OperationsDispatcher {
                     cursor: start.cursor,
                     boundary_seq: start.boundary_seq,
                     snapshot: start.snapshot,
+                    resync_reason: start.resync_reason,
                     backlog: start.backlog,
                     live,
                     cursor_for: start.cursor_for,
@@ -1455,6 +1456,8 @@ impl OperationsDispatcher {
                     .with_resource("store", None)
                     .into_envelope(),
             )),
+            // ⟨rev7; PC1⟩ A whole snapshot over a cap refuses the subscribe (ADR-0013 §5.5).
+            Err(SubscribeRefusal::TooLarge(over)) => Err(Box::new(over.refusal().into_envelope())),
         }
     }
 }
@@ -2176,6 +2179,7 @@ mod tests {
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             })
         };
         // The recorded runner: the forwarder's answer, naming the grant.
@@ -2729,6 +2733,7 @@ mod tests {
             created_at: t0(),
             released_at: None,
             state: heimdall_domain::binding::BindingState::Active,
+            request_id: None,
         };
         store
             .transaction(|tx| {
@@ -3191,6 +3196,9 @@ mod tests {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             })
         };
         let listed = d
@@ -3543,6 +3551,9 @@ mod tests {
                     preview: None,
                     cwd: None,
                     redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
                 }),
             )
             .await;
@@ -3714,6 +3725,9 @@ mod tests {
                     preview: None,
                     cwd: None,
                     redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
                 }),
             )
             .await

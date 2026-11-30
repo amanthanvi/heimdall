@@ -142,6 +142,9 @@ pub(crate) fn spawn(config: WorkerConfig) -> std::io::Result<Worker> {
     let counted = resizes.clone();
     std::thread::Builder::new()
         .name("heimdall-tui-ipc".into())
+        // ⟨M07 W10, job 77⟩ Control-session work: the command thread's stack, not the 2 MiB
+        // default.
+        .stack_size(crate::MAIN_STACK_BYTES)
         .spawn(move || run(config, rx, tx, counted, settle_rx))?;
     Ok(Worker {
         commands,
@@ -314,12 +317,35 @@ pub(crate) const REFRESH_SUBJECTS: [InspectSubject; 10] = [
     InspectSubject::Environments,
 ];
 
+/// ⟨PC4b⟩ The listings a refresh keeps reading whole although they are lists: what the TUI
+/// shows of them rides only on the whole read, which no page carries. `projections`: the
+/// projection `record` (its generation); its resources are not shown. (`policies`, read with
+/// the workspace in [`State::read_m05`], keeps its whole read for `default_profiles`.)
+pub(crate) const WHOLE_READ_SUBJECTS: [InspectSubject; 1] = [InspectSubject::Projections];
+
+/// ⟨PC4b⟩ Whether a refresh reads `subject` by traversal: every list subject but
+/// [`WHOLE_READ_SUBJECTS`].
+fn traversed(subject: InspectSubject) -> bool {
+    !WHOLE_READ_SUBJECTS.contains(&subject)
+        && !matches!(
+            subject,
+            InspectSubject::Capabilities
+                | InspectSubject::Issuer
+                | InspectSubject::Workspace
+                | InspectSubject::Export
+                | InspectSubject::Request
+        )
+}
+
 fn inspect(subject: InspectSubject) -> Request {
     Request::Inspect(InspectRequest {
         subject,
         preview: None,
         cwd: None,
         redact: false,
+        select: None,
+        page: None,
+        request_id: None,
     })
 }
 
@@ -580,6 +606,29 @@ impl State {
         Some(env)
     }
 
+    /// ⟨PC4b⟩ One listing of a refresh round. A list subject is read whole by traversal
+    /// (`client::traverse_request`, ADR-0013 §6.1), answered as its whole read was, with the
+    /// hello's environment ID for the environments; [`WHOLE_READ_SUBJECTS`] and the subjects
+    /// that are not lists keep their whole read. A refused page (or a transport failure) is
+    /// the listing's failure: nothing partial is shown. A transport failure drops the session,
+    /// as [`Self::request`] does.
+    async fn read_listing(&mut self, subject: InspectSubject) -> Option<Envelope<Value>> {
+        if !traversed(subject) {
+            return self.request(inspect(subject)).await;
+        }
+        let client = self.session().await?;
+        let own = client.server().environment_id.clone();
+        let whole = crate::client::traversal_of(subject);
+        let env = crate::client::traverse_request(client, whole, Some(&own))
+            .await
+            .unwrap_or_else(|refused| *refused);
+        if env.code == Code::ServiceUnavailable {
+            self.client = None;
+            self.set_runtime(Runtime::Failed(message_of(&env)));
+        }
+        Some(env)
+    }
+
     /// `Attend` first; `Err` carries the refusal.
     async fn attend(&mut self) -> Result<(), Outcome> {
         let Some(client) = self.session().await else {
@@ -714,7 +763,7 @@ impl State {
                 let answer = match lost.clone() {
                     Some(failure) => Err(failure),
                     None => {
-                        let env = self.request(inspect(s)).await;
+                        let env = self.read_listing(s).await;
                         round_answer(&mut lost, env, &mut warnings)
                     }
                 };
@@ -856,6 +905,8 @@ impl State {
                 Code::SchemaUnsupported | Code::CapabilityUnavailable
             )
         };
+        // ⟨PC4b⟩ The policies keep their whole read: Settings shows `default_profiles`, which
+        // only the whole read carries (no page does).
         let mut requests = vec![(0, inspect(InspectSubject::Policies))];
         if let Some(cwd) = self.cwd.clone() {
             requests.push((
@@ -865,6 +916,9 @@ impl State {
                     preview: None,
                     cwd: Some(cwd),
                     redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
                 }),
             ));
         }
@@ -1088,43 +1142,38 @@ impl State {
                 events: Vec::new(),
             });
         }
+        let filter = EventFilter {
+            operation_id: Some(operation_id),
+            types: Vec::new(),
+        };
         let cursor = self.op.as_ref().and_then(|o| o.cursor.clone());
         let answer = self
             .request(Request::Observe(ObserveRequest::Events {
-                cursor: cursor.clone(),
-                filter: EventFilter {
-                    operation_id: Some(operation_id),
-                    types: Vec::new(),
-                },
+                cursor,
+                filter: filter.clone(),
                 limit: Some(64),
             }))
             .await;
-        if let (Some(env), Some(op)) = (answer, self.op.as_mut()) {
-            if env.code.is_success() {
-                let data = &env.data;
-                let next = data
-                    .get("cursor")
-                    .or_else(|| data.get("snapshot").and_then(|s| s.get("cursor")))
-                    .cloned()
-                    .and_then(|c| serde_json::from_value::<Cursor>(c).ok());
-                for e in data
-                    .get("events")
-                    .and_then(Value::as_array)
-                    .map_or(&[][..], Vec::as_slice)
-                {
-                    op.events.push(EventLine::of(e));
-                }
-                if op.events.len() > MAX_EVENTS {
-                    let drop = op.events.len() - MAX_EVENTS;
-                    op.events.drain(..drop);
-                }
-                if next.is_some() {
-                    op.cursor = next;
-                }
-            } else if let Some(c) = env.next.as_ref().and_then(|n| n.cursor.clone()) {
-                // RESYNC_REQUIRED: resume from the boundary it names.
-                op.cursor = Some(c);
+        let answered = answer.is_some();
+        let resync = match (answer, self.op.as_mut()) {
+            (Some(env), Some(op)) => fold_events(op, &env),
+            _ => false,
+        };
+        if resync {
+            // ⟨rev7; PC10⟩ A page-mode `RESYNC_REQUIRED` carries no cursor: recover from a
+            // fresh whole snapshot, and continue from its cursor only.
+            let snapshot = self
+                .request(Request::Observe(ObserveRequest::Events {
+                    cursor: None,
+                    filter,
+                    limit: None,
+                }))
+                .await;
+            if let (Some(env), Some(op)) = (snapshot, self.op.as_mut()) {
+                fold_events(op, &env);
             }
+        }
+        if let (true, Some(op)) = (answered, self.op.as_ref()) {
             detail.events.clone_from(&op.events);
         }
         self.send(Update::Operation { id, detail });
@@ -1154,6 +1203,77 @@ impl State {
             digest: plan.plan_digest.as_str().to_owned(),
             lines: plan_lines(&plan, repair),
         })
+    }
+}
+
+/// Fold one `observe events` answer into the operation's event view: a page's events and
+/// cursor, or a whole snapshot's cursor and the operation's current state (its `operation`
+/// section, shown as one `snapshot` line). ⟨rev7; PC10⟩ A `RESYNC_REQUIRED` page answer
+/// carries its reason and no cursor (ADR-0013 §5.3): the view records the gap, forgets its
+/// cursor and returns `true`, so the caller takes a fresh whole snapshot; nothing resumes
+/// from a cursor the gap invalidated.
+fn fold_events(op: &mut OpEvents, env: &Envelope<Value>) -> bool {
+    if env.code == Code::ResyncRequired {
+        let reason = env
+            .data
+            .get("error")
+            .and_then(|e| e.get("reason"))
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
+        op.events.push(EventLine {
+            kind: "resync_required".to_owned(),
+            at: None,
+            summary: format!("reason={reason}; restarted from a fresh snapshot"),
+        });
+        trim_events(&mut op.events);
+        op.cursor = None;
+        return true;
+    }
+    if !env.code.is_success() {
+        return false;
+    }
+    let data = &env.data;
+    let snapshot = data.get("snapshot");
+    let next = data
+        .get("cursor")
+        .or_else(|| snapshot.and_then(|s| s.get("cursor")))
+        .cloned()
+        .and_then(|c| serde_json::from_value::<Cursor>(c).ok());
+    for e in data
+        .get("events")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice)
+    {
+        op.events.push(EventLine::of(e));
+    }
+    // After a gap, the snapshot's state is what the view shows as current.
+    if let Some(current) = snapshot
+        .and_then(|s| s.get("data"))
+        .and_then(|d| d.get("operation"))
+        .filter(|_| {
+            op.events
+                .last()
+                .is_some_and(|l| l.kind == "resync_required")
+        })
+    {
+        op.events.push(EventLine::of(&serde_json::json!({
+            "type": "snapshot",
+            "timestamp": current.get("updated_at"),
+            "payload": current,
+        })));
+    }
+    trim_events(&mut op.events);
+    if next.is_some() {
+        op.cursor = next;
+    }
+    false
+}
+
+/// Keep the newest [`MAX_EVENTS`] lines.
+fn trim_events(events: &mut Vec<EventLine>) {
+    if events.len() > MAX_EVENTS {
+        let drop = events.len() - MAX_EVENTS;
+        events.drain(..drop);
     }
 }
 
@@ -1275,6 +1395,33 @@ fn plan_lines(plan: &SetupPlan, repair: HeldRepair) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// ⟨PC4b⟩ A refresh reads every list subject by traversal (ADR-0013 §6.1), so a catalog
+    /// over one answer's budget still loads whole; only the projections (their `record`) and
+    /// the subjects that are not lists keep their whole read.
+    #[test]
+    fn a_refresh_traverses_every_list_but_the_projections() {
+        let whole: Vec<InspectSubject> = REFRESH_SUBJECTS
+            .into_iter()
+            .filter(|s| !traversed(*s))
+            .collect();
+        assert_eq!(
+            whole,
+            [InspectSubject::Projections, InspectSubject::Capabilities]
+        );
+        for s in [
+            InspectSubject::Destinations,
+            InspectSubject::Profiles,
+            InspectSubject::Identities,
+            InspectSubject::Operations,
+            InspectSubject::Decisions,
+            InspectSubject::Enrollments,
+            InspectSubject::Connections,
+            InspectSubject::Environments,
+        ] {
+            assert!(traversed(s), "{s:?}");
+        }
+    }
+
     /// ⟨M08 U2b-2; ADR-0014 §3.6 step 3⟩ The TUI keeps each request ID it minted with the
     /// epoch its first send was bound to, and a resend of that request carries the kept epoch,
     /// never a later one; a request it never sent has none (it is bound at send). Every request
@@ -1312,6 +1459,94 @@ mod tests {
         ] {
             assert!(request.is_effectful(), "{}", request.kind());
         }
+    }
+
+    /// ⟨rev7; PC10⟩ A page-mode `RESYNC_REQUIRED` carries its reason and no cursor: the
+    /// operation view records the gap, never resumes from a cursor, takes a fresh whole
+    /// snapshot, shows the operation's current state from it and continues from the
+    /// snapshot's cursor only.
+    #[test]
+    fn a_page_resync_recovers_from_a_fresh_snapshot_and_shows_the_current_state() {
+        use crate::output::error_value;
+        let op_id = "op_00112233445566778899aabbccddeeff";
+        let mut op = OpEvents {
+            id: op_id.to_owned(),
+            cursor: None,
+            events: Vec::new(),
+        };
+        // The first read: a whole snapshot; its cursor is kept, nothing is shown yet.
+        let first = Envelope::ok(serde_json::json!({"snapshot": {
+            "cursor": "c-snap-1", "taken_at": "2026-11-03T09:00:00Z",
+            "data": {"environment_id": "env_1", "authority_generation": 1}
+        }}));
+        assert!(!fold_events(&mut op, &first));
+        assert_eq!(op.cursor, Some(Cursor("c-snap-1".into())));
+        assert!(op.events.is_empty());
+        // A page: its events and the cursor after them.
+        let page = Envelope::ok(serde_json::json!({
+            "events": [{"type": "operation_state_changed", "timestamp": "2026-11-03T09:00:01Z",
+                        "payload": {"state": "running"}}],
+            "cursor": "c-page-1", "more": false,
+        }));
+        assert!(!fold_events(&mut op, &page));
+        assert_eq!(op.cursor, Some(Cursor("c-page-1".into())));
+        assert_eq!(op.events.len(), 1);
+        // The next page answers RESYNC_REQUIRED (history trimmed), with no cursor; even a
+        // cursor an old runtime would have named is never resumed from.
+        for reason in ["history_trimmed", "cursor_invalid", "event_too_large"] {
+            let mut gap = error_value(
+                heimdall_app::OpError::new(Code::ResyncRequired, "take a fresh snapshot")
+                    .with_reason(reason)
+                    .into_envelope(),
+            );
+            if let Some(next) = gap.next.as_mut() {
+                next.cursor = Some(Cursor("c-stale".into()));
+            }
+            let mut probe = OpEvents {
+                id: op_id.to_owned(),
+                cursor: op.cursor.clone(),
+                events: op.events.clone(),
+            };
+            assert!(fold_events(&mut probe, &gap), "{reason}");
+            assert_eq!(probe.cursor, None, "{reason}: no cursor survives the gap");
+            let line = probe.events.last().unwrap();
+            assert_eq!(line.kind, "resync_required");
+            assert!(line.summary.contains(reason), "{}", line.summary);
+        }
+        let gap = error_value(
+            heimdall_app::OpError::new(Code::ResyncRequired, "take a fresh snapshot")
+                .with_reason("history_trimmed")
+                .into_envelope(),
+        );
+        assert!(fold_events(&mut op, &gap));
+        assert_eq!(op.cursor, None);
+        // The fresh snapshot: the operation's current state is shown, and its cursor kept.
+        let fresh = Envelope::ok(serde_json::json!({"snapshot": {
+            "cursor": "c-snap-2", "taken_at": "2026-11-03T09:05:00Z",
+            "data": {"environment_id": "env_1", "authority_generation": 1, "operation": {
+                "operation_id": op_id, "kind": "ensure", "state": "succeeded",
+                "code": "ACCESS_READY", "effect_status": "applied",
+                "updated_at": "2026-11-03T09:04:00Z"
+            }}
+        }}));
+        assert!(!fold_events(&mut op, &fresh));
+        assert_eq!(op.cursor, Some(Cursor("c-snap-2".into())));
+        let kinds: Vec<&str> = op.events.iter().map(|l| l.kind.as_str()).collect();
+        assert_eq!(
+            kinds,
+            ["operation_state_changed", "resync_required", "snapshot"]
+        );
+        let current = op.events.last().unwrap();
+        assert!(
+            current.summary.contains("state=succeeded")
+                && current.summary.contains("code=ACCESS_READY"),
+            "{}",
+            current.summary
+        );
+        assert_eq!(current.at, Some("2026-11-03T09:04:00Z".parse().unwrap()));
+        // A later snapshot without a preceding gap adds no line.
+        assert!(!fold_events(&mut op, &fresh));
+        assert_eq!(op.events.len(), 3);
     }
 
     #[test]

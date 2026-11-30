@@ -19,9 +19,13 @@
 //!   not dispatched. At most `max_subscriptions` subscriptions exist; the excess
 //!   subscribe is answered `BACKPRESSURE`.
 //! * A request that needs a capability beyond `operations/1`
-//!   (`Request::required_capability`: `Shutdown` needs `service-control/1`) is
+//!   (`Request::required_capabilities`: `Shutdown` needs `service-control/1`) is
 //!   answered `SCHEMA_UNSUPPORTED` and never dispatched unless the session
-//!   negotiated that capability (ADR-0006 §2.4, §13.6 item 8). After each
+//!   negotiated that capability (ADR-0006 §2.4, §13.6 item 8); so is a `Subscribe`
+//!   without `events/1` (⟨M07 W10 S2-08⟩). Authorization comes first (ADR-0006 §19.10):
+//!   a capability the session's role or pending invitation cannot hold at all is refused
+//!   `CAPABILITY_UNAVAILABLE` with reason `role_insufficient` or `invitation_pending`
+//!   instead, never dispatched either. After each
 //!   dispatched request's response is written, [`Dispatcher::replied`] runs (the
 //!   runtime starts a requested drain there).
 //! * ⟨M08 U2b-2; ADR-0014 H13⟩ A request frame's `request_epoch` is accepted only on a
@@ -60,14 +64,26 @@
 //! a [`SubscriptionStart`]: the live receiver (created before the boundary was
 //! read), the boundary as the reader's cursor and as a neutral sequence, and either
 //! a consistent snapshot or the retained backlog after the client's cursor. The
-//! session replies `Subscribed { cursor, snapshot }`, then sends every backlog
-//! event (already cursor-personalized by the dispatcher), then live events with
-//! `seq > boundary_seq` only, each personalized by the subscription's `cursor_for`
+//! session replies `Subscribed { cursor, snapshot, backlog, resync_reason }`, then sends
+//! every backlog event (already cursor-personalized by the dispatcher), then live events
+//! with `seq > boundary_seq` only, each personalized by the subscription's `cursor_for`
 //! at delivery. Overlap between the boundary read and the live receiver is
-//! therefore deduplicated here. A subscriber that lags its bounded broadcast
-//! buffer gets exactly one `ResyncRequired` event per lag episode; the backlog is
-//! dropped, never buffered without bound. The backlog itself is bounded by the
-//! dispatcher (store retention and paging), not by this module.
+//! therefore deduplicated here. ⟨rev7; D6, PC6⟩ Without a snapshot, `Subscribed.backlog`
+//! is exactly the number of backlog event frames that follow it; with one,
+//! `resync_reason` is the dispatcher's reason for not resuming the client's cursor
+//! (ADR-0013 §5.3). The backlog itself is bounded by the dispatcher (store retention
+//! and paging), not by this module.
+//!
+//! **Every gap ends the stream** (⟨rev7; PC9⟩ ADR-0013 §5.4). A subscriber that lags its
+//! bounded broadcast buffer gets exactly one `ResyncRequired` event (`subscriber_lagged`,
+//! with `dropped`), never a buffer without bound. A live `ResyncRequired` above the
+//! subscription's boundary is the publisher's trim marker (retention removed events
+//! before they were fanned out): the subscriber gets exactly one `ResyncRequired` with
+//! the marker's reason (`history_trimmed`). Either carries the subscriber's last
+//! delivered cursor and `subscription_ended: true`, and the subscription ends after it:
+//! nothing more is sent for it, and `Unsubscribe` of it answers `NOT_FOUND`. A live
+//! `ResyncRequired` at or below the boundary (a relay's sequence-0 filler, a trim the
+//! subscription's own snapshot or backlog already covers) is overlap and dropped.
 //!
 //! **Paired sessions** (⟨M06 W2⟩ ADR-0012 §3.6–§3.11; ADR-0006 §18.5 readings 1, 5, 17).
 //! The offer is the dispatcher's ([`Dispatcher::offered_capabilities`]: a runner adds
@@ -88,8 +104,17 @@
 //! [`Delivery::Replaced`], the subscription's cursor stays at the last event
 //! actually delivered, one `ResyncRequired` event carrying that cursor (payload
 //! `reason: "event_too_large"`, `subscription_ended: true`) is sent, and the
-//! subscription **ends**. Recovery is a fresh snapshot (subscribe without a
-//! cursor); resubscribing from the carried cursor meets the same event again.
+//! subscription **ends**. Recovery is a fresh snapshot: ⟨rev7; D6⟩ the runtime's
+//! dispatcher checks every backlog event's frame in the subscribe transaction, so a
+//! resubscription from the carried cursor starts from a whole snapshot with
+//! `resync_reason: event_too_large` (ADR-0013 §5.3) instead of meeting the event again.
+//!
+//! **Oversized replies** (⟨rev7; D19, PC4⟩ ADR-0013 §4). Reads are sized before anything is
+//! sent, by the application. A response or `Subscribed` frame that still exceeds the control
+//! frame limit is replaced by `USAGE_ERROR` / `response_too_large` (never `INTERNAL_ERROR`)
+//! with `data.error.limit_bytes`: a read's with effect `none` and next `narrow_request`; an
+//! effectful request's, after dispatch, with that request's true effect, its operation and
+//! next `observe` (`send_or_internal`).
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::future::Future;
@@ -102,8 +127,10 @@ use futures_util::{SinkExt, StreamExt};
 use heimdall_contract::envelope::{
     EffectStatus, Envelope, ErrorData, ErrorDetail, NextAction, reason,
 };
-use heimdall_contract::event::{Cursor, Event, EventFilter, EventType, MAX_CURSOR_LEN, Snapshot};
-use heimdall_contract::ids::{EnvironmentId, EventId};
+use heimdall_contract::event::{
+    Cursor, Event, EventFilter, EventType, MAX_CURSOR_LEN, ResyncReason, Snapshot,
+};
+use heimdall_contract::ids::{EnvironmentId, EventId, RequestId};
 use heimdall_contract::ipc::{
     ClientHello, ClientMessage, EVENT_BUFFER_PER_SUBSCRIPTION, HELLO_TIMEOUT_MS,
     MAX_CONTROL_FRAME_BYTES, MAX_HELLO_FRAME_BYTES, MAX_SUBSCRIPTIONS_PER_CONNECTION, PeerInfo,
@@ -111,7 +138,7 @@ use heimdall_contract::ipc::{
 };
 use heimdall_contract::lifecycle::RestoreEpoch;
 use heimdall_contract::remote::Role;
-use heimdall_contract::request::{InteractionMode, ObserveRequest, Request};
+use heimdall_contract::request::{InspectSubject, InteractionMode, ObserveRequest, Request};
 use heimdall_contract::{Code, PROTOCOL_VERSION, SchemaVersion};
 use tokio::sync::broadcast;
 use tokio_util::bytes::{Buf, Bytes, BytesMut};
@@ -153,6 +180,8 @@ pub fn server_capabilities() -> BTreeSet<String> {
     .chain(capability::M03_DECLARED)
     // ⟨M05⟩ W3 (ADR-0006 §17.8; m05-plan §4 item 10): every trusted-work form is served.
     .chain([capability::TRUSTED_WORK_V1])
+    // ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1): `inspect`'s `select` and `page` are served.
+    .chain([capability::PAGES_V1])
     .map(str::to_owned)
     .collect()
 }
@@ -333,6 +362,12 @@ fn hello_reject(code: Code, message: &str, reason: Option<&str>) -> Box<Envelope
             message: message.to_owned(),
             reason: reason.map(str::to_owned),
             entries: Vec::new(),
+            field: None,
+            bound: None,
+            unit: None,
+            section: None,
+            narrow: None,
+            limit_bytes: None,
         },
     ))
 }
@@ -480,8 +515,12 @@ pub struct SubscriptionStart {
     /// Consistent snapshot taken at the boundary, when the client had no usable
     /// cursor.
     pub snapshot: Option<Snapshot<serde_json::Value>>,
+    /// ⟨rev7; D6, PC6⟩ With `snapshot`, why the client's cursor was not resumed
+    /// (`Subscribed.resync_reason`, ADR-0013 §5.3); `None` otherwise.
+    pub resync_reason: Option<ResyncReason>,
     /// Retained events after the client's cursor up to the boundary, in order and
-    /// already cursor-personalized for this reader.
+    /// already cursor-personalized for this reader: the visible ones, each fitting one
+    /// frame. The ones matching the filter are `Subscribed.backlog`'s count.
     pub backlog: Vec<Event>,
     /// Live receiver created **before** the boundary was read.
     pub live: broadcast::Receiver<Arc<LiveEvent>>,
@@ -646,6 +685,12 @@ fn error_envelope(code: Code, effect_status: EffectStatus, message: &str) -> Env
             message: message.to_owned(),
             reason: None,
             entries: Vec::new(),
+            field: None,
+            bound: None,
+            unit: None,
+            section: None,
+            narrow: None,
+            limit_bytes: None,
         },
     )
 }
@@ -708,12 +753,34 @@ fn session_event_id() -> EventId {
 }
 
 /// A `ResyncRequired` event whose cursor is the last position the subscriber
-/// was delivered (before the gap): resuming from it never skips the gap.
+/// was delivered (before the gap): resuming from it never skips the gap. ⟨rev7; PC9⟩ The
+/// lag ends the subscription.
 fn resync_event(environment: &EnvironmentId, cursor: &Cursor, dropped: u64) -> Event {
     resync_event_with(
         environment,
         cursor,
-        serde_json::json!({ "reason": "subscriber_lagged", "dropped": dropped }),
+        serde_json::json!({
+            "reason": ResyncReason::SubscriberLagged.as_str(),
+            "dropped": dropped,
+            "subscription_ended": true,
+        }),
+    )
+}
+
+/// ⟨rev7; PC6, PC9⟩ The `ResyncRequired` event for a live gap marker above the
+/// subscription's boundary (the publisher's trim marker): the marker's reason
+/// (`history_trimmed`) at the subscriber's last delivered cursor, with its own event ID
+/// and `subscription_ended: true`. The subscription ends after it.
+fn gap_event(environment: &EnvironmentId, cursor: &Cursor, marker: &Event) -> Event {
+    let reason = marker
+        .payload
+        .get("reason")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or(ResyncReason::HistoryTrimmed.as_str());
+    resync_event_with(
+        environment,
+        cursor,
+        serde_json::json!({ "reason": reason, "subscription_ended": true }),
     )
 }
 
@@ -723,7 +790,10 @@ fn oversized_resync_event(environment: &EnvironmentId, cursor: &Cursor) -> Event
     resync_event_with(
         environment,
         cursor,
-        serde_json::json!({ "reason": "event_too_large", "subscription_ended": true }),
+        serde_json::json!({
+            "reason": ResyncReason::EventTooLarge.as_str(),
+            "subscription_ended": true,
+        }),
     )
 }
 
@@ -745,14 +815,161 @@ fn resync_event_with(
     }
 }
 
-/// ⟨M06-W0-R10⟩ Whether a filter selects an event type whose producing capability the
-/// session did not negotiate (`EventType::required_capability`): refused
-/// `SCHEMA_UNSUPPORTED` at subscribe and `observe`, never an accepted subscription that
-/// silently filters everything out.
-fn selects_unnegotiated(filter: &EventFilter, negotiated: &BTreeSet<String>) -> bool {
-    filter
-        .required_capabilities()
-        .any(|c| !negotiated.contains(c))
+/// ⟨M07 W10 S2-08; ADR-0006 §2.4, §19.10⟩ The answer to a request or subscription that needs
+/// a capability (`needed`) the session did not negotiate, or `None` when it negotiated every
+/// one. Authorization comes before capability, as at the hello ([`negotiate_session`]): when
+/// the session's role ([`capability::for_role`]; the local owner holds every capability) or
+/// its pending invitation ([`PENDING_CAPABILITIES`]) cannot hold a missing capability at all,
+/// the answer is ADR-0012's refusal, as the dispatcher's role check words it:
+/// `CAPABILITY_UNAVAILABLE` with reason `role_insufficient` (§3.8, T-RA4) or
+/// `invitation_pending` (§3.9 item 3). Only a capability the role holds and the session did
+/// not negotiate is `SCHEMA_UNSUPPORTED`. Either way, effect `none` and never dispatched.
+///
+/// `stamp` is what the dispatcher's request fence reports on every answer to a mutating
+/// request, its role refusals included (`heimdall_runtime::request_fence::RequestFence::
+/// binding`): the request ID, and the frame's epoch or else the runtime's. The role refusal
+/// carries it as the dispatcher's does.
+fn unnegotiated(
+    seq: u64,
+    needed: impl Iterator<Item = &'static str>,
+    negotiated: &BTreeSet<String>,
+    paired: Option<PairedBinding>,
+    stamp: Option<(Option<RequestId>, RestoreEpoch)>,
+) -> Option<ServerMessage> {
+    refused_unnegotiated(
+        seq,
+        needed,
+        negotiated,
+        paired,
+        stamp,
+        "this request needs a capability the session did not negotiate",
+    )
+}
+
+/// ⟨W10B-02; ADR-0006 §19.10⟩ [`unnegotiated`] for an event filter on `observe events` or
+/// `Subscribe`: the capabilities of the event types it selects
+/// (`EventType::required_capability`) go through the same role-first answer, so a type whose
+/// capability the role or the pending invitation cannot hold is `CAPABILITY_UNAVAILABLE` /
+/// `role_insufficient` (or `invitation_pending`), and only one the role holds and the session
+/// did not negotiate is `SCHEMA_UNSUPPORTED` ([`UNNEGOTIATED_SELECTOR`]). ⟨M06-W0-R10⟩ Either
+/// way never an accepted subscription that silently filters everything out.
+fn filter_unnegotiated(
+    seq: u64,
+    filter: &EventFilter,
+    negotiated: &BTreeSet<String>,
+    paired: Option<PairedBinding>,
+    stamp: Option<(Option<RequestId>, RestoreEpoch)>,
+) -> Option<ServerMessage> {
+    refused_unnegotiated(
+        seq,
+        filter.required_capabilities(),
+        negotiated,
+        paired,
+        stamp,
+        UNNEGOTIATED_SELECTOR,
+    )
+}
+
+/// The answer of [`unnegotiated`] and [`filter_unnegotiated`]; `unsupported` is the
+/// `SCHEMA_UNSUPPORTED` message.
+fn refused_unnegotiated<'a>(
+    seq: u64,
+    needed: impl Iterator<Item = &'a str>,
+    negotiated: &BTreeSet<String>,
+    paired: Option<PairedBinding>,
+    stamp: Option<(Option<RequestId>, RestoreEpoch)>,
+    unsupported: &str,
+) -> Option<ServerMessage> {
+    let missing: Vec<&str> = needed.filter(|c| !negotiated.contains(*c)).collect();
+    if missing.is_empty() {
+        return None;
+    }
+    let pending = paired.is_some_and(|p| p.pending);
+    let allowed: &[&str] = if pending {
+        &PENDING_CAPABILITIES
+    } else {
+        capability::for_role(paired.map_or(Role::Owner, |p| p.role))
+    };
+    if missing.iter().all(|c| allowed.contains(c)) {
+        return Some(response(seq, Code::SchemaUnsupported, unsupported));
+    }
+    // The wording of `heimdall_remote::roles::Refusal`, which the dispatcher answers.
+    let (message, why) = if pending {
+        (
+            "the client's invitation is pending: only the activation probe and join are accepted",
+            reason::INVITATION_PENDING,
+        )
+    } else {
+        (
+            "the client's role does not permit this request",
+            reason::ROLE_INSUFFICIENT,
+        )
+    };
+    let mut env = error_envelope(Code::CapabilityUnavailable, EffectStatus::None, message);
+    env.data.error.reason = Some(why.to_owned());
+    env.next = Some(env.data.error.next.clone());
+    if let Some((request_id, epoch)) = stamp {
+        env.request_id = request_id;
+        env.request_epoch = Some(epoch);
+    }
+    Some(ServerMessage::Response {
+        in_reply_to: seq,
+        envelope: to_value_envelope(env),
+    })
+}
+
+/// The request fence's stamp for `request` ([`unnegotiated`]): for a mutating request on a
+/// dispatcher that checks the epoch ([`Dispatcher::restore_epoch`]), its request ID and the
+/// frame's epoch, or else the runtime's.
+fn fence_stamp<D: Dispatcher + ?Sized>(
+    request: &Request,
+    frame_epoch: Option<RestoreEpoch>,
+    dispatcher: &D,
+) -> Option<(Option<RequestId>, RestoreEpoch)> {
+    if !request.is_effectful() {
+        return None;
+    }
+    let fenced = dispatcher.restore_epoch()?;
+    Some((request.request_id().cloned(), frame_epoch.unwrap_or(fenced)))
+}
+
+/// ⟨M07 W10 routes1; orchestrator ruling 2026-11-30⟩ `inspect capabilities` lists exactly
+/// what this session's runtime offers to this session's role: the dispatcher's offer
+/// ([`Dispatcher::offered_capabilities`]), read now, when the answer goes out, not at the
+/// hello (today each session's dispatcher fixes its offer when it is built, so the two
+/// agree; reading it here keeps the view right if that changes), filtered by the role's allowed set
+/// ([`capability::for_role`], or [`PENDING_CAPABILITIES`] for a pending client), the same
+/// filter [`negotiate_session`] applies. It is never the session's negotiated set: the view
+/// answers "what could I ask for", not "what did I ask for", and it names no capability a new
+/// hello from this caller would be refused. The app's fixed list is only the session-less
+/// default; this replaces a successful answer's `capabilities` (sorted, as the hello's set
+/// is) and leaves every other key as the app answered it.
+fn offered_to_role<D: Dispatcher + ?Sized>(
+    envelope: &mut Envelope<serde_json::Value>,
+    dispatcher: &D,
+    paired: Option<PairedBinding>,
+) {
+    if envelope.code != Code::Ok {
+        return;
+    }
+    let Some(listed) = envelope
+        .data
+        .get_mut("capabilities")
+        .filter(|v| v.is_array())
+    else {
+        return;
+    };
+    let allowed: &[&str] = if paired.is_some_and(|p| p.pending) {
+        &PENDING_CAPABILITIES
+    } else {
+        capability::for_role(paired.map_or(Role::Owner, |p| p.role))
+    };
+    *listed = dispatcher
+        .offered_capabilities()
+        .into_iter()
+        .filter(|c| allowed.contains(&c.as_str()))
+        .map(serde_json::Value::String)
+        .collect();
 }
 
 const UNNEGOTIATED_SELECTOR: &str =
@@ -780,6 +997,9 @@ enum Done {
     Response {
         seq: u64,
         kind: &'static str,
+        /// ⟨rev7; PC4⟩ The request may have had an effect (`Request::is_effectful`): a reply
+        /// that does not fit then keeps its true effect ([`send_or_internal`]).
+        answered: Answered,
         envelope: Envelope<serde_json::Value>,
     },
     Subscribed {
@@ -826,6 +1046,16 @@ struct SubState {
     /// ⟨M06-W0-R03⟩ The reader's live-event visibility (`None`: every event).
     visible: Option<LiveVisibility>,
     stop: CancellationToken,
+}
+
+/// ⟨rev7; PC4⟩ What a reply answers, for the reply that replaces one over the frame limit
+/// ([`send_or_internal`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Answered {
+    /// A read (`inspect`, `observe`, a subscribe, a preview): nothing ran.
+    Read,
+    /// A request that can have external effects, already dispatched.
+    Effectful,
 }
 
 /// Whether a reply went out as built or was replaced because it exceeded the
@@ -1064,10 +1294,10 @@ where
                 }
                 Some(done) = inflight.next(), if !inflight.is_empty() => {
                     match done {
-                        Done::Response { seq, kind, envelope } => {
+                        Done::Response { seq, kind, answered, envelope } => {
                             let code = envelope.code.clone();
                             let msg = ServerMessage::Response { in_reply_to: seq, envelope };
-                            let sent = send_or_internal(&mut wire, msg).await;
+                            let sent = send_or_internal(&mut wire, msg, answered).await;
                             // After the reply was written (or could not be): the
                             // runtime starts a requested drain only now, so the
                             // requester reads its answer before any goodbye.
@@ -1082,7 +1312,7 @@ where
                                 in_reply_to: seq,
                                 envelope: to_value_envelope(*env),
                             };
-                            if let Err(e) = send_or_internal(&mut wire, msg).await {
+                            if let Err(e) = send_or_internal(&mut wire, msg, Answered::Read).await {
                                 break Err(e);
                             }
                         }
@@ -1107,9 +1337,26 @@ where
                 Some(Some(poll)) = sub_polls.next(), if !sub_polls.is_empty() => {
                     let SubPoll { id, mut rx, result } = poll;
                     let Some(state) = subs.get_mut(&id) else { continue };
+                    // ⟨rev7; PC9⟩ Whether the frame is a gap's `ResyncRequired`, after which
+                    // the subscription ends (ADR-0013 §5.4).
+                    let mut gap = false;
                     let msg = match result {
                         // Covered by the snapshot/backlog: overlap, not sent.
                         Ok(live) if live.seq <= state.boundary_seq => None,
+                        // ⟨rev7; PC6⟩ A trim marker: retention removed events this
+                        // subscriber had not received. Never filtered: the gap may hold
+                        // any event the filter admits.
+                        Ok(live) if live.event.event_type == EventType::ResyncRequired => {
+                            gap = true;
+                            Some((
+                                ServerMessage::Event {
+                                    subscription: id,
+                                    event: gap_event(&environment, &state.last_cursor, &live.event),
+                                },
+                                state.last_cursor.clone(),
+                                None,
+                            ))
+                        }
                         Ok(live) => {
                             let mut event = live.event.clone();
                             event.cursor = (state.cursor_for)(live.seq);
@@ -1127,8 +1374,10 @@ where
                             }
                         }
                         Err(broadcast::error::RecvError::Lagged(n)) => {
+                            gap = true;
                             let mut dropped = n;
-                            // Drop the retained backlog; bounded by the channel capacity.
+                            // The retained backlog is never delivered either: counted as
+                            // dropped; bounded by the channel capacity.
                             for _ in 0..=EVENT_BUFFER_PER_SUBSCRIPTION {
                                 match rx.try_recv() {
                                     Ok(_) => dropped += 1,
@@ -1155,6 +1404,13 @@ where
                         continue;
                     };
                     match send_event(&mut wire, msg, &environment, &before).await {
+                        // ⟨rev7; PC9⟩ The gap's resync went out: the subscription ends, and
+                        // nothing more is sent for it.
+                        Ok(Delivery::Delivered) if gap => {
+                            if let Some(state) = subs.remove(&id) {
+                                state.stop.cancel();
+                            }
+                        }
                         Ok(Delivery::Delivered) => {
                             if let Some(cursor) = advance_to {
                                 state.last_cursor = cursor;
@@ -1200,15 +1456,17 @@ where
                                 // ⟨M08 U2b-2; ADR-0014 H13⟩ An epoch on a session that did not
                                 // negotiate it is never dropped silently: refused, not dispatched.
                                 Some(response(seq, Code::SchemaUnsupported, "this request carries a restore epoch, which the session did not negotiate (request-epoch/1)"))
-                            } else if request.required_capability().is_some_and(|c| !negotiated.contains(c)) {
+                            } else if let Some(refused) = unnegotiated(seq, request.required_capabilities(), &negotiated, paired, fence_stamp(&request, request_epoch, dispatcher)) {
                                 // ADR-0006 §2.4, §13.6 item 8: a request outside the
-                                // negotiated capabilities is never dispatched.
-                                Some(response(seq, Code::SchemaUnsupported, "this request needs a capability the session did not negotiate"))
+                                // negotiated capabilities is never dispatched. ⟨M07 W10
+                                // S2-08; §19.10⟩ Refused by role first.
+                                Some(refused)
                             } else if let Request::Observe(ObserveRequest::Events { filter, .. }) = &request
-                                && selects_unnegotiated(filter, &negotiated)
+                                && let Some(refused) = filter_unnegotiated(seq, filter, &negotiated, paired, None)
                             {
-                                // ⟨M06-W0-R10⟩ Never dispatched either.
-                                Some(response(seq, Code::SchemaUnsupported, UNNEGOTIATED_SELECTOR))
+                                // ⟨M06-W0-R10⟩ Never dispatched either. ⟨W10B-02⟩ Refused by
+                                // role first.
+                                Some(refused)
                             } else if paired_session && request.requires_attended_session() {
                                 // ⟨rev 6.3; ADR-0006 §18.7 items 9 and 15⟩ A paired session's
                                 // attended-only form (`decide`, `confirm_time`, issuer unlock)
@@ -1223,9 +1481,18 @@ where
                             } else {
                                 let session = session.clone();
                                 let kind = request.kind();
+                                let answered = if request.is_effectful() {
+                                    Answered::Effectful
+                                } else {
+                                    Answered::Read
+                                };
+                                let capabilities_view = matches!(&request, Request::Inspect(r) if r.subject == InspectSubject::Capabilities);
                                 inflight.push(Box::pin(async move {
-                                    let envelope = dispatcher.dispatch_request(&session, request, request_epoch).await;
-                                    Done::Response { seq, kind, envelope }
+                                    let mut envelope = dispatcher.dispatch_request(&session, request, request_epoch).await;
+                                    if capabilities_view {
+                                        offered_to_role(&mut envelope, dispatcher, paired);
+                                    }
+                                    Done::Response { seq, kind, answered, envelope }
                                 }));
                                 None
                             }
@@ -1246,11 +1513,15 @@ where
                             }
                         }
                         ClientMessage::Subscribe { seq, filter, from_cursor } => {
-                            if from_cursor.as_ref().is_some_and(|c| c.0.len() > MAX_CURSOR_LEN) {
+                            if let Some(refused) = unnegotiated(seq, [capability::EVENTS_V1].into_iter(), &negotiated, paired, None) {
+                                // ⟨M07 W10 S2-08; ADR-0006 §2.4⟩ Subscriptions are `events/1`'s:
+                                // without it the subscribe is refused (by role first), never served.
+                                Some(refused)
+                            } else if from_cursor.as_ref().is_some_and(|c| c.0.len() > MAX_CURSOR_LEN) {
                                 Some(response(seq, Code::UsageError, "cursor exceeds the maximum length"))
-                            } else if selects_unnegotiated(&filter, &negotiated) {
-                                // ⟨M06-W0-R10⟩
-                                Some(response(seq, Code::SchemaUnsupported, UNNEGOTIATED_SELECTOR))
+                            } else if let Some(refused) = filter_unnegotiated(seq, &filter, &negotiated, paired, None) {
+                                // ⟨M06-W0-R10⟩ ⟨W10B-02⟩ Refused by role first.
+                                Some(refused)
                             } else if subs.len() + pending_subscribes >= limits.max_subscriptions {
                                 Some(response(seq, Code::Backpressure, "too many subscriptions on this connection"))
                             } else if inflight.len() >= limits.max_inflight {
@@ -1313,7 +1584,7 @@ where
 
 /// Reply `Subscribed`, then send the backlog, and hand back the state for live
 /// delivery. `Ok(None)` when the `Subscribed` frame itself was over the limit (it
-/// was replaced by an `INTERNAL_ERROR` response and no subscription exists), or
+/// was replaced by a `response_too_large` refusal and no subscription exists), or
 /// when a backlog event was over the limit (it was replaced by `ResyncRequired` at
 /// the last delivered cursor and the subscription ended; N03).
 #[allow(clippy::too_many_arguments)]
@@ -1335,17 +1606,32 @@ where
         cursor,
         boundary_seq,
         snapshot,
+        resync_reason,
         backlog,
         live,
         cursor_for,
     } = start;
+    // ⟨rev7; D6, PC6⟩ Exactly the backlog frames that follow (ADR-0013 §5.3): the filter's
+    // events, counted before `Subscribed` goes out. A backlog start only; a snapshot start
+    // carries the reason it was not one.
+    let sent = backlog
+        .iter()
+        .filter(|e| filter_matches(&filter, e))
+        .count();
+    let (backlog_count, resync_reason) = if snapshot.is_some() {
+        (None, resync_reason)
+    } else {
+        (Some(u32::try_from(sent).unwrap_or(u32::MAX)), None)
+    };
     let reply = ServerMessage::Subscribed {
         in_reply_to: seq,
         subscription: id,
         cursor: cursor.clone(),
         snapshot,
+        backlog: backlog_count,
+        resync_reason,
     };
-    if send_or_internal(wire, reply).await? == Sent::Replaced {
+    if send_or_internal(wire, reply, Answered::Read).await? == Sent::Replaced {
         return Ok(None);
     }
     // Backlog: the reader's position starts at its own cursor and ends at the
@@ -1360,7 +1646,9 @@ where
             };
             if send_event(wire, msg, environment, &last).await? == Delivery::Replaced {
                 // N03: `last` stays at the last delivered event; the resync carried
-                // it; the subscription ends here (no live state is returned).
+                // it; the subscription ends here (no live state is returned). The
+                // dispatcher checks each backlog event's frame before it counts it, so
+                // this is a defence only.
                 stop.cancel();
                 return Ok(None);
             }
@@ -1416,29 +1704,135 @@ fn goodbye_unknown() -> ServerMessage {
     goodbye(Code::UsageError, "unsupported client message")
 }
 
-/// Send a response or subscription frame; one that exceeds the frame limit is
-/// replaced by an `INTERNAL_ERROR` response for the same sequence number.
-async fn send_or_internal<S>(wire: &mut Wire<S>, msg: ServerMessage) -> Result<Sent, FrameError>
+/// Send a response or subscription frame. ⟨rev7; D19, PC4⟩ One that exceeds the frame limit
+/// is replaced, for the same sequence number, by `USAGE_ERROR` / `response_too_large` with
+/// `data.error.limit_bytes` the frame limit, never by `INTERNAL_ERROR` (ADR-0013 §4; the name
+/// is the one ADR-0013 gives this function) ([`too_large_reply`]).
+async fn send_or_internal<S>(
+    wire: &mut Wire<S>,
+    msg: ServerMessage,
+    answered: Answered,
+) -> Result<Sent, FrameError>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
     match write_frame(wire, &msg, MAX_CONTROL_FRAME_BYTES).await {
         Ok(()) => Ok(Sent::AsBuilt),
-        Err(FrameError::TooLarge { .. }) => {
-            let seq = match &msg {
-                ServerMessage::Response { in_reply_to, .. }
-                | ServerMessage::Subscribed { in_reply_to, .. } => *in_reply_to,
-                _ => 0,
-            };
-            write_frame(
-                wire,
-                &response(seq, Code::InternalError, "response exceeds the frame limit"),
-                MAX_CONTROL_FRAME_BYTES,
-            )
-            .await
-            .map(|()| Sent::Replaced)
-        }
+        Err(FrameError::TooLarge { .. }) => write_frame(
+            wire,
+            &too_large_reply(&msg, answered),
+            MAX_CONTROL_FRAME_BYTES,
+        )
+        .await
+        .map(|()| Sent::Replaced),
         Err(e) => Err(e),
+    }
+}
+
+/// ⟨rev7; D19, PC4⟩ The reply that replaces one over the frame limit (ADR-0013 §4).
+///
+/// * **A read** (a subscribe, or a request that cannot have effects), and an effectful
+///   request whose answer reports effect `none` with no operation: effect `none`, next
+///   `narrow_request`.
+/// * **Otherwise the reply keeps the truth** of the answer it replaces: its operation
+///   (`operation_id`, `request_id`, `request_epoch`), its effect, and next `observe` with that
+///   operation. The effect is the failure's own `effect_status`; a success that `succeeded`
+///   is `applied`; any other success (still running, awaiting approval, uncertain) is
+///   `unknown`. A committed or uncertain effect is never reported as `none`.
+fn too_large_reply(msg: &ServerMessage, answered: Answered) -> ServerMessage {
+    let (seq, original) = match msg {
+        ServerMessage::Response {
+            in_reply_to,
+            envelope,
+        } => (*in_reply_to, Some(envelope)),
+        ServerMessage::Subscribed { in_reply_to, .. } => (*in_reply_to, None),
+        _ => (0, None),
+    };
+    let kept = match (answered, original) {
+        (Answered::Effectful, Some(env)) => {
+            let effect = true_effect(env);
+            (effect != EffectStatus::None || env.operation_id.is_some()).then_some((env, effect))
+        }
+        _ => None,
+    };
+    let mut env = match kept {
+        None => {
+            let mut env = error_envelope(
+                Code::UsageError,
+                EffectStatus::None,
+                "the answer does not fit one frame; narrow the request",
+            );
+            env.data.error.next = NextAction {
+                action: "narrow_request".to_owned(),
+                ..NextAction::default()
+            };
+            env
+        }
+        Some((original, effect)) => {
+            // ⟨PC4; ruled 2026-11-28⟩ `unknown` only arises for an operation, which has an
+            // ID: a write with no operation is a local synchronous transaction, settled by
+            // the time it answers (`applied`). Next `observe` names that operation; with no
+            // operation there is nothing to observe, so next is `none`.
+            debug_assert!(
+                effect != EffectStatus::Unknown || original.operation_id.is_some(),
+                "an uncertain effect without an operation to observe"
+            );
+            let mut env = error_envelope(
+                Code::UsageError,
+                effect,
+                if original.operation_id.is_some() {
+                    "the request was carried out, but its answer does not fit one frame; observe its operation for the result"
+                } else {
+                    "the request was carried out, but its answer does not fit one frame"
+                },
+            );
+            env.data.error.next = match &original.operation_id {
+                Some(operation) => NextAction {
+                    action: "observe".to_owned(),
+                    operation_id: Some(operation.clone()),
+                    ..NextAction::default()
+                },
+                None => NextAction {
+                    action: "none".to_owned(),
+                    ..NextAction::default()
+                },
+            };
+            env.operation_id.clone_from(&original.operation_id);
+            env.request_id.clone_from(&original.request_id);
+            env.request_epoch = original.request_epoch;
+            env
+        }
+    };
+    env.data.error.reason = Some(reason::RESPONSE_TOO_LARGE.to_owned());
+    env.data.error.limit_bytes = Some(u64::try_from(MAX_CONTROL_FRAME_BYTES).unwrap_or(u64::MAX));
+    env.next = Some(env.data.error.next.clone());
+    ServerMessage::Response {
+        in_reply_to: seq,
+        envelope: to_value_envelope(env),
+    }
+}
+
+/// ⟨rev7; PC4⟩ The effect an answer to an effectful request reports: a failure's own
+/// `data.error.effect_status` (`unknown` when it does not say), `applied` for a success that
+/// `succeeded`, and `unknown` for any other success.
+fn true_effect(env: &Envelope<serde_json::Value>) -> EffectStatus {
+    if env.code.is_success() {
+        return if env.state == heimdall_contract::OperationState::Succeeded {
+            EffectStatus::Applied
+        } else {
+            EffectStatus::Unknown
+        };
+    }
+    let reported = env
+        .data
+        .get("error")
+        .and_then(|e| e.get("effect_status"))
+        .cloned()
+        .and_then(|v| serde_json::from_value::<EffectStatus>(v).ok());
+    match (reported, &env.code) {
+        // An uncertain outcome is never reported as anything else.
+        (_, Code::OutcomeUnknown) | (None, _) => EffectStatus::Unknown,
+        (Some(effect), _) => effect,
     }
 }
 
@@ -1660,6 +2054,12 @@ pub enum SubscribeOutcome {
         /// Consistent view at `cursor`, when the server started from a snapshot
         /// (no cursor sent, or an expired/foreign one the server resynced).
         snapshot: Option<Snapshot<serde_json::Value>>,
+        /// ⟨rev7; D6⟩ Without a snapshot: exactly how many backlog events follow
+        /// before live events (`Subscribed.backlog`).
+        backlog: Option<u32>,
+        /// ⟨rev7; D6⟩ With a snapshot started although a cursor was sent: why
+        /// (`Subscribed.resync_reason`).
+        resync_reason: Option<ResyncReason>,
     },
     /// The server refused (e.g. `BACKPRESSURE`, `RESYNC_REQUIRED`).
     Refused(Box<Envelope<serde_json::Value>>),
@@ -1923,11 +2323,15 @@ where
                 subscription,
                 cursor,
                 snapshot,
+                backlog,
+                resync_reason,
                 ..
             } => Ok(SubscribeOutcome::Subscribed {
                 subscription,
                 cursor,
                 snapshot,
+                backlog,
+                resync_reason,
             }),
             ServerMessage::Response { envelope, .. } => {
                 Ok(SubscribeOutcome::Refused(Box::new(envelope)))
@@ -2298,6 +2702,9 @@ mod tests {
             preview: None,
             cwd: None,
             redact: false,
+            select: None,
+            page: None,
+            request_id: None,
         })
     }
 
@@ -2429,6 +2836,138 @@ mod tests {
         );
     }
 
+    /// ⟨rev7; PC4⟩ Answers each request with the next of its envelopes, in order.
+    struct Scripted {
+        answers: std::sync::Mutex<VecDeque<Envelope<serde_json::Value>>>,
+    }
+
+    #[async_trait::async_trait]
+    impl Dispatcher for Scripted {
+        async fn dispatch(&self, _: &SessionInfo, _: Request) -> Envelope<serde_json::Value> {
+            self.answers.lock().unwrap().pop_front().unwrap()
+        }
+        async fn subscribe(
+            &self,
+            _: &SessionInfo,
+            _: EventFilter,
+            _: Option<Cursor>,
+        ) -> Result<SubscriptionStart, Box<Envelope<ErrorData>>> {
+            Err(Box::new(error_envelope(
+                Code::NotFound,
+                EffectStatus::None,
+                "none",
+            )))
+        }
+    }
+
+    /// `overflowing_reply_after_dispatch_keeps_its_effect` (m07-plan U3; ADR-0013 §4, D19,
+    /// PC4): a reply over the frame limit is never `INTERNAL_ERROR`. After an effectful request
+    /// ran, it is `USAGE_ERROR` / `response_too_large` that keeps the truth: a settled mutation
+    /// reports `applied`, an uncertain one (`OUTCOME_UNKNOWN`, or still running) `unknown`,
+    /// each with its operation (and request ID) and next `observe` naming it; a settled write
+    /// that names no operation is `applied` with next `none`, and `unknown` never comes
+    /// without an operation (ruled 2026-11-28). A read's is effect
+    /// `none`, next `narrow_request`, with no operation. Each carries `limit_bytes`.
+    #[tokio::test]
+    async fn overflowing_reply_after_dispatch_keeps_its_effect() {
+        use heimdall_contract::OperationState;
+        use heimdall_contract::ids::OperationId;
+        let pad = || "x".repeat(MAX_CONTROL_FRAME_BYTES);
+        let op = |n: u8| OperationId::from_random_bytes([n; 16]);
+        let with_op = |mut e: Envelope<serde_json::Value>, n: u8| {
+            e.operation_id = Some(op(n));
+            e.request_id = Some(RequestId::parse(&format!("r{n}")).unwrap());
+            e
+        };
+        let settled = with_op(Envelope::ok(serde_json::json!({ "pad": pad() })), 1);
+        let mut uncertain = to_value_envelope(error_envelope(
+            Code::OutcomeUnknown,
+            EffectStatus::Unknown,
+            "lost",
+        ));
+        uncertain.state = OperationState::OutcomeUnknown;
+        uncertain.data["pad"] = serde_json::Value::String(pad());
+        let uncertain = with_op(uncertain, 2);
+        let mut running = with_op(Envelope::ok(serde_json::json!({ "pad": pad() })), 3);
+        running.code = Code::Accepted;
+        running.state = OperationState::Running;
+        // ⟨ruled 2026-11-28⟩ A settled write that names no operation (a local synchronous
+        // transaction): `applied`, nothing to observe, so next `none`.
+        let mut settled_no_op = Envelope::ok(serde_json::json!({ "pad": pad() }));
+        settled_no_op.request_id = Some(RequestId::parse("r4").unwrap());
+        let read = Envelope::ok(serde_json::json!({ "pad": pad() }));
+        let (client_end, server_end) = tokio::io::duplex(1 << 20);
+        tokio::spawn(
+            ControlConnection::new(server_end, ConnectionLimits::default())
+                .with_server_identity(env(), srv())
+                .serve(
+                    PrincipalInfo::OsUserUnix { uid: 501 },
+                    Scripted {
+                        answers: std::sync::Mutex::new(
+                            [settled, uncertain, running, settled_no_op, read]
+                                .into_iter()
+                                .collect(),
+                        ),
+                    },
+                    CancellationToken::new(),
+                ),
+        );
+        let mut c = ControlClient::handshake(
+            client_end,
+            srv(),
+            BTreeSet::new(),
+            InteractionMode::NonInteractive,
+        )
+        .await
+        .unwrap();
+        let limit = u64::try_from(MAX_CONTROL_FRAME_BYTES).unwrap();
+        let after = |e: &Envelope<serde_json::Value>| -> ErrorDetail {
+            assert_eq!(e.code, Code::UsageError);
+            assert_eq!(e.state, OperationState::Failed);
+            let d: ErrorDetail =
+                serde_json::from_value(e.data["error"].clone()).expect("an error detail");
+            assert_eq!(d.code, Code::UsageError);
+            assert_eq!(d.reason.as_deref(), Some(reason::RESPONSE_TOO_LARGE));
+            assert_eq!(d.limit_bytes, Some(limit));
+            assert_eq!(e.next.as_ref(), Some(&d.next));
+            assert!(
+                e.data.get("pad").is_none(),
+                "nothing of the answer it replaces"
+            );
+            d
+        };
+        for (n, effect) in [
+            (1, EffectStatus::Applied),
+            (2, EffectStatus::Unknown),
+            (3, EffectStatus::Unknown),
+        ] {
+            let e = c.request(revoke(n)).await.unwrap();
+            let d = after(&e);
+            assert_eq!(d.effect_status, effect, "revoke {n}");
+            assert_ne!(d.effect_status, EffectStatus::None);
+            assert_eq!(e.operation_id, Some(op(n)));
+            assert_eq!(
+                e.request_id.as_ref().map(RequestId::as_str),
+                Some(format!("r{n}").as_str())
+            );
+            assert_eq!(d.next.action, "observe");
+            assert_eq!(d.next.operation_id, Some(op(n)));
+            // The invariant: an uncertain effect always comes with its operation.
+            assert!(d.effect_status != EffectStatus::Unknown || e.operation_id.is_some());
+        }
+        let e = c.request(revoke(4)).await.unwrap();
+        let d = after(&e);
+        assert_eq!(d.effect_status, EffectStatus::Applied);
+        assert!(e.operation_id.is_none());
+        assert_eq!(d.next.action, "none", "no operation to observe");
+        assert!(d.next.operation_id.is_none());
+        let e = c.request(capabilities_read()).await.unwrap();
+        let d = after(&e);
+        assert_eq!(d.effect_status, EffectStatus::None);
+        assert_eq!(d.next.action, "narrow_request");
+        assert!(e.operation_id.is_none() && d.next.operation_id.is_none());
+    }
+
     /// A runtime that offers no `request-epoch/1`, read on the wire: it answers its hello
     /// with `capabilities` and records every later frame as JSON, answering each `OK`.
     async fn wire_runtime(
@@ -2525,6 +3064,337 @@ mod tests {
         assert_eq!(sent[0], earlier);
     }
 
+    // --- ⟨M07 W10 S2-08; ADR-0006 §2.4, §19.10⟩ the base capabilities, role first --------
+
+    /// What a dispatcher was asked: request kinds and subscribe count.
+    type Asked = Arc<std::sync::Mutex<(Vec<&'static str>, usize)>>;
+
+    /// A dispatcher that records every request it is handed and serves every subscription
+    /// from an empty snapshot. With `binding` it is a runner's (its offer adds
+    /// `remote-control/1`) that binds the hello's paired client to it.
+    struct Recorder {
+        asked: Asked,
+        live: broadcast::Sender<Arc<LiveEvent>>,
+        binding: Option<PairedBinding>,
+    }
+
+    #[async_trait::async_trait]
+    impl Dispatcher for Recorder {
+        async fn dispatch(&self, _: &SessionInfo, r: Request) -> Envelope<serde_json::Value> {
+            self.asked.lock().unwrap().0.push(r.kind());
+            Envelope::ok(serde_json::json!({}))
+        }
+        async fn subscribe(
+            &self,
+            _: &SessionInfo,
+            _: EventFilter,
+            _: Option<Cursor>,
+        ) -> Result<SubscriptionStart, Box<Envelope<ErrorData>>> {
+            self.asked.lock().unwrap().1 += 1;
+            Ok(SubscriptionStart {
+                cursor: Cursor("c0".into()),
+                boundary_seq: 0,
+                snapshot: None,
+                resync_reason: None,
+                backlog: Vec::new(),
+                live: self.live.subscribe(),
+                cursor_for: Arc::new(|seq| Cursor(format!("c{seq}"))),
+            })
+        }
+        fn offered_capabilities(&self) -> BTreeSet<String> {
+            let mut offer = server_capabilities();
+            if self.binding.is_some() {
+                offer.insert(capability::REMOTE_CONTROL_V1.to_owned());
+            }
+            offer
+        }
+        fn bind_paired(
+            &mut self,
+            _: &ClientHello,
+        ) -> Result<PairedBinding, Box<Envelope<ErrorData>>> {
+            Ok(self.binding.unwrap())
+        }
+    }
+
+    /// A served session whose client offers exactly `offer`: the local owner's, or with
+    /// `binding` a paired client's.
+    async fn offering(
+        offer: BTreeSet<String>,
+        binding: Option<PairedBinding>,
+    ) -> (ControlClient<tokio::io::DuplexStream>, Asked) {
+        let (client_end, server_end) = tokio::io::duplex(1 << 20);
+        let asked: Asked = Arc::default();
+        let dispatcher = Recorder {
+            asked: Arc::clone(&asked),
+            live: broadcast::channel(4).0,
+            binding,
+        };
+        tokio::spawn(
+            ControlConnection::new(server_end, ConnectionLimits::default())
+                .with_server_identity(env(), srv())
+                .serve(
+                    PrincipalInfo::OsUserUnix { uid: 501 },
+                    dispatcher,
+                    CancellationToken::new(),
+                ),
+        );
+        let client = ControlClient::handshake_hello(
+            client_end,
+            ClientHello {
+                protocol: PROTOCOL_VERSION,
+                schema_version: SchemaVersion::current(),
+                client: srv(),
+                capabilities: offer,
+                required: BTreeSet::new(),
+                interaction: InteractionMode::NonInteractive,
+                remote_client: binding
+                    .map(|_| heimdall_contract::ids::ClientId::from_random_bytes([4; 16])),
+            },
+        )
+        .await
+        .unwrap();
+        (client, asked)
+    }
+
+    fn wire(v: &str) -> Request {
+        serde_json::from_str(v).unwrap()
+    }
+
+    /// The requests each base capability covers: the four policy actions ADR-0006 §2.4 names
+    /// (and a targeted one) for `owner-policy/1`; a snapshot and an event page for
+    /// `events/1`; `inspect capabilities` for `schema-discovery/1`.
+    fn covered(capability: &str) -> Vec<Request> {
+        let forms: &[&str] = match capability {
+            capability::OWNER_POLICY_V1 => &[
+                r#"{"op":"policy","action":"pause","policy_id":"p"}"#,
+                r#"{"op":"policy","action":"resume","policy_id":"p"}"#,
+                r#"{"op":"policy","action":"cutoff","policy_id":"p","at":"2026-10-02T10:00:00Z"}"#,
+                r#"{"op":"policy","action":"clear_cutoff","policy_id":"p"}"#,
+                r#"{"op":"policy","action":"clear_cutoff","target":{"kind":"policy","policy_id":"p"}}"#,
+            ],
+            capability::EVENTS_V1 => &[
+                r#"{"op":"observe","kind":"events","filter":{}}"#,
+                r#"{"op":"observe","kind":"events","filter":{},"cursor":"c1","limit":10}"#,
+            ],
+            _ => &[r#"{"op":"inspect","subject":"capabilities"}"#],
+        };
+        forms.iter().map(|f| wire(f)).collect()
+    }
+
+    const BASE: [&str; 3] = [
+        capability::OWNER_POLICY_V1,
+        capability::EVENTS_V1,
+        capability::SCHEMA_DISCOVERY_V1,
+    ];
+
+    fn refusal(env: &Envelope<serde_json::Value>) -> (Code, Option<String>, EffectStatus) {
+        let e: ErrorData = serde_json::from_value(env.data.clone()).unwrap();
+        (env.code.clone(), e.error.reason, e.error.effect_status)
+    }
+
+    fn subscribe_refusal(outcome: SubscribeOutcome) -> (Code, Option<String>, EffectStatus) {
+        match outcome {
+            SubscribeOutcome::Refused(env) => refusal(&env),
+            SubscribeOutcome::Subscribed { .. } => panic!("subscribed"),
+        }
+    }
+
+    /// S2-08: a session whose role holds `owner-policy/1`, `events/1` or `schema-discovery/1`
+    /// but which did not negotiate it is refused the requests it covers, and without
+    /// `events/1` its subscriptions, `SCHEMA_UNSUPPORTED` with effect `none`; nothing reaches
+    /// the dispatcher. The same session is still served what it negotiated, and with every
+    /// capability it is served as before. A `policy` action other than the four is not
+    /// gated on `owner-policy/1`.
+    #[tokio::test]
+    async fn a_base_capability_not_negotiated_refuses_its_requests_and_subscriptions() {
+        let unsupported = (Code::SchemaUnsupported, None, EffectStatus::None);
+        for missing in BASE {
+            let mut offer = server_capabilities();
+            assert!(offer.remove(missing), "{missing}");
+            let (mut c, asked) = offering(offer, None).await;
+            assert!(!c.server().capabilities.contains(missing));
+            for request in covered(missing) {
+                let kind = request.kind();
+                let env = c.request(request).await.unwrap();
+                assert_eq!(refusal(&env), unsupported, "{missing} {kind}");
+            }
+            let subscribed = c.subscribe(EventFilter::default(), None).await.unwrap();
+            if missing == capability::EVENTS_V1 {
+                assert_eq!(subscribe_refusal(subscribed), unsupported);
+                assert_eq!(asked.lock().unwrap().1, 0, "never subscribed");
+            } else {
+                assert!(matches!(subscribed, SubscribeOutcome::Subscribed { .. }));
+            }
+            assert!(
+                asked.lock().unwrap().0.is_empty(),
+                "{missing}: never dispatched"
+            );
+            // What the session did negotiate is still served.
+            let read = wire(r#"{"op":"inspect","subject":"destinations"}"#);
+            assert_eq!(c.request(read).await.unwrap().code, Code::Ok);
+            let lock = wire(
+                r#"{"op":"policy","action":"set_lock_behavior","policy_id":"p","behavior":"revoke_on_lock"}"#,
+            );
+            assert_eq!(c.request(lock).await.unwrap().code, Code::Ok);
+            assert_eq!(asked.lock().unwrap().0, ["inspect", "policy"]);
+        }
+        // With every capability: served as today.
+        let (mut c, asked) = offering(server_capabilities(), None).await;
+        let mut want = Vec::new();
+        for request in BASE.into_iter().flat_map(covered) {
+            want.push(request.kind());
+            assert_eq!(c.request(request).await.unwrap().code, Code::Ok);
+        }
+        assert!(matches!(
+            c.subscribe(EventFilter::default(), None).await.unwrap(),
+            SubscribeOutcome::Subscribed { .. }
+        ));
+        assert_eq!(asked.lock().unwrap().0, want);
+        assert_eq!(asked.lock().unwrap().1, 1);
+    }
+
+    /// ⟨W10B-02; ADR-0006 §19.10⟩ `a_filter_the_role_cannot_hold_is_refused_by_role_first`: a
+    /// paired viewer, which negotiated `events/1`, whose `observe events` or subscribe filter
+    /// names `environment` (its capability `remote-control/1` is outside the viewer's role) is
+    /// refused `CAPABILITY_UNAVAILABLE` / `role_insufficient`, effect `none`, as the same
+    /// viewer's requests needing that capability are; nothing is dispatched. A type the role
+    /// holds and the session did not negotiate (a paired owner on a runtime that does not offer
+    /// `remote-control/1`) stays `SCHEMA_UNSUPPORTED`.
+    #[tokio::test]
+    async fn a_filter_the_role_cannot_hold_is_refused_by_role_first() {
+        let viewer = PairedBinding {
+            role: Role::Viewer,
+            pending: false,
+        };
+        let by_role = (
+            Code::CapabilityUnavailable,
+            Some(reason::ROLE_INSUFFICIENT.to_owned()),
+            EffectStatus::None,
+        );
+        let (mut v, asked) = offering(server_capabilities(), Some(viewer)).await;
+        let observe =
+            wire(r#"{"op":"observe","kind":"events","filter":{"types":["environment"]}}"#);
+        assert_eq!(refusal(&v.request(observe).await.unwrap()), by_role);
+        let environment = || EventFilter {
+            types: vec![heimdall_contract::event::EventType::Environment],
+            ..Default::default()
+        };
+        let outcome = v.subscribe(environment(), None).await.unwrap();
+        assert_eq!(subscribe_refusal(outcome), by_role);
+        assert_eq!(*asked.lock().unwrap(), (Vec::new(), 0), "never dispatched");
+
+        // A type the role holds but the session did not negotiate: SCHEMA_UNSUPPORTED.
+        let owner = PairedBinding {
+            role: Role::Owner,
+            pending: false,
+        };
+        let (mut o, asked) = offering(server_capabilities(), Some(owner)).await;
+        assert!(
+            !o.server()
+                .capabilities
+                .contains(capability::REMOTE_CONTROL_V1)
+        );
+        let unsupported = (Code::SchemaUnsupported, None, EffectStatus::None);
+        let observe =
+            wire(r#"{"op":"observe","kind":"events","filter":{"types":["environment"]}}"#);
+        assert_eq!(refusal(&o.request(observe).await.unwrap()), unsupported);
+        let outcome = o.subscribe(environment(), None).await.unwrap();
+        assert_eq!(subscribe_refusal(outcome), unsupported);
+        assert_eq!(*asked.lock().unwrap(), (Vec::new(), 0), "never dispatched");
+    }
+
+    /// S2-08, ruled 2026-11-26 (ADR-0006 §19.10): authorization comes before capability. A
+    /// paired session whose role cannot hold a capability (a viewer's `owner-policy/1`) is
+    /// refused its forms `CAPABILITY_UNAVAILABLE` / `role_insufficient`, and a pending one
+    /// everything beyond its path `invitation_pending` (subscriptions included), never
+    /// `SCHEMA_UNSUPPORTED` and never dispatched. A capability the role holds but the session
+    /// did not negotiate is still `SCHEMA_UNSUPPORTED`.
+    #[tokio::test]
+    async fn a_capability_the_role_cannot_hold_is_refused_by_role_first() {
+        let viewer = PairedBinding {
+            role: Role::Viewer,
+            pending: false,
+        };
+        let by_role = (
+            Code::CapabilityUnavailable,
+            Some(reason::ROLE_INSUFFICIENT.to_owned()),
+            EffectStatus::None,
+        );
+        // The viewer offers everything: owner-policy/1 is outside its role.
+        let (mut v, asked) = offering(server_capabilities(), Some(viewer)).await;
+        assert!(
+            !v.server()
+                .capabilities
+                .contains(capability::OWNER_POLICY_V1)
+        );
+        for request in covered(capability::OWNER_POLICY_V1) {
+            let kind = request.kind();
+            let env = v.request(request).await.unwrap();
+            assert_eq!(refusal(&env), by_role, "{kind}");
+            assert_eq!(
+                env.next.as_ref().map(|n| n.action.as_str()),
+                Some("narrow_request")
+            );
+        }
+        assert!(asked.lock().unwrap().0.is_empty(), "never dispatched");
+        // What the role holds is served.
+        let mut want = Vec::new();
+        for request in [capability::EVENTS_V1, capability::SCHEMA_DISCOVERY_V1]
+            .into_iter()
+            .flat_map(covered)
+        {
+            want.push(request.kind());
+            assert_eq!(v.request(request).await.unwrap().code, Code::Ok);
+        }
+        assert!(matches!(
+            v.subscribe(EventFilter::default(), None).await.unwrap(),
+            SubscribeOutcome::Subscribed { .. }
+        ));
+        assert_eq!(asked.lock().unwrap().0, want);
+
+        // A viewer that did not offer events/1, which its role holds: SCHEMA_UNSUPPORTED.
+        let mut offer = server_capabilities();
+        offer.remove(capability::EVENTS_V1);
+        let (mut v, asked) = offering(offer, Some(viewer)).await;
+        let unsupported = (Code::SchemaUnsupported, None, EffectStatus::None);
+        for request in covered(capability::EVENTS_V1) {
+            assert_eq!(refusal(&v.request(request).await.unwrap()), unsupported);
+        }
+        let outcome = v.subscribe(EventFilter::default(), None).await.unwrap();
+        assert_eq!(subscribe_refusal(outcome), unsupported);
+        // Its policy pause is still refused by role.
+        let pause = covered(capability::OWNER_POLICY_V1).remove(0);
+        assert_eq!(refusal(&v.request(pause).await.unwrap()), by_role);
+        assert_eq!(*asked.lock().unwrap(), (Vec::new(), 0), "never dispatched");
+
+        // A pending client: only its path; everything else by its invitation.
+        let pending = PairedBinding {
+            role: Role::Requester,
+            pending: true,
+        };
+        let mut offer = server_capabilities();
+        offer.insert(capability::REMOTE_CONTROL_V1.to_owned());
+        let (mut p, asked) = offering(offer, Some(pending)).await;
+        let want: BTreeSet<String> = [capability::REMOTE_CONTROL_V1.to_owned()].into();
+        assert_eq!(p.server().capabilities, want);
+        let by_invitation = (
+            Code::CapabilityUnavailable,
+            Some(reason::INVITATION_PENDING.to_owned()),
+            EffectStatus::None,
+        );
+        for request in BASE.into_iter().flat_map(covered) {
+            let kind = request.kind();
+            assert_eq!(
+                refusal(&p.request(request).await.unwrap()),
+                by_invitation,
+                "{kind}"
+            );
+        }
+        let outcome = p.subscribe(EventFilter::default(), None).await.unwrap();
+        assert_eq!(subscribe_refusal(outcome), by_invitation);
+        assert_eq!(*asked.lock().unwrap(), (Vec::new(), 0), "never dispatched");
+    }
+
     #[test]
     fn subscription_start_debug_omits_contents() {
         // Synthetic canary built per run (never committed as a value).
@@ -2538,6 +3408,7 @@ mod tests {
             cursor: Cursor(canary),
             boundary_seq: 9,
             snapshot: None,
+            resync_reason: None,
             backlog: Vec::new(),
             live,
             cursor_for: Arc::new(|seq| Cursor(format!("c{seq}"))),

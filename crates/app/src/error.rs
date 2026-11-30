@@ -55,12 +55,47 @@ pub struct OpError {
     /// names the refused `IdentityFile` lines, as the CLI's pre-launch refusal does.
     /// Display paths and line numbers only; empty for every other error.
     pub entries: Vec<heimdall_contract::doctor::ConfigProvenance>,
+    /// ⟨rev7; D20, PC11⟩ An `item_too_large` refusal's field and bound (wire
+    /// `data.error.field`, `bound`, `unit`; the item is [`Self::resource`]). `None` for every
+    /// other error. Boxed so the error stays small.
+    pub item_bound: Option<Box<ItemBound>>,
+    /// ⟨rev7; PC1⟩ A snapshot's `response_too_large` refusal's section and narrowing (wire
+    /// `data.error.section`, `narrow`; ADR-0013 §5.5). `None` for every other error. Boxed so
+    /// the error stays small.
+    pub narrowing: Option<Box<Narrowing>>,
+    /// ⟨rev7; PC4⟩ A `response_too_large` refusal's limit in bytes (wire
+    /// `data.error.limit_bytes`; ADR-0013 §4, D19): the budget the answer would exceed. `None`
+    /// for every other error.
+    pub limit_bytes: Option<u64>,
     /// ⟨M06 W5 `w5v`, the integrator's item 5⟩ Not on the wire: this controller built the
     /// error itself, for a fault of its own before anything reached the runner
     /// (`remote_env::controller_fault`, `remote_env::on_this_controller`). Never set from
     /// an answer: [`OpError::from_detail`] (a refusal the runner sent) leaves it `false`,
     /// so a runner's text can never be classed as this controller's fault.
     pub controller_local: bool,
+}
+
+/// ⟨rev7; D20, PC11⟩ The field an `item_too_large` refusal names and its bound
+/// ([`heimdall_contract::envelope::ItemTooLarge`] without the item, which is the error's
+/// `resource`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemBound {
+    /// The field over its bound.
+    pub field: String,
+    /// The bound, in `unit`s.
+    pub bound: u64,
+    /// Bytes or entries.
+    pub unit: heimdall_contract::envelope::BoundUnit,
+}
+
+/// ⟨rev7; PC1⟩ The section a `response_too_large` refusal names and the filter to narrow
+/// with (the `section` and `narrow` of [`heimdall_contract::envelope::ResponseTooLarge`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Narrowing {
+    /// The section over its cap.
+    pub section: String,
+    /// The filter that leaves it out.
+    pub narrow: String,
 }
 
 impl OpError {
@@ -76,6 +111,9 @@ impl OpError {
             operation_id: None,
             reason: None,
             entries: Vec::new(),
+            item_bound: None,
+            narrowing: None,
+            limit_bytes: None,
             controller_local: false,
         }
     }
@@ -87,6 +125,33 @@ impl OpError {
         self
     }
 
+    /// ⟨rev7; M07 W10 Q3; ADR-0006 §19.5 Q3⟩ Attach `reason` with the `next.action` the
+    /// reason table gives it under this error's code
+    /// ([`heimdall_contract::reasons::NEXT_ACTIONS`], else the code's default), so the
+    /// emitted action never disagrees with `schema show reasons`. The rest of `next` is
+    /// kept.
+    #[must_use]
+    pub fn with_table_reason(mut self, reason: &str) -> Self {
+        let code = self.code.as_str();
+        let action = heimdall_contract::reasons::NEXT_ACTIONS
+            .iter()
+            .find(|(r, c, _)| *r == reason && *c == code)
+            .map_or_else(|| self.code.default_next_action(), |(_, _, a)| *a);
+        self.next.action = action.to_owned();
+        self.reason = Some(reason.to_owned());
+        self
+    }
+
+    /// ⟨rev7; M07 W10 Q3; ADR-0006 §19.5 Q3⟩ `CAPABILITY_UNAVAILABLE`, reason
+    /// `decision_denied`, effect `none`, next `none`: the person denied the decision this
+    /// operation waited on. Stop; do not ask again.
+    #[must_use]
+    pub fn decision_denied(message: &str) -> Self {
+        OpError::new(Code::CapabilityUnavailable, message.to_owned())
+            .with_table_reason(heimdall_contract::envelope::reason::DECISION_DENIED)
+            .with_effect(EffectStatus::None)
+    }
+
     /// ⟨M02⟩ ADR-0007 §12.26 item 4: attach the configuration entries the refusal
     /// concerns (`data.error.entries`).
     #[must_use]
@@ -95,6 +160,41 @@ impl OpError {
         entries: Vec<heimdall_contract::doctor::ConfigProvenance>,
     ) -> Self {
         self.entries = entries;
+        self
+    }
+
+    /// ⟨rev7; D20, PC11⟩ Attach an `item_too_large` refusal's field and bound
+    /// (`data.error.field`, `bound`, `unit`).
+    #[must_use]
+    pub fn with_item_bound(
+        mut self,
+        field: &str,
+        bound: u64,
+        unit: heimdall_contract::envelope::BoundUnit,
+    ) -> Self {
+        self.item_bound = Some(Box::new(ItemBound {
+            field: field.to_owned(),
+            bound,
+            unit,
+        }));
+        self
+    }
+
+    /// ⟨rev7; PC1⟩ Attach a `response_too_large` refusal's section and narrowing
+    /// (`data.error.section`, `narrow`).
+    #[must_use]
+    pub fn with_narrowing(mut self, section: &str, narrow: &str) -> Self {
+        self.narrowing = Some(Box::new(Narrowing {
+            section: section.to_owned(),
+            narrow: narrow.to_owned(),
+        }));
+        self
+    }
+
+    /// ⟨rev7; PC4⟩ Attach a `response_too_large` refusal's limit (`data.error.limit_bytes`).
+    #[must_use]
+    pub fn with_limit_bytes(mut self, limit: usize) -> Self {
+        self.limit_bytes = Some(u64::try_from(limit).unwrap_or(u64::MAX));
         self
     }
 
@@ -199,6 +299,12 @@ impl OpError {
             // no-interaction refusal names its refused lines; a launcher's pre-launch
             // refusal sets `entries` on the detail it renders.
             entries: self.entries.clone(),
+            field: self.item_bound.as_ref().map(|b| b.field.clone()),
+            bound: self.item_bound.as_ref().map(|b| b.bound),
+            unit: self.item_bound.as_ref().map(|b| b.unit),
+            section: self.narrowing.as_ref().map(|n| n.section.clone()),
+            narrow: self.narrowing.as_ref().map(|n| n.narrow.clone()),
+            limit_bytes: self.limit_bytes,
         }
     }
 
@@ -216,6 +322,19 @@ impl OpError {
             operation_id,
             reason: detail.reason,
             entries: detail.entries,
+            // ⟨rev7⟩ Kept only whole: a detail with all three names an item's bound.
+            item_bound: match (detail.field, detail.bound, detail.unit) {
+                (Some(field), Some(bound), Some(unit)) => {
+                    Some(Box::new(ItemBound { field, bound, unit }))
+                }
+                _ => None,
+            },
+            // ⟨rev7; PC1⟩ Kept only whole, likewise.
+            narrowing: match (detail.section, detail.narrow) {
+                (Some(section), Some(narrow)) => Some(Box::new(Narrowing { section, narrow })),
+                _ => None,
+            },
+            limit_bytes: detail.limit_bytes,
             // An answer is never this controller's own fault (the field's docs).
             controller_local: false,
         }
@@ -297,6 +416,11 @@ impl OpError {
                 "the credential adapter dependency spoke an unsupported protocol",
             ),
         };
+        // ⟨M07 W10 Q3; ruled 2026-11-29⟩ No reason here: the port's `CapabilityUnavailable`
+        // also carries managed-driver, issuer (`IssuerError::Refused`) and unattended refusals,
+        // for which "ask for less" (`mechanism_minimum_unmet`, `narrow_request`) is wrong
+        // advice; they read as the code's defaults. `mechanism_minimum_unmet` is set only where
+        // the request's minimum is compared and unmet.
         OpError::new(code, msg).with_resource(resource_kind, None)
     }
 
@@ -317,10 +441,12 @@ impl OpError {
                 "the delegation is broader or longer than its parent",
             )
             .with_resource("binding", None),
+            // ⟨M07 W10 Q3⟩ "Ask for less".
             Denial::CapabilityUnavailable { .. } => OpError::new(
                 Code::CapabilityUnavailable,
                 "the requested minimum capability cannot be met",
-            ),
+            )
+            .with_table_reason(heimdall_contract::envelope::reason::MECHANISM_MINIMUM_UNMET),
             Denial::RoleForbidden => OpError::new(
                 Code::CapabilityUnavailable,
                 "this caller's role may only request already-allowed work",
@@ -556,6 +682,49 @@ mod tests {
         let dest =
             OpError::from_adapter_for(&AdapterError::Unavailable(secret.into()), "destination");
         assert_eq!(dest.code, Code::DestinationUnreachable);
+    }
+
+    /// ⟨M07 W10 Q3; ADR-0006 §19.5 Q3⟩ A minimum the mechanism cannot meet is
+    /// `mechanism_minimum_unmet` ("ask for less") and a denied decision `decision_denied`
+    /// (stop, do not ask again), each with the next action of the reason table.
+    #[test]
+    fn the_q3_reasons_carry_the_table_next_action() {
+        let table = |e: &OpError| {
+            let reason = e.reason.as_deref().unwrap();
+            heimdall_contract::reasons::rows()
+                .into_iter()
+                .find(|r| r.reason == reason && r.code == e.code.as_str())
+                .map(|r| r.next_action)
+                .unwrap()
+        };
+        let minimum = [OpError::from_denial(&Denial::CapabilityUnavailable {
+            required: heimdall_contract::request::RequiredCapabilities::default(),
+        })];
+        for e in &minimum {
+            assert_eq!(e.code, Code::CapabilityUnavailable);
+            assert_eq!(e.reason.as_deref(), Some("mechanism_minimum_unmet"));
+            assert_eq!(e.next.action, table(e));
+            assert_eq!(e.next.action, "narrow_request");
+            assert_eq!(e.effect_status, EffectStatus::None);
+        }
+        let denied = OpError::decision_denied("the owner denied it");
+        assert_eq!(denied.code, Code::CapabilityUnavailable);
+        assert_eq!(denied.reason.as_deref(), Some("decision_denied"));
+        assert_eq!(denied.next.action, table(&denied));
+        assert_eq!(denied.next.action, "none");
+        assert_eq!(denied.effect_status, EffectStatus::None);
+        // Another code keeps its own defaults and gains no reason.
+        assert_eq!(OpError::from(AdapterError::ProviderLocked).reason, None);
+        // ⟨ruled 2026-11-29⟩ The port's `CapabilityUnavailable` also carries an issuer's refusal
+        // (`managed::driver`, `IssuerError::Refused`), the managed driver's and the unattended
+        // refusals: Q3 adds no reason there, so it answers the code's defaults, as before.
+        let refused = OpError::from(AdapterError::CapabilityUnavailable);
+        assert_eq!(refused.code, Code::CapabilityUnavailable);
+        assert_eq!(refused.reason, None);
+        assert_eq!(
+            refused.next.action,
+            Code::CapabilityUnavailable.default_next_action()
+        );
     }
 
     /// ADR-0007 §12.26 item 4: the refused lines travel in `data.error.entries`, and

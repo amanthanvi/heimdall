@@ -598,6 +598,8 @@ impl Fx {
             aliases: vec![self.alias("work")],
             record,
             consent: heimdall_domain::projection::ConsentRecord::default(),
+            generation_floor: 0,
+            retired_paths: Vec::new(),
         }
     }
 
@@ -4536,6 +4538,8 @@ fn git_spaced_client_path_is_quoted_and_runs() {
         aliases: vec![alias],
         record: Some(record_of(&fx, &intent, &sink)),
         consent: heimdall_domain::projection::ConsentRecord::default(),
+        generation_floor: 0,
+        retired_paths: Vec::new(),
     };
     let plan = LocalProjection::new(config.clone())
         .preview(

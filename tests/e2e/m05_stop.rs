@@ -346,6 +346,7 @@ impl World {
                     work_id: WorkId::parse(work).unwrap(),
                     request_id: RequestId::parse(rid).unwrap(),
                     required_capabilities: RequiredCapabilities::default(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -437,6 +438,7 @@ fn request(
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 
@@ -852,6 +854,7 @@ async fn shared_work_stop_fails_a_child_still_preparing() {
                 work_id: WorkId::parse("r01-child-work").unwrap(),
                 request_id: RequestId::parse("r01-child").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await
@@ -1245,6 +1248,9 @@ async fn a_targeted_widenings_decision_view_lists_its_policies() {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await

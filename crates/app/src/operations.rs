@@ -174,6 +174,10 @@ use heimdall_contract::request::{
     PairIntegration, PolicyAction, RefreshDependency, ReleaseRequest, Request,
     RequiredCapabilities, RevokeData, RevokeRequest, Verdict, WaitMode,
 };
+use heimdall_contract::views::WithPreview;
+use heimdall_contract::views::access::{
+    DecisionKindName, DecisionListView, DecisionStateView, DecisionView,
+};
 use heimdall_contract::{Code, GrantState, OperationState, Timestamp};
 use heimdall_domain::authority::{
     AuthorityDecision, AuthorityDelta, AuthorityInput, resolve_authority,
@@ -294,6 +298,10 @@ mod login_entry_m04;
 mod remote_m06;
 // ⟨M06 W3 grant-path⟩ A runner's grant waits for its issuer (ADR-0012 §4 item 2).
 mod runner_m06;
+// ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1, §6.2): `inspect`'s `select` and `page`, and page tokens.
+mod pages_m07;
+// ⟨rev7; M07 W10 Q7⟩ `inspect request` and `release --request-ref`'s selector.
+mod request_view_m07;
 pub use bind_connection_m03::{dedicated_at_bind, verified_client_image};
 pub use ca_issuance_m03::MANAGED_CERTIFICATE;
 pub use login_entry_m04::login_resource_id;
@@ -2217,6 +2225,7 @@ fn unmet_minimum(
     let short = |msg: &str| {
         OpError::new(Code::CapabilityUnavailable, msg.to_owned())
             .with_resource("grant", Some(grant.id.to_string()))
+            .with_table_reason(heimdall_contract::envelope::reason::MECHANISM_MINIMUM_UNMET)
     };
     let end = grant.deadline.effective.min(bound);
     if let Some(minimum) = required.offline_until
@@ -4032,7 +4041,10 @@ fn catalog_pairs(
     pairs: &BTreeSet<AccessPair>,
 ) -> heimdall_store::Result<Result<Vec<PreparePair>, OpError>> {
     let mut out = Vec::new();
-    let routes = crate::catalog::route_view(tx)?;
+    // ⟨rev7; ruled 2026-11-25⟩ Only the facts `pair_route` reads for these pairs, by key: each
+    // pair's destination, its hops and the destinations jumping through it, never every
+    // destination (`crate::catalog::route_view_of`).
+    let routes = crate::catalog::route_view_of(tx, pairs.iter().map(|p| &p.destination))?;
     for p in pairs {
         let Some(d) = tx.destination(&p.destination)? else {
             continue;
@@ -4070,7 +4082,8 @@ fn catalog_pairs(
 /// ⟨M04 U6⟩ The route of `pair` for a grant whose scope is `scope` (ADR-0010 §5
 /// item 2), or `route_dependency_out_of_scope` when its jump hop is neither a managed
 /// pair in the same scope nor existing access (also a jump that no longer resolves to
-/// a valid one: fail closed).
+/// a valid one: fail closed). ⟨rev7⟩ ADR-0013 §6.3 (D21): a jump that names no catalog
+/// destination (the hop is absent) is `route_undetermined` instead, never read as no route.
 pub(crate) fn pair_route(
     view: &heimdall_domain::catalog::RouteCatalogView,
     pair: &AccessPair,
@@ -4079,14 +4092,22 @@ pub(crate) fn pair_route(
     let Some(route) = view.route_of(pair) else {
         return Ok(None);
     };
-    let out_of_scope = |_| {
-        OpError::new(
-            Code::CapabilityUnavailable,
-            "the pair's destination is reached through a jump whose access is neither a managed pair in this grant's scope nor existing access",
-        )
-        .with_reason(heimdall_contract::envelope::reason::ROUTE_DEPENDENCY_OUT_OF_SCOPE)
-        .with_effect(EffectStatus::None)
-        .with_resource("destination", Some(pair.destination.to_string()))
+    let out_of_scope = |r: heimdall_domain::catalog::RouteRefusal| {
+        let (message, reason) = if r == heimdall_domain::catalog::RouteRefusal::UnknownJump {
+            (
+                "the pair's destination is reached through a jump destination that is not in the catalog, so its route cannot be determined",
+                heimdall_contract::envelope::reason::ROUTE_UNDETERMINED,
+            )
+        } else {
+            (
+                "the pair's destination is reached through a jump whose access is neither a managed pair in this grant's scope nor existing access",
+                heimdall_contract::envelope::reason::ROUTE_DEPENDENCY_OUT_OF_SCOPE,
+            )
+        };
+        OpError::new(Code::CapabilityUnavailable, message)
+            .with_reason(reason)
+            .with_effect(EffectStatus::None)
+            .with_resource("destination", Some(pair.destination.to_string()))
     };
     let route = route.map_err(out_of_scope)?;
     let access = view
@@ -5827,64 +5848,93 @@ fn identity_view(
 /// `{"state": "applied", "generation": N}`), so `connect` takes ADR-0008 D8 item 2's
 /// flow only for `managed_certificate` with `applied`. No row, or an observed
 /// destination: no `preference` key (M02's listing, unchanged).
+///
+/// ⟨rev7; D1, D9, PC2, PC3⟩ Typed (`inspect-destinations`' `DestinationView`). An unset
+/// `label`, and a managed destination's unset `port`, are omitted keys (they were `null`).
+/// `preference.connection_policy` is added by [`Operations::add_connection_policies`], and
+/// `route_health` and `host_pin_defeated` (D11) by the runtime's dispatcher, as before.
 fn destination_view(
     d: &heimdall_domain::catalog::DestinationRecord,
     preference: Option<&heimdall_domain::enrollment::PairPreference>,
-) -> serde_json::Value {
+) -> heimdall_store::Result<heimdall_contract::views::catalog::DestinationView> {
     use heimdall_contract::doctor::AliasDefinition;
-    let mut view = serde_json::json!({
-        "destination_id": d.id,
-        "alias": d.alias,
-        "revision": d.revision,
-        "label": d.label,
-        "updated_at": d.updated_at,
-    });
-    let (definition, rendered) = match &d.definition {
+    use heimdall_contract::views::catalog::{DestinationPreferenceView, DestinationView};
+    let mut view = DestinationView {
+        destination_id: d.id.clone(),
+        alias: d.alias.clone(),
+        revision: d.revision,
+        label: d.label.clone(),
+        updated_at: d.updated_at,
+        definition: AliasDefinition::Observed,
+        hostname: None,
+        port: None,
+        account: None,
+        identity_id: None,
+        jump: None,
+        preference: None,
+        route_health: None,
+        host_pin_defeated: None,
+    };
+    match &d.definition {
         DestinationDefinition::Managed {
             hostname,
             port,
             account,
             identity,
             jump,
-        } => (
-            AliasDefinition::Managed,
-            Some(match jump {
-                // ⟨M04 U6⟩ The route's jump destination (omitted without one).
-                Some(jump) => serde_json::json!({
-                    "hostname": hostname,
-                    "port": port,
-                    "account": account,
-                    "identity_id": identity,
-                    "jump": jump,
-                }),
-                None => serde_json::json!({
-                    "hostname": hostname,
-                    "port": port,
-                    "account": account,
-                    "identity_id": identity,
-                }),
-            }),
-        ),
-        DestinationDefinition::Observed => (AliasDefinition::Observed, None),
-    };
-    if let serde_json::Value::Object(map) = &mut view {
-        map.insert("definition".to_owned(), serde_json::json!(definition));
-        if let Some(serde_json::Value::Object(fields)) = rendered {
-            map.extend(fields);
+        } => {
+            view.definition = AliasDefinition::Managed;
+            view.hostname = Some(hostname.clone());
+            view.port = *port;
+            view.account = Some(account.clone());
+            view.identity_id = Some(identity.clone());
+            // ⟨M04 U6⟩ The route's jump destination (omitted without one).
+            view.jump.clone_from(jump);
+            if let Some(p) = preference {
+                view.preference = Some(DestinationPreferenceView {
+                    mechanism: p.mechanism,
+                    projection: pair_projection_view(p.projection)?,
+                    connection_policy: None,
+                });
+            }
         }
-        if definition == AliasDefinition::Managed
-            && let Some(p) = preference
-        {
-            map.insert(
-                "preference".to_owned(),
-                serde_json::json!({
-                    "mechanism": p.mechanism,
-                    "projection": p.projection,
-                }),
-            );
-        }
+        DestinationDefinition::Observed => {}
     }
-    view
+    Ok(view)
+}
+
+/// ⟨rev7; D1, PC2⟩ A stored pair preference's projection status as the destination view
+/// names it (the same `state`-tagged form). A status this build does not know is refused
+/// rather than guessed.
+fn pair_projection_view(
+    status: heimdall_domain::enrollment::ProjectionStatus,
+) -> heimdall_store::Result<heimdall_contract::views::catalog::PairProjectionStatus> {
+    use heimdall_contract::views::catalog::PairProjectionStatus;
+    use heimdall_domain::enrollment::ProjectionStatus;
+    match status {
+        ProjectionStatus::Pending => Ok(PairProjectionStatus::Pending),
+        ProjectionStatus::Applied { generation } => {
+            Ok(PairProjectionStatus::Applied { generation })
+        }
+        _ => Err(StoreError::Corrupt(
+            "a pair preference's projection status is not one this build names".into(),
+        )),
+    }
+}
+
+/// ⟨M02⟩ ADR-0007 §12.24 item 1 (profiles): one current profile definition as `inspect
+/// profiles` lists it. ⟨rev7; D1, D9, PC2, PC3⟩ Typed (`ProfileView`): an unset `label` is an
+/// omitted key (it was `null`); `pairs` and `capabilities` keep the scope's sorted order.
+fn profile_view(
+    p: &heimdall_domain::profile::ProfileDefinition,
+) -> heimdall_contract::views::catalog::ProfileView {
+    heimdall_contract::views::catalog::ProfileView {
+        profile_id: p.id.clone(),
+        revision: p.revision,
+        label: p.label.clone(),
+        pairs: p.scope.pairs.iter().cloned().collect(),
+        capabilities: p.scope.capabilities.iter().copied().collect(),
+    }
 }
 
 fn operation_view(op: &OperationRecord) -> serde_json::Value {
@@ -5901,7 +5951,57 @@ fn operation_view(op: &OperationRecord) -> serde_json::Value {
     })
 }
 
-fn decision_view(d: &DecisionRecord, now: Timestamp) -> serde_json::Value {
+/// ⟨rev7; D1, PC2⟩ A decision kind's view name: [`decision_kind_name`]'s, variant for
+/// variant (both exhaustive; `views_m07_tests` compares whole documents).
+fn decision_kind_view(kind: &DecisionKind) -> DecisionKindName {
+    match kind {
+        DecisionKind::ApproveAuthority { .. } => DecisionKindName::ApproveAuthority,
+        DecisionKind::WidenPolicy { .. } => DecisionKindName::WidenPolicy,
+        DecisionKind::ConfirmTime { .. } => DecisionKindName::ConfirmTime,
+        DecisionKind::ApplyProjection { .. } => DecisionKindName::ApplyProjection,
+        DecisionKind::DeclareInteraction { .. } => DecisionKindName::DeclareInteraction,
+        DecisionKind::RegisterIssuer { .. } => DecisionKindName::RegisterIssuer,
+        DecisionKind::AddEnvironment { .. } => DecisionKindName::AddEnvironment,
+        DecisionKind::RetireIssuer { .. } => DecisionKindName::RetireIssuer,
+        DecisionKind::EnrollAccount { .. } => DecisionKindName::EnrollAccount,
+        DecisionKind::EnrollSystemForm { .. } => DecisionKindName::EnrollSystemForm,
+        DecisionKind::TrustWorkspace { .. } => DecisionKindName::TrustWorkspace,
+        DecisionKind::ReconcileWorkspace { .. } => DecisionKindName::ReconcileWorkspace,
+        DecisionKind::RemoveEnrollment { .. } => DecisionKindName::RemoveEnrollment,
+        DecisionKind::ApproveTargetChange { .. } => DecisionKindName::ApproveTargetChange,
+        DecisionKind::RemoteWidening(_) => DecisionKindName::RemoteWidening,
+    }
+}
+
+/// ⟨rev7; D1, PC2⟩ A decision record's state, as the view names it.
+fn decision_state_view(state: DecisionState) -> DecisionStateView {
+    match state {
+        DecisionState::Pending => DecisionStateView::Pending,
+        DecisionState::Approved => DecisionStateView::Approved,
+        DecisionState::Denied => DecisionStateView::Denied,
+        DecisionState::Expired => DecisionStateView::Expired,
+        DecisionState::Stale => DecisionStateView::Stale,
+        DecisionState::Withdrawn => DecisionStateView::Withdrawn,
+    }
+}
+
+/// ⟨rev7; D1, PC2⟩ One row of `inspect capabilities`' code table, the same as
+/// [`heimdall_contract::schema::code_table`]'s (`code_rows_match_the_code_table` checks).
+fn code_row_view(c: &Code) -> heimdall_contract::views::status::CodeRowView {
+    heimdall_contract::views::status::CodeRowView {
+        code: c.clone(),
+        exit_code: c.exit_code().as_i32(),
+        retryable: c.retryable(),
+        default_effect_status: c.default_effect_status(),
+        default_next_action: c.default_next_action().to_owned(),
+        success: c.is_success(),
+    }
+}
+
+/// ⟨rev7; D1, PC2⟩ One decision record's typed view (`inspect decisions`): its recorded
+/// request verbatim (D9), and none of the keys `inspect` adds after reading its basis
+/// (`reason`, `policies`, `lifted_effects`, `scope`).
+fn decision_view(d: &DecisionRecord, now: Timestamp) -> DecisionView {
     let action = match &d.kind {
         DecisionKind::ApproveAuthority { operation, delta } => serde_json::json!({
             "operation_id": operation,
@@ -5982,17 +6082,21 @@ fn decision_view(d: &DecisionRecord, now: Timestamp) -> serde_json::Value {
         // ⟨M06 W2⟩ A runner-local widening record: the exact request it runs, verbatim.
         | DecisionKind::RemoteWidening(_) => serde_json::to_value(&d.kind).unwrap_or_default(),
     };
-    serde_json::json!({
-        "decision_id": d.id,
-        "kind": decision_kind_name(&d.kind),
-        "state": d.state,
-        "created_at": d.created_at,
-        "expires_at": d.expires_at,
+    DecisionView {
+        decision_id: d.id.clone(),
+        kind: decision_kind_view(&d.kind),
+        state: decision_state_view(d.state),
+        created_at: d.created_at,
+        expires_at: d.expires_at,
         // R7: the store returns pending records past their expiry; the
         // application compares with its own `now`.
-        "expired": now >= d.expires_at,
-        "request": action,
-    })
+        expired: now >= d.expires_at,
+        request: action,
+        reason: None,
+        policies: None,
+        lifted_effects: Vec::new(),
+        scope: None,
+    }
 }
 
 /// ⟨M06 W5 `w5o`; ADR-0006 §18.9 item 8⟩ A **local** widening record that reached its
@@ -6011,7 +6115,7 @@ fn lapse_local_widening(
     emit: &mut Emit,
     d: &DecisionRecord,
     now: Timestamp,
-) -> heimdall_store::Result<Option<serde_json::Value>> {
+) -> heimdall_store::Result<Option<DecisionView>> {
     let DecisionKind::RemoteWidening(w) = &d.kind else {
         return Ok(None);
     };
@@ -6023,12 +6127,7 @@ fn lapse_local_widening(
         tx.settle_remote_widening(&d.id, DecisionState::Expired, now, Some(&answer))?;
     emit.decision(tx, &settled, None)?;
     let mut view = decision_view(&settled, now);
-    if let serde_json::Value::Object(map) = &mut view {
-        map.insert(
-            "reason".to_owned(),
-            serde_json::json!(heimdall_contract::envelope::reason::APPROVAL_LAPSED),
-        );
-    }
+    view.reason = Some(heimdall_contract::envelope::reason::APPROVAL_LAPSED.to_owned());
     Ok(Some(view))
 }
 
@@ -9082,6 +9181,8 @@ impl Operations {
                     created_at: now,
                     released_at: None,
                     state: BindingState::Active,
+                    // ⟨M07 W10 Q7⟩ Shown to its exact caller in `inspect bindings`.
+                    request_id: Some(op.key.request_id.clone()),
                 };
                 tx.insert_binding(&binding)?;
                 // ⟨M05⟩ ADR-0011 §5.1: the binding pins its context once.
@@ -9780,11 +9881,46 @@ impl Operations {
         ))
     }
 
-    /// `inspect` (read-only, passive; spec §10.2).
+    /// `inspect` (read-only, passive; spec §10.2). ⟨rev7⟩ With `select` or `page`, one of
+    /// `pages/1`'s forms ([`pages_m07`]); without either, the whole read: ⟨PC4⟩ its complete
+    /// answer, or `USAGE_ERROR` / `response_too_large` when it is over the 768 KiB budget,
+    /// sized here before anything is sent (ADR-0013 §4, §6.1; D19).
     pub async fn inspect(
         &self,
         caller: &Caller,
         req: InspectRequest,
+    ) -> OpResult<serde_json::Value> {
+        // ⟨rev7; M07 W10 Q7⟩ `request_id` goes with subject `request` alone, which takes no
+        // other parameter.
+        let request_subject = req.subject == InspectSubject::Request;
+        if request_subject != req.request_id.is_some()
+            || (request_subject && (req.preview.is_some() || req.cwd.is_some() || req.redact))
+        {
+            return Err(OpError::new(
+                Code::UsageError,
+                "inspect request takes a request ID and nothing else; no other subject takes one",
+            )
+            .with_effect(EffectStatus::None));
+        }
+        if req.uses_pages_form() {
+            return self.inspect_form(caller, req).await;
+        }
+        let subject = req.subject;
+        let done = self.inspect_rows(caller, req, pages_m07::Rows::All).await?;
+        pages_m07::whole_read_fits(&subject, &done.data)?;
+        Ok(done)
+    }
+
+    /// The whole read of `req`'s subject for `caller`. ⟨rev7⟩ The arms with a keyset store
+    /// read (destinations, profiles, identities; ⟨S2⟩ operations, decisions, connections,
+    /// projections, enrollments, environments, policies) read only `rows`; the other arms
+    /// (grants, bindings) still read their whole list, which a `pages/1` form cuts
+    /// ([`pages_m07`]).
+    async fn inspect_rows(
+        &self,
+        caller: &Caller,
+        req: InspectRequest,
+        rows: pages_m07::Rows,
     ) -> OpResult<serde_json::Value> {
         // ⟨M05⟩ Revision 5's subjects (`workspace`, `policies`, `export`) and its `cwd` and
         // `redact` parameters are M05's (U2, U4, U7); joint wave 0 refuses them before
@@ -9832,8 +9968,11 @@ impl Operations {
             // ⟨M03⟩ U0b row 13, phase 2 (wave 4): and the four M03 capabilities.
             // ⟨M08 U2b-2⟩ And `request-epoch/1` (below). The conditional offers (`routes/1`,
             // `transport-iroh/1`, `remote-control/1`, `runner/1`) are not listed.
-            InspectSubject::Capabilities => serde_json::json!({
-                "capabilities": [
+            // ⟨M07 W10 routes1⟩ This fixed list is the session-less default: an IPC session
+            // replaces it with its runtime's current offer for the caller's role.
+            InspectSubject::Capabilities => {
+                // ⟨rev7; D1, PC2⟩ The typed view (`inspect-capabilities`).
+                let offered = [
                     heimdall_contract::ipc::capability::OPERATIONS_V1,
                     heimdall_contract::ipc::capability::EVENTS_V1,
                     heimdall_contract::ipc::capability::OWNER_POLICY_V1,
@@ -9850,18 +9989,29 @@ impl Operations {
                     heimdall_contract::ipc::capability::ENVIRONMENTS_V1,
                     // ⟨M05⟩ W3: offered once every trusted-work form is served.
                     heimdall_contract::ipc::capability::TRUSTED_WORK_V1,
+                    // ⟨rev7⟩ m07-plan U3: `inspect`'s `select` and `page`.
+                    heimdall_contract::ipc::capability::PAGES_V1,
                     // ⟨M08 U2b-2; ADR-0014 H13⟩ Every serving runtime checks the restore epoch
                     // of each mutating request (its dispatcher's request fence), so it offers
                     // the frame epoch: beyond `server_capabilities()`, as the hello offers it.
                     heimdall_contract::ipc::capability::REQUEST_EPOCH_V1,
-                ],
-                "schemas": heimdall_contract::schema::public_schemas()
-                    .iter()
-                    .map(|s| s.name)
-                    .collect::<Vec<_>>(),
-                "codes": heimdall_contract::schema::code_table()["codes"].clone(),
-                "schema_version": heimdall_contract::SchemaVersion::current(),
-            }),
+                ];
+                let view = heimdall_contract::views::status::CapabilitiesView {
+                    capabilities: offered.iter().map(|c| (*c).to_owned()).collect(),
+                    schemas: heimdall_contract::schema::public_schemas()
+                        .iter()
+                        .map(|s| s.name.to_owned())
+                        .collect(),
+                    codes: Code::all().iter().map(code_row_view).collect(),
+                    schema_version: heimdall_contract::SchemaVersion::current(),
+                    // ⟨M03 wave 5⟩ U9-Q3 (a); ⟨M04⟩ the login entry.
+                    lock: self.capabilities_lock().await,
+                    login_start: self.capabilities_login().await,
+                    preview: None,
+                };
+                serde_json::to_value(view)
+                    .map_err(|_| internal("the capabilities could not be rendered"))?
+            }
             InspectSubject::Environments => {
                 // ⟨M04⟩ U5 (design §3): the owner sees every environment the runtime
                 // knows (`items`, its own first, the `inspect-environments` schema),
@@ -9880,7 +10030,13 @@ impl Operations {
                             let dir_of = |tag: &str| {
                                 effects.as_ref().and_then(|e| e.container_directory(tag))
                             };
-                            let view = container_m04::environments_view(tx, &environment, &dir_of)?;
+                            // ⟨rev7; S2⟩ A page reads only its rows (`rows`).
+                            let view = container_m04::environments_view_of(
+                                tx,
+                                &environment,
+                                &dir_of,
+                                &rows,
+                            )?;
                             if let (Some(map), Ok(items)) =
                                 (data.as_object_mut(), serde_json::to_value(view.items))
                             {
@@ -9899,38 +10055,40 @@ impl Operations {
             // `observed`), read in one transaction, under the `items` key this subject
             // always answered with. Owner role only, like the other catalog subjects
             // (identities, projections, decisions).
+            //
+            // ⟨rev7; D1, D9, PC2, PC3⟩ The typed `inspect-destinations` view: an unset
+            // `label` or `port` is an omitted key. Another role reads `{"items": []}`.
             InspectSubject::Destinations => {
-                if !ctx.is_owner() {
-                    serde_json::json!({ "items": [] })
+                let view = if !ctx.is_owner() {
+                    heimdall_contract::views::catalog::DestinationListView::default()
                 } else {
-                    self.destinations_view(environment.clone()).await?
-                }
+                    self.destinations_view(environment.clone(), rows).await?
+                };
+                serde_json::to_value(view)
+                    .map_err(|_| internal("the destinations could not be rendered"))?
             }
             // ⟨M02⟩ ADR-0007 §12.24 item 1 (profiles): the catalog's current profile
             // definitions, read in one transaction, under `items`. Owner role only, as
             // for destinations.
+            //
+            // ⟨rev7; D1, D9, PC2, PC3⟩ The typed `inspect-profiles` view: an unset `label` is
+            // an omitted key. Another role reads `{"items": []}`.
             InspectSubject::Profiles => {
-                if !ctx.is_owner() {
-                    serde_json::json!({ "items": [] })
+                use heimdall_contract::views::catalog::ProfileListView;
+                let view = if !ctx.is_owner() {
+                    ProfileListView::default()
                 } else {
                     self.write(move |tx, _| {
-                        let items: Vec<serde_json::Value> = tx
-                            .profiles()?
-                            .iter()
-                            .map(|p| {
-                                serde_json::json!({
-                                    "profile_id": p.id,
-                                    "revision": p.revision,
-                                    "label": p.label,
-                                    "pairs": p.scope.pairs,
-                                    "capabilities": p.scope.capabilities,
-                                })
-                            })
-                            .collect();
-                        Ok(serde_json::json!({ "items": items }))
+                        let items = rows.profiles(tx)?.iter().map(profile_view).collect();
+                        Ok(ProfileListView {
+                            items,
+                            preview: None,
+                        })
                     })
                     .await?
-                }
+                };
+                serde_json::to_value(view)
+                    .map_err(|_| internal("the profiles could not be rendered"))?
             }
             InspectSubject::Grants | InspectSubject::Bindings => {
                 let subject = req.subject;
@@ -10000,7 +10158,7 @@ impl Operations {
                                     // bindings are not live.
                                     continue;
                                 }
-                                bindings.push(serde_json::json!({
+                                let mut item = serde_json::json!({
                                     "binding_id": b.id,
                                     "grant_id": b.grant,
                                     "work_id": b.work_id,
@@ -10008,7 +10166,17 @@ impl Operations {
                                     "profile_revision": b.profile_revision,
                                     "state": b.state,
                                     "created_at": b.created_at,
-                                }));
+                                });
+                                // ⟨rev7; M07 W10 Q7⟩ The creating request's ID, to its exact
+                                // caller only (the idempotency namespace, role included):
+                                // shown exactly when `inspect request` finds it.
+                                if b.owner == ctx
+                                    && let Some(rid) = &b.request_id
+                                    && let serde_json::Value::Object(map) = &mut item
+                                {
+                                    map.insert("request_id".to_owned(), serde_json::json!(rid));
+                                }
+                                bindings.push(item);
                             }
                         }
                         if visible {
@@ -10072,13 +10240,12 @@ impl Operations {
             }
             InspectSubject::Operations => {
                 self.write(move |tx, _| {
-                    let mut ops = tx.open_operations()?;
-                    ops.extend(tx.unresolved_operations()?);
+                    // ⟨rev7; S2⟩ Only `rows` (a page's `limit + 1` visible rows by keyset).
+                    let ops = rows.operations(tx, |o| visible_to(&o.key.caller, &ctx))?;
                     let counts = tx.operation_counts()?;
                     Ok(serde_json::json!({
                         "operations": ops
                             .iter()
-                            .filter(|o| visible_to(&o.key.caller, &ctx))
                             .map(operation_view)
                             .collect::<Vec<_>>(),
                         "counts": counts
@@ -10098,7 +10265,7 @@ impl Operations {
                 } else {
                     self.write(move |tx, _| {
                         let mut items = Vec::new();
-                        for identity in tx.identities()? {
+                        for identity in rows.identities(tx)? {
                             items.push(identity_view(tx, &identity, now)?);
                         }
                         Ok(serde_json::json!({ "identities": items }))
@@ -10113,7 +10280,8 @@ impl Operations {
                     serde_json::json!({ "projections": [], "record": null })
                 } else {
                     self.write(move |tx, _| {
-                        let resources = tx.projection_resources(&environment)?;
+                        // ⟨rev7; S2⟩ Only `rows`.
+                        let resources = rows.projections(tx, &environment)?;
                         let record = tx.projection_record(&environment)?;
                         Ok(serde_json::json!({
                             "projections": resources,
@@ -10124,11 +10292,12 @@ impl Operations {
                 }
             }
             InspectSubject::Decisions => {
-                if !ctx.is_owner() {
-                    serde_json::json!({ "decisions": [] })
+                let decisions = if !ctx.is_owner() {
+                    Vec::new()
                 } else {
                     self.write(move |tx, emit| {
-                        let pending = tx.pending_decisions()?;
+                        // ⟨rev7; S2⟩ Only `rows`.
+                        let pending = rows.decisions(tx)?;
                         let mut decisions = Vec::with_capacity(pending.len());
                         for d in &pending {
                             // ⟨M06 W5 `w5o`; ADR-0006 §18.9 item 8⟩ A local widening record
@@ -10142,53 +10311,58 @@ impl Operations {
                             let mut view = decision_view(d, now);
                             // ⟨M05⟩ Revision 5.1 (§17.9 C1): a targeted widening lists
                             // the policies it was created over.
-                            if let Some(policies) = stop_m05::listed_policies(tx, d)?
-                                && let serde_json::Value::Object(map) = &mut view
-                            {
-                                map.insert("policies".to_owned(), serde_json::json!(policies));
-                            }
+                            view.policies = stop_m05::listed_policies(tx, d)?;
                             // ⟨M06 W5 `w5m` L2; rev 6.5⟩ A lift names the delivered
                             // effects it lifts: scope, controller, when.
-                            if let Some(lifted) = stop_m05::lifted_effects(tx, d)?
-                                && let serde_json::Value::Object(map) = &mut view
-                            {
-                                map.insert("lifted_effects".to_owned(), serde_json::json!(lifted));
-                            }
+                            view.lifted_effects =
+                                stop_m05::lifted_effects(tx, d)?.unwrap_or_default();
                             // ⟨M05⟩ Revision 5.2 (§17.10 item 22): a `create` record
                             // shows the scope its approval applies.
-                            if let Some(scope) = decision_scope(tx, d)?
-                                && let serde_json::Value::Object(map) = &mut view
-                            {
-                                map.insert("scope".to_owned(), serde_json::json!(scope));
-                            }
+                            view.scope = decision_scope(tx, d)?;
                             decisions.push(view);
                         }
-                        Ok(serde_json::json!({ "decisions": decisions }))
+                        Ok(decisions)
                     })
                     .await?
-                }
+                };
+                // ⟨rev7; D1, PC2⟩ The typed view (`inspect-decisions`).
+                serde_json::to_value(DecisionListView {
+                    decisions,
+                    preview: None,
+                })
+                .map_err(|_| internal("the decisions could not be rendered"))?
             }
             // ⟨M03⟩ wave 4 (U10): `inspect enrollments` (owner only, like decisions:
             // the records name hosts and accounts) and `inspect issuer` (the
             // `issuer.status` view). `inspect connections` has no reader yet (no store
             // index lists every owned connection, U7-Q4): fail closed.
             InspectSubject::Enrollments => {
-                if !ctx.is_owner() {
-                    serde_json::json!({ "enrollments": [] })
+                let view = if !ctx.is_owner() {
+                    heimdall_contract::enrollment::EnrollmentsView::default()
                 } else {
-                    let view = self
-                        .write(move |tx, _| enrollment_m03::enrollments_view_in(tx))
-                        .await?;
-                    serde_json::to_value(view).map_err(|_| {
-                        OpError::new(Code::InternalError, "enrollments could not be rendered")
-                    })?
-                }
-            }
-            InspectSubject::Issuer => {
-                self.issuer_request(caller, heimdall_contract::issuer::IssuerRequest::Status)
+                    // ⟨rev7; S2⟩ Only `rows` for a page or a selection.
+                    self.write(move |tx, _| match rows.enrollments(tx)? {
+                        None => enrollment_m03::enrollments_view_in(tx),
+                        Some(records) => enrollment_m03::enrollments_view_of(tx, records),
+                    })
                     .await?
-                    .data
+                };
+                // ⟨rev7; D1, PC2⟩ The typed view (`inspect-enrollments`).
+                serde_json::to_value(WithPreview {
+                    view,
+                    preview: None,
+                })
+                .map_err(|_| {
+                    OpError::new(Code::InternalError, "enrollments could not be rendered")
+                })?
             }
+            // ⟨rev7; D1, PC2⟩ The typed view (`inspect-issuer`): `issuer.status`'s, behind
+            // the same fence admission, owner check and wiring.
+            InspectSubject::Issuer => serde_json::to_value(WithPreview {
+                view: self.inspect_issuer(caller).await?,
+                preview: None,
+            })
+            .map_err(|_| internal("issuer status"))?,
             // ⟨M03⟩ wave 4, round 2 (ADR-0008 §17.21 item 11; §5 item 4): `inspect
             // connections`, read-only over the owned-connection rows, owner only like
             // decisions (rows name bindings, grants and destinations). Only live rows
@@ -10207,117 +10381,139 @@ impl Operations {
                     ConnectionsView, ExistingConnectionsMode, MultiplexingMode,
                 };
                 use heimdall_domain::managed::OwnedConnectionState;
-                if !ctx.is_owner() {
-                    serde_json::json!({ "connections": [] })
+                let view = if !ctx.is_owner() {
+                    ConnectionsView::default()
                 } else {
-                    let view = self
-                        .write(move |tx, _| {
-                            let mut connections = Vec::new();
-                            for c in tx.owned_connections()? {
-                                let state = match c.state {
-                                    OwnedConnectionState::Up => ConnectionState::Up,
-                                    OwnedConnectionState::Closing => ConnectionState::Closing,
-                                    _ => continue,
-                                };
-                                let Some(binding) = tx.binding(&c.binding)? else {
-                                    continue;
-                                };
-                                let from_mux = c
-                                    .control_path
-                                    .as_deref()
-                                    .filter(|_| c.kind == ConnectionKind::Master)
-                                    .and_then(|p| std::path::Path::new(p).file_name())
-                                    .and_then(|n| n.to_str())
-                                    .and_then(|n| DestinationId::parse(n).ok())
-                                    .filter(|d| {
-                                        binding.scope.pairs.iter().any(|p| &p.destination == d)
-                                    });
-                                let Some(destination_id) = from_mux.or_else(|| {
-                                    binding
-                                        .scope
-                                        .pairs
-                                        .iter()
-                                        .next()
-                                        .map(|p| p.destination.clone())
-                                }) else {
-                                    continue;
-                                };
-                                let grant = tx.grant(&c.grant)?;
-                                let origin = tx.grant_origin(&c.grant)?;
-                                let policy = match (&grant, &origin) {
-                                    (Some(g), Some(o)) => {
-                                        // ⟨M05⟩ In the grant's recorded context.
-                                        let current: Vec<ConnectionPolicy> =
-                                            crate::policy_context::grant_policies(
-                                                tx,
-                                                &g.environment,
-                                                Some(o),
-                                            )?
-                                            .iter()
-                                            .map(|p| p.connection)
-                                            .collect();
-                                        heimdall_domain::connection::effective_connection_policy(
-                                            o.connection,
-                                            &current,
-                                            None,
-                                        )
-                                    }
-                                    _ => ConnectionPolicy {
-                                        existing: ExistingConnectionsMode::Strict,
-                                        multiplexing: MultiplexingMode::Disabled,
-                                    },
-                                };
-                                let closes = c.kind == ConnectionKind::Master
-                                    || policy.existing == ExistingConnectionsMode::Strict;
-                                let closes_at = match (&grant, closes) {
-                                    (Some(g), true) => {
-                                        let profile = origin.as_ref().map(|o| &o.profile);
-                                        Some(bound_of(tx, g, profile)?)
-                                    }
-                                    _ => None,
-                                };
-                                connections.push(ConnectionEntry {
-                                    id: c.id,
-                                    kind: c.kind,
-                                    binding_id: c.binding,
-                                    grant_id: c.grant,
-                                    destination_id,
-                                    started_at: c.started_at,
-                                    policy,
-                                    closes_at,
-                                    state,
+                    self.write(move |tx, _| {
+                        // ⟨rev7; S2⟩ Only `rows`; each row mapped to its entry, or dropped.
+                        let connections = rows.connections(tx, |tx, c| {
+                            let state = match c.state {
+                                OwnedConnectionState::Up => ConnectionState::Up,
+                                OwnedConnectionState::Closing => ConnectionState::Closing,
+                                _ => return Ok(None),
+                            };
+                            let Some(binding) = tx.binding(&c.binding)? else {
+                                return Ok(None);
+                            };
+                            let from_mux = c
+                                .control_path
+                                .as_deref()
+                                .filter(|_| c.kind == ConnectionKind::Master)
+                                .and_then(|p| std::path::Path::new(p).file_name())
+                                .and_then(|n| n.to_str())
+                                .and_then(|n| DestinationId::parse(n).ok())
+                                .filter(|d| {
+                                    binding.scope.pairs.iter().any(|p| &p.destination == d)
                                 });
-                            }
-                            Ok(ConnectionsView { connections })
-                        })
-                        .await?;
-                    serde_json::to_value(view).map_err(|_| {
-                        OpError::new(Code::InternalError, "connections could not be rendered")
-                    })?
-                }
+                            let Some(destination_id) = from_mux.or_else(|| {
+                                binding
+                                    .scope
+                                    .pairs
+                                    .iter()
+                                    .next()
+                                    .map(|p| p.destination.clone())
+                            }) else {
+                                return Ok(None);
+                            };
+                            let grant = tx.grant(&c.grant)?;
+                            let origin = tx.grant_origin(&c.grant)?;
+                            let policy = match (&grant, &origin) {
+                                (Some(g), Some(o)) => {
+                                    // ⟨M05⟩ In the grant's recorded context.
+                                    let current: Vec<ConnectionPolicy> =
+                                        crate::policy_context::grant_policies(
+                                            tx,
+                                            &g.environment,
+                                            Some(o),
+                                        )?
+                                        .iter()
+                                        .map(|p| p.connection)
+                                        .collect();
+                                    heimdall_domain::connection::effective_connection_policy(
+                                        o.connection,
+                                        &current,
+                                        None,
+                                    )
+                                }
+                                _ => ConnectionPolicy {
+                                    existing: ExistingConnectionsMode::Strict,
+                                    multiplexing: MultiplexingMode::Disabled,
+                                },
+                            };
+                            let closes = c.kind == ConnectionKind::Master
+                                || policy.existing == ExistingConnectionsMode::Strict;
+                            let closes_at = match (&grant, closes) {
+                                (Some(g), true) => {
+                                    let profile = origin.as_ref().map(|o| &o.profile);
+                                    Some(bound_of(tx, g, profile)?)
+                                }
+                                _ => None,
+                            };
+                            Ok(Some(ConnectionEntry {
+                                id: c.id,
+                                kind: c.kind,
+                                binding_id: c.binding,
+                                grant_id: c.grant,
+                                destination_id,
+                                started_at: c.started_at,
+                                policy,
+                                closes_at,
+                                state,
+                            }))
+                        })?;
+                        Ok(ConnectionsView { connections })
+                    })
+                    .await?
+                };
+                // ⟨rev7; D1, PC2⟩ The typed view (`inspect-connections`).
+                serde_json::to_value(WithPreview {
+                    view,
+                    preview: None,
+                })
+                .map_err(|_| {
+                    OpError::new(Code::InternalError, "connections could not be rendered")
+                })?
             }
             // ⟨M05⟩ U2: `inspect policies` (ADR-0011 §4.4), owner role only, like the
             // other owner-sensitive subjects (decisions, enrollments).
             InspectSubject::Policies => {
-                if !ctx.is_owner() {
-                    serde_json::json!({ "items": [] })
+                // Another role reads `{"items": []}` (no `default_profiles`).
+                let view = if !ctx.is_owner() {
+                    heimdall_contract::trust::PoliciesView::default()
                 } else {
                     let own = environment.clone();
-                    let view = self
-                        .write(move |tx, _| trust_m05::policies_view(tx, &own))
-                        .await?;
-                    serde_json::to_value(view)
-                        .map_err(|_| internal("the policies could not be rendered"))?
-                }
+                    // ⟨rev7; S2⟩ A page reads only its rows (`rows`).
+                    self.write(move |tx, _| trust_m05::policies_view_of(tx, &own, &rows))
+                        .await?
+                };
+                // ⟨rev7; D1, PC2⟩ The typed view (`inspect-policies.full`).
+                serde_json::to_value(WithPreview {
+                    view,
+                    preview: None,
+                })
+                .map_err(|_| internal("the policies could not be rendered"))?
             }
-            // ⟨M05⟩ U4: `inspect workspace` (ADR-0011 §2.3).
-            InspectSubject::Workspace => {
-                let view = self.inspect_workspace(caller, req.cwd.clone()).await?;
-                serde_json::to_value(view)
-                    .map_err(|_| internal("the workspace could not be rendered"))?
-            }
+            // ⟨M05⟩ U4: `inspect workspace` (ADR-0011 §2.3). ⟨rev7; D1, PC2⟩ The typed view
+            // (`inspect-workspace.full`).
+            InspectSubject::Workspace => serde_json::to_value(WithPreview {
+                view: self.inspect_workspace(caller, req.cwd.clone()).await?,
+                preview: None,
+            })
+            .map_err(|_| internal("the workspace could not be rendered"))?,
             // ⟨M05⟩ U7: `inspect export` (ADR-0011 §2.4 I4), owner role only: a bundle
             // for any other role would read as a valid empty one, so it is refused.
+            // ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ What became of the caller's own request
+            // (`RequestView`, `request_view_m07`).
+            InspectSubject::Request => {
+                let Some(rid) = req.request_id.clone() else {
+                    return Err(internal("inspect request without a request ID"));
+                };
+                let view = self
+                    .write(move |tx, _| request_view_m07::read_view(tx, &ctx, &rid, now))
+                    .await?;
+                serde_json::to_value(view)
+                    .map_err(|_| internal("the request view could not be rendered"))?
+            }
             InspectSubject::Export => {
                 if !ctx.is_owner() {
                     return Err(OpError::new(
@@ -10334,6 +10530,9 @@ impl Operations {
                     .map_err(|_| internal("the export could not be rendered"))?
             }
         };
+        // ⟨rev7; D1⟩ `preview` stays the untyped document today's builder writes: the typed
+        // `PreviewView` drops its `null`s (PC3, the `inspect-bindings` table), a U3 change
+        // made with its readers. A typed view above carries `preview: None`.
         if let Some(preview) = req.preview {
             let p = self.preview(caller, preview, now).await?;
             if let serde_json::Value::Object(map) = &mut data {
@@ -10345,11 +10544,10 @@ impl Operations {
             ..Completed::ok(Code::Ok, data)
         };
         // ⟨M03 wave 5⟩ U9-Q3 (a): `inspect capabilities` carries the current lock
-        // behaviour's `signal_unverified` (ADR-0008 D9 items 1 and 3).
+        // behaviour's `signal_unverified` (ADR-0008 D9 items 1 and 3). Its `lock` and
+        // `login_start` keys are the typed view's (the arm above).
         if capabilities {
-            self.add_capabilities_lock(&mut done.data).await;
             self.label_capabilities_lock(&mut done).await;
-            self.add_capabilities_login(&mut done.data).await;
         }
         Ok(done)
     }
@@ -10359,13 +10557,20 @@ impl Operations {
     /// `managed_certificate` preference covered by a standing policy also carries
     /// `preference.connection_policy` from the runtime's wording source, computed after
     /// the transaction (it reads the alias's static observation).
-    async fn destinations_view(&self, env: EnvironmentId) -> Result<serde_json::Value, OpError> {
+    ///
+    /// ⟨rev7⟩ Only `rows` (every destination for a whole read). ⟨rev7; D1, PC2⟩ The typed
+    /// `DestinationListView`, without a preview (`inspect` adds it after the arm).
+    async fn destinations_view(
+        &self,
+        env: EnvironmentId,
+        rows: pages_m07::Rows,
+    ) -> Result<heimdall_contract::views::catalog::DestinationListView, OpError> {
         type Pending = Vec<(usize, String, heimdall_contract::managed::ConnectionPolicy)>;
         let (mut items, pending) = self
             .write(move |tx, _| {
-                let mut items: Vec<serde_json::Value> = Vec::new();
+                let mut items: Vec<heimdall_contract::views::catalog::DestinationView> = Vec::new();
                 let mut pending: Pending = Vec::new();
-                for d in tx.destinations()? {
+                for d in rows.destinations(tx)? {
                     // ⟨M03⟩ U8-Q6: the managed definition's pair preference.
                     let pair = match &d.definition {
                         DestinationDefinition::Managed { account, .. } => {
@@ -10390,13 +10595,16 @@ impl Operations {
                     {
                         pending.push((items.len(), d.alias.clone(), policy));
                     }
-                    items.push(destination_view(&d, preference.as_ref()));
+                    items.push(destination_view(&d, preference.as_ref())?);
                 }
                 Ok((items, pending))
             })
             .await?;
         self.add_connection_policies(&mut items, pending).await;
-        Ok(serde_json::json!({ "items": items }))
+        Ok(heimdall_contract::views::catalog::DestinationListView {
+            items,
+            preview: None,
+        })
     }
 
     /// `inspect --preview`: resolution without effects.
@@ -11126,7 +11334,11 @@ impl Operations {
                 work_id: Some(&req.work_id),
                 required_capabilities: &req.required_capabilities,
                 parent_binding: Some(&req.parent_binding_id),
-                extra: serde_json::Value::Null,
+                // ⟨M07 W10 Q2⟩ Only when set (`run --parent-binding`'s first step).
+                extra: heimdall_domain::idempotency::with_launch_step(
+                    serde_json::Value::Null,
+                    req.launch_step,
+                ),
             },
         )
         .map_err(|_| OpError::new(Code::UsageError, "the request cannot be canonicalized"))?;
@@ -11206,16 +11418,44 @@ impl Operations {
                 filter,
                 limit,
             } => {
+                use heimdall_contract::event::ResyncReason;
+                // ⟨rev7; PC10⟩ Page-mode `RESYNC_REQUIRED` carries its reason and **no
+                // cursor** (ADR-0013 §5.3): the recovery is a fresh whole snapshot
+                // (`observe events` without a cursor), and only its cursor is used.
+                let page_resync = |reason: ResyncReason| {
+                    OpError::new(
+                        Code::ResyncRequired,
+                        format!(
+                            "the events after this cursor cannot be paged ({}); take a fresh \
+                             snapshot (no cursor) and continue from its cursor",
+                            reason.as_str()
+                        ),
+                    )
+                    .with_reason(reason.as_str())
+                };
                 let publisher = self.inner.publisher.clone();
                 let ctx = caller.context.clone();
                 let env = self.inner.config.environment.clone();
                 let page_max = self.inner.config.limits.max_event_page;
-                let limit = limit.unwrap_or(page_max).clamp(1, page_max);
+                // ⟨rev7; ADR-0013 §5.6, ruled 2026-11-27⟩ A `limit` of 0 or over the page
+                // maximum is refused, never clamped: one rule for every paged request (as
+                // inspect pages, U3-1a).
+                let limit = match limit {
+                    None => page_max,
+                    Some(n) if (1..=page_max).contains(&n) => n,
+                    Some(_) => {
+                        return Err(OpError::new(
+                            Code::UsageError,
+                            format!("an event page's limit is 1 to {page_max} events"),
+                        )
+                        .with_effect(EffectStatus::None));
+                    }
+                };
                 let snapshot_at = self.inner.config.clock.wall();
                 let from = match &cursor {
                     Some(c) => match publisher.cursor_for_reader(&ctx, c) {
                         Some(seq) => Some(seq),
-                        None => return Err(self.resync(&ctx).await),
+                        None => return Err(page_resync(ResyncReason::CursorInvalid)),
                     },
                     None => None,
                 };
@@ -11225,66 +11465,46 @@ impl Operations {
                         let (generation, head) = tx.snapshot_boundary(&env)?;
                         match from {
                             None => {
-                                let data = crate::events::snapshot_data(tx, &env, &ctx, &filter, generation, head)?;
-                                Ok(Ok(serde_json::json!({
-                                    "snapshot": Snapshot { data, cursor: p2.cursor_at(&ctx, head), taken_at: snapshot_at },
-                                })))
+                                // ⟨rev7; PC1⟩ The whole snapshot, or its cap's refusal: nothing
+                                // partial (ADR-0013 §5.5).
+                                match crate::events::snapshot_data(tx, &env, &ctx, &filter, generation)? {
+                                    Ok(data) => Ok(Ok(serde_json::json!({
+                                        "snapshot": Snapshot { data, cursor: p2.cursor_at(&ctx, head), taken_at: snapshot_at },
+                                    }))),
+                                    Err(over) => Ok(Err(Ok(over))),
+                                }
                             }
                             Some(seq) => {
-                                let page = tx.stored_events_after(&env, seq, &filter, limit)?;
-                                if seq < page.tail_seq || seq > page.head_seq {
-                                    return Ok(Err(()));
-                                }
-                                let full = page.events.len() >= limit as usize;
-                                let next_seq = if full {
-                                    page.events.last().map_or(seq, |e| e.seq)
-                                } else {
-                                    page.head_seq.max(seq)
-                                };
-                                // ⟨M06-W0-R03⟩ Only what this reader may see; the cursor
-                                // still moves past the rest.
-                                let mut events = Vec::with_capacity(page.events.len());
-                                for s in page.events {
-                                    if crate::events::event_visible_in(tx, &s.event, &ctx)? {
-                                        let mut e = s.event;
-                                        e.cursor = p2.cursor_at(&ctx, s.seq);
-                                        events.push(e);
+                                // ⟨rev7; PC5, PC10⟩ A page bounded by count and bytes, or
+                                // `RESYNC_REQUIRED` with its reason and no cursor (§5.6).
+                                let cursor_for = |s: u64| p2.cursor_at(&ctx, s);
+                                match crate::events::event_page(
+                                    tx, &env, seq, &filter, limit, &ctx, &cursor_for,
+                                )? {
+                                    crate::events::EventPage::Page {
+                                        events,
+                                        next_seq,
+                                        more,
+                                    } => Ok(Ok(serde_json::json!({
+                                        "events": events,
+                                        "cursor": p2.cursor_at(&ctx, next_seq),
+                                        "more": more,
+                                    }))),
+                                    crate::events::EventPage::Resync(reason) => {
+                                        Ok(Err(Err(reason)))
                                     }
                                 }
-                                Ok(Ok(serde_json::json!({
-                                    "events": events,
-                                    "cursor": p2.cursor_at(&ctx, next_seq),
-                                    "more": full,
-                                })))
                             }
                         }
                     })
                     .await?;
                 match r {
                     Ok(data) => Ok(Completed::ok(Code::Ok, data)),
-                    Err(()) => Err(self.resync(&caller.context).await),
+                    Err(Ok(over)) => Err(over.refusal()),
+                    Err(Err(reason)) => Err(page_resync(reason)),
                 }
             }
         }
-    }
-
-    /// `RESYNC_REQUIRED` with a usable snapshot-boundary cursor for this reader.
-    async fn resync(&self, ctx: &CallerContext) -> OpError {
-        let mut next = NextAction::for_code(Code::ResyncRequired);
-        let publisher = self.inner.publisher.clone();
-        let c2 = ctx.clone();
-        let env = self.inner.config.environment.clone();
-        if let Ok(head) = self
-            .write(move |tx, _| Ok(tx.snapshot_boundary(&env)?.1))
-            .await
-        {
-            next.cursor = Some(publisher.cursor_at(&c2, head));
-        }
-        OpError::new(
-            Code::ResyncRequired,
-            "the cursor is expired, foreign or malformed; take a snapshot and resume from its cursor",
-        )
-        .with_next(next)
     }
 
     /// `cancel` (explicit, idempotent; reports possible external effect).
@@ -11492,7 +11712,8 @@ impl Operations {
     ) -> OpResult<serde_json::Value> {
         let now = self.narrowing_now().await;
         let ctx = caller.context.clone();
-        let bid = req.binding_id.clone();
+        let bid = self.release_target(&ctx, &req, now).await?;
+        let released_bid = bid.clone();
         let r = self
             .write(move |tx, emit| {
                 let Some(binding) = tx.binding(&bid)? else {
@@ -11508,6 +11729,7 @@ impl Operations {
                             "binding_id": bid,
                             "outcome": null,
                         }),
+                        false,
                         false,
                     )));
                 }
@@ -11557,22 +11779,27 @@ impl Operations {
                         "grant_state": grant_state,
                     }),
                     slots_cleared,
+                    matches!(outcome, ReleaseOutcome::Released { .. }),
                 )))
             })
             .await?;
-        let (value, managed_released) = r?;
+        let (value, managed_released, released_now) = r?;
         // ⟨§17.22 item 10 (W4-R08)⟩ The released managed binding's endpoint, listing
         // and files go now, after the commit; its slots' files follow in the
         // supervisor's ended-binding pass (the `clearing` row is the obligation). K_env
         // is destroyed only with the last reference (below).
         if managed_released {
-            self.after_binding_release_m03(&req.binding_id).await;
+            self.after_binding_release_m03(&released_bid).await;
         }
         // ⟨M03⟩ wave 4 (U10-C; ADR-0008 D7 item 7): the release of a managed grant's
         // last reference destroys K_env, removes its files and closes its owned
         // connections (masters; dedicated ones by the policy), after the commit and
-        // outside every gate. No tombstone, no cascade.
-        if value.get("grant_state").and_then(serde_json::Value::as_str) == Some("released")
+        // outside every gate. No tombstone, no cascade. ⟨M07 W10 Q7⟩ Only for the release
+        // that dropped the reference now: a repeated release (`already_released`) of a
+        // binding whose grant has ended runs no cleanup again (no key destruction, no
+        // adapter revoke).
+        if released_now
+            && value.get("grant_state").and_then(serde_json::Value::as_str) == Some("released")
             && let Some(gid) = value
                 .get("grant_id")
                 .and_then(serde_json::Value::as_str)
@@ -11581,6 +11808,33 @@ impl Operations {
             self.after_release_m03(&gid, now).await;
         }
         Ok(Completed::ok(Code::Ok, value))
+    }
+
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7; ruling R1⟩ The binding a release names: its
+    /// `binding_id`, or the binding the caller's own request under its `request_ref` made
+    /// (`request_view_m07::release_target`). Exactly one of the two. The release's own
+    /// `request_id` is its idempotency key, checked by the request fence before this runs.
+    async fn release_target(
+        &self,
+        ctx: &CallerContext,
+        req: &ReleaseRequest,
+        now: Timestamp,
+    ) -> Result<BindingId, OpError> {
+        match (&req.binding_id, &req.request_ref) {
+            (Some(b), None) => Ok(b.clone()),
+            (None, Some(rid)) => {
+                let (ctx, rid) = (ctx.clone(), rid.clone());
+                let selected = self
+                    .write(move |tx, _| request_view_m07::select(tx, &ctx, &rid, now))
+                    .await?;
+                request_view_m07::release_target(selected.as_ref())
+            }
+            _ => Err(OpError::new(
+                Code::UsageError,
+                "a release names a binding or a request reference (request_ref), exactly one",
+            )
+            .with_effect(EffectStatus::None)),
+        }
     }
 
     /// `revoke` (tombstone before acknowledgment; cascade; residual from the
@@ -12801,8 +13055,7 @@ impl Operations {
                         {
                             put_grant(tx, emit, &g, op_id.as_ref())?;
                         }
-                        let err = OpError::new(
-                            Code::CapabilityUnavailable,
+                        let err = OpError::decision_denied(
                             "the owner denied the requested additional authority",
                         );
                         for mut op in waiters {
@@ -12896,19 +13149,13 @@ impl Operations {
                     // Denial: the waiting operation fails; no file or catalog row is
                     // touched.
                     (DecisionKind::ApplyProjection { .. }, Verdict::Deny) => {
-                        let err = OpError::new(
-                            Code::CapabilityUnavailable,
-                            "the owner denied the projection change",
-                        );
+                        let err = OpError::decision_denied("the owner denied the projection change");
                         for mut op in waiters {
                             settle_failed(tx, emit, &mut op, &err, now, retention)?;
                         }
                     }
                     (DecisionKind::DeclareInteraction { .. }, Verdict::Deny) => {
-                        let err = OpError::new(
-                            Code::CapabilityUnavailable,
-                            "the owner denied the declaration",
-                        );
+                        let err = OpError::decision_denied("the owner denied the declaration");
                         for mut op in waiters {
                             settle_failed(tx, emit, &mut op, &err, now, retention)?;
                         }
@@ -14694,7 +14941,7 @@ mod tests {
             decided_at: None,
         };
         let view = decision_view(&record, "2026-10-02T00:00:01Z".parse().unwrap());
-        assert_eq!(view["request"]["diff_text"].as_str(), Some(diff.as_str()));
+        assert_eq!(view.request["diff_text"].as_str(), Some(diff.as_str()));
     }
 
     #[test]
@@ -15831,6 +16078,7 @@ mod tests {
             created_at: now,
             released_at: None,
             state: heimdall_domain::binding::BindingState::Active,
+            request_id: None,
         };
         let policy = ConnectionPolicyReport {
             existing: ExistingConnectionsMode::Strict,
@@ -15906,5 +16154,86 @@ mod tests {
             other.enforcement, claimed.report,
             "another mechanism: unchanged"
         );
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod route_dependency_tests {
+    //! ⟨rev7⟩ ADR-0013 §6.3 (D21) at the runtime's own dependency check (`pair_route`, which
+    //! `ensure` admission and `catalog_pairs` call): `deleted_hop_fails_closed`.
+
+    use super::*;
+    use heimdall_contract::ids::AccountName;
+    use heimdall_domain::catalog::{DestinationRecord, RouteCatalogView};
+
+    fn record(id: &str, definition: DestinationDefinition) -> DestinationRecord {
+        DestinationRecord {
+            id: DestinationId::parse(id).unwrap(),
+            alias: id.to_owned(),
+            revision: 1,
+            definition,
+            label: None,
+            updated_at: "2026-11-25T09:00:00Z".parse().unwrap(),
+        }
+    }
+
+    fn managed(jump: Option<&str>) -> DestinationDefinition {
+        DestinationDefinition::Managed {
+            hostname: "10.0.0.9".into(),
+            port: None,
+            account: AccountName::parse("ops").unwrap(),
+            identity: heimdall_contract::ids::IdentityId::from_random_bytes([3; 16]),
+            jump: jump.map(|j| DestinationId::parse(j).unwrap()),
+        }
+    }
+
+    fn reason_of(e: OpError) -> (Code, Option<String>) {
+        let env = e.into_envelope();
+        (env.code, env.data.error.reason)
+    }
+
+    /// A routed pair whose hop is absent from the catalog (the row deleted) is
+    /// `CAPABILITY_UNAVAILABLE` / `route_undetermined`, never no route; a hop that is present
+    /// but not a valid one (observed) keeps `route_dependency_out_of_scope`; a present managed
+    /// hop resolves.
+    #[test]
+    fn deleted_hop_fails_closed() {
+        let pair = AccessPair {
+            destination: DestinationId::parse("lab").unwrap(),
+            account: AccountName::parse("ops").unwrap(),
+        };
+        let scope: BTreeSet<AccessPair> = std::iter::once(pair.clone()).collect();
+        let mut view = RouteCatalogView::default();
+        view.destinations.insert(
+            DestinationId::parse("lab").unwrap(),
+            record("lab", managed(Some("bastion"))),
+        );
+        let deleted = pair_route(&view, &pair, &scope).unwrap_err();
+        assert_eq!(
+            reason_of(deleted),
+            (
+                Code::CapabilityUnavailable,
+                Some(heimdall_contract::envelope::reason::ROUTE_UNDETERMINED.to_owned())
+            )
+        );
+        view.destinations.insert(
+            DestinationId::parse("bastion").unwrap(),
+            record("bastion", DestinationDefinition::Observed),
+        );
+        let observed = pair_route(&view, &pair, &scope).unwrap_err();
+        assert_eq!(
+            reason_of(observed),
+            (
+                Code::CapabilityUnavailable,
+                Some(heimdall_contract::envelope::reason::ROUTE_DEPENDENCY_OUT_OF_SCOPE.to_owned())
+            )
+        );
+        view.destinations.insert(
+            DestinationId::parse("bastion").unwrap(),
+            record("bastion", managed(None)),
+        );
+        let route = pair_route(&view, &pair, &scope).unwrap().unwrap();
+        assert_eq!(route.approved.jump.as_str(), "bastion");
     }
 }

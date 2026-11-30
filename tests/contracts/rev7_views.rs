@@ -804,7 +804,9 @@ fn service_status_today() {
 
 /// `crates/heimdall/src/cli.rs` `operation events --follow`'s head (`tests/e2e/cli_m01.rs`
 /// asserts `data.cursor`, and `data.snapshot` `null` on a resume); a cursorless start's
-/// snapshot as `crates/app/src/events.rs` `snapshot_data` builds it.
+/// snapshot as `crates/app/src/events.rs` `snapshot_data` builds it (⟨PC1⟩ the typed
+/// `event-snapshot`: sections follow the filter, `code` omitted before it is terminal, no
+/// `boundary_seq`).
 #[test]
 fn subscription_head_today() {
     let resume = json!({"subscription": 7, "cursor": "AQEBAAAAAAAB", "snapshot": null});
@@ -821,24 +823,21 @@ fn subscription_head_today() {
             "data": {
                 "environment_id": "env_01010101010101010101010101010101",
                 "authority_generation": 4,
-                "boundary_seq": 12,
                 "operations": [{
                     "operation_id": "op_60606060606060606060606060606060",
                     "kind": "ensure",
                     "state": "running",
-                    "code": null,
                     "effect_status": "none",
                     "updated_at": "2026-11-22T10:00:01Z"
                 }],
-                "operation": null,
                 "pending_decisions": []
             },
             "cursor": "AQEBAAAAAAAC",
             "taken_at": "2026-11-22T10:00:02Z"
         }
     });
-    // The snapshot's own `data` is PC1's (typed by `event-snapshot`), kept verbatim here.
-    today::<SubscriptionHeadView>("head (snapshot)", "subscription-head", &fresh, &[]);
+    // ⟨PC1⟩ The snapshot's own `data` is the typed `event-snapshot`, exactly.
+    exact::<SubscriptionHeadView>("head (snapshot)", "subscription-head", &fresh);
     // Revision 7 (D6), declared: the exact backlog count and the restart reason.
     let rev7 = json!({"subscription": 9, "cursor": "AQEBAAAAAAAD", "backlog": 3});
     exact::<SubscriptionHeadView>("head (revision 7 backlog)", "subscription-head", &rev7);
@@ -1038,4 +1037,80 @@ fn rev7_binding_request_id_reads_and_round_trips() {
         v.bindings[0].request_id.as_ref().map(|r| r.as_str()),
         Some("req-0001")
     );
+}
+
+/// ⟨U3-3a; PC2⟩ The subjects typed elsewhere are built as `WithPreview<T>` with no preview
+/// (a preview is added after, untyped, as before: `PreviewView` drops its `null`s, a PC3
+/// change). That document is `T`'s, byte for byte, for every published example of each
+/// subject, and it reads and validates as the subject's `WithPreview` schema.
+#[test]
+fn with_preview_without_a_preview_is_the_view_byte_for_byte() {
+    use heimdall_contract::enrollment::EnrollmentsView;
+    use heimdall_contract::issuer::IssuerStatus;
+    use heimdall_contract::managed::ConnectionsView;
+    use heimdall_contract::trust::{PoliciesView, WorkspaceView};
+    use heimdall_contract::views::WithPreview;
+
+    fn same_literal<T: Serialize + Default>(want: &Value) {
+        let got = serde_json::to_value(WithPreview {
+            view: T::default(),
+            preview: None,
+        })
+        .unwrap();
+        assert_eq!(&got, want);
+    }
+    fn same<T: Serialize + DeserializeOwned + Clone>(example: &str, name: &str) {
+        let doc = load(example);
+        let view: T = serde_json::from_value(doc.clone()).unwrap_or_else(|e| panic!("{e}"));
+        let bare = serde_json::to_string(&view).unwrap();
+        let typed = serde_json::to_string(&WithPreview {
+            view: view.clone(),
+            preview: None,
+        })
+        .unwrap();
+        // Byte for byte once both are read back as `Value`s (the runtime answers a
+        // `Value`, whose maps are ordered by key).
+        let bare: Value = serde_json::from_str(&bare).unwrap();
+        let typed: Value = serde_json::from_str(&typed).unwrap();
+        assert_eq!(typed, bare, "{example}");
+        assert_eq!(
+            serde_json::to_vec(&typed).unwrap(),
+            serde_json::to_vec(&bare).unwrap(),
+            "{example}"
+        );
+        exact::<WithPreview<T>>(example, name, &bare);
+    }
+    same::<EnrollmentsView>(
+        "schemas/examples/inspect.enrollments.json",
+        "inspect-enrollments",
+    );
+    same::<ConnectionsView>(
+        "schemas/examples/inspect.connections.json",
+        "inspect-connections",
+    );
+    same::<IssuerStatus>("schemas/examples/inspect.issuer.json", "inspect-issuer");
+    same::<IssuerStatus>(
+        "schemas/examples/inspect.issuer.awaiting-deletion.json",
+        "inspect-issuer",
+    );
+    same::<PoliciesView>(
+        "schemas/examples/inspect.policies.json",
+        "inspect-policies.full",
+    );
+    same::<PoliciesView>(
+        "schemas/examples/inspect.policies.default-profile.json",
+        "inspect-policies.full",
+    );
+    same::<WorkspaceView>(
+        "schemas/examples/inspect.workspace.json",
+        "inspect-workspace.full",
+    );
+    same::<WorkspaceView>(
+        "schemas/examples/inspect.workspace.proposal.json",
+        "inspect-workspace.full",
+    );
+    // Another role's literals.
+    same_literal::<EnrollmentsView>(&json!({"enrollments": []}));
+    same_literal::<ConnectionsView>(&json!({"connections": []}));
+    same_literal::<PoliciesView>(&json!({"items": []}));
 }

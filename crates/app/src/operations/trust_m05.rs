@@ -33,7 +33,8 @@ use heimdall_contract::ids::{
 };
 use heimdall_contract::request::{AccessPairRef, Capability, PolicyAction, Verdict};
 use heimdall_contract::trust::{
-    DefaultProfileView, PoliciesView, PolicyRevisionView, PolicyView, TrustProposal, WorkContext,
+    DefaultProfileView, POLICY_HISTORY_LISTED, PoliciesView, PolicyRevisionView, PolicyView,
+    TrustProposal, WorkContext,
 };
 use heimdall_contract::{Code, GrantState, OperationState, Timestamp};
 use heimdall_domain::decision::{DecisionKind, DecisionRecord, DecisionState};
@@ -2264,15 +2265,44 @@ pub(super) fn pin_binding_context(
 
 /// ⟨M05⟩ `inspect policies` (ADR-0011 §4.4): every standing policy with its personal
 /// `default` flag, pause, cutoff and applied revisions (cause, decision, time).
-pub(super) fn policies_view(
+///
+/// ⟨rev7; S2, ruled 2026-11-25⟩ The rows a `pages/1` form reads: every policy for the whole
+/// read (`Rows::All`); for a page, at most `take` policies after the position by ID
+/// ([`Txn::policies_after`]); for a selection, each ID by point lookup. Each listed policy is
+/// rendered as in the whole read. A form answers `items` alone, so the managed set's
+/// `default_profiles` are read only by the whole read.
+pub(super) fn policies_view_of(
     tx: &mut Txn<'_>,
     own: &heimdall_contract::ids::EnvironmentId,
+    rows: &super::pages_m07::Rows,
 ) -> heimdall_store::Result<PoliciesView> {
+    use super::pages_m07::Rows;
+    let policies = match rows {
+        Rows::All => tx.policies()?,
+        Rows::After { after, take } => tx.policies_after(after.as_deref(), *take)?,
+        Rows::Pick { ids, .. } => {
+            let mut out: Vec<heimdall_domain::policy::StandingPolicy> = Vec::new();
+            for id in ids {
+                if let Ok(id) = PolicyId::parse(id)
+                    && let Some(p) = tx.policy(&id)?
+                    && !out.iter().any(|o| o.id == p.id)
+                {
+                    out.push(p);
+                }
+            }
+            out
+        }
+    };
     let mut items = Vec::new();
-    for p in tx.policies()? {
-        let history = tx
-            .policy_history(&p.id)?
-            .into_iter()
+    for p in policies {
+        // ⟨rev7; PC17; W10A-02⟩ The newest `POLICY_HISTORY_LISTED` revisions, oldest first, with
+        // the total and whether older ones are left out, so the item stays within the list
+        // item bound however often the policy changes.
+        let mut recorded = tx.policy_history(&p.id)?;
+        let history_total = recorded.len();
+        let skip = history_total.saturating_sub(POLICY_HISTORY_LISTED);
+        let history = recorded
+            .drain(skip..)
             .map(|h| {
                 let (cause, decision_id) = match h.cause {
                     PolicyChangeCause::Decision { decision } => ("decision", Some(decision)),
@@ -2299,6 +2329,14 @@ pub(super) fn policies_view(
             },
             cutoff_at: p.cutoff_at,
             history,
+            history_total: u64::try_from(history_total).unwrap_or(u64::MAX),
+            history_truncated: skip > 0,
+        });
+    }
+    if !matches!(rows, Rows::All) {
+        return Ok(PoliciesView {
+            items,
+            default_profiles: Vec::new(),
         });
     }
     // ⟨M05⟩ Revision 5.1 (§17.9): the default-profile preferences of the managed set.

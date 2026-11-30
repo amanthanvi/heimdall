@@ -80,6 +80,7 @@ async fn try_job(
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         },
     )
     .await
@@ -115,13 +116,7 @@ fn shared(bound: &Completed<EnsureData>) -> bool {
 
 async fn release(p: &Process, binding: &BindingId) {
     p.ops
-        .release(
-            &caller(),
-            ReleaseRequest {
-                binding_id: binding.clone(),
-                request_id: None,
-            },
-        )
+        .release(&caller(), ReleaseRequest::binding(binding.clone()))
         .await
         .unwrap_or_else(|e| panic!("release: {} {}", e.code, e.message));
 }
@@ -851,6 +846,7 @@ async fn a04_default_and_profile_change_never_redirects_bindings() {
                 context: None,
                 covered_only: false,
                 pair_issuers: Vec::new(),
+                launch_step: false,
             },
         )
         .await;

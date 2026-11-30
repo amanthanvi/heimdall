@@ -186,6 +186,8 @@ impl World {
             aliases: Vec::new(),
             record,
             consent: ConsentRecord::default(),
+            generation_floor: 0,
+            retired_paths: Vec::new(),
         }
     }
 
@@ -977,6 +979,9 @@ mod driver {
                     preview: None,
                     cwd: None,
                     redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
                 },
             )
             .await

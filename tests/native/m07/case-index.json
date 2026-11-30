@@ -25,7 +25,7 @@
         "macos",
         "linux"
       ],
-      "rationale": "#![cfg(all(unix, debug_assertions))]: the wrapper's journey uses a Unix socket endpoint; its Windows journey over the named pipe needs verified-hello discovery (D12, U3, revision 7) and is blocked until then."
+      "rationale": "#![cfg(all(unix, debug_assertions))]: the wrapper's journey uses a Unix socket endpoint; its Windows journey over the named pipe is deferred past 1.0 (A32's deferred_with_decision row: D12 landed in W10, the journey test is not written; the pipe transport runs natively through the wrapper's smoke test)."
     },
     "e2e_harness_m07::journey::both_harnesses_complete_the_deterministic_tasks": {
       "platforms": [
@@ -172,8 +172,8 @@
       "blocked_rows": [
         {
           "platform": "windows-11 reference wrapper journey over the named pipe",
-          "status": "blocked",
-          "blocked_on": "verified-hello discovery (ADR-0013 D12, U3, revision 7)"
+          "status": "deferred_with_decision",
+          "decision": "Deferred past 1.0 (orchestrator, 2026-11-30; on the post-1.0 list). Not blocked: the platform exists, and what is missing is a test, the Windows wrapper journey over the named pipe (e2e_wrapper_m07 is #![cfg(all(unix, debug_assertions))]); its D12 prerequisite landed in W10 (8be6c69b). A32's pass condition names no platform: H1 and H2 complete their journeys natively on Windows (e2e_harness_m07, rerun by the M06 harness at the candidate), the wrapper's journey passes on Unix (e2e_wrapper_m07), and the wrapper's Windows pipe transport ran natively against the real binary in job 77 at 4580311e (archived: tests/evidence/artifacts/m07/pc-job77-4580311e/s3-w10-wrapper.txt) and runs again at the rc candidate in RC-3, by examples/reference-wrapper/tests/test_smoke.py test_control_endpoint, whose Client uses the default connector, open_pipe with all its checks (reference_wrapper.py:320), not a test connector. Of open_pipe's README checks, native Windows tests (test_windows_native.py) cover: check 1, the path namespace and name after GetFullPathNameW, refusals included (test_real_paths_normalize_and_a_missing_pipe_is_refused, the signing name too), and a missing pipe refused at open (check 2); checks 2-5 only on the accepting path (test_client_talks_to_a_pipe_this_user_owns_and_serves, and test_control_endpoint). Limitation of this deferral: the refusals of checks 3-5 (a handle that is not a pipe, a pipe owned by another SID, a server process of another SID) and the SECURITY_IDENTIFICATION open flag of check 2 are tested only against fakes (test_windows_pipe.py), never natively; a foreign owner or server needs a second account."
         }
       ],
       "note": "The Python suites of examples/reference-wrapper, examples/harnesses/cli and examples/harnesses/goal-loop run through tools/validation/check.sh and on Windows in the PC job. Held for revision 7: the wrapper's skew run against the M06 exit build, H2's call set from `schema show primitives` (U4b, U5h), pages and the A19 contract rows (U3). A32's LLM metrics are M09-T02. On Windows, task 5 shows two logins, named apart in the journey's output: the endpoint login (task 5's `run` child, a scratch hm-pinned-ssh that uses the binding's own signing endpoint, checked by name, by the pipe server's PID and start time and by `ssh -G`: `a32 endpoint login <harness>-child: logins 1, other keys offered: 0`) and the isolated in-box login the driver makes itself after each harness, outside `heimdall run` (`a32 isolated login <harness>-child: logins 1`). Both seen on Windows in PC job 56 at d3d7afde, for h1 and h2."

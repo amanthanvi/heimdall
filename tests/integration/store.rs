@@ -279,6 +279,7 @@ fn binding(b: u8, grant: &GrantId, owner: CallerContext, work: &str) -> BindingR
         created_at: plus(t0(), i64::from(b)),
         released_at: None,
         state: BindingState::Active,
+        request_id: None,
     }
 }
 
@@ -5015,6 +5016,111 @@ mod m02 {
             Ok(())
         })
         .unwrap();
+    }
+
+    /// ⟨M07 W10 PC4d⟩ `delete_projection_resource` deletes a retired (`desired: absent`)
+    /// projection row only at its stored generation and file identity, and refuses
+    /// everything else unchanged. A key file re-committed after the delete gets a fresh
+    /// row at the newer committed generation, which no writer holding the deleted row's
+    /// generation and identity can overwrite or delete.
+    #[test]
+    fn delete_projection_resource_is_a_cas_and_a_recommitted_file_is_fresh() {
+        let env = env_id(44);
+        let s = mem();
+        let setup = setup_op(1, &env, OperationKind::SetupApply, apply());
+        assert_eq!(admit(&s, &setup, None), SetupAdmitted::Inserted);
+        let op = setup.0.id.clone();
+        let (c1, r1) = item_commit(&env, &op, 1);
+        s.transaction(|tx| tx.commit_projection_item(&op, &c1, &r1))
+            .unwrap();
+        let key = c1.resources[1].clone();
+        assert_eq!(key.role, FileRole::Key);
+        let key_id = projection_resource_id(&env, key.role, &key.path);
+        let p_id = projection_resource_id(&env, c1.resources[0].role, &c1.resources[0].path);
+        let p_identity = c1.resources[0].identity.clone();
+        let g1 = ResourceGeneration(1);
+        let conflict = |r: heimdall_store::Result<()>| {
+            assert!(matches!(r, Err(StoreError::GenerationConflict(_))), "{r:?}");
+        };
+        s.transaction(|tx| {
+            // A wanted row is never deleted.
+            conflict(tx.delete_projection_resource(&key_id, (g1, &key.identity)));
+            // Retire the key file (setup's `hand_to_cleaner`).
+            let stored = tx.resource(&key_id)?.unwrap();
+            let retired = ManagedResource {
+                desired: ResourceState::Absent,
+                ..stored.clone()
+            };
+            tx.put_projection_resource(&retired, Some((g1, &key.identity)))?;
+            let other_birth = FileIdentity::Unix {
+                dev: 1,
+                ino: 21,
+                birth: Some(1),
+            };
+            conflict(
+                tx.delete_projection_resource(&key_id, (ResourceGeneration(2), &key.identity)),
+            );
+            conflict(
+                tx.delete_projection_resource(&key_id, (ResourceGeneration(0), &key.identity)),
+            );
+            conflict(tx.delete_projection_resource(&key_id, (g1, &other_birth)));
+            conflict(tx.delete_projection_resource(&p_id, (g1, &p_identity)));
+            let absent_id = projection_resource_id(&env, FileRole::Key, "/scratch/none.pub");
+            conflict(tx.delete_projection_resource(&absent_id, (g1, &key.identity)));
+            // Only projection-owned config files.
+            let mut runtime_owned = retired.clone();
+            runtime_owned.id = heimdall_contract::ids::ResourceId::from_random_bytes([4; 16]);
+            runtime_owned.owner = OwnerRef::Runtime;
+            tx.upsert_resource(&runtime_owned, None)?;
+            assert!(
+                tx.delete_projection_resource(&runtime_owned.id, (g1, &key.identity))
+                    .is_err()
+            );
+            assert_eq!(tx.resource(&runtime_owned.id)?, Some(runtime_owned));
+            assert_eq!(
+                tx.resource(&key_id)?,
+                Some(retired.clone()),
+                "refusals change nothing"
+            );
+            // The converged delete.
+            tx.delete_projection_resource(&key_id, (g1, &key.identity))?;
+            assert!(tx.resource(&key_id)?.is_none());
+            conflict(tx.delete_projection_resource(&key_id, (g1, &key.identity)));
+            assert_eq!(tx.projection_resources(&env)?.len(), 1, "P stays");
+            Ok(())
+        })
+        .unwrap();
+
+        // Re-committed at generation 2 (the record's generations only grow): a fresh row.
+        let (c2, r2) = item_commit(&env, &op, 2);
+        s.transaction(|tx| tx.commit_projection_item(&op, &c2, &r2))
+            .unwrap();
+        let fresh = s.transaction(|tx| tx.resource(&key_id)).unwrap().unwrap();
+        assert_eq!(fresh.generation, ResourceGeneration(2));
+        assert_eq!(fresh.desired, ResourceState::Present);
+        let fresh_locator: ProjectionLocator = serde_json::from_str(&fresh.locator).unwrap();
+        assert_eq!(fresh_locator.identity, c2.resources[1].identity);
+        s.transaction(|tx| {
+            let stale = ManagedResource {
+                desired: ResourceState::Absent,
+                generation: g1,
+                ..fresh.clone()
+            };
+            conflict(tx.put_projection_resource(&stale, Some((g1, &key.identity))));
+            conflict(tx.put_projection_resource(&stale, None));
+            conflict(tx.delete_projection_resource(&key_id, (g1, &key.identity)));
+            conflict(
+                tx.delete_projection_resource(&key_id, (ResourceGeneration(2), &key.identity)),
+            );
+            assert_eq!(tx.resource(&key_id)?, Some(fresh.clone()));
+            Ok(())
+        })
+        .unwrap();
+        // A stale commit at the deleted row's generation is refused as before.
+        assert!(
+            s.transaction(|tx| tx.commit_projection_item(&op, &c1, &r1))
+                .is_err()
+        );
     }
 
     // --- recovery intent `local`: add-only (U0b row 16) ----------------------------------

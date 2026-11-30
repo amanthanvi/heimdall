@@ -244,6 +244,9 @@ fn inspect() -> Request {
         preview: None,
         cwd: None,
         redact: false,
+        select: None,
+        page: None,
+        request_id: None,
     })
 }
 
@@ -808,6 +811,7 @@ async fn run() {
             } else {
                 Vec::new()
             },
+            launch_step: false,
         })
     };
     let viewer_issue = viewer_session

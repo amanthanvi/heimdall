@@ -127,10 +127,7 @@ impl Operations {
                 continue;
             }
             let caller = Caller::unattended(binding.owner.clone());
-            let request = ReleaseRequest {
-                binding_id: binding.id.clone(),
-                request_id: None,
-            };
+            let request = ReleaseRequest::binding(binding.id.clone());
             match self.release_if_held_by(&caller, request, holder).await {
                 Ok(done)
                     if serde_json::from_value::<ReleaseOutcome>(done.data["outcome"].clone())
@@ -413,6 +410,7 @@ mod tests {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await

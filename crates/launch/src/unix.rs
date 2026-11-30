@@ -446,6 +446,7 @@ pub(crate) mod tests {
             reason: Some(reason.to_owned()),
             operation_id: Some(op()),
             binding_id: Some(binding()),
+            launch_provenance: Vec::new(),
         }
     }
 
@@ -462,6 +463,7 @@ pub(crate) mod tests {
             binding_id: Some(binding()),
             pid,
             consumer_overrides: vec![git_local()],
+            launch_provenance: Vec::new(),
         }
     }
 

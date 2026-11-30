@@ -229,6 +229,60 @@ pub struct ErrorDetail {
     /// that predates it reads an empty list.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub entries: Vec<crate::doctor::ConfigProvenance>,
+    /// ⟨rev7⟩ A `USAGE_ERROR` / `item_too_large` refusal's [`ItemTooLarge`] detail (ADR-0013
+    /// §6.4, D20; m07-plan U3, PC11): the field over its bound (`pairs`, `routes`, `relays`,
+    /// `label`, the whole `item`). The item itself, when it has an ID, is `resource`.
+    /// Additive: set only on that refusal, omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    /// ⟨rev7⟩ The [`ItemTooLarge`] bound `field` is over, counted in `unit`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bound: Option<u64>,
+    /// ⟨rev7⟩ Whether `bound` counts bytes or entries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<BoundUnit>,
+    /// ⟨rev7; PC1⟩ A `USAGE_ERROR` / `response_too_large` refusal's [`ResponseTooLarge`]
+    /// section: a snapshot's section over its cap (`operations`, `operation`,
+    /// `pending_decisions`; ADR-0013 §5.5). Additive: set only on that refusal, omitted
+    /// otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    /// ⟨rev7; PC1⟩ The [`ResponseTooLarge`] narrowing to use with `section`
+    /// (`filter.operation_id`, or `filter.types` without that section's event type).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narrow: Option<String>,
+    /// ⟨rev7; PC4⟩ A `USAGE_ERROR` / `response_too_large` refusal's [`ResponseTooLarge`]
+    /// limit: the budget or frame limit the answer would exceed, in bytes (ADR-0013 §4, D19).
+    /// Additive: set only on that refusal, omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit_bytes: Option<u64>,
+}
+
+impl ErrorDetail {
+    /// ⟨rev7; PC4⟩ The typed [`ResponseTooLarge`] detail of a `response_too_large` refusal, when
+    /// the detail carries one (its `limit_bytes`, with [`Self::section`], [`Self::narrow`] and
+    /// [`Self::resource`]).
+    #[must_use]
+    pub fn response_too_large(&self) -> Option<ResponseTooLarge> {
+        Some(ResponseTooLarge {
+            limit_bytes: self.limit_bytes?,
+            section: self.section.clone(),
+            narrow: self.narrow.clone(),
+            resource: self.resource.clone(),
+        })
+    }
+
+    /// ⟨rev7⟩ The typed [`ItemTooLarge`] detail of an `item_too_large` refusal, when the
+    /// detail carries one (its `field`, `bound` and `unit`, with [`Self::resource`]).
+    #[must_use]
+    pub fn item_too_large(&self) -> Option<ItemTooLarge> {
+        Some(ItemTooLarge {
+            field: self.field.clone()?,
+            bound: self.bound?,
+            unit: self.unit?,
+            resource: self.resource.clone(),
+        })
+    }
 }
 
 /// The `data` payload of an error envelope.
@@ -244,8 +298,10 @@ pub struct ErrorData {
 }
 
 /// ⟨rev7⟩ The typed detail of a `USAGE_ERROR` / `response_too_large` refusal (ADR-0013 §4,
-/// D19). **Standalone, not attached:** `ErrorDetail` gains these fields in the change that
-/// emits them (U3, PC4), with the CLI and the wrapper.
+/// D19). **Attached** (PC1, PC4): [`ErrorDetail`] carries `limit_bytes`, `section`, `narrow`
+/// and `resource` ([`ErrorDetail::response_too_large`]). A read refused before anything is
+/// sent has effect `none` and next `narrow_request`; a reply that does not fit after its
+/// request ran keeps the request's true effect, its operation and next `observe`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ResponseTooLarge {
     /// The frame or budget limit the answer would exceed, in bytes.
@@ -263,7 +319,8 @@ pub struct ResponseTooLarge {
 }
 
 /// ⟨rev7⟩ The typed detail of a `USAGE_ERROR` / `item_too_large` refusal (ADR-0013 §6.4,
-/// D20). **Standalone, not attached** (U3, PC11).
+/// D20). **Attached** (U3, PC11): [`ErrorDetail`] carries `field`, `bound` and `unit`, and its
+/// `resource` is the item ([`ErrorDetail::item_too_large`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ItemTooLarge {
     /// The field over its bound (`pairs`, `routes`, `relays`, `label`, the whole `item`).
@@ -979,9 +1036,11 @@ pub mod reason {
 
     // --- ⟨rev7⟩ revision 7 (ADR-0013 D2, D6, D8, D12, D13, D19, D20, D21; ADR-0014 H4, H10,
     // H13, H14; the contract owner's rulings on U0-Q3, Q5, Q6, Q8 and D20) -----------------
-    // **Declared, not emitted:** each joins an emitter in its own later change (U3, U2b).
-    // `route_undetermined` (M03) and `controller_dependency` / `dependency_provenance_unknown`
-    // (M06, the unattended launch refusal of U0-Q4) already exist and are not repeated.
+    // **Declared, not emitted:** each joins an emitter in its own later change (U3, U2b),
+    // except `mechanism_minimum_unmet`, `decision_denied` and `probes_unavailable`, emitted
+    // since M07 W10 (U0-Q3; ADR-0006 §19.5 Q3). `route_undetermined` (M03) and
+    // `controller_dependency` / `dependency_provenance_unknown` (M06, the unattended launch
+    // refusal of U0-Q4) already exist and are not repeated.
 
     /// ⟨rev7⟩ `USAGE_ERROR`: a page token that is malformed, tampered with, or issued for
     /// another reader, environment, query or sort (ADR-0013 §6.2, D21).
@@ -1061,6 +1120,15 @@ pub mod reason {
     /// ⟨rev7⟩ `REQUEST_STALE`: a request ID the ledger fenced at a restore or a repair; it is
     /// never executed again (ADR-0014 §3.6 step 4; U0-Q5, Q8).
     pub const RESTORED_BEFORE_COMPLETION: &str = "restored_before_completion";
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `NOT_FOUND` (next `fix_request`, effect
+    /// `none`): `access release --request-ref` names a request that made no binding to release
+    /// (it completed without one, failed at its first step, is of a kind that makes none, or
+    /// is a raw `bind` naming a binding by ID). Release the binding by its ID.
+    pub const REQUEST_MADE_NO_BINDING: &str = "request_made_no_binding";
+    /// ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `NOT_FOUND` (next `observe` with its
+    /// `operation_id`, effect `none`): `access release --request-ref` names a request still in
+    /// progress, so it has no binding to release yet.
+    pub const REQUEST_IN_PROGRESS: &str = "request_in_progress";
 
     /// ⟨rev7⟩ Revision 7's reasons under the codes of the table, each `(reason, code)`.
     pub const REV7: &[(&str, Code)] = &[
@@ -1099,6 +1167,9 @@ pub mod reason {
         // joined the code table with its emitter (the ruling on ASK-CODE).
         (RESTORE_EPOCH_STALE, Code::RequestStale),
         (RESTORED_BEFORE_COMPLETION, Code::RequestStale),
+        // ⟨M07 W10 Q7⟩ The release selector's refusals (ADR-0006 §19.5 Q7).
+        (REQUEST_MADE_NO_BINDING, Code::NotFound),
+        (REQUEST_IN_PROGRESS, Code::NotFound),
     ];
 
     /// ⟨rev7⟩ The two resync reasons that are not error reasons: `subscriber_lagged` (a live
@@ -1215,5 +1286,47 @@ mod tests {
         );
         let back: ErrorDetail = serde_json::from_value(v).unwrap();
         assert_eq!(back, detail);
+    }
+
+    /// ⟨rev7; D20, PC11⟩ An `item_too_large` refusal carries [`ItemTooLarge`] in the detail
+    /// (`field`, `bound`, `unit`, the item in `resource`); every other detail omits them, and a
+    /// detail that predates them reads as none.
+    #[test]
+    fn item_too_large_is_attached_and_additive() {
+        let old = r#"{"code":"USAGE_ERROR","effect_status":"none","retryable":false,
+            "next":{"action":"fix_request"},"message":"m"}"#;
+        let mut detail: ErrorDetail = serde_json::from_str(old).unwrap();
+        assert_eq!(detail.item_too_large(), None);
+        let v = serde_json::to_value(&detail).unwrap();
+        for k in ["field", "bound", "unit"] {
+            assert!(v.get(k).is_none(), "{k}: {v}");
+        }
+        detail.reason = Some(reason::ITEM_TOO_LARGE.to_owned());
+        detail.resource = Some(ResourceRef {
+            kind: "profile".to_owned(),
+            id: Some("work".to_owned()),
+        });
+        detail.field = Some("pairs".to_owned());
+        detail.bound = Some(200);
+        detail.unit = Some(BoundUnit::Entries);
+        let v = serde_json::to_value(&detail).unwrap();
+        assert_eq!(v["field"], "pairs");
+        assert_eq!(v["bound"], 200);
+        assert_eq!(v["unit"], "entries");
+        assert_eq!(
+            v["resource"],
+            serde_json::json!({"kind": "profile", "id": "work"})
+        );
+        let back: ErrorDetail = serde_json::from_value(v).unwrap();
+        assert_eq!(back, detail);
+        assert_eq!(
+            back.item_too_large(),
+            Some(ItemTooLarge {
+                field: "pairs".to_owned(),
+                bound: 200,
+                unit: BoundUnit::Entries,
+                resource: detail.resource.clone(),
+            })
+        );
     }
 }

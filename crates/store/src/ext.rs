@@ -19,7 +19,7 @@ use std::collections::BTreeSet;
 use heimdall_contract::event::Event;
 use heimdall_contract::ids::{
     BindingId, CredentialInstanceId, DecisionId, DestinationId, EnvironmentId, GrantId, IdentityId,
-    IssuanceId, OperationId, ProfileId, WorkId,
+    IssuanceId, OperationId, ProfileId, ResourceId, WorkId,
 };
 use heimdall_contract::request::Verdict;
 use heimdall_contract::{GrantState, OperationState, Timestamp};
@@ -113,6 +113,49 @@ pub struct StoredEventPage {
     /// Highest sequence removed by retention (0 when none); a cursor below it is
     /// expired.
     pub tail_seq: u64,
+}
+
+/// ⟨rev7; PC5⟩ A page of stored events bounded by count and bytes
+/// ([`Txn::stored_event_page_bounded`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BoundedEventPage {
+    /// Events in sequence order; the first one after the cursor is always among them.
+    pub events: Vec<StoredEvent>,
+    /// The read stopped at its count or its byte budget: rows may follow the last event.
+    pub more: bool,
+    /// Highest sequence in this environment's log at read time.
+    pub head_seq: u64,
+    /// Highest sequence removed by retention (0 when none).
+    pub tail_seq: u64,
+}
+
+/// The `SELECT seq, <second> FROM events WHERE ...` of `environment`'s rows after
+/// `after_seq` matching `filter`, without an order or a limit, and its parameters.
+fn event_rows_after(
+    second: &str,
+    environment: &EnvironmentId,
+    after_seq: u64,
+    filter: &heimdall_contract::event::EventFilter,
+) -> Result<(String, Vec<rusqlite::types::Value>)> {
+    use rusqlite::types::Value;
+    let mut sql = format!("SELECT seq, {second} FROM events WHERE environment = ?1 AND seq > ?2");
+    let mut params: Vec<Value> = vec![
+        Value::Text(environment.as_str().to_owned()),
+        Value::Integer(i64::try_from(after_seq).unwrap_or(i64::MAX)),
+    ];
+    if let Some(op) = &filter.operation_id {
+        params.push(Value::Text(op.as_str().to_owned()));
+        sql.push_str(&format!(" AND operation_id = ?{}", params.len()));
+    }
+    if !filter.types.is_empty() {
+        let mut placeholders = Vec::with_capacity(filter.types.len());
+        for t in &filter.types {
+            params.push(Value::Text(codec::enum_str(t)?));
+            placeholders.push(format!("?{}", params.len()));
+        }
+        sql.push_str(&format!(" AND type IN ({})", placeholders.join(",")));
+    }
+    Ok((sql, params))
 }
 
 /// Result of completing a decision (CAS on state and generation).
@@ -1713,48 +1756,107 @@ impl Txn<'_> {
         limit: u32,
     ) -> Result<StoredEventPage> {
         use rusqlite::types::Value;
-        let mut sql =
-            String::from("SELECT seq, record_json FROM events WHERE environment = ?1 AND seq > ?2");
-        let mut params: Vec<Value> = vec![
-            Value::Text(environment.as_str().to_owned()),
-            Value::Integer(i64::try_from(after_seq).unwrap_or(i64::MAX)),
-        ];
-        if let Some(op) = &filter.operation_id {
-            params.push(Value::Text(op.as_str().to_owned()));
-            sql.push_str(&format!(" AND operation_id = ?{}", params.len()));
-        }
-        if !filter.types.is_empty() {
-            let mut placeholders = Vec::with_capacity(filter.types.len());
-            for t in &filter.types {
-                params.push(Value::Text(codec::enum_str(t)?));
-                placeholders.push(format!("?{}", params.len()));
-            }
-            sql.push_str(&format!(" AND type IN ({})", placeholders.join(",")));
-        }
+        let (mut sql, mut params) =
+            event_rows_after("record_json", environment, after_seq, filter)?;
         params.push(Value::Integer(i64::from(limit)));
         sql.push_str(&format!(" ORDER BY seq LIMIT ?{}", params.len()));
-
-        let mut events = Vec::new();
-        {
-            let mut stmt = self.tx.prepare(&sql)?;
-            let rows = stmt.query_map(rusqlite::params_from_iter(params), |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-            })?;
-            for row in rows {
-                let (seq, json) = row?;
-                let mut event: Event = codec::parse_doc(&json)?;
-                event.cursor = heimdall_contract::event::Cursor(String::new());
-                events.push(StoredEvent {
-                    seq: codec::uint(seq)?,
-                    event,
-                });
-            }
-        }
+        let events = self.stored_events(&sql, params)?;
         Ok(StoredEventPage {
             events,
             head_seq: self.event_head(environment)?,
             tail_seq: self.event_tail(environment)?,
         })
+    }
+
+    /// ⟨rev7; PC5⟩ A page of stored events bounded by count **and** bytes (ADR-0013 §5.6):
+    /// the events of [`Txn::stored_events_after`], at most `limit` of them, whose stored
+    /// documents sum to at most `budget` bytes, except that the first one is always taken
+    /// (so a caller can deliver it alone, or answer that it is undeliverable). The lengths
+    /// are summed in SQL before any row is materialized; only the rows taken are read.
+    /// `more` is true exactly when a matching row follows the last one taken (W10A-03: the
+    /// query reads `limit + 1` rows, so a page of exactly `limit` at the log's end is
+    /// `more: false`).
+    pub fn stored_event_page_bounded(
+        &mut self,
+        environment: &EnvironmentId,
+        after_seq: u64,
+        filter: &heimdall_contract::event::EventFilter,
+        limit: u32,
+        budget: u64,
+    ) -> Result<BoundedEventPage> {
+        use rusqlite::types::Value;
+        // The sequences and byte lengths first (`length()` of TEXT counts characters).
+        let (sizes_sql, mut sizes_params) = event_rows_after(
+            "length(CAST(record_json AS BLOB))",
+            environment,
+            after_seq,
+            filter,
+        )?;
+        // ⟨W10A-03⟩ One row past `limit`, so `more` says an event follows, not only that the
+        // page is full.
+        sizes_params.push(Value::Integer(i64::from(limit).saturating_add(1)));
+        let sizes_sql = format!("{sizes_sql} ORDER BY seq LIMIT ?{}", sizes_params.len());
+        let sizes: Vec<(u64, u64)> = {
+            let mut stmt = self.tx.prepare(&sizes_sql)?;
+            let rows = stmt.query_map(rusqlite::params_from_iter(sizes_params), |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                let (seq, len) = row?;
+                out.push((codec::uint(seq)?, codec::uint(len)?));
+            }
+            out
+        };
+        let mut taken = 0usize;
+        let mut bytes = 0u64;
+        for &(_, len) in &sizes {
+            if taken >= limit as usize || (taken > 0 && bytes.saturating_add(len) > budget) {
+                break;
+            }
+            bytes = bytes.saturating_add(len);
+            taken += 1;
+        }
+        let more = taken < sizes.len();
+        let events = match taken.checked_sub(1).and_then(|i| sizes.get(i)) {
+            Some(&(last, _)) => {
+                let (rows_sql, mut params) =
+                    event_rows_after("record_json", environment, after_seq, filter)?;
+                params.push(Value::Integer(i64::try_from(last).unwrap_or(i64::MAX)));
+                let sql = format!("{rows_sql} AND seq <= ?{} ORDER BY seq", params.len());
+                self.stored_events(&sql, params)?
+            }
+            None => Vec::new(),
+        };
+        Ok(BoundedEventPage {
+            events,
+            more,
+            head_seq: self.event_head(environment)?,
+            tail_seq: self.event_tail(environment)?,
+        })
+    }
+
+    /// The `(seq, record_json)` rows of `sql`, decoded with an empty cursor.
+    fn stored_events(
+        &mut self,
+        sql: &str,
+        params: Vec<rusqlite::types::Value>,
+    ) -> Result<Vec<StoredEvent>> {
+        let mut events = Vec::new();
+        let mut stmt = self.tx.prepare(sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(params), |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        })?;
+        for row in rows {
+            let (seq, json) = row?;
+            let mut event: Event = codec::parse_doc(&json)?;
+            event.cursor = heimdall_contract::event::Cursor(String::new());
+            events.push(StoredEvent {
+                seq: codec::uint(seq)?,
+                event,
+            });
+        }
+        Ok(events)
     }
 
     /// Current authority generation and head sequence read together (consistent
@@ -2274,6 +2376,50 @@ impl Txn<'_> {
                 self.upsert_resource(resource, Some(generation))
             }
         }
+    }
+
+    /// ⟨M07 W10 PC4d⟩ Delete a projection resource whose removal converged: the caller
+    /// has just confirmed absent the file it names, at generation `g` with file
+    /// identity `id`. Nothing reads a converged `(desired: absent, observed: absent)`
+    /// row (a missing row reads the same everywhere), so it is deleted instead of kept,
+    /// and retired key files no longer grow `inspect projections` for good.
+    ///
+    /// A compare-and-swap as [`Txn::put_projection_resource`]'s: the row must exist, be a
+    /// `config_projection` owned by a projection, be `desired: absent`, and have the
+    /// stored generation `g` and the stored locator's file identity `id` (birth compared
+    /// on both sides). Any mismatch is a [`StoreError::GenerationConflict`] and leaves the
+    /// row unchanged, so a stale caller never deletes a re-added or replaced row.
+    pub fn delete_projection_resource(
+        &mut self,
+        resource: &ResourceId,
+        expected: (ResourceGeneration, &FileIdentity),
+    ) -> Result<()> {
+        let (generation, identity) = expected;
+        let Some(stored) = self.resource(resource)? else {
+            return Err(conflict(format!("resource {resource} does not exist")));
+        };
+        if stored.kind != ResourceKind::ConfigProjection
+            || !matches!(stored.owner, OwnerRef::Projection { .. })
+        {
+            return Err(codec::doc_error(
+                "a projection resource is a config_projection owned by a projection",
+            ));
+        }
+        let stored_locator: ProjectionLocator = codec::parse_doc(&stored.locator)?;
+        if stored.desired != ResourceState::Absent
+            || stored.generation != generation
+            || !stored_locator.identity.same_file(identity)
+        {
+            return Err(conflict(format!("resource {resource}")));
+        }
+        let n = self.tx.execute(
+            "DELETE FROM resources WHERE id = ?1 AND generation = ?2",
+            rusqlite::params![resource.as_str(), codec::int(generation.0)?],
+        )?;
+        if n != 1 {
+            return Err(conflict(format!("resource {resource}")));
+        }
+        Ok(())
     }
 
     /// The environment's projection record, if an item was ever committed.

@@ -106,9 +106,9 @@ pub mod capability {
     pub const REVISION_6_DECLARED: [&str; 4] =
         [REMOTE_CONTROL_V1, RUNNER_V1, ROUTES_V1, TRANSPORT_IROH_V1];
     /// ⟨rev7⟩ ADR-0013 §6.1, D2: the `select` and `page` forms of `inspect`
-    /// ([`crate::page`]). **Declared, not offered:** no runtime offers it and no role set
-    /// ([`for_role`]) holds it until the server serves the forms (U3), so no session can
-    /// send them.
+    /// ([`crate::page`]). **Offered** (m07-plan U3) on every read role's session: every role
+    /// set ([`for_role`]) holds it, and a session that did not negotiate it is refused the
+    /// forms `SCHEMA_UNSUPPORTED`.
     pub const PAGES_V1: &str = "pages/1";
     /// ⟨rev7⟩ ADR-0014 H13 (ruling on ASK-H13b): the request frame's `request_epoch`
     /// ([`crate::lifecycle::REQUEST_EPOCH_FIELD`]) and the hello's `restore_epoch`.
@@ -119,15 +119,16 @@ pub mod capability {
     /// a kept epoch refuses (`SCHEMA_UNSUPPORTED`) instead of sending it to a runtime that
     /// does not offer this; a fresh request with no kept epoch is sent without one.
     pub const REQUEST_EPOCH_V1: &str = "request-epoch/1";
-    /// ⟨rev7⟩ The revision-7 capabilities declared and **not offered**. ⟨M08 U2b-2⟩
-    /// `request-epoch/1` left this list when the runtime began to offer it.
-    pub const REVISION_7_DECLARED: [&str; 1] = [PAGES_V1];
+    /// ⟨rev7⟩ The revision-7 capabilities declared and **not offered**: none now. `pages/1`
+    /// is offered (m07-plan U3) and ⟨M08 U2b-2⟩ `request-epoch/1` left this list when the
+    /// runtime began to offer it.
+    pub const REVISION_7_DECLARED: [&str; 0] = [];
 
     /// ⟨M06⟩ Every capability name this contract defines and a runtime may offer, in
     /// declaration order: the owner role's set ([`for_role`]). ⟨M08 U2b-2⟩ With
     /// `request-epoch/1` (ADR-0014 H13), which the requester holds too ([`REQUESTER`]); a
     /// viewer's frames carry no epoch and are bound to the runner's epoch at receipt.
-    pub const ALL: [&str; 17] = [
+    pub const ALL: [&str; 18] = [
         OPERATIONS_V1,
         EVENTS_V1,
         OWNER_POLICY_V1,
@@ -144,6 +145,8 @@ pub mod capability {
         RUNNER_V1,
         ROUTES_V1,
         TRANSPORT_IROH_V1,
+        // ⟨rev7⟩ ADR-0013 §6.1: offered to every read role.
+        PAGES_V1,
         REQUEST_EPOCH_V1,
     ];
 
@@ -151,17 +154,19 @@ pub mod capability {
     /// the primitives, events, schema discovery and managed-credential results. ⟨M08 U2b-2
     /// follow-up A; ADR-0014 H13⟩ And `request-epoch/1`: a requester sends mutating requests,
     /// so it carries the epoch it kept with a request ID ([`REQUEST_EPOCH_V1`]).
-    pub const REQUESTER: [&str; 5] = [
+    pub const REQUESTER: [&str; 6] = [
         OPERATIONS_V1,
         EVENTS_V1,
         SCHEMA_DISCOVERY_V1,
         MANAGED_CREDENTIALS_V1,
+        // ⟨rev7⟩ ADR-0013 §6.1.
+        PAGES_V1,
         REQUEST_EPOCH_V1,
     ];
 
     /// ⟨M06⟩ The `viewer` role's capabilities (ADR-0012 §3.8: `view`): the primitives
     /// (whose effectful forms the role check refuses), events and schema discovery.
-    pub const VIEWER: [&str; 3] = [OPERATIONS_V1, EVENTS_V1, SCHEMA_DISCOVERY_V1];
+    pub const VIEWER: [&str; 4] = [OPERATIONS_V1, EVENTS_V1, SCHEMA_DISCOVERY_V1, PAGES_V1];
 
     /// ⟨M06⟩ Revision 6 (ADR-0012 §6.2, §9 item 4): the capabilities a role may negotiate,
     /// the `role` term of `required ⊆ offer ∩ server ∩ role`. `owner` holds every
@@ -353,6 +358,9 @@ pub enum ServerMessage {
     /// backlog after the client's cursor (or nothing when a snapshot was taken),
     /// then live events strictly after `cursor`; overlap is deduplicated by the
     /// server, so a consumer may still deduplicate by `event_id` but need not.
+    /// ⟨rev7; PC9⟩ Every gap ends the subscription: one `resync_required` event with
+    /// `subscription_ended: true` (`subscriber_lagged`, `history_trimmed` or
+    /// `event_too_large`), and nothing after it (ADR-0013 §5.4).
     Subscribed {
         /// Echoed sequence number.
         in_reply_to: u64,
@@ -367,9 +375,28 @@ pub enum ServerMessage {
         cursor: Cursor,
         /// Present when the client sent no cursor, or sent an expired/foreign one
         /// and the server chose to resync it: a transactionally consistent view
-        /// taken at `cursor`.
+        /// taken at `cursor`, whole or refused (⟨rev7; PC1⟩ its `data` is a typed
+        /// [`crate::event::EventSnapshotData`], ADR-0013 §5.5). Carried as the
+        /// document the runtime built from that type (so a paired session's
+        /// delivery can remove its decision handles); the schema is the type's.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Option<crate::event::Snapshot<crate::event::EventSnapshotData>>")]
         snapshot: Option<crate::event::Snapshot<serde_json::Value>>,
+        /// ⟨rev7; D6, PC6⟩ A backlog start (no `snapshot`): exactly how many event frames
+        /// follow this one before live delivery begins, at most
+        /// [`crate::event::BACKLOG_MAX`]. They are the visible, filter-matching events after
+        /// the client's cursor, read, checked and counted in the subscribe transaction; no
+        /// control frame is counted (ADR-0013 §5.3). Omitted with a snapshot.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        backlog: Option<u32>,
+        /// ⟨rev7; D6, PC6⟩ Why the subscription started from a whole snapshot although the
+        /// client sent a cursor (ADR-0013 §5.3): `history_trimmed` (below the retained
+        /// tail), `backlog_too_long` (more than [`crate::event::BACKLOG_MAX`] events
+        /// behind), `event_too_large` (an undeliverable event in the backlog) or
+        /// `cursor_invalid` (beyond the head, malformed, of an unknown version, or another
+        /// reader's or environment's). Omitted otherwise.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resync_reason: Option<crate::event::ResyncReason>,
     },
     /// An event for a subscription.
     Event {

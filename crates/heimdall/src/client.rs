@@ -12,11 +12,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use heimdall_contract::Code;
+use heimdall_contract::envelope::reason;
 use heimdall_contract::envelope::{EffectStatus, Envelope, ErrorData};
 use heimdall_contract::ipc::{PeerInfo, capability};
-use heimdall_contract::request::{InteractionMode, Request};
+use heimdall_contract::page::{PageRequest, PageToken, Select};
+use heimdall_contract::request::{InspectRequest, InspectSubject, InteractionMode, Request};
 use heimdall_ipc::session::{ControlClient, transport_failure_envelope};
 use heimdall_runtime::Paths;
+use heimdall_runtime::instance::{Advertised, InstanceInfo};
 use heimdall_runtime::launcher::{self, LaunchError, LauncherConfig};
 use heimdall_runtime::paths::HOME_ENV;
 
@@ -101,6 +104,10 @@ pub struct Client {
     inner: ControlClient<Stream>,
     /// ⟨M08 U2b-2⟩ This invocation's kept epoch ([`Ctx::request_epoch`]).
     kept: Option<heimdall_contract::lifecycle::RestoreEpoch>,
+    /// ⟨M07 S2-07⟩ The server's process ID, read from the verified connection.
+    server_pid: u32,
+    /// ⟨M07 S2-07⟩ The control endpoint this session connected to.
+    control_endpoint: String,
 }
 
 impl std::fmt::Debug for Client {
@@ -141,6 +148,20 @@ impl Client {
         self.inner.server()
     }
 
+    /// ⟨M07 S2-07; ADR-0013 §8⟩ The server's process ID, as the OS reports it for this
+    /// connection (Linux `SO_PEERCRED`, macOS `LOCAL_PEEREPID`, Windows
+    /// `GetNamedPipeServerProcessId`), never the advertisement's.
+    #[must_use]
+    pub fn server_pid(&self) -> u32 {
+        self.server_pid
+    }
+
+    /// ⟨M07 S2-07⟩ The control endpoint this session connected to and verified.
+    #[must_use]
+    pub fn control_endpoint(&self) -> &str {
+        &self.control_endpoint
+    }
+
     /// ⟨M08 U2b-2⟩ Send `request` carrying `kept`, the epoch a retried request ID was first
     /// bound to, instead of this invocation's (the TUI's resend of a request it keeps). `None`:
     /// [`Self::request`]'s choice for a fresh request.
@@ -167,6 +188,503 @@ impl Client {
     pub fn raw(&mut self) -> &mut ControlClient<Stream> {
         &mut self.inner
     }
+
+    /// ⟨rev7⟩ Whether this session negotiated `pages/1` (`select` and `page` are sent only
+    /// then; [`lookup`] refuses locally otherwise).
+    #[must_use]
+    pub fn serves_pages(&self) -> bool {
+        self.inner
+            .server()
+            .capabilities
+            .contains(capability::PAGES_V1)
+    }
+}
+
+/// ⟨rev7⟩ `pages/1`'s request for `subject`: no preview, `cwd` or `redact`.
+fn pages_request(
+    subject: InspectSubject,
+    select: Option<Select>,
+    page: Option<PageRequest>,
+) -> Request {
+    Request::Inspect(InspectRequest {
+        subject,
+        preview: None,
+        cwd: None,
+        redact: false,
+        select,
+        page,
+        request_id: None,
+    })
+}
+
+/// ⟨rev7⟩ Every control session is a [`crate::cli::Session`]: the CLI's [`Client`] wraps
+/// one, and the point lookup ([`lookup`]) runs on either.
+impl<S> crate::cli::Session for ControlClient<S>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send,
+{
+    async fn request(&mut self, request: Request) -> Envelope<serde_json::Value> {
+        match ControlClient::request(self, request).await {
+            Ok(env) => env,
+            Err(e) => crate::output::error_value(transport_failure_envelope(&e, true)),
+        }
+    }
+
+    async fn attend(&mut self) -> Envelope<serde_json::Value> {
+        match ControlClient::attend(self).await {
+            Ok(env) => env,
+            Err(e) => crate::output::error_value(transport_failure_envelope(&e, false)),
+        }
+    }
+
+    /// ⟨rev7⟩ A session that did not negotiate `pages/1` (an older runtime) is never sent
+    /// `select` or `page`: [`lookup`] and [`traverse_on`] refuse `SCHEMA_UNSUPPORTED` without
+    /// sending anything, and nothing falls back to a whole read.
+    fn serves_pages(&self) -> bool {
+        self.server().capabilities.contains(capability::PAGES_V1)
+    }
+
+    /// ⟨PC4c⟩ The hello's environment ID.
+    fn environment_id(&self) -> Option<heimdall_contract::ids::EnvironmentId> {
+        Some(self.server().environment_id.clone())
+    }
+}
+
+/// ⟨PC4b⟩ The page size every in-tree enumeration reads with (ruled 2026-11-28). The page's
+/// byte budget still bounds each answer; a page may come back with fewer items.
+pub(crate) const ENUMERATION_PAGE_LIMIT: u32 = 500;
+
+/// ⟨PC4b⟩ The whole read of `subject` (no preview, `cwd` or `redact`): the request a
+/// traversal pages through ([`traverse_request`]).
+#[must_use]
+pub(crate) fn traversal_of(subject: InspectSubject) -> InspectRequest {
+    InspectRequest {
+        subject,
+        preview: None,
+        cwd: None,
+        redact: false,
+        select: None,
+        page: None,
+        request_id: None,
+    }
+}
+
+/// ⟨PC4b⟩ A traversal ([`traverse_on`]): every item, by ID, the `preview` its pages carried,
+/// every distinct warning, and the last page's envelope.
+#[derive(Debug)]
+pub struct Traversal {
+    /// Every item, in page order (by ID).
+    pub items: Vec<serde_json::Value>,
+    /// The `preview` the pages carried, when one was asked for.
+    pub preview: Option<serde_json::Value>,
+    /// Every distinct warning the pages carried, in order.
+    pub warnings: Vec<heimdall_contract::envelope::Warning>,
+    /// The last page's envelope (its `items` taken).
+    pub last: Envelope<serde_json::Value>,
+}
+
+/// ⟨PC4b⟩ Whether `env` refuses a page token (`page_token_invalid`): the token went stale (a
+/// restore, a new page key) or was refused for its scope.
+fn token_refused(env: &Envelope<serde_json::Value>) -> bool {
+    env.code == Code::UsageError
+        && env.data["error"]["reason"].as_str() == Some(reason::PAGE_TOKEN_INVALID)
+}
+
+/// One pass of [`traverse_on`]: every page of `whole`, `limit` per page, until the first page
+/// with `more: false`.
+async fn traverse_pass<S: crate::cli::Session>(
+    s: &mut S,
+    whole: &InspectRequest,
+    limit: Option<u32>,
+) -> Result<Traversal, Box<Envelope<serde_json::Value>>> {
+    let malformed = || {
+        Box::new(crate::output::error_value(error(
+            Code::InternalError,
+            "the runtime answered a page that breaks the page form",
+        )))
+    };
+    let mut items = Vec::new();
+    let mut warnings: Vec<heimdall_contract::envelope::Warning> = Vec::new();
+    let mut token: Option<PageToken> = None;
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    loop {
+        let request = Request::Inspect(InspectRequest {
+            select: None,
+            page: Some(PageRequest {
+                limit,
+                token: token.clone(),
+            }),
+            ..whole.clone()
+        });
+        let mut env = s.request(request).await;
+        if !env.code.is_success() {
+            return Err(Box::new(env));
+        }
+        let more = env.data["more"].as_bool().ok_or_else(malformed)?;
+        let next = match env.data.get("next_page_token") {
+            None => None,
+            Some(t) => {
+                Some(serde_json::from_value::<PageToken>(t.clone()).map_err(|_| malformed())?)
+            }
+        };
+        let serde_json::Value::Array(page_items) = env.data["items"].take() else {
+            return Err(malformed());
+        };
+        items.extend(page_items);
+        for w in std::mem::take(&mut env.warnings) {
+            if !warnings.contains(&w) {
+                warnings.push(w);
+            }
+        }
+        match (more, next) {
+            (false, None) => {
+                let preview = env.data.get_mut("preview").map(serde_json::Value::take);
+                return Ok(Traversal {
+                    items,
+                    preview,
+                    warnings,
+                    last: env,
+                });
+            }
+            (true, Some(next)) if seen.insert(next.as_str().to_owned()) => token = Some(next),
+            _ => return Err(malformed()),
+        }
+    }
+}
+
+/// ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1): every item of `whole`'s subject this caller may read,
+/// page by page (`limit` per page, the runtime's default when `None`; ⟨PC4b⟩ `whole`'s
+/// `preview`, `cwd` and `redact` on every page), until the first page with `more: false`,
+/// which may be empty. On a session without `pages/1`, `SCHEMA_UNSUPPORTED`, sent nowhere.
+/// ⟨PC4b⟩ A page token refused partway (`page_token_invalid`: it went stale, as after a
+/// restore) restarts the traversal once from the first page; nothing read before a refusal
+/// is kept, so a partial list is never answered as a whole one.
+///
+/// # Errors
+///
+/// The first page refused (its envelope, unchanged; a second token refusal after the
+/// restart), a transport failure, or a page that breaks the form (`next_page_token` present
+/// exactly when `more`; a token never repeats): `INTERNAL_ERROR`.
+pub async fn traverse_on<S: crate::cli::Session>(
+    s: &mut S,
+    whole: &InspectRequest,
+    limit: Option<u32>,
+) -> Result<Traversal, Box<Envelope<serde_json::Value>>> {
+    if !s.serves_pages() {
+        return Err(Box::new(crate::output::error_value(error(
+            Code::SchemaUnsupported,
+            "the runtime does not serve select or page (pages/1)",
+        ))));
+    }
+    match traverse_pass(s, whole, limit).await {
+        Err(refused) if token_refused(&refused) => traverse_pass(s, whole, limit).await,
+        other => other,
+    }
+}
+
+/// ⟨PC4b⟩ The enumeration of a list subject: `whole` read by traversal ([`traverse_on`],
+/// [`ENUMERATION_PAGE_LIMIT`] per page),
+/// answered as the whole read answered it: the last page's envelope, every distinct warning,
+/// and `data` the list under the whole read's key in the whole read's order, with the
+/// `preview` the pages carried ([`assemble`]). `own`, this session's environment (the hello's),
+/// puts the own environment first in an environments listing and names it
+/// (`environment_id`).
+///
+/// An item that exists for the whole traversal appears exactly once; one added or removed
+/// during it may or may not appear. What a whole read carries beside its list (the operation
+/// `counts`, the projection `record`, the policies' `default_profiles`, an environments
+/// listing's `enrolled` and own record) no page carries, so it is not here.
+///
+/// # Errors
+///
+/// As [`traverse_on`]: nothing is answered but the complete list.
+pub(crate) async fn traverse_request<S: crate::cli::Session>(
+    s: &mut S,
+    whole: InspectRequest,
+    own: Option<&heimdall_contract::ids::EnvironmentId>,
+) -> Result<Envelope<serde_json::Value>, Box<Envelope<serde_json::Value>>> {
+    let subject = whole.subject;
+    let pass = traverse_on(s, &whole, Some(ENUMERATION_PAGE_LIMIT)).await?;
+    let mut env = pass.last;
+    env.warnings = pass.warnings;
+    env.data = assemble(subject, pass.items, pass.preview, own);
+    Ok(env)
+}
+
+/// ⟨PC4b⟩ [`traverse_request`] of `subject`'s whole read, its data only.
+///
+/// # Errors
+///
+/// As [`traverse_on`].
+pub(crate) async fn traverse_list<S: crate::cli::Session>(
+    s: &mut S,
+    subject: InspectSubject,
+) -> Result<serde_json::Value, Box<Envelope<serde_json::Value>>> {
+    traverse_request(s, traversal_of(subject), None)
+        .await
+        .map(|env| env.data)
+}
+
+/// A timestamp field of `item`, for ordering (an unreadable one sorts first).
+fn at(item: &serde_json::Value, field: &str) -> Option<heimdall_contract::Timestamp> {
+    item.get(field)
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+}
+
+/// A string field of `item`.
+fn text<'a>(item: &'a serde_json::Value, field: &str) -> &'a str {
+    item.get(field)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("")
+}
+
+/// ⟨PC4b⟩ A traversal's items (by ID) as `subject`'s whole read lists them: under its key, in
+/// its order (destinations by alias, then ID; operations open before unresolved, each by
+/// creation, then ID; decisions by creation, then ID; connections by start, then ID; an
+/// environments listing its own environment first; every other subject by ID, as its whole
+/// read), with the `preview` the pages carried.
+pub(crate) fn assemble(
+    subject: InspectSubject,
+    mut items: Vec<serde_json::Value>,
+    preview: Option<serde_json::Value>,
+    own: Option<&heimdall_contract::ids::EnvironmentId>,
+) -> serde_json::Value {
+    let key = match subject {
+        InspectSubject::Environments => {
+            // The owner's listing is of views (`items`, by `environment_id`); any other role
+            // reads its own environment's record alone (`environments`).
+            if !items.is_empty() && items.iter().all(|i| i.get("environment_id").is_some()) {
+                "items"
+            } else {
+                "environments"
+            }
+        }
+        InspectSubject::Grants => "grants",
+        InspectSubject::Bindings => "bindings",
+        InspectSubject::Operations => "operations",
+        InspectSubject::Decisions => "decisions",
+        InspectSubject::Identities => "identities",
+        InspectSubject::Projections => "projections",
+        InspectSubject::Enrollments => "enrollments",
+        InspectSubject::Connections => "connections",
+        _ => "items",
+    };
+    match subject {
+        InspectSubject::Destinations => items.sort_by(|a, b| {
+            (text(a, "alias"), text(a, "destination_id"))
+                .cmp(&(text(b, "alias"), text(b, "destination_id")))
+        }),
+        InspectSubject::Operations => items.sort_by_key(|o| {
+            (
+                text(o, "state") == "outcome_unknown",
+                at(o, "created_at"),
+                text(o, "operation_id").to_owned(),
+            )
+        }),
+        InspectSubject::Decisions => {
+            items.sort_by_key(|d| (at(d, "created_at"), text(d, "decision_id").to_owned()))
+        }
+        InspectSubject::Connections => {
+            items.sort_by_key(|c| (at(c, "started_at"), text(c, "id").to_owned()));
+        }
+        InspectSubject::Environments => {
+            if let Some(own) = own {
+                // A stable sort: the own environment first, the rest as the pages listed them.
+                items.sort_by_key(|e| text(e, "environment_id") != own.as_str());
+            }
+        }
+        _ => {}
+    }
+    let mut map = serde_json::Map::new();
+    if subject == InspectSubject::Environments
+        && let Some(own) = own
+    {
+        map.insert(
+            "environment_id".to_owned(),
+            serde_json::Value::String(own.to_string()),
+        );
+    }
+    map.insert(key.to_owned(), serde_json::Value::Array(items));
+    if let Some(preview) = preview {
+        map.insert("preview".to_owned(), preview);
+    }
+    serde_json::Value::Object(map)
+}
+
+/// ⟨rev7⟩ m07-plan U3 build step 1 (ADR-0013 §6.3, S3): the answer of a point lookup, the one
+/// way internal resolution reads the records it needs (routes, hops, aliases, profiles,
+/// identities, bindings, decisions, environments by ID). `missing` names the entries that
+/// matched nothing this caller may read.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Selection {
+    pub(crate) items: Vec<serde_json::Value>,
+    pub(crate) missing: Vec<String>,
+}
+
+impl Selection {
+    /// The selected item whose string field `field` is `value`.
+    pub(crate) fn item(&self, field: &str, value: &str) -> Option<&serde_json::Value> {
+        self.items
+            .iter()
+            .find(|i| i.get(field).and_then(serde_json::Value::as_str) == Some(value))
+    }
+
+    /// A `select` answer read as `{items, missing}`: a refusal is returned unchanged; an
+    /// answer of another form is `INTERNAL_ERROR` (unreadable: never read as "absent").
+    pub(crate) fn of(
+        env: Envelope<serde_json::Value>,
+    ) -> Result<Self, Box<Envelope<serde_json::Value>>> {
+        if !env.code.is_success() {
+            return Err(Box::new(env));
+        }
+        let malformed = || {
+            Box::new(crate::output::error_value(error(
+                Code::InternalError,
+                "the runtime answered a point lookup that breaks the select form",
+            )))
+        };
+        let serde_json::Value::Array(items) = env.data["items"].clone() else {
+            return Err(malformed());
+        };
+        let missing = match env.data.get("missing") {
+            None => Vec::new(),
+            Some(m) => serde_json::from_value(m.clone()).map_err(|_| malformed())?,
+        };
+        Ok(Self { items, missing })
+    }
+}
+
+/// ⟨rev7⟩ The `select` request of `ids` and `aliases` in `subject` (no preview, `cwd` or
+/// `redact`).
+pub(crate) fn select_request(
+    subject: InspectSubject,
+    ids: Vec<String>,
+    aliases: Vec<String>,
+) -> Request {
+    pages_request(subject, Some(Select { ids, aliases }), None)
+}
+
+/// ⟨rev7⟩ m07-plan U3 build step 1 (ADR-0013 §6.3): the point lookup of `ids` and `aliases`
+/// in `subject` on any control session, sent as one `select` per [`SELECT_MAX`] entries.
+/// On a session that did not negotiate `pages/1`, `SCHEMA_UNSUPPORTED`, sent nowhere: never a
+/// whole read instead.
+///
+/// # Errors
+///
+/// The first refusal (unchanged), or `INTERNAL_ERROR` for an answer that breaks the form.
+pub(crate) async fn lookup<S: crate::cli::Session>(
+    s: &mut S,
+    subject: InspectSubject,
+    ids: &[String],
+    aliases: &[String],
+) -> Result<Selection, Box<Envelope<serde_json::Value>>> {
+    use heimdall_contract::page::SELECT_MAX;
+    if !s.serves_pages() {
+        return Err(Box::new(crate::output::error_value(error(
+            Code::SchemaUnsupported,
+            "the runtime does not serve select or page (pages/1)",
+        ))));
+    }
+    let mut out = Selection::default();
+    let entries: Vec<(bool, &String)> = ids
+        .iter()
+        .map(|i| (true, i))
+        .chain(aliases.iter().map(|a| (false, a)))
+        .collect();
+    for chunk in entries.chunks(SELECT_MAX) {
+        let (ids, aliases): (Vec<_>, Vec<_>) = chunk.iter().partition(|(id, _)| *id);
+        let request = select_request(
+            subject,
+            ids.into_iter().map(|(_, i)| (*i).clone()).collect(),
+            aliases.into_iter().map(|(_, a)| (*a).clone()).collect(),
+        );
+        let part = Selection::of(s.request(request).await)?;
+        out.items.extend(part.items);
+        out.missing.extend(part.missing);
+    }
+    Ok(out)
+}
+
+/// ⟨rev7⟩ Test seam: the answer a runtime gives `request` when a fake holds the whole read
+/// `whole` of its subject. A `select` answers `{items, missing}` from `whole`'s list (by the
+/// subject's ID field, and by `alias` for destinations); ⟨PC4b⟩ a `page` answers that list
+/// by ID as one last page (`{items, more: false}`, with `whole`'s `preview`); any other
+/// request gets `whole`.
+#[cfg(test)]
+pub(crate) fn answered(request: &Request, whole: serde_json::Value) -> serde_json::Value {
+    let Request::Inspect(InspectRequest {
+        subject,
+        select,
+        page,
+        ..
+    }) = request
+    else {
+        return whole;
+    };
+    let select = match (select, page) {
+        (Some(select), _) => select,
+        (None, Some(_)) => return one_page(*subject, &whole),
+        (None, None) => return whole,
+    };
+    let (key, id) = listing_of(*subject, &whole);
+    let list = whole[key].as_array().cloned().unwrap_or_default();
+    let mut items = Vec::new();
+    let mut missing = Vec::new();
+    let found = |field: &str, wanted: &str| {
+        list.iter()
+            .find(|i| i.get(field).and_then(serde_json::Value::as_str) == Some(wanted))
+            .cloned()
+    };
+    for wanted in &select.ids {
+        match found(id, wanted) {
+            Some(i) => items.push(i),
+            None => missing.push(wanted.clone()),
+        }
+    }
+    for wanted in &select.aliases {
+        match found("alias", wanted) {
+            Some(i) => items.push(i),
+            None => missing.push(wanted.clone()),
+        }
+    }
+    serde_json::json!({ "items": items, "missing": missing })
+}
+
+/// The subject's list key and item ID field in a whole read (test seam).
+#[cfg(test)]
+fn listing_of(subject: InspectSubject, whole: &serde_json::Value) -> (&'static str, &'static str) {
+    match subject {
+        InspectSubject::Environments if whole.get("items").is_none() => ("environments", "id"),
+        InspectSubject::Environments => ("items", "environment_id"),
+        InspectSubject::Profiles => ("items", "profile_id"),
+        InspectSubject::Destinations => ("items", "destination_id"),
+        InspectSubject::Grants => ("grants", "grant_id"),
+        InspectSubject::Bindings => ("bindings", "binding_id"),
+        InspectSubject::Operations => ("operations", "operation_id"),
+        InspectSubject::Decisions => ("decisions", "decision_id"),
+        InspectSubject::Identities => ("identities", "identity_id"),
+        InspectSubject::Projections => ("projections", "id"),
+        InspectSubject::Enrollments => ("enrollments", "enrollment_id"),
+        InspectSubject::Connections => ("connections", "id"),
+        InspectSubject::Policies => ("items", "policy_id"),
+        _ => ("items", "id"),
+    }
+}
+
+/// ⟨PC4b⟩ Test seam: `whole`'s list as one last page, by ID (as the runtime pages it).
+#[cfg(test)]
+fn one_page(subject: InspectSubject, whole: &serde_json::Value) -> serde_json::Value {
+    if !whole.is_object() || whole.get("error").is_some() {
+        return whole.clone();
+    }
+    let (key, id) = listing_of(subject, whole);
+    let mut items = whole[key].as_array().cloned().unwrap_or_default();
+    items.sort_by(|a, b| text(a, id).cmp(text(b, id)));
+    let mut page = serde_json::json!({ "items": items, "more": false });
+    if let Some(preview) = whole.get("preview") {
+        page["preview"] = preview.clone();
+    }
+    page
 }
 
 /// ⟨M08 W4-RF3b, item 7⟩ The runtime a client spawns ([`launcher::spawn_detached`]'s child).
@@ -340,7 +858,70 @@ pub async fn connect_as(
         )
     })?;
 
-    let stream = open_stream(&paths).await?;
+    let info = match InstanceInfo::read_advertised(&paths.runtime_dir) {
+        Ok(Advertised::Live(info)) => info,
+        Ok(advertised) => return Err(not_live(&advertised)),
+        Err(e) => return Err(advertisement_untrusted(&e)),
+    };
+    connect_advertised(ctx, &paths, &info, extra, interaction, Expect::Required).await
+}
+
+/// ⟨M07 S2-07⟩ Whether the advertisement must carry the expected environment ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Expect {
+    /// It must (every command but `service stop`): an advertisement without it is from an
+    /// earlier build and refused `endpoint_untrusted` before any connection.
+    Required,
+    /// `service stop` only: an advertisement from an earlier build is still stopped (the
+    /// restart guidance names `heimdall service stop`). ⟨W10B-01⟩ Whatever the
+    /// advertisement's shape, the connection's verified server PID must be the advertised
+    /// one before the hello, so neither `Shutdown` nor a later signal reaches a process the
+    /// connection did not verify. With the field present it is also checked as under
+    /// [`Expect::Required`].
+    StopLegacy,
+}
+
+/// ⟨M07 S2-07; ADR-0013 §8, D12⟩ Connect to the runtime `info` advertises in `paths` and
+/// complete the hello, verifying, in order and before any byte is sent: the advertisement
+/// carries the expected environment ID ([`Expect`]); Windows: the control pipe is named
+/// exactly `\\.\pipe\heimdall-<token>-control`; the endpoint's platform checks (Unix: the
+/// private directory, our own socket, the peer's uid; Windows: the pipe namespace, the
+/// owner and the server process's SID) and a known server PID. After the hello,
+/// `ServerHello.environment_id` must equal the expected one. Every failed check is
+/// `SERVICE_UNAVAILABLE` / `endpoint_untrusted`; an endpoint that does not answer is
+/// `runtime_unreachable`.
+pub(crate) async fn connect_advertised(
+    ctx: &Ctx,
+    paths: &Paths,
+    info: &InstanceInfo,
+    extra: &[&str],
+    interaction: InteractionMode,
+    expect: Expect,
+) -> Result<Client, Box<Envelope<ErrorData>>> {
+    let expected = match (&info.environment_id, expect) {
+        (Some(id), _) => Some(id.as_str()),
+        (None, Expect::StopLegacy) => None,
+        (None, Expect::Required) => return Err(Box::new(from_another_build())),
+    };
+    let endpoint = control_endpoint(paths, info)?;
+    let (stream, server_pid) = open_verified(&endpoint).await?;
+    if server_pid != info.pid {
+        if expected.is_none() {
+            return Err(untrusted(
+                "the runtime advertisement was written by another build and the process serving \
+                 its endpoint is not the advertised one; nothing was sent",
+            ));
+        }
+        // ⟨W10B-01⟩ `service stop` checks the PID before the hello whatever the
+        // advertisement's shape; other commands keep their own later check (`service status`
+        // compares it after the hello).
+        if expect == Expect::StopLegacy {
+            return Err(untrusted(
+                "the process serving the runtime's endpoint is not the advertised one; nothing \
+                 was sent",
+            ));
+        }
+    }
     let required: BTreeSet<String> = std::iter::once(capability::OPERATIONS_V1)
         .chain(extra.iter().copied())
         .map(str::to_owned)
@@ -356,13 +937,99 @@ pub async fn connect_as(
     )
     .await
     .map_err(|e| Box::new(transport_failure_envelope(&e, false)))?;
+    if let Some(expected) = expected
+        && inner.server().environment_id.as_str() != expected
+    {
+        return Err(untrusted(
+            "the runtime that answered is not the advertised environment (its hello names \
+             another environment ID); no request was sent",
+        ));
+    }
     let mut inner = inner;
     // ⟨M08 U2b-2⟩ A retry's kept epoch travels with every mutating request it sends.
     inner.keep_epoch(ctx.request_epoch);
     Ok(Client {
         inner,
         kept: ctx.request_epoch,
+        server_pid,
+        control_endpoint: endpoint.to_string_lossy().into_owned(),
     })
+}
+
+/// ⟨M07 S2-07⟩ `SERVICE_UNAVAILABLE` with `reason`, effect `none`, resource `endpoint`.
+fn service_unavailable(reason: &str, message: &str) -> Box<Envelope<ErrorData>> {
+    Box::new(
+        heimdall_app::OpError::new(Code::ServiceUnavailable, message)
+            .with_reason(reason)
+            .with_effect(EffectStatus::None)
+            .with_resource("endpoint", None)
+            .into_envelope(),
+    )
+}
+
+/// ⟨M07 S2-07⟩ `SERVICE_UNAVAILABLE` / `endpoint_untrusted`.
+pub(crate) fn untrusted(message: &str) -> Box<Envelope<ErrorData>> {
+    service_unavailable(reason::ENDPOINT_UNTRUSTED, message)
+}
+
+/// ⟨M07 S2-07⟩ An advertisement without the expected environment ID: written by an earlier
+/// build, never trusted. The way out is the existing restart: `heimdall service stop`, after
+/// which the next command starts this build's runtime (there is no `service restart`).
+pub(crate) fn from_another_build() -> Envelope<ErrorData> {
+    *untrusted(
+        "the running runtime is from another build of Heimdall: its advertisement does not \
+         name its environment ID, so it cannot be verified and nothing was sent; restart it: \
+         stop it (`heimdall service stop`), then any command starts this build's runtime again",
+    )
+}
+
+/// ⟨M07 S2-07; ADR-0014 H14⟩ The refusal for an advertisement that is not live:
+/// `runtime_not_running` (nothing advertised; the message every reader matches, "no runtime
+/// is running"), `runtime_unreachable` or `endpoint_untrusted`.
+pub(crate) fn not_live(advertised: &Advertised) -> Box<Envelope<ErrorData>> {
+    match advertised {
+        Advertised::NotRunning | Advertised::Live(_) => {
+            service_unavailable(reason::RUNTIME_NOT_RUNNING, "no runtime is running")
+        }
+        Advertised::Unreachable(_) => service_unavailable(
+            reason::RUNTIME_UNREACHABLE,
+            "a runtime is advertised and its process is running, but its control endpoint does \
+             not answer",
+        ),
+        Advertised::Untrusted(_) => untrusted(
+            "the runtime advertisement names an endpoint this client may not use; nothing was \
+             sent",
+        ),
+    }
+}
+
+/// ⟨M07 S2-07⟩ An advertisement file that is not a private regular file of this user.
+pub(crate) fn advertisement_untrusted(e: &std::io::Error) -> Box<Envelope<ErrorData>> {
+    untrusted(&format!(
+        "the runtime advertisement is not trusted: {}",
+        e.kind()
+    ))
+}
+
+/// ⟨M07 S2-07⟩ The control endpoint a client connects to for `info`. Unix: the runtime
+/// directory's `control.sock` (the advertisement was checked to name exactly it). Windows:
+/// the advertised pipe, refused `endpoint_untrusted` unless named exactly
+/// `\\.\pipe\heimdall-<token>-control`.
+fn control_endpoint(
+    paths: &Paths,
+    info: &InstanceInfo,
+) -> Result<PathBuf, Box<Envelope<ErrorData>>> {
+    if cfg!(windows) {
+        if !heimdall_runtime::instance::is_control_pipe_name(&info.control_endpoint) {
+            return Err(untrusted(
+                "the runtime advertisement names a control endpoint that is not a Heimdall \
+                 control pipe; nothing was sent",
+            ));
+        }
+        Ok(PathBuf::from(&info.control_endpoint))
+    } else {
+        Ok(heimdall_ipc::EndpointPaths::for_runtime(&paths.runtime_dir, "").control)
+    }
 }
 
 /// ⟨M06 W2⟩ A raw connection to the control endpoint of the runtime serving `home` (an
@@ -394,46 +1061,375 @@ pub async fn control_stream_for_home(
     open_stream(&paths).await
 }
 
+/// The remote-serve bridge's raw stream (no hello): the endpoint's platform checks and a
+/// known server PID, as every connect.
 #[cfg(unix)]
 async fn open_stream(paths: &Paths) -> Result<Stream, Box<Envelope<ErrorData>>> {
     let endpoints = heimdall_ipc::EndpointPaths::for_runtime(&paths.runtime_dir, "");
-    heimdall_ipc::unix::connect(&endpoints.control)
+    open_verified(&endpoints.control)
         .await
-        .map_err(|e| {
-            Box::new(
-                heimdall_app::OpError::new(
-                    Code::ServiceUnavailable,
-                    format!("cannot connect to the runtime: {e}"),
-                )
-                .with_effect(EffectStatus::None)
-                .with_resource("endpoint", None)
-                .into_envelope(),
-            )
-        })
+        .map(|(stream, _)| stream)
 }
 
 #[cfg(windows)]
 async fn open_stream(paths: &Paths) -> Result<Stream, Box<Envelope<ErrorData>>> {
-    let unavailable = |msg: String| {
-        Box::new(
-            heimdall_app::OpError::new(Code::ServiceUnavailable, msg)
-                .with_effect(EffectStatus::None)
-                .with_resource("endpoint", None)
-                .into_envelope(),
-        )
+    let info = match InstanceInfo::read_advertised(&paths.runtime_dir) {
+        Ok(Advertised::Live(info)) => info,
+        Ok(advertised) => return Err(not_live(&advertised)),
+        Err(e) => return Err(advertisement_untrusted(&e)),
     };
-    let info = heimdall_runtime::instance::InstanceInfo::read_valid(&paths.runtime_dir)
-        .map_err(|e| {
-            unavailable(format!(
-                "cannot read the runtime advertisement: {}",
-                e.kind()
-            ))
-        })?
-        .ok_or_else(|| unavailable("no runtime is running".to_owned()))?;
-    heimdall_ipc::windows::connect_with_owner(
-        std::path::Path::new(&info.control_endpoint),
+    let endpoint = control_endpoint(paths, &info)?;
+    open_verified(&endpoint).await.map(|(stream, _)| stream)
+}
+
+/// ⟨M07 S2-07⟩ The verified connection to `endpoint` and its server's PID. Unix: no runtime
+/// listening is `runtime_unreachable`; a directory, socket or peer that fails its check
+/// (an unknown PID included) is `endpoint_untrusted`.
+#[cfg(unix)]
+async fn open_verified(
+    endpoint: &std::path::Path,
+) -> Result<(Stream, u32), Box<Envelope<ErrorData>>> {
+    use heimdall_ipc::unix::ConnectError;
+    match heimdall_ipc::unix::connect_verified(endpoint).await {
+        Ok(verified) => Ok(verified.into_parts()),
+        Err(e @ ConnectError::NotRunning) => Err(service_unavailable(
+            reason::RUNTIME_UNREACHABLE,
+            &format!("cannot connect to the runtime: {e}"),
+        )),
+        Err(e) => Err(untrusted(&format!("cannot connect to the runtime: {e}"))),
+    }
+}
+
+/// ⟨M07 S2-07⟩ The verified connection to `endpoint` and its server's PID. Windows: a pipe
+/// that is absent or stays busy is `runtime_unreachable`; every other failure (not a pipe,
+/// another owner, a server process that is not this user's or cannot be read) is
+/// `endpoint_untrusted`.
+#[cfg(windows)]
+async fn open_verified(
+    endpoint: &std::path::Path,
+) -> Result<(Stream, u32), Box<Envelope<ErrorData>>> {
+    match heimdall_ipc::windows::connect_with_owner_verified(
+        endpoint,
         heimdall_ipc::windows::ServerOwner::CurrentUser,
     )
     .await
-    .map_err(|e| unavailable(format!("cannot connect to the runtime: {}", e.kind())))
+    {
+        Ok(verified) => Ok(verified.into_parts()),
+        Err(e) => {
+            let message = format!("cannot connect to the runtime: {}", e.kind());
+            // `ERROR_PIPE_BUSY` (231; this crate has no `windows-sys` outside its tests): every
+            // instance stayed taken through `connect`'s bounded retries.
+            const ERROR_PIPE_BUSY: i32 = 231;
+            let busy = e.raw_os_error() == Some(ERROR_PIPE_BUSY);
+            if e.kind() == std::io::ErrorKind::NotFound || busy {
+                Err(service_unavailable(reason::RUNTIME_UNREACHABLE, &message))
+            } else {
+                Err(untrusted(&message))
+            }
+        }
+    }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod pages_tests {
+    //! ⟨rev7⟩ m07-plan U3: `pages/1` over a real session (the IPC gate, then the client's
+    //! point lookup and traversal) with a dispatcher that counts what reaches it.
+
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use heimdall_contract::event::{Cursor, EventFilter};
+    use heimdall_contract::ids::EnvironmentId;
+    use heimdall_contract::ipc::{ClientHello, PrincipalInfo};
+    use heimdall_contract::{PROTOCOL_VERSION, SchemaVersion};
+    use heimdall_ipc::session::{
+        ConnectionLimits, ControlConnection, Dispatcher, SessionInfo, SubscriptionStart,
+        server_capabilities,
+    };
+    use tokio_util::sync::CancellationToken;
+
+    use super::*;
+
+    /// Answers `page` with two pages (`[1, 2]` then `[3]`) and `select` with every entry
+    /// missing; counts every dispatched request.
+    #[derive(Clone, Default)]
+    struct Pages {
+        calls: Arc<AtomicUsize>,
+    }
+
+    #[async_trait::async_trait]
+    impl Dispatcher for Pages {
+        async fn dispatch(
+            &self,
+            _session: &SessionInfo,
+            request: Request,
+        ) -> Envelope<serde_json::Value> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let Request::Inspect(r) = request else {
+                return crate::output::error_value(error(Code::UsageError, "inspect only"));
+            };
+            let data = match (&r.select, &r.page) {
+                (Some(s), None) => serde_json::json!({ "items": [], "missing": s.ids }),
+                (None, Some(p)) if p.token.is_none() => {
+                    serde_json::json!({ "items": [1, 2], "more": true, "next_page_token": "AAAA" })
+                }
+                (None, Some(_)) => serde_json::json!({ "items": [3], "more": false }),
+                _ => serde_json::json!({ "items": [] }),
+            };
+            Envelope::ok(data)
+        }
+
+        async fn subscribe(
+            &self,
+            _session: &SessionInfo,
+            _filter: EventFilter,
+            _from: Option<Cursor>,
+        ) -> Result<SubscriptionStart, Box<Envelope<ErrorData>>> {
+            Err(Box::new(error(Code::UsageError, "no subscriptions")))
+        }
+    }
+
+    /// ⟨PC4b⟩ Pages `[{b}, {a}]` then `[{c}]` (destinations `{destination_id, alias}`), and
+    /// refuses the second page's token (`page_token_invalid`, as after a restore) the first
+    /// `stale` times it is sent; counts every dispatched request.
+    #[derive(Clone, Default)]
+    struct Stale {
+        calls: Arc<AtomicUsize>,
+        stale: Arc<AtomicUsize>,
+    }
+
+    #[async_trait::async_trait]
+    impl Dispatcher for Stale {
+        async fn dispatch(
+            &self,
+            _session: &SessionInfo,
+            request: Request,
+        ) -> Envelope<serde_json::Value> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let Request::Inspect(InspectRequest {
+                page: Some(page), ..
+            }) = request
+            else {
+                return crate::output::error_value(error(Code::UsageError, "pages only"));
+            };
+            let item =
+                |id: &str, alias: &str| serde_json::json!({ "destination_id": id, "alias": alias });
+            if page.token.is_none() {
+                return Envelope::ok(serde_json::json!({
+                    "items": [item("dst-a", "zeta"), item("dst-b", "alpha")],
+                    "more": true,
+                    "next_page_token": "AAAA",
+                }));
+            }
+            let left = self.stale.load(Ordering::SeqCst);
+            if left > 0 {
+                self.stale.store(left - 1, Ordering::SeqCst);
+                return crate::output::error_value(
+                    heimdall_app::OpError::new(Code::UsageError, "stale".to_owned())
+                        .with_reason(reason::PAGE_TOKEN_INVALID)
+                        .with_effect(EffectStatus::None)
+                        .into_envelope(),
+                );
+            }
+            Envelope::ok(serde_json::json!({ "items": [item("dst-c", "mid")], "more": false }))
+        }
+
+        async fn subscribe(
+            &self,
+            _session: &SessionInfo,
+            _filter: EventFilter,
+            _from: Option<Cursor>,
+        ) -> Result<SubscriptionStart, Box<Envelope<ErrorData>>> {
+            Err(Box::new(error(Code::UsageError, "no subscriptions")))
+        }
+    }
+
+    /// A session whose hello offers `offer`, served by `dispatcher`.
+    async fn session<D: Dispatcher + 'static>(
+        offer: BTreeSet<String>,
+        dispatcher: D,
+    ) -> ControlClient<tokio::io::DuplexStream> {
+        let (server, stream) = tokio::io::duplex(1 << 16);
+        tokio::spawn(async move {
+            let _ = ControlConnection::new(server, ConnectionLimits::default())
+                .with_server_identity(
+                    EnvironmentId::from_random_bytes([9; 16]),
+                    PeerInfo {
+                        name: "heimdall".into(),
+                        version: "test".into(),
+                    },
+                )
+                .serve(
+                    PrincipalInfo::OsUserUnix { uid: 501 },
+                    dispatcher,
+                    CancellationToken::new(),
+                )
+                .await;
+        });
+        ControlClient::handshake_hello(
+            stream,
+            ClientHello {
+                protocol: PROTOCOL_VERSION,
+                schema_version: SchemaVersion::current(),
+                client: PeerInfo {
+                    name: "pages-test".into(),
+                    version: "0".into(),
+                },
+                capabilities: offer,
+                required: std::iter::once(capability::OPERATIONS_V1.to_owned()).collect(),
+                interaction: InteractionMode::NonInteractive,
+                remote_client: None,
+            },
+        )
+        .await
+        .unwrap()
+    }
+
+    fn a() -> Vec<String> {
+        vec!["dst-a".into()]
+    }
+
+    fn select_one() -> Select {
+        Select {
+            ids: vec!["dst-a".into()],
+            aliases: Vec::new(),
+        }
+    }
+
+    /// `select_or_page_without_the_capability_is_schema_unsupported`: a session that did not
+    /// negotiate `pages/1` sending `select` or `page` is answered `SCHEMA_UNSUPPORTED` by the
+    /// session gate and never dispatched; the client's own helpers refuse it without sending.
+    /// The same session still dispatches a whole read.
+    #[tokio::test]
+    async fn select_or_page_without_the_capability_is_schema_unsupported() {
+        let mut offer = server_capabilities();
+        assert!(
+            offer.remove(capability::PAGES_V1),
+            "the server offers pages/1"
+        );
+        let dispatcher = Pages::default();
+        let mut client = session(offer, dispatcher.clone()).await;
+        assert!(!client.server().capabilities.contains(capability::PAGES_V1));
+        let forms = [
+            pages_request(InspectSubject::Destinations, Some(select_one()), None),
+            pages_request(
+                InspectSubject::Destinations,
+                None,
+                Some(PageRequest::default()),
+            ),
+            pages_request(InspectSubject::Capabilities, Some(Select::default()), None),
+        ];
+        for request in forms {
+            let env = client.request(request).await.unwrap();
+            assert_eq!(env.code, Code::SchemaUnsupported, "{env:?}");
+        }
+        assert_eq!(
+            dispatcher.calls.load(Ordering::SeqCst),
+            0,
+            "never dispatched"
+        );
+        let err = lookup(&mut client, InspectSubject::Destinations, &a(), &[])
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, Code::SchemaUnsupported);
+        let err = traverse_on(
+            &mut client,
+            &traversal_of(InspectSubject::Destinations),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.code, Code::SchemaUnsupported);
+        assert_eq!(dispatcher.calls.load(Ordering::SeqCst), 0, "nothing sent");
+        let env = client
+            .request(pages_request(InspectSubject::Destinations, None, None))
+            .await
+            .unwrap();
+        assert_eq!(env.code, Code::Ok);
+        assert_eq!(dispatcher.calls.load(Ordering::SeqCst), 1);
+    }
+
+    /// The CLI's and the TUI's hello (`ControlClient::handshake`, the server's set) offers
+    /// `pages/1`, so their sessions negotiate it; the traversal follows `next_page_token`
+    /// until the first page with `more: false`, and `select` answers `missing`.
+    #[tokio::test]
+    async fn traversal_follows_tokens_to_the_last_page() {
+        let dispatcher = Pages::default();
+        let mut client = session(server_capabilities(), dispatcher.clone()).await;
+        assert!(client.server().capabilities.contains(capability::PAGES_V1));
+        let items = traverse_on(
+            &mut client,
+            &traversal_of(InspectSubject::Destinations),
+            Some(2),
+        )
+        .await
+        .unwrap()
+        .items;
+        assert_eq!(items, [1, 2, 3].map(serde_json::Value::from));
+        assert_eq!(dispatcher.calls.load(Ordering::SeqCst), 2);
+        let selected = lookup(&mut client, InspectSubject::Destinations, &a(), &[])
+            .await
+            .unwrap();
+        assert_eq!(selected.missing, ["dst-a"]);
+    }
+
+    /// ⟨PC4b⟩ `traversal_restarts_once_on_a_stale_token`: a page token refused partway
+    /// (`page_token_invalid`) restarts the traversal from the first page, once, and it
+    /// completes with every item exactly once, assembled as the whole read lists destinations
+    /// (by alias, under `items`); refused again after the restart, the refusal is answered and
+    /// nothing partial is.
+    #[tokio::test]
+    async fn traversal_restarts_once_on_a_stale_token() {
+        let once = Stale::default();
+        once.stale.store(1, Ordering::SeqCst);
+        let mut client = session(server_capabilities(), once.clone()).await;
+        let env = traverse_request(
+            &mut client,
+            traversal_of(InspectSubject::Destinations),
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(env.code, Code::Ok);
+        let aliases: Vec<&str> = env.data["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["alias"].as_str().unwrap())
+            .collect();
+        assert_eq!(aliases, ["alpha", "mid", "zeta"], "{}", env.data);
+        assert_eq!(
+            env.data.as_object().unwrap().len(),
+            1,
+            "no page field: {}",
+            env.data
+        );
+        // First page, refused second, first again, second.
+        assert_eq!(once.calls.load(Ordering::SeqCst), 4);
+
+        let twice = Stale::default();
+        twice.stale.store(2, Ordering::SeqCst);
+        let mut client = session(server_capabilities(), twice.clone()).await;
+        let refused = traverse_request(
+            &mut client,
+            traversal_of(InspectSubject::Destinations),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(refused.code, Code::UsageError);
+        assert_eq!(
+            refused.data["error"]["reason"],
+            reason::PAGE_TOKEN_INVALID,
+            "{:?}",
+            refused.data
+        );
+        assert!(refused.data.get("items").is_none(), "nothing partial");
+        assert_eq!(twice.calls.load(Ordering::SeqCst), 4, "restarted once only");
+    }
+}
+
+#[cfg(test)]
+#[path = "client_resolution_tests.rs"]
+mod resolution_tests;

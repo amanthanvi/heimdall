@@ -3227,10 +3227,12 @@ async fn uninstall_after_recovery<P: Prompter>(
         Ok(d) => d,
         Err(o) => return o,
     };
-    let open = match inspect(&mut client, InspectSubject::Operations).await {
-        Ok(d) => open_setup(&d),
-        Err(o) => return o,
-    };
+    // ⟨PC4b⟩ An open setup operation: a search by state over a traversal.
+    let open =
+        match crate::setup_cmd::traverse_inspect(&mut client, InspectSubject::Operations).await {
+            Ok(d) => open_setup(&d),
+            Err(o) => return o,
+        };
     let mut rollback = None;
     let mut complete = true;
     // An open or held setup operation refuses the rollback (`setup_in_progress`), so
@@ -3285,7 +3287,10 @@ async fn uninstall_after_recovery<P: Prompter>(
     let deadline = Instant::now() + CLEANUP_WAIT;
     let mut absent = false;
     loop {
-        if let Ok(data) = inspect(&mut client, InspectSubject::Projections).await {
+        // ⟨PC4b⟩ Every projection resource, by traversal (the record is not needed here).
+        if let Ok(data) =
+            crate::setup_cmd::traverse_inspect(&mut client, InspectSubject::Projections).await
+        {
             absent = resources_absent(&data);
         }
         if absent || !complete || Instant::now() >= deadline {

@@ -1,0 +1,32 @@
+   Compiling heimdall v0.1.0-m01 (<R>\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.50s
+     Running ..\..\tests\e2e\store_generations_cli.rs (target\debug\deps\e2e_store_generations-df03c77a72e126e6.exe)
+
+running 1 test
+
+thread 'uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings' (34876) panicked at crates\heimdall\..\..\tests\e2e\store_generations_cli.rs:1062:5:
+uninstall --json failed: Output { status: ExitStatus(ExitStatus(5)), stdout: "{\"schema_version\":\"1\",\"state\":\"failed\",\"code\":\"SERVICE_UNAVAILABLE\",\"data\":{\"error\":{\"code\":\"SERVICE_UNAVAILABLE\",\"effect_status\":\"unknown\",\"message\":\"the runtime connection was lost\",\"next\":{\"action\":\"retry_after\"},\"retryable\":true}},\"warnings\":[],\"next\":null}\n", stderr: "" }
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_store_generations::uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings
+             at <R>\c1\tests\e2e\store_generations_cli.rs:1062
+   3: e2e_store_generations::uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings::closure$0
+             at <R>\c1\tests\e2e\store_generations_cli.rs:920
+   4: core::ops::function::FnOnce::call_once<e2e_store_generations::uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   5: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+test uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings ... FAILED
+
+failures:
+
+failures:
+    uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.75s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_store_generations`

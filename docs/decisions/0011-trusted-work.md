@@ -247,6 +247,13 @@ checkout maps to the Windows record is M04's decision (WSL Mode A path handling)
 - **The hook script is static** and contains only Heimdall's code. It never interpolates repository
   text.
 - **What it runs:** `heimdall activate --hook --cwd "$PWD"`, with a 1 s timeout.
+  ⟨2026-11-29; M07 W10, finding S4-02; `crates/heimdall/src/activate_cmd.rs`⟩ Corrected: the hook
+  script is fixed text with one value filled in, the absolute, canonical path of the `heimdall`
+  that printed it, quoted for that shell; it still never interpolates repository text, an
+  environment value or the working directory, and a path the shell's quoting cannot carry safely
+  is refused with no script printed. It runs only that program (`<absolute path> activate --hook
+  --cwd "$PWD"`, 1 s timeout), never looks `heimdall` up on `PATH`, and does nothing (prints
+  nothing, no `PATH` fallback) when that file is gone or is not executable.
 - **Bindings:** each shell has its own binding, holder = the shell's PID and start time, released
   when the shell exits (ADR-0007 Q5).
 - **Output:** one status line, only when the state changes (untrusted, paused, needs review).

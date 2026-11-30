@@ -21,7 +21,14 @@ SCHEMA = "1"
 # `request-epoch/1` is offered, never required: a runtime that checks the restore epoch
 # negotiates it, and an older one is still served, with no epoch on any request.
 EPOCH_CAPABILITY = "request-epoch/1"
-CAPABILITIES = ("operations/1", "events/1", "schema-discovery/1", EPOCH_CAPABILITY)
+# `pages/1` is offered, never required: `inspect_all` reads a list by its pages, and a runtime
+# that does not offer it is answered locally, with nothing sent.
+PAGES_CAPABILITY = "pages/1"
+CAPABILITIES = (
+    "operations/1", "events/1", "schema-discovery/1", EPOCH_CAPABILITY, PAGES_CAPABILITY,
+)
+# The page size `inspect_all` asks for. A page also stops at the runtime's byte budget.
+PAGE_LIMIT = 500
 REQUESTS = {
     "inspect": {"op": "inspect"},
     "ensure": {"op": "ensure", "interaction": "non_interactive"},
@@ -88,6 +95,7 @@ CODE_DEFAULTS = {
     "LAUNCH_FAILED": CodeDefaults(127, "none", False, "fix_request", False),
 }
 UNKNOWN_CODE = CodeDefaults(1, "unknown", False, "report", False)
+EFFECTS = ("none", "applied", "partial", "unknown")
 
 
 class ProtocolError(Exception):
@@ -126,6 +134,18 @@ def _uint(value, field):
     return value
 
 
+def _snapshot_data(snapshot):
+    """A whole typed snapshot's data: a section the subscription's filter cannot maintain is
+    omitted, so read `operations`, `operation` and `pending_decisions` only when present."""
+    data = _object(snapshot.get("data"), "snapshot data")
+    _string(data, "environment_id")
+    _uint(data.get("authority_generation"), "authority_generation")
+    for section, kind in (("operations", list), ("operation", dict), ("pending_decisions", list)):
+        if section in data and not isinstance(data[section], kind):
+            raise ProtocolError(f"snapshot {section} has the wrong type")
+    return data
+
+
 def _check_schema(obj):
     if _string(obj, "schema_version") != SCHEMA:
         raise ProtocolError(f"unsupported schema major (expected {SCHEMA})")
@@ -141,16 +161,33 @@ def _envelope(value):
 
 
 def code_defaults(envelope, *, asynchronous=False):
-    """Classify with CLI exit classes. Read actual effects from the envelope."""
+    """Classify with CLI exit classes. Read actual effects from the envelope.
+
+    `USAGE_ERROR` with reason `response_too_large` takes its effect and next action from
+    the envelope, never from the code: a read refused before anything was sent has effect
+    `none` and next `narrow_request`, but a reply too large to send after its request ran
+    keeps that request's effect (`applied`, `partial` or `unknown`) and next `observe`,
+    naming its operation."""
     code = _string(envelope, "code")
     if code == "ACCEPTED" and not asynchronous:
         return CodeDefaults(5, "none", False, "observe", False)
     defaults = CODE_DEFAULTS.get(code, UNKNOWN_CODE)
-    if code == "LAUNCH_FAILED":
-        data = envelope.get("data")
-        error = data.get("error") if isinstance(data, dict) else None
-        if isinstance(error, dict) and error.get("reason") == "not_executable":
-            return defaults._replace(exit_code=126)
+    data = envelope.get("data")
+    error = data.get("error") if isinstance(data, dict) else None
+    reason = error.get("reason") if isinstance(error, dict) else None
+    if code == "LAUNCH_FAILED" and reason == "not_executable":
+        return defaults._replace(exit_code=126)
+    if code == "USAGE_ERROR" and reason == "response_too_large":
+        effect = error.get("effect_status")
+        if effect not in EFFECTS:
+            effect = "unknown"  # Not said: it may have happened.
+        if effect == "none":
+            following = error.get("next")
+            action = following.get("action") if isinstance(following, dict) else None
+            action = "observe" if action == "observe" else "narrow_request"
+        else:
+            action = "observe"
+        return defaults._replace(effect_status=effect, next_action=action)
     return defaults
 
 
@@ -165,6 +202,24 @@ def kept_epoch_unsupported():
     }
     return dict(schema_version=SCHEMA, state="failed", code="SCHEMA_UNSUPPORTED",
                 data={"error": error}, warnings=[], next=None)
+
+
+def pages_unsupported():
+    """The local answer to `inspect_all` on a runtime without `pages/1`: nothing was sent."""
+    error = {
+        "code": "SCHEMA_UNSUPPORTED", "effect_status": "none", "retryable": False,
+        "next": {"action": "fix_request"},
+        "message": "the runtime does not offer pages/1, so a list cannot be read by its pages: "
+                   "nothing was sent",
+    }
+    return dict(schema_version=SCHEMA, state="failed", code="SCHEMA_UNSUPPORTED",
+                data={"error": error}, warnings=[], next=None)
+
+
+def _page_token_invalid(result):
+    error = result.get("data", {}).get("error") if isinstance(result.get("data"), dict) else None
+    return (result.get("code") == "USAGE_ERROR" and isinstance(error, dict)
+            and error.get("reason") == "page_token_invalid")
 
 
 def _event_type(event):
@@ -394,6 +449,18 @@ class Client:
         elif request_epoch is not None:
             raise ValueError("only a request that changes something carries a restore epoch")
         result = self._result(self._exchange("request", **frame))
+        if kind == "events" and fields.get("cursor") is not None and result["code"] == "RESYNC_REQUIRED":
+            # A page-mode resync names its reason and carries no cursor (ADR-0013 §5.3): the
+            # recovery is a fresh snapshot, `request("events")` without a cursor.
+            try:
+                error = _object(_object(result.get("data"), "data").get("error"), "data.error")
+                _string(error, "reason")
+                for next_action in (result.get("next"), error.get("next")):
+                    if isinstance(next_action, dict) and "cursor" in next_action:
+                        raise ProtocolError("a page-mode resync carries no cursor")
+            except ProtocolError:
+                self.close()
+                raise
         if code_defaults(result).success:
             try:
                 data = result["data"]
@@ -409,6 +476,57 @@ class Client:
                 self.close()
                 raise
         return result
+
+    def inspect_all(self, subject, **fields):
+        """Read every item of the list `subject` by its pages and return one envelope.
+
+        The answer is the last page's envelope with `data.items` every item, in the
+        runtime's page order (by ID), and the `preview` the pages carried, if one was asked
+        for. `fields` are the whole read's other fields (`preview`, `cwd`, `redact`), sent
+        on every page. An item that exists for the whole traversal appears exactly once; an
+        item added or removed during it may or may not appear. A refused page is returned
+        as it is, and nothing read before it is: never a partial list. A page token refused
+        as stale or invalid (`page_token_invalid`, for example after a restore) restarts
+        the traversal once from the first page; a second refusal is returned. A runtime
+        that does not offer `pages/1` gets nothing: the answer is `SCHEMA_UNSUPPORTED`."""
+        if {"select", "page", "subject", "op"} & fields.keys():
+            raise ValueError("inspect_all reads every page itself")
+        if PAGES_CAPABILITY not in self.capabilities:
+            return pages_unsupported()
+        result = self._traverse(subject, fields)
+        if _page_token_invalid(result):
+            result = self._traverse(subject, fields)
+        return result
+
+    def _traverse(self, subject, fields):
+        items, token, seen = [], None, set()
+        while True:
+            page = {"limit": PAGE_LIMIT}
+            if token is not None:
+                page["token"] = token
+            frame = {"request": {**fields, "subject": subject, "page": page, **REQUESTS["inspect"]}}
+            result = self._result(self._exchange("request", **frame))
+            if not code_defaults(result).success:
+                return result
+            try:
+                data = _object(result.get("data"), "data")
+                more = data.get("more")
+                listed = data.get("items")
+                token = data.get("next_page_token")
+                if type(more) is not bool or not isinstance(listed, list):
+                    raise ProtocolError("a page carries items and more")
+                if more != (token is not None) or (more and (
+                        not isinstance(token, str) or token in seen)):
+                    raise ProtocolError("next_page_token is present exactly when more, never twice")
+            except ProtocolError:
+                self.close()
+                raise
+            items.extend(listed)
+            if not more:
+                answer = {key: value for key, value in data.items()
+                          if key not in ("items", "more", "next_page_token")}
+                return {**result, "data": {**answer, "items": items}}
+            seen.add(token)
 
     def subscribe(self, *, filter=None, cursor=None):
         """Read the subscription head; callers decide when its cursor is applied."""
@@ -454,13 +572,18 @@ class Client:
 
 
 class Subscription:
-    """Apply one stream at a time. Call start again after an ending to resume."""
+    """Apply one stream at a time. Call start again after an ending to resume.
+
+    Every gap ends the stream: a `resync_required` event is its last frame. Then `ending`
+    is "resync_required" and `gap` is the event's reason ("subscriber_lagged",
+    "history_trimmed" or "event_too_large"). A head that restarted from a whole snapshot
+    although a cursor was sent names why in `resync_reason`."""
 
     def __init__(self, connect, apply_snapshot, apply_event, persist, *, filter=None, cursor=None):
         self._connect = connect
         self._apply_snapshot, self._apply_event, self._persist = apply_snapshot, apply_event, persist
         self._filter = copy.deepcopy({} if filter is None else filter)
-        self.cursor, self.ending = cursor, None
+        self.cursor, self.ending, self.gap, self.resync_reason = cursor, None, None, None
         self._client, self._seen = None, set()
 
     def _checkpoint(self, cursor):
@@ -471,18 +594,20 @@ class Subscription:
     def start(self):
         if self._client is not None:
             raise ValueError("stop the current stream before starting another")
-        self.ending = None
+        self.ending, self.gap, self.resync_reason = None, None, None
         try:
             self._client = self._connect()
             head = self._client.subscribe(filter=self._filter, cursor=self.cursor)
             self._head = head["cursor"]
             self._backlog = None
+            if "resync_reason" in head:
+                self.resync_reason = _string(head, "resync_reason")
             snapshot = head.get("snapshot")
             if snapshot is not None:
                 if _string(_object(snapshot, "snapshot"), "cursor") != self._head:
                     raise ProtocolError("snapshot cursor differs from subscription head")
-                if "data" not in snapshot:
-                    raise ProtocolError("snapshot has no data")
+                # Whole or refused: an over-cap snapshot is a refused subscribe (Refused).
+                _snapshot_data(snapshot)
                 self._apply_snapshot(snapshot)
                 self._checkpoint(self._head)
                 self._seen.clear()
@@ -509,6 +634,8 @@ class Subscription:
                 return False
             kind = event["type"]
             if kind == "resync_required":
+                # Every gap ends the stream; nothing after it is applied.
+                self.gap = _string(_object(event.get("payload"), "payload"), "reason")
                 self.stop(kind)
                 return False
             if kind == "client" and _string(_object(event.get("payload"), "payload"), "kind") == "revoked":

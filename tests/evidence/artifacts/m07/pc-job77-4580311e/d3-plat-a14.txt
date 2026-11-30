@@ -1,0 +1,37 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s
+     Running ..\..\tests\e2e\platform_m04.rs (target\debug\deps\e2e_platform_m04-2cb255b16e7c7ea5.exe)
+
+running 1 test
+
+thread 'windows::native::a14_no_global_agent_takeover_inventory_identical' (38816) panicked at crates\heimdall\..\..\tests\e2e\windows_m04.rs:920:13:
+assertion `left == right` failed: step `uninstall` (exit 5)
+  left: "SERVICE_UNAVAILABLE"
+ right: "OK"
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: core::panicking::assert_failed_inner
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:447
+   3: core::panicking::assert_failed<alloc::string::String,ref$<str$> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:407
+   4: e2e_platform_m04::windows::native::a14_no_global_agent_takeover_inventory_identical
+             at <R>\c1\tests\e2e\windows_m04.rs:920
+   5: e2e_platform_m04::windows::native::a14_no_global_agent_takeover_inventory_identical::closure$0
+             at <R>\c1\tests\e2e\windows_m04.rs:907
+   6: core::ops::function::FnOnce::call_once<e2e_platform_m04::windows::native::a14_no_global_agent_takeover_inventory_identical::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   7: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+test windows::native::a14_no_global_agent_takeover_inventory_identical ... FAILED
+
+failures:
+
+failures:
+    windows::native::a14_no_global_agent_takeover_inventory_identical
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 2.55s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_platform_m04`

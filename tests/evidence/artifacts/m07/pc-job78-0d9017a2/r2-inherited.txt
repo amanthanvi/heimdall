@@ -1,0 +1,41 @@
+HEIMDALL_E2E_BIN set=False
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.29s
+     Running ..\..\tests\e2e\platform_m04.rs (target\debug\deps\e2e_platform_m04-2cb255b16e7c7ea5.exe)
+
+running 1 test
+test windows::native::inherited_state_dir_then_setup_rollback_and_uninstall ... FAILED
+
+failures:
+
+---- windows::native::inherited_state_dir_then_setup_rollback_and_uninstall stdout ----
+
+thread 'windows::native::inherited_state_dir_then_setup_rollback_and_uninstall' (46260) panicked at crates\heimdall\..\..\tests\e2e\windows_m04.rs:1078:9:
+assertion `left == right` failed: uninstall (exit 5)
+  left: "SERVICE_UNAVAILABLE"
+ right: "OK"
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: core::panicking::assert_failed_inner
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:447
+   3: core::panicking::assert_failed<alloc::string::String,ref$<str$> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:407
+   4: e2e_platform_m04::windows::native::inherited_state_dir_then_setup_rollback_and_uninstall
+             at <R>\c1\tests\e2e\windows_m04.rs:1078
+   5: e2e_platform_m04::windows::native::inherited_state_dir_then_setup_rollback_and_uninstall::closure$0
+             at <R>\c1\tests\e2e\windows_m04.rs:1016
+   6: core::ops::function::FnOnce::call_once<e2e_platform_m04::windows::native::inherited_state_dir_then_setup_rollback_and_uninstall::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   7: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    windows::native::inherited_state_dir_then_setup_rollback_and_uninstall
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 3.25s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_platform_m04`

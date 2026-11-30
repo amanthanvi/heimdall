@@ -2179,6 +2179,9 @@ async fn inspect_destinations_lists_the_catalog_with_alias_and_definition() {
                         preview: None,
                         cwd: None,
                         redact: false,
+                        select: None,
+                        page: None,
+                        request_id: None,
                     },
                 )
                 .await
@@ -2260,6 +2263,9 @@ async fn inspect_profiles_lists_the_catalog_definitions() {
                         preview: None,
                         cwd: None,
                         redact: false,
+                        select: None,
+                        page: None,
+                        request_id: None,
                     },
                 )
                 .await
@@ -3076,6 +3082,8 @@ async fn git_item_reasons_are_contract_reasons() {
                 aliases: Vec::new(),
                 record: None,
                 consent: heimdall_domain::projection::ConsentRecord::default(),
+                generation_floor: 0,
+                retired_paths: Vec::new(),
             },
             &PreviewIntent::Apply {
                 include_git: true,
@@ -4495,6 +4503,7 @@ async fn remove_profile_refuses_new_work_and_keeps_pinned_snapshots() {
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     };
     let unknown_profile = |e: &OpError| {
         e.code == Code::NotFound && e.resource.as_ref().is_some_and(|r| r.kind == "profile")
@@ -5004,4 +5013,765 @@ async fn managed_file_edited_is_resolved_by_rollback_and_never_by_rerender() {
         "the edited P is kept as a conflict file"
     );
     assert!(!w.p().exists());
+}
+
+// --- ⟨M07 W10 PC4e⟩ a retry after an apply refused for a concurrent edit ----------------
+
+/// One `config_projection` row of the scratch environment.
+#[derive(Debug, Clone)]
+struct Pc4eRow {
+    id: heimdall_contract::ids::ResourceId,
+    path: String,
+    generation: u64,
+    desired: ResourceState,
+    locator: heimdall_domain::projection::ProjectionLocator,
+}
+
+fn pc4e_rows(w: &World) -> Vec<Pc4eRow> {
+    w.store
+        .transaction(|tx| tx.projection_resources(&env_id()))
+        .unwrap()
+        .into_iter()
+        .map(|r| {
+            let locator: heimdall_domain::projection::ProjectionLocator =
+                serde_json::from_str(&r.locator).unwrap();
+            Pc4eRow {
+                id: r.id,
+                path: locator.path.clone(),
+                generation: r.generation.0,
+                desired: r.desired,
+                locator,
+            }
+        })
+        .collect()
+}
+
+fn pc4e_apply() -> PreviewIntent {
+    PreviewIntent::Apply {
+        include_git: false,
+        distribution: None,
+        items: Default::default(),
+    }
+}
+
+/// A first apply (alias `alpha`) whose user file is rewritten by another writer just
+/// before its exchange, the item's commit point: the writer restores it
+/// (`CONFIG_CONFLICT`, `concurrent_writer`) after P and the key file were exchanged into
+/// place, so both are handed to the cleaner as `desired: absent` rows at the intent's
+/// generation, and nothing is committed. Returns the identity, the failed intent's
+/// generation and those rows.
+async fn pc4e_failed_first_apply(w: &World) -> (IdentityId, u64, Vec<Pc4eRow>) {
+    let identity = w.catalog_alpha().await;
+    std::fs::write(w.user(), "Host other\n    User fixture\n").unwrap();
+    let plan = w.preview(pc4e_apply()).await.unwrap();
+    let e = w
+        .effect(&attended(), "apply", &plan.plan_digest, "r-pc4e-first")
+        .await
+        .unwrap_err();
+    let op = e.operation_id.clone().unwrap();
+    let intent = w.intent(&op);
+    let commit = intent.files.iter().position(|s| s.commit).unwrap();
+    assert_eq!(
+        intent.files[commit].role,
+        heimdall_domain::projection::FileRole::UserSsh
+    );
+    let user = w.user().to_path_buf();
+    w.hook.run_at(
+        ReplacePoint::BeforeExchange,
+        Some(u16::try_from(commit).unwrap()),
+        move || rewrite_in_place(&user, b"Host other\n    User racer\n"),
+    );
+    let _ = w
+        .decide(e.next.decision_ref.as_deref().unwrap(), Verdict::Approve)
+        .await;
+    let failed = w.op(&op);
+    assert_eq!(failed.state, OperationState::Failed, "{:?}", failed.result);
+    assert_eq!(
+        failed.code,
+        Some(Code::ConfigConflict),
+        "{:?}",
+        failed.result
+    );
+    assert!(w.record().is_none(), "nothing committed");
+    let rows = pc4e_rows(w);
+    let p = w.p().display().to_string();
+    assert_eq!(rows.len(), 2, "P and the key file: {rows:?}");
+    assert!(
+        rows.iter()
+            .all(|r| r.generation == intent.generation && r.desired == ResourceState::Absent),
+        "{rows:?}"
+    );
+    assert!(rows.iter().any(|r| r.path == p), "{rows:?}");
+    // The racer is gone: the hook fired once, and the user file is the owner's again.
+    std::fs::write(w.user(), "Host other\n    User fixture\n").unwrap();
+    (identity, intent.generation, rows)
+}
+
+/// Preview and approve the retry; returns its operation and intent.
+async fn pc4e_retry(w: &World, request: &str) -> (OperationId, SetupIntent) {
+    let plan = w.preview(pc4e_apply()).await.unwrap();
+    let e = w
+        .effect(&attended(), "apply", &plan.plan_digest, request)
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, Code::ApprovalRequired, "{e:?}");
+    let op = e.operation_id.clone().unwrap();
+    let intent = w.intent(&op);
+    let _ = w
+        .decide(e.next.decision_ref.as_deref().unwrap(), Verdict::Approve)
+        .await;
+    (op, intent)
+}
+
+/// The retry succeeded and committed every file the failed attempt left: the record
+/// names P and the key file with fresh identities, and their rows are live at the
+/// retry's generation.
+fn pc4e_assert_retry_committed(
+    w: &World,
+    op: &OperationId,
+    intent: &SetupIntent,
+    left: &[Pc4eRow],
+    aliases: &[&str],
+) {
+    let rec = w.op(op);
+    assert_eq!(
+        (rec.state, rec.code),
+        (OperationState::Succeeded, Some(Code::Ok)),
+        "{:?}",
+        rec.result
+    );
+    let record = w.record().unwrap();
+    let item = &record.items[&ProjectionItem::Ssh];
+    assert_eq!(item.generation, intent.generation);
+    assert_eq!(item.aliases, aliases, "{item:?}");
+    let rows = pc4e_rows(w);
+    for old in left {
+        let now = rows.iter().find(|r| r.id == old.id).unwrap();
+        assert_eq!(now.desired, ResourceState::Present, "{now:?}");
+        assert_eq!(now.generation, intent.generation, "{now:?}");
+        assert_ne!(
+            now.locator.identity, old.locator.identity,
+            "re-staged, never adopted under the failed attempt's identity: {now:?}"
+        );
+        assert!(
+            item.files
+                .iter()
+                .any(|f| f.path == old.path && f.identity == now.locator.identity),
+            "the record names {}: {item:?}",
+            old.path
+        );
+        assert!(Path::new(&old.path).exists());
+    }
+}
+
+/// The real cleaner, in a supervisor with `hook` at its deletion boundary.
+fn pc4e_supervisor(
+    w: &World,
+    hook: Arc<dyn heimdall_app::reconcile::CleanupHook>,
+) -> heimdall_runtime::supervisor::Supervisor {
+    let cleaner =
+        wire_projection(w.store.clone(), World::projection_config(&w.home, &w.hook)).cleaner;
+    heimdall_runtime::supervisor::Supervisor::new(
+        w.ops.clone(),
+        heimdall_runtime::supervisor::SupervisorConfig::default(),
+    )
+    .with_state(w.store.clone(), w.clock.clone())
+    .with_cleaner(cleaner, hook, heimdall_app::reconcile::Backoff::default())
+}
+
+/// ⟨M07 W10 PC4e⟩ A same-setup retry after a first apply refused for a concurrent edit
+/// (before its commit, cleaner not yet run) gets a generation above the rows the failed
+/// attempt left, re-stages the P and key file that already hold its bytes, and commits
+/// them. One cleanup pass then deletes nothing live, and a stale writer at the failed
+/// attempt's (generation, identity) is refused and changes nothing.
+#[tokio::test]
+async fn pc4e_a_retry_after_a_restored_apply_commits_its_files_and_cleanup_keeps_them() {
+    let w = World::new().await;
+    let (_, first, left) = pc4e_failed_first_apply(&w).await;
+    let (op, intent) = pc4e_retry(&w, "r-pc4e-retry").await;
+    let report = pc4e_supervisor(&w, Arc::new(heimdall_app::reconcile::NoCleanupHook))
+        .cleanup_pass()
+        .await
+        .unwrap();
+    assert!(
+        report.deleted.is_empty(),
+        "nothing live is deleted: {report:?}"
+    );
+    assert!(
+        std::fs::read_to_string(w.p())
+            .unwrap()
+            .contains("Host alpha")
+    );
+    pc4e_assert_retry_committed(&w, &op, &intent, &left, &["alpha"]);
+    assert!(intent.generation > first, "{} > {first}", intent.generation);
+    for old in &left {
+        let step = intent.files.iter().find(|s| s.path == old.path);
+        assert!(
+            step.is_some_and(|s| s.staged_name.is_some()),
+            "the retry writes {} again: {:?}",
+            old.path,
+            intent.files
+        );
+    }
+
+    // A stale writer: the failed attempt's (generation, identity).
+    for old in &left {
+        let before = pc4e_rows(&w);
+        let now = before.iter().find(|r| r.id == old.id).unwrap().clone();
+        let stored = w
+            .store
+            .transaction(|tx| tx.resource(&old.id))
+            .unwrap()
+            .unwrap();
+        let stale = heimdall_domain::resource::ManagedResource {
+            desired: ResourceState::Absent,
+            ..stored
+        };
+        let put = w.store.transaction(|tx| {
+            tx.put_projection_resource(
+                &stale,
+                Some((
+                    heimdall_domain::resource::ResourceGeneration(old.generation),
+                    &old.locator.identity,
+                )),
+            )
+        });
+        assert!(
+            matches!(put, Err(heimdall_store::StoreError::GenerationConflict(_))),
+            "{put:?}"
+        );
+        let del = w.store.transaction(|tx| {
+            tx.delete_projection_resource(
+                &old.id,
+                (
+                    heimdall_domain::resource::ResourceGeneration(old.generation),
+                    &old.locator.identity,
+                ),
+            )
+        });
+        assert!(
+            matches!(del, Err(heimdall_store::StoreError::GenerationConflict(_))),
+            "{del:?}"
+        );
+        // The cleaner itself, handed the failed attempt's row: the file at the path has
+        // another identity now, so nothing is deleted.
+        let config = World::projection_config(&w.home, &w.hook);
+        heimdall_localenv::projection::cleaner::delete_locator(
+            &config,
+            &old.locator,
+            old.generation,
+        )
+        .unwrap();
+        assert!(Path::new(&old.path).exists());
+        let after = pc4e_rows(&w);
+        let again = after.iter().find(|r| r.id == old.id).unwrap();
+        assert_eq!(
+            (again.generation, again.desired, &again.locator.identity),
+            (now.generation, now.desired, &now.locator.identity)
+        );
+    }
+}
+
+/// ⟨M07 W10 PC4e⟩ The variant: an alias is added before the retry, so the retry
+/// rewrites P (whose failed-attempt row is `desired: absent`) and re-stages the
+/// unchanged key file. It commits (no per-file generation conflict, no
+/// `OUTCOME_UNKNOWN`), and one cleanup pass deletes nothing live.
+#[tokio::test]
+async fn pc4e_a_retry_with_a_changed_rendering_after_a_restored_apply_ends_ok() {
+    let w = World::new().await;
+    let (identity, first, left) = pc4e_failed_first_apply(&w).await;
+    w.destination("r-dest-beta", "dst-beta", "beta", &identity)
+        .await;
+    let (op, intent) = pc4e_retry(&w, "r-pc4e-retry").await;
+    pc4e_assert_retry_committed(&w, &op, &intent, &left, &["alpha", "beta"]);
+    assert!(intent.generation > first, "{} > {first}", intent.generation);
+    let report = pc4e_supervisor(&w, Arc::new(heimdall_app::reconcile::NoCleanupHook))
+        .cleanup_pass()
+        .await
+        .unwrap();
+    assert!(report.deleted.is_empty(), "{report:?}");
+    let p = std::fs::read_to_string(w.p()).unwrap();
+    assert!(p.contains("Host alpha") && p.contains("Host beta"), "{p}");
+    pc4e_assert_retry_committed(&w, &op, &intent, &left, &["alpha", "beta"]);
+}
+
+/// What [`Pc4eAtGuarded`] runs, with the row whose guard just passed.
+type Pc4eGuardedFn = Box<dyn FnOnce(&heimdall_domain::resource::ManagedResource) + Send>;
+
+/// A cleanup hook that, at the first `Guarded` point, runs `f` (once).
+struct Pc4eAtGuarded {
+    f: Mutex<Option<Pc4eGuardedFn>>,
+    guarded: Mutex<Vec<heimdall_contract::ids::ResourceId>>,
+}
+
+impl heimdall_app::reconcile::CleanupHook for Pc4eAtGuarded {
+    fn at(
+        &self,
+        point: heimdall_app::reconcile::CleanupPoint,
+        resource: &heimdall_domain::resource::ManagedResource,
+    ) {
+        if point != heimdall_app::reconcile::CleanupPoint::Guarded {
+            return;
+        }
+        self.guarded
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(resource.id.clone());
+        let f = self.f.lock().unwrap_or_else(PoisonError::into_inner).take();
+        if let Some(f) = f {
+            f(resource);
+        }
+    }
+}
+
+/// ⟨M07 W10 PC4e⟩ The interleaving: the cleaner's generation guard passes for a row the
+/// failed attempt left (generation 1), the retry then commits, and only then does the
+/// delete run, with the row it planned on. The re-staged file has a new identity, so
+/// the cleaner's identity check leaves it at its path: the live P and key file survive.
+#[tokio::test]
+async fn pc4e_a_retry_committed_between_the_cleanup_guard_and_its_delete_keeps_its_files() {
+    let w = Arc::new(World::new().await);
+    let (_, first, left) = pc4e_failed_first_apply(&w).await;
+    let retried: Arc<Mutex<Option<(OperationId, SetupIntent)>>> = Arc::new(Mutex::new(None));
+    let (world, out) = (w.clone(), retried.clone());
+    let hook = Arc::new(Pc4eAtGuarded {
+        f: Mutex::new(Some(Box::new(move |r| {
+            assert_eq!(
+                r.generation.0, first,
+                "the guard passed at the failed generation"
+            );
+            // The hook is synchronous and runs inline on the executor: the retry runs to
+            // its end on its own thread and runtime before the delete is called.
+            let done = std::thread::spawn(move || {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap()
+                    .block_on(pc4e_retry(&world, "r-pc4e-retry"))
+            })
+            .join()
+            .unwrap();
+            *out.lock().unwrap_or_else(PoisonError::into_inner) = Some(done);
+        }))),
+        guarded: Mutex::new(Vec::new()),
+    });
+    let report = pc4e_supervisor(&w, hook.clone())
+        .cleanup_pass()
+        .await
+        .unwrap();
+    let (op, intent) = retried
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take()
+        .expect("the retry ran inside the cleanup window");
+    let guarded = hook
+        .guarded
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    assert!(
+        report.deleted.is_empty(),
+        "nothing live is deleted: {report:?}"
+    );
+    for old in &left {
+        assert!(Path::new(&old.path).exists(), "{} survives", old.path);
+    }
+    assert!(
+        std::fs::read_to_string(w.p())
+            .unwrap()
+            .contains("Host alpha")
+    );
+    pc4e_assert_retry_committed(&w, &op, &intent, &left, &["alpha"]);
+    assert_eq!(
+        guarded.len(),
+        1,
+        "the other row is superseded at its guard: {guarded:?}"
+    );
+    assert!(report.superseded.contains(&guarded[0]), "{report:?}");
+}
+
+// --- ⟨M07 W10 PC4e, part 2⟩ a key retired by a committed update, re-added before cleanup --
+
+/// Whether the file at `path` is the object `locator` names, with the content it names:
+/// the same identity (Unix: device and inode; Windows: volume and file ID) and digest.
+fn pc4e_is_live(locator: &heimdall_domain::projection::ProjectionLocator, path: &Path) -> bool {
+    let Ok(bytes) = std::fs::read(path) else {
+        return false;
+    };
+    if heimdall_domain::projection::Sha256Hex::of(&bytes) != locator.sha256 {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let meta = std::fs::symlink_metadata(path).unwrap();
+        matches!(
+            locator.identity,
+            heimdall_domain::projection::FileIdentity::Unix { dev, ino, .. }
+                if dev == meta.dev() && ino == meta.ino()
+        )
+    }
+    #[cfg(windows)]
+    {
+        let meta = std::fs::symlink_metadata(path).unwrap();
+        locator.identity == file_id(path, &meta)
+    }
+}
+
+/// Preview and submit `kind` (`apply`, `rollback`) for `intent`, approving its decision
+/// when it asks for one; returns its operation.
+async fn pc4e_effect_ok(
+    w: &World,
+    kind: &str,
+    intent: PreviewIntent,
+    request: &str,
+) -> OperationId {
+    let plan = w.preview(intent).await.unwrap();
+    match w
+        .effect(&attended(), kind, &plan.plan_digest, request)
+        .await
+    {
+        Ok(v) => OperationId::parse(v["__operation"].as_str().unwrap()).unwrap(),
+        Err(e) => {
+            assert_eq!(e.code, Code::ApprovalRequired, "{e:?}");
+            w.decide(e.next.decision_ref.as_deref().unwrap(), Verdict::Approve)
+                .await
+                .unwrap();
+            e.operation_id.clone().unwrap()
+        }
+    }
+}
+
+/// Alias `alpha` is applied, then rolled back: the committed rollback retires P and the
+/// key file (their rows `desired: absent`, the record's SSH item empty) and leaves them
+/// to a cleaner that has not run yet. `alpha` is then applied again, the same rendering
+/// and the same key, before any cleanup. Returns the retired rows, each with the file's
+/// bytes at the retirement, and the re-adding apply's operation and intent.
+///
+/// (An update that drops an alias does not retire its key file: the update's record
+/// still names it and its row stays `desired: present`. A rollback is the committed
+/// change that retires files, `plan_ssh_rollback`.)
+async fn pc4e_retire_then_readd(w: &World) -> (Vec<(Pc4eRow, Vec<u8>)>, OperationId, SetupIntent) {
+    w.catalog_alpha().await;
+    let first = pc4e_effect_ok(w, "apply", pc4e_apply(), "r-pc4e-first").await;
+    assert_eq!(w.op(&first).state, OperationState::Succeeded);
+    let rolled = pc4e_effect_ok(w, "rollback", rollback_ssh(), "r-pc4e-retire").await;
+    let rec = w.op(&rolled);
+    assert_eq!(
+        (rec.state, rec.code),
+        (OperationState::Succeeded, Some(Code::Ok)),
+        "{:?}",
+        rec.result
+    );
+    let rows = pc4e_rows(w);
+    assert_eq!(rows.len(), 2, "P and the key file: {rows:?}");
+    assert!(
+        rows.iter().all(|r| r.desired == ResourceState::Absent),
+        "both retired: {rows:?}"
+    );
+    let record = w.record().unwrap();
+    let ssh = &record.items[&ProjectionItem::Ssh];
+    assert!(ssh.files.is_empty(), "the record names neither: {ssh:?}");
+    // The cleaner has not run: both files are still there.
+    let retired: Vec<(Pc4eRow, Vec<u8>)> = rows
+        .into_iter()
+        .map(|r| {
+            let bytes = std::fs::read(&r.path).unwrap();
+            (r, bytes)
+        })
+        .collect();
+    let (op, intent) = pc4e_retry(w, "r-pc4e-readd").await;
+    let rec = w.op(&op);
+    assert_eq!(
+        (rec.state, rec.code),
+        (OperationState::Succeeded, Some(Code::Ok)),
+        "{:?}",
+        rec.result
+    );
+    (retired, op, intent)
+}
+
+/// ⟨M07 W10 PC4e, part 2⟩ A key file (and P) retired by a committed rollback and
+/// re-added with the same bytes before the cleaner runs are re-staged and committed by
+/// the re-adding apply: one real cleanup pass deletes nothing, the live files keep their
+/// bytes, and each row is `desired: present` at the new generation with the identity of
+/// the file now at its path.
+#[tokio::test]
+async fn pc4e_a_key_retired_and_readded_before_cleanup_is_committed_and_kept() {
+    let w = World::new().await;
+    let (retired, _op, intent) = pc4e_retire_then_readd(&w).await;
+    let report = pc4e_supervisor(&w, Arc::new(heimdall_app::reconcile::NoCleanupHook))
+        .cleanup_pass()
+        .await
+        .unwrap();
+    assert!(
+        report.deleted.is_empty(),
+        "nothing live is deleted: {report:?}"
+    );
+    let record = w.record().unwrap();
+    let item = &record.items[&ProjectionItem::Ssh];
+    assert_eq!(item.generation, intent.generation);
+    assert_eq!(item.aliases, ["alpha"], "{item:?}");
+    let rows = pc4e_rows(&w);
+    for (old, bytes) in &retired {
+        assert_eq!(
+            std::fs::read(&old.path).ok().as_deref(),
+            Some(bytes.as_slice()),
+            "the re-added file survives with its bytes: {}",
+            old.path
+        );
+        let named = item
+            .files
+            .iter()
+            .find(|f| f.path == old.path)
+            .unwrap_or_else(|| panic!("the record names {}: {item:?}", old.path));
+        let row = rows.iter().find(|r| r.id == old.id).unwrap();
+        assert_eq!(
+            (row.desired, row.generation),
+            (ResourceState::Present, intent.generation),
+            "{row:?}"
+        );
+        assert_eq!(&row.locator, named);
+        assert!(
+            pc4e_is_live(&row.locator, Path::new(&old.path)),
+            "the row names the file now at the path: {row:?}"
+        );
+    }
+    assert!(
+        std::fs::read_to_string(w.p())
+            .unwrap()
+            .contains("Host alpha")
+    );
+}
+
+/// ⟨M07 W10 PC4e, part 2⟩ The invariant after an apply that reported success: every
+/// file the new record names (that has a resource row) has a row the cleaner cannot act
+/// on: `desired: present`, the record's locator, at the apply's generation (each such
+/// file is written by `intent` in these scenarios), naming the file now at its path
+/// (identity and digest); and no `desired: absent` row names a path the record keeps.
+fn pc4e_assert_kept_files_are_live(w: &World, op: &OperationId, intent: &SetupIntent) {
+    use heimdall_domain::projection::FileRole;
+    let rec = w.op(op);
+    assert_eq!(
+        (rec.state, rec.code),
+        (OperationState::Succeeded, Some(Code::Ok)),
+        "{:?}",
+        rec.result
+    );
+    let record = w.record().unwrap();
+    let item = &record.items[&ProjectionItem::Ssh];
+    assert_eq!(item.generation, intent.generation);
+    let rows = pc4e_rows(w);
+    let kept: Vec<_> = item
+        .files
+        .iter()
+        .filter(|f| matches!(f.role, FileRole::ManagedSsh | FileRole::Key))
+        .collect();
+    assert!(kept.len() >= 2, "P and a key file: {item:?}");
+    for f in &kept {
+        assert!(
+            intent
+                .files
+                .iter()
+                .any(|s| s.path == f.path && s.staged_name.is_some()),
+            "the apply wrote {}: {:?}",
+            f.path,
+            intent.files
+        );
+        let id = heimdall_domain::projection::projection_resource_id(&env_id(), f.role, &f.path);
+        let row = rows
+            .iter()
+            .find(|r| r.id == id)
+            .unwrap_or_else(|| panic!("a row for {}: {rows:?}", f.path));
+        assert_eq!(
+            (row.desired, row.generation),
+            (ResourceState::Present, intent.generation),
+            "{row:?}"
+        );
+        assert_eq!(&row.locator, *f);
+        assert!(
+            pc4e_is_live(f, Path::new(&f.path)),
+            "the row names the file at {}",
+            f.path
+        );
+    }
+    for r in rows.iter().filter(|r| r.desired == ResourceState::Absent) {
+        assert!(
+            !item.files.iter().any(|f| f.path == r.path),
+            "a kept file is matched by a row the cleaner may delete: {r:?}"
+        );
+    }
+}
+
+/// ⟨M07 W10 PC4e, part 2⟩ The invariant ([`pc4e_assert_kept_files_are_live`]) after
+/// each of the three scenarios (a failed first apply then a retry; the same with an
+/// alias added before the retry; a rollback then a re-apply before cleanup), and again
+/// after one real cleanup pass, which deletes nothing in any of them.
+#[tokio::test]
+async fn pc4e_every_file_a_successful_apply_keeps_has_a_live_row() {
+    for scenario in ["retry", "variant", "readd"] {
+        let w = World::new().await;
+        let (op, intent) = match scenario {
+            "retry" => {
+                pc4e_failed_first_apply(&w).await;
+                pc4e_retry(&w, "r-pc4e-retry").await
+            }
+            "variant" => {
+                let (identity, _, _) = pc4e_failed_first_apply(&w).await;
+                w.destination("r-dest-beta", "dst-beta", "beta", &identity)
+                    .await;
+                pc4e_retry(&w, "r-pc4e-retry").await
+            }
+            _ => {
+                let (_, op, intent) = pc4e_retire_then_readd(&w).await;
+                (op, intent)
+            }
+        };
+        pc4e_assert_kept_files_are_live(&w, &op, &intent);
+        let report = pc4e_supervisor(&w, Arc::new(heimdall_app::reconcile::NoCleanupHook))
+            .cleanup_pass()
+            .await
+            .unwrap();
+        assert!(report.deleted.is_empty(), "{scenario}: {report:?}");
+        pc4e_assert_kept_files_are_live(&w, &op, &intent);
+    }
+}
+
+/// ⟨M07 W10 PC4e, part 2⟩ A retry after a failed **update** (record at 1, a new key
+/// file exchanged into place at 2, then the apply refused before its commit, P's
+/// exchange):
+/// - another writer edited P: the retry is refused before anything is written
+///   (`CONFIG_CONFLICT`, `managed_file_edited`), and the step it names works: a rollback
+///   keeps the edited P as `ssh_config.hm-conflict-<generation>`, then an apply ends OK
+///   and every kept file has a live row;
+/// - another writer edited the user file: P was not touched, the new key file was
+///   restored, and the retry ends OK.
+///
+/// Neither loses a live file: one real cleanup pass deletes nothing in either.
+#[tokio::test]
+async fn pc4e_a_retry_after_a_failed_update_loses_no_file() {
+    for racer_edits_p in [true, false] {
+        let w = World::new().await;
+        w.catalog_alpha().await;
+        let first = pc4e_effect_ok(&w, "apply", pc4e_apply(), "r-pc4e-first").await;
+        assert_eq!(w.op(&first).state, OperationState::Succeeded);
+        let beta = w.adopt("r-adopt-beta").await;
+        w.destination("r-dest-beta", "dst-beta", "beta", &beta)
+            .await;
+        let plan = w.preview(pc4e_apply()).await.unwrap();
+        let e = w
+            .effect(&attended(), "apply", &plan.plan_digest, "r-pc4e-update")
+            .await
+            .unwrap_err();
+        let op = e.operation_id.clone().unwrap();
+        let intent = w.intent(&op);
+        let commit = intent.files.iter().position(|s| s.commit).unwrap();
+        assert_eq!(
+            intent.files[commit].role,
+            heimdall_domain::projection::FileRole::ManagedSsh,
+            "an update commits at P"
+        );
+        let user_before = std::fs::read(w.user()).unwrap();
+        let raced = if racer_edits_p {
+            w.p()
+        } else {
+            w.user().to_path_buf()
+        };
+        let target = raced.clone();
+        w.hook.run_at(
+            ReplacePoint::BeforeExchange,
+            Some(u16::try_from(commit).unwrap()),
+            move || {
+                let mut b = std::fs::read(&target).unwrap();
+                b.extend_from_slice(b"# racer\n");
+                rewrite_in_place(&target, &b);
+            },
+        );
+        let _ = w
+            .decide(e.next.decision_ref.as_deref().unwrap(), Verdict::Approve)
+            .await;
+        let failed = w.op(&op);
+        assert_eq!(
+            (failed.state, failed.code),
+            (OperationState::Failed, Some(Code::ConfigConflict)),
+            "{:?}",
+            failed.result
+        );
+        assert_eq!(
+            w.record().unwrap().items[&ProjectionItem::Ssh].generation,
+            1,
+            "nothing committed"
+        );
+        let raced_bytes = std::fs::read(&raced).unwrap();
+        assert!(
+            raced_bytes.ends_with(b"# racer\n"),
+            "the racer's edit is kept"
+        );
+
+        let (op, intent) = if racer_edits_p {
+            let retry = w.preview(pc4e_apply()).await.unwrap();
+            let refused = w
+                .effect(&attended(), "apply", &retry.plan_digest, "r-pc4e-retry")
+                .await
+                .unwrap_err();
+            assert_eq!(
+                (refused.code.clone(), refused.reason.as_deref()),
+                (Code::ConfigConflict, Some("managed_file_edited")),
+                "{refused:?}"
+            );
+            assert!(refused.message.contains("rollback"), "{refused:?}");
+            assert_eq!(
+                std::fs::read(w.p()).unwrap(),
+                raced_bytes,
+                "never overwritten"
+            );
+            let rolled = pc4e_effect_ok(&w, "rollback", rollback_ssh(), "r-pc4e-rb").await;
+            assert_eq!(
+                (w.op(&rolled).state, w.op(&rolled).code),
+                (OperationState::Succeeded, Some(Code::Ok))
+            );
+            let g = w.record().unwrap().items[&ProjectionItem::Ssh].generation;
+            let kept = w
+                .home
+                .config_dir
+                .join(format!("ssh_config.hm-conflict-{g}"));
+            assert_eq!(
+                std::fs::read(&kept).ok().as_deref(),
+                Some(raced_bytes.as_slice()),
+                "the edited P is kept as a conflict file"
+            );
+            pc4e_retry(&w, "r-pc4e-again").await
+        } else {
+            std::fs::write(w.user(), &user_before).unwrap();
+            pc4e_retry(&w, "r-pc4e-retry").await
+        };
+        let rec = w.op(&op);
+        assert_eq!(
+            (rec.state, rec.code),
+            (OperationState::Succeeded, Some(Code::Ok)),
+            "{:?}",
+            rec.result
+        );
+        let report = pc4e_supervisor(&w, Arc::new(heimdall_app::reconcile::NoCleanupHook))
+            .cleanup_pass()
+            .await
+            .unwrap();
+        assert!(report.deleted.is_empty(), "{racer_edits_p}: {report:?}");
+        let p = std::fs::read_to_string(w.p()).unwrap();
+        assert!(p.contains("Host alpha") && p.contains("Host beta"), "{p}");
+        let record = w.record().unwrap();
+        let item = &record.items[&ProjectionItem::Ssh];
+        assert_eq!(item.generation, intent.generation);
+        let rows = pc4e_rows(&w);
+        for f in item
+            .files
+            .iter()
+            .filter(|f| f.role != heimdall_domain::projection::FileRole::UserSsh)
+        {
+            let row = rows.iter().find(|r| r.path == f.path).unwrap();
+            assert_eq!(row.desired, ResourceState::Present, "{row:?}");
+            assert_eq!(&row.locator, f);
+            assert!(pc4e_is_live(f, Path::new(&f.path)), "{}", f.path);
+        }
+    }
 }

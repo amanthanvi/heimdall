@@ -226,6 +226,7 @@ fn binding(b: u8, grant: &GrantId) -> BindingRecord {
         created_at: plus(t0(), i64::from(b)),
         released_at: None,
         state: BindingState::Active,
+        request_id: None,
     }
 }
 

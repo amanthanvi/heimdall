@@ -898,11 +898,9 @@ fn claim(
     };
     match verdict {
         Verdict::Deny => {
-            let denied = heimdall_app::OpError::new(
-                Code::CapabilityUnavailable,
+            let denied = heimdall_app::OpError::decision_denied(
                 "the owner denied the request at the runner",
             )
-            .with_effect(EffectStatus::None)
             .into_envelope()
             .map(|d| serde_json::to_value(d).unwrap_or_default());
             records

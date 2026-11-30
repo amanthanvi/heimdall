@@ -1,0 +1,94 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s
+     Running ..\..\tests\e2e\platform_m04.rs (target\debug\deps\e2e_platform_m04-2cb255b16e7c7ea5.exe)
+
+running 1 test
+===== JOB77-DIAG uninstall envelope =====
+{"schema_version":"1","state":"failed","code":"SERVICE_UNAVAILABLE","data":{"error":{"code":"SERVICE_UNAVAILABLE","effect_status":"unknown","message":"the runtime connection was lost","next":{"action":"retry_after"},"retryable":true}},"warnings":[],"next":null}
+===== JOB77-DIAG CLI stderr (last 200 of 6) =====
+JOB77-DIAG request: kind="uninstall_fence.acquire"
+JOB77-DIAG request: kind="inspect"
+JOB77-DIAG page request: subject=Operations page=0 token_len=None limit=Some(500)
+JOB77-DIAG request: kind="inspect"
+JOB77-DIAG transport failure: connection closed mid-frame / Truncated
+JOB77-DIAG page answer: page=0 code=ServiceUnavailable items=None more=None next_token=false
+===== JOB77-DIAG log dir: ["heimdall.log"] =====
+===== JOB77-DIAG runtime log, matching lines =====
+----- heimdall.log -----
+2026-11-30T06:53:03.355234Z  INFO heimdall_runtime::service: the request fence is ready restore_epoch=0
+2026-11-30T06:53:03.355559Z  WARN heimdall_runtime::service: time is uncertain at start-up; activation is stopped
+2026-11-30T06:53:03.378977Z  WARN heimdall_runtime::supervisor: time is uncertain; activation, signing and issuance are stopped
+2026-11-30T06:53:03.800237Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:03.855972Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:03.882988Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:04.367836Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:04.773122Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:04.873729Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:04.915036Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+===== JOB77-DIAG runtime log, last 200 of 33 =====
+----- heimdall.log -----
+2026-11-30T06:53:03.255701Z  INFO heimdall::service_cmd: the runtime starts prestart_ms=212
+2026-11-30T06:53:03.275749Z  INFO heimdall_store::migrations: state store migrated version=1 name="init"
+2026-11-30T06:53:03.280078Z  INFO heimdall_store::migrations: state store migrated version=2 name="design_fix"
+2026-11-30T06:53:03.281622Z  INFO heimdall_store::migrations: state store migrated version=3 name="grant_approval"
+2026-11-30T06:53:03.283708Z  INFO heimdall_store::migrations: state store migrated version=4 name="grant_origin"
+2026-11-30T06:53:03.285225Z  INFO heimdall_store::migrations: state store migrated version=5 name="existing_access"
+2026-11-30T06:53:03.287780Z  INFO heimdall_store::migrations: state store migrated version=6 name="managed_credentials"
+2026-11-30T06:53:03.289812Z  INFO heimdall_store::migrations: state store migrated version=7 name="platform_realization"
+2026-11-30T06:53:03.291693Z  INFO heimdall_store::migrations: state store migrated version=8 name="trusted_work"
+2026-11-30T06:53:03.294125Z  INFO heimdall_store::migrations: state store migrated version=9 name="remote"
+2026-11-30T06:53:03.295431Z  INFO heimdall_store::migrations: state store migrated version=10 name="remote_widening"
+2026-11-30T06:53:03.298265Z  INFO heimdall_store::migrations: state store migrated version=11 name="remote_client_endpoints"
+2026-11-30T06:53:03.299554Z  INFO heimdall_store::migrations: state store migrated version=12 name="remote_lift_acks"
+2026-11-30T06:53:03.302974Z  INFO heimdall_store::migrations: state store migrated version=13 name="local_widening"
+2026-11-30T06:53:03.306956Z  INFO heimdall_store::migrations: state store migrated version=14 name="restore_epoch"
+2026-11-30T06:53:03.310028Z  INFO heimdall_store::migrations: state store migrated version=15 name="grant_live"
+2026-11-30T06:53:03.311347Z  INFO heimdall_store::migrations: state store migrated version=16 name="request_terminals"
+2026-11-30T06:53:03.313130Z  INFO heimdall_store::migrations: state store migrated version=17 name="restore_holds"
+2026-11-30T06:53:03.316955Z  INFO heimdall_store::migrations: state store migrated version=18 name="history_bounds"
+2026-11-30T06:53:03.354986Z  INFO heimdall_runtime::service: the state store was opened began=Installed
+2026-11-30T06:53:03.355234Z  INFO heimdall_runtime::service: the request fence is ready restore_epoch=0
+2026-11-30T06:53:03.355559Z  WARN heimdall_runtime::service: time is uncertain at start-up; activation is stopped
+2026-11-30T06:53:03.372405Z  INFO heimdall_runtime::service: the runtime advertised its endpoints store_ms=99 projection_ms=4 recovery_ms=3 managed_ms=5 advertise_ms=3 total_ms=116
+2026-11-30T06:53:03.372450Z  INFO heimdall_runtime::service: runtime started
+2026-11-30T06:53:03.378977Z  WARN heimdall_runtime::supervisor: time is uncertain; activation, signing and issuance are stopped
+2026-11-30T06:53:03.800237Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:03.855972Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:03.882988Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:04.367836Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:04.773122Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:04.873729Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+2026-11-30T06:53:04.915036Z  WARN heimdall_runtime::service: JOB77-DIAG control session ended
+===== JOB77-DIAG end =====
+
+thread 'windows::native::a14_no_global_agent_takeover_inventory_identical' (38092) panicked at crates\heimdall\..\..\tests\e2e\windows_m04.rs:929:13:
+assertion `left == right` failed: step `uninstall` (exit 5)
+  left: "SERVICE_UNAVAILABLE"
+ right: "OK"
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: core::panicking::assert_failed_inner
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:447
+   3: core::panicking::assert_failed<alloc::string::String,ref$<str$> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:407
+   4: e2e_platform_m04::windows::native::a14_no_global_agent_takeover_inventory_identical
+             at <R>\c1\tests\e2e\windows_m04.rs:929
+   5: e2e_platform_m04::windows::native::a14_no_global_agent_takeover_inventory_identical::closure$0
+             at <R>\c1\tests\e2e\windows_m04.rs:916
+   6: core::ops::function::FnOnce::call_once<e2e_platform_m04::windows::native::a14_no_global_agent_takeover_inventory_identical::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   7: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+test windows::native::a14_no_global_agent_takeover_inventory_identical ... FAILED
+
+failures:
+
+failures:
+    windows::native::a14_no_global_agent_takeover_inventory_identical
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 2.95s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_platform_m04`

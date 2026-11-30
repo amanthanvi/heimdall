@@ -279,6 +279,9 @@ impl Inst {
                     preview: None,
                     cwd: None,
                     redact,
+                    select: None,
+                    page: None,
+                    request_id: None,
                 },
             )
             .await;
@@ -404,6 +407,7 @@ impl Inst {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -666,6 +670,9 @@ async fn policies_view(a: &Inst) -> PoliciesView {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await
@@ -816,6 +823,9 @@ async fn a18_export_has_no_authority_or_secrets() {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await);
@@ -837,6 +847,9 @@ async fn a18_export_has_no_authority_or_secrets() {
         }),
         cwd,
         redact: false,
+        select: None,
+        page: None,
+        request_id: None,
     };
     let e = err(a
         .ops
@@ -1891,6 +1904,9 @@ async fn set_default_profile_set_read_clear_and_never_moves_a_binding() {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await

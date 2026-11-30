@@ -1024,6 +1024,7 @@ mod tests {
             created_at: t0(),
             released_at: None,
             state: BindingState::Active,
+            request_id: None,
         }
     }
 
@@ -2416,6 +2417,7 @@ mod live_tests {
                         context: None,
                         covered_only: false,
                         pair_issuers: Vec::new(),
+                        launch_step: false,
                     },
                 )
                 .await

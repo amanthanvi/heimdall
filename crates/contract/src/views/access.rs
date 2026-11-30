@@ -124,8 +124,9 @@ pub struct BindingView {
     pub state: BindingStateView,
     /// When it was created.
     pub created_at: Timestamp,
-    /// **Revision 7, not emitted yet.** The request that created the binding, shown only to
-    /// the caller that created it. Omitted otherwise.
+    /// **Revision 7** (M07 W10 Q7). The request that created the binding, shown only to the
+    /// exact caller that created it (its idempotency namespace, role included). Omitted
+    /// otherwise, and for a binding made before the field existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<RequestId>,
 }

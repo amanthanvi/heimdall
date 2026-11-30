@@ -440,6 +440,7 @@ impl World {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await;
@@ -613,6 +614,7 @@ async fn a07_revoke_during_a_slow_prepare_denies_child_and_parent_and_ignores_th
                 work_id: WorkId::parse("child").unwrap(),
                 request_id: RequestId::parse("req-child").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await
@@ -668,6 +670,7 @@ async fn a07_revoke_during_a_slow_prepare_denies_child_and_parent_and_ignores_th
                 work_id: WorkId::parse("child-2").unwrap(),
                 request_id: RequestId::parse("req-child-2").unwrap(),
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             },
         )
         .await;
@@ -1080,6 +1083,7 @@ async fn equivalent_work_is_single_flight_with_separate_references() {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             )
             .await
@@ -1109,24 +1113,12 @@ async fn equivalent_work_is_single_flight_with_separate_references() {
     assert_eq!(refs.len(), 2);
     // Releasing one reference keeps the shared grant for the other.
     w.ops
-        .release(
-            &owner(501),
-            ReleaseRequest {
-                binding_id: a.binding_id.clone(),
-                request_id: None,
-            },
-        )
+        .release(&owner(501), ReleaseRequest::binding(a.binding_id.clone()))
         .await
         .unwrap();
     assert_eq!(w.grant(&a.grant_id).state, GrantState::Active);
     w.ops
-        .release(
-            &owner(501),
-            ReleaseRequest {
-                binding_id: b.binding_id.clone(),
-                request_id: None,
-            },
-        )
+        .release(&owner(501), ReleaseRequest::binding(b.binding_id.clone()))
         .await
         .unwrap();
     assert_eq!(w.grant(&a.grant_id).state, GrantState::Released);
@@ -1352,7 +1344,7 @@ proptest! {
                     }
                     Life::Release(i) => {
                         if let Some((_, b, _)) = grants.get(usize::from(i)) {
-                            let _ = w.ops.release(&owner(501), ReleaseRequest { binding_id: b.clone(), request_id: None }).await;
+                            let _ = w.ops.release(&owner(501), ReleaseRequest::binding(b.clone())).await;
                         }
                     }
                     Life::Bind(i) => {
@@ -1454,6 +1446,7 @@ proptest! {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 };
                 handles.push(tokio::spawn(async move { ops.ensure(&owner(501), req).await }));
             }
@@ -1491,7 +1484,7 @@ proptest! {
             let all: Vec<EnsureData> = by_grant.values().flatten().map(|(_, d)| d.clone()).collect();
             for (d, release) in all.iter().zip(releases.iter().cycle()) {
                 if *release {
-                    w.ops.release(&owner(501), ReleaseRequest { binding_id: d.binding_id.clone(), request_id: None }).await.unwrap();
+                    w.ops.release(&owner(501), ReleaseRequest::binding(d.binding_id.clone())).await.unwrap();
                 }
             }
             w.clock.advance(61 * MINUTE);
@@ -1591,6 +1584,7 @@ fn rq(rid: &str, work: &str, hosts: &[&str], until: Option<&str>) -> EnsureReque
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 

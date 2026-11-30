@@ -136,17 +136,29 @@ pub(crate) const REQUEST_EPOCH_ARG: &str = "request_epoch";
 ///
 /// # Errors
 /// clap's refusal, as [`Cli::try_parse_from`].
+/// The command line as parsed: `Cli`'s, with ⟨M09 review S4-02⟩ `shell init --help` ending
+/// in the startup-file lines that name this executable by its full path.
+fn command() -> clap::Command {
+    use clap::CommandFactory as _;
+    let cmd = Cli::command();
+    match crate::activate_cmd::rc_lines_help() {
+        Some(lines) => cmd.mut_subcommand("shell", |shell| {
+            shell.mut_subcommand("init", |init| init.after_long_help(lines))
+        }),
+        None => cmd,
+    }
+}
+
 pub fn parse_args<I, T>(argv: I) -> Result<Cli, clap::Error>
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
-    use clap::{CommandFactory as _, FromArgMatches as _};
-    let mut matches = Cli::command().try_get_matches_from(argv)?;
+    use clap::FromArgMatches as _;
+    let mut matches = command().try_get_matches_from(argv)?;
     let epoch = kept_request_epoch(&matches);
     // As `Cli::try_parse_from` does: a matching error is formatted with the command.
-    let mut cli =
-        Cli::from_arg_matches_mut(&mut matches).map_err(|e| e.format(&mut Cli::command()))?;
+    let mut cli = Cli::from_arg_matches_mut(&mut matches).map_err(|e| e.format(&mut command()))?;
     cli.request_epoch = epoch;
     Ok(cli)
 }
@@ -274,7 +286,7 @@ pub enum Command {
         /// Subject: capabilities|environments|profiles|destinations|bindings|grants|operations|decisions
         /// (also identities|projections), or `request` with a request ID.
         subject: String,
-        // ⟨rev7⟩ U0-Q7: `inspect request <REQUEST_ID>` (a skeleton until its unit lands).
+        // ⟨rev7⟩ U0-Q7: `inspect request <REQUEST_ID>` (M07 W10 Q7).
         /// With `request`: the request ID whose state to show.
         #[arg(value_name = "REQUEST_ID")]
         id: Option<String>,
@@ -781,7 +793,17 @@ pub enum AccessCommand {
     /// Drop this consumer's reference to a binding.
     Release {
         /// Binding ID.
-        binding_id: String,
+        #[arg(
+            required_unless_present = "request_ref",
+            conflicts_with = "request_ref"
+        )]
+        binding_id: Option<String>,
+        // ⟨rev7; M07 W10 Q7; ADR-0006 §19.5 Q7; ruling R1 of 2026-11-29⟩ A reference to an
+        // earlier request, never this release's own key (that is `--request-id`).
+        /// Release the binding your request under this request ID made (a `run`'s or
+        /// `connect`'s, or an `ensure`'s) instead of naming the binding.
+        #[arg(long, value_name = "REQUEST_ID")]
+        request_ref: Option<String>,
         /// Idempotency request ID: a retry with the same one is checked as the same request.
         /// Without it the release has none (releasing a binding again changes nothing).
         #[arg(long)]
@@ -1625,6 +1647,10 @@ pub struct ActivateArgs {
 #[derive(Debug, Subcommand)]
 pub enum ShellCommand {
     /// Print the shell integration script for `zsh`, `bash` or `powershell`.
+    ///
+    /// The script runs the `heimdall` that printed it, by its full path. If you move or
+    /// reinstall `heimdall` to another path, run `heimdall shell init` again; the old hook
+    /// stays silent.
     Init {
         /// The shell.
         #[arg(value_enum)]
@@ -1820,18 +1846,245 @@ fn usage_message(kind: clap::error::ErrorKind) -> &'static str {
 /// Help and version are successes: clap's human text on stdout, exit 0, also
 /// with `--json`. Every other failure is a usage error, exit 2: with `--json`
 /// exactly one `USAGE_ERROR` envelope (effect `none`, `next.action`
-/// `fix_request`) on stdout; in both modes clap's diagnostic goes to stderr,
-/// sanitized for the terminal.
+/// `fix_request`) on stdout; in both modes a value-free diagnostic goes to
+/// stderr ([`usage_diagnostic`]; review S1-03), never clap's own text, which
+/// repeats the offending token.
 pub fn parse_failure(err: &clap::Error, json: bool) -> ExitCode {
     if !err.use_stderr() {
         let _ = err.print();
         return ExitCode::Success;
     }
-    output::diagnostic(err.render().to_string().trim_end());
+    // ⟨M09 review S1-03; ruled 2026-11-26⟩ With `--json` the value-free envelope on stdout is
+    // the whole answer: nothing goes to stderr. Without it, a value-free human diagnostic (the
+    // error's kind and names this command line defines, never what the user typed).
     if json {
         output::emit(&usage(usage_message(err.kind())), true);
+    } else {
+        let argv: Vec<OsString> = std::env::args_os().collect();
+        output::diagnostic(usage_diagnostic(err, &argv).trim_end());
     }
     ExitCode::Usage
+}
+
+/// Every name this command line defines: argument forms (`--long`, `-s`, clap's
+/// `--long <VALUE>` and `<POSITIONAL>` renderings and their aliases), command
+/// names, aliases and full command paths, and the declared possible values. A
+/// string is repeated in a diagnostic only when it is one of these; whatever the
+/// user typed otherwise is never printed (review S1-03; spec §7.3, A33).
+struct KnownNames {
+    names: std::collections::BTreeSet<String>,
+    values: std::collections::BTreeSet<String>,
+}
+
+impl KnownNames {
+    fn of(cmd: &clap::Command) -> Self {
+        let mut known = Self {
+            names: std::collections::BTreeSet::new(),
+            values: std::collections::BTreeSet::new(),
+        };
+        known.collect(cmd);
+        known
+    }
+
+    fn collect(&mut self, cmd: &clap::Command) {
+        self.names.insert(cmd.get_name().to_owned());
+        self.names.extend(cmd.get_all_aliases().map(str::to_owned));
+        if let Some(bin) = cmd.get_bin_name() {
+            self.names.insert(bin.to_owned());
+        }
+        for arg in cmd.get_arguments() {
+            let shown = arg.to_string();
+            if arg.is_positional() {
+                // A required group lists a positional without its brackets.
+                self.names.insert(
+                    shown
+                        .trim_start_matches('<')
+                        .trim_end_matches(['>', '.'])
+                        .to_owned(),
+                );
+            }
+            self.names.insert(shown);
+            if let Some(long) = arg.get_long() {
+                self.names.insert(format!("--{long}"));
+            }
+            for long in arg.get_all_aliases().unwrap_or_default() {
+                self.names.insert(format!("--{long}"));
+            }
+            if let Some(short) = arg.get_short() {
+                self.names.insert(format!("-{short}"));
+            }
+            for short in arg.get_all_short_aliases().unwrap_or_default() {
+                self.names.insert(format!("-{short}"));
+            }
+            for value in arg.get_possible_values() {
+                self.values
+                    .extend(value.get_name_and_aliases().map(str::to_owned));
+            }
+        }
+        for sub in cmd.get_subcommands() {
+            self.collect(sub);
+        }
+    }
+
+    /// Whether `s` is a name of this CLI: one of [`Self::names`], or clap's rendering
+    /// of a required group (`<a|b>`) made only of such names.
+    fn is_name(&self, s: &str) -> bool {
+        self.names.contains(s)
+            || s.strip_prefix('<')
+                .and_then(|g| g.strip_suffix('>'))
+                .is_some_and(|g| g.contains('|') && g.split('|').all(|n| self.names.contains(n)))
+    }
+
+    /// The context items of `kind` that are names of this CLI, in clap's order. A
+    /// context kind that carries user input (`InvalidValue`, `SuggestedValue`,
+    /// `Suggested`, `Custom`, `Usage`) is never asked for; `InvalidArg` and
+    /// `InvalidSubcommand`, which can be the user's own token, pass only when they
+    /// are such a name.
+    fn context(&self, err: &clap::Error, kind: clap::error::ContextKind) -> Vec<String> {
+        use clap::error::ContextValue as V;
+        let items: Vec<&str> = match err.get(kind) {
+            Some(V::String(s)) => vec![s.as_str()],
+            Some(V::Strings(list)) => list.iter().map(String::as_str).collect(),
+            _ => Vec::new(),
+        };
+        items
+            .into_iter()
+            .filter(|s| self.is_name(s))
+            .map(|s| format!("'{s}'"))
+            .collect()
+    }
+
+    /// The declared possible values clap listed for an invalid value.
+    fn valid_values(&self, err: &clap::Error) -> Vec<String> {
+        use clap::error::{ContextKind, ContextValue as V};
+        match err.get(ContextKind::ValidValue) {
+            Some(V::Strings(list)) => list
+                .iter()
+                .filter(|v| self.values.contains(v.as_str()))
+                .cloned()
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+/// The command a failed command line was in: the root, descended through every
+/// token (before a bare `--`) that names a subcommand of the command reached so far.
+/// Only defined names are matched, so the result never depends on a value's text.
+fn failed_command<'a>(root: &'a clap::Command, argv: &[OsString]) -> &'a clap::Command {
+    let mut at = root;
+    for token in argv.iter().skip(1).take_while(|a| *a != "--") {
+        let Some(token) = token.to_str() else {
+            continue;
+        };
+        if let Some(sub) = at.find_subcommand(token) {
+            at = sub;
+        }
+    }
+    at
+}
+
+/// The value-free human diagnostic for a usage error (review S1-03; spec §7.3, A33;
+/// ADR-0006 review C01–C03): the kind of error, the argument's or command's name
+/// when it is one this CLI defines ([`KnownNames`]), the usage of the command the
+/// line was in (rendered from the definition, not from clap's error), and the help
+/// hint. Never a value the user supplied, and never clap's rendered error, whose
+/// text repeats the offending token: an unknown flag, an unexpected positional or a
+/// rejected value may be a passphrase pasted in the wrong place.
+fn usage_diagnostic(err: &clap::Error, argv: &[OsString]) -> String {
+    use clap::CommandFactory as _;
+    use clap::error::{ContextKind as C, ErrorKind as K};
+    let mut root = Cli::command();
+    root.build();
+    let known = KnownNames::of(&root);
+    let mut at = failed_command(&root, argv).clone();
+    let path = at
+        .get_bin_name()
+        .unwrap_or_else(|| root.get_name())
+        .to_owned();
+    if err.kind() == K::DisplayHelpOnMissingArgumentOrSubcommand {
+        // clap's text here is the command's help, rendered from the definition alone.
+        return at.render_help().to_string();
+    }
+    let first = |kind: C| known.context(err, kind).into_iter().next();
+    let all = |kind: C| known.context(err, kind).join(", ");
+    let mut lines = Vec::new();
+    match err.kind() {
+        K::UnknownArgument => {
+            lines.push(match first(C::InvalidArg) {
+                Some(name) => format!("error: the argument {name} is not accepted here"),
+                None => "error: an unexpected argument was given (not repeated here)".to_owned(),
+            });
+            if let Some(similar) = first(C::SuggestedArg) {
+                lines.push(format!("  tip: a similar argument exists: {similar}"));
+            }
+        }
+        K::InvalidSubcommand => {
+            lines.push("error: unknown command (not repeated here)".to_owned());
+            let similar = all(C::SuggestedSubcommand);
+            if !similar.is_empty() {
+                lines.push(format!("  tip: a similar command exists: {similar}"));
+            }
+        }
+        K::MissingRequiredArgument => {
+            let missing = all(C::InvalidArg);
+            lines.push(if missing.is_empty() {
+                "error: missing required argument".to_owned()
+            } else {
+                format!("error: missing required argument: {missing}")
+            });
+        }
+        K::MissingSubcommand => {
+            lines.push(format!("error: '{path}' needs a subcommand"));
+            let commands = all(C::ValidSubcommand);
+            if !commands.is_empty() {
+                lines.push(format!("  subcommands: {commands}"));
+            }
+        }
+        K::InvalidValue | K::ValueValidation => {
+            lines.push(match first(C::InvalidArg) {
+                Some(name) => format!("error: invalid value for {name} (not repeated here)"),
+                None => "error: invalid argument value (not repeated here)".to_owned(),
+            });
+            let valid = known.valid_values(err);
+            if !valid.is_empty() {
+                lines.push(format!("  [possible values: {}]", valid.join(", ")));
+            }
+        }
+        K::NoEquals => lines.push(match first(C::InvalidArg) {
+            Some(name) => format!("error: {name} needs its value after '='"),
+            None => "error: an argument needs its value after '='".to_owned(),
+        }),
+        K::TooManyValues => lines.push(match first(C::InvalidArg) {
+            Some(name) => format!("error: unexpected value for {name} (not repeated here)"),
+            None => "error: unexpected value (not repeated here)".to_owned(),
+        }),
+        K::TooFewValues | K::WrongNumberOfValues => {
+            lines.push(match first(C::InvalidArg) {
+                Some(name) => {
+                    format!("error: wrong number of values for {name} (not repeated here)")
+                }
+                None => "error: wrong number of values (not repeated here)".to_owned(),
+            });
+        }
+        K::InvalidUtf8 => lines.push("error: an argument is not valid UTF-8".to_owned()),
+        K::ArgumentConflict => {
+            let one = first(C::InvalidArg).or_else(|| first(C::InvalidSubcommand));
+            let other = all(C::PriorArg);
+            lines.push(match one {
+                Some(one) if !other.is_empty() => {
+                    format!("error: {one} cannot be used with {other}")
+                }
+                _ => "error: conflicting arguments".to_owned(),
+            });
+        }
+        _ => lines.push(format!("error: {}", usage_message(err.kind()))),
+    }
+    lines.push(String::new());
+    lines.push(at.render_usage().to_string());
+    lines.push(String::new());
+    lines.push(format!("For more information, try '{path} --help'."));
+    lines.join("\n")
 }
 
 /// Dispatch a parsed command and return the process exit code.
@@ -1882,11 +2135,8 @@ pub fn dispatch(cli: Cli) -> ExitCode {
         // ⟨M08 U6b⟩ ADR-0014 §5.1, H1: the support bundle, before any runtime contact (it
         // never starts or asks the runtime).
         Some(Command::Support(command)) => return crate::support_cmd::run(&ctx, command),
-        // ⟨rev7⟩ U0-Q7: a skeleton, whatever its flags (the ruling on ASK-H3), before any
-        // runtime contact, home creation or file read.
-        Some(Command::Inspect { ref subject, .. }) if subject == "request" => {
-            return crate::rev7_cmd::not_available(&ctx);
-        }
+        // ⟨M07 W10 Q7⟩ `inspect request <REQUEST_ID>` is served (`run_client`), no longer a
+        // skeleton.
         // M02 commands: each handler owns its command (all wired in wave 4).
         Some(Command::Setup(args)) => return setup_cmd::run(&ctx, args),
         Some(Command::Connect(args)) => return connect_cmd::run(&ctx, args),
@@ -2063,6 +2313,18 @@ async fn one(ctx: &Ctx, allow_start: bool, request: Request) -> Result<Done, Don
     Ok(Done::of(client.request(request).await))
 }
 
+/// ⟨PC4b⟩ A list output (never starts the runtime): the whole list of `subject`, read by
+/// traversal (`client::traverse_request`) and answered as its whole read was.
+async fn traverse_one(ctx: &Ctx, subject: InspectSubject) -> Result<Done, Done> {
+    let mut client = session(ctx, false).await?;
+    let whole = crate::client::traversal_of(subject);
+    Ok(Done::of(
+        crate::client::traverse_request(&mut client, whole, None)
+            .await
+            .unwrap_or_else(|refused| *refused),
+    ))
+}
+
 async fn run_client(ctx: &Ctx, command: Command) -> Result<Done, Done> {
     match command {
         // ⟨M03⟩ wave 5 (U12, F14; U-R1): pending chores (`time_confirmation_after_reboot`
@@ -2080,13 +2342,24 @@ async fn run_client(ctx: &Ctx, command: Command) -> Result<Done, Done> {
             for_duration,
             require,
         } => {
-            // ⟨rev7⟩ Only `inspect request` takes an ID (answered before this, in `dispatch`).
-            if id.is_some() {
-                return Err(Done::of(usage("only `inspect request` takes an ID")));
-            }
             let subject: InspectSubject =
                 serde_json::from_value(serde_json::Value::String(subject))
                     .map_err(|_| Done::of(usage("unknown inspect subject")))?;
+            // ⟨rev7; M07 W10 Q7⟩ Only `inspect request` takes an ID, and it needs one; it takes
+            // no preview.
+            let request_id = match (subject, id) {
+                (InspectSubject::Request, Some(id)) if preview.is_none() => {
+                    Some(parse("request ID", RequestId::parse, &id)?)
+                }
+                (InspectSubject::Request, Some(_)) => {
+                    return Err(Done::of(usage("inspect request takes no --preview")));
+                }
+                (InspectSubject::Request, None) => {
+                    return Err(Done::of(usage("inspect request needs a request ID")));
+                }
+                (_, Some(_)) => return Err(Done::of(usage("only `inspect request` takes an ID"))),
+                (_, None) => None,
+            };
             let preview = match preview {
                 None => {
                     if require.any() {
@@ -2116,6 +2389,9 @@ async fn run_client(ctx: &Ctx, command: Command) -> Result<Done, Done> {
                     preview,
                     cwd: None,
                     redact: false,
+                    select: None,
+                    page: None,
+                    request_id,
                 }),
             )
             .await
@@ -2123,17 +2399,7 @@ async fn run_client(ctx: &Ctx, command: Command) -> Result<Done, Done> {
         Command::Access(a) => access(ctx, a).await,
         Command::Operation(o) => operation(ctx, o).await,
         Command::Decision(DecisionCommand::List) => {
-            one(
-                ctx,
-                false,
-                Request::Inspect(InspectRequest {
-                    subject: InspectSubject::Decisions,
-                    preview: None,
-                    cwd: None,
-                    redact: false,
-                }),
-            )
-            .await
+            traverse_one(ctx, InspectSubject::Decisions).await
         }
         Command::Decision(DecisionCommand::Approve { decision_id }) => {
             decide_command(ctx, &decision_id, Verdict::Approve).await
@@ -2147,6 +2413,50 @@ async fn run_client(ctx: &Ctx, command: Command) -> Result<Done, Done> {
     }
 }
 
+/// ⟨rev7; D1, PC2⟩ `heimdall status --json`'s typed view from the runtime's `inspect
+/// operations` and `inspect decisions` answers: `counts` read as typed rows (`None` when
+/// they do not read), and the two lists counted. `chores` is added after this, by
+/// `doctor_cmd::with_status_chores`, which also words them into an error.
+fn status_view(
+    environment_id: &heimdall_contract::ids::EnvironmentId,
+    operations: &serde_json::Value,
+    decisions: &serde_json::Value,
+) -> Option<heimdall_contract::views::status::StatusView> {
+    let count = |v: &serde_json::Value, k: &str| {
+        let n = v.get(k).and_then(|a| a.as_array()).map_or(0, Vec::len);
+        u64::try_from(n).unwrap_or(u64::MAX)
+    };
+    Some(heimdall_contract::views::status::StatusView {
+        running: true,
+        environment_id: environment_id.clone(),
+        operation_counts: serde_json::from_value(operations.get("counts")?.clone()).ok()?,
+        open_operations: count(operations, "operations"),
+        pending_decisions: count(decisions, "decisions"),
+        chores: Vec::new(),
+    })
+}
+
+/// ⟨rev7; ADR-0006 §9, §19.10⟩ `status`'s data from the runtime's two answers, or the refusal.
+/// A peer document that does not parse under the agreed schema major (the handshake agreed the
+/// major, but `counts` do not read as typed rows: `OperationState` is exhaustive, so a new state
+/// would have raised the major) is the incompatible-peer refusal, `SCHEMA_UNSUPPORTED` with its
+/// default next action: never an empty count, never `INTERNAL_ERROR`.
+fn status_data(
+    environment_id: &heimdall_contract::ids::EnvironmentId,
+    operations: &serde_json::Value,
+    decisions: &serde_json::Value,
+) -> Result<serde_json::Value, Envelope<heimdall_contract::envelope::ErrorData>> {
+    let view = status_view(environment_id, operations, decisions).ok_or_else(|| {
+        error(
+            Code::SchemaUnsupported,
+            "the runtime's operation counts do not parse under the agreed schema: this client and \
+             the runtime do not match; update the one that is older",
+        )
+    })?;
+    serde_json::to_value(view)
+        .map_err(|_| error(Code::InternalError, "the status could not be rendered"))
+}
+
 async fn status(ctx: &Ctx) -> Result<Done, Done> {
     let mut client = session(ctx, false).await?;
     let inspect = |subject| {
@@ -2155,25 +2465,32 @@ async fn status(ctx: &Ctx) -> Result<Done, Done> {
             preview: None,
             cwd: None,
             redact: false,
+            select: None,
+            page: None,
+            request_id: None,
         })
     };
     let ops = client.request(inspect(InspectSubject::Operations)).await;
     if !ops.code.is_success() {
         return Ok(Done::of(ops));
     }
-    let decisions = client.request(inspect(InspectSubject::Decisions)).await;
-    if !decisions.code.is_success() {
-        return Ok(Done::of(decisions));
-    }
-    let count =
-        |v: &serde_json::Value, k: &str| v.get(k).and_then(|a| a.as_array()).map_or(0, Vec::len);
-    let mut env = Envelope::ok(serde_json::json!({
-        "running": true,
-        "environment_id": client.server().environment_id,
-        "operation_counts": ops.data.get("counts").cloned().unwrap_or_default(),
-        "open_operations": count(&ops.data, "operations"),
-        "pending_decisions": count(&decisions.data, "decisions"),
-    }));
+    // ⟨PC4b⟩ Every pending decision, by traversal (the list is counted).
+    let decisions = match crate::client::traverse_request(
+        &mut client,
+        crate::client::traversal_of(InspectSubject::Decisions),
+        None,
+    )
+    .await
+    {
+        Ok(env) => env,
+        Err(refused) => return Ok(Done::of(*refused)),
+    };
+    // ⟨rev7; D1, PC2⟩ The typed view (`status`).
+    let data = match status_data(&client.server().environment_id, &ops.data, &decisions.data) {
+        Ok(data) => data,
+        Err(refused) => return Ok(Done::of(error_value(refused))),
+    };
+    let mut env = Envelope::ok(data);
     env.warnings = ops.warnings;
     if !ctx.json {
         // Use the expiry flag computed by the runtime.
@@ -2185,22 +2502,42 @@ async fn status(ctx: &Ctx) -> Result<Done, Done> {
             .count()
             .into();
         let mut listings = serde_json::Map::new();
-        for (key, subject) in [
-            ("environments", InspectSubject::Environments),
-            ("bindings", InspectSubject::Bindings),
-            ("grants", InspectSubject::Grants),
-            ("capabilities", InspectSubject::Capabilities),
-            ("policies", InspectSubject::Policies),
+        // ⟨PC4b⟩ The lists, each read by traversal (only their items are shown); the
+        // capabilities, not a list, by their whole read.
+        let own = client.server().environment_id.clone();
+        let capabilities = inspect(InspectSubject::Capabilities);
+        let answer = client.request(capabilities).await;
+        if answer.code.is_success() {
+            listings.insert("capabilities".to_owned(), answer.data);
+        }
+        for (key, whole) in [
+            (
+                "environments",
+                crate::client::traversal_of(InspectSubject::Environments),
+            ),
+            (
+                "bindings",
+                crate::client::traversal_of(InspectSubject::Bindings),
+            ),
+            (
+                "grants",
+                crate::client::traversal_of(InspectSubject::Grants),
+            ),
+            (
+                "policies",
+                crate::client::traversal_of(InspectSubject::Policies),
+            ),
         ] {
-            let request = inspect(subject);
-            if request
+            if Request::Inspect(whole.clone())
                 .required_capability()
                 .is_some_and(|needed| !client.server().capabilities.contains(needed))
             {
                 continue;
             }
-            let answer = client.request(request).await;
-            if answer.code.is_success() {
+            if let Ok(answer) =
+                crate::client::traverse_request(&mut client, whole, Some(&own)).await
+                && answer.code.is_success()
+            {
                 listings.insert(key.to_owned(), answer.data);
             }
         }
@@ -2222,27 +2559,28 @@ async fn access(ctx: &Ctx, command: AccessCommand) -> Result<Done, Done> {
         AccessCommand::Allow(_) | AccessCommand::Stop(_) | AccessCommand::DefaultProfile(_) => {
             Err(Done::of(usage("unsupported command")))
         }
-        // ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ `--request-id` is optional, and minted by no one: a
-        // release without it is sent as before. `--request-epoch` travels as every command's
-        // (`Ctx::request_epoch`).
+        // ⟨M07 W10 Q7; ruling R1⟩ `--request-ref` names the binding by the request that made
+        // it (ADR-0006 §19.5 Q7). ⟨M08 W4 U2b-3a; U0-Q7(a)⟩ `--request-id` is optional, and
+        // minted by no one: a release without it is sent as before. `--request-epoch` travels
+        // as every command's (`Ctx::request_epoch`).
         AccessCommand::Release {
             binding_id,
+            request_ref,
             request_id,
             request_epoch: _,
         } => {
-            let binding_id = parse("binding ID", BindingId::parse, &binding_id)?;
-            let request_id = request_id
-                .map(|r| parse("request ID", RequestId::parse, &r))
-                .transpose()?;
-            one(
-                ctx,
-                true,
-                Request::Release(ReleaseRequest {
-                    binding_id,
-                    request_id,
-                }),
-            )
-            .await
+            let req = ReleaseRequest {
+                binding_id: binding_id
+                    .map(|b| parse("binding ID", BindingId::parse, &b))
+                    .transpose()?,
+                request_id: request_id
+                    .map(|r| parse("request ID", RequestId::parse, &r))
+                    .transpose()?,
+                request_ref: request_ref
+                    .map(|r| parse("request reference", RequestId::parse, &r))
+                    .transpose()?,
+            };
+            one(ctx, true, Request::Release(req)).await
         }
         AccessCommand::Revoke {
             grant_id,
@@ -2273,6 +2611,7 @@ async fn access(ctx: &Ctx, command: AccessCommand) -> Result<Done, Done> {
                 work_id: parse("work ID", WorkId::parse, &a.work_id)?,
                 request_id: parse("request ID", RequestId::parse, &a.request_id)?,
                 required_capabilities: RequiredCapabilities::default(),
+                launch_step: false,
             };
             one(ctx, true, Request::Delegate(request)).await
         }
@@ -2403,6 +2742,7 @@ async fn ensure(ctx: &Ctx, a: EnsureArgs) -> Result<Done, Done> {
         context: None,
         covered_only: false,
         pair_issuers,
+        launch_step: false,
     };
     let is_async = a.r#async;
     let mut client = session(ctx, true).await?;
@@ -2449,6 +2789,18 @@ pub(crate) trait Session {
     }
     /// Send `Attend` for this session.
     async fn attend(&mut self) -> Envelope<serde_json::Value>;
+    /// ⟨rev7⟩ Whether the session negotiated `pages/1`, so a point lookup may be sent
+    /// (`client::lookup`). The unit tests' fakes answer `select` (`client::answered`).
+    fn serves_pages(&self) -> bool {
+        true
+    }
+    /// ⟨PC4c⟩ This runtime's own environment ID, from the session's hello (ruled
+    /// 2026-11-29: a flow that needs it takes it from here, never from a whole `inspect
+    /// environments`). `None` for a session that knows no hello (a unit-test fake that
+    /// scripts none); a flow that needs the ID then offers nothing.
+    fn environment_id(&self) -> Option<EnvironmentId> {
+        None
+    }
 }
 
 impl Session for Client {
@@ -2457,6 +2809,12 @@ impl Session for Client {
     }
     async fn attend(&mut self) -> Envelope<serde_json::Value> {
         Client::attend(self).await
+    }
+    fn serves_pages(&self) -> bool {
+        Client::serves_pages(self)
+    }
+    fn environment_id(&self) -> Option<EnvironmentId> {
+        Some(self.server().environment_id.clone())
     }
 }
 
@@ -2748,26 +3106,18 @@ pub(crate) async fn confirm_and_decide<S: Session, P: Prompter>(
     let Ok(decision_id) = DecisionId::parse(decision) else {
         return usage("invalid decision reference");
     };
-    let listing = s
-        .request(Request::Inspect(InspectRequest {
-            subject: InspectSubject::Decisions,
-            preview: None,
-            cwd: None,
-            redact: false,
-        }))
-        .await;
-    if !listing.code.is_success() {
-        return listing;
-    }
-    let record = listing
-        .data
-        .get("decisions")
-        .and_then(|d| d.as_array())
-        .and_then(|list| {
-            list.iter()
-                .find(|d| d.get("decision_id").and_then(|v| v.as_str()) == Some(decision))
-                .cloned()
-        });
+    // ⟨rev7⟩ The decision by a point lookup of exactly its ID (ADR-0013 §6.3).
+    let record = match crate::client::lookup(
+        s,
+        InspectSubject::Decisions,
+        &[decision.to_owned()],
+        &[],
+    )
+    .await
+    {
+        Ok(found) => found.item("decision_id", decision).cloned(),
+        Err(e) => return *e,
+    };
     if answered.is_some()
         && record
             .as_ref()
@@ -2978,65 +3328,122 @@ async fn confirm_time_flow<S: Session, P: Prompter>(s: &mut S, p: &mut P, ctx: &
 
 /// `operation events --follow`: the subscription envelope, then one event per
 /// line until `--max-events`, Ctrl-C (exit 0), the runtime going away (exit 5,
-/// `SERVICE_UNAVAILABLE`) or a subscription-ending resync (exit 6).
+/// `SERVICE_UNAVAILABLE`) or a resync (exit 6). ⟨rev7; PC9⟩ Every gap ends the stream
+/// (ADR-0013 §4, §5.4): a `resync_required` event (`subscriber_lagged`, `history_trimmed`
+/// or `event_too_large`) is the last line. ⟨D6⟩ The head carries `backlog` (a backlog
+/// start: exactly the backlog lines that follow) or, for a snapshot start from a cursor,
+/// `resync_reason`.
 async fn follow_events(
     ctx: &Ctx,
     cursor: Option<String>,
     operation: Option<String>,
     max_events: Option<u64>,
 ) -> ExitCode {
-    let fail = |env: Envelope<serde_json::Value>| {
-        output::emit(&env, ctx.json);
+    let json = ctx.json;
+    let mut print = |line: FollowLine<'_>| match line {
+        FollowLine::Envelope(env) => output::emit(env, json),
+        FollowLine::Event(value, human) => output::emit_line(value, human, json),
+    };
+    let fail = |env: Envelope<serde_json::Value>, print: &mut dyn FnMut(FollowLine<'_>)| {
+        print(FollowLine::Envelope(&env));
         output::exit_code_for(env.code, false)
     };
     let operation_id = match operation.as_deref().map(OperationId::parse).transpose() {
         Ok(o) => o,
-        Err(_) => return fail(usage("invalid operation ID")),
+        Err(_) => return fail(usage("invalid operation ID"), &mut print),
     };
     let mut client = match connect(ctx, false).await {
         Ok(c) => c,
-        Err(e) => return fail(error_value(*e)),
+        Err(e) => return fail(error_value(*e), &mut print),
     };
     let filter = EventFilter {
         operation_id,
         types: Vec::new(),
     };
-    let start = match client.raw().subscribe(filter, cursor.map(Cursor)).await {
+    follow_stream(
+        client.raw(),
+        filter,
+        cursor.map(Cursor),
+        max_events,
+        &mut print,
+    )
+    .await
+}
+
+/// One line `operation events --follow` prints: an envelope (the head, or the one error),
+/// or an event with its human form.
+enum FollowLine<'a> {
+    Envelope(&'a Envelope<serde_json::Value>),
+    Event(&'a serde_json::Value, &'a str),
+}
+
+/// `--follow` on a connected session (ADR-0013 §4 stream grammar): subscribe, print the
+/// head, then one line per event until `--max-events` or Ctrl-C (0), a transport failure
+/// or `Goodbye` (its terminal error envelope and class), or a `resync_required` event,
+/// which is the last line (exit 6).
+async fn follow_stream<S>(
+    client: &mut heimdall_ipc::session::ControlClient<S>,
+    filter: EventFilter,
+    from: Option<Cursor>,
+    max_events: Option<u64>,
+    print: &mut dyn FnMut(FollowLine<'_>),
+) -> ExitCode
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send,
+{
+    let mut fail = |env: Envelope<serde_json::Value>| {
+        print(FollowLine::Envelope(&env));
+        output::exit_code_for(env.code, false)
+    };
+    let start = match client.subscribe(filter, from).await {
         Ok(s) => s,
         Err(e) => return fail(error_value(transport_failure_envelope(&e, false))),
     };
-    let (subscription, boundary, snapshot) = match start {
+    let (subscription, boundary, snapshot, backlog, resync_reason) = match start {
         SubscribeOutcome::Refused(env) => return fail(*env),
         SubscribeOutcome::Subscribed {
             subscription,
             cursor,
             snapshot,
-        } => (subscription, cursor, snapshot),
+            backlog,
+            resync_reason,
+        } => (subscription, cursor, snapshot, backlog, resync_reason),
     };
-    let mut head = Envelope::ok(serde_json::json!({
+    let mut data = serde_json::json!({
         "subscription": subscription,
         "cursor": boundary,
         "snapshot": snapshot,
-    }));
+    });
+    if let Some(n) = backlog {
+        data["backlog"] = n.into();
+    }
+    if let Some(reason) = resync_reason {
+        data["resync_reason"] = reason.as_str().into();
+    }
+    let mut head = Envelope::ok(data);
     head.state = OperationState::Running;
     head.next = Some(NextAction {
         action: "observe".to_owned(),
         cursor: Some(boundary.clone()),
         ..NextAction::default()
     });
-    output::emit(&head, ctx.json);
+    print(FollowLine::Envelope(&head));
     let mut printed: u64 = 0;
     loop {
         if max_events.is_some_and(|m| printed >= m) {
             return ExitCode::Success;
         }
         let next = tokio::select! {
-            r = client.raw().next_event() => r,
+            r = client.next_event() => r,
             _ = tokio::signal::ctrl_c() => return ExitCode::Success,
         };
         let event = match next {
             Ok((_, event)) => event,
-            Err(e) => return fail(error_value(transport_failure_envelope(&e, false))),
+            Err(e) => {
+                let env = error_value(transport_failure_envelope(&e, false));
+                print(FollowLine::Envelope(&env));
+                return output::exit_code_for(env.code, false);
+            }
         };
         let value = serde_json::to_value(&event).unwrap_or_default();
         let kind = value.get("type").and_then(|t| t.as_str()).unwrap_or("?");
@@ -3050,11 +3457,10 @@ async fn follow_events(
                 .map_or_else(String::new, |o| format!("operation={o}")),
             event.cursor.0
         );
-        output::emit_line(&value, &human, ctx.json);
+        print(FollowLine::Event(&value, &human));
         printed += 1;
-        if event.event_type == EventType::ResyncRequired
-            && event.payload.get("subscription_ended") == Some(&serde_json::Value::Bool(true))
-        {
+        // ⟨rev7; PC9⟩ Every gap ends the stream: the resync is the last line, exit 6.
+        if event.event_type == EventType::ResyncRequired {
             return Code::ResyncRequired.exit_code();
         }
     }
@@ -3184,6 +3590,202 @@ mod tree_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ⟨rev7; ADR-0013 §4, §5.4; PC6, PC9⟩ `--follow` over a real session whose dispatcher
+    /// starts every subscription with `backlog` events after the cursor and hands the test
+    /// its live channel.
+    #[allow(clippy::unwrap_used, clippy::expect_used)]
+    mod follow {
+        use std::sync::Arc;
+
+        use heimdall_contract::SchemaVersion;
+        use heimdall_contract::envelope::ErrorData;
+        use heimdall_contract::event::{Event, ResyncReason};
+        use heimdall_contract::ids::{EnvironmentId, EventId};
+        use heimdall_contract::ipc::{PeerInfo, PrincipalInfo};
+        use heimdall_contract::request::{InteractionMode, Request};
+        use heimdall_ipc::session::{
+            ConnectionLimits, ControlClient, ControlConnection, Dispatcher, LiveEvent, SessionInfo,
+            SubscriptionStart,
+        };
+        use tokio::sync::broadcast;
+        use tokio_util::sync::CancellationToken;
+
+        use super::*;
+
+        fn env() -> EnvironmentId {
+            EnvironmentId::from_random_bytes([7; 16])
+        }
+
+        fn event(seq: u64, event_type: EventType, payload: serde_json::Value) -> Event {
+            let mut id = [0u8; 16];
+            id[..8].copy_from_slice(&seq.to_be_bytes());
+            Event {
+                schema_version: SchemaVersion::current(),
+                event_id: EventId::from_random_bytes(id),
+                event_type,
+                environment_id: env(),
+                operation_id: None,
+                resource: None,
+                timestamp: Timestamp::UNIX_EPOCH,
+                cursor: Cursor(format!("c{seq}")),
+                payload,
+            }
+        }
+
+        #[derive(Clone)]
+        struct Stream {
+            live: broadcast::Sender<Arc<LiveEvent>>,
+            backlog: u64,
+        }
+
+        #[async_trait::async_trait]
+        impl Dispatcher for Stream {
+            async fn dispatch(&self, _: &SessionInfo, _: Request) -> Envelope<serde_json::Value> {
+                Envelope::ok(serde_json::json!({}))
+            }
+
+            async fn subscribe(
+                &self,
+                _: &SessionInfo,
+                _: EventFilter,
+                from: Option<Cursor>,
+            ) -> Result<SubscriptionStart, Box<Envelope<ErrorData>>> {
+                let backlog: Vec<Event> = (1..=self.backlog)
+                    .map(|n| event(n, EventType::GrantStateChanged, serde_json::json!({})))
+                    .collect();
+                Ok(SubscriptionStart {
+                    cursor: Cursor(format!("c{}", self.backlog)),
+                    boundary_seq: self.backlog,
+                    snapshot: None,
+                    resync_reason: from.is_none().then_some(ResyncReason::CursorInvalid),
+                    backlog,
+                    live: self.live.subscribe(),
+                    cursor_for: Arc::new(|seq| Cursor(format!("c{seq}"))),
+                })
+            }
+        }
+
+        /// Run `--follow` from `c0` against [`Stream`]; `feed` sends live events once the
+        /// head is out. Every printed line, and the exit.
+        async fn follow(
+            backlog: u64,
+            feed: impl FnOnce(&broadcast::Sender<Arc<LiveEvent>>) + Send + 'static,
+        ) -> (Vec<serde_json::Value>, ExitCode) {
+            let (live, _) =
+                broadcast::channel(heimdall_contract::ipc::EVENT_BUFFER_PER_SUBSCRIPTION);
+            let dispatcher = Stream {
+                live: live.clone(),
+                backlog,
+            };
+            let (server, stream) = tokio::io::duplex(1 << 20);
+            let stop = CancellationToken::new();
+            let serving = stop.clone();
+            tokio::spawn(async move {
+                let _ = ControlConnection::new(server, ConnectionLimits::default())
+                    .with_server_identity(
+                        env(),
+                        PeerInfo {
+                            name: "heimdall".into(),
+                            version: "test".into(),
+                        },
+                    )
+                    .serve(PrincipalInfo::OsUserUnix { uid: 501 }, dispatcher, serving)
+                    .await;
+            });
+            let mut client = ControlClient::handshake(
+                stream,
+                PeerInfo {
+                    name: "follow-test".into(),
+                    version: "0".into(),
+                },
+                std::collections::BTreeSet::new(),
+                InteractionMode::NonInteractive,
+            )
+            .await
+            .unwrap();
+            let mut lines = Vec::new();
+            let mut feed = Some(feed);
+            let exit = follow_stream(
+                &mut client,
+                EventFilter::default(),
+                Some(Cursor("c0".into())),
+                None,
+                &mut |line| {
+                    match line {
+                        FollowLine::Envelope(env) => {
+                            lines.push(serde_json::to_value(env).unwrap());
+                        }
+                        FollowLine::Event(value, _) => lines.push(value.clone()),
+                    }
+                    if let Some(feed) = feed.take() {
+                        feed(&live);
+                    }
+                },
+            )
+            .await;
+            stop.cancel();
+            (lines, exit)
+        }
+
+        /// A trim marker ends the stream: the head (with `backlog`), the backlog, the one
+        /// `resync_required` (`history_trimmed`), then nothing; exit 6.
+        #[tokio::test]
+        async fn a_trim_is_the_last_line_and_exits_6() {
+            let (lines, exit) = follow(2, |live| {
+                let mut marker = event(
+                    9,
+                    EventType::ResyncRequired,
+                    serde_json::json!({ "reason": "history_trimmed", "subscription_ended": true }),
+                );
+                marker.cursor = Cursor(String::new());
+                live.send(Arc::new(LiveEvent {
+                    seq: 9,
+                    event: marker,
+                }))
+                .unwrap();
+                // Never printed: the stream ended at the gap.
+                let later = event(10, EventType::GrantStateChanged, serde_json::json!({}));
+                live.send(Arc::new(LiveEvent {
+                    seq: 10,
+                    event: later,
+                }))
+                .unwrap();
+            })
+            .await;
+            assert_eq!(exit, ExitCode::Conflict, "exit 6");
+            assert_eq!(lines.len(), 4, "{lines:?}");
+            assert_eq!(lines[0]["data"]["backlog"], 2, "{}", lines[0]);
+            assert!(lines[0]["data"].get("resync_reason").is_none());
+            assert_eq!(lines[1]["cursor"], "c1");
+            assert_eq!(lines[2]["cursor"], "c2");
+            assert_eq!(lines[3]["type"], "resync_required");
+            assert_eq!(
+                lines[3]["payload"],
+                serde_json::json!({ "reason": "history_trimmed", "subscription_ended": true })
+            );
+            assert_eq!(lines[3]["cursor"], "c2", "the last delivered cursor");
+        }
+
+        /// A lag ends the stream too, told apart from a trim; exit 6.
+        #[tokio::test]
+        async fn a_lag_is_the_last_line_and_exits_6() {
+            let (lines, exit) = follow(0, |live| {
+                for n in 1..=300 {
+                    let e = event(n, EventType::GrantStateChanged, serde_json::json!({}));
+                    live.send(Arc::new(LiveEvent { seq: n, event: e })).unwrap();
+                }
+            })
+            .await;
+            assert_eq!(exit, ExitCode::Conflict, "exit 6");
+            assert_eq!(lines.len(), 2, "{lines:?}");
+            assert_eq!(lines[0]["data"]["backlog"], 0);
+            assert_eq!(lines[1]["type"], "resync_required");
+            assert_eq!(lines[1]["payload"]["reason"], "subscriber_lagged");
+            assert_eq!(lines[1]["payload"]["subscription_ended"], true);
+            assert_eq!(lines[1]["cursor"], "c0");
+        }
+    }
 
     /// ⟨M08 U2b-2; ASK-FLAGS⟩ Every command that takes `--request-id` takes `--request-epoch`,
     /// which needs `--request-id`, and the given command's epoch is the invocation's kept one
@@ -3778,12 +4380,17 @@ mod tests {
         async fn request(&mut self, request: Request) -> Envelope<serde_json::Value> {
             self.sent.push(request.kind().to_owned());
             let queue = self.answers.entry(request.kind()).or_default();
-            self.requests.push(request);
-            if queue.is_empty() {
+            let mut env = if queue.is_empty() {
                 Envelope::ok(serde_json::json!({}))
             } else {
                 queue.remove(0)
+            };
+            // ⟨rev7⟩ A point lookup reads the scripted listing as the runtime answers `select`.
+            if env.code.is_success() {
+                env.data = crate::client::answered(&request, env.data);
             }
+            self.requests.push(request);
+            env
         }
         async fn attend(&mut self) -> Envelope<serde_json::Value> {
             self.sent.push("attend".to_owned());
@@ -4042,6 +4649,7 @@ mod tests {
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         }
     }
 
@@ -4315,6 +4923,71 @@ mod tests {
         assert_eq!(
             ctx(false, false).interaction(),
             heimdall_contract::request::InteractionMode::NonInteractive
+        );
+    }
+    /// ⟨rev7; U3-3a, PC2⟩ `status --json`'s typed view is the replaced `json!` document over
+    /// populated answers (counts in several states, open operations, pending and expired
+    /// decisions), and empty ones; answers whose `counts` do not read give no view.
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn status_view_is_the_hand_built_document() {
+        let env = heimdall_contract::ids::EnvironmentId::from_random_bytes([4; 16]);
+        let legacy = |ops: &serde_json::Value, decisions: &serde_json::Value| {
+            let count = |v: &serde_json::Value, k: &str| {
+                v.get(k).and_then(|a| a.as_array()).map_or(0, Vec::len)
+            };
+            serde_json::json!({
+                "running": true,
+                "environment_id": env,
+                "operation_counts": ops.get("counts").cloned().unwrap_or_default(),
+                "open_operations": count(ops, "operations"),
+                "pending_decisions": count(decisions, "decisions"),
+            })
+        };
+        let ops = serde_json::json!({
+            "operations": [{"operation_id": "op_1"}, {"operation_id": "op_2"}],
+            "counts": [
+                {"state": "running", "count": 2},
+                {"state": "succeeded", "count": 7},
+                {"state": "awaiting_approval", "count": 1}
+            ]
+        });
+        let decisions = serde_json::json!({"decisions": [
+            {"decision_id": "dec_1", "state": "pending", "expired": false},
+            {"decision_id": "dec_2", "state": "pending", "expired": true}
+        ]});
+        let empty_ops = serde_json::json!({"operations": [], "counts": []});
+        let empty_decisions = serde_json::json!({"decisions": []});
+        for (o, d) in [(&ops, &decisions), (&empty_ops, &empty_decisions)] {
+            let view = status_view(&env, o, d).unwrap();
+            assert_eq!(serde_json::to_value(view).unwrap(), legacy(o, d));
+        }
+        assert!(status_view(&env, &serde_json::json!({"operations": []}), &decisions).is_none());
+        // ⟨§19.10⟩ A peer document that does not parse under the agreed major is the
+        // incompatible-peer refusal, never an empty count or an internal error.
+        for bad in [
+            serde_json::json!({"operations": []}),
+            serde_json::json!({"operations": [], "counts": [{"state": "a_state_from_later", "count": 1}]}),
+        ] {
+            let refused = status_data(&env, &bad, &decisions).unwrap_err();
+            assert_eq!(refused.code, Code::SchemaUnsupported, "{bad}");
+            let detail = &refused.data.error;
+            assert_eq!(
+                detail.next.action,
+                NextAction::for_code(Code::SchemaUnsupported).action
+            );
+            assert_eq!(
+                detail.effect_status,
+                heimdall_contract::envelope::EffectStatus::None
+            );
+        }
+        assert!(
+            status_view(
+                &env,
+                &serde_json::json!({"counts": [{"state": 3}]}),
+                &decisions
+            )
+            .is_none()
         );
     }
 }

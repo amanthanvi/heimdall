@@ -1,0 +1,8 @@
+s1 exit=1
+s2 exit=0
+s3 w10-ps-hook exit=0 running=7 passed=7 failed=0 ignored=0 filtered=0
+s3 w10-build exit=0 bin_exists=True
+s3 w10-wrapper exit=0 ran=40 result=OK (skipped=22) skipped=22 control_endpoint=test_control_endpoint (test_smoke.RealBinarySmoke.test_control_endpoint) ... ok
+s3 w10-h1 exit=0 ran=15 result=OK (skipped=3) skipped=3 control_endpoint=
+s3 w10-h2 exit=0 ran=117 result=OK (skipped=2) skipped=2 control_endpoint=
+s3 exit=0

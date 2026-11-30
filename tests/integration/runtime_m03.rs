@@ -401,6 +401,7 @@ fn ensure_req(request_id: &str) -> EnsureRequest {
         context: None,
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 
@@ -840,6 +841,9 @@ async fn capabilities_offered_after_activation() {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await
@@ -1669,6 +1673,9 @@ async fn nominally_expired_obligation_keeps_record_grant_still_revoked() {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await
@@ -3317,6 +3324,7 @@ mod wave4 {
             created_at: t0(),
             released_at: None,
             state: BindingState::Active,
+            request_id: None,
         };
         let origin = GrantOrigin {
             profile: ProfileId::parse("dev").unwrap(),
@@ -3934,6 +3942,7 @@ mod wave4 {
             created_at: t0(),
             released_at: None,
             state: BindingState::Active,
+            request_id: None,
         };
         let origin = GrantOrigin {
             profile: ProfileId::parse("dev").unwrap(),
@@ -4095,6 +4104,9 @@ mod wave4 {
                         preview: None,
                         cwd: None,
                         redact: false,
+                        select: None,
+                        page: None,
+                        request_id: None,
                     },
                 )
                 .await
@@ -4417,6 +4429,9 @@ async fn inspect_destinations_carries_pair_preference() {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await
@@ -6599,6 +6614,9 @@ mod wave5_r2 {
                 preview: None,
                 cwd: None,
                 redact: false,
+                select: None,
+                page: None,
+                request_id: None,
             },
         )
         .await

@@ -652,10 +652,12 @@ pub const PROBES_UNAVAILABLE_RECHECK: &str = "nothing was sent to the runner, an
 
 /// The refusal of an operation that needs the confirming probes on a device whose sessions
 /// run none (`why`, [`ManagementSession::probes_unavailable`]): `CAPABILITY_UNAVAILABLE`,
-/// effect `none`. Repeating it cannot succeed, unlike an inconclusive probe.
+/// effect `none`. Repeating it cannot succeed, unlike an inconclusive probe. ⟨M07 W10 Q3⟩
+/// Reason `probes_unavailable`, with the reason table's next action.
 fn probes_unavailable(why: &str, rest: &str) -> OpError {
     OpError::new(Code::CapabilityUnavailable, format!("{why}: {rest}"))
         .with_effect(heimdall_contract::envelope::EffectStatus::None)
+        .with_table_reason(reason::PROBES_UNAVAILABLE)
 }
 
 /// A request a management session may carry: the revision-6 management forms only. There
@@ -1885,6 +1887,9 @@ impl<'a> RemoteEnvController<'a> {
                         preview: None,
                         cwd: None,
                         redact: false,
+                        select: None,
+                        page: None,
+                        request_id: None,
                     },
                 )))
                 .await?,

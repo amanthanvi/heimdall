@@ -1,0 +1,20 @@
+test_real_discovery_without_runtime (test_harness.DiscoverySmoke.test_real_discovery_without_runtime) ... ok
+test_a_gap_ends_the_follow_and_is_reported_with_its_reason (test_harness.HarnessTests.test_a_gap_ends_the_follow_and_is_reported_with_its_reason) ... ok
+test_approval_handoff_replays_event_and_excludes_human_time (test_harness.HarnessTests.test_approval_handoff_replays_event_and_excludes_human_time) ... ok
+test_bad_output_fails_without_retry (test_harness.HarnessTests.test_bad_output_fails_without_retry) ... ok
+test_bind_run_requires_child_marker (test_harness.HarnessTests.test_bind_run_requires_child_marker) ... ok
+test_cli_marks_driver_tasks_skipped_and_prints_one_summary (test_harness.HarnessTests.test_cli_marks_driver_tasks_skipped_and_prints_one_summary) ... ok
+test_discovery_counts_stdout_bytes_and_drops_parent_environment (test_harness.HarnessTests.test_discovery_counts_stdout_bytes_and_drops_parent_environment) ... ok
+test_homes_keep_the_spelling_of_the_given_root (test_harness.HarnessTests.test_homes_keep_the_spelling_of_the_given_root) ... skipped 'requires fixture symlinks'
+test_missing_fixture_home_prevents_spawn (test_harness.HarnessTests.test_missing_fixture_home_prevents_spawn) ... ok
+test_redirected_fixture_home_prevents_spawn (test_harness.HarnessTests.test_redirected_fixture_home_prevents_spawn) ... skipped 'requires fixture symlinks'
+test_redirected_fixture_store_prevents_spawn (test_harness.HarnessTests.test_redirected_fixture_store_prevents_spawn) ... skipped 'requires fixture symlinks'
+test_release_drops_the_binding_of_an_approved_or_observed_operation (test_harness.HarnessTests.test_release_drops_the_binding_of_an_approved_or_observed_operation) ... ok
+test_standard_fixture_tasks_are_procedural (test_harness.HarnessTests.test_standard_fixture_tasks_are_procedural) ... ok
+test_only_the_in_box_ssh_client_may_run_from_outside_the_root_on_windows (test_harness.WindowsEnvironmentTests.test_only_the_in_box_ssh_client_may_run_from_outside_the_root_on_windows) ... ok
+test_windows_environment_uses_only_system_and_fixture_paths (test_harness.WindowsEnvironmentTests.test_windows_environment_uses_only_system_and_fixture_paths) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 2.527s
+
+OK (skipped=3)

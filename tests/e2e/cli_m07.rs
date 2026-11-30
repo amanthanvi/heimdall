@@ -650,6 +650,286 @@ async fn status_counts_only_live_approvals_in_human_output() {
     stop_test_runtime(&home, &root, serving).await;
 }
 
+/// ⟨PC4c⟩ `status` over a long operation history: 3000 settled operations (succeeded,
+/// failed and cancelled; several MiB of stored records, well over the 768 KiB answer
+/// budget) are seeded before the runtime starts. Settled operations are counted, never
+/// listed, so `heimdall --json status` still answers, with every seeded state counted
+/// exactly, and the whole `inspect operations` read still fits one answer. The wall time
+/// of the `status` is printed (`--nocapture`) for the record.
+#[tokio::test(flavor = "current_thread")]
+#[allow(clippy::print_stderr)]
+async fn status_answers_over_a_settled_history_past_the_answer_budget() {
+    use heimdall_contract::canonical::RequestHash;
+    use heimdall_contract::envelope::EffectStatus;
+    use heimdall_contract::ids::{EnvironmentId, OperationId};
+    use heimdall_contract::{Code, OperationState};
+    use heimdall_domain::idempotency::{IdempotencyKey, IdempotencyRecord};
+    use heimdall_domain::operation::{EffectClass, OperationKind, OperationRecord};
+    use heimdall_store::{NoFaults, Store};
+
+    const PER_STATE: usize = 1000;
+    let home = cli_scratch();
+    let root = home.root.join("heimdall");
+    let paths = Paths::under(&root);
+    paths.ensure().unwrap();
+    let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+    let settled = [
+        (OperationState::Succeeded, Code::Ok, EffectStatus::Applied),
+        (OperationState::Failed, Code::UsageError, EffectStatus::None),
+        (
+            OperationState::Cancelled,
+            Code::OperationCancelled,
+            EffectStatus::None,
+        ),
+    ];
+    let stored = Store::open(&db, Arc::new(NoFaults))
+        .unwrap()
+        .transaction(|tx| {
+            let at = "2026-11-01T00:00:00Z".parse().unwrap();
+            let mut stored = 0usize;
+            for (s, (state, code, effect)) in settled.iter().enumerate() {
+                for n in 0..PER_STATE {
+                    let mut bytes = [0u8; 16];
+                    bytes[0] = u8::try_from(s + 1).unwrap();
+                    bytes[8..].copy_from_slice(&(n as u64).to_be_bytes());
+                    let mut hash = [0u8; 32];
+                    hash[..16].copy_from_slice(&bytes);
+                    let key = IdempotencyKey {
+                        caller: CallerContext {
+                            principal: PrincipalRef::UnixUser { uid: 501 },
+                            role: ClientRole::Owner,
+                            remote_client: None,
+                        },
+                        kind: OperationKind::Catalog,
+                        request_id: RequestId::parse(&format!("pc4c-{s}-{n}")).unwrap(),
+                    };
+                    let op = OperationRecord {
+                        id: OperationId::from_random_bytes(bytes),
+                        kind: OperationKind::Catalog,
+                        environment: EnvironmentId::from_random_bytes([7; 16]),
+                        key: key.clone(),
+                        request_hash: RequestHash(hash),
+                        effect_class: EffectClass::Local,
+                        state: *state,
+                        code: Some(code.clone()),
+                        effect_status: *effect,
+                        result: Some(serde_json::json!({"note": "pc4c fixture ".repeat(16)})),
+                        created_at: at,
+                        updated_at: at,
+                        cancellation: None,
+                        recovery: Default::default(),
+                    };
+                    stored += serde_json::to_vec(&op).unwrap().len();
+                    // No expiry: a settled record whose key never expires is never purged.
+                    tx.insert_operation(
+                        &op,
+                        &IdempotencyRecord {
+                            key,
+                            request_hash: op.request_hash,
+                            operation_id: op.id.clone(),
+                            created_at: at,
+                            expires_at: None,
+                        },
+                    )?;
+                }
+            }
+            Ok(stored)
+        })
+        .unwrap();
+    assert!(
+        stored > 2 * heimdall_contract::page::PAGE_BUDGET_BYTES,
+        "the seeded history is {stored} bytes"
+    );
+    let serving = test_runtime(&home, &root, "0").await;
+    let started = std::time::Instant::now();
+    let status = cli_output(&home, cli(&home, &root, &["--json", "status"])).await;
+    let elapsed = started.elapsed();
+    eprintln!(
+        "pc4c: `heimdall --json status` over {} settled operations ({stored} stored bytes): {} ms",
+        3 * PER_STATE,
+        elapsed.as_millis()
+    );
+    verify(&home, &status, status.status.success(), "status answers");
+    let status = json(&home, &status, &status.stdout);
+    let counts = status["data"]["operation_counts"].as_array().unwrap();
+    let count_of = |state: &str| {
+        counts
+            .iter()
+            .filter(|c| c["state"] == state)
+            .map(|c| c["count"].as_u64().unwrap())
+            .sum::<u64>()
+    };
+    for state in ["succeeded", "failed", "cancelled"] {
+        assert_eq!(count_of(state), PER_STATE as u64, "{state}: {counts:?}");
+    }
+    let whole = cli_output(
+        &home,
+        cli(&home, &root, &["--json", "inspect", "operations"]),
+    )
+    .await;
+    verify(
+        &home,
+        &whole,
+        whole.status.success() && whole.stdout.len() < heimdall_contract::page::PAGE_BUDGET_BYTES,
+        "the whole operations read lists no settled operation and fits one answer",
+    );
+    let whole = json(&home, &whole, &whole.stdout);
+    assert_eq!(whole["data"]["counts"], status["data"]["operation_counts"]);
+    assert_eq!(
+        whole["data"]["operations"].as_array().map(Vec::len),
+        status["data"]["open_operations"]
+            .as_u64()
+            .map(|n| n as usize)
+    );
+    stop_test_runtime(&home, &root, serving).await;
+}
+
+/// ⟨M07 W10 Q7; ADR-0006 §19.5 Q7⟩ `heimdall inspect request <REQUEST_ID>` answers the caller's
+/// own request (`RequestView`) and an unknown ID `not_found`; `heimdall access release
+/// --request-ref` of a request that made no binding is refused, effect `none`; ⟨ruling R1⟩ a
+/// release naming both or neither of a binding and a `--request-ref` is a usage error.
+#[tokio::test(flavor = "current_thread")]
+async fn inspect_request_and_release_by_request_ref_answer_json() {
+    use heimdall_contract::canonical::RequestHash;
+    use heimdall_contract::envelope::EffectStatus;
+    use heimdall_contract::ids::{EnvironmentId, OperationId};
+    use heimdall_contract::{Code, OperationState};
+    use heimdall_domain::idempotency::{IdempotencyKey, IdempotencyRecord};
+    use heimdall_domain::operation::{EffectClass, OperationKind, OperationRecord};
+    use heimdall_store::{NoFaults, Store};
+
+    let home = cli_scratch();
+    let root = home.root.join("heimdall");
+    let paths = Paths::under(&root);
+    paths.ensure().unwrap();
+    let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+    let op_id = OperationId::from_random_bytes([0x71; 16]);
+    Store::open(&db, Arc::new(NoFaults))
+        .unwrap()
+        .transaction(|tx| {
+            let at = "2026-11-01T00:00:00Z".parse().unwrap();
+            let key = IdempotencyKey {
+                caller: owner(&root).context,
+                kind: OperationKind::Catalog,
+                request_id: RequestId::parse("q7-cli").unwrap(),
+            };
+            let op = OperationRecord {
+                id: op_id.clone(),
+                kind: OperationKind::Catalog,
+                environment: EnvironmentId::from_random_bytes([7; 16]),
+                key: key.clone(),
+                request_hash: RequestHash([0x71; 32]),
+                effect_class: EffectClass::Local,
+                state: OperationState::Succeeded,
+                code: Some(Code::Ok),
+                effect_status: EffectStatus::Applied,
+                result: None,
+                created_at: at,
+                updated_at: at,
+                cancellation: None,
+                recovery: Default::default(),
+            };
+            tx.insert_operation(
+                &op,
+                &IdempotencyRecord {
+                    key,
+                    request_hash: op.request_hash,
+                    operation_id: op.id.clone(),
+                    created_at: at,
+                    expires_at: None,
+                },
+            )
+        })
+        .unwrap();
+    let serving = test_runtime(&home, &root, "0").await;
+    let found = cli_output(
+        &home,
+        cli(&home, &root, &["--json", "inspect", "request", "q7-cli"]),
+    )
+    .await;
+    verify(
+        &home,
+        &found,
+        found.status.success(),
+        "inspect request answers",
+    );
+    let found = json(&home, &found, &found.stdout);
+    assert_eq!(found["code"], "OK");
+    assert_eq!(
+        found["data"],
+        serde_json::json!({
+            "state": "completed",
+            "operation_id": op_id.as_str(),
+            "code": "OK",
+            "request_epoch": 0,
+        })
+    );
+    let absent = cli_output(
+        &home,
+        cli(&home, &root, &["--json", "inspect", "request", "q7-none"]),
+    )
+    .await;
+    verify(
+        &home,
+        &absent,
+        absent.status.success(),
+        "an unknown ID answers",
+    );
+    let absent = json(&home, &absent, &absent.stdout);
+    assert_eq!(
+        absent["data"],
+        serde_json::json!({"state": "not_found", "request_epoch": 0})
+    );
+    let release = cli_output(
+        &home,
+        cli(
+            &home,
+            &root,
+            &["--json", "access", "release", "--request-ref", "q7-cli"],
+        ),
+    )
+    .await;
+    verify(
+        &home,
+        &release,
+        release.status.code() == Some(2),
+        "a release by a request that made no binding is refused NOT_FOUND",
+    );
+    let release = json(&home, &release, &release.stdout);
+    assert_eq!(release["code"], "NOT_FOUND");
+    assert_eq!(
+        release["data"]["error"]["reason"],
+        "request_made_no_binding"
+    );
+    assert_eq!(release["data"]["error"]["effect_status"], "none");
+    assert_eq!(release["data"]["error"]["next"]["action"], "fix_request");
+    // ⟨ruling R1⟩ Exactly one of `<BINDING_ID>` and `--request-ref`; the release's own
+    // `--request-id` names neither.
+    for argv in [
+        &["--json", "access", "release"][..],
+        &["--json", "access", "release", "--request-id", "q7-own"][..],
+        &[
+            "--json",
+            "access",
+            "release",
+            "binding_00112233445566778899aabbccddeeff",
+            "--request-ref",
+            "q7-cli",
+        ][..],
+    ] {
+        let refused = cli_output(&home, cli(&home, &root, argv)).await;
+        verify(
+            &home,
+            &refused,
+            refused.status.code() == Some(2),
+            "both or neither of a binding and --request-ref is a usage error",
+        );
+        let refused = json(&home, &refused, &refused.stdout);
+        assert_eq!(refused["code"], "USAGE_ERROR", "{argv:?}");
+    }
+    stop_test_runtime(&home, &root, serving).await;
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn cli_sync_wait_explains_itself() {
     const NOTICE: &str = "Ctrl-C stops waiting but does not cancel the request.";
@@ -831,6 +1111,7 @@ async fn enrollment_wait_explains_an_interrupted_step() {
         version: "0.0.0".into(),
         control_endpoint: endpoints.control.to_str().unwrap().into(),
         signing_endpoint: endpoints.signing.to_str().unwrap().into(),
+        environment_id: Some("env_fixture".into()),
     }
     .write(&paths.runtime_dir)
     .unwrap();
@@ -1198,4 +1479,253 @@ async fn cli_standalone_access_and_stop() {
         .unwrap()
         .unwrap()
         .unwrap();
+}
+
+/// ⟨M07 S2-07; ADR-0013 §8 "Discovery" (D12), ADR-0014 H14⟩ `service status` through the real
+/// binary against a fixture runtime this test serves in process (Unix): nothing advertised is
+/// `runtime_not_running`; an advertisement whose process is live but whose sockets refuse is
+/// `runtime_unreachable`; a verified runtime reports only what the verified connection gives
+/// (`pid` is the peer's, `version` and `protocol` the hello's, `control_endpoint` the endpoint
+/// connected to), never the advertisement's own `version`; an advertisement without the
+/// environment ID (an earlier build) is refused `endpoint_untrusted` with the restart guidance
+/// and no hello sent; a hello naming another environment, and an advertised PID that is not the
+/// peer's, are refused `endpoint_untrusted`. ⟨W10B-01, W10B-03⟩ `service stop` refuses the
+/// unreachable state `runtime_unreachable`, and a PID that is not the peer's
+/// `endpoint_untrusted` before any hello whether or not the advertisement carries the
+/// environment ID.
+#[cfg(unix)]
+#[tokio::test(flavor = "current_thread")]
+async fn service_status_reports_only_the_verified_connection() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use heimdall_contract::PROTOCOL_VERSION;
+    use heimdall_contract::ipc::{
+        ClientMessage, MAX_CONTROL_FRAME_BYTES, PeerInfo, PrincipalInfo, ServerMessage,
+    };
+    use heimdall_ipc::unix::{Listener, current_uid};
+    use heimdall_ipc::{EndpointKind, EndpointPaths, encode_frame};
+    use heimdall_runtime::instance::InstanceInfo;
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    const FIXTURE_ENV: &str = "env_fixture";
+    const HELLO_VERSION: &str = "0.0.0-fixture-hello";
+    const ADVERTISED_VERSION: &str = "9.9.9-advertised";
+
+    let home = cli_scratch();
+    let root = home.root.join("heimdall");
+    let paths = Paths::under(&root);
+    let status = || async {
+        let out = cli_output(&home, cli(&home, &root, &["--json", "service", "status"])).await;
+        let env = json(&home, &out, &out.stdout);
+        (out, env)
+    };
+    let refused = |out: &Output, env: &Value, reason: &str| {
+        verify(
+            &home,
+            out,
+            out.status.code() == Some(5)
+                && env["code"] == "SERVICE_UNAVAILABLE"
+                && env["data"]["error"]["reason"] == reason,
+            &format!("SERVICE_UNAVAILABLE / {reason}"),
+        );
+    };
+
+    // 1. Nothing advertised.
+    let (out, env) = status().await;
+    refused(&out, &env, "runtime_not_running");
+    assert_eq!(env["data"]["error"]["message"], "no runtime is running");
+
+    // 2. Advertised, its process live with its start time, its sockets ours but refusing.
+    paths.ensure().unwrap();
+    let endpoints = EndpointPaths::for_runtime(&paths.runtime_dir, "");
+    for socket in [&endpoints.control, &endpoints.signing] {
+        drop(std::os::unix::net::UnixListener::bind(socket).unwrap());
+        std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let advertise = |pid: u32, started_at: String, environment: Option<&str>| {
+        InstanceInfo {
+            pid,
+            started_at,
+            version: ADVERTISED_VERSION.into(),
+            control_endpoint: endpoints.control.to_str().unwrap().into(),
+            signing_endpoint: endpoints.signing.to_str().unwrap().into(),
+            environment_id: environment.map(str::to_owned),
+        }
+        .write(&paths.runtime_dir)
+        .unwrap();
+    };
+    let ours = || InstanceInfo::current_started_at().unwrap();
+    advertise(std::process::id(), ours(), Some(FIXTURE_ENV));
+    let (out, env) = status().await;
+    refused(&out, &env, "runtime_unreachable");
+    // ⟨W10B-03⟩ `service stop` tells the same state apart: refused `runtime_unreachable`,
+    // never the success `running: false` (and nothing signalled: the advertised process is
+    // this test).
+    let out = cli_output(&home, cli(&home, &root, &["--json", "service", "stop"])).await;
+    let env = json(&home, &out, &out.stdout);
+    refused(&out, &env, "runtime_unreachable");
+    assert!(env["data"].get("running").is_none(), "{env}");
+    let message = env["data"]["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains(&format!("PID {}", std::process::id()))
+            && message.contains("operating system's tools"),
+        "{message}"
+    );
+
+    // 3. A fixture runtime serving the endpoints, answering every hello for `env_fixture`.
+    let control = Listener::bind(&endpoints.control, EndpointKind::Control).unwrap();
+    let _signing = Listener::bind(&endpoints.signing, EndpointKind::Signing).unwrap();
+    let hellos = Arc::new(AtomicUsize::new(0));
+    let seen = hellos.clone();
+    let server = tokio::spawn(async move {
+        loop {
+            let (mut wire, _) = control.accept().await.unwrap();
+            // A liveness probe connects and closes without a hello.
+            let Ok(len) = wire.read_u32().await else {
+                continue;
+            };
+            let len = len as usize;
+            assert!(len <= MAX_CONTROL_FRAME_BYTES);
+            let mut frame = vec![0; len];
+            wire.read_exact(&mut frame).await.unwrap();
+            let ClientMessage::Hello(hello) = heimdall_ipc::session::parse_frame(&frame).unwrap()
+            else {
+                panic!("the first frame is the hello");
+            };
+            seen.fetch_add(1, Ordering::SeqCst);
+            let reply = heimdall_ipc::session::negotiate(
+                &hello,
+                PrincipalInfo::OsUserUnix { uid: current_uid() },
+                heimdall_contract::ids::EnvironmentId::parse(FIXTURE_ENV).unwrap(),
+                PeerInfo {
+                    name: "fixture-runtime".into(),
+                    version: HELLO_VERSION.into(),
+                },
+            )
+            .unwrap();
+            wire.write_all(
+                &encode_frame(&ServerMessage::Hello(reply), MAX_CONTROL_FRAME_BYTES).unwrap(),
+            )
+            .await
+            .unwrap();
+            // The status client sends nothing after the hello; wait for it to close.
+            let mut rest = Vec::new();
+            let _ = wire.read_to_end(&mut rest).await;
+        }
+    });
+
+    // 3a. Verified: every field from the connection.
+    let (out, env) = status().await;
+    verify(&home, &out, out.status.success(), "verified status");
+    let data = &env["data"];
+    assert_eq!(data["running"], true);
+    assert_eq!(data["pid"], std::process::id(), "the verified peer's PID");
+    assert_eq!(data["version"], HELLO_VERSION, "the hello's version");
+    assert_eq!(data["environment_id"], FIXTURE_ENV);
+    assert_eq!(data["protocol"], PROTOCOL_VERSION);
+    assert_eq!(
+        data["control_endpoint"],
+        endpoints.control.to_str().unwrap(),
+        "the endpoint connected to"
+    );
+    assert_eq!(data["principal"]["kind"], "os_user_unix");
+    assert!(data["capabilities"].is_array());
+    assert!(data.get("time_sync_observation").is_some());
+    assert_eq!(hellos.load(Ordering::SeqCst), 1);
+
+    // 3b. The hello names another environment than the advertisement.
+    advertise(std::process::id(), ours(), Some("env_other"));
+    let (out, env) = status().await;
+    refused(&out, &env, "endpoint_untrusted");
+    assert_eq!(hellos.load(Ordering::SeqCst), 2);
+
+    // 3c. An advertisement from an earlier build: refused before any hello, with the restart.
+    advertise(std::process::id(), ours(), None);
+    let (out, env) = status().await;
+    refused(&out, &env, "endpoint_untrusted");
+    let message = env["data"]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("another build"), "{message}");
+    assert!(message.contains("`heimdall service stop`"), "{message}");
+    assert_eq!(hellos.load(Ordering::SeqCst), 2, "no hello was sent");
+
+    // 3d. The advertised PID is a live process with its start time, but not the peer.
+    let mut other = std::process::Command::new("/bin/sleep")
+        .arg("30")
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let other_started = heimdall_runtime::platform::process_start_time(other.id()).unwrap();
+    advertise(other.id(), other_started, Some(FIXTURE_ENV));
+    let (out, env) = status().await;
+    other.kill().unwrap();
+    other.wait().unwrap();
+    refused(&out, &env, "endpoint_untrusted");
+    let message = env["data"]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("not the advertised"), "{message}");
+
+    // 3e. ⟨S2-07 Q1, ruled 2026-11-26⟩ `service stop` accepts an advertisement from an earlier
+    // build only when the verified peer is the advertised process: a mismatched PID is still
+    // refused, before any hello.
+    let mut other = std::process::Command::new("/bin/sleep")
+        .arg("30")
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let other_pid = other.id();
+    let other_started = heimdall_runtime::platform::process_start_time(other_pid).unwrap();
+    advertise(other_pid, other_started, None);
+    let before = hellos.load(Ordering::SeqCst);
+    let out = cli_output(&home, cli(&home, &root, &["--json", "service", "stop"])).await;
+    let env = json(&home, &out, &out.stdout);
+    // No signal fallback: the process the file names is still running.
+    let still_alive = other.try_wait().unwrap().is_none();
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert!(still_alive, "stop signalled the advertised process: {env}");
+    refused(&out, &env, "endpoint_untrusted");
+    let message = env["data"]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("nothing was stopped"), "{message}");
+    // ⟨ADR-0006 §13.7 item 8, narrowed 2026-11-30⟩ It names the PID and the owner's recourse.
+    assert!(message.contains(&format!("PID {}", other_pid)), "{message}");
+    assert!(message.contains("operating system's tools"), "{message}");
+    assert_eq!(hellos.load(Ordering::SeqCst), before, "no hello was sent");
+
+    // 3f. ⟨W10B-01⟩ The advertisement this build writes (with the environment ID, which the
+    // fixture's hello would match) naming another live process: `service stop` checks the
+    // verified peer's PID before the hello whatever the advertisement's shape, so it refuses
+    // `endpoint_untrusted`, sends no hello (so no `Shutdown`) and signals nothing.
+    let mut other = std::process::Command::new("/bin/sleep")
+        .arg("30")
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let other_started = heimdall_runtime::platform::process_start_time(other.id()).unwrap();
+    advertise(other.id(), other_started, Some(FIXTURE_ENV));
+    let before = hellos.load(Ordering::SeqCst);
+    let out = cli_output(&home, cli(&home, &root, &["--json", "service", "stop"])).await;
+    let env = json(&home, &out, &out.stdout);
+    let still_alive = other.try_wait().unwrap().is_none();
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert!(
+        still_alive,
+        "stop signalled a process that was not the verified peer: {env}"
+    );
+    refused(&out, &env, "endpoint_untrusted");
+    let message = env["data"]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("no signal was sent"), "{message}");
+    assert_eq!(hellos.load(Ordering::SeqCst), before, "no hello was sent");
+
+    server.abort();
+    let _ = server.await;
 }

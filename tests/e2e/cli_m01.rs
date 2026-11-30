@@ -1129,6 +1129,14 @@ fn operation_events_follow_resumes_from_cursor() {
         .as_str()
         .unwrap()
         .to_owned();
+    // ⟨PC1⟩ The typed whole snapshot: no filter, so both sections (the work settled, so no
+    // open operation; no pending decision); no `operation`, no `boundary_seq`.
+    let data = &snap.json()["data"]["snapshot"]["data"];
+    assert!(data["environment_id"].is_string(), "{data}");
+    assert!(data["authority_generation"].is_u64(), "{data}");
+    assert_eq!(data["operations"], serde_json::json!([]), "{data}");
+    assert_eq!(data["pending_decisions"], serde_json::json!([]), "{data}");
+    assert!(data.get("operation").is_none() && data.get("boundary_seq").is_none());
 
     // A page after the snapshot cursor holds exactly the later work.
     let e2 = home.run(&ensure_args("req-e2", "work-e2", "h2:deploy"));
@@ -1151,6 +1159,9 @@ fn operation_events_follow_resumes_from_cursor() {
     assert_eq!(head["state"], "running");
     assert_eq!(head["data"]["cursor"], c1.as_str());
     assert!(head["data"]["snapshot"].is_null());
+    // ⟨rev7; D6⟩ A backlog start says exactly how many backlog lines follow: none yet.
+    assert_eq!(head["data"]["backlog"], 0, "{head}");
+    assert!(head["data"].get("resync_reason").is_none());
     let e3 = home.run(&ensure_args("req-e3", "work-e3", "h1:deploy"));
     let op3 = e3.json()["operation_id"].as_str().unwrap().to_owned();
     let live = f.until_succeeded(&op3);
@@ -1169,6 +1180,9 @@ fn operation_events_follow_resumes_from_cursor() {
     let head2 = f2.next();
     assert_eq!(head2["code"], "OK");
     assert!(head2["data"]["snapshot"].is_null());
+    // ⟨rev7; D6⟩ The missed work is the backlog, counted exactly in the head.
+    let backlog = head2["data"]["backlog"].as_u64().expect("a backlog count");
+    assert!(backlog >= 1, "{head2}");
     let resumed = f2.until_succeeded(&op4);
     assert!(ids(&resumed).is_disjoint(&before));
     let page4 = home.run(&["operation", "events", "--cursor", &last_cursor, "--json"]);
@@ -1191,7 +1205,26 @@ fn operation_events_follow_resumes_from_cursor() {
     let bad = home.run(&["operation", "events", "--cursor", "AAAA", "--json"]);
     assert_eq!(bad.code, 6, "{bad:?}");
     assert_eq!(bad.code_str(), "RESYNC_REQUIRED");
-    assert!(bad.json()["next"]["cursor"].is_string());
+    // ⟨rev7; PC10⟩ With its reason and no cursor: the recovery is a fresh snapshot.
+    assert_eq!(bad.json()["data"]["error"]["reason"], "cursor_invalid");
+    assert!(bad.json()["next"].get("cursor").is_none(), "{bad:?}");
+    assert!(bad.json()["data"]["error"]["next"].get("cursor").is_none());
+    // ⟨rev7; D6⟩ Followed, it starts from a whole snapshot whose head says why.
+    let restarted = home.run(&[
+        "operation",
+        "events",
+        "--follow",
+        "--cursor",
+        "AAAA",
+        "--max-events",
+        "0",
+        "--json",
+    ]);
+    assert_eq!(restarted.code, 0, "{restarted:?}");
+    let head = restarted.json();
+    assert_eq!(head["data"]["resync_reason"], "cursor_invalid", "{head}");
+    assert!(head["data"]["snapshot"].is_object());
+    assert!(head["data"].get("backlog").is_none());
     svc.stop(&home);
 }
 
@@ -1549,6 +1582,84 @@ fn inspect_preview_and_require_capability_have_no_effect() {
     svc.stop(&home);
 }
 
+/// `cli_exits_2_not_1` (m07-plan U3, Q4's list test; ADR-0013 §4, D19, PC4): a whole list
+/// over the 768 KiB budget, read by the CLI through the real runtime, is `USAGE_ERROR` /
+/// `response_too_large` and exits 2, never `INTERNAL_ERROR` (1): effect `none`, next
+/// `narrow_request`, `limit_bytes` the budget, the list and `narrow: page`. The fixture's
+/// destinations are written into the store before the runtime starts (over one control frame
+/// in all, so the reply that used to be replaced by `INTERNAL_ERROR` is refused instead).
+/// ⟨PC4b⟩ The whole read is the raw `inspect` primitive's; `destination list` reads the same
+/// catalog by traversal and lists every destination once, in the whole read's order (by
+/// alias), with no page fields.
+#[test]
+fn cli_exits_2_not_1() {
+    use heimdall_contract::ids::DestinationId;
+    use heimdall_domain::catalog::{DestinationDefinition, DestinationRecord};
+    let home = Home::new(&[SYNCED, ("HEIMDALL_TEST_ADAPTER", "prepare")]);
+    let state_dir = home.file("state");
+    std::fs::create_dir_all(&state_dir).unwrap();
+    // A runtime refuses a Windows state directory that is not owner-only (as cli_m03 seeds).
+    #[cfg(windows)]
+    heimdall_testkit::win::set_owner_only(&state_dir).unwrap();
+    {
+        let db = heimdall_store::layout::db_path(&state_dir).unwrap();
+        let store = heimdall_store::Store::open(&db, Arc::new(heimdall_store::NoFaults)).unwrap();
+        let at: heimdall_contract::Timestamp = "2026-11-28T09:00:00Z".parse().unwrap();
+        store
+            .transaction(move |tx| {
+                for i in 0..2000 {
+                    tx.upsert_destination(&DestinationRecord {
+                        id: DestinationId::parse(&format!("big-{i:05}")).unwrap(),
+                        alias: format!("{i:05}{}", "a".repeat(250)),
+                        revision: 1,
+                        definition: DestinationDefinition::Observed,
+                        label: Some("l".repeat(256)),
+                        updated_at: at,
+                    })?;
+                }
+                Ok(())
+            })
+            .unwrap();
+    }
+    let svc = home.start_service(&[]);
+    let out = home.run(&["inspect", "destinations", "--json"]);
+    assert_eq!(out.code, 2, "{out:?}");
+    let env = out.json();
+    assert_eq!(env["code"], "USAGE_ERROR", "{env}");
+    let error = &env["data"]["error"];
+    assert_eq!(error["reason"], "response_too_large", "{env}");
+    assert_eq!(error["effect_status"], "none");
+    assert_eq!(error["next"]["action"], "narrow_request");
+    assert_eq!(error["limit_bytes"], 768 * 1024);
+    assert_eq!(error["section"], "destinations");
+    assert_eq!(error["narrow"], "page");
+    assert!(env.get("operation_id").is_none());
+    // Human mode exits 2 as well.
+    let human = home.run(&["inspect", "destinations"]);
+    assert_eq!(human.code, 2, "{human:?}");
+    // ⟨PC4b⟩ The list command traverses: all 2000, once each, by alias, no page fields.
+    let listed = home.run(&["destination", "list", "--json"]);
+    assert_eq!(listed.code, 0, "{:?}", listed.code);
+    let env = listed.json();
+    assert_eq!(env["code"], "OK");
+    let data = env["data"].as_object().unwrap();
+    assert_eq!(data.keys().collect::<Vec<_>>(), ["items"], "no page fields");
+    let aliases: Vec<&str> = data["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["alias"].as_str().unwrap())
+        .collect();
+    assert_eq!(aliases.len(), 2000);
+    let mut sorted = aliases.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(aliases, sorted, "each once, by alias");
+    let human = home.run(&["destination", "list"]);
+    assert_eq!(human.code, 0, "{:?}", human.code);
+    svc.stop(&home);
+}
+
 // =================================================================================
 // ADR-0006 §13.6 item 8: `service stop` through Request::Shutdown
 // =================================================================================
@@ -1664,17 +1775,20 @@ impl Drop for DeadControlEndpoint {
     }
 }
 
-/// ADR-0006 §13.7 item 8 (the §13.6 item 8 fallback): when the control endpoint
-/// cannot be used while the advertisement stays valid, `heimdall service stop`
-/// falls back to SIGTERM to the validated advertised PID (`via: "signal"`); the
-/// runtime drains, removes its advertisement and exits.
+/// ADR-0006 §13.7 item 8 (the §13.6 item 8 fallback), ⟨M07 W10, W10B-01 (2026-11-30)⟩ as narrowed:
+/// when a process other than the advertised runtime serves its control endpoint, the
+/// advertisement and the endpoint disagree, so `heimdall service stop` signals nothing. It is
+/// refused `endpoint_untrusted` before any hello (the connection's verified server PID is not
+/// the advertised one), and the runtime keeps running and stays advertised. The signal
+/// fallback runs only when the verified peer is the advertised process and its hello or
+/// `Shutdown` fails (`service_cmd::fallback`, covered at unit level by
+/// `the_signal_fallback_tells_gone_replaced_and_unreadable_apart`).
 ///
-/// Unix only. On Windows there is no signal fallback by design (§13.6 item 8,
-/// `service_cmd::fallback`): an unusable endpoint is reported, or a runtime that
-/// is already stopping is awaited (`via: "exited"`), so this case does not apply.
+/// Unix only: the replacement endpoint is a Unix socket. On Windows there is no signal
+/// fallback by design (§13.6 item 8, `service_cmd::fallback`).
 #[cfg(unix)]
 #[test]
-fn service_stop_falls_back_to_a_signal_when_the_control_endpoint_is_unusable() {
+fn service_stop_refuses_an_endpoint_another_process_serves_and_signals_nothing() {
     let home = Home::new(&[SYNCED]);
     let mut svc = home.start_service(&[]);
     let pid = svc.pid();
@@ -1691,34 +1805,32 @@ fn service_stop_falls_back_to_a_signal_when_the_control_endpoint_is_unusable() {
     );
 
     let out = home.run(&["service", "stop", "--json"]);
-    assert_eq!(out.code, 0, "{out:?}");
-    let env = out.json();
-    assert_eq!(env["code"], "OK", "{env}");
-    assert_eq!(env["data"]["stopped"], true, "{env}");
-    assert_eq!(env["data"]["via"], "signal", "{env}");
-    assert_eq!(env["data"]["pid"], pid, "{env}");
-
-    let mut child = svc.child.take().unwrap();
-    let code = wait_timeout(&mut child, Duration::from_secs(30));
-    if code.is_none() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
+    assert_eq!(out.code, 5, "{out:?}");
+    assert_eq!(out.code_str(), "SERVICE_UNAVAILABLE", "{out:?}");
     assert_eq!(
-        code,
-        Some(0),
-        "the runtime drains and exits 0 after SIGTERM"
+        out.json()["data"]["error"]["reason"],
+        "endpoint_untrusted",
+        "{out:?}"
     );
-    svc.scan();
-    assert_eq!(home.instance_pid(), None, "advertisement removed");
+    // Nothing was signalled: the runtime still runs and is still advertised.
+    let child = svc.child.as_mut().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
     assert!(
-        dead.close() >= 2,
-        "both the status and the stop client reached the replaced endpoint"
+        child.try_wait().unwrap().is_none(),
+        "the runtime was not signalled"
     );
-    // Nothing is running any more.
-    let again = home.run(&["service", "stop", "--json"]);
-    assert_eq!(again.code, 0, "{again:?}");
-    assert_eq!(again.json()["data"]["stopped"], false);
+    assert_eq!(home.instance_pid(), Some(pid), "still advertised");
+    // The status client reached the replaced endpoint; stop refused before connecting further
+    // than its verification.
+    assert!(
+        dead.close() >= 1,
+        "the status client reached the replaced endpoint"
+    );
+    // The runtime this test started, by its exact child handle.
+    let mut child = svc.child.take().unwrap();
+    child.kill().unwrap();
+    let _ = child.wait();
+    svc.scan();
 }
 
 /// ADR-0006 §13.6 item 4 (verify) through the real binary: a caller's
@@ -1822,12 +1934,12 @@ fn json_usage_failures_render_exactly_one_usage_error_envelope() {
         assert_eq!(out.json()["data"]["error"]["message"], message, "{args:?}");
     }
     // The envelope never echoes the offending argument (a value may be a secret
-    // or carry terminal escapes); the human diagnostic stays on stderr.
+    // or carry terminal escapes), and ⟨M09 review S1-03⟩ with `--json` the envelope is the
+    // whole answer: stderr stays empty.
     let echoed = home.run(&["--json", "access", "ensure", "--odd-\u{1b}[31m-flag"]);
     assert_one_usage_envelope(&echoed);
     assert!(!echoed.stdout.contains("odd-"), "{echoed:?}");
-    assert!(!echoed.stderr.contains('\u{1b}'), "{echoed:?}");
-    assert!(!echoed.stderr.is_empty(), "{echoed:?}");
+    assert!(echoed.stderr.is_empty(), "{echoed:?}");
     // Nothing started a runtime.
     assert_eq!(home.instance_pid(), None);
 }
@@ -1852,16 +1964,152 @@ fn usage_failures_keep_human_help_version_and_errors() {
         assert!(out.stdout.starts_with("heimdall "), "{out:?}");
         assert!(last_json(&out.stdout).is_none(), "{out:?}");
     }
-    // Without --json a usage failure is clap's human text on stderr, exit 2.
+    // Without --json a usage failure is a value-free human diagnostic on stderr, exit 2:
+    // an unknown flag's own text is not repeated (review S1-03).
     let human = home.run(&["access", "ensure", "--no-such-flag"]);
     assert_eq!(human.code, 2, "{human:?}");
     assert!(human.stdout.is_empty(), "{human:?}");
-    assert!(human.stderr.contains("--no-such-flag"), "{human:?}");
+    assert!(!human.stderr.contains("no-such-flag"), "{human:?}");
+    assert!(human.stderr.contains("unexpected argument"), "{human:?}");
     // `--json` after `--` is part of the launched argv, not a Heimdall flag.
     let argv = home.run(&["run", "--no-such-flag", "--", "tool", "--json"]);
     assert_eq!(argv.code, 2, "{argv:?}");
     assert!(argv.stdout.is_empty(), "{argv:?}");
     assert!(!argv.stderr.is_empty(), "{argv:?}");
+}
+
+/// ⟨review S1-03; spec §7.3, A33; ADR-0006 review C01–C03⟩ A command-line parse error
+/// never repeats a value the user supplied, in either mode: a passphrase pasted into the
+/// wrong place must not reach stdout or stderr. A canary built at run time is passed as
+/// an unexpected positional, an unknown command, the rejected value of a flag, an
+/// unknown flag `--<canary>`, and a value after a flag that takes none. Each line keeps
+/// exit 2 and, with `--json`, the one value-free `USAGE_ERROR` envelope with its fixed
+/// message; the human diagnostic still names a defined argument.
+///
+/// **Isolation.** Every process gets a cleared environment with separate scratch
+/// `HEIMDALL_HOME`, `HOME` and `HEIMDALL_TEST_SSH_HOME` (with an empty `etc-ssh`), the
+/// scratch secret store and fixture management and transport key stores, and no
+/// `SSH_AUTH_SOCK`. Failure messages name the case, never the canary.
+#[test]
+fn usage_errors_never_repeat_an_argument_value() {
+    let canary = format!(
+        "{}S103_{}",
+        heimdall_testkit::CANARY_PREFIX,
+        heimdall_testkit::agent::random_hex(8)
+    );
+    let flag = format!("--{canary}");
+    let after_flag = format!("--non-interactive={canary}");
+    let cases: [(&str, Vec<&str>, &str); 5] = [
+        (
+            "unexpected positional",
+            vec!["status", &canary],
+            "unknown argument",
+        ),
+        ("unknown command", vec![&canary], "unknown command"),
+        (
+            "invalid value",
+            vec!["operation", "wait", "op_x", "--timeout-ms", &canary],
+            "invalid argument value",
+        ),
+        (
+            "unknown flag",
+            vec!["access", "ensure", &flag],
+            "unknown argument",
+        ),
+        (
+            "value after a flag that takes none",
+            vec!["status", &after_flag],
+            "invalid arguments",
+        ),
+    ];
+    let scratch = tempfile::Builder::new()
+        .prefix("hds103")
+        .tempdir()
+        .expect("scratch");
+    let root = scratch.path();
+    let (heimdall_home, account, ssh_home) = (
+        root.join("heimdall"),
+        root.join("account"),
+        root.join("ssh"),
+    );
+    std::fs::create_dir_all(&heimdall_home).unwrap();
+    std::fs::create_dir_all(&account).unwrap();
+    std::fs::create_dir_all(ssh_home.join("etc-ssh")).unwrap();
+    let mgmt = format!("fixture-file:{}", root.join("mgmt-store").display());
+    let mut leaks = Vec::new();
+    for (label, args, message) in &cases {
+        for json in [false, true] {
+            let mut cmd = Command::new(bin());
+            if json {
+                cmd.arg("--json");
+            }
+            cmd.args(args)
+                .env_clear()
+                .env("HEIMDALL_HOME", &heimdall_home)
+                .env("HOME", &account)
+                .env("HEIMDALL_TEST_SSH_HOME", &ssh_home)
+                .env("HEIMDALL_TEST_SECRET_STORE", "scratch")
+                .env("HEIMDALL_TEST_MGMT_STORE", &mgmt)
+                .env("HEIMDALL_TEST_IROH_KEY_STORE", root.join("iroh-key"))
+                .stdin(Stdio::null());
+            if cfg!(windows) {
+                for k in ["SystemRoot", "PATH", "TEMP", "TMP"] {
+                    if let Some(v) = std::env::var_os(k) {
+                        cmd.env(k, v);
+                    }
+                }
+            } else {
+                cmd.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
+            }
+            let out = cmd.output().expect("spawn heimdall");
+            let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+            let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+            // Checked before anything that prints the output; a case that leaks is
+            // recorded by its label and its output is never printed.
+            let leaked: Vec<&str> = [("stdout", &stdout), ("stderr", &stderr)]
+                .into_iter()
+                .filter(|(_, text)| {
+                    text.contains(&canary) || text.contains(heimdall_testkit::CANARY_PREFIX)
+                })
+                .map(|(stream, _)| stream)
+                .collect();
+            if !leaked.is_empty() {
+                leaks.push(format!("{label} (json: {json}): {}", leaked.join(", ")));
+                continue;
+            }
+            let out = Out {
+                code: out.status.code().unwrap_or(-1),
+                stdout,
+                stderr,
+            };
+            assert_eq!(out.code, 2, "{label} (json: {json}): {out:?}");
+            if json {
+                // The envelope is the whole answer (review S1-03): nothing on stderr.
+                assert_one_usage_envelope(&out);
+                assert_eq!(out.json()["data"]["error"]["message"], *message, "{label}");
+                assert!(out.stderr.is_empty(), "{label}: {out:?}");
+            } else {
+                assert!(out.stderr.starts_with("error: "), "{label}: {out:?}");
+                assert!(out.stderr.contains("Usage: heimdall"), "{label}: {out:?}");
+                assert!(out.stdout.is_empty(), "{label}: {out:?}");
+            }
+            if *label == "invalid value" && !json {
+                // A defined argument is still named in the human diagnostic.
+                assert!(
+                    out.stderr.contains("'--timeout-ms <TIMEOUT_MS>'"),
+                    "{label}: {out:?}"
+                );
+            }
+        }
+    }
+    assert!(
+        leaks.is_empty(),
+        "the argument's value reached the output in: {leaks:#?}"
+    );
+    assert!(
+        std::fs::read_dir(&heimdall_home).unwrap().next().is_none(),
+        "a usage error starts nothing and writes nothing"
+    );
 }
 
 /// ⟨M02⟩ `w0_m02_cli_commands_report_not_available_and_never_panic` (m02-plan U0b

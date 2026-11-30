@@ -539,6 +539,7 @@ mod tests {
                         created_at: t0(),
                         released_at: None,
                         state: BindingState::Active,
+                        request_id: None,
                     })?;
                     tx.set_binding_holder(&bid, &holder)?;
                 }
@@ -860,6 +861,7 @@ mod tests {
             version: "probe".into(),
             control_endpoint: endpoints.control.to_string_lossy().into_owned(),
             signing_endpoint: endpoints.signing.to_string_lossy().into_owned(),
+            environment_id: None,
         }
         .write(&paths.runtime_dir)
         .unwrap();

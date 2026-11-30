@@ -342,22 +342,82 @@ const WORK_SCRIPT: &str = "/usr/bin/env; echo hm-a24-agent; ssh-add -L; echo hm-
 /// A marker variable of the launching process, as anything a session leaves behind.
 const SESSION_MARK: &str = "HM_A24_SESSION_MARK";
 
+/// ⟨M07 W10 Q4⟩ The run records of a `--meta-file`, each as its raw line and decoded.
+fn run_records(path: &Path) -> Vec<(String, heimdall_contract::run_record::RunRecord)> {
+    std::fs::read_to_string(path)
+        .unwrap()
+        .lines()
+        .map(|l| (l.to_owned(), serde_json::from_str(l).unwrap()))
+        .collect()
+}
+
+/// ⟨M07 W10 Q4⟩ The `launch_provenance` of a record as `(source, provenance, passed)`.
+fn provenance_of(record: &heimdall_contract::run_record::RunRecord) -> Vec<(String, String, bool)> {
+    use heimdall_contract::run_record::RunRecord;
+    let entries = match record {
+        RunRecord::Launching {
+            launch_provenance, ..
+        }
+        | RunRecord::PrelaunchFailed {
+            launch_provenance, ..
+        } => launch_provenance,
+        other => panic!("not a launching or prelaunch_failed record: {other:?}"),
+    };
+    // ⟨M07 W10 Q4; ruled 2026-11-29⟩ Every source is a fixed token or a public ID: the
+    // variable's name, `binding:<identity_id>` or `binding:signing_endpoint`, or
+    // `identity_agent:` with one of the built-in invocation profiles. Never a path, a value or
+    // any user-chosen label.
+    // Exactly the three built-in profiles, never `exec:<command>` (a command is user content).
+    const PROFILES: [&str; 3] = ["shell", "exec", "subsystem:sftp"];
+    assert_eq!(
+        heimdall_launch::eligibility::required_profiles(),
+        PROFILES,
+        "the closed profile set changed"
+    );
+    for e in entries {
+        let s = e.source.as_str();
+        let ok = s == "SSH_AUTH_SOCK"
+            || s.strip_prefix("identity_agent:")
+                .is_some_and(|p| PROFILES.contains(&p))
+            || s.strip_prefix("binding:").is_some_and(|id| {
+                id == "signing_endpoint"
+                    || (!id.is_empty()
+                        && id
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+            });
+        assert!(ok, "a launch_provenance source outside the grammar: {s:?}");
+    }
+    entries
+        .iter()
+        .map(|e| {
+            let provenance = serde_json::to_value(e.provenance).unwrap();
+            (
+                e.source.clone(),
+                provenance.as_str().unwrap().to_owned(),
+                e.passed,
+            )
+        })
+        .collect()
+}
+
 /// One `heimdall run` of runner work on the runner, unattended, from a process whose
 /// environment holds `extra` beside the runner's own. `(environment lines, agent lines,
-/// stderr)`.
+/// stderr)`. ⟨M07 W10 Q4⟩ The run records go to `meta` (`--meta-file`).
 fn launch_work(
     j: &super::world::Journey,
     request: &str,
     extra: &[(&str, &std::ffi::OsStr)],
+    meta: &Path,
 ) -> (Vec<String>, Vec<String>, String) {
     let mut cmd = j.runner.command();
     for (k, v) in extra {
         cmd.env(k, v);
     }
     let out = cmd
+        .args(["--non-interactive", "run", "--meta-file"])
+        .arg(meta)
         .args([
-            "--non-interactive",
-            "run",
             "--profile",
             "runner-profile",
             "--work-id",
@@ -490,7 +550,45 @@ fn runner_work(j: &super::world::Journey, endpoint: &str, listed: &[String]) {
         }
     };
 
+    // ⟨M07 W10 Q4⟩ The `launching` record reports the binding's agent (runner-managed,
+    // passed) and the inherited one (named by its variable, never by its path).
+    let launching_reports = |meta: &Path, inherited: &str| {
+        let records = run_records(meta);
+        assert_eq!(records.len(), 1, "{records:?}");
+        let (line, record) = &records[0];
+        assert!(
+            matches!(
+                record,
+                heimdall_contract::run_record::RunRecord::Launching { .. }
+            ),
+            "{line}"
+        );
+        assert!(
+            !line.contains(&socket_text),
+            "a socket path was recorded: {line}"
+        );
+        assert!(
+            !line.contains(endpoint),
+            "an endpoint path was recorded: {line}"
+        );
+        assert_no_canary(line);
+        let entries = provenance_of(record);
+        assert_eq!(entries.len(), 2, "{line}");
+        assert!(
+            entries[0].0.starts_with("binding:")
+                && entries[0].1 == "runner_managed"
+                && entries[0].2,
+            "{line}"
+        );
+        assert_eq!(
+            entries[1],
+            ("SSH_AUTH_SOCK".to_owned(), inherited.to_owned(), false),
+            "{line}"
+        );
+    };
+
     // An SSH session with agent forwarding started the launching process.
+    let meta = scratch.path().join("work-1.ndjson");
     let (env, agent, stderr) = launch_work(
         j,
         "a24-work-1",
@@ -502,8 +600,10 @@ fn runner_work(j: &super::world::Journey, endpoint: &str, listed: &[String]) {
             ),
             (SESSION_MARK, std::ffi::OsStr::new("1")),
         ],
+        &meta,
     );
     check(&env, &agent);
+    launching_reports(&meta, "controller_dependency");
     assert!(
         stderr.contains(
             "runner work does not get the inherited agent (provenance: controller_dependency"
@@ -521,6 +621,7 @@ fn runner_work(j: &super::world::Journey, endpoint: &str, listed: &[String]) {
     );
 
     // The same agent at an ordinary path, with no SSH session beside it.
+    let meta = scratch.path().join("work-2.ndjson");
     let (env, agent, stderr) = launch_work(
         j,
         "a24-work-2",
@@ -528,8 +629,10 @@ fn runner_work(j: &super::world::Journey, endpoint: &str, listed: &[String]) {
             ("SSH_AUTH_SOCK", socket.as_os_str()),
             (SESSION_MARK, std::ffi::OsStr::new("1")),
         ],
+        &meta,
     );
     check(&env, &agent);
+    launching_reports(&meta, "unknown");
     assert!(
         stderr.contains("runner work does not get the inherited agent (provenance: unknown"),
         "{stderr}"
@@ -620,7 +723,8 @@ fn onward_fixed(j: &super::world::Journey) {
     let added = runner_json(&j.runner, &["destination", "add", ALIAS, "--observed"]);
     assert_eq!(added["code"], "OK", "{added}");
 
-    let connect = || {
+    // ⟨M07 W10 Q4⟩ Each connect writes its run records to `meta` (`--meta-file`).
+    let connect = |meta: &Path| {
         let out = j
             .runner
             .command()
@@ -633,17 +737,29 @@ fn onward_fixed(j: &super::world::Journey) {
                 "connect",
                 ALIAS,
                 "--allow-provider-interaction",
+                "--meta-file",
             ])
+            .arg(meta)
             .stdin(Stdio::null())
             .output()
             .unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
         let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
         assert_no_canary(&stderr);
         assert!(!stderr.contains(&socket_text), "a socket path was printed");
-        (out.status.success(), stderr)
+        assert!(!stdout.contains(&socket_text), "a socket path was printed");
+        let records = run_records(meta);
+        for (line, _) in &records {
+            assert!(
+                !line.contains(&socket_text),
+                "a socket path was recorded: {line}"
+            );
+            assert_no_canary(line);
+        }
+        (out.status.success(), stderr, records)
     };
     assert!(j.controller.runtime.is_none(), "the controller is gone");
-    let (ok, stderr) = connect();
+    let (ok, stderr, records) = connect(&scratch.path().join("connect-1.ndjson"));
     assert!(ok, "the fixed pair's login failed: {stderr}");
     let accepted = fixed.accepted_log();
     assert_eq!(accepted.len(), 1, "{accepted:?}");
@@ -663,6 +779,18 @@ fn onward_fixed(j: &super::world::Journey) {
         ),
         "{stderr}"
     );
+    // ⟨M07 W10 Q4⟩ The `launching` record names the inherited agent by its variable.
+    assert_eq!(records.len(), 1, "{records:?}");
+    assert_eq!(
+        provenance_of(&records[0].1),
+        [(
+            "SSH_AUTH_SOCK".to_owned(),
+            "controller_dependency".to_owned(),
+            false
+        )],
+        "{}",
+        records[0].0
+    );
     observe(
         CASE,
         "onward-fixed",
@@ -674,7 +802,7 @@ fn onward_fixed(j: &super::world::Journey) {
 
     // fixed-agent-refused: the alias now depends on the forwarded agent.
     std::fs::write(&config, alias_block(&socket_text)).unwrap();
-    let (ok, stderr) = connect();
+    let (ok, stderr, records) = connect(&scratch.path().join("connect-2.ndjson"));
     assert!(!ok, "an unattended launch on the controller's agent ran");
     let answer: Value = stderr
         .lines()
@@ -692,6 +820,29 @@ fn onward_fixed(j: &super::world::Journey) {
         "a new login reached the destination"
     );
     assert_eq!(forwarded.contact_count(), 0);
+    // ⟨M07 W10 Q4⟩ The `prelaunch_failed` record names the alias's agent that caused the
+    // refusal (by its profile, never its path) with the refusal's own code and reason;
+    // nothing was passed.
+    assert_eq!(records.len(), 1, "{records:?}");
+    let (line, record) = &records[0];
+    assert!(
+        matches!(
+            record,
+            heimdall_contract::run_record::RunRecord::PrelaunchFailed { code, reason, .. }
+                if code.as_str() == "CAPABILITY_UNAVAILABLE"
+                    && reason.as_deref() == Some("controller_dependency")
+        ),
+        "{line}"
+    );
+    assert_eq!(
+        provenance_of(record),
+        [(
+            "identity_agent:shell".to_owned(),
+            "controller_dependency".to_owned(),
+            false
+        )],
+        "{line}"
+    );
     observe(
         CASE,
         "fixed-agent-refused",

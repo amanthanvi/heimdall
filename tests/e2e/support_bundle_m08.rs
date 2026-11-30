@@ -1498,6 +1498,12 @@ fn the_bundles_doctor_pass_contacts_no_runtime() {
             retired_at: None,
         })
     });
+    // ⟨M07 S2-07⟩ The stand-in advertises the home's environment ID, as a runtime does, so a
+    // client would trust it and the absence of contact is the bundle's own.
+    let environment = store
+        .transaction(|tx| tx.self_environment())
+        .unwrap()
+        .map(|e| e.to_string());
     drop(store);
     let runtime_dir = w.paths().runtime_dir;
     let endpoints = heimdall_ipc::EndpointPaths::for_runtime(&runtime_dir, "");
@@ -1538,6 +1544,7 @@ fn the_bundles_doctor_pass_contacts_no_runtime() {
             .path(heimdall_ipc::EndpointKind::Signing)
             .to_string_lossy()
             .into_owned(),
+        environment_id: environment,
     }
     .write(&runtime_dir)
     .unwrap();

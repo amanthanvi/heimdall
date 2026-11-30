@@ -153,6 +153,12 @@ pub enum SessionError {
     /// The hello does not match the record Windows holds.
     #[error("wsl_helper_unavailable: the hello does not match the record")]
     HelloMismatch,
+    /// ⟨M07 W10, PC4e (b); ruled 2026-11-29⟩ The helper is from another Heimdall release than
+    /// this executable (an interrupted update or a failed repair can leave the pair mixed).
+    #[error(
+        "wsl_helper_unavailable: the WSL helper is from another Heimdall release; run the install script again"
+    )]
+    HelperRelease,
     /// A framing or protocol violation: the session ended.
     #[error("wsl_helper_unavailable: protocol error")]
     Protocol,
@@ -253,14 +259,21 @@ pub struct Expected {
     pub uid: Option<u32>,
 }
 
-/// Compare a hello with the record. The helper must speak this version, run in the named
-/// distribution (`$WSL_DISTRO_NAME` present and equal), as the named account, and as the
-/// known uid when there is one.
+/// Compare a hello with the record. The helper must speak this version, be of this
+/// executable's release, run in the named distribution (`$WSL_DISTRO_NAME` present and
+/// equal), as the named account, and as the known uid when there is one.
+///
+/// ⟨M07 W10, PC4e (b); ruled 2026-11-29⟩ The release check: the helper's `helper_version`
+/// must equal this crate's `CARGO_PKG_VERSION`. An older helper speaking the same protocol
+/// would ignore fields it does not know (`ProjectionSpec::retired_paths`,
+/// `generation_floor`) and could leave live files for the cleaner. **Limit:** this compares
+/// the release version, not a build ID, so two builds of one release version still pair;
+/// build-ID matching is post-1.0.
 ///
 /// # Errors
 /// The [`ByeReason`] to send.
 pub fn check_hello(hello: &Hello, expected: &Expected) -> Result<(), ByeReason> {
-    if hello.version != VERSION {
+    if hello.version != VERSION || hello.helper_version != env!("CARGO_PKG_VERSION") {
         return Err(ByeReason::Version);
     }
     let same = hello.distribution.as_deref() == Some(expected.name.as_str())
@@ -399,6 +412,10 @@ impl HelperSession {
         };
         if let Err(reason) = check_hello(&hello, expected) {
             let _ = proto::write_frame(&mut session.writer, &WindowsFrame::Bye { reason });
+            // ⟨M07 W10, PC4e (b)⟩ A helper of another release is told how to repair it.
+            if hello.version == VERSION && hello.helper_version != env!("CARGO_PKG_VERSION") {
+                return Err(SessionError::HelperRelease);
+            }
             return Err(SessionError::HelloMismatch);
         }
         session.hello = hello;
@@ -885,5 +902,67 @@ impl ResourceCleaner for DistributionCleaner {
         })
         .await
         .map_err(|_| AdapterError::Unavailable("wsl_helper_unavailable".to_owned()))?
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod release_check_tests {
+    use super::*;
+
+    fn hello(helper_version: &str) -> Hello {
+        Hello {
+            version: VERSION.to_owned(),
+            uid: 1000,
+            account: "alice".to_owned(),
+            distribution: Some("Ubuntu".to_owned()),
+            interop: true,
+            append_windows_path: Some(true),
+            arch: "x86_64".to_owned(),
+            helper_version: helper_version.to_owned(),
+            run_dir: None,
+        }
+    }
+
+    fn expected() -> Expected {
+        Expected {
+            name: "Ubuntu".to_owned(),
+            account: "alice".to_owned(),
+            uid: Some(1000),
+        }
+    }
+
+    /// ⟨M07 W10, PC4e (b)⟩ Only a helper of this executable's release is accepted: another
+    /// release's, or one that names none, is refused `Version`, before any request.
+    #[test]
+    fn a_helper_of_another_release_is_refused() {
+        assert_eq!(
+            check_hello(&hello(env!("CARGO_PKG_VERSION")), &expected()),
+            Ok(())
+        );
+        for other in [
+            "0.0.1",
+            "",
+            "9.9.9",
+            &format!("{}-old", env!("CARGO_PKG_VERSION")),
+        ] {
+            assert_eq!(
+                check_hello(&hello(other), &expected()),
+                Err(ByeReason::Version),
+                "{other:?}"
+            );
+        }
+    }
+
+    /// The refusal tells the person how to repair the pair, under the code every helper
+    /// failure carries.
+    #[test]
+    fn the_release_refusal_names_the_repair() {
+        let e = SessionError::HelperRelease;
+        assert_eq!(e.code(), "wsl_helper_unavailable");
+        assert!(
+            e.to_string().contains("run the install script again"),
+            "{e}"
+        );
     }
 }

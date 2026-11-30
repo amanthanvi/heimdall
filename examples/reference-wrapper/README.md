@@ -14,7 +14,7 @@ sys.path.insert(0, "examples/reference-wrapper")  # Isolated mode leaves it off 
 from reference_wrapper import Client, code_defaults
 
 with Client(sys.argv[1], sys.argv[2]) as client:
-    result = client.request("inspect", subject="destinations")
+    result = client.inspect_all("destinations")
     outcome = code_defaults(result)
     if outcome.success:
         print(result["data"]["items"])
@@ -57,10 +57,39 @@ with `Disconnected`. A wait cannot be interrupted before its timeout.
 `Client.request` returns the server envelope. Classify it with `code_defaults`,
 then read the operation state and actual effect from the result as needed.
 Successful replies to the wrapper's requests must carry a `data` object.
+Keep the pair: an answer to a request that changes something carries its
+`request_id` and `request_epoch`. To retry that request, send the same
+`request_id` with `request(kind, request_epoch=<the answer's request_epoch>, ...)`.
+A request under an epoch older than the runtime's (a restore in between) is
+`REQUEST_STALE` and never runs: send it as new work with a new ID. A kept
+epoch is never sent to a runtime without `request-epoch/1`; the client answers
+`SCHEMA_UNSUPPORTED` locally and sends nothing.
 A successful destinations inspection must carry an array at `data.items`.
+An event page (`request("events", cursor=...)`) returns `data.events`,
+`data.cursor` and `data.more`. A page answered `RESYNC_REQUIRED` names its
+reason in `data.error.reason` (`cursor_invalid`, `history_trimmed` or
+`event_too_large`) and carries no cursor. Recover with a fresh snapshot,
+`request("events")` without a cursor, and page on from its cursor only.
 The client closes the connection and raises `ProtocolError` if the payload
 fails either check.
 Use the names in `REQUESTS` and the request fields in the protocol document.
+
+Read a whole list with `Client.inspect_all(subject)`. It reads the list in pages
+(`pages/1`, 500 items a page) until the last one, and returns one envelope:
+`data.items` holds every item in page order (by ID), with no page fields. An item
+that exists for the whole read appears exactly once. An item added or removed
+during the read may or may not appear. A refused page is returned as it is, and
+nothing read before it is kept. A page token refused as stale (`page_token_invalid`,
+for example after a restore) restarts the read once from the first page. A runtime
+without `pages/1` gets nothing sent and a local `SCHEMA_UNSUPPORTED`. `request("inspect",
+...)` stays one whole read, and it refuses `select` and `page`.
+A whole read too large for one answer is `USAGE_ERROR` with reason
+`response_too_large`, effect `none` and next `narrow_request`; `data.error.limit_bytes`
+gives the limit. A reply too large to send after its request ran is the same code and
+reason, but keeps the request's effect (`applied`, `partial` or `unknown`) and its
+`operation_id`, with next `observe`: observe the operation for the result, and never
+retry it as if nothing happened. `code_defaults` reads that effect and next action from
+the envelope.
 Set `asynchronous=True` when classifying an `ACCEPTED` result requested
 asynchronously. `LAUNCH_FAILED` follows the CLI's exit convention of 126 for
 `data.error.reason == "not_executable"` and 127 for other launch failures.
@@ -71,8 +100,12 @@ For a live stream, pass a factory for a fresh authenticated `Client` to
 `Subscription` along with callbacks `apply_snapshot(snapshot)`,
 `apply_event(event)` and `persist(cursor)`. Initialize with the durable
 cursor, if available. Call `start()`, then `step()` until it returns
-`False` or you stop. After an ending, call `start()` again to resume from
-`subscription.cursor` with the same filter. Call `stop()` in a `finally`
+`False` or you stop. Every gap ends the stream with one `resync_required`
+event. `ending` is then `"resync_required"` and `gap` holds the event's
+reason: `subscriber_lagged`, `history_trimmed` or `event_too_large`. Nothing
+after the gap is applied. A head that restarts from a whole snapshot although
+you sent a cursor names why in `resync_reason`. After an ending, call
+`start()` again to resume from `subscription.cursor` with the same filter. Call `stop()` in a `finally`
 block when leaving a stream early. Application callbacks should support replay
 if saving a checkpoint fails. The sample keeps seen event IDs in memory until
 the next snapshot. A long-running consumer should coordinate deduplication and

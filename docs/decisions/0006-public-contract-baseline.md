@@ -852,7 +852,8 @@ escalations, workflow `wf_11ee3572-cd2` (summary in `progress.md`).
      limited consumer, on any session;
    * idempotent, with a graceful drain;
    * `heimdall service stop` uses it on Unix and Windows; Unix signals remain the
-     fallback.
+     fallback. ⟨M07 W10, 2026-11-30⟩ Narrowed: the fallback signal goes only to a process
+     verified through the endpoint, never on the advertisement alone (§13.7 item 8).
    * Stopping the service is an availability action, not a widening of authority.
      A same-user process could end the process anyway (disclosed with §3.1).
    * The Windows variants of the runtime tests run natively on the Windows PC:
@@ -924,6 +925,27 @@ Source: workflow `wf_886acd0c-ce2` (the fixes for review areas A, B and C).
    control endpoint unusable while the advertisement stays valid. It then asserts that
    `heimdall service stop --json` reports `data.via == "signal"`, exits 0, and removes
    the advertisement.
+
+   ⟨M07 W10, W10B-01, ruled 2026-11-30⟩ **Narrowed.** `service stop` signals only a process
+   it has verified through the endpoint, never on the advertisement alone:
+   * the fallback signal goes only when the verified peer of the control endpoint is the
+     advertised process (PID and start time), and that process's hello or `Shutdown` then
+     fails;
+   * an endpoint served by another process is refused `endpoint_untrusted`, with no
+     `Shutdown` and no signal;
+   * a live advertised process whose endpoint cannot be reached is refused
+     `runtime_unreachable`, with no signal;
+   * in both refusals the owner's recourse is the operating system's own tools, which the
+     message names along with the runtime's PID.
+
+   The advertisement and the endpoint disagree in those cases, so neither can name the right
+   process (W10B-01). The pre-W10 "connection refused, so not running" path never signalled
+   either, so the only case lost is the one the finding is about. The e2e case above becomes
+   `service_stop_refuses_an_endpoint_another_process_serves_and_signals_nothing`
+   (`tests/e2e/cli_m01.rs`). The narrowed fallback is covered at unit level only
+   (`service_cmd::tests::the_signal_fallback_tells_gone_replaced_and_unreadable_apart`); a
+   Linux e2e (stop the runtime child, check the pending `SIGTERM`, continue it) is on the
+   post-1.0 list.
 
 ### 13.8 ⟨r2.5⟩ Rulings on the round-2 code review and the §13.7 escalations (orchestrator, 2026-11-01)
 
@@ -1568,7 +1590,7 @@ revision 2 adds `Denial::DeadlinePassed` for it, mapped to `CREDENTIAL_EXPIRED`
 | ⟨r2.3⟩ §13.6 item 8 (M01-rulings-13-6-F2) | **additive** `contract::ipc::capability::SERVICE_CONTROL_V1 = "service-control/1"` (§2.4 list gains it; text of §2.4 left to the integrator), `contract::request::{ShutdownRequest {}, Request::Shutdown(ShutdownRequest)}` (wire `{"op":"shutdown"}`), `Request::required_capability() -> Option<&'static str>`; `Request::is_effectful` is `false` for `Shutdown` (no operation, no idempotency record). `ipc::session::server_capabilities()` offers `service-control/1`; a request whose capability was not negotiated is answered `SCHEMA_UNSUPPORTED` and never dispatched; **additive** `ipc::session::Dispatcher::replied(&self, &SessionInfo, &'static str, &Code)` (default no-op), called after the response frame is written. `runtime::dispatch::OperationsDispatcher::{with_service_control(CancellationToken), handle_as(&Caller, Request)}`: owner role only (`CAPABILITY_UNAVAILABLE` otherwise), any session, answer `OK {"stopping": true, "already_stopping": bool}`, drain started from `replied` (same graceful drain as a signal); `#[doc(hidden)] ServiceOptions.endpoint_prefix` (Windows test pipe prefix `hmtest-`). CLI `service stop` sends `Shutdown` on every platform (`data.via = "control"`), Unix SIGTERM fallback (`"signal"`) only when the endpoint is unusable (Windows has no fallback: it waits for an already-stopping runtime, `"exited"`, or reports the endpoint error). No code-table change. Schemas re-exported (`request`, `ipc.client-message`); examples `schemas/examples/{request.shutdown,ipc.client-message.request-shutdown,ipc.server-message.response-shutdown}.json`. Windows: **additive** `runtime::platform::disinherit_standard_handles()` (one new `unsafe` call, `SetHandleInformation(std handle, HANDLE_FLAG_INHERIT, 0)`, inside the existing `platform.rs` boundary; overview §9 inventory to be updated by the integrator), called by `launcher::spawn_detached` so the detached runtime never inherits the client's stdio pipes (native run 1 hung on exactly that). Runtime tests ported to Windows and run natively (`tests/evidence/artifacts/m01/rulings-13-6/windows/`) |
 | ⟨r2.3⟩ §13.6 items 4, 8 (M01-rulings-13-6-integrate) | No public signature change. `app::operations` `inspect capabilities` lists `service-control/1`, so discovery equals `ipc::session::server_capabilities()` (asserted by `integration_runtime::u8b::dispatcher_rechecks_attendance_and_renders_application_results`); example `schemas/examples/envelope.success.read.json` and `tests/contracts/limits.rs` gain the name. `tests/model/operations.rs` `supervisor_with` pins `FixedJitter(1.0)` so the g03/g04 cases assert the unjittered schedule. overview §9 `unsafe` inventory lists `SetHandleInformation` and the process-identity reads. §2.4 text not edited (outside the integrator's grant) |
 | review A05 (M01-review-fix-R1-events) | **additive** `app::events::EventPublisher::retry_held(&self) -> bool` (`true` when nothing is held back). Behaviour of `announce`: a failed catch-up read never advances the live stream past a gap; events read before the failure are fanned out, the announced event only if it is the next position, otherwise it is held back (no cursor beyond the gap) and retried from the retained position by the next `announce` or `retry_held`. Tests `model_events::{failed_catch_up_read_never_advances_the_live_stream_past_a_gap, held_back_events_are_delivered_in_order_once_the_store_is_readable}`, property `props_announce::live_stream_never_passes_a_gap_under_catch_up_faults` |
-| review C01–C03 (M01-review-fix-R3-cli-evidence) | No public signature change. CLI (`heimdall` bin): a command-line parse failure with `--json` anywhere before a bare `--` renders exactly one `USAGE_ERROR` envelope on stdout (fixed value-free message, effect `none`, `next.action` `fix_request`), exit 2; help and version stay human text, exit 0; clap's diagnostic goes to stderr, sanitized (bin-internal `cli::{json_requested, parse_failure}`). Evidence generator: required tests come from the committed `tests/native/m01/required-inventory.json`, not run logs; nonzero required `exit_codes` prevent `verified`; intentionally failing probes go under `negative_probes` |
+| review C01–C03 (M01-review-fix-R3-cli-evidence) | No public signature change. CLI (`heimdall` bin): a command-line parse failure with `--json` anywhere before a bare `--` renders exactly one `USAGE_ERROR` envelope on stdout (fixed value-free message, effect `none`, `next.action` `fix_request`), exit 2; help and version stay human text, exit 0; clap's diagnostic goes to stderr, sanitized (bin-internal `cli::{json_requested, parse_failure}`). ⟨M09 review S1-03; 2026-11-26⟩ Superseded for the diagnostic: clap's text is never printed (it can repeat a value the user typed, such as a misplaced passphrase); without `--json` the human diagnostic is built from the error's kind and the names this command line defines, never a user-supplied token; with `--json` the value-free envelope on stdout is the whole answer and stderr stays empty. Evidence generator: required tests come from the committed `tests/native/m01/required-inventory.json`, not run logs; nonzero required `exit_codes` prevent `verified`; intentionally failing probes go under `negative_probes` |
 | review B02, B04, B05 (M01-review-fix-R2-runtime-harness) | **additive** in `runtime::supervisor`: field `SupervisorConfig.resume_check_interval: Duration` (default 2 s; exhaustive struct literals need it, none in the workspace), `SupervisorConfig::resume_bound(&self) -> Duration`, consts `MAX_RESUME_CHECK_INTERVAL` (5 s) and `MIN_RESUME_CHECK_INTERVAL` (10 ms): `Supervisor::run` bounds every wait by `resume_bound()` and then compares continuous with monotonic progress, so a resume is detected within at most 5 s of awake time (B04; native suspend/resume evidence is an M04 item). Behaviour: `Supervisor::cleanup_pass` drops retry entries that do not match a current cleanup candidate's generation before computing `next_due_in` (B02). `ipc::windows` (private) passes the UTF-16 capacity to `GetNamedPipeClientComputerNameW` (B05). Tests `integration_runtime::u8b::{cleanup_retries_are_pruned_when_the_resource_is_replaced_or_reconciled, supervisor_detects_a_sleep_across_a_deadline_within_the_resume_bound, supervisor_resume_check_interval_is_bounded}`, Windows unit test `heimdall_ipc::windows::tests::client_computer_name_capacity_counts_utf16_units`; harness self-test `tools/validation/native-harness-selftest.sh` (B01, B03) |
 | review A01–A04, A06, A07; §13.6 item 11 (M01-review-fix-R1-operations) | **additive** `domain::operation::ResolvedIntent.approval: Option<ApprovalBasis>` (serde default, omitted when absent; struct literals need it) and `domain::operation::ApprovalBasis { decision, delta, generation, policy_revision }`; `store::Txn::set_recovery_intent` accepts it add-only (never replaced or cleared). Behaviour: the time gate runs inside the transaction that reserves, publishes, authorizes an effect attempt, rechecks, commits, binds, resolves, or creates or completes a decision (crate-private `app::timegate::TxnGate`; A01, A02); a fresh attempt waits for an adapter slot, then validates authority, deadline, cutoff and continuous admission before the `Attempted` receipt, and `PrepareRequest.grant` carries the deadline narrowed to the recorded bound (doc only; A03); `Commit` refuses prepared facts below a caller minimum (actual offline coverage, achieved destination-scope enforcement, capabilities) with `CAPABILITY_UNAVAILABLE` (A04); replacement decisions carry the delta recomputed against current policy, approval records an `ApprovalBasis` that preparation and activation re-validate (A06); equivalent waiting added-authority requests (same caller, kind, environment, work, parent, resolved authority, deadline, policy revision, generation, delta) share one record and grant, each with its own operation (A07); `Operations::publish_issuance` voided only by a generation move re-reserves (same bounds, fresh serial and ID) and publishes within the call, at most 3 attempts, then `SERVICE_UNAVAILABLE` with `next.retry_after`; the returned entry may be the re-reservation (item 11); issuance re-validation is deferred on uncertain time, which answers `TIME_UNCERTAIN`. Tests `model_revocation::review_*`, property `publication_answers_from_the_state_and_time_of_its_own_transaction`, `integration_store::recovery_intent_approval_basis_is_add_only` |
 | review integration (M01-review-fix-integrate) | No public signature change. `runtime::supervisor::Supervisor::run` calls `EventPublisher::retry_held()` on every timed wake (bounded by `resume_bound()`), so an event held back behind a failed catch-up read reaches live subscribers without waiting for another commit (review A05 liveness). `tools/validation/check.sh` gains the `evidence-selftest` step (`tests/native/m01/test_m01_evidence.py`; reviews C02, C03). Test `integration_runtime::u8b::supervisor_delivers_held_back_events_without_a_new_commit` |
@@ -2797,7 +2819,7 @@ release --request-id` arrive with their checks); H11 (M08 U3c), H12 and H15 (U2b
 | D15 | The spec text below (§19.7), for the contract owner to apply | — | the orchestrator |
 | D16–D18 | §19.6 | — | ratification |
 | D19 | `response_too_large`; `ResponseTooLarge` | `contract::envelope` | U3 (PC4) |
-| D20 | The bounds (§19.5) and `item_too_large` | `contract::bounds` | U3 (PC11) |
+| D20 | The bounds (§19.5) and `item_too_large` | `contract::bounds` | U3 (PC11): enforced at every ingress in U3-2 (`heimdall_app::catalog::item_too_large`; addresses by ruling R-A, 2026-11-25) |
 | D21 | `page_token_invalid`, `selector_invalid`; `route_undetermined` exists | `envelope::reason` | U3 |
 
 ### 19.3 ADR-0014's deltas
@@ -2923,20 +2945,153 @@ dropped records retried without its epoch could run again).
 
 - **Q1:** `APPROVAL_REQUIRED` for a session that can attend, `INTERACTION_REQUIRED` with the same
   `next.decision_ref` for one that cannot; every reader takes `decision_ref` under either code.
-- **Q2:** no binding reference on `run`; a request ID names exactly one request; adoption of the
-  `ensure` binding through a shared request ID is removed in U3 (a changing request under a used
-  request ID is `REQUEST_CONFLICT`, next `new_request_id`).
+- **Q2:** no binding reference on `run`. A request ID names one request per kind, plus the
+  marked launch pairing (amended U3, M07 W10, 2026-11-29; ADR-0013 §12):
+  - A changed request under a used request ID and kind is `REQUEST_CONFLICT`, next
+    `new_request_id`, before any effect.
+  - **The marked launch pairing.** A launch's first step, the `ensure` of `run`, `connect` and
+    run by context, or the `delegate` of `run --parent-binding`, carries `launch_step: true`.
+    It enters the canonical hash only when true and is omitted when false, so stored hashes,
+    the replay corpus and the store format are unchanged. The marked step and the launch `bind`
+    under the same request ID of the binding that step made are one request. A retried launch
+    replays its first step and binds.
+  - **Adoption is refused.** A standalone `ensure` (or `delegate`) under X, then a launch under
+    X, is two requests under one ID. The launch's marked step hashes apart from the standalone
+    one, so it is `REQUEST_CONFLICT`, next `new_request_id`, before any effect: no binding is
+    made and the standalone binding is unchanged. The reverse order conflicts the same way.
+  - **Explicit reference.** A raw IPC `bind` naming a binding by ID is reuse by explicit
+    reference and stays allowed, under any request ID.
+  - **Residual (1.0).** Request IDs are scoped per caller and kind. Apart from the marked
+    launch pairing, reuse of an ID under another kind (for example `revoke X` after
+    `ensure X`) is not detected, before or after a purge (the expired-key marker's hash
+    includes the kind). That is caller error with no authority effect: each kind's request is
+    still checked on its own. Callers mint a fresh ID per logical request.
 - **Q3:** reasons under `CAPABILITY_UNAVAILABLE`: `mechanism_minimum_unmet`, `decision_denied`,
   `route_undetermined` (exists), and `probes_unavailable` (the refused confirming probe, named from
   its emission site `heimdall_app::remote_env::probes_unavailable`). Emitters are U3.
+  Emitted (M07 W10, 2026-11-29), each with effect `none` and the reason table's next action
+  (`OpError::with_table_reason`): `mechanism_minimum_unmet` (next `narrow_request`) where no
+  more specific reason applies to an unmet minimum (the authority denial, a resolution that
+  met no mechanism, the prepared credential's check before activation; not the adapter port's
+  `CapabilityUnavailable`, which also carries issuer, managed-driver and unattended refusals
+  and so carries no reason, ruled 2026-11-29: in 1.0 those refusals read as
+  `CAPABILITY_UNAVAILABLE`'s defaults, next `narrow_request` as before; specific advice for
+  them is post-1.0); `decision_denied` (next `none`) for every denied local decision an operation
+  waited on (additional authority, a projection change, a declaration, a foreign removal, an
+  enrollment, and an extension in its cooldown); `probes_unavailable` (next `narrow_request`)
+  for the join's and the recheck's refusal. Reasons already emitted at those sites
+  (`projection_pending`, `driver_unavailable`, `lock_continuity_unverified`,
+  `lock_revokes_chosen`, `interaction_required`) are unchanged. The runner's own denial of
+  a remote widening (`heimdall_remote::widening`) carries `decision_denied` too. A denial
+  stored before this change replays as stored, byte for byte (no reason, next
+  `narrow_request`): a reader treats a missing reason as its code's defaults (ruled
+  2026-11-29).
 - **Q4:** `LaunchProvenance` with M06's four values (`runner_managed`, `independently_managed`,
   `controller_dependency`, `unknown`); the unattended refusal already carries its reasons
   (`controller_dependency`, `dependency_provenance_unknown`). Attachment to the run record is U3.
+  Emitted (M07 W10, 2026-11-29). The `launching` and `prelaunch_failed` records of runner work
+  carry `launch_provenance`, a list of `LaunchProvenanceEntry {source, provenance, passed}`
+  with one entry per agent the launch looked at, the binding's agents first. It is filled from
+  `heimdall_runtime::runner_launch`'s reports: `plan_launch` returns them with its unattended
+  refusal too. The list is omitted when empty, and a record without it reads as an empty list.
+  The field is reporting only: what is refused and what is passed, and the refusal's code,
+  reason, next and effect, are unchanged, and the stderr line stays. `passed` is `false` in
+  every `prelaunch_failed` entry. `source` grammar:
+  - `SSH_AUTH_SOCK` names the agent the launching process inherited.
+  - A binding can name more than one agent, so a binding's agents use `binding:<id>`. The CLI
+    collects one per pair endpoint plus the signing endpoint (`crates/heimdall/src/
+    launch_flow.rs` `runner_work`), and `plan_launch` reports each distinct one. `<id>` is the
+    pair's `identity` (`consumer.pairs[].identity`, as `inspect identities` shows it; the first
+    pair when several name one agent), or `signing_endpoint` for the binding's signing endpoint
+    that no pair names.
+  - `connect` to an existing-access alias has no binding. Its alias's agents are
+    `identity_agent:<profile>`, by the first built-in invocation profile whose `IdentityAgent`
+    names that agent; `<profile>` is one of the closed set `shell`, `exec`, `subsystem:sftp`
+    (`heimdall_launch::eligibility::required_profiles`), never a user-chosen label and never a
+    command (`exec:<command>` is never a source).
+  - A source is never a socket or pipe path, and never the variable's value: fixed tokens and
+    public IDs only, because run records travel (support bundles, pasted output).
+  - `passed` is always `false` in `prelaunch_failed`: work that never started received nothing.
+  - The list is empty when the refusal precedes planning (a `connect` refused for an
+    undetermined `IdentityAgent`) in 1.0; entries there are post-1.0.
+
 - **Q5, Q6:** §19.3.
 - **Q7:** `inspect request <REQUEST_ID>` (`RequestView`: `state` `in_progress` | `completed` |
   `not_found`, `operation_id?`, `code?`, `request_epoch`), scoped to the caller's own namespace;
-  `access release --request-id` and the repeated-release statement (`already_released`, no other
-  effect); `inspect bindings`' `request_id` for its own caller only. U3.
+  `access release --request-ref` (⟨amended 2026-11-29, ruling R1 on the W10 merge⟩; first ruled
+  as `--request-id`, see the note under the selector bullet) and the repeated-release statement
+  (`already_released`, no other effect); `inspect bindings`' `request_id` for its own caller only. U3. Served (M07 W10,
+  2026-11-29), under `operations/1` (no new capability):
+  - **Scope.** The caller's exact idempotency namespace: the key's caller, role included. The
+    ownership check (and with it the local owner's global access) never applies, so the view is
+    no oracle. Another caller's ID, a never-received ID and one past retention (purged or not)
+    all answer `not_found`, with the current epoch, and cannot be told apart. The lookup is one
+    primary-key read per journaled kind (and per fence digest), never a scan.
+  - **Which record.** With the marked launch pairing (an `ensure` or `delegate` under X with
+    `launch_step`): the launch `bind`'s record under X if there is one, else the marked first
+    step's. Otherwise the most recently created record under X (its stored `created_at`), ties
+    broken by operation ID: one record for a single-kind request, and for the Q2 residual (reuse
+    under another kind, a caller error) the latest. `state`, `code` and `operation_id` come from
+    that one record; `request_epoch` is that record's own (a record carried across a restore
+    keeps its epoch). `completed` means the record settled; for a launch, that its `bind`
+    settled, not that the launched command ran.
+  - **A fenced key** (a restore's or repair's fence, `REQUEST_STALE` /
+    `restored_before_completion`) answers `completed` with `code: REQUEST_STALE` and the fence's
+    epoch, with the carried record's `operation_id` when there is one; once the fence answers as
+    an expired key it is `not_found`.
+  - **A forwarded request** (a controller's request sent to a remote environment, keyed only at
+    the runner) answers `not_found` on the controller in 1.0. It is resumed by retrying with the
+    same request ID, which the runner replays; a new ID is never minted to resume. A controller
+    fallback is a post-1.0 addition.
+  - ⟨amended 2026-11-29: ruling R1 on the W10 merge, note below⟩ **`access release
+    --request-ref X` (wire `request_ref`) is a selector**, not the release's own request ID. As
+    first ruled, the selector was `--request-id X` (wire `request_id`), and the text below keeps
+    that wording; the note below replaces its key and epoch rule. The selector
+    releases the binding the caller's request under X made (a launch's: its first step's
+    binding, the one its `bind` names; an `ensure`'s or `delegate`'s: its binding), by the same
+    record rule. Release stays unjournaled (`Request::request_id()` is none for it) and takes
+    **no `--request-epoch`**: an exception to H13's rule that every command with `--request-id`
+    has `--request-epoch`, because release only narrows, and only the caller's own binding, so
+    a stale selector at worst ends that caller's own binding and never widens anything. No
+    record, or another caller's: `NOT_FOUND` ("not found, or not visible"). A record in
+    progress: `NOT_FOUND`, reason `request_in_progress`, next `observe` with its
+    `operation_id` (a caller whose request still runs is not told to fix it). A record of a kind
+    that makes no binding (a raw `bind` naming a binding by ID included: it names a binding the
+    request did not make, and the refusal fails in the narrowing direction; release that binding
+    by its ID), or a first step that failed, was cancelled, is fenced or completed without a
+    binding: `NOT_FOUND`, reason `request_made_no_binding`, next `fix_request` (ruled
+    2026-11-29: the parallel of a release naming an unknown binding; the code table is
+    frozen). Effect `none` in every refusal. Found: released as by
+    binding ID; a second release is `already_released` with no other effect, and a managed
+    binding's repeated release runs no cleanup again (no key destruction, no adapter revoke).
+
+    **⟨amended 2026-11-29, ruling R1 on the W10 merge of main 954a1512⟩ The selector is
+    `request_ref`, and H13 has no exception.** M08 W4 (U2b-3a, U0-Q7(a)) gave `release` its own
+    optional `request_id`, the release's idempotency key with its `request_epoch`, and spec.md's
+    idempotency identity (owner or caller context, operation kind and request ID) gives one field
+    one meaning on every command. So:
+    - `request_id` on a release is always the release's own key (W4's meaning): the request
+      fence keys it under kind `release` and checks its `request_epoch` (H13) before anything
+      runs, whichever form names the binding. The H13 exception above ("no
+      `--request-epoch`", "unjournaled, `Request::request_id()` is none") is **withdrawn**.
+    - The selector is its own field, `ReleaseRequest.request_ref` (a reference to an earlier
+      record, as `decision_ref` is), CLI `heimdall access release --request-ref <REQUEST_ID>`.
+    - Exactly one of `binding_id` and `request_ref`: both or neither is `USAGE_ERROR`, effect
+      `none`. A release by `request_ref` may carry its own `request_id` and `request_epoch`,
+      like any release.
+    - The record rule and the selector's refusals above are unchanged (`NOT_FOUND` with no
+      reason, `request_in_progress`, `request_made_no_binding`; effect `none`).
+    - A release stays idempotent by effect, not journaled (the ruling of 2026-11-26 on H13's
+      `access release` request IDs, above): its retry under the same `request_id` changes
+      nothing and answers `already_released`, and a reused `request_id` whose `request_ref`
+      resolves to another binding releases that binding, with no `REQUEST_CONFLICT`, exactly as
+      by binding ID (`integration_request_epoch::a_release_by_request_ref_is_keyed_and_epoch_checked_by_its_own_request_id`).
+    - The first wire shape (`request_id` as the selector) reached only the W10 branch, never
+      main, so no released shape changes. ADR-0013 §12 PC15 carries the same note.
+  - **`inspect bindings`' `request_id`**: set on the binding record at creation (optional, no
+    migration; it outlives the request's 7-day retention), shown only when the binding's owner is
+    exactly the reading caller, so it is shown exactly when `inspect request` would find it.
+    Bindings made before this change carry none.
 - **Q8:** §19.4. **Q9:** catalog alias uniqueness is case-insensitive at write
   (`CONFIG_CONFLICT` / `alias_collision`); a write that keeps a destination's own stored alias
   byte for byte is allowed; existing pairs are reported by `doctor` (U1b, reading
@@ -3084,3 +3239,74 @@ shapes no journey produces. The tables and `meta` keys with no reader are listed
 README ("Stored, not read"). Each build's genuineness (its `heimdall` build graph equals the
 crates cargo compiled; every binary's SHA-256 differs) is recorded in
 `tests/contracts/golden/replay/README.md`. The recipe is `docs/architecture/u0-plan.md` §5.
+
+### 19.10 `pages/1` served (m07-plan U3-1): readings where ADR-0013 is silent (ruled 2026-11-25)
+
+U3-1a (`bbe92261`) serves `pages/1` on every read role's session (D2, ADR-0013 §6.1–§6.2), and
+U3-1b moves internal resolution to point lookups (§6.3, D21). Where ADR-0013 names no answer,
+these readings landed in U3-1a; the contract owner ruled them on 2026-11-25:
+
+- **A subject that is not a list** (`capabilities`, `issuer`, `workspace`, `export`) with
+  `select` or `page` is `USAGE_ERROR` / `selector_invalid`, as every other form that cannot
+  apply.
+- **`aliases` on a subject without aliases** (any subject but `destinations`) is `USAGE_ERROR` /
+  `selector_invalid`, not an entry in `missing`.
+- **A page limit of 0, or over 1000,** is `USAGE_ERROR`; it is not clamped.
+- **A selection over the 768 KiB budget** is `USAGE_ERROR` / `response_too_large` (D19), naming
+  the item at which it overflowed in `data.error.resource`.
+- **A paged or selected revision-5 inspect** (a revision-5 subject such as `policies`, or one
+  that carries `cwd` or `redact`) needs `trusted-work/1` as well as `pages/1`:
+  `Request::required_capabilities` names both, and a session that negotiated only one of them
+  is refused the request with `SCHEMA_UNSUPPORTED` before dispatch.
+- **A `select` of an item the session may not see** answers it in `missing`, exactly as an absent
+  one, so a non-owner's point lookup of a container environment by ID is `NOT_FOUND` (the CLI says
+  "not found, or not visible to this session", never that the item does not exist), while the
+  whole read of `environments` for a non-owner keeps its `CAPABILITY_UNAVAILABLE`: that reveals
+  only the rule, not whether an environment exists (ruled 2026-11-25).
+- **R-A's reading for binds (U3-2):** a `BindScope::Interface.address` is a bare IP address in
+  `std::net::IpAddr`'s spelling and takes **no zone in 1.0**, refused at write (`USAGE_ERROR`,
+  next `fix_request`), because the Iroh bind planner binds no zoned address: a bind is never
+  accepted and then refused at transport start (a stated limitation). A `direct_addresses` entry
+  keeps the numeric zone on a link-local IPv6 address, as `std::net::SocketAddr` parses it and
+  the dialer dials it (ruled 2026-11-25).
+- **D20's "reported, never truncated" (U3-2):** a record already over a bound stays readable in
+  full and is never rewritten; every write to it, and every use the bound affects, is refused
+  `USAGE_ERROR` / `item_too_large`, naming the field and the bound (`ErrorDetail.field`, `bound`,
+  `unit`). There is no new finding or field for such a record in 1.0 (ruled 2026-11-25).
+- **A peer document that does not parse under the agreed major is `SCHEMA_UNSUPPORTED`**
+  (U3-3, `status`; ruled 2026-11-26). The handshake refuses only a protocol or schema-major
+  mismatch, never another build, so a CLI and a runtime of different builds meet; a document the
+  client reads as typed rows (`status`'s operation `counts`) that does not parse is outside the
+  agreed schema (`OperationState` is exhaustive: a new state would have raised the major), so it
+  answers the incompatible-peer refusal with its default next action, never an empty count and
+  never `INTERNAL_ERROR` (§9: an older client never reads a newer peer's data as empty).
+- **Snapshot items are summaries** (PC1, ADR-0013 §5.5; ruled 2026-11-26): a snapshot's
+  `operations`, `operation` and `pending_decisions` hold the operation and decision
+  **summaries** (today's fields, typed), not the full operation and decision views; a reader
+  fetches a full view by ID. The snapshot stays bounded, and a paired reader's delivery, which
+  withholds what it may not see, never conflicts with a view that requires those fields. A
+  richer item form may come post-1.0, opt-in.
+- **An event page's `limit`** (PC5, ADR-0013 §5.6; ruled 2026-11-27): 1 to 500; a `limit` of 0
+  or over 500 is `USAGE_ERROR` (next `fix_request`), never clamped, the same rule as inspect
+  pages. A page keeps a 4 KiB margin under the frame limit for its envelope, so an event that a
+  stream frame still carries can be `event_too_large` in a page (a reader takes it from a
+  subscription).
+- **Authorization comes before capability at the session gate** (M07 W10 S2-08; ruled
+  2026-11-26). §2.4's base capabilities are enforced: `owner-policy/1` for exactly the four
+  actions it names (`pause`, `resume`, `cutoff`, `clear_cutoff`, plain or targeted; every other
+  `policy` action keeps only its own gate), `events/1` for `Subscribe` and `observe` of
+  `events`, and `schema-discovery/1` for `inspect capabilities` (the primitive index lists it
+  as its own form). When a request or `Subscribe` needs a capability the session did not
+  negotiate, the gate consults the session's role first: if the role (`capability::for_role`;
+  the local owner holds every capability) or its pending invitation cannot hold that capability
+  at all, the answer is ADR-0012's refusal, `CAPABILITY_UNAVAILABLE` with reason
+  `role_insufficient` (§3.8, T-RA4) or `invitation_pending` (§3.9 item 3), as the dispatcher's
+  role check answers it. `SCHEMA_UNSUPPORTED` is only for a session whose role holds the
+  capability but which did not negotiate it. Either answer has effect `none` and is never
+  dispatched. So a viewer's `invite` (`remote-control/1`) is `role_insufficient`, not
+  `SCHEMA_UNSUPPORTED`.
+
+U3-1b also adds `inspect`'s `select` and `page` forms to the primitive index (D7; wire only,
+`operations/1` and `pages/1`, answering `selection` and `page`), and reads the page tokens' key
+in a read transaction first, opening a write transaction only when it is absent (the write
+re-checks, so two first readers create one key).

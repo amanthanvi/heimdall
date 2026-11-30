@@ -39,6 +39,7 @@ use heimdall_contract::provider::{
 use heimdall_contract::request::{
     ConsumerOverride, InspectRequest, InspectSubject, InteractionMode, OverrideSource, Request,
 };
+use heimdall_contract::run_record::LaunchProvenanceEntry;
 use heimdall_contract::{Code, ExitCode};
 use heimdall_domain::projection::ProjectionRecord;
 use heimdall_launch::LaunchFailure;
@@ -65,6 +66,9 @@ pub(crate) struct Failure {
     pub(crate) env: Envelope<serde_json::Value>,
     /// The exit status.
     pub(crate) exit: ExitCode,
+    /// ⟨M07 W10 Q4⟩ The agents runner work's refused launch looked at, which the
+    /// `prelaunch_failed` record reports (reporting only; empty for every other failure).
+    pub(crate) launch_provenance: Vec<LaunchProvenanceEntry>,
 }
 
 impl Failure {
@@ -72,7 +76,11 @@ impl Failure {
     pub(crate) fn of(env: Envelope<serde_json::Value>) -> Failure {
         let reason = reason_of(&env);
         let exit = env.code.exit_code_for_reason(reason.as_deref());
-        Failure { env, exit }
+        Failure {
+            env,
+            exit,
+            launch_provenance: Vec::new(),
+        }
     }
 
     /// A new error.
@@ -146,6 +154,7 @@ impl Failure {
         Failure {
             env: output::error_value(env),
             exit: ExitCode::InteractionRequired,
+            launch_provenance: Vec::new(),
         }
     }
 }
@@ -211,6 +220,9 @@ pub(crate) fn report(ctx: &Ctx, env: &Envelope<serde_json::Value>) {
 pub(crate) fn fail(ctx: &Ctx, meta: &mut Option<SideChannel>, failure: Failure) -> ExitCode {
     if let Some(channel) = meta.as_mut() {
         let reason = reason_of(&failure.env);
+        if !failure.launch_provenance.is_empty() {
+            channel.set_launch_provenance(failure.launch_provenance.clone());
+        }
         let _ = channel.write_prelaunch_failed(
             failure.env.code.clone(),
             failure.exit.as_i32(),
@@ -288,6 +300,9 @@ async fn inspect(
             preview: None,
             cwd: None,
             redact: false,
+            select: None,
+            page: None,
+            request_id: None,
         }))
         .await;
     if env.code.is_success() {
@@ -300,7 +315,10 @@ async fn inspect(
 /// A fresh `inspect identities` as the check's view. An entry that cannot be read is
 /// left out, so its identity is `unknown` (fail closed).
 pub(crate) async fn fresh_identities(client: &mut Client) -> Result<IdentitiesView, Failure> {
-    let data = inspect(client, InspectSubject::Identities).await?;
+    // ⟨PC4b⟩ Every identity, by traversal: the selection names them by fingerprint.
+    let data = crate::client::traverse_list(client, InspectSubject::Identities)
+        .await
+        .map_err(|refused| Failure::of(*refused))?;
     let items = data
         .get("identities")
         .and_then(|v| v.as_array())
@@ -337,21 +355,23 @@ pub(crate) async fn fresh_identities(client: &mut Client) -> Result<IdentitiesVi
 /// exited) still reads `ACCESS_READY`; it is refused here ([`binding_released`]), and
 /// nothing is launched. A binding the listing does not show (released bindings hold no
 /// reference, so they are not listed) is refused the same way (fail closed). A listing
-/// that cannot be read is refused with the `inspect` failure itself.
+/// that cannot be read is refused with the `inspect` failure itself. ⟨rev7⟩ The binding is
+/// read by a point lookup of exactly that binding (ADR-0013 §6.3).
 pub(crate) async fn confirm_binding_active(
     client: &mut Client,
     binding: &BindingId,
 ) -> Result<(), Failure> {
-    let data = inspect(client, InspectSubject::Bindings).await?;
-    let active = data
-        .get("bindings")
-        .and_then(|v| v.as_array())
-        .is_some_and(|items| {
-            items.iter().any(|b| {
-                b.get("binding_id").and_then(|v| v.as_str()) == Some(binding.as_str())
-                    && b.get("state").and_then(|v| v.as_str()) == Some("active")
-            })
-        });
+    let found = crate::client::lookup(
+        client,
+        InspectSubject::Bindings,
+        &[binding.to_string()],
+        &[],
+    )
+    .await
+    .map_err(|e| Failure::of(*e))?;
+    let active = found
+        .item("binding_id", binding.as_str())
+        .is_some_and(|b| b.get("state").and_then(|v| v.as_str()) == Some("active"));
     if active {
         return Ok(());
     }
@@ -720,8 +740,9 @@ pub(crate) fn report_overrides(ctx: &Ctx, overrides: &[ConsumerOverride]) {
 // --- ⟨M06 W5⟩ runner work (ADR-0012 §4 item 5; A24) ---------------------------------------
 
 /// Whether this installation is a remote runner, read from its own state (read-only: its
-/// environment record's kind, `heimdall_runtime::paired::is_runner`). An installation with
-/// no state database is not one.
+/// environment record's kind, as `heimdall_runtime::paired::is_runner` reads it, from a store
+/// of this schema or an older one, `heimdall_store::Store::read_self_environment_record`). An
+/// installation with no state database is not one.
 ///
 /// # Errors
 /// The state exists and cannot be read: the kind is unknown, so the caller launches
@@ -741,12 +762,18 @@ pub(crate) fn installation_is_runner(
     if !db.exists() {
         return Ok(None);
     }
-    let store =
-        heimdall_store::Store::open_read_only(&db, std::sync::Arc::new(heimdall_store::NoFaults))
-            .map_err(|_| unreadable())?;
-    let runner = store
-        .transaction(heimdall_runtime::paired::is_runner)
-        .map_err(|_| unreadable())?;
+    // ⟨M07 W10; M08 A33H finding 1⟩ Read from this schema or an older one: the runtime that
+    // `connect` starts next is what migrates the store, so after an update that crossed a
+    // migration the first `connect` meets an older store. The kind is the one
+    // `heimdall_runtime::paired::is_runner` reads (the self environment's record is
+    // `remote_runner`); every other store error still launches nothing.
+    let record = heimdall_store::Store::read_self_environment_record(
+        &db,
+        std::sync::Arc::new(heimdall_store::NoFaults),
+    )
+    .map_err(|_| unreadable())?;
+    let runner = record
+        .is_some_and(|r| r.kind == heimdall_domain::environment::EnvironmentKind::RemoteRunner);
     Ok(runner.then_some(paths))
 }
 
@@ -768,7 +795,12 @@ pub(crate) fn installation_is_runner(
 ///   (`controller_dependency`, or `unknown` for any other, an ordinary local path included),
 ///   never with its path;
 /// * an override that said the caller's `SSH_AUTH_SOCK` stays in force is dropped: it does
-///   not.
+///   not;
+/// * ⟨M07 W10 Q4⟩ every agent looked at is returned as a `launch_provenance` entry for the
+///   run records (reporting only), named `binding:<identity_id>` for an agent a pair names
+///   (the pair's `identity`; the first pair, when several name one agent),
+///   `binding:signing_endpoint` for the integration's signing endpoint that no pair names,
+///   and `SSH_AUTH_SOCK` for the inherited one. A refusal carries them too.
 ///
 /// # Errors
 /// The installation's kind cannot be read (`STATE_UNAVAILABLE`); or nobody is present
@@ -781,10 +813,10 @@ pub(crate) fn runner_work(
     managed: bool,
     delta: EnvDelta,
     env: &Env,
-) -> Result<EnvDelta, Failure> {
+) -> Result<RunnerWork, Failure> {
     use heimdall_runtime::runner::launch::{BoundAgent, SSH_AUTH_SOCK};
     let Some(paths) = installation_is_runner(ctx)? else {
-        return Ok(delta);
+        return Ok(RunnerWork::unchanged(delta));
     };
     let mut bound: Vec<BoundAgent> = consumer
         .pairs
@@ -794,6 +826,7 @@ pub(crate) fn runner_work(
             (endpoint.kind == EndpointKind::UnixSocket).then(|| BoundAgent {
                 socket: std::path::PathBuf::from(&endpoint.locator),
                 managed: p.mechanism == MANAGED_CERTIFICATE,
+                name: format!("binding:{}", p.identity),
             })
         })
         .collect();
@@ -810,6 +843,7 @@ pub(crate) fn runner_work(
         bound.push(BoundAgent {
             socket: socket.clone(),
             managed,
+            name: SIGNING_ENDPOINT_SOURCE.to_owned(),
         });
     }
     let selected = delta
@@ -825,7 +859,8 @@ pub(crate) fn runner_work(
 /// existing-access alias on a runner. `agents` are the agent endpoints the alias's own
 /// configuration names (never runner-managed: the runner signer's endpoints belong to
 /// bindings), so none is passed, each is reported, and an unattended launch that depends on
-/// one is refused. Not a runner (`runner` is `None`): the launch is unchanged.
+/// one is refused. Not a runner (`runner` is `None`): the launch is unchanged. ⟨M07 W10 Q4⟩
+/// Each agent comes with its `launch_provenance` name (`identity_agent:<profile>`).
 ///
 /// ⟨ADR-0012 §4 item 5 "An undetermined `IdentityAgent`" ⟨2026-11-22⟩⟩ `undetermined`
 /// names the alias and why the static pass cannot determine its `IdentityAgent`
@@ -839,22 +874,25 @@ pub(crate) fn runner_work(
 pub(crate) fn runner_work_unbound(
     ctx: &Ctx,
     runner: Option<&heimdall_runtime::Paths>,
-    agents: &[std::path::PathBuf],
+    agents: &[(String, std::path::PathBuf)],
     undetermined: Option<&UndeterminedAgent>,
     env: &Env,
-) -> Result<EnvDelta, Failure> {
+) -> Result<RunnerWork, Failure> {
     let Some(paths) = runner else {
-        return Ok(EnvDelta::default());
+        return Ok(RunnerWork::unchanged(EnvDelta::default()));
     };
     if let Some(refusal) = undetermined.and_then(|u| u.refusal(!ctx.interactive())) {
         return Err(refusal);
     }
     let bound: Vec<heimdall_runtime::runner::launch::BoundAgent> = agents
         .iter()
-        .map(|socket| heimdall_runtime::runner::launch::BoundAgent {
-            socket: socket.clone(),
-            managed: false,
-        })
+        .map(
+            |(name, socket)| heimdall_runtime::runner::launch::BoundAgent {
+                socket: socket.clone(),
+                managed: false,
+                name: name.clone(),
+            },
+        )
         .collect();
     clean_launch(ctx, paths, &bound, None, EnvDelta::default(), env)
 }
@@ -945,6 +983,41 @@ impl UndeterminedAgent {
     }
 }
 
+/// ⟨M07 W10 Q4⟩ The `launch_provenance` name of a binding's signing endpoint that no pair
+/// names ([`runner_work`]).
+pub(crate) const SIGNING_ENDPOINT_SOURCE: &str = "binding:signing_endpoint";
+
+/// ⟨M07 W10 Q4⟩ What [`runner_work`] hands to the launch: the child's environment delta and
+/// the agents the run records report (`launch_provenance`; empty when the installation is
+/// not a runner).
+pub(crate) struct RunnerWork {
+    /// The environment delta.
+    pub(crate) delta: EnvDelta,
+    /// The agents the launch looked at.
+    pub(crate) launch_provenance: Vec<LaunchProvenanceEntry>,
+}
+
+impl RunnerWork {
+    /// Not a runner: `delta` unchanged, nothing reported.
+    fn unchanged(delta: EnvDelta) -> RunnerWork {
+        RunnerWork {
+            delta,
+            launch_provenance: Vec::new(),
+        }
+    }
+}
+
+/// The side channel with the agents its records report (`launch_provenance`).
+pub(crate) fn with_launch_provenance(
+    meta: Option<SideChannel>,
+    entries: Vec<LaunchProvenanceEntry>,
+) -> Option<SideChannel> {
+    meta.map(|mut m| {
+        m.set_launch_provenance(entries);
+        m
+    })
+}
+
 /// The clean launch of runner work over the agents the launch names ([`runner_work`]).
 fn clean_launch(
     ctx: &Ctx,
@@ -953,8 +1026,8 @@ fn clean_launch(
     selected: Option<&Path>,
     delta: EnvDelta,
     env: &Env,
-) -> Result<EnvDelta, Failure> {
-    use heimdall_runtime::runner::launch::{AgentSource, SSH_AUTH_SOCK, plan_launch};
+) -> Result<RunnerWork, Failure> {
+    use heimdall_runtime::runner::launch::{AgentReport, AgentSource, SSH_AUTH_SOCK, plan_launch};
     let plan = plan_launch(
         &paths.runtime_dir,
         bound,
@@ -962,11 +1035,17 @@ fn clean_launch(
         |name| env.get(name).map(std::ffi::OsStr::to_os_string),
         !ctx.interactive(),
     )
-    .map_err(|e| {
-        Failure::of(output::error_value(
-            e.with_effect(EffectStatus::None).into_envelope(),
-        ))
+    .map_err(|refused| {
+        let mut f = Failure::of(output::error_value(
+            refused
+                .error
+                .with_effect(EffectStatus::None)
+                .into_envelope(),
+        ));
+        f.launch_provenance = refused.agents.iter().map(AgentReport::entry).collect();
+        f
     })?;
+    let launch_provenance = plan.agents.iter().map(AgentReport::entry).collect();
     for agent in plan.agents.iter().filter(|a| !a.passed) {
         let source = match agent.source {
             AgentSource::Binding => "an agent of this binding",
@@ -982,18 +1061,23 @@ fn clean_launch(
         ));
     }
     let kept_out = delta.unset;
-    Ok(EnvDelta {
-        set: plan
-            .environment
-            .into_iter()
-            .filter(|(name, _)| !kept_out.contains(name))
-            .collect(),
-        unset: env.iter().map(|(name, _)| name.to_os_string()).collect(),
-        overrides: delta
-            .overrides
-            .into_iter()
-            .filter(|o| !(o.setting == SSH_AUTH_SOCK && o.source == OverrideSource::Environment))
-            .collect(),
+    Ok(RunnerWork {
+        delta: EnvDelta {
+            set: plan
+                .environment
+                .into_iter()
+                .filter(|(name, _)| !kept_out.contains(name))
+                .collect(),
+            unset: env.iter().map(|(name, _)| name.to_os_string()).collect(),
+            overrides: delta
+                .overrides
+                .into_iter()
+                .filter(|o| {
+                    !(o.setting == SSH_AUTH_SOCK && o.source == OverrideSource::Environment)
+                })
+                .collect(),
+        },
+        launch_provenance,
     })
 }
 
@@ -1213,6 +1297,93 @@ fn exec(
 mod tests {
     use super::*;
     use heimdall_contract::doctor::ConfigProvenance;
+
+    /// ⟨M07 W10; M08 A33H finding 1⟩ The installation's kind is read from a store at an older
+    /// schema (the runtime that would migrate it has not started yet): a runner is still a
+    /// runner, so its work never starts with the launching process's environment, and any
+    /// other kind is not one. A newer store still launches nothing.
+    #[test]
+    fn the_installation_kind_is_read_from_an_older_store() {
+        use heimdall_contract::ids::{DeviceId, EnvironmentId};
+        use heimdall_domain::environment::{
+            EnvironmentKind, EnvironmentPermissions, EnvironmentRecord,
+        };
+        use heimdall_store::{NoFaults, SCHEMA_VERSION, Store};
+        use std::sync::Arc;
+        let at = |kind: Option<EnvironmentKind>, version: u32| {
+            let dir = tempfile::tempdir().unwrap();
+            let home = dir.path().join("hh");
+            let paths = heimdall_runtime::Paths::under(&home);
+            paths.ensure().unwrap();
+            let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+            let store = Store::open_at_schema_version(&db, Arc::new(NoFaults), version).unwrap();
+            if let Some(kind) = kind {
+                let id = EnvironmentId::from_random_bytes([5; 16]);
+                store
+                    .transaction(|tx| {
+                        tx.init_self_environment(&id)?;
+                        tx.upsert_environment(&EnvironmentRecord {
+                            id: id.clone(),
+                            device: DeviceId::from_random_bytes([6; 16]),
+                            kind,
+                            label: None,
+                            permissions: EnvironmentPermissions::default(),
+                        })
+                    })
+                    .unwrap();
+            }
+            drop(store);
+            let ctx = Ctx {
+                json: true,
+                non_interactive: true,
+                home: Some(home),
+                stdin_tty: false,
+                request_epoch: None,
+            };
+            let kind = installation_is_runner(&ctx).map(|p| p.is_some());
+            (dir, kind)
+        };
+        for version in [14, SCHEMA_VERSION - 1, SCHEMA_VERSION] {
+            let (_d, runner) = at(Some(EnvironmentKind::RemoteRunner), version);
+            assert_eq!(runner.ok(), Some(true), "a runner at schema {version}");
+            let (_d, native) = at(Some(EnvironmentKind::NativeSession), version);
+            assert_eq!(
+                native.ok(),
+                Some(false),
+                "a native session at schema {version}"
+            );
+            let (_d, none) = at(None, version);
+            assert_eq!(
+                none.ok(),
+                Some(false),
+                "no self environment at schema {version}"
+            );
+        }
+        // A newer store: the kind cannot be read, nothing is launched.
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("hh");
+        let paths = heimdall_runtime::Paths::under(&home);
+        paths.ensure().unwrap();
+        let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+        const AHEAD: heimdall_store::migrations::Migration =
+            heimdall_store::migrations::Migration {
+                version: SCHEMA_VERSION + 1,
+                name: "a_build_ahead",
+                sql: "CREATE TABLE a_build_ahead (x INTEGER) STRICT;",
+            };
+        drop(Store::open_ahead_of_this_build(&db, Arc::new(NoFaults), &[AHEAD]).unwrap());
+        let ctx = Ctx {
+            json: true,
+            non_interactive: true,
+            home: Some(home),
+            stdin_tty: false,
+            request_epoch: None,
+        };
+        let Err(refused) = installation_is_runner(&ctx) else {
+            panic!("a newer store is refused");
+        };
+        assert_eq!(refused.env.code, Code::StateUnavailable);
+    }
 
     /// ⟨M06 W5; ADR-0012 §4 item 5 "An undetermined `IdentityAgent`" ⟨2026-11-22⟩⟩ Which
     /// values of an alias's `IdentityAgent` the static pass cannot determine, and that

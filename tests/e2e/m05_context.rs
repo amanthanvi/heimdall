@@ -328,6 +328,9 @@ impl World {
                     preview: None,
                     cwd: Some(cwd.to_str().unwrap().to_owned()),
                     redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
                 },
             )
             .await
@@ -375,6 +378,7 @@ fn ctx_req(cwd: &Path, rid: &str, work: &str) -> EnsureRequest {
         }),
         covered_only: false,
         pair_issuers: Vec::new(),
+        launch_step: false,
     }
 }
 

@@ -2574,6 +2574,7 @@ mod tests {
             context: None,
             covered_only: false,
             pair_issuers: Vec::new(),
+            launch_step: false,
         };
         let err = sync
             .submit_ensure(&sessions, &requester, &request)

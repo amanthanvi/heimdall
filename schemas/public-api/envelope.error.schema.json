@@ -109,6 +109,21 @@
       "description": "Work binding ID (spec §4.1 \"Work binding\").",
       "type": "string"
     },
+    "BoundUnit": {
+      "description": "⟨rev7⟩ What an [`ItemTooLarge`] bound counts.",
+      "oneOf": [
+        {
+          "description": "Serialized bytes.",
+          "type": "string",
+          "const": "bytes"
+        },
+        {
+          "description": "List entries.",
+          "type": "string",
+          "const": "entries"
+        }
+      ]
+    },
     "Code": {
       "description": "Stable semantic code (ADR-0006 §5). Readers treat an unlisted value as an error with exit 1.",
       "oneOf": [
@@ -319,6 +334,15 @@
       "description": "Error detail (`data.error`, primitives-draft §1).",
       "type": "object",
       "properties": {
+        "bound": {
+          "description": "⟨rev7⟩ The [`ItemTooLarge`] bound `field` is over, counted in `unit`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "code": {
           "description": "Same code as the envelope.",
           "$ref": "#/$defs/Code"
@@ -334,9 +358,32 @@
             "$ref": "#/$defs/ConfigProvenance"
           }
         },
+        "field": {
+          "description": "⟨rev7⟩ A `USAGE_ERROR` / `item_too_large` refusal's [`ItemTooLarge`] detail (ADR-0013\n§6.4, D20; m07-plan U3, PC11): the field over its bound (`pairs`, `routes`, `relays`,\n`label`, the whole `item`). The item itself, when it has an ID, is `resource`.\nAdditive: set only on that refusal, omitted otherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit_bytes": {
+          "description": "⟨rev7; PC4⟩ A `USAGE_ERROR` / `response_too_large` refusal's [`ResponseTooLarge`]\nlimit: the budget or frame limit the answer would exceed, in bytes (ADR-0013 §4, D19).\nAdditive: set only on that refusal, omitted otherwise.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "message": {
           "description": "Human text; may change without breaking callers; never contains secrets.",
           "type": "string"
+        },
+        "narrow": {
+          "description": "⟨rev7; PC1⟩ The [`ResponseTooLarge`] narrowing to use with `section`\n(`filter.operation_id`, or `filter.types` without that section's event type).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "next": {
           "description": "Machine next action.",
@@ -363,6 +410,24 @@
         "retryable": {
           "description": "Whether an unchanged retry may succeed later.",
           "type": "boolean"
+        },
+        "section": {
+          "description": "⟨rev7; PC1⟩ A `USAGE_ERROR` / `response_too_large` refusal's [`ResponseTooLarge`]\nsection: a snapshot's section over its cap (`operations`, `operation`,\n`pending_decisions`; ADR-0013 §5.5). Additive: set only on that refusal, omitted\notherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "description": "⟨rev7⟩ Whether `bound` counts bytes or entries.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundUnit"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

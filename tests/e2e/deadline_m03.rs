@@ -326,6 +326,7 @@ mod windows {
                     context: None,
                     covered_only: false,
                     pair_issuers: Vec::new(),
+                    launch_step: false,
                 },
             ))
             .unwrap_or_else(|e| panic!("ensure: {} {}", e.code, e.message))
