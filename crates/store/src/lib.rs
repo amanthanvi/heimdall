@@ -254,6 +254,10 @@ pub(crate) fn fire(hook: &dyn FaultHook, point: FaultPoint) -> Result<()> {
 }
 
 /// Tables the current schema must contain; a versioned file missing one is corrupt.
+/// ⟨M07 W10⟩ The tables [`Store::read_self_environment_record`] reads, unchanged since
+/// `0001_init.sql`.
+const KIND_READ_TABLES: &[&str] = &["meta", "environments"];
+
 const REQUIRED_TABLES: &[&str] = &[
     "meta",
     "operations",
@@ -497,6 +501,87 @@ impl Store {
         )
         .map_err(codec::classify)?;
         Self::read_only_from(conn, faults)
+    }
+
+    /// ⟨M07 W10; M08 A33H finding 1⟩ This installation's own environment record (the one
+    /// `meta.self_environment_id` names), read without writing anything, **from a store of this
+    /// schema or any older one**: the kind check `connect` and `run` make before the runtime
+    /// starts (`heimdall`'s `launch_flow::installation_is_runner`). The runtime migrates the
+    /// store when it starts, so the first `connect` after an update that crossed a migration
+    /// meets a store [`Store::open_read_only`] refuses ([`StoreError::OlderSchema`]); this read
+    /// does not.
+    ///
+    /// **The invariant it relies on:** `meta.self_environment_id` and
+    /// `environments.record_json` are as `0001_init.sql` created them, and no later migration
+    /// touches either (`tests::the_kind_read_tables_are_untouched_since_0001` fails if one
+    /// does). The record decodes with today's codec.
+    ///
+    /// It opens exactly as [`Store::open_read_only`] does (read-only, no mutex, the same busy
+    /// timeout; no platform-specific step on either side) and keeps every refusal of the
+    /// version check: a newer schema is [`StoreError::NewerSchema`], a fenced adoption
+    /// [`StoreError::AdoptionFenced`], a version-0 file with schema objects
+    /// [`StoreError::Corrupt`]. At this schema it is [`Store::open_read_only`] (the full schema
+    /// check). At an older one it runs the integrity check, sets `query_only`, `foreign_keys`
+    /// and `trusted_schema=OFF`, requires the two tables, and makes exactly the two reads; the
+    /// older-schema store never leaves this function. A store at version 0 (empty) is
+    /// [`StoreError::OlderSchema`]. `Ok(None)`: no self environment, or no record for it.
+    ///
+    /// # Errors
+    /// As above; a damaged file or record is [`StoreError::Corrupt`].
+    pub fn read_self_environment_record(
+        path: &Path,
+        faults: Arc<dyn FaultHook>,
+    ) -> Result<Option<heimdall_domain::environment::EnvironmentRecord>> {
+        let read = |tx: &mut Txn<'_>| {
+            let Some(id) = tx.self_environment()? else {
+                return Ok(None);
+            };
+            tx.environment(&id)
+        };
+        let conn = rusqlite::Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(codec::classify)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(codec::classify)?;
+        let current = migrations::check_version(&conn, migrations::MIGRATIONS)?;
+        if current == SCHEMA_VERSION {
+            return Self::read_only_from(conn, faults)?.transaction(read);
+        }
+        if current == 0 {
+            return Err(StoreError::OlderSchema {
+                found: current,
+                supported: SCHEMA_VERSION,
+            });
+        }
+        integrity_check(&conn)?;
+        conn.pragma_update(None, "query_only", "ON")
+            .map_err(codec::classify)?;
+        conn.pragma_update(None, "foreign_keys", "ON")
+            .map_err(codec::classify)?;
+        conn.pragma_update(None, "trusted_schema", "OFF")
+            .map_err(codec::classify)?;
+        for table in KIND_READ_TABLES {
+            let present: bool = conn
+                .query_row(
+                    "SELECT count(*) > 0 FROM sqlite_schema WHERE type = 'table' AND name = ?1",
+                    [table],
+                    |r| r.get(0),
+                )
+                .map_err(codec::classify)?;
+            if !present {
+                return Err(StoreError::Corrupt(format!(
+                    "required table {table} is missing"
+                )));
+            }
+        }
+        let older = Self {
+            conn: std::sync::Mutex::new(conn),
+            faults,
+            read_only: true,
+        };
+        older.transaction(read)
     }
 
     /// ⟨ADR-0008 §17.36 item 1 (audit E3)⟩ [`Store::open_read_only`] that writes **no**
@@ -3561,5 +3646,112 @@ mod tests {
         ] {
             assert_eq!(parse_restore_epoch(text), None, "{text:?}");
         }
+    }
+
+    /// ⟨M07 W10⟩ [`Store::read_self_environment_record`]'s invariant: no migration after
+    /// `0001_init.sql` names the `environments` table or the `self_environment_id` meta key
+    /// outside a comment. A migration that changes either must revisit that read, which
+    /// accepts older schemas on the strength of this.
+    #[test]
+    fn the_kind_read_tables_are_untouched_since_0001() {
+        fn names_word(sql: &str, word: &str) -> bool {
+            let is_word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            sql.match_indices(word).any(|(i, _)| {
+                let before = sql[..i].chars().next_back();
+                let after = sql[i + word.len()..].chars().next();
+                !before.is_some_and(is_word) && !after.is_some_and(is_word)
+            })
+        }
+        assert_eq!(migrations::MIGRATIONS[0].version, 1);
+        for m in &migrations::MIGRATIONS[1..] {
+            let code: String = m
+                .sql
+                .lines()
+                .map(|l| l.split("--").next().unwrap_or(""))
+                .collect::<Vec<_>>()
+                .join("\n")
+                .to_ascii_lowercase();
+            for word in ["environments", "self_environment_id"] {
+                assert!(
+                    !names_word(&code, word),
+                    "migration {} ({}) names `{word}`: revisit Store::read_self_environment_record",
+                    m.version,
+                    m.name
+                );
+            }
+        }
+    }
+
+    /// ⟨M07 W10⟩ The kind read accepts this schema and every older one back to 14 (the oldest
+    /// a released update starts from) and SCHEMA_VERSION - 1, where [`Store::open_read_only`]
+    /// refuses an older one; it still refuses a newer store and a file that is not a store.
+    #[test]
+    fn the_self_environment_record_reads_older_schemas_and_refuses_newer() {
+        use heimdall_contract::ids::DeviceId;
+        use heimdall_domain::environment::{
+            EnvironmentKind, EnvironmentPermissions, EnvironmentRecord,
+        };
+        let id = EnvironmentId::from_random_bytes([7; 16]);
+        let record = EnvironmentRecord {
+            id: id.clone(),
+            device: DeviceId::from_random_bytes([8; 16]),
+            kind: EnvironmentKind::RemoteRunner,
+            label: None,
+            permissions: EnvironmentPermissions::default(),
+        };
+        for version in [14, SCHEMA_VERSION - 1, SCHEMA_VERSION] {
+            let dir = tempfile::tempdir().unwrap();
+            let db = dir.path().join("state.db");
+            let store = Store::open_at_schema_version(&db, Arc::new(NoFaults), version).unwrap();
+            assert_eq!(store.schema_version().unwrap(), version);
+            store
+                .transaction(|tx| {
+                    tx.init_self_environment(&id)?;
+                    tx.upsert_environment(&record)
+                })
+                .unwrap();
+            drop(store);
+            let read = Store::read_self_environment_record(&db, Arc::new(NoFaults)).unwrap();
+            assert_eq!(
+                read.as_ref().map(|r| &r.kind),
+                Some(&EnvironmentKind::RemoteRunner)
+            );
+            assert_eq!(read.map(|r| r.id), Some(id.clone()), "schema {version}");
+            if version < SCHEMA_VERSION {
+                assert!(matches!(
+                    Store::open_read_only(&db, Arc::new(NoFaults)),
+                    Err(StoreError::OlderSchema { .. })
+                ));
+            }
+            // Read only: the schema version is unchanged.
+            let after = Store::open_at_schema_version(&db, Arc::new(NoFaults), version).unwrap();
+            assert_eq!(after.schema_version().unwrap(), version);
+        }
+        // A store with no self environment: no record.
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.db");
+        drop(Store::open_at_schema_version(&db, Arc::new(NoFaults), 14).unwrap());
+        assert_eq!(
+            Store::read_self_environment_record(&db, Arc::new(NoFaults)).unwrap(),
+            None
+        );
+        // A newer store is refused.
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.db");
+        const AHEAD: Migration = Migration {
+            version: SCHEMA_VERSION + 1,
+            name: "a_build_ahead",
+            sql: "CREATE TABLE a_build_ahead (x INTEGER) STRICT;",
+        };
+        drop(Store::open_ahead_of_this_build(&db, Arc::new(NoFaults), &[AHEAD]).unwrap());
+        assert!(matches!(
+            Store::read_self_environment_record(&db, Arc::new(NoFaults)),
+            Err(StoreError::NewerSchema { .. })
+        ));
+        // A file that is not a store is refused.
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.db");
+        std::fs::write(&db, b"not a database, just bytes long enough to be read").unwrap();
+        assert!(Store::read_self_environment_record(&db, Arc::new(NoFaults)).is_err());
     }
 }

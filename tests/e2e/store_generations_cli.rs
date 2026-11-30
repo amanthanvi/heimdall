@@ -916,6 +916,203 @@ fn moved_executable_is_a_doctor_finding_and_never_a_silent_break() {
 ///
 /// each with its sensitivity, plus M06 `remote_pairings` (paired remote runner environment
 /// and paired remote client) with their removal commands and offline-target note.
+/// ⟨M07 W10; M08 A33H finding 1⟩ The state store `older_schema` leaves for the first command
+/// after an update that crossed a migration: this installation's environment recorded, at
+/// `version`.
+fn older_schema(scratch: &Scratch, version: u32) {
+    use heimdall_contract::ids::{DeviceId, EnvironmentId};
+    use heimdall_domain::environment::{
+        EnvironmentKind, EnvironmentPermissions, EnvironmentRecord,
+    };
+    let paths = scratch.paths();
+    paths.ensure().unwrap();
+    let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+    let store = Store::open_at_schema_version(&db, Arc::new(NoFaults), version).unwrap();
+    let id = EnvironmentId::from_random_bytes([41; 16]);
+    store
+        .transaction(|tx| {
+            tx.init_self_environment(&id)?;
+            tx.upsert_environment(&EnvironmentRecord {
+                id: id.clone(),
+                device: DeviceId::from_random_bytes([42; 16]),
+                kind: EnvironmentKind::NativeSession,
+                label: None,
+                permissions: EnvironmentPermissions::default(),
+            })
+        })
+        .unwrap();
+}
+
+/// ⟨M07 W10; M08 A33H finding 1⟩ After `args` ran on an older store: it did not answer
+/// `STATE_UNAVAILABLE`, a runtime started, and that runtime migrated the store. The version is
+/// read with `Store::open_read_only`, which never migrates and refuses an older store, so
+/// reading `SCHEMA_VERSION` through it shows the runtime's migration. The runtime is stopped.
+fn reached_the_runtime(scratch: &Scratch, version: u32, args: &[&str], out: &Output) {
+    let paths = scratch.paths();
+    let started = heimdall_runtime::instance::InstanceInfo::read_valid(&paths.runtime_dir)
+        .unwrap()
+        .is_some();
+    let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+    let now = Store::open_read_only(&db, Arc::new(NoFaults)).map(|s| s.schema_version());
+    let stop = scratch.run_bin(&scratch.default_bin(), &["service", "stop"], true, &[]);
+    // `run` answers on stderr (its stdout is the program's), `connect` on stdout.
+    let code = [&out.stdout, &out.stderr]
+        .iter()
+        .flat_map(|b| {
+            String::from_utf8_lossy(b)
+                .lines()
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(&l).ok())
+        .find_map(|v| v["code"].as_str().map(str::to_owned));
+    assert!(
+        code.as_deref().is_some_and(|c| c != "STATE_UNAVAILABLE"),
+        "{args:?} on a schema-{version} store: {out:?}"
+    );
+    assert!(
+        started,
+        "{args:?} on a schema-{version} store started no runtime: {out:?}"
+    );
+    assert!(
+        matches!(now, Ok(Ok(v)) if v == SCHEMA_VERSION),
+        "{args:?}: the store is not at schema {SCHEMA_VERSION} afterwards: {now:?}"
+    );
+    assert!(stop.status.success(), "service stop: {stop:?}");
+}
+
+/// ⟨M07 W10; M08 A33H finding 1⟩ The first `connect` and `run` after an update that crossed a
+/// store migration reach the runtime, which migrates the store: the installation's kind is read
+/// from the older store (`Store::read_self_environment_record`) before the runtime starts,
+/// where a read that refused an older schema answered `STATE_UNAVAILABLE` and launched nothing.
+/// Schema 14 is the oldest a released update starts from. A newer store, or a file that is not
+/// a store, still answers `STATE_UNAVAILABLE`, starts no runtime and is left as it was.
+/// `connect` runs on Unix only: on Windows a debug `connect` with the test variables set needs
+/// the pinned-client redirect, and the kind read it shares with `run` is platform-neutral.
+#[test]
+fn connect_and_run_reach_the_runtime_from_a_store_an_update_left_at_an_older_schema() {
+    for version in [14, SCHEMA_VERSION - 1] {
+        let scratch = Scratch::new();
+        older_schema(&scratch, version);
+        let bin = scratch.default_bin();
+        let program = bin.to_str().unwrap().to_owned();
+        // An unknown profile: the runtime answers, and nothing is launched.
+        let args = [
+            "run",
+            "--profile",
+            "hm-no-such-profile",
+            "--",
+            program.as_str(),
+            "--version",
+        ];
+        let out = scratch.run_bin(&bin, &args, true, &[]);
+        reached_the_runtime(&scratch, version, &args, &out);
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let scratch = Scratch::new();
+            older_schema(&scratch, version);
+            // An `ssh` first on `PATH` that runs nothing (AGENTS.md: `connect`'s client is never
+            // the host's); an unknown alias is refused before any client starts anyway.
+            let wrapper = scratch.dir.path().join("wrapper-bin");
+            std::fs::create_dir_all(&wrapper).unwrap();
+            std::fs::write(wrapper.join("ssh"), "#!/bin/sh\nexit 97\n").unwrap();
+            std::fs::set_permissions(wrapper.join("ssh"), std::fs::Permissions::from_mode(0o700))
+                .unwrap();
+            let path = format!("{}:/usr/bin:/bin:/usr/sbin:/sbin", wrapper.display());
+            let args = ["connect", "hm-no-such-alias"];
+            let out = scratch.run_bin(&bin, &args, true, &[("PATH", path)]);
+            reached_the_runtime(&scratch, version, &args, &out);
+        }
+    }
+
+    // Still refused: a newer store, and a file that is not a store.
+    for newer in [true, false] {
+        let scratch = Scratch::new();
+        let paths = scratch.paths();
+        paths.ensure().unwrap();
+        let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+        if newer {
+            drop(Store::open_ahead_of_this_build(&db, Arc::new(NoFaults), &[AHEAD]).unwrap());
+        } else {
+            std::fs::write(&db, b"not a database, just bytes long enough to be read").unwrap();
+        }
+        let before = snapshot(&paths.state_dir);
+        let bin = scratch.default_bin();
+        let program = bin.to_str().unwrap().to_owned();
+        let run = [
+            "run",
+            "--profile",
+            "hm-no-such-profile",
+            "--",
+            program.as_str(),
+            "--version",
+        ];
+        type Case<'a> = (Vec<&'a str>, Vec<(&'a str, String)>);
+        let mut cases: Vec<Case<'_>> = vec![(run.to_vec(), Vec::new())];
+        // `connect` reads the kind before it starts the runtime: that read must fail closed.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let wrapper = scratch.dir.path().join("wrapper-bin");
+            std::fs::create_dir_all(&wrapper).unwrap();
+            std::fs::write(wrapper.join("ssh"), "#!/bin/sh\nexit 97\n").unwrap();
+            std::fs::set_permissions(wrapper.join("ssh"), std::fs::Permissions::from_mode(0o700))
+                .unwrap();
+            let path = format!("{}:/usr/bin:/bin:/usr/sbin:/sbin", wrapper.display());
+            cases.push((vec!["connect", "hm-no-such-alias"], vec![("PATH", path)]));
+        }
+        for (args, env) in &cases {
+            let out = scratch.run_bin(&bin, args, true, env);
+            let started = heimdall_runtime::instance::InstanceInfo::read_valid(&paths.runtime_dir)
+                .unwrap()
+                .is_some();
+            assert!(
+                !started,
+                "newer={newer} {args:?}: a runtime started: {out:?}"
+            );
+            assert!(
+                !out.status.success(),
+                "newer={newer} {args:?}: the command succeeded: {out:?}"
+            );
+            if args[0] == "connect" {
+                let code = [&out.stdout, &out.stderr]
+                    .iter()
+                    .flat_map(|b| {
+                        String::from_utf8_lossy(b)
+                            .lines()
+                            .map(str::to_owned)
+                            .collect::<Vec<_>>()
+                    })
+                    .filter_map(|l| serde_json::from_str::<serde_json::Value>(&l).ok())
+                    .find_map(|v| v["code"].as_str().map(str::to_owned));
+                assert_eq!(
+                    code.as_deref(),
+                    Some("STATE_UNAVAILABLE"),
+                    "newer={newer}: connect's kind read did not fail closed: {out:?}"
+                );
+            }
+            // The database is unchanged. A read-only SQLite open of a write-ahead-log store may
+            // leave its two side files (an empty log and the shared-memory index), as
+            // `Store::open_read_only` did before this fix; nothing else may change.
+            let side = |f: &String| f == "state.db-wal" || f == "state.db-shm";
+            let changed_now = changed(&before, &snapshot(&paths.state_dir));
+            assert!(
+                changed_now.iter().all(side),
+                "newer={newer} {args:?}: the state directory changed: {changed_now:?}"
+            );
+            if let Ok(m) = std::fs::metadata(paths.state_dir.join("state.db-wal")) {
+                assert_eq!(
+                    m.len(),
+                    0,
+                    "newer={newer} {args:?}: a write-ahead log was written"
+                );
+            }
+        }
+    }
+}
+
 /// ⟨M07 W10, job 77⟩ The main-thread stack Windows gives a process is 1 MiB; this run lowers
 /// the soft stack limit (which Linux and macOS apply to the main thread of a new process) below
 /// it, for `uninstall` and the runtime it starts.

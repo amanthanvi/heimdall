@@ -740,8 +740,9 @@ pub(crate) fn report_overrides(ctx: &Ctx, overrides: &[ConsumerOverride]) {
 // --- ⟨M06 W5⟩ runner work (ADR-0012 §4 item 5; A24) ---------------------------------------
 
 /// Whether this installation is a remote runner, read from its own state (read-only: its
-/// environment record's kind, `heimdall_runtime::paired::is_runner`). An installation with
-/// no state database is not one.
+/// environment record's kind, as `heimdall_runtime::paired::is_runner` reads it, from a store
+/// of this schema or an older one, `heimdall_store::Store::read_self_environment_record`). An
+/// installation with no state database is not one.
 ///
 /// # Errors
 /// The state exists and cannot be read: the kind is unknown, so the caller launches
@@ -761,12 +762,18 @@ pub(crate) fn installation_is_runner(
     if !db.exists() {
         return Ok(None);
     }
-    let store =
-        heimdall_store::Store::open_read_only(&db, std::sync::Arc::new(heimdall_store::NoFaults))
-            .map_err(|_| unreadable())?;
-    let runner = store
-        .transaction(heimdall_runtime::paired::is_runner)
-        .map_err(|_| unreadable())?;
+    // ⟨M07 W10; M08 A33H finding 1⟩ Read from this schema or an older one: the runtime that
+    // `connect` starts next is what migrates the store, so after an update that crossed a
+    // migration the first `connect` meets an older store. The kind is the one
+    // `heimdall_runtime::paired::is_runner` reads (the self environment's record is
+    // `remote_runner`); every other store error still launches nothing.
+    let record = heimdall_store::Store::read_self_environment_record(
+        &db,
+        std::sync::Arc::new(heimdall_store::NoFaults),
+    )
+    .map_err(|_| unreadable())?;
+    let runner = record
+        .is_some_and(|r| r.kind == heimdall_domain::environment::EnvironmentKind::RemoteRunner);
     Ok(runner.then_some(paths))
 }
 
@@ -1290,6 +1297,93 @@ fn exec(
 mod tests {
     use super::*;
     use heimdall_contract::doctor::ConfigProvenance;
+
+    /// ⟨M07 W10; M08 A33H finding 1⟩ The installation's kind is read from a store at an older
+    /// schema (the runtime that would migrate it has not started yet): a runner is still a
+    /// runner, so its work never starts with the launching process's environment, and any
+    /// other kind is not one. A newer store still launches nothing.
+    #[test]
+    fn the_installation_kind_is_read_from_an_older_store() {
+        use heimdall_contract::ids::{DeviceId, EnvironmentId};
+        use heimdall_domain::environment::{
+            EnvironmentKind, EnvironmentPermissions, EnvironmentRecord,
+        };
+        use heimdall_store::{NoFaults, SCHEMA_VERSION, Store};
+        use std::sync::Arc;
+        let at = |kind: Option<EnvironmentKind>, version: u32| {
+            let dir = tempfile::tempdir().unwrap();
+            let home = dir.path().join("hh");
+            let paths = heimdall_runtime::Paths::under(&home);
+            paths.ensure().unwrap();
+            let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+            let store = Store::open_at_schema_version(&db, Arc::new(NoFaults), version).unwrap();
+            if let Some(kind) = kind {
+                let id = EnvironmentId::from_random_bytes([5; 16]);
+                store
+                    .transaction(|tx| {
+                        tx.init_self_environment(&id)?;
+                        tx.upsert_environment(&EnvironmentRecord {
+                            id: id.clone(),
+                            device: DeviceId::from_random_bytes([6; 16]),
+                            kind,
+                            label: None,
+                            permissions: EnvironmentPermissions::default(),
+                        })
+                    })
+                    .unwrap();
+            }
+            drop(store);
+            let ctx = Ctx {
+                json: true,
+                non_interactive: true,
+                home: Some(home),
+                stdin_tty: false,
+                request_epoch: None,
+            };
+            let kind = installation_is_runner(&ctx).map(|p| p.is_some());
+            (dir, kind)
+        };
+        for version in [14, SCHEMA_VERSION - 1, SCHEMA_VERSION] {
+            let (_d, runner) = at(Some(EnvironmentKind::RemoteRunner), version);
+            assert_eq!(runner.ok(), Some(true), "a runner at schema {version}");
+            let (_d, native) = at(Some(EnvironmentKind::NativeSession), version);
+            assert_eq!(
+                native.ok(),
+                Some(false),
+                "a native session at schema {version}"
+            );
+            let (_d, none) = at(None, version);
+            assert_eq!(
+                none.ok(),
+                Some(false),
+                "no self environment at schema {version}"
+            );
+        }
+        // A newer store: the kind cannot be read, nothing is launched.
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("hh");
+        let paths = heimdall_runtime::Paths::under(&home);
+        paths.ensure().unwrap();
+        let db = heimdall_store::layout::db_path(&paths.state_dir).unwrap();
+        const AHEAD: heimdall_store::migrations::Migration =
+            heimdall_store::migrations::Migration {
+                version: SCHEMA_VERSION + 1,
+                name: "a_build_ahead",
+                sql: "CREATE TABLE a_build_ahead (x INTEGER) STRICT;",
+            };
+        drop(Store::open_ahead_of_this_build(&db, Arc::new(NoFaults), &[AHEAD]).unwrap());
+        let ctx = Ctx {
+            json: true,
+            non_interactive: true,
+            home: Some(home),
+            stdin_tty: false,
+            request_epoch: None,
+        };
+        let Err(refused) = installation_is_runner(&ctx) else {
+            panic!("a newer store is refused");
+        };
+        assert_eq!(refused.env.code, Code::StateUnavailable);
+    }
 
     /// ⟨M06 W5; ADR-0012 §4 item 5 "An undetermined `IdentityAgent`" ⟨2026-11-22⟩⟩ Which
     /// values of an alias's `IdentityAgent` the static pass cannot determine, and that
