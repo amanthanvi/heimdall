@@ -1,0 +1,47 @@
+HEIMDALL_E2E_BIN set=False
+test_sources_use_only_stdlib_and_the_adjacent_wrapper_modules (test_independence.Independence.test_sources_use_only_stdlib_and_the_adjacent_wrapper_modules) ... ok
+test_a_gap_without_a_reason_is_a_protocol_error (test_reference_wrapper.WrapperTests.test_a_gap_without_a_reason_is_a_protocol_error) ... skipped 'requires Darwin or Linux Unix sockets'
+test_a_page_resync_names_its_reason_and_recovers_from_a_fresh_snapshot (test_reference_wrapper.WrapperTests.test_a_page_resync_names_its_reason_and_recovers_from_a_fresh_snapshot) ... skipped 'requires Darwin or Linux Unix sockets'
+test_clients_carry_the_epoch_with_a_kept_request_id (test_reference_wrapper.WrapperTests.test_clients_carry_the_epoch_with_a_kept_request_id) ... skipped 'requires Darwin or Linux Unix sockets'
+test_endpoint_and_peer_checks_run_before_requests (test_reference_wrapper.WrapperTests.test_endpoint_and_peer_checks_run_before_requests) ... skipped 'requires Darwin or Linux Unix sockets'
+test_fresh_request_without_kept_epoch_is_sent_without_one (test_reference_wrapper.WrapperTests.test_fresh_request_without_kept_epoch_is_sent_without_one) ... skipped 'requires Darwin or Linux Unix sockets'
+test_gap_freezes_cursor_closes_old_stream_and_resumes_same_filter (test_reference_wrapper.WrapperTests.test_gap_freezes_cursor_closes_old_stream_and_resumes_same_filter) ... skipped 'requires Darwin or Linux Unix sockets'
+test_inspect_all_reads_every_page_and_restarts_once_on_a_stale_token (test_reference_wrapper.WrapperTests.test_inspect_all_reads_every_page_and_restarts_once_on_a_stale_token) ... skipped 'requires Darwin or Linux Unix sockets'
+test_kept_epoch_against_a_runtime_without_request_epoch_refuses_schema_unsupported (test_reference_wrapper.WrapperTests.test_kept_epoch_against_a_runtime_without_request_epoch_refuses_schema_unsupported) ... skipped 'requires Darwin or Linux Unix sockets'
+test_launch_failure_exit_class_uses_the_reason (test_reference_wrapper.WrapperTests.test_launch_failure_exit_class_uses_the_reason) ... skipped 'requires Darwin or Linux Unix sockets'
+test_oversized_headers_close_without_waiting_for_body (test_reference_wrapper.WrapperTests.test_oversized_headers_close_without_waiting_for_body) ... skipped 'requires Darwin or Linux Unix sockets'
+test_reader_rules_and_sequence_validation (test_reference_wrapper.WrapperTests.test_reader_rules_and_sequence_validation) ... skipped 'requires Darwin or Linux Unix sockets'
+test_reject_and_unsupported_hello_major (test_reference_wrapper.WrapperTests.test_reject_and_unsupported_hello_major) ... skipped 'requires Darwin or Linux Unix sockets'
+test_rejects_malformed_success_payload (test_reference_wrapper.WrapperTests.test_rejects_malformed_success_payload) ... skipped 'requires Darwin or Linux Unix sockets'
+test_rejects_unsupported_response_major (test_reference_wrapper.WrapperTests.test_rejects_unsupported_response_major) ... skipped 'requires Darwin or Linux Unix sockets'
+test_request_forms_and_event_page_reader (test_reference_wrapper.WrapperTests.test_request_forms_and_event_page_reader) ... skipped 'requires Darwin or Linux Unix sockets'
+test_request_stale_is_a_conflict_that_asks_for_a_new_request_id (test_reference_wrapper.WrapperTests.test_request_stale_is_a_conflict_that_asks_for_a_new_request_id) ... skipped 'requires Darwin or Linux Unix sockets'
+test_response_too_large_keeps_the_effect_the_envelope_reports (test_reference_wrapper.WrapperTests.test_response_too_large_keeps_the_effect_the_envelope_reports) ... skipped 'requires Darwin or Linux Unix sockets'
+test_restart_from_a_snapshot_names_its_reason (test_reference_wrapper.WrapperTests.test_restart_from_a_snapshot_names_its_reason) ... skipped 'requires Darwin or Linux Unix sockets'
+test_revocation_disconnect_and_early_stop_freeze_unapplied_head (test_reference_wrapper.WrapperTests.test_revocation_disconnect_and_early_stop_freeze_unapplied_head) ... skipped 'requires Darwin or Linux Unix sockets'
+test_snapshot_apply_failure_leaves_checkpoint_unchanged (test_reference_wrapper.WrapperTests.test_snapshot_apply_failure_leaves_checkpoint_unchanged) ... skipped 'requires Darwin or Linux Unix sockets'
+test_snapshot_data_is_typed_and_sections_are_read_only_when_present (test_reference_wrapper.WrapperTests.test_snapshot_data_is_typed_and_sections_are_read_only_when_present) ... skipped 'requires Darwin or Linux Unix sockets'
+test_snapshot_over_a_cap_refuses_the_subscribe_with_no_head (test_reference_wrapper.WrapperTests.test_snapshot_over_a_cap_refuses_the_subscribe_with_no_head) ... skipped 'requires Darwin or Linux Unix sockets'
+test_control_endpoint (test_smoke.RealBinarySmoke.test_control_endpoint) ... ok
+test_client_talks_to_a_pipe_this_user_owns_and_serves (test_windows_native.NativePipeTests.test_client_talks_to_a_pipe_this_user_owns_and_serves) ... ok
+test_real_paths_normalize_and_a_missing_pipe_is_refused (test_windows_native.NativePipeTests.test_real_paths_normalize_and_a_missing_pipe_is_refused) ... ok
+test_silent_server_times_out_the_read_and_ends_the_connection (test_windows_native.NativePipeTests.test_silent_server_times_out_the_read_and_ends_the_connection) ... ok
+test_isolated_python_finds_the_transport_beside_the_wrapper (test_windows_pipe.IsolatedLoaderTests.test_isolated_python_finds_the_transport_beside_the_wrapper) ... ok
+test_busy_pipe_is_retried_and_other_open_failures_refuse (test_windows_pipe.PipeCheckTests.test_busy_pipe_is_retried_and_other_open_failures_refuse) ... ok
+test_client_speaks_only_after_every_check (test_windows_pipe.PipeCheckTests.test_client_speaks_only_after_every_check) ... ok
+test_each_failed_check_closes_the_handle_and_writes_nothing (test_windows_pipe.PipeCheckTests.test_each_failed_check_closes_the_handle_and_writes_nothing) ... ok
+test_equal_sid_decides_on_binary_sids (test_windows_pipe.PipeCheckTests.test_equal_sid_decides_on_binary_sids) ... ok
+test_names_other_than_the_control_pipe_are_refused_before_any_open (test_windows_pipe.PipeCheckTests.test_names_other_than_the_control_pipe_are_refused_before_any_open) ... ok
+test_other_namespaces_and_names_are_refused_before_any_open (test_windows_pipe.PipeCheckTests.test_other_namespaces_and_names_are_refused_before_any_open) ... ok
+test_the_normalized_path_is_opened_at_identification_level (test_windows_pipe.PipeCheckTests.test_the_normalized_path_is_opened_at_identification_level) ... ok
+test_an_interrupted_transfer_is_cancelled_before_its_buffer_is_released (test_windows_pipe.Win32AdapterTests.test_an_interrupted_transfer_is_cancelled_before_its_buffer_is_released) ... ok
+test_checks_pass_through_the_declared_signatures_and_leak_nothing (test_windows_pipe.Win32AdapterTests.test_checks_pass_through_the_declared_signatures_and_leak_nothing) ... ok
+test_each_failed_check_closes_every_handle_and_writes_nothing (test_windows_pipe.Win32AdapterTests.test_each_failed_check_closes_every_handle_and_writes_nothing) ... ok
+test_full_path_grows_its_buffer_and_refuses_an_overlong_path (test_windows_pipe.Win32AdapterTests.test_full_path_grows_its_buffer_and_refuses_an_overlong_path) ... ok
+test_transfers_complete_time_out_and_always_settle (test_windows_pipe.Win32AdapterTests.test_transfers_complete_time_out_and_always_settle) ... ok
+
+----------------------------------------------------------------------
+Ran 40 tests in 1.059s
+
+OK (skipped=22)
+smoke child exit codes: status=[5, 5, 5, 5, 5, 0], stop=0, run=0
