@@ -17,8 +17,8 @@
   "artifact_digest": null,
   "environment": {
     "phase": "B (record skeleton)",
-    "base_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
-    "candidate": "C3: C1 plus the claims constants in crates/domain/src/claims.rs and their test (m08-rc-order §1); not yet made"
+    "base_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+    "candidate": "C3 e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39: C2 plus the claims constants and their module tests (crates/domain/src/claims.rs), the adapter page's mirror of the bounds (docs/user/adapters.md) and the adapter test's expected record names (tests/integration/managed_adapter.rs; the orchestrator's ruling of 2026-11-30) (m08-rc-order §1)"
   },
   "provider_versions": [],
   "started_at": null,
@@ -34,7 +34,7 @@
     "python3 -I tools/validation/validate-records.py"
   ],
   "observed_result": {
-    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) before the candidate C3 exists. No run at the candidate has happened, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
+    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) and rebased onto the candidate C3 e2349a2c. No run at the candidate is recorded here, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
     "summary": "M08's exit evidence (plan §5 M08): A29, A31, A33 and A34 at the candidate; runtime behaviour and release claims matching the shipped builds (every earlier exit group rerun at the candidate, the claim audit); unsupported claims removed or blocked; no state migration resetting authority or silently adopting a new identity. The claim audit and the gate ledger are part of this record. M08 does not decide go, preview-only or no-go.",
     "sections": [
       "A29",
@@ -137,7 +137,7 @@
       "residuals": 14,
       "not_mapped": 224,
       "check_problems": 0,
-      "note": "a static check on C1 with phase B's documents, not a run: no row is mapped from a pre-candidate run; the 19 claims-table rows follow C3's claims.rs"
+      "note": "a static check at C3 e2349a2c with phase B's documents and the 19 claims-table rows re-pointed as C3's claims.rs points them; not a run: no row is mapped from a pre-candidate run"
     },
     "gate_ledger": [
       {
@@ -180,13 +180,13 @@
         "gate": "G08",
         "recorded_in": "ADR-0006 (proposed, baseline); ADR-0013 (proposed, revision 3)",
         "status": "open",
-        "open": "Ratification after M07's U9 (progress.md: M07-T00 in_progress; M07 W9 in_progress)"
+        "open": "Ratification after M07's U9 (progress.md: M07-T00 in_progress; M07 W10 in_progress, merged into main at af88b1a4; M07's exit is not recorded)"
       },
       {
         "gate": "G09",
         "recorded_in": "Ruled (Q7): ADR-0008's effect table, ADR-0010 §5 and M03's A23 record (with A05, A07, A08) together are the record; ADR-0014's header states it",
         "status": "recorded (ruled)",
-        "open": "A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase A"
+        "open": "A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase B"
       }
     ],
     "exit_rule": "m08-plan §7.6: M08 exits when every record is verified, except rows blocked solely on named owner inputs and rows deferred by decision. Verdict pending the candidate's records. M08 does not decide go, preview-only or no-go."

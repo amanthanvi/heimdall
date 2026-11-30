@@ -1,9 +1,11 @@
 # M08 exit record — harden and package (draft, phase B)
 
-**Status:** phase B, written on C1 `8ea666d7` (version `1.0.0-rc.1`, the code freeze) on 2026-11-30. Phase A was on
-`main` `872921c2`. The candidate, C3, does not exist yet: it is C1 plus the claims constants (`m08-rc-order` §1).
+**Status:** phase B, written on C1 `8ea666d7` (version `1.0.0-rc.1`, the code freeze) on 2026-11-30 and rebased onto
+the candidate, C3 `e2349a2c`. Phase A was on `main` `872921c2`. C3 is C2 plus the claims constants and their module
+tests, the adapter page's mirror of the bounds and the adapter test's expected record names (`m08-rc-order` §1; §8 Q1
+and Q13).
 
-**Not an exit decision.** No run at the candidate has happened. So every M08 record except the C2 claims record is a
+**Not an exit decision.** No run at the candidate is recorded yet. So every M08 record except the C2 claims record is a
 `not_started` skeleton, and the exit rule's verdict is pending. The records are written from the candidate's own runs
 at C4 and later, the claim audit runs at the candidate build, and the gate ledger has been re-read at C1 (§3). **M08 does not decide `go`, `preview-only` or `no-go`** (m08-plan §7.6); M09 does (M09-T05), from
 the populated worksheet (`docs/release/candidate-worksheet.md`).
@@ -113,7 +115,8 @@ run. The 13 `mapped` rows are pointers, which claim nothing. An `intended` row's
 candidate.
 
 **State at phase B (on C1):** 202 `intended`, 19 `open`, 3 `template` and 13 `mapped`; `claim_audit.py --check` reports
-no problem.
+no problem. **Rebased onto C3, with the claims rows re-pointed:** 221 `intended`, 0 `open`, 3 `template` and 13
+`mapped`; still no problem.
 - **The sentences M07 wave 10 added:** each has a row, with:
   - its tests (in the section that already requires them, else LIMITS);
   - or a decision (ADR-0013 §13 Q-C1 and Q-C3 for the whole-read limits; the code, cited by line, where no test pins it).
@@ -133,16 +136,17 @@ no problem.
 - **The finding behind the post-1.0 items:** `uninstall` itself is refused past the limit (its pre-rollback read is
   whole). The orchestrator ruled it not blocking and added three post-1.0 items (the worksheet, §8 items 10 to 12).
 
-**Open:**
-- **The 19 claims-table entries.** Each cites M03's records at `9176fc5e57f9` with signer `0.1.0-m01`, which cannot
-  hold at `1.0.0-rc.1`. C3's `claims.rs` re-points each one at `tests/evidence/m08-claims-a07-a23.json` as C2 committed
-  it, with C2 as `record_commit`, and its bounds from that record's host facts (Q1). The rows follow C3.
-- **The templates** (the release notes):
-  - the version, commit and date;
-  - the archives and their digests;
-  - the "not run" rows.
+**The 19 claims-table entries** (open at C1): each cited M03's records at `9176fc5e57f9` with signer `0.1.0-m01`, which
+cannot hold at `1.0.0-rc.1`. C3's `claims.rs` re-points each one at `tests/evidence/m08-claims-a07-a23.json` as C2
+`4b1cf159` committed it, with C2 as `record_commit`, its bounds from that record's host facts and its signer
+`1.0.0-rc.1` (Q1). The rows follow C3: each is `intended`, and the C4 confirmation maps it.
 
-  Each is filled from the candidate's records.
+**Still `template`** (the release notes):
+- the version, commit and date;
+- the archives and their digests;
+- the "not run" rows.
+
+Each is filled from the candidate's records.
 
 Q5: M08 owns U7's documents. It narrows a sentence that no test or decision supports, and it removes one only by the
 lead's ruling.
@@ -151,12 +155,12 @@ lead's ruling.
 
 These are for the lead's jobs at the candidate commit (`m08-rc-order` §3). The M02 script's `jq` filter is fixed
 (`0ea5a91e`, Q4).
-- **The case index's phase B fixes land after C3,** because they aren't on the freeze allow-list:
+- **The case index's phase B fixes are on C3,** in U8's commits after it, because they aren't on the freeze allow-list:
   - the A31 module path;
   - M01-A17-local's renamed test;
   - the observation targets.
-- **So the required inventory is generated after C3,** by `tests/native/m08/refresh-inventory.sh` at a commit whose `.rs`
-  files are C3's. Its `sources_sha256` is then the candidate's.
+- **So the required inventory is generated on top of C3,** by `tests/native/m08/refresh-inventory.sh` at a commit whose
+  `.rs` files are C3's (the binary guard). Its `sources_sha256` is then the candidate's.
 - **The C3 runs don't depend on it:** the harnesses run every test binary.
 - **The macOS run at C3:** until the fixed index is in the tree, it uses an index with `observation_targets` filled in
   (`HM_HARNESS_DIR`), as the C1 run did.
@@ -215,7 +219,8 @@ These are for the lead's jobs at the candidate commit (`m08-rc-order` §3). The 
 
 The orchestrator ruled on phase A's questions on 2026-11-30; the lead relayed the rulings to U8.
 - **Q1, the claims table at the rc:** accepted. C1 bumps the version and freezes the code. C2 commits the claims record
-  from the C1 runs. C3 changes only the claims constants and their test. C4 and later are records and harnesses.
+  from the C1 runs. C3 changes only the claims constants and their test (widened by Q13: the adapter page and the
+  adapter test's expected record names). C4 and later are records and harnesses.
   - **The C4 confirmation:** A07 and A23 rerun on C3's build on all three platforms, and must pass.
   - **The binary guard:** `git diff --name-only C3 HEAD -- 'crates/*/src/**' '**/build.rs' Cargo.toml Cargo.lock
     fuzz/Cargo.lock` stays empty.
@@ -234,3 +239,21 @@ The orchestrator ruled on phase A's questions on 2026-11-30; the lead relayed th
   in-box-client tests RC-3.3 names.
 - **Q12:** the worksheet lists the 8 requirements no M08 section names, each with its covering cases or "M09".
   M09-T04 decides them.
+- **Q13, C1's gate red by construction, and C3's allow-list** (the orchestrator's rulings of 2026-11-30).
+  - **The cause:** C1's version bump makes four tests fail on every platform. The claims table still names
+    `0.1.0-m01`, so the product correctly reports `Unknown`. The four are `heimdall_domain-unit`'s
+    `claims::tests::real_table_applies_only_within_its_ranges` and three in `integration_managed_adapter`
+    (`report_with_the_real_claim_table_reports_verified_with_record`,
+    `container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host` and
+    `wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host`).
+  - **The fix in the harness, ruling (A):** harness-only commits (`87f395fa`, with its review fixes in `5843be82`) let the
+    C2 claims record declare those four failures (`failures_by_construction`), bound to C1. The declaration is refused
+    for any other build and whenever anything else failed.
+  - **On record:** the record's rows carry `failed_commands_by_construction`.
+  - **The gate of record:** C3's gate, which must pass all 24 steps.
+  - **C3's allow-list** (the freeze check, worksheet §11): `crates/domain/src/claims.rs`; files under `tests/evidence/`;
+    M07's `tests/e2e/cli_m07.rs` (`acdc26d8`); (A)'s `tests/native/m08/m08-evidence.py`, `selftest_synthetic.py` and
+    `README.md`; `docs/user/adapters.md` (gate step `adapter-page`); and `tests/integration/managed_adapter.rs`, its four
+    expected record names only. U8's check of the C3 patch found that the real-table test of
+    `integration_managed_adapter` named M03's records, and the orchestrator added the file for those lines.
+    `docs/compatibility/matrix.md` was allowed only if `matrix.py --check` needed it at C3. It did not.

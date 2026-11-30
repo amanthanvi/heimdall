@@ -9,8 +9,8 @@
   "artifact_digest": null,
   "environment": {
     "phase": "B (record skeleton)",
-    "base_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
-    "candidate": "C3: C1 plus the claims constants in crates/domain/src/claims.rs and their test (m08-rc-order §1); not yet made",
+    "base_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+    "candidate": "C3 e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39: C2 plus the claims constants and their module tests (crates/domain/src/claims.rs), the adapter page's mirror of the bounds (docs/user/adapters.md) and the adapter test's expected record names (tests/integration/managed_adapter.rs; the orchestrator's ruling of 2026-11-30) (m08-rc-order §1)",
     "host_cpu": "Apple M5 Max (Apple silicon, aarch64)",
     "docker": {
       "measured": "2026-11-30 13:35-13:36Z, by A33R (tests/evidence/artifacts/m08/a33r-af88b1a4/README.md); Docker Desktop's resource settings are not changed (m08-rc-order §3)",
@@ -34,7 +34,7 @@
     "Stop and report at min(25 GiB, the VM's free disk - 10 GB) for the volume hm-m08-fuzz (the orchestrator's ruling of 2026-11-30): with the 32,738,204 KiB free measured on 2026-11-30, about 23.5 GB (21.9 GiB); the volume is removed with run-campaign.sh clean after the record."
   ],
   "observed_result": {
-    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) before the candidate C3 exists. No run at the candidate has happened, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
+    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) and rebased onto the candidate C3 e2349a2c. No run at the candidate is recorded here, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
     "targets": [
       "sshconf_parse",
       "gitedit_scan",

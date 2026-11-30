@@ -9,8 +9,8 @@
   "artifact_digest": null,
   "environment": {
     "phase": "B (record skeleton)",
-    "base_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
-    "candidate": "C3: C1 plus the claims constants in crates/domain/src/claims.rs and their test (m08-rc-order §1); not yet made",
+    "base_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+    "candidate": "C3 e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39: C2 plus the claims constants and their module tests (crates/domain/src/claims.rs), the adapter page's mirror of the bounds (docs/user/adapters.md) and the adapter test's expected record names (tests/integration/managed_adapter.rs; the orchestrator's ruling of 2026-11-30) (m08-rc-order §1)",
     "docker": {
       "measured": "2026-11-30 13:35-13:36Z, by A33R (tests/evidence/artifacts/m08/a33r-af88b1a4/README.md); Docker Desktop's resource settings are not changed (m08-rc-order §3)",
       "docker_info": "Docker Desktop, ServerVersion 29.9.3, aarch64, kernel 7.0.14-linuxkit",
@@ -38,7 +38,7 @@
     "its preconditions (--grant-history-growth and --authority-history-growth, the A34-PRE section's child entries), then tools/benchmarks/m08/analyze.py; the 6-hour cross-check in the owner's PC window"
   ],
   "observed_result": {
-    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) before the candidate C3 exists. No run at the candidate has happened, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
+    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) and rebased onto the candidate C3 e2349a2c. No run at the candidate is recorded here, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
     "rows_planned_at_the_rc": [
       {
         "platform": "the 72-hour soak, linux-arm64 in the capped container on the Mac (lanes S and L)",
@@ -73,8 +73,78 @@
     ],
     "freeze_check": {
       "rule": "m08-rc-order §1: recorded here and in docs/release/candidate-worksheet.md before the soak starts",
-      "name_only": "pending: git diff --name-only C1 C3 must list only crates/domain/src/claims.rs and files under tests/evidence/",
-      "crates_stat": "pending: git diff --stat C1 C3 -- crates/ must show only crates/domain/src/claims.rs"
+      "c1": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+      "c3": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+      "name_only": {
+        "command": "git diff --name-only 8ea666d7 e2349a2c",
+        "output": [
+          "crates/domain/src/claims.rs",
+          "docs/user/adapters.md",
+          "tests/e2e/cli_m07.rs",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/README.md",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/case-index.json",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/case-summary.json",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/digests.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g1/build.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g1/canary-scan.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g1/commands.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g1/host.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g1/skipped.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g1/tests.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g2/build.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g2/canary-scan.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g2/commands.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g2/host.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g2/skipped.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g2/tests.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g3/build.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g3/canary-scan.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g3/commands.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g3/host.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g3/skipped.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-g3/tests.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-groups.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/canary-scan.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/check.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/commands.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/features.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/host.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/observation-case-index.json",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/observations.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/required-inventory.json",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/runs.json",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/windows/build.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/windows/canary-scan.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/windows/commands.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/windows/host.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/windows/skipped.txt",
+          "tests/evidence/artifacts/m08/claims-c1-8ea666d7/windows/tests.txt",
+          "tests/evidence/m08-claims-a07-a23.json",
+          "tests/integration/managed_adapter.rs",
+          "tests/native/m08/README.md",
+          "tests/native/m08/m08-evidence.py",
+          "tests/native/m08/selftest_synthetic.py"
+        ],
+        "allow_list": [
+          "crates/domain/src/claims.rs",
+          "files under tests/evidence/",
+          "tests/e2e/cli_m07.rs (M07's tests, acdc26d8)",
+          "tests/native/m08/m08-evidence.py, selftest_synthetic.py and README.md (the harness-only commits (A), 87f395fa and 5843be82)",
+          "docs/user/adapters.md (gate step adapter-page)",
+          "tests/integration/managed_adapter.rs, its four expected record names only (the orchestrator's ruling of 2026-11-30)",
+          "docs/compatibility/matrix.md, only if tools/release/matrix.py --check required it at C3 (it did not; unchanged)"
+        ],
+        "result": "every path is on the allow-list (46 paths; 39 under tests/evidence/)"
+      },
+      "crates_stat": {
+        "command": "git diff --stat 8ea666d7 e2349a2c -- crates/",
+        "output": [
+          " crates/domain/src/claims.rs | 194 ++++++++++++++++++++++----------------------",
+          " 1 file changed, 97 insertions(+), 97 deletions(-)"
+        ],
+        "result": "only crates/domain/src/claims.rs"
+      },
+      "source": "the M08 lead's outputs at C3, rechecked by U8 against git on 2026-11-30 (identical)"
     },
     "supplementary_pre_candidate": [
       {

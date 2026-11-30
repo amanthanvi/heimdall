@@ -1,9 +1,10 @@
 # Candidate worksheet: Heimdall 1.0.0-rc.1
 
-plan §10.3; m08-plan §2 U8 and §12. **Phase B, 2026-11-30, on C1 `8ea666d7`, the code freeze** (phase A was on `main`
-`872921c2`). The candidate, C3, is C1 plus the claims constants (`m08-rc-order` §1), and does not exist yet. Fields that
-do not depend on the candidate are filled. Each field that does depend on it names where its value comes from. M09-T04 audits this worksheet against all 80 requirements and 36 cases, and M09-T05 records the decision. The
-decision field at the end stays empty.
+plan §10.3; m08-plan §2 U8 and §12. **Phase B, 2026-11-30, written on C1 `8ea666d7` (the code freeze) and rebased onto
+the candidate, C3 `e2349a2c`** (phase A was on `main` `872921c2`). C3 is described in §1 (`m08-rc-order` §1). Fields that
+do not depend on the candidate's runs are filled. Each field that does depend on them names where its value comes from.
+M09-T04 audits this worksheet against all 80 requirements and 36 cases, and M09-T05 records the decision. The decision
+field at the end stays empty.
 
 **Evidence discipline.** No field below is filled from a pre-candidate run. Where an earlier run exists it is named as
 supplementary, pre-candidate, and it sets nothing.
@@ -12,11 +13,31 @@ supplementary, pre-candidate, and it sets nothing.
 
 | Field | Value | Source, and what fills it |
 |---|---|---|
-| Version | `1.0.0-rc.1` | C1 `8ea666d7`, the lead's bump and the code freeze (ADR-0014 §7 H8): `Cargo.toml:45` (`[workspace.package]`), mirrored in `Cargo.lock`, `fuzz/Cargo.lock`, `crates/support/src/screen.rs` and `docs/user/adapters.md`. The claims table's `signer_builds` follow at C3 |
-| Tested commit | pending | C3, the candidate commit: C1 plus the claims constants in `crates/domain/src/claims.rs` and their test (`m08-rc-order` §1). The records' `build_commit` |
+| Version | `1.0.0-rc.1` | C1 `8ea666d7`, the lead's bump and the code freeze (ADR-0014 §7 H8): `Cargo.toml:45` (`[workspace.package]`), mirrored in `Cargo.lock`, `fuzz/Cargo.lock`, `crates/support/src/screen.rs` and `docs/user/adapters.md`. The claims table's `signer_builds` and the adapter page's guarantee rows follow at C3 |
+| Tested commit | `e2349a2c` | C3, the candidate commit (`e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39`). Its parent chain from C1: M07's tests-only commit `acdc26d8` (`tests/e2e/cli_m07.rs`); the harness-only commits (A) `87f395fa` and its review fixes `5843be82` (`tests/native/m08/`); C2 `4b1cf159` (the claims record and its artifacts). C3 itself changes the claims constants and their module tests (`crates/domain/src/claims.rs`), the adapter page's mirror of the bounds (`docs/user/adapters.md`, gate step `adapter-page`) and the four expected record names in `tests/integration/managed_adapter.rs` (the orchestrator's ruling of 2026-11-30). The records' `build_commit` |
 | Archive commit | pending | The tested commit's child, which changes only the matrix (`tools/release/README.md`) |
 | Date | pending | The candidate's records (`started_at`) |
 | Stable or a named preview | not decided here | M09-T05 (m08-plan §7.6) |
+
+**C1's gate red by construction; C3's gate is the gate of record.** This is the orchestrator's ruling (A) of 2026-11-30.
+- **The cause.** C1 compiles `SIGNER_BUILD` `1.0.0-rc.1`, but its claims table still names `0.1.0-m01`. So no claim
+  applies, and the product correctly reports `Unknown`.
+- **The four tests.** At C1, exactly these fail, and nothing else does:
+  - `heimdall_domain-unit`: `claims::tests::real_table_applies_only_within_its_ranges`;
+  - `integration_managed_adapter`:
+    - `report_with_the_real_claim_table_reports_verified_with_record`;
+    - `container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host`;
+    - `wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host`.
+- **Where they failed.** In all three C1 runs (macOS `check.sh`, the devbox groups, PC RC-1), and in nothing else.
+  `acdc26d8`, `87f395fa`, `5843be82` and C2 `4b1cf159` are red the same way.
+- **How the claims record handles them.** The C2 claims record (`tests/evidence/m08-claims-a07-a23.json`) declares them
+  (`failures_by_construction`). Its generator (`5843be82`) accepts the declaration for C1 only, and only when nothing
+  else failed. Each of the record's rows carries `failed_commands_by_construction`.
+- **What C3 changes for them.** It pins the claims table's entries to `1.0.0-rc.1`, with the C2 record's host facts as
+  the bounds. The real-table test of `integration_managed_adapter` also needed its expected record names changed, from
+  M03's records to the C2 record (`tests/integration/managed_adapter.rs`, 4 lines). The orchestrator added that file to
+  the freeze check's allow-list for those lines (§11).
+- **C3's own gate must pass all 24 steps.**
 
 ## 2. Build digests
 
@@ -76,7 +97,7 @@ Re-read at phase B (C1): unchanged.
 | A04 Access changes and snapshot isolation | `m05-a04-access-changes.json` (blocked at `85e67bfe`) | M05-A04 | pending (the exit suite at the candidate) |
 | A05 Expiry, automatic reentry, and hard cutoff | `m05-a05-expiry-cutoff.json` (blocked at `85e67bfe`) | A29, M05-A05 | pending (the exit suite at the candidate) |
 | A06 Idempotency and interrupted requests | `m01-a06-idempotency.json` (verified at `b89743ae`) | M01-A06 | pending (the exit suite at the candidate) |
-| A07 Revoke races and disconnected enforcement | `m01-a07-revocation.json` (verified at `b89743ae`); `m03-a07-revocation.json` (verified at `2b79aac1`); `m06-a07-runner-disconnected.json` (blocked at `0a5def03`) | A29, CLAIMS-A07-A23, M01-A07, M03-A07, M06-A07 | pending (the exit suite at the candidate) |
+| A07 Revoke races and disconnected enforcement | `m01-a07-revocation.json` (verified at `b89743ae`); `m03-a07-revocation.json` (verified at `2b79aac1`); `m06-a07-runner-disconnected.json` (blocked at `0a5def03`); `m08-claims-a07-a23.json` as C2 `4b1cf159` committed it (verified at C1 `8ea666d7`; the claims table's record) | A29, CLAIMS-A07-A23, M01-A07, M03-A07, M06-A07 | pending (the exit suite at the candidate) |
 | A08 Time and machine lifecycle | `m01-a08-time.json` (blocked at `b89743ae`); `m04-a08-login-entry.json` (blocked at `50dbc86b`) | A31, M01-A08, M04-A08-login | pending (the exit suite at the candidate) |
 | A09 Enrollment, rotation, and safe rollback | `m03-a09-enrollment.json` (blocked at `2b79aac1`) | A31, M03-A09 | pending (the exit suite at the candidate) |
 | A10 Certificate scope and issuer separation | `m03-a10-scope-issuer.json` (blocked at `2b79aac1`) | A29, M03-A10 | pending (the exit suite at the candidate) |
@@ -92,7 +113,7 @@ Re-read at phase B (C1): unchanged.
 | A20 TUI and accessible operation | none yet (M07's exit is not recorded) | M07-A20 | pending (the exit suite at the candidate) |
 | A21 Truly passive doctor | `m02-a21-passive-doctor.json` (verified at `e4f43f84`) | A29, M02-A21 | pending (the exit suite at the candidate) |
 | A22 Configuration precedence and conflicts | `m02-a22-configuration-precedence.json` (verified at `e4f43f84`) | M02-A22 | pending (the exit suite at the candidate) |
-| A23 Multiplexing and deadline effects | `m03-a23-deadline-connections.json` (verified at `2b79aac1`) | CLAIMS-A07-A23, M03-A23 | pending (the exit suite at the candidate) |
+| A23 Multiplexing and deadline effects | `m03-a23-deadline-connections.json` (verified at `2b79aac1`); `m08-claims-a07-a23.json` as C2 `4b1cf159` committed it (verified at C1 `8ea666d7`; the claims table's record) | CLAIMS-A07-A23, M03-A23 | pending (the exit suite at the candidate) |
 | A24 Remote work without its controller | `m06-a24-runner-without-controller.json` (blocked at `0a5def03`) | M06-A24 | pending (the exit suite at the candidate) |
 | A25 Pairing and management role boundaries | `m06-a25-roles-invitations.json` (blocked at `0a5def03`) | A29, M06-A25 | pending (the exit suite at the candidate) |
 | A26 Iroh, route failover, and trust | `m06-a26-iroh-routes-trust.json` (blocked at `0a5def03`) | M06-A26 | pending (the exit suite at the candidate) |
@@ -228,8 +249,9 @@ reviewed in M09-T03, ADR-0009 §3). Their probes run in the exit suite's RESIDUA
 Items 10 to 12 are the orchestrator's ruling of 2026-11-30 on U8's finding that `uninstall` is refused past the limit.
 They don't block 1.0.
 
-**Claim-audit entries still open** (`docs/architecture/m08-exit.md` §5): the 19 claims-table entries, until C3's
-`claims.rs` cites the C2 record (Q1). LIM-062 names its tests, and LIM-063 and LIM-109 are narrowed (Q5).
+**Claim-audit entries still open** (`docs/architecture/m08-exit.md` §5): none. The 19 claims-table entries are
+`intended`: C3's `claims.rs` cites the C2 record (Q1), and the C4 confirmation maps them. LIM-062 names its tests, and
+LIM-063 and LIM-109 are narrowed (Q5).
 
 ## 9. Known limitations
 
@@ -251,9 +273,11 @@ claim-audit row. At phase A, 160 rows were intended, 22 open, 3 template and 13 
     what refuses past 768 KiB, the way out (`heimdall setup rollback`) and what that undoes.
   - **The shell hook after a move:** it runs the old `heimdall` while that is still there.
 - **A new sentence** says the stated counts are estimates, and the 768 KiB limit is what is tested.
-- **The audit's state:** 202 rows intended, 19 open (the claims-table rows, until C3), 3 template and 13 mapped.
+- **The audit's state, rebased onto C3:** 221 rows intended, 0 open, 3 template and 13 mapped; `claim_audit.py --check`
+  reports no problem.
 
-The 19 claims-table rows follow C3's `claims.rs`. The audit runs at the candidate build
+The 19 claims-table rows follow C3's `claims.rs`: each cites `tests/evidence/m08-claims-a07-a23.json` at C2 `4b1cf159`.
+They are `intended` until the C4 confirmation maps them. The audit runs at the candidate build
 (`claim_audit.py --check --build <candidate>`).
 
 ## 10. Independent-review status
@@ -282,10 +306,23 @@ The 19 claims-table rows follow C3's `claims.rs`. The audit runs at the candidat
 - **Docker's figures** (2026-11-30, by A33R; Docker Desktop's settings not changed): NCPU 8; MemTotal
   10,379,169,792 bytes; the VM's disk 61,202,244 KiB in total, with 32,738,204 KiB free.
 
-**The freeze check** (`m08-rc-order` §1). Both outputs are recorded here and in the soak record before the soak starts:
-1. `git diff --name-only C1 C3`: pending (C3 does not exist yet). It may list only `crates/domain/src/claims.rs` and
-   files under `tests/evidence/`.
-2. `git diff --stat C1 C3 -- crates/`: pending. It may show only `crates/domain/src/claims.rs`.
+**The freeze check** (`m08-rc-order` §1), C1 `8ea666d7` to C3 `e2349a2c`. Both outputs are recorded here and in the soak
+record (`observed_result.freeze_check`, with the full list) before the soak starts. They are the lead's outputs at C3,
+which U8 rechecked against git.
+1. **`git diff --name-only 8ea666d7 e2349a2c`:** 46 paths, every one on the allow-list.
+   - `crates/domain/src/claims.rs`;
+   - 39 files under `tests/evidence/`: C2's record `tests/evidence/m08-claims-a07-a23.json` and its artifacts
+     (`tests/evidence/artifacts/m08/claims-c1-8ea666d7/`);
+   - `tests/e2e/cli_m07.rs` (M07's tests, `acdc26d8`);
+   - `tests/native/m08/m08-evidence.py`, `selftest_synthetic.py` and `README.md` ((A), `87f395fa` and `5843be82`);
+   - `docs/user/adapters.md` (gate step `adapter-page`);
+   - `tests/integration/managed_adapter.rs`, its four expected record names only (the orchestrator's ruling of
+     2026-11-30).
+
+   The allow-list also admitted `docs/compatibility/matrix.md` if `tools/release/matrix.py --check` required it at C3. It
+   did not, and the file is unchanged.
+2. **`git diff --stat 8ea666d7 e2349a2c -- crates/`:** only `crates/domain/src/claims.rs` (1 file changed, 97
+   insertions, 97 deletions).
 
 ## 12. Update and rollback test
 
@@ -310,8 +347,8 @@ It sets no status.
 Each run is the lead's. Each record is finalized as its run's output exists:
 - **The combined exit suite** (macOS, the devbox and a staged PC job): waits on the candidate commit.
   - The `jq` fix is in (`0ea5a91e`).
-  - The case index's phase B fixes land after C3.
-  - The required inventory is generated then, at a commit whose `.rs` files are C3's.
+  - The case index's phase B fixes are on C3, in U8's commits after it.
+  - The required inventory is generated there, at a commit whose `.rs` files are C3's (the binary guard).
 - **U3b** (the archives, the clean-machine journeys, reproducibility): the candidate commit. The clean machines wait on
   the PC window and B15.
 - **U4b** (provenance: build records, SBOMs, notices): the candidate's archives.

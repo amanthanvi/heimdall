@@ -4,8 +4,9 @@ This directory holds the M08 exit suite's case index, runs template, generator a
 The release candidate's records (`tests/evidence/m08-*.json`) are generated from them.
 Phase A (2026-11-30, on `main` `872921c2`) wrote everything that does not need the candidate.
 Phase B runs at the candidate commit, version `1.0.0-rc.1`. Its order is C1 (the version bump and code freeze,
-`8ea666d7`), C2 (the claims record from C1's runs), C3 (the candidate: the claims constants), then C4 and later
-(records, harnesses and documents; no `.rs` file changes after C3).
+`8ea666d7`), C2 (the claims record from C1's runs, `4b1cf159`), C3 (the candidate, `e2349a2c`: the claims constants
+and their module tests, the adapter page's mirror of the bounds and the adapter test's expected record names), then
+C4 and later (records, harnesses and documents; no `.rs` file changes after C3).
 
 **Phase B corrections to the index** (written at C1, after C3 in history; the index C3 carries is C1's):
 - `observation_targets` holds every observation target the references pull in. `tests/native/m02/run-macos.sh`

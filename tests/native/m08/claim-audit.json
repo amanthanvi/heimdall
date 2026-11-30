@@ -3416,307 +3416,307 @@
  "claims": [
   {
    "key": "enforcement.revocation=bounded_by_credential_expiry@macos-aarch64",
-   "record_now": "tests/evidence/m03-a07-revocation.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a07-revocation.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "revocation.remote=bounded_by_credential_expiry@macos-aarch64",
-   "record_now": "tests/evidence/m03-a07-revocation.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a07-revocation.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "enforcement.revocation=bounded_by_credential_expiry@linux-x86_64",
-   "record_now": "tests/evidence/m03-a07-revocation.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a07-revocation.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "revocation.remote=bounded_by_credential_expiry@linux-x86_64",
-   "record_now": "tests/evidence/m03-a07-revocation.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a07-revocation.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "enforcement.revocation=bounded_by_credential_expiry@windows-x86_64",
-   "record_now": "tests/evidence/m03-a07-revocation.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a07-revocation.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "revocation.remote=bounded_by_credential_expiry@windows-x86_64",
-   "record_now": "tests/evidence/m03-a07-revocation.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a07-revocation.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "new_signing_expiry=signer@macos-aarch64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "new_authentication_expiry=credential_and_signer@macos-aarch64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "existing_connections=strict_disconnect@macos-aarch64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "existing_connections=graceful_dedicated_connections@macos-aarch64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "owned_multiplexing=closed_at_deadline@macos-aarch64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "new_signing_expiry=signer@linux-x86_64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "new_authentication_expiry=credential_and_signer@linux-x86_64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "existing_connections=strict_disconnect@linux-x86_64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "existing_connections=graceful_dedicated_connections@linux-x86_64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "owned_multiplexing=closed_at_deadline@linux-x86_64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "new_signing_expiry=signer@windows-x86_64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "new_authentication_expiry=credential_and_signer@windows-x86_64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   },
   {
    "key": "existing_connections=strict_disconnect@windows-x86_64",
-   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
-   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "record_now": "tests/evidence/m08-claims-a07-a23.json",
+   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
      "section": "CLAIMS-A07-A23"
     },
     {
-     "record": "tests/evidence/m03-a23-deadline-connections.json"
+     "record": "tests/evidence/m08-claims-a07-a23.json"
     }
    ],
-   "state": "open",
-   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+   "state": "intended",
+   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
   }
  ],
  "residuals": [
