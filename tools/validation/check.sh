@@ -229,5 +229,11 @@ run_step harness-h2-tests env PYTHONDONTWRITEBYTECODE=1 \
 run_step adapter-page env PYTHONDONTWRITEBYTECODE=1 \
     python3 -I -B tools/validation/adapter_page_check.py
 
+# ⟨M08⟩ m08-plan U7a: every `heimdall <command> [<subcommand>]` named in the user runbooks,
+# the security docs, the compatibility policy and the release notes is on the CLI's help
+# goldens (its self-test first, then the default file set).
+run_step docs-commands env PYTHONDONTWRITEBYTECODE=1 sh -c \
+    'python3 -I -B tools/validation/docs_commands_check.py --self-test && python3 -I -B tools/validation/docs_commands_check.py'
+
 echo "== overall: exit ${status}"
 exit "${status}"

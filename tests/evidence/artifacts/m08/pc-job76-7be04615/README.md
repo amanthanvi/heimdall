@@ -28,8 +28,8 @@ The re-key path runs only on a runner:
 - `SignerTable::rekey_grant` is called only from `RunnerIssuance::prepare` (`crates/runtime/src/runner_issuance.rs:635`);
 - `rematerialize_after_rekey` is called only from `RunnerRuntime`'s install-complete hook (`crates/runtime/src/runner.rs:370`).
 
-The other test exercises the runner-grant materialize path. Both have native coverage on Linux (`../devbox-rt1/`) and
-macOS.
+The other test exercises the runner-grant materialize path. Both have native coverage on Linux (`../devbox-rt1/`);
+macOS: the RT1 gate's test step at `7be04615` (log not in the repository).
 
 **Baselines, start and end:**
 - the owner's ssh/git digest: `26:39bb1c54a9bc0af2bb6f5291` at both ends;
