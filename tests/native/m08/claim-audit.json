@@ -1,0 +1,3252 @@
+{
+ "description": "M08-U8 claim audit (m08-plan §2 U8, §1.4, §7.5) and gate ledger (§1.5); phase A, against main. Every sentence of the audited documents and every claims-table entry has a row: its kind, its basis at the candidate build and its state. States: mapped (the basis holds; for a pointer, nothing is claimed), intended (the basis is named and is confirmed at the rc: its section's rows verified, or its record or decision in the tree), open (the basis is not yet shown; at the rc the sentence is mapped, narrowed or removed), template (a release-notes skeleton line filled from the rc's records), removed. Phase A sets no state from a pre-candidate run. Checked by tests/native/m08/claim_audit.py --check.",
+ "phase": "A",
+ "base_commit": "872921c2",
+ "docs": [
+  "docs/user/limitations.md",
+  "docs/release-notes/v1-candidate.md",
+  "docs/release-notes/m03-macos-ca-key-access.md"
+ ],
+ "entries": [
+  {
+   "id": "LIM-001",
+   "doc": "docs/user/limitations.md",
+   "text": "Short, and meant to be read once.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "LIM-002",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall 1.0 uses the platform-default SSH client.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_run_m02::connect_launches_the_verified_client_and_checks_the_alias_identity",
+      "heimdall_localenv-unit::redirected_system_root_is_not_selected_as_inbox_ssh",
+      "heimdall_localenv-unit::windows_inbox_ssh_selection_ignores_redirected_system_root"
+     ]
+    },
+    {
+     "section": "M07-A32"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-003",
+   "doc": "docs/user/limitations.md",
+   "text": "Client path overrides are deferred to post-1.0.",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "M08 W4 U7b-final part A (05e8fbb3), item D01, and m08-w3-units §2b: the client is the platform default and cannot be overridden in 1.0; client path overrides are post-1.0 (the candidate worksheet's residuals)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-004",
+   "doc": "docs/user/limitations.md",
+   "text": "Programs running as you can use what you can use.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "spec P03 (no claim of hostile same-user process isolation) and R-SE-03 (same-user convenience labelled honestly)"
+    },
+    {
+     "section": "M05-A16"
+    },
+    {
+     "section": "M05-A28"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-005",
+   "doc": "docs/user/limitations.md",
+   "text": "A project's access is separate from another project's, but Heimdall does not sandbox programs running under your own account from each other.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "spec P03 and R-SE-03"
+    },
+    {
+     "section": "M05-A16"
+    },
+    {
+     "section": "M05-A28"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-006",
+   "doc": "docs/user/limitations.md",
+   "text": "Where real isolation exists, the matrix says which mechanism provides it.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "LIM-007",
+   "doc": "docs/user/limitations.md",
+   "text": "Some prompts are not Heimdall's to remove.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "spec P03 and §14 (Heimdall does not replace the provider's own prompts); m08-plan §7.4"
+    },
+    {
+     "section": "M03-fixed-provider"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-008",
+   "doc": "docs/user/limitations.md",
+   "text": "A password manager, a hardware key or a provider that insists on a touch or an unlock will still ask.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "spec P03; the provider's own prompts"
+    },
+    {
+     "section": "M03-fixed-provider"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-009",
+   "doc": "docs/user/limitations.md",
+   "text": "Stopping access, or a certificate expiring, closes only what Heimdall controls.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-A23",
+     "tests": [
+      "integration_connections::closing_matrix_is_the_d8_table"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-010",
+   "doc": "docs/user/limitations.md",
+   "text": "New connections stop at once.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-A23",
+     "tests": [
+      "integration_connections::owned_master_closed_at_deadline_new_mux_session_refused",
+      "integration_connections::graceful_keeps_dedicated_connection_after_deadline_and_new_auth_refused"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-011",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall closes the connections it controls, which `heimdall connections` lists (`heimdall connections close <id>` closes one):",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "integration_runtime_m03::connections_close_routed_for_owner_only_with_event"
+     ]
+    },
+    {
+     "section": "M03-A23",
+     "tests": [
+      "integration_connections::owned_connections_rows_cleared_on_exit"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-012",
+   "doc": "docs/user/limitations.md",
+   "text": "a shared SSH connection it manages, with every session over it, when its access ends or expires;",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-A23",
+     "tests": [
+      "integration_connections::owned_master_closed_at_deadline_new_mux_session_refused",
+      "integration_connections::runtime_restart_closes_masters_of_ended_grants_first"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-013",
+   "doc": "docs/user/limitations.md",
+   "text": "a connection that `heimdall connect` or `heimdall run` started, when its access is stopped or revoked, and at expiry too under the `strict` connection policy (`heimdall access connection-policy`, or `--strict` on `heimdall access ensure`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-A23",
+     "tests": [
+      "integration_connections::revocation_closes_dedicated_under_both_policies",
+      "integration_connections::strict_closes_dedicated_connection_at_deadline"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m03::access::access_ensure_strict_reports_strict_disconnect"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-014",
+   "doc": "docs/user/limitations.md",
+   "text": "Any other shell or forward that is already open keeps working until it ends.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "M03-honest-limits",
+     "tests": [
+      "integration_connections::remote_process_survives_close_reported_not_terminated"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-015",
+   "doc": "docs/user/limitations.md",
+   "text": "With OpenSSH connection sharing (`ControlMaster`), \"already open\" includes the shared connection.",
+   "kind": "openssh",
+   "basis": [
+    {
+     "record": "tests/evidence/g04-exp-g09-prelim-mux-preconnected-after-stop.json"
+    },
+    {
+     "section": "M03-A23",
+     "tests": [
+      "integration_connections::o_stop_and_o_exit_behaviour_recorded_per_client",
+      "integration_connections::user_controlmaster_ignored_for_managed_alias"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-016",
+   "doc": "docs/user/limitations.md",
+   "text": "A program already attached to a shared master connection can open new sessions and forwards over it after access stops or a certificate expires, until that master connection exits (`ssh -O exit`, or the master process ending).",
+   "kind": "openssh",
+   "basis": [
+    {
+     "record": "tests/evidence/g04-exp-g09-prelim-mux-preconnected-after-stop.json"
+    },
+    {
+     "section": "M03-A23",
+     "tests": [
+      "integration_connections::o_stop_and_o_exit_behaviour_recorded_per_client",
+      "integration_connections::user_controlmaster_ignored_for_managed_alias"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-017",
+   "doc": "docs/user/limitations.md",
+   "text": "`ssh -O stop` alone does not end them.",
+   "kind": "openssh",
+   "basis": [
+    {
+     "record": "tests/evidence/g04-exp-g09-prelim-mux-preconnected-after-stop.json"
+    },
+    {
+     "section": "M03-A23",
+     "tests": [
+      "integration_connections::o_stop_and_o_exit_behaviour_recorded_per_client",
+      "integration_connections::user_controlmaster_ignored_for_managed_alias"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-018",
+   "doc": "docs/user/limitations.md",
+   "text": "This is OpenSSH's behaviour, observed in a gate probe (`g04-exp-g09-prelim-mux-preconnected-after-stop`), not something Heimdall can refuse.",
+   "kind": "openssh",
+   "basis": [
+    {
+     "record": "tests/evidence/g04-exp-g09-prelim-mux-preconnected-after-stop.json"
+    },
+    {
+     "note": "the probe's record names the OpenSSH versions it ran; the candidate's runs record each platform's client (the ssh -V host fact), and the sentence claims only OpenSSH's behaviour"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-019",
+   "doc": "docs/user/limitations.md",
+   "text": "A certificate already issued stays valid until it expires, including at a host that is offline when you revoke.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "M03-honest-limits",
+     "tests": [
+      "integration_managed_adapter::revoke_with_unreachable_destination_reports_bounded_remote_effect",
+      "integration_managed_adapter::unmeasured_residual_reported_nominally_expired_never_cleared"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-020",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall shows the latest such expiry.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-honest-limits",
+     "tests": [
+      "integration_managed_adapter::revoke_with_unreachable_destination_reports_bounded_remote_effect"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-021",
+   "doc": "docs/user/limitations.md",
+   "text": "A sleeping or powered-off machine does no work.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "M03-sleep-logout-reboot"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-022",
+   "doc": "docs/user/limitations.md",
+   "text": "By default, locking the screen does not stop approved background work.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-A03"
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "integration_runtime_m03::inspect_capabilities_reports_lock_behavior_disclosure_and_acknowledgement"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-023",
+   "doc": "docs/user/limitations.md",
+   "text": "With `session.lock_behavior = \"revoke\"` in `config.toml`, or a policy set to `revoke-on-lock` (`heimdall access lock-behavior`), a lock Heimdall observes ends approved managed work.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-A03",
+     "tests": [
+      "model_lock_behavior::lock_event_revokes_revoke_on_lock_grants_with_cause_session_locked",
+      "model_lock_behavior::revoke_on_lock_refused_where_signal_unavailable"
+     ]
+    },
+    {
+     "section": "M04-A12"
+    },
+    {
+     "section": "M04-A13"
+    }
+   ],
+   "state": "intended",
+   "note": "the native lock rows (macOS and Windows console lock, M04's Mode B) are blocked on the owner at the console; the sentence rests on the cargo rows and those records"
+  },
+  {
+   "id": "LIM-024",
+   "doc": "docs/user/limitations.md",
+   "text": "Sleep, logout and reboot each behave as the status view says.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-sleep-logout-reboot"
+    }
+   ],
+   "state": "intended",
+   "note": "native sleep, logout and reboot stay blocked (M03's sleep-logout-reboot rows; B12); the status view's wording is what the cargo rows pin"
+  },
+  {
+   "id": "LIM-025",
+   "doc": "docs/user/limitations.md",
+   "text": "Uninstalling does not remove lines on remote hosts.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "e2e_store_generations::uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-026",
+   "doc": "docs/user/limitations.md",
+   "text": "Remove enrollments first.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    },
+    {
+     "note": "docs/operations/unenrollment.md and uninstall.md name the steps"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-027",
+   "doc": "docs/user/limitations.md",
+   "text": "Uninstalling a remote runner leaves its management lines in the account's `~/.ssh/authorized_keys`.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "e2e_store_generations::uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-028",
+   "doc": "docs/user/limitations.md",
+   "text": "Uninstall names each one (the line's number and its key's fingerprint) and never edits the file; remove the lines by hand.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "e2e_store_generations::uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-029",
+   "doc": "docs/user/limitations.md",
+   "text": "Removing them automatically is planned for after 1.0.",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "the ruling on W4B-4 (crates/heimdall/src/uninstall_cmd.rs, LeftLines): uninstall names the lines and never edits the file; automatic removal is post-1.0 (the candidate worksheet's residuals)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-030",
+   "doc": "docs/user/limitations.md",
+   "text": "Direct aliases using your fixed identity use the catalog key when one is approved.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "integration_projection_managed::an_unapproved_key_blocks_managed_credentials_but_leaves_fixed_identity_ready"
+     ]
+    },
+    {
+     "decision": "ADR-0010 and ADR-0007 amendments of 2026-11-26 (M08 W4 SEC-2, S4-01; orchestrator ruling): catalog-only trust for managed credentials and required jumps; a direct alias with only the fixed identity keeps the owner's known_hosts until the catalog holds an approved key, and readiness and doctor report that source"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-031",
+   "doc": "docs/user/limitations.md",
+   "text": "Until then, your own `known_hosts` verifies the host, and doctor identifies that trust source.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "integration_projection_managed::an_unapproved_key_blocks_managed_credentials_but_leaves_fixed_identity_ready"
+     ]
+    },
+    {
+     "decision": "ADR-0010 and ADR-0007 amendments of 2026-11-26 (M08 W4 SEC-2, S4-01; orchestrator ruling): catalog-only trust for managed credentials and required jumps; a direct alias with only the fixed identity keeps the owner's known_hosts until the catalog holds an approved key, and readiness and doctor report that source"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-032",
+   "doc": "docs/user/limitations.md",
+   "text": "Managed credentials and required jump hops need an approved catalog key before access is ready.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "integration_projection_managed::an_unapproved_key_blocks_managed_credentials_but_leaves_fixed_identity_ready",
+      "integration_projection_managed::a_native_route_without_an_approved_jump_key_is_not_ready",
+      "integration_projection_managed::a_defeated_native_pin_is_reported_and_its_alias_is_omitted"
+     ]
+    },
+    {
+     "decision": "ADR-0010 and ADR-0007 amendments of 2026-11-26 (M08 W4 SEC-2, S4-01; orchestrator ruling): catalog-only trust for managed credentials and required jumps; a direct alias with only the fixed identity keeps the owner's known_hosts until the catalog holds an approved key, and readiness and doctor report that source"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-033",
+   "doc": "docs/user/limitations.md",
+   "text": "Windows checks state-file permissions before opening its database.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M04-A14",
+     "tests": [
+      "integration_runtime::windows_state_dir_not_owner_only_is_refused"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-034",
+   "doc": "docs/user/limitations.md",
+   "text": "A process with permission to replace entries or change their permissions can still race startup between the check and the open.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "ADR-0010 (the Windows state-file check before the database open; a same-user program with the rights to replace entries is outside the threat model, spec P03)"
+    },
+    {
+     "section": "M04-A14",
+     "tests": [
+      "integration_runtime::windows_state_dir_not_owner_only_is_refused"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-035",
+   "doc": "docs/user/limitations.md",
+   "text": "An `issuer init` still at its `written` prompt when its decision expires (15 minutes after the registration is shown) leaves an orphan CA key.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_issuer-unit::init_failing_after_the_store_write_names_the_orphan_it_leaves",
+      "heimdall-unit::a_failure_after_the_store_write_names_the_orphan_as_its_resource"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-036",
+   "doc": "docs/user/limitations.md",
+   "text": "The key is in the store, but no registration names it.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "integration_issuer_store::crash_between_store_and_register_leaves_orphan_reported"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-037",
+   "doc": "docs/user/limitations.md",
+   "text": "`heimdall issuer status` shows its fingerprint.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "integration_issuer_store::crash_between_store_and_register_leaves_orphan_reported",
+      "heimdall_issuer-unit::init_failing_after_the_store_write_names_the_orphan_it_leaves"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-038",
+   "doc": "docs/user/limitations.md",
+   "text": "Recover with `heimdall issuer init --backup-out <path> --replace-orphan <fingerprint> --bundle <file>` (or `--no-bundle-available` in place of `--bundle <file>` when you have no recovery bundle), or with `heimdall issuer restore --backup <file> --not-stolen`.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_init_replace_orphan_recovers_a_fresh_installation_from_its_orphan",
+      "e2e_cli_m03::issuer::replace_orphan_cli_warns_and_cross_checks_bundle",
+      "integration_issuer_store::replace_orphan_without_bundle_requires_flag_and_typed_confirmation",
+      "integration_issuer_store::restore_requires_not_stolen_flag"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-039",
+   "doc": "docs/user/limitations.md",
+   "text": "A test build from before this release candidate cannot be run on a home this release installed.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "e2e_store_generations::older_build_on_newer_store_refuses_and_touches_nothing"
+     ]
+    },
+    {
+     "decision": "ADR-0014 §3.2 item 8 and §3.6: adoption of the generation layout is one-way; a build that predates generations refuses an adopted store and touches nothing; every released build knows the layout"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-040",
+   "doc": "docs/user/limitations.md",
+   "text": "This release keeps its state in a new layout (ADR-0014 §3.6).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "adversarial_store_generations::adoption_killed_at_each_step_then_older_build_then_newer_build"
+     ]
+    },
+    {
+     "decision": "ADR-0014 §3.2 item 8 and §3.6: adoption of the generation layout is one-way; a build that predates generations refuses an adopted store and touches nothing; every released build knows the layout"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-041",
+   "doc": "docs/user/limitations.md",
+   "text": "A pre-release build that predates that layout, started on a home that this release installed fresh, finds no store it recognises and starts a new installation with a new identity, beside the one this release keeps.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "ADR-0014 §3.2 item 8 and §3.6: adoption of the generation layout is one-way; a build that predates generations refuses an adopted store and touches nothing; every released build knows the layout"
+    },
+    {
+     "note": "no test runs a pre-layout build on a home this release installed fresh: the sentence follows from the layout (a pre-layout build reads only the flat store path, and a fresh generation-layout home has none); it is a disclosed limit of pre-release builds, held by the decision"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-042",
+   "doc": "docs/user/limitations.md",
+   "text": "An earlier home that this release adopted is safe: the old build refuses it and changes nothing.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "adversarial_store_generations::adoption_killed_at_each_step_then_older_build_then_newer_build",
+      "e2e_store_generations::older_build_on_newer_store_refuses_and_touches_nothing"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-043",
+   "doc": "docs/user/limitations.md",
+   "text": "Every released build knows the layout, so this concerns only pre-release builds against the first candidate (ADR-0014 §3.2 item 8).",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "ADR-0014 §3.2 item 8 and §3.6: adoption of the generation layout is one-way; a build that predates generations refuses an adopted store and touches nothing; every released build knows the layout"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-044",
+   "doc": "docs/user/limitations.md",
+   "text": "A pre-release runner's bridge checks the store's schema before its write transaction and does not check it again inside the transaction.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the W3 re-check (tests/evidence/artifacts/review-m08/w3-recheck.md, W3-R05; m08-w3-units §2b): a pre-release bridge checks the schema before its write transaction; a stated residual, since only pre-release builds predate the layout (ADR-0014 §3.2 item 8)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-045",
+   "doc": "docs/user/limitations.md",
+   "text": "So a pre-release build can lose a runner's switch to owner-only, but only if it handles a paired session while this release is adopting that home's store for the first time.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the W3 re-check (tests/evidence/artifacts/review-m08/w3-recheck.md, W3-R05; m08-w3-units §2b): a pre-release bridge checks the schema before its write transaction; a stated residual, since only pre-release builds predate the layout (ADR-0014 §3.2 item 8)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-046",
+   "doc": "docs/user/limitations.md",
+   "text": "To avoid it, do not run a pre-release build on a home that this release will adopt.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the W3 re-check (tests/evidence/artifacts/review-m08/w3-recheck.md, W3-R05; m08-w3-units §2b): a pre-release bridge checks the schema before its write transaction; a stated residual, since only pre-release builds predate the layout (ADR-0014 §3.2 item 8)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-047",
+   "doc": "docs/user/limitations.md",
+   "text": "After `heimdall state restore` on a remote runner, re-pair to recover management access.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-048",
+   "doc": "docs/user/limitations.md",
+   "text": "Restore quarantines all previous clients, including owners (ADR-0014 §3.6).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "heimdall_store-unit::restore_tests::restore_quarantines_a_later_revoked_management_client_at_the_store",
+      "integration_request_epoch::restore_quarantines_a_later_revoked_management_client"
+     ]
+    },
+    {
+     "decision": "ADR-0014 §3.6: restore quarantines every previous client; reauthorize_client is post-1.0"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-049",
+   "doc": "docs/user/limitations.md",
+   "text": "Use a fresh controller with its own management key and verified SSH access to the runner account.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-050",
+   "doc": "docs/user/limitations.md",
+   "text": "`reauthorize_client` is planned for after 1.0.",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "ADR-0014 §3.6: restore quarantines every previous client; reauthorize_client is post-1.0"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-051",
+   "doc": "docs/user/limitations.md",
+   "text": "On the fresh controller, run `heimdall environment add --destination <destination> --account <account> --runner-program <path> --runner-home <path> --runner-sha256 <sha256>`.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-052",
+   "doc": "docs/user/limitations.md",
+   "text": "Confirm the new owner at the runner's prompt and start the runner if prompted.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-053",
+   "doc": "docs/user/limitations.md",
+   "text": "On that owner controller, run `heimdall environment revoke-client <environment> <old-client>` for each quarantined client you are replacing.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-054",
+   "doc": "docs/user/limitations.md",
+   "text": "On the replacement device, use a fresh management key.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-055",
+   "doc": "docs/user/limitations.md",
+   "text": "Run `heimdall environment join --show-key` to get its public key.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-056",
+   "doc": "docs/user/limitations.md",
+   "text": "On the owner controller, run `heimdall environment invite <environment> --role <owner|requester|viewer> --public-key '<key>'`.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-057",
+   "doc": "docs/user/limitations.md",
+   "text": "At the runner's terminal, run `heimdall decision approve <decision>` and confirm it.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-058",
+   "doc": "docs/user/limitations.md",
+   "text": "On the owner controller, repeat the invite with `--request-id <id> --request-epoch <epoch>` from the pending response.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-059",
+   "doc": "docs/user/limitations.md",
+   "text": "Save the returned invitation bundle as a JSON file and give it to the replacement device.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-060",
+   "doc": "docs/user/limitations.md",
+   "text": "On the replacement device, run `heimdall environment join <bundle>` and confirm the runner's host key and environment ID.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-061",
+   "doc": "docs/user/limitations.md",
+   "text": "The revoked identity stays refused.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "integration_request_epoch::restore_quarantines_a_later_revoked_management_client"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-062",
+   "doc": "docs/user/limitations.md",
+   "text": "Restore also ends every grant, pauses standing policies with a cutoff, and disables Iroh exposure.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "heimdall_store-unit::restore_tests::restore_keeps_a_later_revoked_grant_ended_at_the_store",
+      "heimdall_store-unit::restore_tests::restore_pauses_policies_with_the_earlier_cutoff",
+      "heimdall_store-unit::restore_tests::restore_disables_exposure_and_closes_pending_widening_decisions"
+     ]
+    }
+   ],
+   "state": "open",
+   "note": "the restore's tests pin the later-revoked grant, the paused policies and the disabled exposure; which test shows that restore ends every grant (not only a later-revoked one) is to be named at the rc, or the clause narrowed"
+  },
+  {
+   "id": "LIM-063",
+   "doc": "docs/user/limitations.md",
+   "text": "`heimdall state restore` lists each change.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31"
+    }
+   ],
+   "state": "open",
+   "note": "the test that pins state restore's change list is to be named at the rc (e2e_store_generations or state_cmd::tests), or the sentence removed"
+  },
+  {
+   "id": "LIM-064",
+   "doc": "docs/user/limitations.md",
+   "text": "A controller does not record a runner's report entries for grants it has no delivery record of (a restored controller can lack them), and the recovery is the one above: run `heimdall environment add` as a fresh owner, then revoke the old client and re-invite.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M08 W4-RF1b ruling (2bc3d8d4): a controller keeps no report entries for grants without a delivery record (crates/app/src/remote_status_driver.rs); the recovery is a fresh owner"
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-065",
+   "doc": "docs/user/limitations.md",
+   "text": "A certificate request reserved just before the runtime restarts can be signed again within 60 s of the restart, for the same key and with the same limits.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "adversarial_issuer_reservation_replay::pre_restart_reservation_replay_is_bound_to_its_own_reservation_and_age"
+     ]
+    },
+    {
+     "decision": "the M08 track lead's ruling under ADR-0009 §2.1 (m08-plan §7.1, the issuer replay row): a stated residual for 1.0"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-066",
+   "doc": "docs/user/limitations.md",
+   "text": "The second certificate is never published, and it is still counted as issued.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "adversarial_issuer_reservation_replay::pre_restart_reservation_replay_is_bound_to_its_own_reservation_and_age",
+      "adversarial_issuer_reservation_replay::pre_restart_reservation_replay_is_refused_after_revocation"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-067",
+   "doc": "docs/user/limitations.md",
+   "text": "Per-caller request-ID shares reset when the runtime restarts.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "integration_request_epoch::a_local_requester_principal_is_bounded_by_its_share"
+     ]
+    },
+    {
+     "decision": "M08 W4 U2b-3a-F (61081b38) and U2b-3 (m08-w3-units §2b): per-caller shares are counted per runtime lifetime; the reserve is the local owner's"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-068",
+   "doc": "docs/user/limitations.md",
+   "text": "The share of the request ledger of each caller other than the local owner (paired owner clients included) is counted in memory per runtime lifetime, so a principal that floods across restarts can exceed its own share, though never the reserve: the ledger's last 65,536 entries are the local owner's alone, and every paired client, a paired owner too, stops at that line (and a paired client cannot restart a runner remotely).",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "integration_request_epoch::a_local_requester_principal_is_bounded_by_its_share",
+      "integration_request_epoch::two_paired_owners_stop_at_the_reserve_line_and_the_local_owner_fills_it"
+     ]
+    },
+    {
+     "decision": "M08 W4 U2b-3a-F (61081b38) and U2b-3 (m08-w3-units §2b): per-caller shares are counted per runtime lifetime; the reserve is the local owner's"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-069",
+   "doc": "docs/user/limitations.md",
+   "text": "A `Host` line of yours that names a managed alias is reported only when it names it exactly.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "adversarial_alias_collision::wildcard_negated_and_match_lines_are_out_of_scope"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_localenv-unit::a_literal_user_host_line_names_a_managed_alias_case_insensitively"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-070",
+   "doc": "docs/user/limitations.md",
+   "text": "`heimdall doctor` and `heimdall setup` report a user `Host` line naming a managed alias as a literal (letter case aside).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "adversarial_alias_collision::doctor_reports_a_same_name_host_line_in_the_user_file_and_an_included_file",
+      "adversarial_alias_collision::setup_reports_the_conflict_and_keeps_its_steps"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_localenv-unit::a_literal_user_host_line_names_a_managed_alias_case_insensitively"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-071",
+   "doc": "docs/user/limitations.md",
+   "text": "A wildcard pattern (`Host web*`) or a `Match` block that would also cover the alias is not reported.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "adversarial_alias_collision::wildcard_negated_and_match_lines_are_out_of_scope"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-072",
+   "doc": "docs/user/limitations.md",
+   "text": "Writing a support bundle needs you present.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "e2e_support_bundle::the_non_interactive_refusal_says_whether_the_bundle_was_shown"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-073",
+   "doc": "docs/user/limitations.md",
+   "text": "`heimdall support bundle --out <file>` writes only after you see the bundle at a terminal and type yes; there is no way to write one without a terminal in 1.0.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "heimdall-unit::support_cmd::tests::the_shown_bytes_are_the_written_bytes_and_only_a_yes_writes",
+      "e2e_support_bundle::the_non_interactive_refusal_says_whether_the_bundle_was_shown"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-074",
+   "doc": "docs/user/limitations.md",
+   "text": "Scripts and agents use `heimdall support bundle --preview`, which shows the same bytes and writes nothing.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "e2e_support_bundle::doctor_and_the_bundle_preview_write_nothing_into_a_stopped_home",
+      "e2e_support_bundle::bundle_writes_nothing_without_the_command"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-075",
+   "doc": "docs/user/limitations.md",
+   "text": "A support bundle's inverse map is written beside the bundle, owner-only, and only where that can be confirmed.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "heimdall-unit::support_cmd::tests::a_map_whose_owner_only_permissions_cannot_be_confirmed_is_never_written",
+      "adversarial_support_bundle_redaction::the_inverse_map_is_not_in_the_bundle"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-076",
+   "doc": "docs/user/limitations.md",
+   "text": "The map resolves the bundle's placeholders, so keep both files off shared storage, and never send the map.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "heimdall-unit::support_cmd::tests::the_confirmation_says_the_map_is_beside_the_bundle_and_off_shared_storage"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-077",
+   "doc": "docs/user/limitations.md",
+   "text": "A write to a volume that keeps no per-file permissions (exFAT, some network shares) is refused before anything is written.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "heimdall-unit::support_cmd::tests::a_map_whose_owner_only_permissions_cannot_be_confirmed_is_never_written"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-078",
+   "doc": "docs/user/limitations.md",
+   "text": "A support bundle is written only where its two files can be put at their names without replacing anything.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "heimdall-unit::support_cmd::tests::a_filesystem_without_the_no_replace_rename_is_refused_and_leaves_nothing",
+      "heimdall-unit::support_cmd::tests::a_failed_write_leaves_nothing_at_the_final_names_and_a_retry_works"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-079",
+   "doc": "docs/user/limitations.md",
+   "text": "On a filesystem with no such rename (some network shares), the write is refused and nothing is written: write the bundle to a local disk, then copy it.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "heimdall-unit::support_cmd::tests::a_filesystem_without_the_no_replace_rename_is_refused_and_leaves_nothing"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-080",
+   "doc": "docs/user/limitations.md",
+   "text": "`heimdall doctor` and `heimdall support bundle` hold the runtime's instance lock briefly while they read a stopped home's state, so that no runtime starts under the read.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "heimdall-unit::support_cmd::tests::the_diagnostic_open_holds_the_instance_lock_while_it_reads"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-081",
+   "doc": "docs/user/limitations.md",
+   "text": "A runtime start in that moment is refused: `heimdall service run` says so, a command that starts the runtime on demand says so as soon as the runtime it started stops, and the login entry's start writes one line saying it yielded.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "heimdall-unit::service_cmd::tests::the_lock_refusal_names_the_diagnostic_reads_and_says_to_retry"
+     ]
+    },
+    {
+     "section": "A33",
+     "tests": [
+      "e2e_support_bundle::an_on_demand_start_refused_by_the_instance_lock_says_so_at_once"
+     ]
+    },
+    {
+     "section": "M04-A08-login",
+     "tests": [
+      "e2e_platform_m04::service_login::login_mode_yields_to_running_instance"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "the login entry's yield is pinned by login_mode_yields_to_running_instance (the same instance lock a running runtime holds)"
+  },
+  {
+   "id": "LIM-082",
+   "doc": "docs/user/limitations.md",
+   "text": "Retry when the read finishes.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "heimdall-unit::service_cmd::tests::the_lock_refusal_names_the_diagnostic_reads_and_says_to_retry"
+     ]
+    },
+    {
+     "section": "A33",
+     "tests": [
+      "e2e_support_bundle::an_on_demand_start_refused_by_the_instance_lock_says_so_at_once"
+     ]
+    },
+    {
+     "section": "M04-A08-login",
+     "tests": [
+      "e2e_platform_m04::service_login::login_mode_yields_to_running_instance"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-083",
+   "doc": "docs/user/limitations.md",
+   "text": "Neither command holds the lock while it waits for your answer.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "e2e_support_bundle::neither_doctor_nor_the_bundle_holds_the_instance_lock_at_its_prompt"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "neither_doctor_nor_the_bundle_holds_the_instance_lock_at_its_prompt is #[cfg(unix)] (a pty test); on Windows the sentence rests on the_diagnostic_open_holds_the_instance_lock_while_it_reads, which ends the hold before the prompt"
+  },
+  {
+   "id": "LIM-084",
+   "doc": "docs/user/limitations.md",
+   "text": "Only the combinations in the compatibility matrix were tested.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the compatibility matrix, regenerated from the exit records at the candidate"
+    },
+    {
+     "section": "CANDIDATE-CHECKS",
+     "tests": [
+      "m08-packaging-macos::matrix_check_candidate"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-085",
+   "doc": "docs/user/limitations.md",
+   "text": "Others may work.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "LIM-086",
+   "doc": "docs/user/limitations.md",
+   "text": "The Iroh transport is not in this release.",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "ADR-0015 (the Iroh release scope): the transport is a preview built from source with --features iroh, outside the release and its support claim"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-087",
+   "doc": "docs/user/limitations.md",
+   "text": "It is a preview you can build from source (`cargo build --features iroh`), with no support claim.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "ADR-0015 (the Iroh release scope): the transport is a preview built from source with --features iroh, outside the release and its support claim"
+    },
+    {
+     "section": "M06-A26"
+    }
+   ],
+   "state": "intended",
+   "note": "the --features iroh matrix run (plan §10) is the preview's evidence; it carries no support claim"
+  },
+  {
+   "id": "LIM-088",
+   "doc": "docs/user/limitations.md",
+   "text": "Direct and jump routes work without it.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M06-A26",
+     "tests": [
+      "e2e_exit_m06::a26_routes_and_host_trust_without_iroh"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-089",
+   "doc": "docs/user/limitations.md",
+   "text": "A route can still list an Iroh leg; this release skips that leg and tries the route's others.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::an_iroh_leg_without_the_driver_is_driver_unavailable_and_fails_over"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-090",
+   "doc": "docs/user/limitations.md",
+   "text": "A remote runner you cannot reach hears about a revoke, pause or cutoff when it reconnects.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M06-A24",
+     "tests": [
+      "e2e_environment_runner_m06::the_driver_issues_revokes_while_disconnected_and_resynchronizes"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-091",
+   "doc": "docs/user/limitations.md",
+   "text": "Until then its certificates already issued stay valid until they expire; the status view shows the latest such expiry.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "M06-A24",
+     "tests": [
+      "e2e_environment_runner_m06::the_driver_issues_revokes_while_disconnected_and_resynchronizes"
+     ]
+    },
+    {
+     "section": "M03-honest-limits",
+     "tests": [
+      "integration_managed_adapter::revoke_with_unreachable_destination_reports_bounded_remote_effect"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-092",
+   "doc": "docs/user/limitations.md",
+   "text": "A cutoff on a profile or workspace scope, fired from another controller, blocks all of the runner's remote issuance until the attended lift.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "M06-A24",
+     "tests": [
+      "integration_controller_driver_m06::another_controllers_cutoff_that_fired_early_blocks_reserve_and_publish"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-093",
+   "doc": "docs/user/limitations.md",
+   "text": "Because a runner's authority report does not carry per-policy profile or workspace membership in 1.0, this controller fails closed for every policy on that runner until an attended lift clears the cutoff at the runner.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "M06-A24",
+     "tests": [
+      "integration_controller_driver_m06::another_controllers_cutoff_that_fired_early_blocks_reserve_and_publish"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-094",
+   "doc": "docs/user/limitations.md",
+   "text": "Post-1.0, `ReportedPolicy` membership will narrow this.",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "ReportedPolicy membership in the runner's authority report is post-1.0 (the candidate worksheet's residuals); until then the controller fails closed (m08-w3-units §2b)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-095",
+   "doc": "docs/user/limitations.md",
+   "text": "A runner value that fits its field's grammar is relayed as reported.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::runner_success_data_is_screened_at_remote_ingress"
+     ]
+    },
+    {
+     "section": "M06-A24",
+     "tests": [
+      "integration_controller_driver_m06::a_runners_ensure_data_is_screened_at_remote_ingress"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-096",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall screens a paired runner's answers to each field's grammar and replaces free text, but a value that fits its field's grammar (for example a token-shaped string or a path-shaped string) is relayed as reported.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::runner_success_data_is_screened_at_remote_ingress"
+     ]
+    },
+    {
+     "section": "M06-A24",
+     "tests": [
+      "integration_controller_driver_m06::a_runners_ensure_data_is_screened_at_remote_ingress"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-097",
+   "doc": "docs/user/limitations.md",
+   "text": "A remote runner's authority report has a size limit (768 KiB), and no paging in this release.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A34-PRE",
+     "tests": [
+      "integration_runner_history_m08::an_over_budget_report_keeps_the_barrier_closed_and_reopens_after_pruning",
+      "integration_runner_history_m08::the_report_at_the_envelopes_maximum_is_within_the_budget"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-098",
+   "doc": "docs/user/limitations.md",
+   "text": "The runner keeps its revocations, delivered pauses and cutoffs, and requests for approval only as long as they matter, then prunes them (`retention.operations`; 30 days more for a revoke of a grant ID it never held), and it limits what has no effect on it: 256 such revokes per controller and 1,024 in all, 256 pauses or cutoffs per controller of scopes that match nothing on it, and 32 pending approval requests per controller and 128 in all.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A34-PRE",
+     "tests": [
+      "integration_runner_history_m08::bare_revokes_are_capped_and_effective_narrowings_still_land",
+      "integration_runner_history_m08::revisions_are_coalesced_and_unmatched_scopes_capped",
+      "integration_runner_history_m08::pending_widening_records_are_capped_and_effective_narrowings_still_land",
+      "integration_runner_history_m08::tombstones_are_pruned_on_safe_time_only_and_their_rows_still_deny"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-099",
+   "doc": "docs/user/limitations.md",
+   "text": "A revoke of a grant the runner holds, and a pause or cutoff of its own policies, are never refused.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A34-PRE",
+     "tests": [
+      "integration_runner_history_m08::bare_revokes_are_capped_and_effective_narrowings_still_land",
+      "integration_runner_history_m08::revisions_are_coalesced_and_unmatched_scopes_capped"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-100",
+   "doc": "docs/user/limitations.md",
+   "text": "The report is proved within its limit for this envelope: up to 1,024 revokes of grant IDs it never held; up to 500 grants revoked within their window plus the retention, each with up to 2 delegated grants; up to 400 delivered pauses and cutoffs of every controller together (in force, or lifted and not yet pruned); up to 64 standing policies; up to 96 installed certificates; up to 16 grants waiting for their issuer, of up to 8 destination accounts each; and up to 128 pending approval requests (these are not in the report).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A34-PRE",
+     "tests": [
+      "integration_runner_history_m08::the_report_at_the_envelopes_maximum_is_within_the_budget"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-101",
+   "doc": "docs/user/limitations.md",
+   "text": "Past the limit the runner refuses the report whole and every controller's remote issuance for it stays closed; `heimdall environment status` and `heimdall doctor` say the runner's authority report is over its size limit and that remote issuance stays closed until history ages out.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A34-PRE",
+     "tests": [
+      "integration_runner_history_m08::an_over_budget_report_keeps_the_barrier_closed_and_reopens_after_pruning"
+     ]
+    },
+    {
+     "section": "M06-A25",
+     "tests": [
+      "e2e_environment_cli_m06::oversized_authority_report_wording_is_shown_by_status_and_doctor"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-102",
+   "doc": "docs/user/limitations.md",
+   "text": "It reopens by itself at the first resynchronization under the limit.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A34-PRE",
+     "tests": [
+      "integration_runner_history_m08::an_over_budget_report_keeps_the_barrier_closed_and_reopens_after_pruning"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-103",
+   "doc": "docs/user/limitations.md",
+   "text": "To reopen sooner, revoke the controller that flooded the runner (`heimdall environment revoke-client`), then lift its pauses and cutoffs at the runner.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "M06-A25",
+     "tests": [
+      "e2e_environment_cli_m06::oversized_authority_report_wording_is_shown_by_status_and_doctor"
+     ]
+    },
+    {
+     "section": "A34-PRE",
+     "tests": [
+      "integration_runner_history_m08::an_over_budget_report_keeps_the_barrier_closed_and_reopens_after_pruning"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-104",
+   "doc": "docs/user/limitations.md",
+   "text": "The Iroh serve child does not limit its connections.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "ADR-0015 (the Iroh release scope): the transport is a preview built from source with --features iroh, outside the release and its support claim"
+    },
+    {
+     "section": "M06-A26"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-105",
+   "doc": "docs/user/limitations.md",
+   "text": "Like the rest of the Iroh transport it is a preview (above): it admits only the clients on its allowlist, but an enrolled client can hold many connections open, each with its own connection to the local SSH server, and the serve child has no cap or idle timeout for them.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "ADR-0015 (the Iroh release scope): the transport is a preview built from source with --features iroh, outside the release and its support claim"
+    },
+    {
+     "section": "M06-A26"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-106",
+   "doc": "docs/user/limitations.md",
+   "text": "Revoking the client ends them.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M06-A26"
+    },
+    {
+     "decision": "ADR-0015 (the Iroh release scope): the transport is a preview built from source with --features iroh, outside the release and its support claim"
+    }
+   ],
+   "state": "open",
+   "note": "the transport tests (heimdall_transport_iroh-unit, in M06-A26) are to be checked at the rc for the test that a client's revocation ends its serve connections, or the sentence narrowed; the preview carries no support claim either way"
+  },
+  {
+   "id": "LIM-107",
+   "doc": "docs/user/limitations.md",
+   "text": "A Windows computer can control runners only as their owner, not as a limited (viewer or requester) client.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "ADR-0012 §2.6: a Windows computer is an owner controller only"
+    },
+    {
+     "section": "M06-A25"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-108",
+   "doc": "docs/user/limitations.md",
+   "text": "Limited roles also need a runner whose SSH server settings Heimdall can verify; anywhere else the runner stays owner-only.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M06-A24",
+     "tests": [
+      "e2e_environment_runner_m06::the_runners_sshd_policy_reaches_the_runner_and_gates_limited_roles"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_remote-unit::limited_roles_need_verification_and_probes_confirm"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-109",
+   "doc": "docs/user/limitations.md",
+   "text": "Management and transport keys are never synced, but encrypted backups can hold them (Time Machine, account backups).",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "ADR-0012 §2.4 item 2: management and transport keys live in non-synchronizable, this-device-only store items (crates/credential/src/iroh.rs, iroh_macos.rs)"
+    }
+   ],
+   "state": "open",
+   "note": "no test pins the store items' non-synchronizable attribute; the clause about encrypted backups is a platform fact. To map at the rc: a store test of the attribute, or the orchestrator keeps the sentence on the decision, or it is removed"
+  },
+  {
+   "id": "LIM-110",
+   "doc": "docs/user/limitations.md",
+   "text": "To replace a device, retire it and revoke it on each runner; do not restore it.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "M06-A25"
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "m08-packaging-macos::docs_commands_check"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-111",
+   "doc": "docs/user/limitations.md",
+   "text": "Revoking a client closes its sessions and admission, but work it started keeps its grants until they end; to end them now, revoke those grants (`heimdall access revoke`) or set a cutoff (`heimdall access cutoff`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M06-A24",
+     "tests": [
+      "integration_controller_driver_m06::rt1_a_narrowing_still_ends_what_it_reaches_and_nothing_else"
+     ]
+    },
+    {
+     "decision": "ADR-0012 §7 items 2 and 3 (a client's revocation closes its sessions and admission; its grants run to their bounds)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-112",
+   "doc": "docs/user/limitations.md",
+   "text": "On Windows, start Heimdall from a normal session.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::a_windows_client_without_program_data_is_never_started"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-113",
+   "doc": "docs/user/limitations.md",
+   "text": "Started without the system's `ProgramData` variable, Heimdall gives each `ssh` it starts the folder Windows reports.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_localenv-unit::the_fill_supplies_system_drive_and_program_data_without_the_callers_system_drive",
+      "heimdall_localenv-unit::the_system_drive_and_default_program_data_derive_from_the_windows_directory",
+      "heimdall-unit::the_os_fill_reaches_an_m06_launch_without_program_data"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-114",
+   "doc": "docs/user/limitations.md",
+   "text": "When Windows reports none, or `ProgramData` is set to anything but a drive path such as `C:\\ProgramData` (a network share, for example), Heimdall starts no `ssh`: route checks report the route unreadable, and other commands say why.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::a_windows_client_without_program_data_is_never_started",
+      "heimdall_app-unit::an_unusable_program_data_is_refused_as_a_missing_one_is",
+      "heimdall_app-unit::an_inherited_unusable_program_data_starts_no_windows_client"
+     ]
+    },
+    {
+     "section": "WINDOWS-EXACT",
+     "tests": [
+      "m08-windows-exact::routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing",
+      "m08-windows-exact::routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-115",
+   "doc": "docs/user/limitations.md",
+   "text": "If `SystemDrive` is also set to a network share, Heimdall's request to Windows for that folder can reach the share before Heimdall rejects the answer.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M08 W3 U1b (a1f9e7d8): the known-folder request can reach a share named by SystemDrive before Heimdall rejects the answer; a stated residual"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-116",
+   "doc": "docs/user/limitations.md",
+   "text": "On Windows, a linked Git worktree is recognized only when its pointers pass through no link.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "model_project_pure::a_worktree_pointer_through_a_link_to_a_share_opens_nothing_through_the_link"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-117",
+   "doc": "docs/user/limitations.md",
+   "text": "If the path in a worktree's `.git` file, or in the back-link Git keeps for it, passes through a symbolic link or a junction, Heimdall does not follow it, because a link can lead to a network share.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "model_project_pure::a_worktree_pointer_through_a_link_to_a_share_opens_nothing_through_the_link",
+      "model_project_pure::remote_git_worktree_pointers_are_not_canonicalized"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-118",
+   "doc": "docs/user/limitations.md",
+   "text": "That worktree is then not treated as part of its main checkout's workspace.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "model_project_pure::a_worktree_pointer_through_a_link_to_a_share_opens_nothing_through_the_link"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-119",
+   "doc": "docs/user/limitations.md",
+   "text": "Git reads the system Git file, and the files it includes, itself.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M08 W4-RF4b rulings (894288fb): Heimdall gates the global Git files and their includes before any Git query; the system Git file is Git's own read, a stated limit"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-120",
+   "doc": "docs/user/limitations.md",
+   "text": "Before `doctor` or a setup preview asks Git anything, Heimdall reads your global Git files and the files they include.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_localenv-unit::a_remote_include_is_not_read_and_no_git_query_runs"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-121",
+   "doc": "docs/user/limitations.md",
+   "text": "When one of them is on a remote path, or on Windows is reached through a link that leads to one, Heimdall reads nothing there and runs no Git at all.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_localenv-unit::a_remote_include_is_not_read_and_no_git_query_runs",
+      "heimdall_localenv-unit::windows_passive_unc_paths_are_refused_before_filesystem_access",
+      "heimdall_localenv-unit::windows_remote_path_classifier_checks_only_drive_letters"
+     ]
+    },
+    {
+     "section": "M02-A22",
+     "tests": [
+      "integration_git_observe::passive_doctor_starts_no_git_process_when_an_include_is_on_a_share"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-122",
+   "doc": "docs/user/limitations.md",
+   "text": "The system Git file (the one your Git installation or your administrator keeps) is different: Git reads it, and every file it includes, each time it starts, as it does for every Git command you run.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M08 W4-RF4b rulings (894288fb): Heimdall gates the global Git files and their includes before any Git query; the system Git file is Git's own read, a stated limit"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-123",
+   "doc": "docs/user/limitations.md",
+   "text": "So if that file includes a file on a network share, Heimdall's first Git query reaches the share.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M08 W4-RF4b rulings (894288fb): Heimdall gates the global Git files and their includes before any Git query; the system Git file is Git's own read, a stated limit"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-124",
+   "doc": "docs/user/limitations.md",
+   "text": "What was not run before this release: see the release notes.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "LIM-125",
+   "doc": "docs/user/limitations.md",
+   "text": "Rows that needed machines or accounts that were not available are listed there as not run, not as passed.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "LIM-126",
+   "doc": "docs/user/limitations.md",
+   "text": "A restore stops when the state it would replace holds a record it cannot read.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "heimdall_store-unit::restore_tests::restore_names_an_unreadable_carried_row_and_leaves_the_earlier_generation"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-127",
+   "doc": "docs/user/limitations.md",
+   "text": "If a delivered pause or cutoff, a runner's acknowledgement of one, or the latest accepted time in the current state is damaged, `heimdall state restore` says which, changes nothing (the earlier generation is untouched), and every later restore over that state stops the same way: skipping the record could lose a stricter cutoff, pause or clock floor.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "heimdall_store-unit::restore_tests::restore_names_an_unreadable_carried_row_and_leaves_the_earlier_generation"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-128",
+   "doc": "docs/user/limitations.md",
+   "text": "For a remote runner, recover with a fresh owner through `heimdall environment add`, as in the re-pairing steps above.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "RN-001",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Every section below is filled from records at the candidate build.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "RN-002",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "A sentence with no record behind it is removed (m08-plan U8, the claim audit).",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "RN-003",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Version, commit, date.",
+   "kind": "template",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "state": "template",
+   "note": "filled at the rc from the release-artifacts record (version 1.0.0-rc.1, the archive commit, the date)"
+  },
+  {
+   "id": "RN-004",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Stable, or a named preview: decided at M09, not here.",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "M09-T05 records go, preview-only or no-go; M08 does not decide (m08-plan §7.6)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "RN-005",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Two commits: the archive's, and the tested commit the evidence was recorded at, which is the archive commit's parent (the archive's commit changes only the matrix).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    },
+    {
+     "decision": "tools/release/README.md: the archive commit changes only the matrix; its parent is the tested commit"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "RN-006",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Packaging adds them to the archive's copy of these notes, in a closing \"This build\" section.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "RN-007",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "One archive per platform; `SHA256SUMS` in the repository; `docs/operations/install.md`.",
+   "kind": "template",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "state": "template",
+   "note": "filled at the rc: the archives' names and digests from SHA256SUMS"
+  },
+  {
+   "id": "RN-008",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Signatures, exactly as produced: macOS: ad-hoc signed, not notarized.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "state": "intended",
+   "note": "each archive's signature status as produced (ADR-0014 §4; m08-plan §4.2 and §12)"
+  },
+  {
+   "id": "RN-009",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Windows: unsigned.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "state": "intended",
+   "note": "each archive's signature status as produced (ADR-0014 §4; m08-plan §4.2 and §12)"
+  },
+  {
+   "id": "RN-010",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Linux: none.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "state": "intended",
+   "note": "each archive's signature status as produced (ADR-0014 §4; m08-plan §4.2 and §12)"
+  },
+  {
+   "id": "RN-011",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Checksums: recorded in the repository history; no signature.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "state": "intended",
+   "note": "each archive's signature status as produced (ADR-0014 §4; m08-plan §4.2 and §12)"
+  },
+  {
+   "id": "RN-012",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "(Each line changes only if the owner supplies the key.)",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "owner inputs B13 (Apple Developer ID and notarization) and B16 (Windows Authenticode; an owner key over SHA256SUMS), m08-plan §12"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "RN-013",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "From the packaged compatibility matrix.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "RN-014",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "`docs/user/limitations.md`.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "RN-015",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "macOS without a Developer ID signature: `docs/release-notes/m03-macos-ca-key-access.md`.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "RN-016",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Linux arm64: built and statically checked only; not run on a native host.",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    },
+    {
+     "section": "A31"
+    }
+   ],
+   "state": "intended",
+   "note": "the linux-arm64 native rows are blocked on B9 (A29, A31); the archive's static checks are in the release-artifacts record"
+  },
+  {
+   "id": "RN-017",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "A runtime start is refused while `heimdall doctor` or `heimdall support bundle` reads a stopped home's state (they hold the instance lock briefly); retry when the read finishes.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "heimdall-unit::service_cmd::tests::the_lock_refusal_names_the_diagnostic_reads_and_says_to_retry"
+     ]
+    },
+    {
+     "section": "A33",
+     "tests": [
+      "e2e_support_bundle::an_on_demand_start_refused_by_the_instance_lock_says_so_at_once"
+     ]
+    },
+    {
+     "section": "M04-A08-login",
+     "tests": [
+      "e2e_platform_m04::service_login::login_mode_yields_to_running_instance"
+     ]
+    },
+    {
+     "section": "A33",
+     "tests": [
+      "heimdall-unit::support_cmd::tests::the_diagnostic_open_holds_the_instance_lock_while_it_reads"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "RN-018",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Each row, with the machine or account it needed.",
+   "kind": "template",
+   "basis": [],
+   "state": "template",
+   "note": "filled at the rc from every record's blocked and not_started rows, each with its owner input"
+  },
+  {
+   "id": "RN-019",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "`docs/operations/`.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "RN-020",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "`SECURITY.md`.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "CA-001",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "Applies to: macOS releases built without a Developer ID signature (ad-hoc-signed), which is every macOS build until the owner-blocked signing input arrives (ADR-0004 Q-F; ADR-0008 §17.28 items 6 and 7).",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "ADR-0004 Q-F; ADR-0008 §17.28 items 6 and 7; owner input B13"
+    },
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-002",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "The issuer keeps its CA key (K_ca) in the login keychain, in an item whose access list trusts the code identity of the Heimdall executable that created it.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-003",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "An ad-hoc signature's identity is the build's exact code hash, so an updated or rebuilt Heimdall may no longer be able to read the CA key.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_store_access_denied_when_another_binary_reads_the_item"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-004",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "This release does not claim that the CA key stays usable across updates on macOS.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "ADR-0008 §17.28 items 6 and 7"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-005",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "When that happens:",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
+  },
+  {
+   "id": "CA-006",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "`heimdall issuer status`, `heimdall issuer unlock`, a refused certificate activation and `heimdall doctor` (while the runtime is running) report `issuer_store_access_denied` (`CAPABILITY_UNAVAILABLE`, exit 4).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_store_access_denied_when_another_binary_reads_the_item"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_issuer-unit::access_denied_and_executable_changed_have_their_own_reasons",
+      "heimdall_issuer-unit::executable_changed_and_access_denied_reasons"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-007",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "It is not `issuer_store_locked`: the keychain is unlocked, and unlocking it again does not help.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_store_access_denied_when_another_binary_reads_the_item"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_issuer-unit::access_denied_and_executable_changed_have_their_own_reasons",
+      "heimdall_issuer-unit::executable_changed_and_access_denied_reasons"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-008",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "Run `heimdall issuer restore --backup <file>` with the CA's offline backup (the log-intact restore, ADR-0008 D5).",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_restore_after_access_denial_writes_a_new_item_and_lists_the_orphan"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-009",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "The new build cannot read the old item, so the restore writes the CA key to a new store item (same service, account `<environment>#r<n>`), which you record by typing `yes`; the issuer then reloads the CA.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_restore_after_access_denial_writes_a_new_item_and_lists_the_orphan"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-010",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "You do not need to delete anything first.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_restore_after_access_denial_writes_a_new_item_and_lists_the_orphan"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-011",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "The restored key is the same CA, so the remote lines that trust it need no change.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_restore_after_access_denial_writes_a_new_item_and_lists_the_orphan"
+     ]
+    },
+    {
+     "decision": "ADR-0008 D5 (the log-intact restore keeps the CA)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-012",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "Then delete the old item in Keychain Access.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_restore_after_access_denial_writes_a_new_item_and_lists_the_orphan"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-013",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "`heimdall issuer status` lists it under orphan store items with its exact service and account.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_restore_after_access_denial_writes_a_new_item_and_lists_the_orphan"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-014",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "Heimdall never deletes it: the new build cannot delete it without a keychain prompt, and Heimdall never shows one.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_restore_after_access_denial_writes_a_new_item_and_lists_the_orphan"
+     ]
+    },
+    {
+     "decision": "ADR-0008 §17.28 (Heimdall never shows a keychain prompt)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-015",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "Keep the offline backup file and its passphrase: on macOS they are the recovery after an update.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "M03-store-macos-keychain",
+     "tests": [
+      "e2e_cli_m03::issuer::issuer_restore_after_access_denial_writes_a_new_item_and_lists_the_orphan"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "CA-016",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "Separately, if Heimdall's executable is replaced while an issuer command is writing the CA key (an update finishing mid-command), the command stores nothing and reports `issuer_executable_changed` (`SERVICE_UNAVAILABLE`, exit 5): finish installing or updating Heimdall, then run the command again.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_issuer-unit::access_denied_and_executable_changed_have_their_own_reasons",
+      "heimdall_issuer-unit::executable_changed_and_access_denied_reasons"
+     ]
+    }
+   ],
+   "state": "intended",
+   "note": "the unit tests pin the code and reason; the mid-command replacement itself is M03's ceremony test (the macOS keychain rows)"
+  },
+  {
+   "id": "CA-017",
+   "doc": "docs/release-notes/m03-macos-ca-key-access.md",
+   "text": "A Developer ID signature gives the executable a stable identity that survives updates; this note is withdrawn when macOS releases carry one.",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "owner input B13; the note is withdrawn when macOS releases carry a Developer ID signature"
+    }
+   ],
+   "state": "intended"
+  }
+ ],
+ "claims": [
+  {
+   "key": "enforcement.revocation=bounded_by_credential_expiry@macos-aarch64",
+   "record_now": "tests/evidence/m03-a07-revocation.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a07-revocation.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "revocation.remote=bounded_by_credential_expiry@macos-aarch64",
+   "record_now": "tests/evidence/m03-a07-revocation.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a07-revocation.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "enforcement.revocation=bounded_by_credential_expiry@linux-x86_64",
+   "record_now": "tests/evidence/m03-a07-revocation.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a07-revocation.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "revocation.remote=bounded_by_credential_expiry@linux-x86_64",
+   "record_now": "tests/evidence/m03-a07-revocation.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a07-revocation.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "enforcement.revocation=bounded_by_credential_expiry@windows-x86_64",
+   "record_now": "tests/evidence/m03-a07-revocation.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a07-revocation.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "revocation.remote=bounded_by_credential_expiry@windows-x86_64",
+   "record_now": "tests/evidence/m03-a07-revocation.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a07-revocation.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "new_signing_expiry=signer@macos-aarch64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "new_authentication_expiry=credential_and_signer@macos-aarch64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "existing_connections=strict_disconnect@macos-aarch64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "existing_connections=graceful_dedicated_connections@macos-aarch64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "owned_multiplexing=closed_at_deadline@macos-aarch64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "new_signing_expiry=signer@linux-x86_64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "new_authentication_expiry=credential_and_signer@linux-x86_64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "existing_connections=strict_disconnect@linux-x86_64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "existing_connections=graceful_dedicated_connections@linux-x86_64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "owned_multiplexing=closed_at_deadline@linux-x86_64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "new_signing_expiry=signer@windows-x86_64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "new_authentication_expiry=credential_and_signer@windows-x86_64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  },
+  {
+   "key": "existing_connections=strict_disconnect@windows-x86_64",
+   "record_now": "tests/evidence/m03-a23-deadline-connections.json",
+   "record_commit_now": "9176fc5e57f970ec3f2c5cc81435a030272725dc",
+   "intended_record": "tests/evidence/m08-claims-a07-a23.json",
+   "basis": [
+    {
+     "section": "CLAIMS-A07-A23"
+    },
+    {
+     "record": "tests/evidence/m03-a23-deadline-connections.json"
+    }
+   ],
+   "state": "open",
+   "note": "open: the version question (u0-plan ASK-VERSION; DONE Q1). claims_table.py requires each entry's signer_builds to equal the workspace version at its record's commit. At 1.0.0-rc.1 the entry is re-pointed at tests/evidence/m08-claims-a07-a23.json (the CLAIMS-A07-A23 section's rows at the rc, with the rc's OS and OpenSSH host facts as its bounds), or it keeps M03's record and 0.1.0-m01, which claims nothing for the candidate. claims.rs is compiled into the binary (crates/domain), so the re-point is one commit before the rc, or the rc's soak is invalidated (ADR-0014 §6.5)"
+  }
+ ],
+ "residuals": [
+  {
+   "id": "windows_purge_entry_replaced_between_check_and_delete",
+   "platform": "windows-x86_64",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "heimdall-unit::purge_sweep::tests::windows_purge_refuses_a_junction_and_names_its_residual"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "purge_entry_placed_in_quarantine_is_deleted",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "heimdall-unit::purge_sweep::tests::an_entry_placed_inside_a_quarantined_directory_is_deleted"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "purge_restore_copy_log_placed_between_check_and_rename",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "heimdall-unit::uninstall_cmd::tests::r13_review_restore_race_preserves_replacement_record"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "purge_recovery_copy_and_marker_forged_together",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "heimdall-unit::uninstall_cmd::tests::w5_i01_planted_marker_with_garbage_copy_keeps_database"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "purge_recovery_copy_overwritten_between_check_and_unlink",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "heimdall-unit::uninstall_cmd::tests::w5_j01_copy_overwritten_after_check_keeps_originals"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "issuer_request_hold_absent_for_leader_and_lease_work",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "e2e_cli_m03::issuer::residual_leader_shaped_sign_unconfirmed_stop_keeps_no_admission"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "holder_approval_spawns_waiting_work_with_the_holder_lease",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "decision": ""
+    },
+    {
+     "note": "a code citation, no test: code: Operations::decide -> resume of the waiting operations under the caller's lease (crates/app/src/operations.rs)"
+    }
+   ],
+   "note": "no probe test exists; the citation is checked at the rc build by reading the cited source (M09-T03 reviews it)"
+  },
+  {
+   "id": "uninstall_sweep_uses_cli_runtime_dir_not_recorded_locators",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "heimdall-unit::uninstall_cmd::tests::uninstall_report_names_the_swept_roots"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "issuer_cleanup_cancelled_kill_on_drop_signals_unreaped_child",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "e2e_cli_m03::issuer::recheck4_cancelling_stop_must_not_signal_unverified_child"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "uninstall_fence_release_stuck_until_holder_work_ends",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "heimdall_app-unit::operations::uninstall_fence_m03::tests::fence_release_stuck_past_its_bound_refuses_with_the_restart"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "same_user_agent_with_a_terminal_can_attend",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "model_operations::a29_only_an_interactive_session_may_attend"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "request_working_directory_is_a_same_user_claim",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "adversarial_prompt_injection::a29_hostile_working_directories_move_no_trust"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "first_ordinary_ssh_after_a_free_slot_fails_once",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "section": "RESIDUALS",
+     "tests": [
+      "e2e_exit_m05::u5::u5_ordinary_ssh_activates_the_personal_default"
+     ]
+    },
+    {
+     "decision": ""
+    }
+   ],
+   "note": "the probe runs in the exit suite's RESIDUALS section at the rc; the residual is carried to the exit record and reviewed in M09-T03 (ADR-0009 §3)"
+  },
+  {
+   "id": "workspace_identity_unavailable_is_refused",
+   "platform": "any-any",
+   "exposure": null,
+   "decision": null,
+   "state": "intended",
+   "basis": [
+    {
+     "decision": ""
+    },
+    {
+     "note": "a code citation, no test: code: the observation keeps a missing root and .git identity as None (`Observation`'s identity fields; R6: never approximated) (crates/project/src/observe.rs)"
+    }
+   ],
+   "note": "no probe test exists; the citation is checked at the rc build by reading the cited source (M09-T03 reviews it)"
+  }
+ ],
+ "gate_ledger": [
+  {
+   "gate": "G01",
+   "recorded_in": "ADR-0001 (proposed); ADR-0004 §4 (provisional floors)",
+   "status": "open",
+   "open": "The floors' clean-machine confirmation (U3b): the Linux x86-64 and WSL clean-machine rows wait on the owner's PC window; the Windows and macOS clean-machine rows on B15. The baseline worksheet (B7, M09)"
+  },
+  {
+   "gate": "G02",
+   "recorded_in": "ADR-0002 (accepted)",
+   "status": "recorded; Q-D open",
+   "open": "Q-D, practical distribution and signing: closed by U3 and U4's records at the rc (m08-release-artifacts.json), or the release is preview-only; a signature beyond macOS ad-hoc needs B13 or B16"
+  },
+  {
+   "gate": "G03",
+   "recorded_in": "ADR-0010 (accepted, with the §9 rulings); the G03 records",
+   "status": "recorded; rows blocked",
+   "open": "Rows blocked on B2, B4, B5"
+  },
+  {
+   "gate": "G04",
+   "recorded_in": "ADR-0005 (accepted); ADR-0008 (proposed, revision 6)",
+   "status": "open",
+   "open": "The M04 exit is decided (2026-11-25, 50dbc86b). Still open: the A03 Mode B lock row (an owner's physical input); B3, B11, B12, B13; M04-F4 (no lock_continuity claim entry while open; the claims table has none)"
+  },
+  {
+   "gate": "G05",
+   "recorded_in": "ADR-0011 (accepted, with the §10 rulings)",
+   "status": "recorded",
+   "open": "None"
+  },
+  {
+   "gate": "G06, G07",
+   "recorded_in": "ADR-0012 (accepted, revision 3); docs/architecture/m06-exit.md",
+   "status": "closed at M06's exit (2026-11-24)",
+   "open": "None for M08. ADR-0012's header still reads \"both open\"; the header is not U8's to edit (progress.md's M06-T00 row records the close)"
+  },
+  {
+   "gate": "G08",
+   "recorded_in": "ADR-0006 (proposed, baseline); ADR-0013 (proposed, revision 3)",
+   "status": "open",
+   "open": "Ratification after M07's U9 (progress.md: M07-T00 in_progress; M07 W9 in_progress)"
+  },
+  {
+   "gate": "G09",
+   "recorded_in": "Ruled (Q7): ADR-0008's effect table, ADR-0010 §5 and M03's A23 record (with A05, A07, A08) together are the record; ADR-0014's header states it",
+   "status": "recorded (ruled)",
+   "open": "A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase A"
+  }
+ ]
+}

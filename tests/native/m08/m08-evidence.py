@@ -1,0 +1,521 @@
+#!/usr/bin/env python3
+"""M08-U8: the combined exit suite's run plan, required inventory and evidence records
+(m08-plan §2 U8, §7, rules 7 and 8).
+
+This is tests/native/m07/m07-evidence.py with the M08 constants, over the same generator
+(tests/native/m02/m02-evidence.py, loaded by path through the M07, M06 and M05 modules; ADR-0009:
+generalized, never copied). Every mode, rule and check is the M02 one, documented there: the
+case index (tests/native/m08/case-index.json) resolved against the build host's sources into
+tests/native/m08/required-inventory.json, the lowest-row rule, the coverage guard, schema
+validation before anything is written, and no record for a run whose logs do not exist. M07's
+index-row rule holds: a row no native run produces is `blocked` with `blocked_on`,
+`not_started` with `not_configured`, or `deferred_with_decision` with `decision`. M06's
+iroh-feature handling holds (FEATURE_UNIT, `feature-blocked-<target>` facts), because the suite
+reuses M06's A26 and its feature targets. M07's A30 owner row is M07's and M09's, not M08's.
+
+M08 additions:
+  * **reuse (m08-plan rule 7: earlier milestones' groups are reused by reference).** A section
+    may carry `"reuse": [{"index": <an earlier case index, repository-relative>, "group": <its
+    group id>, "rows": true|false (default true), "platform_map": {<theirs>: <ours>}}]`. When the
+    case index is loaded (every mode), each reference is expanded into the section from the
+    referenced index **as it is in the tree at that moment**: its tests (a whole-target `"*"`
+    wins over names), its declared platforms, its `platform_required`, its `blocked_rows`
+    (unless `"rows": false`), and the referenced index's `platform_only`, `child_entries`,
+    `macro_tests`, `build_host_paths`, `observation_targets` and `scenario_targets` entries for
+    the targets it pulls in. Platforms go through `platform_map`; a platform this index does not
+    declare is dropped and named in the section's `reused` note, never silently kept or turned
+    into a row. M01's index has no platforms: its groups count as macos, linux and windows, and
+    its group-level `platform_only` becomes an entry only where `platform_only_rationale` gives
+    the reason (the inventory scan decides the rest, and an exclusion with no reason keeps the
+    row in_progress, as for every other index). Precedence for a `platform_only` key: this
+    index's own entry, then the reference expanded last (the case index lists M01 to M07 in
+    order, so the most recent milestone wins). A reference to a missing index or group stops
+    every mode (exit 2).
+  * **Row labels in the exit record.** The exit record (case_id `m08-exit-claims`) holds every
+    section's rows; each copy's platform reads `<platform label> · <section id>`, so a matrix
+    binding (tools/release/matrix.py `selected_subrow`) selects exactly one row per section and
+    platform. The case records keep the plain labels.
+  * **Account kinds.** A runs.json platform may name its `account` (`developer`,
+    `fresh-account` or `clean-machine`; ADR-0014 §4.8). Every row of that platform carries it, so
+    a matrix support label can check it (tools/release/README.md). An index row may carry its
+    own.
+  * **Linked records.** A section may carry `"linked_records": [{"platform": <row label>,
+    "record": <tests/evidence/m08-*.json>}]`: a row whose status is the linked record's own,
+    read from the tree. It is `in_progress` (`linked_record_not_at_this_build`) when the linked
+    record's `build_commit` is not this run's, `not_started` when the file does not exist yet,
+    and never more than the record says. This is how A29 holds its fuzz row, A31 its provenance
+    row and the exit record the benchmark and soak records, which are written from their own
+    runs (m08-plan §7.5).
+  * **The claim audit and the gate ledger** (m08-plan §1.5, §2 U8, §7.5). The exit record's
+    `observed_result` also holds `claim_audit` (tests/native/m08/claim_audit.py's evaluation of
+    tests/native/m08/claim-audit.json at this build) and `gate_ledger` (the same file's ledger).
+    While any audit row is not `mapped` or `removed`, or the audit's check reports a problem, the
+    exit record is at most `in_progress` (`claim_audit_gate` says why).
+  * **--check-index** (no run, no inventory, no build): expands the index, runs every index
+    check, prints each section's size and what its references dropped. **--check-sources**
+    (no build: it reads `cargo metadata --no-deps` and the `.rs` sources): every exact test name
+    the expanded index requires has a `fn <name>` somewhere under crates/ or tests/, every target
+    is a workspace test target or a scenario, and every scenario step it requires is a step of
+    its scenario. A pattern is resolved only by --generate-inventory at the build commit.
+
+HM_SKIP_TARGETS works as in m05-evidence.py (never with --write).
+
+Usage (from the repository root):
+  python3 -I tests/native/m08/m08-evidence.py --config tests/native/m08/runs.json --check-index
+  python3 -I tests/native/m08/m08-evidence.py --config tests/native/m08/runs.json --check-sources
+  tests/native/m08/refresh-inventory.sh            # at the candidate commit, before the runs
+  python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write
+"""
+
+import copy
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+
+
+def load_m07():
+    argv = sys.argv
+    spec = importlib.util.spec_from_file_location("m07_evidence", HERE.parent / "m07" / "m07-evidence.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.argv = ["m07-evidence.py"]
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.argv = argv
+    return mod
+
+
+m07 = load_m07()
+m06 = m07.m06
+m05 = m07.m05
+ev = m07.ev
+ev.MILESTONE = "M08"
+ev.PLAN_REF = "m08-plan §7"
+ev.GENERATOR = "m08-evidence.py"
+ev.OBSERVATION_LINE = re.compile(r"^\s*(?:m0[3-8] )?observation\b")
+ev.EXTRA_FACT_KEYS = list(ev.EXTRA_FACT_KEYS) + ["account", "archive-.*", "container-.*", "image-.*"]
+# M06's feature-built unit target, which M07 switched off: the suite reuses M06's A26.
+m06.FEATURE_UNIT = {"heimdall-transport-iroh": "iroh"}
+# M07's fixed A30 owner row belongs to M07's and M09's records, not to M08's. M07's record check
+# refuses an exit record (case_id m07.EXIT_CASE_ID) that is not `blocked` (m07-plan §6.1: A30's
+# owner inputs). That rule is M07's: M08's exit record reads what its rows say (m08-plan §7.6),
+# so m07.EXIT_CASE_ID keeps M07's id, which no M08 record uses (selftest_synthetic.py pins it).
+m07.OWNER_BLOCKED = {}
+EXIT_CASE_ID = "m08-exit-claims"
+m07.RECORD_PREFIX = "m08-"
+
+ROOT = ev.ROOT
+ACCOUNTS = ("developer", "fresh-account", "clean-machine")
+REUSE_KEYS = {"index", "group", "rows", "platform_map"}
+M01_PLATFORMS = ["macos", "linux", "windows"]
+LABEL_SEP = " · "
+
+
+class ReuseError(Exception):
+    """A reference cannot be expanded."""
+
+
+# --- reuse ------------------------------------------------------------------------------
+
+
+def _merge_spec(tests, target, spec):
+    if target not in tests or spec == "*" or tests[target] == "*":
+        tests[target] = "*" if spec == "*" or tests.get(target) == "*" else list(spec)
+        return
+    for name in spec:
+        if name not in tests[target]:
+            tests[target].append(name)
+
+
+def _target(key):
+    return key.split("::", 1)[0]
+
+
+def _map_platforms(names, pmap, plats):
+    kept, dropped = [], []
+    for p in names:
+        q = pmap.get(p, p)
+        (kept if q in plats else dropped).append(q if q in plats else p)
+    return kept, dropped
+
+
+def _m01_platform_only(group):
+    """M01's group-level entries ({key: [platforms]}, reasons in platform_only_rationale) in the
+    M02 form; an entry with no reason is left to the inventory scan."""
+    reasons = group.get("platform_only_rationale") or {}
+    out = {}
+    for key, where in (group.get("platform_only") or {}).items():
+        if isinstance(where, list) and isinstance(reasons.get(key), str) and reasons[key].strip():
+            out[key] = {"platforms": list(where), "rationale": "(M01) " + reasons[key]}
+    return out
+
+
+def expand_reuse(index, root=None):
+    """The case index with every section's `reuse` expanded (module docstring). Pure: it reads
+    the referenced indexes and returns a new dict."""
+    root = Path(root or ROOT)
+    index = copy.deepcopy(index)
+    plats = index.get("platforms", {})
+    cargo = {p for p, m in plats.items() if m.get("runs") in ("cargo", "procedure")}
+    cache = {}
+    own_po = dict(index.get("platform_only") or {})
+    inherited_po = {}
+    scen = index.setdefault("scenario_targets", {})
+    obs = list(index.get("observation_targets", []))
+    for kind in ("groups", "exit_claims"):
+        for sid, sec in (index.get(kind) or {}).items():
+            refs = sec.pop("reuse", None)
+            if refs is None:
+                continue
+            if not isinstance(refs, list) or not refs:
+                raise ReuseError(f"{sid}: reuse is not a non-empty list")
+            notes = sec.setdefault("reused", [])
+            for i, ref in enumerate(refs):
+                where = f"{sid}: reuse[{i}]"
+                if not isinstance(ref, dict) or not {"index", "group"} <= set(ref) <= REUSE_KEYS:
+                    raise ReuseError(f"{where} needs index and group (and optionally rows, platform_map)")
+                path = root / ref["index"]
+                if ref["index"] not in cache:
+                    if not path.is_file():
+                        raise ReuseError(f"{where}: {ref['index']} does not exist")
+                    cache[ref["index"]] = json.loads(path.read_text(encoding="utf-8"))
+                src = cache[ref["index"]]
+                group = (src.get("groups") or {}).get(ref["group"])
+                if not isinstance(group, dict):
+                    raise ReuseError(f"{where}: {ref['index']} has no group {ref['group']!r}")
+                pmap = ref.get("platform_map") or {}
+                m01 = "platforms" not in src
+                declared = M01_PLATFORMS if m01 else list(group.get("declared_platforms") or [])
+                kept, dropped = _map_platforms(declared, pmap, plats)
+                tests = sec.setdefault("tests", {})
+                src_scen = src.get("scenario_targets") or {}
+                pulled, dropped_targets = [], []
+                for target, spec in (group.get("tests") or {}).items():
+                    if target in src_scen:
+                        st_kept, _ = _map_platforms(src_scen[target].get("platforms", []), pmap, plats)
+                        if not st_kept:
+                            dropped_targets.append(target)
+                            continue
+                        entry = copy.deepcopy(src_scen[target])
+                        entry["platforms"] = sorted(set(st_kept) | set((scen.get(target) or {}).get("platforms", [])))
+                        if target in scen:
+                            entry["steps"] = {**entry.get("steps", {}), **scen[target].get("steps", {})}
+                        scen[target] = entry
+                    _merge_spec(tests, target, spec)
+                    pulled.append(target)
+                sec["declared_platforms"] = sorted(set(sec.get("declared_platforms", [])) | set(kept))
+                for p, by_target in (group.get("platform_required") or {}).items():
+                    q = pmap.get(p, p)
+                    if q not in plats:
+                        continue
+                    req = sec.setdefault("platform_required", {}).setdefault(q, {})
+                    for target, names in by_target.items():
+                        if target in dropped_targets:
+                            continue
+                        lst = req.setdefault(target, [])
+                        lst.extend(n for n in names if n not in lst)
+                if ref.get("rows", True):
+                    rows = sec.setdefault("blocked_rows", [])
+                    for r in group.get("blocked_rows") or []:
+                        r = dict(r, reused_from=f"{ref['index']}#{ref['group']}")
+                        if not any(x.get("platform") == r.get("platform") and x.get("blocked_on") == r.get("blocked_on")
+                                   and x.get("status") == r.get("status") for x in rows):
+                            rows.append(r)
+                if not sec.get("title"):
+                    sec["title"] = group.get("title")
+                sec["requirement_ids"] = sorted(set(sec.get("requirement_ids", [])) | set(group.get("requirement_ids", [])))
+                src_po = _m01_platform_only(group) if m01 else (src.get("platform_only") or {})
+                for key, entry in src_po.items():
+                    if _target(key) in pulled:
+                        inherited_po[key] = entry
+                for name in ("child_entries", "macro_tests", "build_host_paths"):
+                    for key, entry in (src.get(name) or {}).items():
+                        if _target(key) in pulled:
+                            index.setdefault(name, {}).setdefault(key, copy.deepcopy(entry))
+                obs.extend(t for t in (src.get("observation_targets") or []) if t in pulled and t not in obs)
+                notes.append({"index": ref["index"], "group": ref["group"],
+                              "dropped_platforms": sorted(set(dropped)),
+                              "dropped_scenario_targets": sorted(dropped_targets)})
+    po = {}
+    for key, entry in inherited_po.items():
+        where = [p for p in (entry.get("platforms") or []) if p in cargo]
+        if where:
+            e = {k: v for k, v in entry.items() if k in ("platforms", "rationale", "ignored_elsewhere")}
+            e["platforms"] = where
+            po[key] = e
+    po.update(own_po)
+    index["platform_only"] = po
+    if obs:
+        index["observation_targets"] = obs
+    for name, entry in list(index.get("macro_tests", {}).items()):
+        entry["platforms"] = [p for p in entry.get("platforms", []) if p in cargo]
+        if not entry["platforms"]:
+            del index["macro_tests"][name]
+    return index
+
+
+def is_case_index(data):
+    return isinstance(data, dict) and "groups" in data and "platforms" in data and "build_host" in data
+
+
+def install_reuse():
+    load = ev.load_json
+
+    def load_json(path):
+        data = load(path)
+        if is_case_index(data):
+            try:
+                return expand_reuse(data)
+            except ReuseError as e:
+                print(f"case index: {e}", file=sys.stderr)
+                sys.exit(2)
+        return data
+
+    ev.load_json = load_json
+
+
+install_reuse()
+
+
+# --- index checks -----------------------------------------------------------------------
+
+
+def m08_index_problems(index):
+    problems = []
+    for kind in ("groups", "exit_claims"):
+        for sid, sec in (index.get(kind) or {}).items():
+            for i, link in enumerate(sec.get("linked_records") or []):
+                where = f"{sid}: linked_records[{i}]"
+                if not isinstance(link, dict) or set(link) - {"platform", "record", "account"} \
+                        or not isinstance(link.get("platform"), str) or not link["platform"].strip():
+                    problems.append(f"{where} needs platform and record (and optionally account)")
+                    continue
+                rec = link.get("record", "")
+                if not (isinstance(rec, str) and re.fullmatch(r"tests/evidence/m08-[a-z0-9-]+\.json", rec)):
+                    problems.append(f"{where}: record must be a tests/evidence/m08-*.json path")
+                if link.get("account") not in (None, *ACCOUNTS):
+                    problems.append(f"{where}: account must be one of {', '.join(ACCOUNTS)}")
+            for i, r in enumerate(sec.get("blocked_rows") or []):
+                if isinstance(r, dict) and r.get("account") not in (None, *ACCOUNTS):
+                    problems.append(f"{sid}: blocked_rows[{i}]: account must be one of {', '.join(ACCOUNTS)}")
+    return problems
+
+
+def install_m08_index_checks():
+    check = ev.check_index
+
+    def check_index(index):
+        return check(index) + m08_index_problems(index)
+
+    ev.check_index = check_index
+
+
+install_m08_index_checks()
+
+
+# --- evaluation: accounts, linked rows, labelled exit rows ---------------------------------
+
+
+def linked_row(link, build_commit):
+    path = ROOT / link["record"]
+    row = {"platform": link["platform"], "linked_record": link["record"]}
+    if link.get("account"):
+        row["account"] = link["account"]
+    if not path.is_file():
+        row.update(status="not_started", not_configured=f"{link['record']} does not exist yet (written from its own run)")
+        return row
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    status = rec.get("status")
+    row["linked_build_commit"] = rec.get("build_commit")
+    if status not in ev.ORDER and status != ev.NOT_COUNTED:
+        row.update(status="in_progress", linked_record_invalid=f"status {status!r}")
+    elif not build_commit or rec.get("build_commit") != build_commit:
+        row.update(status="in_progress" if status in ("verified", "implemented_unverified") else status,
+                   linked_record_not_at_this_build=f"{link['record']} is at {rec.get('build_commit')}, this run at {build_commit}")
+        if row["status"] == "blocked":
+            row["blocked_on"] = rec.get("blocked_on") or "the linked record names no input"
+    else:
+        row["status"] = status
+        if status == "blocked":
+            row["blocked_on"] = rec.get("blocked_on") or "the linked record names no input"
+    return row
+
+
+def install_m08_evaluate():
+    evaluate = ev.evaluate
+
+    def evaluate_m08(cfg, index, inv):
+        summary, plats, rc = evaluate(cfg, index, inv)
+        # m02 puts an exit claim's own rows first, then copies of its groups' rows.
+        own = {}
+        for claim, c in (index.get("exit_claims") or {}).items():
+            s = summary["exit_claims"][claim]
+            n_groups = sum(len(summary["groups"][g]["rows"]) for g in c.get("groups", []))
+            own[claim] = list(s["rows"][: len(s["rows"]) - n_groups])
+        build = cfg.get("build_commit")
+        for gid, sec in (index.get("groups") or {}).items():
+            summary["groups"][gid]["rows"].extend(linked_row(link, build) for link in sec.get("linked_records") or [])
+        for claim, c in (index.get("exit_claims") or {}).items():
+            own[claim].extend(linked_row(link, build) for link in c.get("linked_records") or [])
+        accounts = {}
+        for pname, (p, _) in plats.items():
+            acct = (cfg.get("platforms", {}).get(pname) or {}).get("account")
+            if acct is not None and acct not in ACCOUNTS:
+                print(f"runs.json platform {pname}: account must be one of {', '.join(ACCOUNTS)}", file=sys.stderr)
+                rc = 1
+            elif acct:
+                accounts[p["label"]] = acct
+        every = [r for g in summary["groups"].values() for r in g["rows"]] + [r for rows in own.values() for r in rows]
+        for r in every:
+            if "account" not in r and r.get("platform") in accounts:
+                r["account"] = accounts[r["platform"]]
+        for g in summary["groups"].values():
+            g["status"] = ev.lowest([r["status"] for r in g["rows"]])
+        for claim, c in (index.get("exit_claims") or {}).items():
+            s = summary["exit_claims"][claim]
+            rows = [dict(r, platform=f"{r['platform']}{LABEL_SEP}{claim}") for r in own[claim]]
+            for gid in c.get("groups", []):
+                rows.extend(dict(r, platform=f"{r['platform']}{LABEL_SEP}{gid}") for r in summary["groups"][gid]["rows"])
+            s["rows"] = rows
+            s["status"] = ev.lowest([r["status"] for r in rows]) if rows else "not_started"
+        return summary, plats, rc
+
+    ev.evaluate = evaluate_m08
+
+
+install_m08_evaluate()
+
+
+def install_m08_records():
+    records = ev.records
+
+    def records_m08(cfg, summary, plats):
+        out = records(cfg, summary, plats)
+        for path, rec in out:
+            if rec["case_id"] == EXIT_CASE_ID:
+                spec = importlib.util.spec_from_file_location("claim_audit", HERE / "claim_audit.py")
+                audit = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(audit)
+                result = audit.evaluate(cfg.get("build_commit"))
+                rec["observed_result"]["claim_audit"] = result
+                rec["observed_result"]["gate_ledger"] = audit.ledger()
+                # A sentence or entry whose basis is not shown at this build keeps the exit record
+                # below verified: it is mapped, narrowed or removed first (m08-plan §2 U8).
+                if result["check_problems"] or result["open"]:
+                    rec["status"] = ev.lowest([rec["status"], "in_progress"])
+                    rec["observed_result"]["claim_audit_gate"] = (
+                        f"{len(result['open'])} audit row(s) not mapped and {len(result['check_problems'])} check problem(s) "
+                        "at this build: the exit record stays below verified until each is mapped, narrowed or removed")
+                rec["evidence_paths"] = rec["evidence_paths"] + [
+                    "tests/native/m08/claim-audit.json", "tests/native/m08/claim_audit.py"]
+        return out
+
+    ev.records = records_m08
+
+
+install_m08_records()
+
+
+# --- static checks (no build) ----------------------------------------------------------------
+
+
+def workspace_targets():
+    meta = json.loads(subprocess.run(
+        ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"],
+        cwd=ROOT, check=True, capture_output=True, text=True).stdout)
+    names = set()
+    for pkg in meta["packages"]:
+        for t in pkg["targets"]:
+            if "test" in t["kind"]:
+                names.add(t["name"])
+            elif "lib" in t["kind"]:
+                names.add(t["name"].replace("-", "_") + "-unit")
+            elif "bin" in t["kind"]:
+                names.add(t["name"] + "-unit")
+    return names
+
+
+def source_fn_names():
+    names = set()
+    for base in ("crates", "tests"):
+        for p in (ROOT / base).rglob("*.rs"):
+            if "target" in p.parts:
+                continue
+            names.update(re.findall(r"\bfn\s+([A-Za-z0-9_]+)\s*[(<]", p.read_text(encoding="utf-8", errors="replace")))
+    return names
+
+
+def source_problems(index):
+    problems = []
+    targets = workspace_targets()
+    fns = source_fn_names()
+    scen = index.get("scenario_targets", {})
+    macro = set(index.get("macro_tests") or {})
+    for kind, sid, spec, sec in ev.sections(index):
+        for target, raw in spec.items():
+            if target in scen:
+                for item in ev.spec_items(raw):
+                    if item not in scen[target].get("steps", {}):
+                        problems.append(f"{sid}: {target}::{item} is not a step of the scenario")
+                continue
+            if target not in targets:
+                problems.append(f"{sid}: {target} is not a workspace test target")
+                continue
+            for item in ev.spec_items(raw):
+                if ev.is_pattern(item) or f"{target}::{item}" in macro:
+                    continue
+                if ev.leaf(item) not in fns:
+                    problems.append(f"{sid}: {target}::{item}: no fn {ev.leaf(item)} in crates/ or tests/")
+        for plat, by_target in (sec.get("platform_required") or {}).items():
+            for target, names in by_target.items():
+                if target in scen:
+                    continue
+                for n in names:
+                    if f"{target}::{n}" not in macro and ev.leaf(n) not in fns:
+                        problems.append(f"{sid}: platform_required {plat} {target}::{n}: no fn {ev.leaf(n)}")
+    return problems
+
+
+def cmd_static(argv):
+    mode = "--check-sources" if "--check-sources" in argv else "--check-index"
+    if "--config" not in argv:
+        print(f"{mode} needs --config", file=sys.stderr)
+        return 2
+    cfg = ev.load_json(argv[argv.index("--config") + 1])
+    index = ev.load_json(cfg["case_index"])
+    problems = ev.check_index(index)
+    if mode == "--check-sources":
+        problems += source_problems(index)
+    for kind in ("groups", "exit_claims"):
+        for sid, sec in (index.get(kind) or {}).items():
+            n = sum(1 if isinstance(v, str) else len(v) for v in (sec.get("tests") or {}).values())
+            dropped = [f"{r['index'].split('/')[-2]}#{r['group']}: {', '.join(r['dropped_platforms'] + r['dropped_scenario_targets'])}"
+                       for r in sec.get("reused", []) if r["dropped_platforms"] or r["dropped_scenario_targets"]]
+            print(f"{kind} {sid}: {len(sec.get('tests') or {})} targets, {n} items, "
+                  f"{len(sec.get('blocked_rows') or [])} index rows, {len(sec.get('linked_records') or [])} linked, "
+                  f"declared {','.join(sec.get('declared_platforms', [])) or '-'}"
+                  + (f"; dropped: {'; '.join(dropped)}" if dropped else ""))
+    for p in problems:
+        print(f"case index: {p}", file=sys.stderr)
+    print(f"{mode}: {len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if "--check-index" in args or "--check-sources" in args:
+        sys.exit(cmd_static(args))
+    skip = m05.skip_targets()
+    if skip:
+        if "--write" in args:
+            print("HM_SKIP_TARGETS is set: records are never written from a reduced case index", file=sys.stderr)
+            sys.exit(2)
+        m05.install_skip(skip)
+        m06.install_skip_listing(skip)
+    sys.exit(ev.main())
