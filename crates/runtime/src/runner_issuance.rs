@@ -14,7 +14,24 @@
 //!    zeroized pages; no at-rest copy, ADR-0005 §3.7) and K_env.pub is returned bound to the
 //!    grant and its generation (`heimdall_issuer::remote::PreparedRemoteGrant`). A repeated
 //!    prepare at the same generation returns the same key (a lost reply); another generation
-//!    destroys the old key first.
+//!    replaces the old key. ⟨M08 RT1; ADR-0012 §4 item 2, note of 2026-11-29⟩ There is no
+//!    routine renewal, and a moved generation is not a reason to re-key:
+//!    - **A fully installed key is never replaced.** While the grant's K_env holds an
+//!      unexpired certificate for every pair, a prepare at another generation is refused
+//!      ([`IssuanceFailure::KeyInstalled`], a typed internal error, logged once per key) and
+//!      nothing is destroyed: not the key, not its certificates, not its bindings. The
+//!      controller never asks for that (its pass counts such a pair as live, whatever its
+//!      generation); this is defence in depth.
+//!    - **A re-key keeps the grant's bindings.** A key that is not fully installed (a pair
+//!      without a certificate, or one whose certificate expired) is replaced at the new
+//!      generation in the signer table with every binding still attached
+//!      (`SignerTable::rekey_grant`): each binding's endpoint lists the new certificates
+//!      once they are installed. Only grant end detaches them ([`RunnerIssuance::destroy`]).
+//!      ⟨M08 RT1b⟩ The install that completes the new K_env's certificates also has each
+//!      kept binding materialized again ([`RunnerIssuance::rematerialize_after_rekey`],
+//!      through the runtime's binder), so its files (K_env.pub, one certificate per
+//!      destination) name the new key and certificates, not the replaced ones. Until that
+//!      install, the files still name the replaced key, which signs nothing any more.
 //! 3. **Issuer pin and `issuer_trust`.** A grant is pinned to the controller and CA of its
 //!    first installed certificate (`remote_grant_issuers`); a prepare or install from another
 //!    controller, or a certificate from another CA, is refused `issuer_untrusted`. Before the
@@ -50,7 +67,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use heimdall_app::OpError;
 use heimdall_app::readiness_runner::{runner_bound, runner_install_check, shorten_runner_anchor};
 use heimdall_contract::code::Code;
-use heimdall_contract::envelope::reason;
+use heimdall_contract::envelope::{EffectStatus, reason};
 use heimdall_contract::ids::{CaFingerprint, ClientId, EnvironmentId, GrantId};
 use heimdall_contract::request::AccessPairRef;
 use heimdall_contract::{GrantState, Timestamp};
@@ -115,6 +132,12 @@ pub enum IssuanceFailure {
     /// The pair already holds a different certificate.
     #[error("the pair already has a certificate")]
     AlreadyInstalled,
+    /// ⟨M08 RT1; ADR-0012 §4 item 2⟩ A prepare at another generation for a grant whose K_env
+    /// is fully installed (an unexpired certificate for every pair): the key is never
+    /// replaced, and nothing is destroyed (module docs item 2). The controller never asks for
+    /// this; it is an internal error, not a refusal the caller can act on.
+    #[error("the grant's working key is fully installed: it is not replaced")]
+    KeyInstalled,
     /// No qualifying time sample in this boot (`TIME_UNCERTAIN`).
     #[error("the runner's time is uncertain")]
     TimeUncertain,
@@ -143,6 +166,9 @@ impl IssuanceFailure {
             }
             Self::Certificate => OpError::new(Code::CapabilityUnavailable, msg)
                 .with_resource("grant", None),
+            Self::KeyInstalled => OpError::new(Code::InternalError, msg)
+                .with_resource("grant", None)
+                .with_effect(EffectStatus::None),
             Self::TimeUncertain => OpError::new(
                 Code::TimeUncertain,
                 "time uncertain: no qualifying sample from this runner's designated time source in this boot",
@@ -177,6 +203,25 @@ struct PreparedKey {
     public: PublicKeyInfo,
     pairs: BTreeSet<AccessPairRef>,
     installed: BTreeMap<AccessPairRef, RunnerCertificate>,
+    /// ⟨M08 RT1⟩ A prepare at another generation was refused for this key and logged
+    /// ([`IssuanceFailure::KeyInstalled`] is logged once per key).
+    refusal_logged: bool,
+    /// ⟨M08 RT1b⟩ This K_env replaced a held key, the grant's bindings kept (module docs
+    /// item 2): once it holds a certificate for every pair, their files are written again
+    /// ([`RunnerIssuance::rematerialize_after_rekey`]).
+    rekeyed: bool,
+}
+
+impl PreparedKey {
+    /// ⟨M08 RT1; module docs item 2⟩ Whether this K_env is fully installed at `now`: an
+    /// installed certificate for every pair of the grant, none expired.
+    fn fully_installed(&self, now: Timestamp) -> bool {
+        !self.pairs.is_empty()
+            && self
+                .pairs
+                .iter()
+                .all(|p| self.installed.get(p).is_some_and(|c| c.valid_before > now))
+    }
 }
 
 /// The runner signer's working keys: K_env per grant, in the vault's memory only, and the
@@ -553,33 +598,51 @@ impl RunnerIssuance {
                 })())
             })
             .map_err(state)??;
+        let now = self.clock.wall();
         let public = {
             let mut keys = self.keys.lock();
-            match keys.get(grant) {
+            match keys.get_mut(grant) {
                 Some(k) if k.generation == generation => k.public.clone(),
-                _ => {
-                    if let Some(old) = keys.remove(grant) {
-                        self.keys.table.destroy_grant(grant);
-                        self.keys.vault.destroy(&old.slot);
+                // ⟨M08 RT1, ruling item 2⟩ A fully installed key is never replaced (module docs
+                // item 2): refused, logged once, nothing destroyed.
+                Some(k) if k.fully_installed(now) => {
+                    if !k.refusal_logged {
+                        k.refusal_logged = true;
+                        tracing::warn!(
+                            held_generation = k.generation,
+                            asked_generation = generation,
+                            "a prepare at another generation was refused: the grant's working key \
+                             is fully installed and is kept"
+                        );
                     }
+                    return Err(IssuanceFailure::KeyInstalled);
+                }
+                held => {
+                    let rekey = held.is_some();
                     let (slot, public) = self
                         .keys
                         .vault
                         .generate_ed25519()
                         .map_err(|_| IssuanceFailure::Vault)?;
                     // ⟨M06 W3⟩ The runner's signer serves it (module docs item 6); nothing
-                    // is listed until a certificate is installed.
+                    // is listed until a certificate is installed. ⟨M08 RT1, ruling item 3⟩ A
+                    // re-key keeps every binding of the grant attached: each lists the new
+                    // certificates once they are installed.
                     let pairs: Vec<AccessPairRef> = snapshot.scope.pairs.iter().cloned().collect();
-                    if self
-                        .keys
-                        .table
-                        .register(grant, slot, public.clone(), &pairs)
-                        .is_err()
-                    {
+                    let registered = if rekey {
+                        self.keys
+                            .table
+                            .rekey_grant(grant, slot, public.clone(), &pairs)
+                    } else {
+                        self.keys
+                            .table
+                            .register(grant, slot, public.clone(), &pairs)
+                    };
+                    if registered.is_err() {
                         self.keys.vault.destroy(&slot);
                         return Err(IssuanceFailure::Vault);
                     }
-                    keys.insert(
+                    let replaced = keys.insert(
                         grant.clone(),
                         PreparedKey {
                             generation,
@@ -587,8 +650,14 @@ impl RunnerIssuance {
                             public: public.clone(),
                             pairs: snapshot.scope.pairs.clone(),
                             installed: BTreeMap::new(),
+                            refusal_logged: false,
+                            rekeyed: rekey,
                         },
                     );
+                    // The table zeroized the old K_env with the re-key; this is idempotent.
+                    if let Some(old) = replaced {
+                        self.keys.vault.destroy(&old.slot);
+                    }
                     public
                 }
             }
@@ -826,6 +895,52 @@ impl RunnerIssuance {
         }
     }
 
+    /// ⟨M08 RT1b; ADR-0012 §4 item 2, note of 2026-11-29⟩ After an install that completed
+    /// `grant`'s certificates: when its K_env is a re-key's (module docs item 2), have every
+    /// binding still attached to it materialized again through `binder` (for the binding's
+    /// own pairs), so the binding's files name the new K_env and its certificates, never the
+    /// replaced ones. Nothing for a first issuance, or without a binder. Once all of them are
+    /// written, not again for this K_env. A binding whose files could not be written is logged,
+    /// and its endpoint lists the new certificates all the same. Only a repeated completing
+    /// install of this K_env would try again, and the controller does not repeat a successful
+    /// install: until the binding is materialized again, its files keep naming the replaced key,
+    /// and a login through them fails closed (the agent signs only installed certificates).
+    pub fn rematerialize_after_rekey(&self, grant: &GrantId, binder: Option<&super::Binder>) {
+        let Some(binder) = binder else {
+            return;
+        };
+        let (pairs, fingerprint) = {
+            let keys = self.keys.lock();
+            match keys.get(grant) {
+                Some(k) if k.rekeyed && k.installed.len() == k.pairs.len() => {
+                    (k.pairs.clone(), k.public.fingerprint.clone())
+                }
+                _ => return,
+            }
+        };
+        // The binder reads this signer's keys: no lock is held across it.
+        let mut written = true;
+        for (binding, own) in self.keys.table.bindings_of(grant) {
+            let own = own.unwrap_or_else(|| pairs.clone());
+            if binder(&binding, grant, &own).is_err() {
+                written = false;
+                tracing::warn!(
+                    "a binding of a re-keyed grant could not be materialized again: its files \
+                     may still name the replaced key"
+                );
+            }
+        }
+        if written
+            && let Some(k) = self
+                .keys
+                .lock()
+                .get_mut(grant)
+                .filter(|k| k.public.fingerprint == fingerprint)
+        {
+            k.rekeyed = false;
+        }
+    }
+
     /// Whether `grant` is still a live runner grant here (issuable, not tombstoned); used by
     /// the caller that ends grants to know when to [`Self::destroy`].
     ///
@@ -836,5 +951,61 @@ impl RunnerIssuance {
         self.store
             .transaction(|tx| Ok(tx.grant(grant)?.map(|g| g.state)))
             .map_err(state)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn pair(destination: &str) -> AccessPairRef {
+        AccessPairRef {
+            destination: heimdall_contract::ids::DestinationId::parse(destination).unwrap(),
+            account: heimdall_contract::ids::AccountName::parse("deploy").unwrap(),
+        }
+    }
+
+    fn certificate(valid_before: Timestamp) -> RunnerCertificate {
+        RunnerCertificate {
+            certificate: String::new(),
+            serial: 1,
+            valid_before,
+            ca_fingerprint: CaFingerprint::parse(&format!("SHA256:{}", "c".repeat(43))).unwrap(),
+        }
+    }
+
+    /// ⟨M08 RT1, test 2: the guard's predicate⟩ A K_env is fully installed, and so never
+    /// replaced by a prepare at another generation ([`IssuanceFailure::KeyInstalled`]), only
+    /// while every pair of the grant holds a certificate whose `valid_before` is still ahead:
+    /// not before the first install, not with a pair missing, not once one has expired (at
+    /// its `valid_before` exactly), and never for a key with no pairs.
+    #[test]
+    fn a_key_is_fully_installed_only_with_an_unexpired_certificate_for_every_pair() {
+        let vault = KeyVault::new();
+        let (slot, public) = vault.generate_ed25519().unwrap();
+        let now: Timestamp = "2026-11-29T12:00:00Z".parse().unwrap();
+        let later: Timestamp = "2026-11-29T13:00:00Z".parse().unwrap();
+        let mut key = PreparedKey {
+            generation: 6,
+            slot,
+            public,
+            pairs: [pair("h1"), pair("h2")].into_iter().collect(),
+            installed: BTreeMap::new(),
+            refusal_logged: false,
+            rekeyed: false,
+        };
+        assert!(!key.fully_installed(now), "nothing installed yet");
+        key.installed.insert(pair("h1"), certificate(later));
+        assert!(!key.fully_installed(now), "a pair without its certificate");
+        key.installed.insert(pair("h2"), certificate(now));
+        assert!(
+            !key.fully_installed(now),
+            "a certificate at its valid_before"
+        );
+        key.installed.insert(pair("h2"), certificate(later));
+        assert!(key.fully_installed(now), "every pair, none expired");
+        key.pairs.clear();
+        assert!(!key.fully_installed(now), "a key with no pairs");
     }
 }

@@ -3366,6 +3366,601 @@ async fn the_hosted_pass_issues_for_delivered_grants_and_records_failures() {
     assert_eq!(s.sent(), before);
 }
 
+// --- ⟨M08 RT1⟩ a moved authority generation is not a re-issue trigger ------------------------
+//
+// ADR-0012 §4 item 2, "Certificate length" (and its note of 2026-11-29): there is no routine
+// renewal. Before RT1 any write that moved the runner's authority generation made the next
+// pass count every live certificate as stale (`maintain` compared each certificate's
+// generation with the report's), and the runner's prepare at the new generation destroyed the
+// grant's K_env with every binding attached to it: the grant stayed `active`, and its binding
+// endpoints listed nothing.
+
+/// What the runner's signer table lists on binding `b`'s endpoint (what an agent client on
+/// that endpoint is listed): the certificate blobs, sorted.
+fn binding_lists(r: &Rig, b: &heimdall_contract::ids::BindingId) -> Vec<Vec<u8>> {
+    let mut blobs: Vec<Vec<u8>> =
+        r.w.runner
+            .issuance()
+            .keys()
+            .table()
+            .list(&heimdall_app::ports::SignerEndpoint::Binding(b.clone()))
+            .into_iter()
+            .map(|(blob, _)| blob)
+            .collect();
+    blobs.sort();
+    blobs
+}
+
+/// A second grant held on the runner, `seed`'s ID, a copy of the fixture grant (its scope,
+/// deadline, policy source and origin) at the current generation. With `policy`, it rests on
+/// a standing policy of its own: that policy (a copy of `pol`) and a profile of the same name
+/// are written first, so a cutoff of one policy reaches one grant only. Nothing is issued.
+fn hold_another_grant(r: &Rig, seed: u8, policy: Option<&str>) -> GrantId {
+    let id = GrantId::from_random_bytes([seed; 16]);
+    r.w.store
+        .transaction(|tx| {
+            let mut origin = tx.grant_origin(&r.w.grant)?.unwrap();
+            if let Some(name) = policy {
+                let profile = heimdall_contract::ids::ProfileId::parse(name).unwrap();
+                let mut definition = tx.profile(&fixture::profile())?.unwrap();
+                definition.id = profile.clone();
+                tx.upsert_profile(&definition)?;
+                let mut own = fixture::policy(&r.w.env, None, 1);
+                own.id = heimdall_contract::ids::PolicyId::parse(name).unwrap();
+                own.profile = profile.clone();
+                tx.upsert_policy(&own, false)?;
+                origin.profile = profile;
+            }
+            let mut g = tx.grant(&r.w.grant)?.unwrap();
+            g.id = id.clone();
+            g.generation = tx.authority_generation()?;
+            g.state = GrantState::Active;
+            tx.insert_grant(&g)?;
+            tx.set_grant_origin(&id, &origin)
+        })
+        .unwrap();
+    id
+}
+
+/// `c` records that it delivered `grant` to the runner (as [`deliver_all`] does for the
+/// fixture grant): both pairs, `permit-pty`, until the fixture deadline.
+fn deliver_grant(c: &Controller, grant: &GrantId) {
+    let pairs: BTreeSet<_> = ["h1", "h2"].iter().map(|d| pair(d)).collect();
+    let now = c.now();
+    c.store
+        .transaction(|tx| {
+            deliver_runner_grant(
+                tx,
+                &c.pin,
+                grant,
+                &pairs,
+                &BTreeSet::from(["permit-pty".to_owned()]),
+                deadline(),
+                now,
+            )
+        })
+        .unwrap()
+        .unwrap();
+}
+
+/// A route list of two direct routes stored for `destination` on the runner (what `route
+/// add` writes), `seed` naming its routes: the write moves the runner's generation.
+fn store_two_routes(r: &Rig, destination: &str, seed: u8) {
+    use heimdall_contract::route::{DestinationRoute, RouteSpec};
+    let route = |n: u8, port: u16| DestinationRoute {
+        id: heimdall_contract::ids::RouteId::from_random_bytes([seed.wrapping_add(n); 16]),
+        route: RouteSpec::Direct {
+            host: format!("{destination}.example"),
+            port: Some(port),
+        },
+        exposure: None,
+        consents: Vec::new(),
+        identification_timeout_ms: None,
+    };
+    let now = r.w.clock.wall();
+    let destination = heimdall_contract::ids::DestinationId::parse(destination).unwrap();
+    r.w.store
+        .transaction(|tx| {
+            tx.put_destination_routes(&destination, &[route(0, 22), route(1, 2222)], now)
+        })
+        .unwrap();
+}
+
+/// ⟨M08 RT1⟩ A K_mgmt rotation on the runner (ADR-0012 §3.4, R07) of a client that has
+/// nothing to do with the fixture grant: a new client is invited and joins, then controller B
+/// is revoked. Each of the three writes moves the runner's authority generation.
+fn rotate_controller_b(r: &Rig, seed: u8) {
+    use heimdall_store::ext_m06::{
+        AppliedLine, ClientState, InvitationState, JoinRecord, RemoteClientRecord,
+        RemoteInvitationRecord, RevocationCause,
+    };
+    let now = r.w.clock.wall();
+    let client = heimdall_contract::ids::ClientId::from_random_bytes([seed; 16]);
+    let invitation = heimdall_contract::ids::InvitationId::from_random_bytes([seed; 16]);
+    let fingerprint =
+        heimdall_contract::ids::KeyFingerprint::parse(&format!("SHA256:{}", "R".repeat(43)))
+            .unwrap();
+    let pending = RemoteClientRecord {
+        client: client.clone(),
+        role: Role::Owner,
+        key_fingerprint: fingerprint.clone(),
+        public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIR".into(),
+        state: ClientState::Pending,
+        invitation: Some(invitation.clone()),
+        revoked_generation: None,
+        revocation: None,
+        created_at: now,
+        updated_at: now,
+        line: AppliedLine::Absent,
+    };
+    let invited = RemoteInvitationRecord {
+        invitation: invitation.clone(),
+        client: client.clone(),
+        role: Role::Owner,
+        key_fingerprint: fingerprint,
+        generation: 1,
+        created_wall: now,
+        created_boot_id: heimdall_domain::time::BootId("boot-rt1".into()),
+        created_elapsed: Duration::from_secs(1000),
+        expires_wall: plus(now, 15 * MINUTE),
+        elapsed_bound: 15 * MINUTE,
+        probe_nonce: "00".repeat(16),
+        state: InvitationState::Pending,
+        consumed_at: None,
+        join: None,
+        iroh_admission: false,
+    };
+    let join = JoinRecord {
+        environment: r.w.env.clone(),
+        invitation,
+        client,
+        role: Role::Owner,
+        generation: 1,
+        joined_at: now,
+    };
+    r.w.store
+        .transaction(|tx| {
+            tx.insert_remote_invitation(&pending, &invited, now)?;
+            tx.activate_remote_client(&join)?;
+            tx.revoke_remote_client(&controller_b(), RevocationCause::Revoked, now)
+                .map(|_| ())
+        })
+        .unwrap();
+}
+
+/// ⟨M08 RT1, test 1; ADR-0012 §4 item 2⟩ **A moved authority generation is not a re-issue
+/// trigger.** The fixture grant is issued by a hosted pass, and a binding is attached to it on
+/// the runner. Then each kind of write that moves the runner's authority generation without
+/// narrowing this grant: a route write (`put_destination_routes`, what `route add` writes),
+/// another grant's revoke (delivered by this controller's own pass, as `access revoke` does),
+/// and a client rotation (a new client invited and joined, controller B revoked). After each,
+/// the hosted pass (`maintain`) re-issues nothing: no request reaches the runner, the grant
+/// keeps the same K_env, the ledger reserves nothing, and the binding's endpoint still lists
+/// both certificates.
+#[tokio::test]
+async fn rt1_a_moved_authority_generation_never_reissues_a_live_grant() {
+    let r = rig().await;
+    r.w.trust(&r.w.ca_a, &controller_a());
+    r.w.designate(&controller_a());
+    let a = controller(&r, &controller_a(), Role::Owner);
+    record_pin(&a);
+    deliver_all(&a, &r);
+    let d = driver(&a);
+    let issuer = FixtureIssuer { ca: &r.w.ca_a };
+    let (report, m) = hosted_pass(&d, &a, &r, &issuer, 61).await;
+    assert!(m.failed.is_empty(), "{:?}", m.failed);
+    assert_eq!(m.issued.len(), 1);
+    let keys = r.w.runner.issuance().keys();
+    let binding = heimdall_contract::ids::BindingId::from_random_bytes([0x91; 16]);
+    assert!(keys.attach_binding(&binding, &r.w.grant));
+    let key = keys
+        .public_key(&r.w.grant)
+        .expect("K_env after the issuance");
+    let listed = binding_lists(&r, &binding);
+    assert_eq!(
+        listed.len(),
+        2,
+        "both certificates on the binding's endpoint"
+    );
+    let entries = || {
+        a.store
+            .transaction(|tx| tx.issuance_entries(&r.w.grant))
+            .unwrap()
+            .len()
+    };
+    assert_eq!(entries(), 2);
+    let other = hold_another_grant(&r, 0x92, None);
+    let mut generation = report.authority_generation;
+
+    for (n, what) in ["route write", "another grant's revoke", "client rotation"]
+        .into_iter()
+        .enumerate()
+    {
+        match what {
+            "route write" => store_two_routes(&r, "h1", 0x93),
+            // Delivered by the pass below, before its report (ADR-0012 §7.4's order).
+            "another grant's revoke" => {
+                a.produce(&Narrowing::RevokeGrant {
+                    grant: other.clone(),
+                    grant_generation: r.w.generation(),
+                })
+                .unwrap();
+            }
+            _ => rotate_controller_b(&r, 0x94),
+        }
+        let mut s = r.session(&controller_a());
+        s.connection = 62 + n as u64;
+        let outcome = d.on_channel(&a, &mut s).await;
+        assert!(
+            outcome.report.authority_generation > generation,
+            "{what}: the runner's authority generation moved"
+        );
+        generation = outcome.report.authority_generation;
+        let sent = s.sent();
+        let m = d.maintain(&a.pin, &mut s, &issuer, &outcome.report).await;
+        assert!(m.failed.is_empty(), "{what}: {:?}", m.failed);
+        assert!(m.issued.is_empty(), "{what}: re-issued {:?}", m.issued);
+        assert_eq!(s.sent(), sent, "{what}: nothing was asked of the runner");
+        assert_eq!(
+            keys.public_key(&r.w.grant),
+            Some(key.clone()),
+            "{what}: the same K_env"
+        );
+        assert_eq!(
+            binding_lists(&r, &binding),
+            listed,
+            "{what}: the binding's endpoint still lists both certificates"
+        );
+        assert_eq!(entries(), 2, "{what}: nothing more was reserved");
+    }
+    assert_ne!(
+        r.w.store
+            .transaction(|tx| tx.grant(&other))
+            .unwrap()
+            .unwrap()
+            .state,
+        GrantState::Active,
+        "the other grant's revoke applied"
+    );
+}
+
+/// ⟨M08 RT1, test 2; ruling items 2 and 3⟩ **The runner's prepare never replaces a fully
+/// installed key, and a re-key keeps the grant's bindings.** Behind test 1, as defence in
+/// depth: once both pairs hold an unexpired certificate, a prepare at a newer generation is
+/// refused (`KeyInstalled`: `INTERNAL_ERROR`, effect `none`), every time, and nothing is
+/// destroyed: the same K_env, both certificates, and the binding listing both. Once those
+/// certificates have expired (the grant's own bound is still ahead), the key is not fully
+/// installed any more and the prepare replaces it at the new generation, with the binding
+/// still attached: it lists nothing until the new certificates are installed, then exactly
+/// those, and the old K_env is gone from the vault.
+#[test]
+fn rt1_prepare_never_replaces_a_fully_installed_key_and_a_rekey_keeps_the_bindings() {
+    let w = world();
+    w.trust(&w.ca_a, &controller_a());
+    let iss = w.runner.issuance();
+    let first = w.generation();
+    let p = iss.prepare(&controller_a(), &w.grant, first).unwrap();
+    w.good_sample();
+    let until = Timestamp::from_second(plus(w.clock.wall(), HOUR).as_second()).unwrap();
+    for d in ["h1", "h2"] {
+        let certificate = w.sign(&w.ca_a, &p, &pair(d), until);
+        iss.install(&controller_a(), &w.grant, first, &certificate)
+            .unwrap();
+    }
+    let binding = heimdall_contract::ids::BindingId::from_random_bytes([0xa1; 16]);
+    assert!(iss.keys().attach_binding(&binding, &w.grant));
+    let lists = || {
+        let mut blobs: Vec<Vec<u8>> = iss
+            .keys()
+            .table()
+            .list(&heimdall_app::ports::SignerEndpoint::Binding(
+                binding.clone(),
+            ))
+            .into_iter()
+            .map(|(blob, _)| blob)
+            .collect();
+        blobs.sort();
+        blobs
+    };
+    let listed = lists();
+    assert_eq!(listed.len(), 2);
+    let key = iss.keys().public_key(&w.grant).unwrap();
+
+    // A route write moves the generation (it narrows nothing of this grant).
+    let now = w.clock.wall();
+    w.store
+        .transaction(|tx| {
+            tx.put_destination_routes(
+                &heimdall_contract::ids::DestinationId::parse("h1").unwrap(),
+                &[heimdall_contract::route::DestinationRoute {
+                    id: heimdall_contract::ids::RouteId::from_random_bytes([0xa2; 16]),
+                    route: heimdall_contract::route::RouteSpec::Direct {
+                        host: "h1.example".into(),
+                        port: Some(2222),
+                    },
+                    exposure: None,
+                    consents: Vec::new(),
+                    identification_timeout_ms: None,
+                }],
+                now,
+            )
+        })
+        .unwrap();
+    let moved = w.generation();
+    assert!(moved > first);
+    for attempt in 0..2 {
+        let refused = iss.prepare(&controller_a(), &w.grant, moved).unwrap_err();
+        // (The variant is matched by its name, so that this binary still builds with RT1's
+        // fix reverted, for test 1's revert proof.)
+        assert_eq!(format!("{refused:?}"), "KeyInstalled", "attempt {attempt}");
+        let e = refused.to_error();
+        assert_eq!(e.code, Code::InternalError);
+        assert_eq!(
+            e.effect_status,
+            heimdall_contract::envelope::EffectStatus::None
+        );
+        assert_eq!(iss.keys().public_key(&w.grant), Some(key.clone()));
+        assert_eq!(iss.keys().certificates(&w.grant).len(), 2);
+        assert_eq!(
+            lists(),
+            listed,
+            "attempt {attempt}: the binding is untouched"
+        );
+    }
+
+    // The certificates expire before the grant does: the key is no longer fully installed,
+    // and a prepare at the current generation re-keys, keeping the binding attached.
+    w.clock.advance(HOUR + MINUTE);
+    let again = iss.prepare(&controller_a(), &w.grant, moved).unwrap();
+    assert_ne!(again.public_key, p.public_key, "a new K_env");
+    assert_eq!(iss.keys().public_key(&w.grant).unwrap().0, moved);
+    assert_eq!(
+        iss.keys().table().binding_grant(&binding),
+        Some(w.grant.clone()),
+        "the binding is still attached"
+    );
+    assert!(
+        lists().is_empty(),
+        "nothing is listed before the new certificates are installed"
+    );
+    let old = ssh_key::PublicKey::from_openssh(&p.public_key).unwrap();
+    assert!(
+        !iss.keys().table().holds_key(&old),
+        "the old K_env is zeroized"
+    );
+    w.good_sample();
+    let until = Timestamp::from_second(plus(w.clock.wall(), 30 * MINUTE).as_second()).unwrap();
+    let mut installed = Vec::new();
+    for d in ["h1", "h2"] {
+        let certificate = w.sign(&w.ca_a, &again, &pair(d), until);
+        iss.install(&controller_a(), &w.grant, moved, &certificate)
+            .unwrap();
+        installed.push(
+            ssh_key::Certificate::from_openssh(certificate.trim())
+                .unwrap()
+                .to_bytes()
+                .unwrap(),
+        );
+    }
+    installed.sort();
+    assert_eq!(lists(), installed, "the binding lists the new certificates");
+}
+
+/// ⟨M08 RT1, test 3; ruling "Narrowing stays the runner's job"; RT1b, the rulings of
+/// 2026-11-29 on Q1 and Q2⟩ **With RT1 in place, a narrowing ends what it reaches, and nothing
+/// else.** An existing grant runs to its bound unless a grant revoke or a fired cutoff ends
+/// it. Each case is a fresh world with two grants on the runner, each issued by a hosted pass
+/// with a binding attached on the runner: the fixture grant (job 1: policy `pol`, issued by
+/// controller A) and job 2's (policy `pol2`, issued by A, or by controller B where B is the
+/// client in question). Then one narrowing, and one more hosted pass of A:
+///
+/// * **job 2's own revoke** (delivered by A): job 2's K_env is gone and its binding lists
+///   nothing;
+/// * **a cutoff of `pol2` that fires** (delivered by A): job 2 expires, its K_env is gone and
+///   its binding lists nothing;
+/// * **`revoke-client` of controller B**, which forwarded and issued job 2 (the runner's
+///   tombstone of the client, ADR-0012 §3.11 step 1): job 2 **keeps signing to its bound**.
+///   A client's revocation closes its sessions and admission, not the grants it caused
+///   (ADR-0012 §7 item 3: "If the first controller is gone, its grants run to their
+///   bounds"); the owner ends them with a grant revoke or a cutoff;
+/// * **a pause of `pol2`** (delivered by A): job 2 **keeps signing to its bound** (ADR-0012
+///   §7 item 2, `policy_pause`: "Running grants continue and new activations are refused").
+///
+/// In every case job 1's binding still lists both certificates with the same K_env, and the
+/// pass re-issues nothing. (Route writes narrow no live grant: test 1.)
+#[tokio::test]
+async fn rt1_a_narrowing_still_ends_what_it_reaches_and_nothing_else() {
+    for case in ["own revoke", "cutoff", "revoke-client", "pause"] {
+        let r = rig().await;
+        r.w.trust(&r.w.ca_a, &controller_a());
+        r.w.trust(&r.w.ca_b, &controller_b());
+        r.w.designate(&controller_a());
+        let a = controller(&r, &controller_a(), Role::Owner);
+        let b = controller(&r, &controller_b(), Role::Owner);
+        record_pin(&a);
+        record_pin(&b);
+        deliver_all(&a, &r);
+        let job2 = hold_another_grant(&r, 0xa3, Some("pol2"));
+        let by_b = case == "revoke-client";
+        deliver_grant(if by_b { &b } else { &a }, &job2);
+        let da = driver(&a);
+        let ia = FixtureIssuer { ca: &r.w.ca_a };
+        let (_, m) = hosted_pass(&da, &a, &r, &ia, 81).await;
+        assert!(m.failed.is_empty(), "{case}: {:?}", m.failed);
+        if by_b {
+            let db = driver(&b);
+            let (_, m) = hosted_pass(&db, &b, &r, &FixtureIssuer { ca: &r.w.ca_b }, 82).await;
+            assert!(m.failed.is_empty(), "{case}: {:?}", m.failed);
+        }
+        let keys = r.w.runner.issuance().keys();
+        let (one, two) = (
+            heimdall_contract::ids::BindingId::from_random_bytes([0xa4; 16]),
+            heimdall_contract::ids::BindingId::from_random_bytes([0xa5; 16]),
+        );
+        assert!(keys.attach_binding(&one, &r.w.grant) && keys.attach_binding(&two, &job2));
+        let listed = binding_lists(&r, &one);
+        assert_eq!(listed.len(), 2, "{case}");
+        assert_eq!(binding_lists(&r, &two).len(), 2, "{case}");
+        let key = keys.public_key(&r.w.grant).unwrap();
+
+        let now = r.w.clock.wall();
+        match case {
+            "own revoke" => {
+                a.produce(&Narrowing::RevokeGrant {
+                    grant: job2.clone(),
+                    grant_generation: r.w.generation(),
+                })
+                .unwrap();
+            }
+            "cutoff" => {
+                a.produce(&Narrowing::Cutoff {
+                    scope: PolicyTarget::Policy {
+                        policy_id: heimdall_contract::ids::PolicyId::parse("pol2").unwrap(),
+                    },
+                    at: now,
+                })
+                .unwrap();
+            }
+            "revoke-client" => {
+                r.w.store
+                    .transaction(|tx| {
+                        tx.revoke_remote_client(
+                            &controller_b(),
+                            heimdall_store::ext_m06::RevocationCause::Revoked,
+                            now,
+                        )
+                        .map(|_| ())
+                    })
+                    .unwrap();
+            }
+            _ => {
+                a.produce(&Narrowing::PausePolicy {
+                    policy: heimdall_contract::ids::PolicyId::parse("pol2").unwrap(),
+                })
+                .unwrap();
+            }
+        }
+        let (_, m) = hosted_pass(&da, &a, &r, &ia, 83).await;
+        assert!(m.issued.is_empty(), "{case}: re-issued {:?}", m.issued);
+        // Job 1: untouched.
+        assert_eq!(r.grant_state(), GrantState::Active, "{case}");
+        assert_eq!(
+            keys.public_key(&r.w.grant),
+            Some(key),
+            "{case}: job 1's K_env"
+        );
+        assert_eq!(binding_lists(&r, &one), listed, "{case}: job 1 still signs");
+        // Job 2: ended by its own narrowing, and only by one that reaches it.
+        let state =
+            r.w.store
+                .transaction(|tx| tx.grant(&job2))
+                .unwrap()
+                .unwrap()
+                .state;
+        let ends = matches!(case, "own revoke" | "cutoff");
+        if ends {
+            assert!(!state.permits_use(), "{case}: job 2 is {state:?}");
+            assert!(keys.public_key(&job2).is_none(), "{case}: job 2's K_env");
+            assert!(
+                binding_lists(&r, &two).is_empty(),
+                "{case}: job 2 signs nothing"
+            );
+        } else {
+            assert_eq!(state, GrantState::Active, "{case}");
+            assert!(keys.public_key(&job2).is_some(), "{case}: job 2's K_env");
+            assert_eq!(
+                binding_lists(&r, &two).len(),
+                2,
+                "{case}: job 2 keeps signing to its bound"
+            );
+        }
+    }
+}
+
+/// ⟨M08 RT1, test 4; ruling item 3; ADR-0012 §4 item 2⟩ **A lifted cutoff, and `resume-issuance`,
+/// leave a live grant's binding listing its certificate.** The fixture grant is issued by a
+/// hosted pass with a binding attached. A cutoff of its policy at a future instant is
+/// delivered by this controller: it removes nothing (the grant runs until that instant, and
+/// the runner ends it there), and although it moved the runner's generation the pass
+/// re-issues nothing. The runner's owner lifts it on the runner (`clear_cutoff`, attended),
+/// and this controller's owner acknowledges the lift (`environment resume-issuance`): the
+/// next pass re-issues nothing either. The binding lists the same certificates throughout.
+/// (A cutoff that fires ends the grant like expiry: nothing of it is issued again, lifted or
+/// not. A re-key that does happen keeps the bindings: test 2.)
+#[tokio::test]
+async fn rt1_a_lifted_cutoff_and_resume_issuance_keep_a_live_grants_binding() {
+    let r = rig().await;
+    r.w.trust(&r.w.ca_a, &controller_a());
+    r.w.designate(&controller_a());
+    let a = controller(&r, &controller_a(), Role::Owner);
+    record_pin(&a);
+    deliver_all(&a, &r);
+    let d = driver(&a);
+    let issuer = FixtureIssuer { ca: &r.w.ca_a };
+    let (report, m) = hosted_pass(&d, &a, &r, &issuer, 91).await;
+    assert_eq!(m.issued.len(), 1, "{:?}", m.failed);
+    let keys = r.w.runner.issuance().keys();
+    let binding = heimdall_contract::ids::BindingId::from_random_bytes([0xa7; 16]);
+    assert!(keys.attach_binding(&binding, &r.w.grant));
+    let listed = binding_lists(&r, &binding);
+    assert_eq!(listed.len(), 2);
+    let key = keys.public_key(&r.w.grant).unwrap();
+    let mut generation = report.authority_generation;
+    let mut check = |what: &str,
+                     report: &heimdall_store::ext_effects::AuthorityReport,
+                     m: &heimdall_app::remote_status_driver::Maintained| {
+        assert!(
+            report.authority_generation > generation,
+            "{what}: the generation moved"
+        );
+        generation = report.authority_generation;
+        assert!(m.issued.is_empty(), "{what}: re-issued {:?}", m.issued);
+        assert!(m.failed.is_empty(), "{what}: {:?}", m.failed);
+        assert_eq!(r.grant_state(), GrantState::Active, "{what}");
+        assert_eq!(keys.public_key(&r.w.grant), Some(key.clone()), "{what}");
+        assert_eq!(
+            binding_lists(&r, &binding),
+            listed,
+            "{what}: the binding still lists"
+        );
+    };
+
+    let cut = a
+        .produce(&Narrowing::Cutoff {
+            scope: PolicyTarget::Policy {
+                policy_id: policy_id(),
+            },
+            at: plus(a.now(), 10 * MINUTE),
+        })
+        .unwrap();
+    let (report, m) = hosted_pass(&d, &a, &r, &issuer, 92).await;
+    assert_eq!(a.pending(), 0, "delivered and acknowledged");
+    check("the cutoff's delivery", &report, &m);
+
+    lift_at_the_runner(
+        &r,
+        PolicyAction::ClearCutoff {
+            policy_id: None,
+            target: Some(PolicyTarget::Policy {
+                policy_id: policy_id(),
+            }),
+        },
+    )
+    .await;
+    assert_eq!(r.policy().cutoff_at, None, "lifted on the runner");
+    let done = resume_issuance_named(
+        &a.store,
+        &r.w.env,
+        std::slice::from_ref(&cut.effect),
+        true,
+        a.now(),
+    )
+    .unwrap();
+    assert_eq!(done["acknowledged"].as_array().unwrap().len(), 1);
+    let (report, m) = hosted_pass(&d, &a, &r, &issuer, 93).await;
+    check("the lift and its acknowledgement", &report, &m);
+}
+
 /// Ruling on `driver` Q2: a local cutoff of **every** policy fans out to every runner this
 /// controller owns, as one pending effect each; the answer lists every runner it was
 /// delivered to and every runner it is still pending on. A profile's, a workspace's or one
@@ -3773,6 +4368,440 @@ async fn a_remotely_issued_grants_binding_lists_the_runners_k_env_identity_only(
     resync_with(&d, &a, &mut s).await;
     assert!(list(socket).await.is_empty(), "nothing after the revoke");
     assert!(effects.materialize(&binding, &spec(&r.w.grant)).is_err());
+    endpoints.stop_all();
+    stop.cancel();
+}
+
+/// ⟨M08 RT1b, the ruling of 2026-11-29 on Q4; ADR-0012 §4 item 2, note of 2026-11-29⟩ **After
+/// a re-key, a login through the binding's files succeeds.** A grant of its own (h1 and h2
+/// under the account the fixture sshd authenticates, on a standing policy of its own, from now
+/// to an hour ahead; the fixture's clock is moved to the host's time first, so a real sshd
+/// accepts its certificates) holds a K_env with h1's certificate only (h2's install never
+/// arrived), and a binding of it is materialized on the runner (its endpoint and its files:
+/// K_env.pub and `cert-h1.pub`). A login to a fixture sshd that trusts the CA for the grant's
+/// principals, with the binding's certificate file as the only identity and its endpoint as
+/// the only agent, succeeds. Then a route write moves the generation, and the
+/// next hosted pass finds h2 not live and issues the grant: the runner re-keys the key that is
+/// not fully installed, keeping the binding, and installs both new certificates. The binding's
+/// files now name the new K_env and its certificates, and a login through each certificate
+/// file succeeds. (Without the re-materialization the files keep naming the replaced key: the
+/// agent lists only the new certificates, and the login fails.)
+#[cfg(unix)]
+#[tokio::test]
+async fn rt1b_after_a_rekey_a_login_through_the_bindings_files_succeeds() {
+    use heimdall_adapters::managed::effects::ManagedEffectsImpl;
+    use heimdall_adapters::managed::files::{BINDING_KEY_FILE, SlotRoot, binding_cert_name};
+    use heimdall_app::ports::{
+        AdapterError, DistributionStart, ManagedEffects as _, MaterializeSource, MaterializeSpec,
+    };
+    use heimdall_contract::ids::{BindingId, DestinationId};
+    use heimdall_contract::provider::EndpointRef;
+    use heimdall_credential::endpoints::EndpointLayout;
+    use heimdall_credential::table::SignerTable;
+    use heimdall_credential::vault::KeyVault;
+    use heimdall_runtime::runner::adapter::{RunnerManagedAdapter, RunnerMaterializer};
+    use heimdall_runtime::service::RunnerBindingEndpoints;
+    use heimdall_testkit::home::{Scratch, find_program};
+    use heimdall_testkit::sshd::{LoopbackSshd, SshdConfig, current_account};
+    use std::path::{Path, PathBuf};
+    use std::sync::Arc;
+
+    /// A signature authority that admits every request (the runner's own gates are not what
+    /// this test is about).
+    struct AdmitAll {
+        gates: heimdall_app::managed::SigningGates,
+        gate: GrantId,
+    }
+    #[async_trait::async_trait]
+    impl heimdall_app::ports::SignatureAuthority for AdmitAll {
+        async fn precheck(
+            &self,
+            _facts: &heimdall_app::ports::SignatureRequestFacts,
+        ) -> Result<(), heimdall_app::ports::SignRefusal> {
+            Ok(())
+        }
+        async fn admit(
+            &self,
+            _facts: &heimdall_app::ports::SignatureRequestFacts,
+        ) -> Result<heimdall_app::managed::SignPermit, heimdall_app::ports::SignRefusal> {
+            let shared = self
+                .gates
+                .admit_shared(&self.gate, Duration::from_secs(1))
+                .await
+                .map_err(|_| heimdall_app::ports::SignRefusal::GateTimeout)?;
+            let time: Arc<dyn heimdall_app::managed::SafeTime> =
+                Arc::new(|| Some(Timestamp::now()));
+            Ok(heimdall_app::managed::SigningGates::permit(
+                shared,
+                heimdall_app::managed::PermitExpiry::new(
+                    plus(Timestamp::now(), HOUR),
+                    tokio::time::Instant::now() + Duration::from_secs(5),
+                ),
+                time,
+            ))
+        }
+    }
+
+    /// Where the runner's service realizes a runner grant's binding: the managed effects,
+    /// and the endpoint already running for the binding when the call created none (as the
+    /// service's materializer answers).
+    struct ViaEffects {
+        effects: Arc<ManagedEffectsImpl>,
+        endpoints: RunnerBindingEndpoints,
+    }
+    impl RunnerMaterializer for ViaEffects {
+        fn materialize(
+            &self,
+            binding: &BindingId,
+            grant: &GrantId,
+        ) -> Result<EndpointRef, AdapterError> {
+            let made = self.effects.materialize(
+                binding,
+                &MaterializeSpec {
+                    generation: 1,
+                    source: MaterializeSource::InstalledKeyOf {
+                        grant: grant.clone(),
+                    },
+                    environment_slots: false,
+                    start: DistributionStart::Forbidden,
+                },
+            )?;
+            made.endpoint
+                .or_else(|| self.endpoints.endpoint(binding))
+                .ok_or(AdapterError::CapabilityUnavailable)
+        }
+
+        fn clear(&self, _grant: &GrantId) -> Result<(), AdapterError> {
+            Ok(())
+        }
+    }
+
+    /// One login to the fixture sshd through a binding's files, with the fixture isolation
+    /// options: a scratch configuration naming only the destination (its address, port and
+    /// account, so the account name stays off the command line), the binding's certificate
+    /// file as the only identity (`CertificateAsIdentityFile`), the binding's endpoint as the
+    /// only agent, the per-run host key pinned, no multiplexing, and nothing of the
+    /// environment but `PATH` and a scratch `HOME`.
+    #[derive(Clone)]
+    struct Login {
+        ssh: PathBuf,
+        dir: PathBuf,
+        agent: String,
+        /// Replaced in the output before it is shown.
+        private: Vec<(String, &'static str)>,
+    }
+    impl Login {
+        fn run(&self, identity: &Path) -> (bool, String) {
+            let out = std::process::Command::new(&self.ssh)
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("HOME", &self.dir)
+                .arg("-F")
+                .arg(self.dir.join("ssh_config"))
+                .args(["-T", "-o", "BatchMode=yes"])
+                .arg("-o")
+                .arg(format!("IdentityFile={}", identity.display()))
+                .args(["-o", "IdentitiesOnly=yes"])
+                .arg("-o")
+                .arg(format!("IdentityAgent={}", self.agent))
+                .args(["-o", "CertificateFile=none"])
+                .arg("-o")
+                .arg(format!(
+                    "UserKnownHostsFile={}",
+                    self.dir.join("known_hosts").display()
+                ))
+                .args(["-o", "GlobalKnownHostsFile=/dev/null"])
+                .args(["-o", "StrictHostKeyChecking=yes"])
+                .args(["-o", "ControlMaster=no", "-o", "ControlPath=none"])
+                .args(["-o", "PreferredAuthentications=publickey"])
+                .args(["-o", "ConnectTimeout=20"])
+                .arg("rt1b-dest")
+                .arg("echo hm-rt1b")
+                .stdin(std::process::Stdio::null())
+                .output()
+                .unwrap();
+            let mut text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            heimdall_testkit::assert_no_canary(&text);
+            let ok = out.status.success() && text.contains("hm-rt1b");
+            for (private, shown) in &self.private {
+                if private.len() >= 2 {
+                    text = text.replace(private.as_str(), shown);
+                }
+            }
+            (ok, text)
+        }
+    }
+
+    let r = rig().await;
+    let ahead = Timestamp::now().as_second() - r.w.clock.wall().as_second();
+    r.w.clock.advance(Duration::from_secs(
+        u64::try_from(ahead).expect("the host's clock is past the fixture's t0"),
+    ));
+    r.w.trust(&r.w.ca_a, &controller_a());
+    r.w.good_sample();
+    let a = controller(&r, &controller_a(), Role::Owner);
+    record_pin(&a);
+    let d = driver(&a);
+    let issuer = FixtureIssuer { ca: &r.w.ca_a };
+
+    // The grant, on a standing policy and profile of its own for h1 and h2 under the
+    // account the fixture sshd authenticates (a binding's signer signs a login only as its
+    // pair's account), and A's record that it delivered it: both pairs, until the grant's end.
+    let account = current_account().expect("the current account name");
+    let mine = |d: &str| heimdall_contract::request::AccessPairRef {
+        destination: DestinationId::parse(d).unwrap(),
+        account: heimdall_contract::ids::AccountName::parse(&account).unwrap(),
+    };
+    let pairs: BTreeSet<_> = ["h1", "h2"].into_iter().map(mine).collect();
+    let now = r.w.clock.wall();
+    let until = plus(now, HOUR);
+    let job = GrantId::from_random_bytes([0xb1; 16]);
+    r.w.store
+        .transaction(|tx| {
+            let scope = heimdall_domain::scope::Scope {
+                pairs: pairs.clone(),
+                capabilities: tx.grant(&r.w.grant)?.unwrap().scope.capabilities,
+            };
+            let profile = heimdall_contract::ids::ProfileId::parse("rt1b").unwrap();
+            let mut definition = tx.profile(&fixture::profile())?.unwrap();
+            definition.id = profile.clone();
+            definition.scope = scope.clone();
+            tx.upsert_profile(&definition)?;
+            let mut own = fixture::policy(&r.w.env, None, 1);
+            own.id = heimdall_contract::ids::PolicyId::parse("rt1b").unwrap();
+            own.profile = profile.clone();
+            own.scope = scope.clone();
+            tx.upsert_policy(&own, false)?;
+            let mut origin = tx.grant_origin(&r.w.grant)?.unwrap();
+            origin.profile = profile;
+            let mut g = tx.grant(&r.w.grant)?.unwrap();
+            g.id = job.clone();
+            g.scope = scope;
+            g.starts_at = now;
+            g.deadline = heimdall_domain::time::Deadline {
+                intent: heimdall_contract::request::DeadlineIntent::Absolute(until.to_string()),
+                resolved_at: now,
+                effective: until,
+            };
+            g.generation = tx.authority_generation()?;
+            g.state = GrantState::Active;
+            tx.insert_grant(&g)?;
+            tx.set_grant_origin(&job, &origin)
+        })
+        .unwrap();
+    a.store
+        .transaction(|tx| {
+            deliver_runner_grant(
+                tx,
+                &a.pin,
+                &job,
+                &pairs,
+                &BTreeSet::from(["permit-pty".to_owned()]),
+                until,
+                now,
+            )
+        })
+        .unwrap()
+        .unwrap();
+
+    // The first K_env, with h1's certificate only.
+    let iss = r.w.runner.issuance();
+    let first = r.w.generation();
+    let prepared = iss.prepare(&controller_a(), &job, first).unwrap();
+    let k1 = iss.keys().public_key(&job).unwrap().1;
+    let soon = Timestamp::from_second(plus(now, 30 * MINUTE).as_second()).unwrap();
+    let h1 = r.w.sign_with(
+        &r.w.ca_a,
+        &k1,
+        &prepared,
+        &mine("h1"),
+        soon,
+        &["permit-pty"],
+        None,
+    );
+    assert!(
+        !iss.install(&controller_a(), &job, first, &h1)
+            .unwrap()
+            .complete
+    );
+
+    // The runner's binding endpoints and managed effects, and its adapter bound to them as
+    // the runner's service binds it (`RunnerManagedAdapter::bind`: the runtime's binder).
+    let dir = tempfile::Builder::new()
+        .prefix("hm-rd")
+        .tempdir_in("/tmp")
+        .unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let stop = tokio_util::sync::CancellationToken::new();
+    let binding = BindingId::from_random_bytes([0xb2; 16]);
+    let (b, g) = (binding.clone(), job.clone());
+    let adapter = RunnerManagedAdapter::new(r.w.store.clone());
+    let endpoints = RunnerBindingEndpoints::new(
+        Arc::clone(&r.w.runner),
+        EndpointLayout::unix(dir.path()).unwrap(),
+        heimdall_ipc::endpoint::ExpectedOwner::Uid(heimdall_ipc::unix::current_uid()),
+        Arc::new(AdmitAll {
+            gates: {
+                let gates = heimdall_app::managed::SigningGates::new();
+                gates.retain(&GrantId::from_random_bytes([0xbf; 16]), &[]);
+                gates
+            },
+            gate: GrantId::from_random_bytes([0xbf; 16]),
+        }),
+        heimdall_credential::signer::SignerLimits::default(),
+        stop.clone(),
+        Arc::new(move |id: &BindingId| (id == &b).then(|| g.clone())),
+    )
+    .with_pending(adapter.pending());
+    let effects = Arc::new(ManagedEffectsImpl::new(
+        SignerTable::new(Arc::new(KeyVault::new())),
+        Arc::new(RunnerOnly(endpoints.clone())),
+        Arc::new(NativeScopes),
+        dir.path().to_path_buf(),
+        SlotRoot {
+            data_dir: dir.path().join("state"),
+            environment: r.w.env.clone(),
+        },
+    ));
+    adapter.bind(
+        Arc::clone(&r.w.runner),
+        Arc::new(ViaEffects {
+            effects: Arc::clone(&effects),
+            endpoints: endpoints.clone(),
+        }),
+    );
+    let made = effects
+        .materialize(
+            &binding,
+            &MaterializeSpec {
+                generation: 1,
+                source: MaterializeSource::InstalledKeyOf { grant: job.clone() },
+                environment_slots: false,
+                start: DistributionStart::Forbidden,
+            },
+        )
+        .unwrap();
+    let agent = made
+        .endpoint
+        .expect("the materialization created the endpoint")
+        .locator;
+    let key_file = made.directory.join(BINDING_KEY_FILE);
+    let cert_file = |d: &str| {
+        made.directory
+            .join(binding_cert_name(&DestinationId::parse(d).unwrap()).unwrap())
+    };
+    let read = |p: &Path| std::fs::read_to_string(p).unwrap().trim().to_owned();
+    assert_eq!(read(&key_file), k1.openssh_line.trim());
+    assert_eq!(read(&cert_file("h1")), h1.trim());
+    assert!(!cert_file("h2").exists());
+
+    // A fixture sshd (account form) that trusts CA A for the grant's two principals.
+    let scratch = Scratch::new().unwrap();
+    let ca_line = r.w.ca_a.public_openssh().unwrap().trim_end().to_owned();
+    let principals = ["h1", "h2"]
+        .map(|d| heimdall_domain::issuance::principal_for(&mine(d)))
+        .join(",");
+    let sshd = LoopbackSshd::start(
+        &scratch,
+        SshdConfig {
+            registry_seed: Some(
+                format!("cert-authority,principals=\"{principals}\" {ca_line}\n").into_bytes(),
+            ),
+            ..SshdConfig::default()
+        },
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let client = scratch.subdir("c").unwrap();
+    std::fs::write(
+        client.join("ssh_config"),
+        format!(
+            "Host rt1b-dest\n  HostName {}\n  Port {}\n  User {account}\n",
+            sshd.host, sshd.port
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        client.join("known_hosts"),
+        format!("{}\n", sshd.host_key_line),
+    )
+    .unwrap();
+    let login = Login {
+        ssh: find_program("ssh").expect("an OpenSSH client"),
+        dir: client,
+        agent: agent.clone(),
+        private: vec![
+            (scratch.path().display().to_string(), "<scratch>"),
+            (dir.path().display().to_string(), "<runtime>"),
+            (account.clone(), "<user>"),
+        ],
+    };
+    let through = |file: PathBuf| {
+        let login = login.clone();
+        tokio::task::spawn_blocking(move || login.run(&file))
+    };
+    let (ok, output) = through(cert_file("h1")).await.unwrap();
+    assert!(
+        ok,
+        "the first K_env's login through the binding's files: {output}"
+    );
+
+    // A route write moves the generation; the next hosted pass issues the grant at it, and
+    // the runner re-keys the key that is not fully installed, keeping the binding.
+    store_two_routes(&r, "h1", 0xb4);
+    assert!(r.w.generation() > first);
+    let (_, m) = hosted_pass(&d, &a, &r, &issuer, 97).await;
+    assert!(m.failed.is_empty(), "{:?}", m.failed);
+    assert_eq!(m.issued.len(), 1);
+    let k2 = iss.keys().public_key(&job).unwrap().1;
+    assert_ne!(k2.fingerprint, k1.fingerprint, "a re-key");
+    assert_eq!(
+        iss.keys().table().binding_grant(&binding),
+        Some(job.clone()),
+        "the binding is kept"
+    );
+    assert_eq!(
+        binding_lists(&r, &binding).len(),
+        2,
+        "its endpoint lists the two new certificates"
+    );
+
+    let (ok, output) = through(cert_file("h1")).await.unwrap();
+    assert!(
+        ok,
+        "after the re-key, a login through the binding's h1 file: {output}"
+    );
+    assert_eq!(
+        read(&key_file),
+        k2.openssh_line.trim(),
+        "the key file names the new K_env"
+    );
+    for d in ["h1", "h2"] {
+        let installed = iss
+            .keys()
+            .certificates(&job)
+            .into_iter()
+            .find(|(p, _)| *p == mine(d))
+            .expect("installed")
+            .1
+            .certificate;
+        assert_eq!(
+            read(&cert_file(d)),
+            installed.trim(),
+            "{d}: the new certificate"
+        );
+    }
+    let (ok, output) = through(cert_file("h2")).await.unwrap();
+    assert!(
+        ok,
+        "after the re-key, a login through the binding's h2 file: {output}"
+    );
     endpoints.stop_all();
     stop.cancel();
 }
@@ -5008,9 +6037,12 @@ mod grant_path {
     /// ⟨M06 W5; M06-W4-R04⟩ A second forwarded `ensure` that attaches to a grant (one of
     /// its pairs, an earlier deadline) does not narrow what this controller delivered for
     /// it: the record keeps both pairs and its expiry. After a pause this controller
-    /// delivered is lifted at the runner and acknowledged here, the next pass re-issues
-    /// for **both** pairs, the first binding's other pair included. An ask that is not
-    /// inside the record still only narrows it.
+    /// delivered is lifted at the runner and acknowledged here, **both** pairs keep their
+    /// certificates, the first binding's other pair included. ⟨M08 RT1; ADR-0012 §4 item 2,
+    /// note of 2026-11-29⟩ The next pass re-issues nothing: a pause leaves running grants
+    /// running (ADR-0012 §7 item 2, `policy_pause`), and the generation its delivery and
+    /// lift moved is not a re-issue trigger. (Before RT1 that pass re-issued for both pairs,
+    /// under a new K_env.) An ask that is not inside the record still only narrows it.
     #[tokio::test]
     async fn a_narrower_second_attach_does_not_narrow_what_the_first_binding_relies_on() {
         let (r, materialized) = runner_rig().await;
@@ -5101,16 +6133,12 @@ mod grant_path {
         resume_issuance_named(&a.store, &r.w.env, named, true, a.now()).unwrap();
         let m = pass(&d, &a, &mut s, &issuer).await;
         assert!(m.failed.is_empty(), "{:?}", m.failed);
-        assert_eq!(m.issued.len(), 1, "the resume re-issues for the grant");
-        let after = serials();
+        assert!(m.issued.is_empty(), "the lift re-issued {:?}", m.issued);
         assert_eq!(
-            after.keys().cloned().collect::<BTreeSet<_>>(),
-            both,
-            "the first binding's other pair was not re-issued"
+            serials(),
+            before,
+            "both pairs keep their certificates, the first binding's other pair included"
         );
-        for pair in &both {
-            assert_ne!(after[pair], before[pair], "{pair:?}: a new certificate");
-        }
 
         // An ask that is not inside the record (another pair) only narrows it.
         let narrowed = a

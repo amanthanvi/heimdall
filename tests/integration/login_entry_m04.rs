@@ -112,6 +112,14 @@ mod macos {
 
         assert_eq!(host.remove().unwrap(), RemoveOutcome::Removed);
         assert!(!plist.exists());
+        // ⟨M08 RT1b⟩ launchd may still show the job for a moment after the bootout: wait for
+        // it to go, bounded (50 × 100 ms), before asserting.
+        for _ in 0..50 {
+            if !loaded(&target) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
         assert!(!loaded(&target), "booted out");
         assert_eq!(
             std::fs::read_to_string(&foreign).unwrap(),
