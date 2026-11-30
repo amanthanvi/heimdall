@@ -138,7 +138,7 @@ use heimdall_contract::ipc::{
 };
 use heimdall_contract::lifecycle::RestoreEpoch;
 use heimdall_contract::remote::Role;
-use heimdall_contract::request::{InteractionMode, ObserveRequest, Request};
+use heimdall_contract::request::{InspectSubject, InteractionMode, ObserveRequest, Request};
 use heimdall_contract::{Code, PROTOCOL_VERSION, SchemaVersion};
 use tokio::sync::broadcast;
 use tokio_util::bytes::{Buf, Bytes, BytesMut};
@@ -903,6 +903,45 @@ fn fence_stamp<D: Dispatcher + ?Sized>(
     Some((request.request_id().cloned(), frame_epoch.unwrap_or(fenced)))
 }
 
+/// ⟨M07 W10 routes1; orchestrator ruling 2026-11-30⟩ `inspect capabilities` lists exactly
+/// what this session's runtime offers to this session's role: the dispatcher's offer
+/// ([`Dispatcher::offered_capabilities`]), read now, when the answer goes out, not at the
+/// hello (today each session's dispatcher fixes its offer when it is built, so the two
+/// agree; reading it here keeps the view right if that changes), filtered by the role's allowed set
+/// ([`capability::for_role`], or [`PENDING_CAPABILITIES`] for a pending client), the same
+/// filter [`negotiate_session`] applies. It is never the session's negotiated set: the view
+/// answers "what could I ask for", not "what did I ask for", and it names no capability a new
+/// hello from this caller would be refused. The app's fixed list is only the session-less
+/// default; this replaces a successful answer's `capabilities` (sorted, as the hello's set
+/// is) and leaves every other key as the app answered it.
+fn offered_to_role<D: Dispatcher + ?Sized>(
+    envelope: &mut Envelope<serde_json::Value>,
+    dispatcher: &D,
+    paired: Option<PairedBinding>,
+) {
+    if envelope.code != Code::Ok {
+        return;
+    }
+    let Some(listed) = envelope
+        .data
+        .get_mut("capabilities")
+        .filter(|v| v.is_array())
+    else {
+        return;
+    };
+    let allowed: &[&str] = if paired.is_some_and(|p| p.pending) {
+        &PENDING_CAPABILITIES
+    } else {
+        capability::for_role(paired.map_or(Role::Owner, |p| p.role))
+    };
+    *listed = dispatcher
+        .offered_capabilities()
+        .into_iter()
+        .filter(|c| allowed.contains(&c.as_str()))
+        .map(serde_json::Value::String)
+        .collect();
+}
+
 const UNNEGOTIATED_SELECTOR: &str =
     "an event type in the filter needs a capability the session did not negotiate";
 
@@ -1416,8 +1455,12 @@ where
                                 } else {
                                     Answered::Read
                                 };
+                                let capabilities_view = matches!(&request, Request::Inspect(r) if r.subject == InspectSubject::Capabilities);
                                 inflight.push(Box::pin(async move {
-                                    let envelope = dispatcher.dispatch_request(&session, request, request_epoch).await;
+                                    let mut envelope = dispatcher.dispatch_request(&session, request, request_epoch).await;
+                                    if capabilities_view {
+                                        offered_to_role(&mut envelope, dispatcher, paired);
+                                    }
                                     Done::Response { seq, kind, answered, envelope }
                                 }));
                                 None

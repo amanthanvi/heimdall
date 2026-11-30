@@ -9968,6 +9968,8 @@ impl Operations {
             // ⟨M03⟩ U0b row 13, phase 2 (wave 4): and the four M03 capabilities.
             // ⟨M08 U2b-2⟩ And `request-epoch/1` (below). The conditional offers (`routes/1`,
             // `transport-iroh/1`, `remote-control/1`, `runner/1`) are not listed.
+            // ⟨M07 W10 routes1⟩ This fixed list is the session-less default: an IPC session
+            // replaces it with its runtime's current offer for the caller's role.
             InspectSubject::Capabilities => {
                 // ⟨rev7; D1, PC2⟩ The typed view (`inspect-capabilities`).
                 let offered = [

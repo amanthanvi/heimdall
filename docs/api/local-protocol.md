@@ -113,7 +113,9 @@ An optionally offered unknown capability can be left out of the intersection.
 A missing required capability or unsupported version is `SCHEMA_UNSUPPORTED`.
 After the hello, a request or subscription that needs a capability the session
 did not negotiate is refused `SCHEMA_UNSUPPORTED` with effect `none` and never
-runs. `inspect capabilities` needs `schema-discovery/1`. `subscribe` and
+runs. `inspect capabilities` needs `schema-discovery/1`. It lists what this
+runtime offers to your role when it answers, which can differ between runtimes
+and roles (for example `runner/1` only on a runner). `subscribe` and
 `observe` of `events` need `events/1`. The `pause`, `resume`, `cutoff` and
 `clear_cutoff` policy actions need `owner-policy/1`. Offer each capability your
 client uses. A paired session whose role cannot hold the capability gets
