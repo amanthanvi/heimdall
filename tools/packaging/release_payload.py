@@ -118,14 +118,32 @@ def build_section(commit, tested, base=None):
 def git(*args, cwd=REPO, binary=False):
     """`git <args>` in `cwd` (this checkout): its standard output (bytes when `binary`), or
     None when it fails. No inherited GIT_* variable (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE,
-    GIT_OBJECT_DIRECTORY, ...) can point it at another repository or object store."""
+    GIT_OBJECT_DIRECTORY, ...) can point it at another repository or object store. Text mode
+    translates newlines, so anything that carries repository paths (`-z` listings) is read
+    with `binary` and split with `paths`; an argument that cannot be encoded fails (None)."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
     try:
         out = subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True,
                              text=not binary, check=False, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
     return out.stdout if out.returncode == 0 else None
+
+
+def paths(listing):
+    """The entries of a `-z` Git listing read as bytes, each decoded losslessly (UTF-8 with
+    surrogateescape, so a CR stays a CR and invalid bytes round-trip back to Git)."""
+    return [p.decode("utf-8", "surrogateescape") for p in listing.split(b"\0") if p]
+
+
+# A repository path holding a control character is refused by checks A and B: Git's text
+# output and terminals cannot show it faithfully (a CR path decoded as text names an LF path).
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def shown(path):
+    """A repository path as it may appear in a message: escaped unless printable."""
+    return path if path.isprintable() else ascii(path)
 
 
 def first_parent(commit, git=git):
@@ -327,15 +345,17 @@ def cargo_license_change(git, tested, base):
 def check_a(git, tested, base):
     """Check A: no executable input changes from the tested commit to the release base, but
     for the Cargo.toml license line. The problems."""
-    changed = git("diff", "--name-only", "--no-renames", "-z", tested, base)
+    changed = git("diff", "--name-only", "--no-renames", "-z", tested, base, binary=True)
     if changed is None:
         return [f"the diff from the tested commit {tested} to the release base {base} cannot be read"]
-    problems = []
-    for path in sorted(p for p in changed.split("\0") if p and executable_input(p)):
+    problems = [f"{ascii(p)}: a path with a control character changed between the tested commit "
+                f"{tested} and the release base {base} (check A)"
+                for p in sorted(paths(changed)) if CONTROL.search(p)]
+    for path in sorted(p for p in paths(changed) if executable_input(p) and not CONTROL.search(p)):
         if path == "Cargo.toml":
             problems += cargo_license_change(git, tested, base)
         else:
-            problems.append(f"{path}: an executable input changed between the tested commit "
+            problems.append(f"{shown(path)}: an executable input changed between the tested commit "
                             f"{tested} and the release base {base} (check A)")
     return problems
 
@@ -364,26 +384,32 @@ def check_b(git, record, tested, base):
     target = record.get("target")
     if not isinstance(target, str) or not TARGET.fullmatch(target):
         return [f"{RECORD}: it names no target"]
-    listing = git("ls-tree", "-r", "-z", "--full-tree", base, "--", ARTIFACTS)
+    listing = git("ls-tree", "-r", "-z", "--full-tree", base, "--", ARTIFACTS, binary=True)
     if listing is None:
         return [f"the tested build records at the release base {base} cannot be listed"]
     name = re.compile(re.escape(ARTIFACTS) + r"[^/]+/" + re.escape(f"{target}.{RECORD}"))
     builds = []
-    for entry in filter(None, listing.split("\0")):
-        meta, _, path = entry.partition("\t")
+    entries = [entry.partition("\t") for entry in paths(listing)]
+    control = sorted(path for _, _, path in entries if CONTROL.search(path))
+    if control:
+        return [f"{ascii(path)}: a path with a control character under {ARTIFACTS} at the release "
+                f"base {base} (check B)" for path in control]
+    for meta, _, path in entries:
         if not name.fullmatch(path):
             continue
         mode, kind, oid = (meta.split() + ["", "", ""])[:3]
         if mode != "100644" or kind != "blob":
-            return [f"{path}: a tested build record that is not a regular file (mode {mode})"]
-        history = (git("log", "--format=%H", "--no-renames", base, "--", path) or "").split()
+            return [f"{shown(path)}: a tested build record that is not a regular file (mode {mode})"]
+        # The exact path (as listed, byte for byte), as a literal pathspec: no glob, no magic.
+        history = (git("--literal-pathspecs", "log", "--format=%H", "--no-renames", base, "--", path)
+                   or "").split()
         if len(history) != 1 or git("merge-base", "--is-ancestor", tested, history[0]) is None:
-            return [f"{path}: a tested build record changed after it was added, or added "
+            return [f"{shown(path)}: a tested build record changed after it was added, or added "
                     f"before the tested commit {tested}"]
         try:
             data = json.loads(git("cat-file", "blob", oid, binary=True) or b"")
         except ValueError:
-            return [f"{path}: a tested build record cannot be read"]
+            return [f"{shown(path)}: a tested build record cannot be read"]
         if isinstance(data, dict) and data.get("commit") == tested and data.get("target") == target:
             builds.append(output_set(data))
     if not builds:

@@ -1174,6 +1174,37 @@ def self_test():
         flow_case("two T records that disagree", "malformed or disagree",
                   mid=dict(records, **{t_record.replace("fixture", "fixture-2"): json.dumps(
                       {"commit": T, "target": target, "outputs": [{"path": "heimdall", "sha256": "1" * 64}]}).encode()}))
+        # Paths with control characters (the re-check of fd6b103f): refused anywhere in the
+        # T..X diff (check A) and anywhere under the artifacts at X (check B), escaped.
+        for ch, label in (("\r", "CR"), ("\n", "LF"), ("\t", "TAB")):
+            for path in (f"crates/x/src/a{ch}b.rs", f"docs/a{ch}b.md"):
+                flow_case(f"check A: a {label} path, {path.split('/')[0]}/", ascii(path) +
+                          ": a path with a control character changed", x=dict(good_x, **{path: b"x\n"}))
+            path = t_record.replace("m08-archives-fixture", f"m08{ch}dir")
+            flow_case(f"check B: a {label} path under the artifacts", ascii(path) +
+                      ": a path with a control character under", mid=dict(records, **{path: tested_build}))
+        # The reviewer's decoy: an LF path added once after T (not T's build), and a CR path
+        # added with T's outputs and then rewritten to other outputs. Text decoding turned the
+        # CR path into the LF one, whose history is one commit, and accepted the rewrite.
+        attacker = json.dumps({"commit": T, "target": target,
+                               "outputs": [{"path": "heimdall", "sha256": "a" * 64}]}).encode()
+        lf_path = t_record.replace("m08-archives-fixture", "m08\ndir")
+        cr_path = t_record.replace("m08-archives-fixture", "m08\rdir")
+        decoy = {lf_path: json.dumps({"commit": "f" * 40, "target": target, "outputs": []}).encode(),
+                 cr_path: tested_build}
+        flow_case("check B: the CR/LF decoy with a rewritten CR record", "a path with a control character under",
+                  mid=decoy, x=dict(good_x, **{cr_path: attacker}),
+                  record=lambda r: dict(r, outputs=[{"path": "heimdall", "sha256": "a" * 64}]))
+        # And the history check itself reads the CR path exactly: two commits, not the LF one's.
+        checks += 1
+        decoy_x = commit(commit(T, decoy), {cr_path: attacker})
+        listed = [e.partition("\t")[2] for e in PAYLOAD["paths"](
+            flow_git("ls-tree", "-r", "-z", decoy_x, "--", PAYLOAD["ARTIFACTS"], binary=True))]
+        counts = {path: len((flow_git("--literal-pathspecs", "log", "--format=%H", "--no-renames", decoy_x,
+                                      "--", path) or "").split()) for path in listed}
+        if counts.get(cr_path) != 2 or counts.get(lf_path) != 1:
+            bad += 1
+            print(f"self-test FAILED: the CR record's history is not read exactly: {counts}")
         # The notes (finding 4): the exact section, at the end.
         flow_case("the notes missing X", "does not end with the \"This build\" section",
                   notes=lambda x1, t, x: PAYLOAD["build_section"](x1, t))

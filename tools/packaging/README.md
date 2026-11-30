@@ -116,6 +116,10 @@ Under `--candidate` the verifier refuses the archive unless:
    staged release notes end, apart from trailing whitespace, with exactly the "This build"
    section naming the archive's commit, the release base and the tested commit.
 
+Checks A and B refuse any path holding a control character (`\x00`–`\x1f`, `\x7f`) in the
+T..X diff or under `tests/evidence/artifacts/` at X, named escaped. They read Git's `-z`
+listings as bytes and pass each path back to Git exactly, as a literal pathspec.
+
 When T is X, checks A and B have nothing to compare, the notes' section is the unamended
 two-bullet one, and the flow is the unamended one. Rehearsal (non-candidate) archives are built
 and checked as before. The verifier's Git calls drop every inherited `GIT_*` variable and run in
