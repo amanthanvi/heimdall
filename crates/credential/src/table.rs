@@ -1,8 +1,9 @@
 //! The signer table (ADR-0008 D2 items 6–7, the credential-instance state machine on
 //! the signer's side; m03-plan U2 `SignerTable`): key registration, certificate
 //! installation against the published entry, materialization per binding, grant
-//! destruction, and the identity listing of each endpoint kind (at most
-//! [`MAX_LISTED`], comments `heimdall:<grant-short>`, never a label).
+//! destruction, ⟨M08 RT1⟩ a runner re-issue's re-key that keeps the grant's endpoints
+//! attached ([`SignerTable::rekey_grant`]), and the identity listing of each endpoint kind
+//! (at most [`MAX_LISTED`], comments `heimdall:<grant-short>`, never a label).
 //!
 //! **What each endpoint lists** (D2 item 2 as amended by F17 and reading R4/R3):
 //!
@@ -548,6 +549,61 @@ impl SignerTable {
         })
     }
 
+    /// ⟨M08 RT1; ADR-0012 §4 item 2⟩ Replace `grant`'s K_env with a freshly generated one
+    /// (`slot`, `pub_info`, for `pairs`), as [`Self::register`] would register it, while
+    /// **every endpoint attached to the grant stays attached**: its binding attachments
+    /// (each with the pairs it is limited to) and its environment listings are kept, so
+    /// each lists the new key's certificates once they are installed, and nothing before.
+    /// The old key's certificates are dropped and its K_env is zeroized in the vault. A grant
+    /// with no key registered is simply registered. A runner's re-issue at a new generation is
+    /// the one caller (`heimdall_runtime::runner::issuance`); a grant that ends goes through
+    /// [`Self::destroy_grant`], which detaches everything.
+    ///
+    /// # Errors
+    /// [`RegisterRefusal`] (other than `AlreadyRegistered`, which a re-key never is); nothing
+    /// changes: the old key, its certificates and its attachments stay as they were.
+    pub fn rekey_grant(
+        &self,
+        grant: &GrantId,
+        slot: VaultSlot,
+        pub_info: PublicKeyInfo,
+        pairs: &[AccessPair],
+    ) -> Result<KeyRegistration, RegisterRefusal> {
+        if pairs.is_empty() {
+            return Err(RegisterRefusal::NoPairs);
+        }
+        if self.inner.vault.public_key(&slot).as_ref() != Some(&pub_info) {
+            return Err(RegisterRefusal::SlotMismatch);
+        }
+        let key = pub_info
+            .public_key()
+            .map_err(|_| RegisterRefusal::SlotMismatch)?;
+        let certs = GrantCertificates::new(&key).map_err(|_| RegisterRefusal::SlotMismatch)?;
+        let registration = KeyRegistration {
+            public_key: pub_info.openssh_line.clone(),
+            fingerprint: pub_info.fingerprint.clone(),
+            slot: slot.to_hex(),
+        };
+        let old = self.lock().grants.insert(
+            grant.clone(),
+            GrantKey {
+                slot,
+                public: pub_info,
+                comment: grant_comment(grant),
+                pairs: pairs.iter().cloned().collect(),
+                certs,
+                installed: BTreeMap::new(),
+                state: CredentialState::Pending,
+            },
+        );
+        if let Some(old) = old
+            && old.slot != slot
+        {
+            self.inner.vault.destroy(&old.slot);
+        }
+        Ok(registration)
+    }
+
     /// The instance state the table holds for `grant` (`pending` or `installed`;
     /// `None` once destroyed or never registered).
     #[must_use]
@@ -700,6 +756,21 @@ impl SignerTable {
     #[must_use]
     pub fn binding_grant(&self, binding: &BindingId) -> Option<GrantId> {
         self.lock().bindings.get(binding).cloned()
+    }
+
+    /// ⟨M08 RT1b⟩ The bindings attached to `grant`, in binding order, each with the pairs it
+    /// is limited to ([`Self::attach_binding_pairs`]; `None`: every pair of the grant).
+    #[must_use]
+    pub fn bindings_of(&self, grant: &GrantId) -> Vec<(BindingId, Option<BTreeSet<AccessPair>>)> {
+        let s = self.lock();
+        let mut out: Vec<(BindingId, Option<BTreeSet<AccessPair>>)> = s
+            .bindings
+            .iter()
+            .filter(|(_, g)| *g == grant)
+            .map(|(b, _)| (b.clone(), s.binding_pairs.get(b).cloned()))
+            .collect();
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
     }
 
     /// Materialize `binding` for `pairs` into the environment listing (ADR-0008 D10

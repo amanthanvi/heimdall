@@ -560,6 +560,37 @@ have landed.
     its `access ensure`), not to the serving runner the test stops.
   - **Routing (orchestrator ruling):** this is the managed signing path, which is a 1.0 path. Because
     main fails too, it doesn't hold W4. It must be green, or `deferred_with_decision`, before rc.1.
+- **RT1 (after the W4 merge): the routes_trust defect is found and fixed.** Branch `m08/rt1`. The rulings are
+  `rt1-ruling.md` and `rt1-q-rulings.md` (orchestrator, 2026-11-29). The author is Claude Opus; the re-check is Grok via
+  Cursor.
+  - **The mechanism (diagnosis, Opus).** Any write that moves a runner's authority generation arms it: a route write,
+    another grant's revoke, a client rotation. The next 30 s controller pass then re-issued every live grant, because
+    `maintain` counted a certificate live only at the current generation. The runner's `prepare` called
+    `destroy_grant`, which emptied every binding endpoint while the grant stayed `active`. Plain SSH reaches it, and
+    it predates W4.
+  - **The fix:**
+    - a moved generation is not a re-issue trigger (ADR-0012 §4 item 2, dated note);
+    - `prepare` refuses (`KeyInstalled`) to replace a fully installed key;
+    - a re-key of a key that isn't fully installed keeps its bindings, and their files are written again at the
+      completing install.
+  - **Narrowing stays the runner's.** A grant revoke and a fired cutoff end their grant. Client revocation and a
+    policy pause leave a running grant signing to its bound, and `limitations.md` says so.
+  - **The re-check found no blocking finding.** It ran both revert proofs itself (tests 1 and 5), and Q4's file-login
+    test fails with the fix reverted. 7a holds: the window between re-key and completing install fails closed. 7b holds:
+    a failed rewrite can't leave files that log in with a key the grant no longer holds.
+    - **N1 (non-blocking):** nothing retries a failed rewrite. That binding's files keep naming the replaced key and a
+      login through them fails closed, while its endpoint lists the new certificates. The comment that claimed a retry
+      is corrected.
+  - **Post-1.0:**
+    - **Q5:** an ended grant stays in the controller's delivered set, and each pass gets `CREDENTIAL_EXPIRED`. That
+      answer doesn't tell an ended grant from a transient one, the report carries no grant states, and the store has no
+      per-grant delete. A fix would touch about four crates and needs a contract decision.
+    - **`tests/native/m02/refresh-inventory.sh:74-77`:** a `jq` filter errors and is skipped. The feature-unit lib tests
+      then stay in `build.json`, so the inventory requires too many tests on that platform: the failure is visible and
+      hides nothing. If the plan §10 `--features iroh` matrix run goes through that branch, fix the filter before that
+      run.
+  - **The regenerated M06 inventory** adds 48 W4-era tests. Native runs of record use it from the RT1 tip on.
+  - **W4-T1's four sibling waits:** no change. They already settle through `wait_settled` since SEC-4 item 5.
 
 **H13's reader side and M07.** H13 is one change, owned by U2b-2. Its readers today are M07's:
 - the TUI's request paths (`crates/heimdall/src/tui/worker.rs`, `tui/m05.rs`, `tui/m07.rs`);

@@ -66,23 +66,41 @@
         ],
         "e2e_exit_m06": [
           "a24_runner_without_controller",
-          "connect_on_a_runner_is_a_clean_launch"
+          "connect_on_a_runner_is_a_clean_launch",
+          "rt1_revoking_job_2_leaves_job_1_signing"
         ],
         "heimdall_runtime-unit": [
           "runner::launch::tests::a_real_child_gets_exactly_the_pass_list_and_never_the_parents_agent"
         ],
         "integration_controller_driver_m06": [
+          "a_cutoff_fired_under_a_fast_clock_survives_the_correction",
+          "a_cutoff_fired_under_a_forward_jump_survives_the_correction",
+          "a_cutoff_fired_under_uncertain_time_at_the_owners_instant_is_reported",
+          "a_cutoff_fired_under_uncertain_time_ends_an_anchored_grant_with_cutoff_reason_status_and_readiness",
           "a_cutoff_fired_under_uncertain_time_stays_fired_and_says_why",
           "a_cutoff_of_every_policy_fans_out_to_every_owned_runner",
           "a_delivered_cutoff_of_every_policy_holds_whatever_the_runner_reports",
           "a_delivered_cutoff_that_fired_blocks_outright_whatever_the_report_shows",
           "a_lift_the_report_shows_reopens_issuance_only_once_it_is_acknowledged",
+          "a_lifted_early_cutoff_stops_showing_in_status_and_doctor",
           "a_local_narrowing_of_a_runners_grant_or_policy_is_one_pending_effect",
+          "a_narrowed_delivered_grant_while_signing_voids_the_publication",
           "a_prepare_answer_stripped_of_its_policy_cannot_pass_a_pause",
+          "a_receipt_whose_body_does_not_match_its_effect_leaves_it_pending",
           "a_remotely_issued_grants_binding_lists_the_runners_k_env_identity_only",
+          "a_reported_tombstone_for_another_runners_grant_writes_nothing",
           "a_reported_tombstone_is_recorded_without_any_counted_history",
           "a_revoke_naming_a_stale_generation_still_revokes_the_grant",
+          "a_runner_removed_while_signing_voids_the_publication",
+          "a_runners_report_tombstones_only_the_grants_delivered_to_that_runner",
+          "a_runners_report_with_ids_outside_their_generated_form_is_refused_and_never_stored",
           "a_session_that_skips_the_report_cannot_prepare_or_install",
+          "a_signature_delayed_past_the_bound_voids_the_publication",
+          "a_source_policy_paused_while_signing_voids_the_publication",
+          "a_source_policy_revised_while_signing_voids_the_publication",
+          "another_controllers_cutoff_that_fired_early_blocks_reserve_and_publish",
+          "another_controllers_fired_cutoff_blocks_a_policy_created_after_it",
+          "early_cutoff_wording_distinguishes_early_from_owners_instant",
           "grant_path::a_forwarded_ensure_beyond_the_runners_policy_waits_for_a_runner_local_decision",
           "grant_path::a_forwarded_ensure_names_its_pairs_and_its_deadline",
           "grant_path::a_forwarded_ensure_waits_for_its_issuer_and_is_signed_within_its_record",
@@ -96,12 +114,45 @@
           "grant_path::after_a_lifted_cutoff_a_reissue_replaces_the_certificate_the_cutoff_removed",
           "grant_path::an_omitted_scope_is_resolved_from_the_controllers_own_profile",
           "grant_path::the_runners_local_owner_naming_a_trusted_ca_gets_a_pending_grant_only",
+          "grant_path::w4_rf3b_an_absolute_deadline_at_the_mark_plus_the_window_is_refused",
+          "grant_path::w4c_r4_a_relative_deadline_after_a_tolerated_rollback_ends_at_raw_plus_span",
+          "hostile_text::a_runners_refusal_text_reaches_no_record_status_or_log",
           "remote_issuance_runs_only_after_the_barrier_and_only_for_the_issuer",
+          "rt1_a_lifted_cutoff_and_resume_issuance_keep_a_live_grants_binding",
+          "rt1_a_moved_authority_generation_never_reissues_a_live_grant",
+          "rt1_a_narrowing_still_ends_what_it_reaches_and_nothing_else",
+          "rt1_prepare_never_replaces_a_fully_installed_key_and_a_rekey_keeps_the_bindings",
+          "rt1b_after_a_rekey_a_login_through_the_bindings_files_succeeds",
+          "sec5_ensure_ingress::a_grant_id_delivered_to_another_runner_is_refused_at_every_delivery_path",
+          "sec5_ensure_ingress::a_runners_ensure_data_is_screened_at_remote_ingress",
+          "sec5_ensure_ingress::a_runners_operation_id_is_relayed_only_in_its_generated_form",
+          "sec5_ensure_ingress::forward_ensure_refuses_a_runner_grant_id_matching_a_local_grant",
+          "sec5_ensure_ingress::submit_ensure_refuses_a_runner_grant_id_matching_a_local_grant",
           "source_b_needs_every_pair_inside_one_personal_policy",
           "source_b_needs_the_deadline_inside_the_policys_lifetime_and_cutoff",
           "the_hosted_pass_issues_for_delivered_grants_and_records_failures",
           "the_prepared_policy_lets_the_barrier_refuse_a_paused_scope_before_reserving",
-          "the_runners_answer_only_narrows_what_this_controller_delivered"
+          "the_runners_answer_only_narrows_what_this_controller_delivered",
+          "w4_rf3::item6_a_delivery_with_off_form_ids_is_refused_and_stores_nothing",
+          "w4_rf3::rf3b::a_paired_sessions_narrowing_part_is_applied_before_its_lift_refusal",
+          "w4_rf3::rf3b::a_redelivery_after_a_reconcile_keeps_the_coverage_and_a_partial_clear_is_refused",
+          "w4_rf3::rf3b::a_removed_covered_policy_does_not_block_the_whole_effect_lift",
+          "w4_rf3::rf3b::the_whole_effect_clear_reaches_covered_policies_reconciled_out_of_its_scope",
+          "w4_rf3::w4c_r1_a_clear_of_the_whole_covered_set_names_the_effect",
+          "w4_rf3::w4c_r1_a_partial_clear_cannot_reopen_a_covered_policy",
+          "w4_rf3::w4c_r1_a_targeted_partial_clear_and_its_approval_are_refused",
+          "w4_rf3::w4c_r1_editing_a_covered_policy_keeps_its_delivered_cutoff",
+          "w4_rf3::w4c_r2_a_targeted_lift_with_a_narrowing_part_is_approvable",
+          "w4_rf3::w4c_r3_the_narrowing_part_is_applied_before_a_whole_effect_refusal",
+          "w4_rf3::w4c_r4_a_tolerated_rollback_does_not_withdraw_a_grant_its_window_covers",
+          "w4_rf3::w4c_r4_new_decision_instants_use_the_raw_reading",
+          "w4c3_legacy_cutoff_requires_a_named_lift",
+          "w4c3_one_policy_cannot_lift_a_coalesced_cutoff",
+          "w4c3_one_policy_cannot_lift_a_shared_cutoff",
+          "w4c3_targeted_cutoff_requires_a_named_lift",
+          "w4c4_interruption_after_cutoff_commit_keeps_the_fire_on_redelivery",
+          "w4c6_a_reached_cutoff_stays_reached_during_a_tolerated_rollback",
+          "w4c7_another_workspaces_fire_does_not_explain_a_grant_expiry"
         ],
         "integration_issuer_remote_m06": [
           "a_remote_reservation_is_signed_when_every_condition_holds",
@@ -125,6 +176,7 @@
           "issuance_is_pinned_to_its_issuer_with_the_install_checks",
           "only_a_paired_controller_is_served",
           "readiness_reports_the_earliest_bound_and_the_residuals",
+          "s3_05_time_sample_is_not_kept_when_commit_fails",
           "the_runner_binding_endpoint_serves_only_runner_owned_keys",
           "time_uncertain_without_a_qualifying_sample"
         ],
@@ -153,6 +205,7 @@
         "e2e_environment_cli_m06": [
           "environment_commands_use_the_controller_records_under_the_instance_lock",
           "m06_help_goldens",
+          "oversized_authority_report_wording_is_shown_by_status_and_doctor",
           "show_key_creates_k_mgmt_once_and_a_locked_store_refuses"
         ],
         "e2e_exit_m06": [
@@ -234,6 +287,7 @@
         "heimdall_transport_iroh-unit": [
           "admission::tests::channel_authority_revoke_and_eof",
           "admission::tests::empty_allowlist_is_refused",
+          "e2e_tests::an_invalid_allowlist_entry_is_skipped_and_reported_and_the_rest_are_served",
           "e2e_tests::dial_and_serve_do_not_depend_on_stdin",
           "e2e_tests::direct_endpoint_close_with_a_live_connection_is_bounded",
           "e2e_tests::lease_loss_closes_every_stream_and_ends_the_server",
@@ -387,11 +441,19 @@
       "linux",
       "macos"
     ],
+    "e2e_exit_m06::rt1_revoking_job_2_leaves_job_1_signing": [
+      "linux",
+      "macos"
+    ],
     "e2e_exit_m06::t06_second_controller": [
       "linux",
       "macos"
     ],
     "integration_controller_driver_m06::a_remotely_issued_grants_binding_lists_the_runners_k_env_identity_only": [
+      "linux",
+      "macos"
+    ],
+    "integration_controller_driver_m06::rt1b_after_a_rekey_a_login_through_the_bindings_files_succeeds": [
       "linux",
       "macos"
     ],
@@ -424,5 +486,5 @@
     "linux",
     "windows"
   ],
-  "sources_sha256": "099599a5ab59bca06b61064cd5813a6a973f8ff9ba517c06948e3c02b340c0ec"
+  "sources_sha256": "35b84e46f89962842943666be703f0bd02941b84e208df53abbf4821e5b2ef43"
 }
