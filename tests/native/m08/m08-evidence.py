@@ -38,6 +38,10 @@ M08 additions:
     `build_host_paths` entries. The earlier index is never edited. A rename whose old name is not
     an exact test of the group, or with no reason, stops every mode (exit 2); the section's
     `reused` note keeps the rename and its reason.
+  * **Exact names a scanned platform alone has** (C4+; install_scan_exact). An exact name that
+    names no build-host test resolves to the one test a platform scan found in that target's
+    cross-built binary, as a pattern's platform-only match does (`platform_extra`,
+    `platform_only`); a name no scan has still resolves to nothing.
   * **Row labels in the exit record.** The exit record (case_id `m08-exit-claims`) holds every
     section's rows; each copy's platform reads `<platform label> · <section id>`, so a matrix
     binding (tools/release/matrix.py `selected_subrow`) selects exactly one row per section and
@@ -372,6 +376,81 @@ def install_reuse():
 
 
 install_reuse()
+
+
+# --- exact names a scanned platform alone has ------------------------------------------------
+
+
+def install_scan_exact():
+    """⟨M08 C4+⟩ An exact case-index name (full or last segment, never a pattern) that names no
+    test on the build host resolves to a test a platform scan found in that target's cross-built
+    binary (platform-tests.py `extra`: a function of the binary's own crate whose name is a
+    `#[test]` of its own sources), and to nothing else. The M02 generator resolves exact names on
+    the build host only, so a `#[cfg(windows)]` test named exactly (M01's A29, which M08 reuses,
+    and M08's own LIMITS, RESIDUALS and A29 entries) could never resolve on the macOS build host.
+    Such a name goes where a pattern's platform-only match goes: the section's `platform_extra`
+    for each platform whose scan has it, and `platform_only` with those platforms. A name that
+    matches no scanned test still resolves to nothing (the M02 refusal, unchanged), and one that
+    matches two scanned tests is ambiguous."""
+    original = ev.build_inventory
+
+    def build_inventory(index, lister, host, scans=None, digest=None):
+        scans = scans or {}
+        listed = {}
+
+        def memo(target):
+            if target not in listed:
+                listed[target] = list(lister(target) or [])
+            return listed[target]
+
+        child = set(index.get("child_entries", {}))
+        scenario = index.get("scenario_targets", {})
+        reduced = copy.deepcopy(index)
+        found, problems = [], []
+        for kind, sid, spec, _ in ev.sections(reduced):
+            for target, raw in list(spec.items()):
+                if target in scenario or raw == "*":
+                    continue
+                keep = []
+                for item in raw:
+                    names = [n for n in memo(target) if f"{target}::{n}" not in child]
+                    if ev.is_pattern(item) or any(ev.matches(item, n) for n in names):
+                        keep.append(item)
+                        continue
+                    hits = {}
+                    for plat, rep in scans.items():
+                        for n in (rep.get(target) or {}).get("extra", []):
+                            if ev.matches(item, n) and f"{target}::{n}" not in child:
+                                hits.setdefault(n, set()).add(plat)
+                    if len(hits) > 1:
+                        problems.append(f"{sid}: {target}::{item} is ambiguous on the scanned platforms "
+                                        f"({len(hits)} tests)")
+                    elif hits:
+                        (name, plats), = hits.items()
+                        found.append((sid, target, name, plats))
+                        continue
+                    keep.append(item)
+                spec[target] = keep
+        try:
+            inv = original(reduced, memo, host, scans, digest)
+        except ev.InventoryError as e:
+            raise ev.InventoryError("; ".join([str(e)] + problems)) from None
+        if problems:
+            raise ev.InventoryError("; ".join(problems))
+        for sid, target, name, plats in found:
+            for plat in plats:
+                lst = inv["platform_extra"].setdefault(sid, {}).setdefault(plat, {}).setdefault(target, [])
+                if name not in lst:
+                    lst.append(name)
+                    lst.sort()
+            key = f"{target}::{name}"
+            inv["platform_only"][key] = sorted(set(inv["platform_only"].get(key, [])) | plats)
+        return inv
+
+    ev.build_inventory = build_inventory
+
+
+install_scan_exact()
 
 
 # --- index checks -----------------------------------------------------------------------

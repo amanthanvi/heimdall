@@ -16,6 +16,10 @@ What is pinned:
     windows; a missing index or group is an error; ⟨phase B⟩ a renamed test is read under its new
     name with its platform_only, child and platform_required entries, and a stale or unreasoned
     rename is an error;
+  * ⟨C4+⟩ an exact name only a platform scan has (a `#[cfg(windows)]` test on the macOS build host)
+    resolves from that scan's test list into platform_extra and platform_only for that platform
+    alone; a name no scan has still resolves to nothing, and one two scanned tests match is
+    ambiguous;
   * the index checks refuse a linked record outside tests/evidence/m08-*.json and an account
     outside developer, fresh-account and clean-machine, and ⟨phase B⟩ an observation target a
     reference pulls in that the index's own list (what run-macos.sh reads) lacks;
@@ -189,6 +193,53 @@ class Reuse(unittest.TestCase):
             self.expand({"reuse": [{"index": "e.json", "group": "NOPE"}]})
         with self.assertRaises(m08.ReuseError):
             self.expand({"reuse": [{"index": "e.json"}]})
+
+
+class ScanExact(unittest.TestCase):
+    """⟨C4+⟩ An exact name only a platform scan has (m08-evidence.py install_scan_exact)."""
+
+    def setUp(self):
+        self.index = base_index()
+        self.index["groups"]["W"] = {"declared_platforms": ["macos", "linux", "windows"], "tests": {
+            "t-unit": ["shared", "windows::tests::win_full", "win_leaf"]}}
+        self.listed = {"t-unit": ["shared", "unix_only"]}
+        self.scans = {
+            "linux": {"t-unit": {"present": 2, "absent": [], "extra": []}},
+            "windows": {"t-unit": {"present": 1, "absent": ["unix_only"],
+                                   "extra": ["windows::tests::win_full", "fs::tests::win_leaf"]}}}
+
+    def build(self, index=None, scans=None):
+        return ev.build_inventory(index or self.index, lambda t: self.listed.get(t, []), "macos",
+                                  self.scans if scans is None else scans, "d")
+
+    def test_a_name_only_the_windows_scan_has_resolves_there_alone(self):
+        inv = self.build()
+        self.assertEqual(inv["groups"]["W"]["tests"], {"t-unit": ["shared"]})
+        self.assertEqual(inv["platform_extra"]["W"], {"windows": {"t-unit": ["fs::tests::win_leaf",
+                                                                             "windows::tests::win_full"]}})
+        self.assertEqual(inv["platform_only"]["t-unit::windows::tests::win_full"], ["windows"])
+        self.assertEqual(inv["platform_only"]["t-unit::fs::tests::win_leaf"], ["windows"])
+        self.assertEqual(ev.check_inventory(self.index, inv), [])
+        self.assertEqual([n for _, n in ev.required(self.index, inv, "groups", "W", "windows")],
+                         ["shared", "fs::tests::win_leaf", "windows::tests::win_full"])
+        self.assertEqual([n for _, n in ev.required(self.index, inv, "groups", "W", "linux")], ["shared"])
+
+    def test_a_name_no_scan_has_still_refuses(self):
+        self.index["groups"]["W"]["tests"]["t-unit"].append("windows::tests::nowhere")
+        with self.assertRaises(ev.InventoryError) as e:
+            self.build()
+        self.assertIn("W: t-unit::windows::tests::nowhere resolves to no test on the build host or a scanned platform",
+                      str(e.exception))
+        self.assertNotIn("win_full", str(e.exception))
+        with self.assertRaises(ev.InventoryError) as e:
+            self.build(scans={})
+        self.assertIn("t-unit::win_leaf resolves to no test", str(e.exception))
+
+    def test_a_name_two_scanned_tests_end_with_is_ambiguous(self):
+        self.scans["windows"]["t-unit"]["extra"].append("other::tests::win_leaf")
+        with self.assertRaises(ev.InventoryError) as e:
+            self.build()
+        self.assertIn("W: t-unit::win_leaf is ambiguous on the scanned platforms (2 tests)", str(e.exception))
 
 
 class IndexChecks(unittest.TestCase):
