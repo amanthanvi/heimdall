@@ -1,55 +1,430 @@
 {
   "case_id": "M08-CLAIMS",
-  "status": "not_started",
+  "status": "verified",
   "requirement_ids": [
     "R-AU-04",
     "R-SE-07",
     "R-AU-05"
   ],
-  "build_commit": null,
-  "artifact_digest": null,
+  "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+  "artifact_digest": "9e2bdd6f9b87efaddb5cd8a1dfa6ebdc7cfb165a724c07cb6ebed461c662d0b0",
   "environment": {
-    "phase": "A (record skeleton)",
-    "base_commit": "872921c2f7963df47c4c87d30c6b7f375403b2ee",
-    "candidate": "1.0.0-rc.1: the lead's version bump after W10 (U8 brief); not yet made"
+    "build_host": {
+      "uname": "Darwin 27.2.0 arm64",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "zig": "0.17.1"
+    },
+    "platforms": {
+      "macos": "macos-arm64 (build host)",
+      "linux": "linux-x86_64 (devbox; headless)",
+      "windows": "windows-11-x86_64 (native msvc, local mode)"
+    },
+    "host_facts": {
+      "macos": {
+        "inherited-ssh-auth-sock": "set (unset for the run)",
+        "inherited-git-variables": "1 (unset for the run)",
+        "inherited-heimdall-variables": "0 (unset for the run)",
+        "os": "macOS 27.2.1 (26B131) arm64",
+        "script": "/usr/bin/script",
+        "scratch-fs": "apfs",
+        "ssh-V": "OpenSSH_10.5p1, LibreSSL 3.3.6 (exit 0)",
+        "sshd-V": "OpenSSH_10.5p1, LibreSSL 3.3.6 (exit 0)",
+        "git-version": "git version 2.54.0 (Apple Git-157) (exit 0)",
+        "fixture-sshd-preflight": "listening on 127.0.0.1 (non-root, per-run host key)",
+        "feature-targets": "iroh: e2e_exit_m06_iroh integration_transport_supervise_m06",
+        "leftover-test-processes": "0"
+      },
+      "linux": {
+        "inherited-ssh-auth-sock": "unset (unset for the run)",
+        "inherited-git-variables": "0 (unset for the run)",
+        "inherited-heimdall-variables": "0 (unset for the run)",
+        "os": "Linux 6.8.0-151-generic x86_64",
+        "glibc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39",
+        "nproc": "4",
+        "script": "script from util-linux 2.39.3",
+        "scratch-fs": "ext4",
+        "ssh-V": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
+        "sshd-V": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
+        "git-version": "git version 2.43.0 (exit 0)",
+        "fixture-sshd-preflight": "listening on 127.0.0.1 (non-root, per-run host key)",
+        "fixture-sshd-preflight-stopped": "yes",
+        "feature-targets": "iroh: e2e_exit_m06_iroh integration_transport_supervise_m06 heimdall_transport_iroh-unit",
+        "feature-cli": "the iroh-feature heimdall (HEIMDALL_E2E_BIN for those targets only)",
+        "leftover-test-processes": "0"
+      },
+      "windows": {
+        "os": "Microsoft Windows [Version 10.0.26300.10075]",
+        "integrity": "Medium Mandatory Level",
+        "mode": "local (run on the PC by an agent; no remote route into WSL, ADR-0007 §12.32 item 15)",
+        "build-target": "x86_64-pc-windows-msvc (native build and run)",
+        "developer-mode": "on (read only)",
+        "localappdata-heimdall-before": "absent",
+        "ssh-V-inbox": "OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2",
+        "ssh-V-path-first": "OpenSSH_for_Windows_10.0p2 Win32-OpenSSH-GitHub, LibreSSL 4.2.0 (candidate, not selected)",
+        "git-version-windows": "git version 2.55.0.windows.3",
+        "build-commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+        "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+        "toolchain-msvc": "18.11.2 (Visual Studio Build Tools, read only)",
+        "ssh-V-wsl": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
+        "sshd-V-wsl": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
+        "git-version-wsl": "git version 2.43.0 (exit 0)",
+        "fixture-sshd": "listening on 127.0.0.1 in WSL scratch (non-root, per-run host key)",
+        "fixture-sshd-from-windows": "reachable (WSL localhost forwarding, SSH banner read)",
+        "fixture-sshd-account": "differs from the Windows user (a non-root sshd authenticates only its own account)",
+        "fixture-sshd-strict": "listening on 127.0.0.1 in WSL scratch (MaxAuthTries 3; HM_FIXTURE_SSHD_STRICT_*)",
+        "fixture-sshd-user": "exported as HM_FIXTURE_SSHD_USER (the WSL account; redacted as <wsluser>)",
+        "fixture-sshd-log": "on the WSL file system (concurrent appends to a drvfs file lose lines)",
+        "fixture-sshd-registry": "exported as HM_FIXTURE_SSHD_REGISTRY and HM_FIXTURE_SSHD_REGISTRY_REMOTE (owner-only, WSL scratch)",
+        "ssh-V-tests": "OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2 (what the tests resolve)",
+        "test-pipes-before": "0",
+        "leftover-heimdall-after-tests": "0",
+        "test-pipes-after": "0",
+        "localappdata-heimdall-after": "absent",
+        "fixture-sshd-at-end": "stopped",
+        "fixture-sshd-strict-at-end": "stopped"
+      }
+    }
   },
-  "provider_versions": [],
-  "started_at": null,
+  "provider_versions": [
+    "macos git-version: git version 2.54.0 (Apple Git-157) (exit 0)",
+    "macos ssh-V: OpenSSH_10.5p1, LibreSSL 3.3.6 (exit 0)",
+    "macos sshd-V: OpenSSH_10.5p1, LibreSSL 3.3.6 (exit 0)",
+    "linux git-version: git version 2.43.0 (exit 0)",
+    "linux ssh-V: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
+    "linux sshd-V: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
+    "windows git-version-windows: git version 2.55.0.windows.3",
+    "windows git-version-wsl: git version 2.43.0 (exit 0)",
+    "windows ssh-V-inbox: OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2",
+    "windows ssh-V-path-first: OpenSSH_for_Windows_10.0p2 Win32-OpenSSH-GitHub, LibreSSL 4.2.0 (candidate, not selected)",
+    "windows ssh-V-tests: OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2 (what the tests resolve)",
+    "windows ssh-V-wsl: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
+    "windows sshd-V-wsl: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)"
+  ],
+  "started_at": "2026-11-30T09:03:31-05:00",
   "commands_or_harness": [
-    "planned at the candidate (not executed): tests/native/m08/refresh-inventory.sh, then the combined exit suite on macOS (tools/validation/check.sh and the m08-packaging-macos steps through tests/native/m08/steps-to-log.py), on the devbox (the M02-format Linux harness) and on Windows (a staged PC job: the M02 Windows harness, the m08-packaging-windows and m08-windows-exact steps), then python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write"
+    "the required inventory at C1: HM_HARNESS_DIR=<a directory whose runs.json names the claims-only index> HM_EVIDENCE=m08-evidence.py HM_FEATURE=iroh HM_FEATURE_UNIT=heimdall-transport-iroh /tmp/hm-tools/heavy-gate.sh bash tests/native/m02/refresh-inventory.sh (the host listing, the Linux and Windows cross-builds and scans; README.md)",
+    "macOS, the build host: HM_HARNESS_DIR=/tmp/hm-rc-c1-harness HM_FEATURE=iroh TMPDIR=/tmp /tmp/hm-tools/heavy-gate.sh bash tests/native/m02/run-macos.sh <artifacts_root>/macos at C1 (tools/validation/check.sh with every workspace test, the observation pass over the filled-in observation targets, the iroh-feature targets)",
+    "the devbox: HM_ONLY=<the group's targets> HM_STAGE_MAX_KB=1258291 /tmp/hm-tools/heavy-gate.sh bash tests/native/m06/run-linux.sh <artifacts_root>/linux-g<N> <devbox> at C1, in three sequential groups over the claims section's 20 Linux targets (g1: the model targets and heimdall_domain-unit; g2: the integration targets, heimdall_adapters-unit and heimdall-unit; g3: the four e2e targets), with the devbox's free space recorded before and after each group (linux-groups.txt, the groups' runner log; debug test binaries cross-built on the Mac, zig shims, glibc 2.31 floor)",
+    "the PC, job RC-1 (PC-M08-RC template): tests/native/m02/run-windows-local.ps1 -Commit 8ea666d728baa52aa0a8ac3b588a227af61d8bc8, every test binary, default features; imported with tests/native/m02/import-windows-bundle.py",
+    "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at <RFC 3339> --commit 8ea666d728baa52aa0a8ac3b588a227af61d8bc8 --bin macos:heimdall=<the run's target/debug/heimdall>",
+    "python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write (the generator, its self-test and README of 5843be82 placed on a C1 checkout after the facts were filled; README.md)",
+    "python3 -I tools/validation/validate-records.py"
   ],
   "observed_result": {
-    "phase": "Phase A record skeleton (M08 U8, 2026-11-30), written on main 872921c2 before the release candidate exists. No run at a candidate build has happened, so nothing here is an observed candidate result and the status is not_started. Phase B regenerates this record from the candidate's own runs (the case index's sections through m08-evidence.py, or the run's own tool for a linked record).",
-    "summary": "The claimed fields' tests (M03's A07 and A23 groups) at the candidate's version, on each claim platform, with the host facts the claims table's bounds must equal (claims_table.py; u0-plan ASK-VERSION).",
-    "rows_planned_at_the_rc": [
-      {
-        "platform": "linux-x86_64 (devbox; headless)",
-        "account": "developer",
-        "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
-      },
+    "indexed_tests": 213,
+    "rows": [
       {
         "platform": "macos-arm64 (build host)",
-        "account": "developer",
-        "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
+        "status": "verified",
+        "passed": 213,
+        "failed": [],
+        "ignored": [],
+        "not_run_on_this_platform": [],
+        "platform_neutral_run_elsewhere": [],
+        "exit_codes": {
+          "fixture sshd preflight (non-root, 127.0.0.1) started and stopped by exact PID": 0,
+          "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; inherited agent, Git and Heimdall variables unset)": 1,
+          "cargo test --workspace --locked --no-fail-fast <the observation targets> -- --show-output (TMPDIR in scratch)": 0,
+          "cargo test --locked --no-fail-fast -p heimdall --features iroh <its targets that require the feature> -- --show-output (TMPDIR in scratch)": 0,
+          "cargo test --locked --no-fail-fast -p heimdall-runtime --features iroh <its targets that require the feature> -- --show-output (TMPDIR in scratch)": 0,
+          "the home .ssh directory and Git configuration metadata unchanged by the run": 0,
+          "canary-prefix scan over saved output (count = 0)": 0,
+          "leak scan: saved files still naming the host, the user or the home (0)": 0,
+          "remove exactly the run's scratch directory, then check it is absent": 0
+        },
+        "artifact_digest": "6c2dd852c6a32543bed506dec74b5a0d15b0f200ac75724a88eb727db830afa6",
+        "logs": [
+          "macos/check.txt",
+          "macos/observations.txt",
+          "macos/features.txt"
+        ],
+        "excluded_on_this_platform": 0,
+        "observations": {
+          "e2e_exit_m03::managed_revoke_reaches_revoked_once_the_residual_passes": [
+            "m03 observation: managed_revoke_residual macos certificate_validity_s=90 state_at_revoke=revoking state_after_residual=revoked obligation=bounded_by_expiry clock=unmeasured status=nominally_expired record_kept=true rounds_after_revoke=0"
+          ],
+          "e2e_exit_m03::real_issuer_activation_reissue_revocation_with_fresh_logins": [
+            "m03 observation: issuer_child macos activation=signed_and_login_accepted reissue=signed_and_login_accepted revocation=login_refused reissue_trigger=runtime_restart_same_boot key_id_last_field=serial"
+          ],
+          "integration_connections::unix::foreign_master_at_stable_path_never_serves_after_revocation": [
+            "m03 observation: foreign_master_after_revocation ordinary_exit=Some(0) new_auth=true"
+          ],
+          "integration_connections::unix::forward_through_master_refused_without_permit_port_forwarding": [
+            "m03 observation: forward_through_master control_exit=Some(0) listener=true banner_through_forward=false",
+            "m03 observation: forward_through_master server_lines=0"
+          ],
+          "integration_connections::unix::o_stop_and_o_exit_behaviour_recorded_per_client": [
+            "m03 observation: o_stop client=\"OpenSSH_10.5p1, LibreSSL 3.3.6\" exit=Some(0) master_alive=true preaccepted_alive=true socket_left=false new_session_exit=Some(0) new_session_new_auth=true o_exit_after_stop_exit=Some(255)",
+            "m03 observation: o_exit client=\"OpenSSH_10.5p1, LibreSSL 3.3.6\" exit=Some(0) master_gone=true preaccepted_ended=true socket_left=false"
+          ],
+          "integration_connections::unix::remote_command_stalled_after_its_pidfile_leaves_no_process": [
+            "m03 observation: stalled_remote_command stall=AfterPidfile pid=15168 token=1796053171.458271"
+          ],
+          "integration_connections::unix::remote_command_stalled_before_its_pidfile_leaves_no_process": [
+            "m03 observation: stalled_remote_command stall=BeforePidfile pid=15166 token=1796053171.453670"
+          ],
+          "integration_connections::unix::remote_process_survives_close_reported_not_terminated": [
+            "m03 observation: remote_process_after_close alive=true reported=NotTerminated"
+          ],
+          "integration_connections::unix::run_of_non_ssh_program_reports_existing_connections_not_controlled": [
+            "m03 observation: run_non_ssh existing_connections=NotControlled"
+          ],
+          "integration_connections::unix::unmanaged_alias_master_reported_not_controlled": [
+            "m03 observation: unmanaged_alias_master owned=false reported=NotControlled"
+          ]
+        },
+        "failed_commands_by_construction": {
+          "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+          "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
+          "cause": "C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown",
+          "tests": {
+            "heimdall_domain-unit": [
+              "claims::tests::real_table_applies_only_within_its_ranges"
+            ],
+            "integration_managed_adapter": [
+              "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
+              "report_with_the_real_claim_table_reports_verified_with_record",
+              "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
+            ]
+          },
+          "commands": {
+            "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; inherited agent, Git and Heimdall variables unset)": 1
+          },
+          "cargo_failed_targets": [
+            "heimdall_domain-unit",
+            "integration_managed_adapter"
+          ],
+          "check_steps": {
+            "overall": 1,
+            "test": 101
+          }
+        },
+        "account": "developer"
+      },
+      {
+        "platform": "linux-x86_64 (devbox; headless)",
+        "status": "verified",
+        "passed": 213,
+        "failed": [],
+        "ignored": [],
+        "not_run_on_this_platform": [],
+        "platform_neutral_run_elsewhere": [],
+        "exit_codes": {
+          "ssh <linuxhost> uname -m": 0,
+          "cargo test --target x86_64-unknown-linux-gnu --profile native-test --workspace --no-run --locked (zig cc linker/CC shims at the stable shim directory)": 0,
+          "cargo test --target x86_64-unknown-linux-gnu --profile native-test -p <package> --features iroh --test <each target that requires it> --no-run --locked, and --lib for the unit tests of heimdall-transport-iroh (3 targets built)": 0,
+          "run plan from case-index.json build_host_paths": 0,
+          "ssh <linuxhost> mkdir (exclusive) ~/hm-m06-<random> and its tmp": 0,
+          "stage the repository files the tests read (HM_REPO_ROOT: 1208 files)": 0,
+          "staged set 967260 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 7 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing binary's exit, 0 if all passed)": 101,
+          "host ~/.ssh and Git configuration metadata unchanged by the run": 0,
+          "canary-prefix scan over saved output (count = 0)": 0,
+          "leak scan: saved files still naming the host, user or a home (0)": 0,
+          "ssh <linuxhost> rm -rf the run's scratch dir, then check it is absent": 0,
+          "staged set 1254628 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 9 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "staged set 730304 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 4 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0
+        },
+        "artifact_digest": "d0b136f573915775f1b8babd723533fd8d41e98b73660d6b11c723e122dc370e",
+        "logs": [
+          "linux-g1/tests.txt",
+          "linux-g2/tests.txt",
+          "linux-g3/tests.txt"
+        ],
+        "excluded_on_this_platform": 0,
+        "observations": {
+          "e2e_exit_m03::managed_revoke_reaches_revoked_once_the_residual_passes": [
+            "m03 observation: managed_revoke_residual linux certificate_validity_s=90 state_at_revoke=revoking state_after_residual=revoked obligation=bounded_by_expiry clock=unmeasured status=nominally_expired record_kept=true rounds_after_revoke=0"
+          ],
+          "e2e_exit_m03::real_issuer_activation_reissue_revocation_with_fresh_logins": [
+            "m03 observation: issuer_child linux activation=signed_and_login_accepted reissue=signed_and_login_accepted revocation=login_refused reissue_trigger=runtime_restart_same_boot key_id_last_field=serial"
+          ],
+          "integration_connections::unix::foreign_master_at_stable_path_never_serves_after_revocation": [
+            "m03 observation: foreign_master_after_revocation ordinary_exit=Some(0) new_auth=true"
+          ],
+          "integration_connections::unix::forward_through_master_refused_without_permit_port_forwarding": [
+            "m03 observation: forward_through_master control_exit=Some(0) listener=true banner_through_forward=false",
+            "m03 observation: forward_through_master server_lines=0"
+          ],
+          "integration_connections::unix::o_stop_and_o_exit_behaviour_recorded_per_client": [
+            "m03 observation: o_stop client=\"OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024\" exit=Some(0) master_alive=true preaccepted_alive=true socket_left=false new_session_exit=Some(0) new_session_new_auth=true o_exit_after_stop_exit=Some(255)",
+            "m03 observation: o_exit client=\"OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024\" exit=Some(0) master_gone=true preaccepted_ended=true socket_left=false"
+          ],
+          "integration_connections::unix::remote_command_stalled_after_its_pidfile_leaves_no_process": [
+            "m03 observation: stalled_remote_command stall=AfterPidfile pid=118132 token=5b8694b1-9421-4347-84a4-0a205c1a5c9b:5052467"
+          ],
+          "integration_connections::unix::remote_command_stalled_before_its_pidfile_leaves_no_process": [
+            "m03 observation: stalled_remote_command stall=BeforePidfile pid=118163 token=5b8694b1-9421-4347-84a4-0a205c1a5c9b:5052523"
+          ],
+          "integration_connections::unix::remote_process_survives_close_reported_not_terminated": [
+            "m03 observation: remote_process_after_close alive=true reported=NotTerminated"
+          ],
+          "integration_connections::unix::run_of_non_ssh_program_reports_existing_connections_not_controlled": [
+            "m03 observation: run_non_ssh existing_connections=NotControlled"
+          ],
+          "integration_connections::unix::unmanaged_alias_master_reported_not_controlled": [
+            "m03 observation: unmanaged_alias_master owned=false reported=NotControlled"
+          ]
+        },
+        "failed_commands_by_construction": {
+          "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+          "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
+          "cause": "C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown",
+          "tests": {
+            "heimdall_domain-unit": [
+              "claims::tests::real_table_applies_only_within_its_ranges"
+            ],
+            "integration_managed_adapter": [
+              "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
+              "report_with_the_real_claim_table_reports_verified_with_record",
+              "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
+            ]
+          },
+          "commands": {
+            "remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing binary's exit, 0 if all passed)": 101
+          },
+          "binary_exits": {
+            "heimdall_domain-unit": 101,
+            "integration_managed_adapter": 101
+          }
+        },
+        "account": "developer"
       },
       {
         "platform": "windows-11-x86_64 (native msvc, local mode)",
-        "account": "developer",
-        "expected_until_its_input": "not_started",
-        "waits_on": "the candidate's native run of this section"
+        "status": "verified",
+        "passed": 179,
+        "failed": [],
+        "ignored": [],
+        "not_run_on_this_platform": [],
+        "platform_neutral_run_elsewhere": [],
+        "exit_codes": {
+          "icacls: the run root gets the protected stock profile list (the user, SYSTEM, Administrators; inherited by what is created inside)": 0,
+          "git clone of the public repository into the run directory": 0,
+          "git config --local core.autocrlf false (the clone's own configuration)": 0,
+          "git config --local core.longpaths true (the clone's own configuration)": 0,
+          "git checkout --detach <exit commit>": 0,
+          "the checked-out tree has LF line endings (core.autocrlf=false)": 0,
+          "the clone is at exactly the exit commit": 0,
+          "rustup-init.exe downloaded over HTTPS and its sha256 matches the published one": 0,
+          "rustup-init into the run directory (RUSTUP_HOME and CARGO_HOME there, --no-modify-path, toolchain 1.99.1)": 0,
+          "cargo test --workspace --locked --no-run (native x86_64-pc-windows-msvc)": 0,
+          "wsl.exe: create the WSL scratch directory exclusively": 0,
+          "fixture sshd in WSL scratch reachable from Windows on 127.0.0.1": 0,
+          "strict fixture sshd (MaxAuthTries 3) in WSL scratch reachable from Windows on 127.0.0.1": 0,
+          "fixture sshd enrollment registry in WSL scratch exported": 0,
+          "no heimdall process left under the run directory with its parent gone after the tests (0 recorded and stopped by exact PID)": 0,
+          "every test binary natively, each under its timeout (overall exit = last failing binary's exit, 0 if all passed)": 101,
+          "%USERPROFILE%\\.ssh and .gitconfig metadata unchanged by the run": 0,
+          "wsl.exe: the recorded fixture sshd is stopped (or already gone) at the end of the run": 0,
+          "wsl.exe: the recorded strict fixture sshd is stopped (or already gone, or never started) at the end of the run": 0,
+          "wsl.exe: remove exactly the WSL scratch directory, then check it is absent": 0,
+          "remove the clone, the build and the toolchain from the run directory, then check they are absent": 0,
+          "canary-prefix scan over saved output and metadata (count = 0)": 0,
+          "leak scan: saved files and metadata still naming a host, a user or a home (0)": 0
+        },
+        "artifact_digest": "609aa2934a8549491cd3434ab11ee9d7c8367423f1b3f42f24272f4ba7fe72c6",
+        "logs": [
+          "windows/tests.txt"
+        ],
+        "excluded_on_this_platform": 45,
+        "excluded_by_rationale": {
+          "e2e_consumer_m03::connect_existing_access_pair_flow_unchanged_from_m02": 1,
+          "integration_connections::unix::": 42,
+          "integration_managed_adapter::revoke_during_each_issuance_step": 1,
+          "integration_managed_signer::destroyed_key_makes_installed_certificate_unusable": 1
+        },
+        "observations": {
+          "e2e_exit_m03::managed_revoke_reaches_revoked_once_the_residual_passes": [
+            "m03 observation: managed_revoke_residual windows certificate_validity_s=90 state_at_revoke=revoking state_after_residual=revoked obligation=bounded_by_expiry clock=unmeasured status=nominally_expired record_kept=true rounds_after_revoke=0"
+          ],
+          "e2e_exit_m03::real_issuer_activation_reissue_revocation_with_fresh_logins": [
+            "m03 observation: issuer_child windows activation=signed_and_login_accepted reissue=signed_and_login_accepted revocation=login_refused reissue_trigger=runtime_restart_same_boot key_id_last_field=serial"
+          ],
+          "e2e_deadline_m03::windows::windows_non_ssh_run_has_no_job_object_by_default": [
+            "m03 observation: windows_non_ssh_run child_job=none test_in_job=false"
+          ],
+          "e2e_deadline_m03::windows::windows_revoke_between_register_and_resume_kills_child": [
+            "m03 observation: windows_resume_after_terminate result=Err(Some(\"connection_registration_failed\"))"
+          ],
+          "integration_connections::windows_owned_multiplexing_reported_unavailable": [
+            "m03 observation: windows_ssh_master_attempt exit=Some(-1) socket=false first_line=\"getsockname failed: Not a socket\""
+          ]
+        },
+        "failed_commands_by_construction": {
+          "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+          "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
+          "cause": "C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown",
+          "tests": {
+            "heimdall_domain-unit": [
+              "claims::tests::real_table_applies_only_within_its_ranges"
+            ],
+            "integration_managed_adapter": [
+              "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
+              "report_with_the_real_claim_table_reports_verified_with_record",
+              "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
+            ]
+          },
+          "commands": {
+            "every test binary natively, each under its timeout (overall exit = last failing binary's exit, 0 if all passed)": 101
+          },
+          "binary_exits": {
+            "heimdall_domain-unit": 101,
+            "integration_managed_adapter": 101
+          }
+        },
+        "account": "developer"
       }
     ],
-    "claims_table_now": "19 CLAIMS entries cite tests/evidence/m03-a07-revocation.json and m03-a23-deadline-connections.json at 9176fc5e57f9, signer 0.1.0-m01..0.1.0-m01, Debug; none can hold at 1.0.0-rc.1 (tools/validation/claims_table.py requires signer_builds to equal the workspace version at the record's commit)",
-    "open_question": "Q1 (DONE): which commit carries the claims.rs update to this record, given that claims.rs is compiled into the binary and the soak is invalidated by a change to it after it starts"
+    "row_statuses": {
+      "verified": 3
+    },
+    "summary": "The claimed fields' tests (M03's A07 and A23 groups) at C1 8ea666d7, version 1.0.0-rc.1, on each claim platform, with the host facts the claims table's bounds must equal (claims_table.py; m08-rc-order §1, C2)."
   },
   "evidence_paths": [
-    "crates/domain/src/claims.rs",
+    "tests/native/m08/case-index.json",
+    "tests/native/m08/m08-evidence.py",
+    "tests/native/m08/refresh-inventory.sh",
+    "tests/native/m02/run-macos.sh",
+    "tests/native/m06/run-linux.sh",
+    "tests/native/m02/run-linux.sh",
+    "tests/native/m02/run-windows-local.ps1",
+    "tests/native/m02/import-windows-bundle.py",
+    "tests/native/m06/fill-run-facts.py",
+    "tests/native/m07/m07-evidence.py",
+    "tests/native/m06/m06-evidence.py",
+    "tests/native/m05/m05-evidence.py",
+    "tests/native/m02/platform-tests.py",
+    "tests/native/m02/refresh-inventory.sh",
+    "tests/native/m02/m02-evidence.py",
+    "tests/native/m03/case-index.json",
     "tools/validation/claims_table.py",
-    "tests/native/m08/claim-audit.json"
+    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/README.md",
+    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/required-inventory.json",
+    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/observation-case-index.json",
+    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-groups.txt",
+    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/digests.txt",
+    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/runs.json",
+    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/case-index.json",
+    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/case-summary.json"
   ],
   "limitations": [
-    "Debug test-configured runs: no custody field is claimed (lock_continuity stays not_verified, F03)."
-  ]
+    "The claims evidence comes from C1's build (8ea666d7, version 1.0.0-rc.1, the code freeze). In crates/, the candidate C3 differs from it only by the claims constants in crates/domain/src/claims.rs and their test, which the freeze check records (git diff --stat C1 C3 -- crates/; m08-rc-order §1); the other commits between them are tests, harness and evidence only (below). A07 and A23 are rerun on C3's build on all three platforms as the C4 confirmation (macOS run-macos.sh, the devbox, PC RC-3.1), and must pass: a failure means the claims cannot rest on C1, and the fix is a binary change that goes to the orchestrator as a go/no-go input (ADR-0014 §6.5).",
+    "C1's gate red by construction; C3's gate is the gate of record (the orchestrator's ruling of 2026-11-30). In every C1 run (macOS check.sh's test step, the devbox's groups and the PC's RC-1) exactly four tests failed, and no other: heimdall_domain-unit's claims::tests::real_table_applies_only_within_its_ranges, and integration_managed_adapter's report_with_the_real_claim_table_reports_verified_with_record, container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host and wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host. The cause: C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown; this record is what lets C3 pin the entries to 1.0.0-rc.1. None of the four is a required test of this record's section. The runs' configuration declares them (failures_by_construction, the orchestrator's ruling (A); tests/native/m08/m08-evidence.py as of 5843be82), and the generator accepted the declaration only because the four and nothing else failed, and only the commands that run them exited nonzero (the test binaries 101, check.sh 1 with only its test and overall steps nonzero). Each row carries failed_commands_by_construction: those commands and their exits, the failing binaries, the four tests, the cause and the ruling.",
+    "The record was written by tests/native/m08/m08-evidence.py as of 5843be82 (87f395fa and its review fixes; harness only, on M07's commit acdc26d8), run on a C1 checkout: acdc26d8 adds tests/e2e/cli_m07.rs, which changes the .rs digest the required inventory is bound to, so 5843be82's three tests/native/m08 files were placed on C1 after fill-run-facts.py had filled the facts there (README.md).",
+    "The macOS run is tests/native/m02/run-macos.sh at C1 with HM_HARNESS_DIR=/tmp/hm-rc-c1-harness, HM_FEATURE=iroh and TMPDIR=/tmp, through heavy-gate (artifact root c1-8ea666d7-r2). Its observation pass read the observation targets from /tmp/hm-rc-c1-harness/case-index.json: the C1 index with observation_targets filled in, expanded from its references (20 targets), because the C1 index's own list is empty (a phase A defect, fixed in the index after C3). Every other field equals the C1 index (tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/observation-case-index.json, with its sha256 in tests/evidence/artifacts/m08/claims-c1-8ea666d7/README.md).",
+    "The tests-only commit between C1 and C2 (M07's tests/e2e/cli_m07.rs) enters no executable that these runs built or that the release ships: it changes only the e2e_cli_m07 test target, which is not one of the claims section's targets (the orchestrator's ruling of 2026-11-30; git diff --name-only C1 <its commit> lists that file alone).",
+    "Debug test-configured runs: no custody field is claimed (lock_continuity stays not_verified, F03).",
+    "A claims-only import at C1, not the M08 exit suite. The case index is the CLAIMS-A07-A23 section of tests/native/m08/case-index.json at C1, unchanged, with the index's own guard entries for its targets (tests/evidence/artifacts/m08/claims-c1-8ea666d7/case-index.json). The required inventory was generated from that index at C1 by tests/native/m02/refresh-inventory.sh with the M08 wrapper's settings (the M08 generator, the iroh feature), its sources_sha256 the C1 .rs files' (tests/evidence/artifacts/m08/claims-c1-8ea666d7/required-inventory.json; tests/evidence/artifacts/m08/claims-c1-8ea666d7/README.md). The full suite runs at the candidate.",
+    "Status discipline (m08-plan §7.6, M01 rule E15): verified rows mean the required tests ran and passed on that platform in this run; not an independent review. The lowest-row rule applies: a row blocked on a named owner input keeps its record blocked, and no claim is widened to cover it.",
+    "Earlier milestones' groups are reused by reference (m08-plan rule 7): their tests, platforms and rows are read from their own case indexes at this commit (tests/native/m08/m08-evidence.py). A regression row at this build says those tests passed here; the earlier record stays the record of its own build.",
+    "Debug test-configured builds on the developer machines (macOS, the devbox, the PC) are mechanism evidence for release claims (ADR-0008 D12 item 3): the release rows are the release-container, clean-wsl and owner-input rows, and the linked release-artifacts, benchmark and soak records.",
+    "Linux binaries are cross-built on the macOS host with zig and run natively on the devbox; Windows binaries are built and run natively on the PC. Tests that read the repository at its compile-time path read it through HM_REPO_ROOT, which the harnesses set.",
+    "Every fixture is disposable: per-run keys, the loopback fixture sshd (AllowAgentForwarding no), disposable ssh-agents with a scratch HOME, scratch configuration and Heimdall homes, fixture key stores; the owner's keys, agents, keychains, ~/.ssh and Git configuration are never test material."
+  ],
+  "blocked_on": null
 }

@@ -1,0 +1,686 @@
+### heimdall_domain-unit
+
+running 120 tests
+test binding::tests::foreign_limited_caller_may_not_act ... ok
+test catalog::tests::catalog_intent_approval_fits_its_action ... ok
+test catalog::tests::domain_fallback_clearance_rule_table ... ok
+test catalog::tests::fallback_clearance_clears_a_managed_entry_only_with_the_adopted_fingerprint ... ok
+test claims::tests::adr_residual_recognition_rule ... ok
+test catalog::tests::prepared_facts_have_no_interaction_field ... ok
+test catalog::tests::route_chain_and_out_of_scope_jump_refused ... ok
+test catalog::tests::domain_eligibility_rule_table ... ok
+test claims::tests::every_entry_bound_is_well_formed ... ok
+test claims::tests::real_table_applies_only_within_its_ranges ... FAILED
+test claims::tests::table_holds_no_custody_claim ... ok
+test claims::tests::version_keys_parse_strictly_per_platform ... ok
+test connection::tests::closing_table ... ok
+test connection::tests::effective_policy_is_strictest ... ok
+test decision::tests::consume_once_and_stale_generation_refused ... ok
+test enrollment::tests::account_happy_path_and_form_dependent_verifying ... ok
+test decision::tests::decision_kind_wire_forms ... ok
+test enrollment::tests::finals_have_no_exit_and_every_target_admits_the_form ... ok
+test enrollment::tests::foreign_system_cancel_after_ca_not_held_never_planned_or_withdrawn ... ok
+test enrollment::tests::held_exits_follow_the_hold_kind ... ok
+test enrollment::tests::withdrawn_with_late_write_is_removable_only_with_the_residual ... ok
+test grant::tests::degraded_reason_sign_rule ... ok
+test grant::tests::an_origin_without_its_preparing_adapter_reads_unchanged ... ok
+test grant::tests::degraded_reason_wire_form_is_snake_case ... ok
+test holder::tests::holder_bounds_and_state_wire_names ... ok
+test idempotency::tests::marker_keeps_expired_keys_expired_for_the_window ... ok
+test idempotency::tests::an_unmarked_request_hashes_as_before_and_a_marked_step_hashes_apart ... ok
+test idempotency::tests::remote_client_namespaces_the_key_and_none_keeps_the_old_encoding ... ok
+test idempotency::tests::same_hash_replays_different_hash_conflicts_old_expires_pending_never ... ok
+test issuance::predicate_tests::agent_forwarding_is_permitted_with_the_capability ... ok
+test issuance::predicate_tests::baseline_passes_and_principal_is_exact ... ok
+test issuance::predicate_tests::ca_transition_table ... ok
+test issuance::predicate_tests::extension_profile_matches_m01_permitted_extensions ... ok
+test issuance::predicate_tests::extension_profile_port_forwarding_only_for_jump_pairs_in_scope ... ok
+test issuance::predicate_tests::m03_ca_refusals ... ok
+test issuance::predicate_tests::refusals_serialize_without_echoing_input ... ok
+test issuance::predicate_tests::publish_rechecks_after_changes_between_reserve_and_publish ... ok
+test issuance::predicate_tests::refuses_each_predicate ... ok
+test issuance::predicate_tests::root_grant_needs_no_ancestors ... ok
+test issuance::tests::continuing_is_additive_and_old_rows_read_as_new_activation ... ok
+test issuance::tests::residual_counts_reserved_and_published_only ... ok
+test lifecycle::tests::spec_6_3_rows ... ok
+test lifecycle::tests::terminal_grant_states_never_move ... ok
+test lifecycle::tests::timeout_is_not_an_operation_event_and_terminal_ops_stay ... ok
+test managed::tests::lock_epoch_latches_until_acknowledged ... ok
+test claims::tests::residuals_are_never_claims ... ok
+test managed::tests::slot_table ... ok
+test lifecycle::tests::nothing_returns_to_active_from_terminal_or_revoking ... ok
+test operation::tests::operation_kind_serde_form_equals_as_str_for_every_kind ... ok
+test operation::tests::recovery_intent_local_is_additive_on_the_wire ... ok
+test policy::tests::m02_policy_record_reads_defaults_and_reencodes_unchanged ... ok
+test policy::tests::m05_window_bounds_and_coalescing_key_inputs ... ok
+test policy::tests::strictest_is_fail_closed ... ok
+test operation::tests::local_receipt_wire_forms ... ok
+test principal::tests::paired_owner_is_client_scoped_and_local_owner_global ... ok
+test procstat::tests::comm_with_spaces_parentheses_and_newline ... ok
+test procstat::tests::malformed_is_rejected ... ok
+test procstat::tests::start_time_entry_ignores_only_the_group ... ok
+test projection::tests::an_item_record_without_an_include_file_reads_back_as_none ... ok
+test projection::tests::approval_wire_forms ... ok
+test projection::tests::fingerprints_hold_metadata_and_digests_only ... ok
+test projection::tests::file_identity_wire_forms_with_birth ... ok
+test projection::tests::lock_holder_line_is_one_bounded_line ... ok
+test projection::tests::projection_locator_is_canonical_and_resource_ids_are_stable ... ok
+test projection::tests::props::file_identity_equality_never_wildcards_birth ... ok
+test projection::tests::rendered_is_built_only_by_the_renderers ... ok
+test projection::tests::setup_intent_content_wire_forms ... ok
+test projection::tests::setup_intent_managed_pairs_additive ... ok
+test projection::tests::step_shapes_follow_role_base_and_target ... ok
+test projection::tests::wave0_z01_completed_restore_keeps_its_cause ... ok
+test projection::tests::wave0_z02_recovery_state_build_takes_receipts_then_files ... ok
+test projection::tests::wave0_z03_step_decision_and_its_steps_are_domain_types ... ok
+test revocation::tests::a_pending_record_without_obligations_reads_unchanged ... ok
+test revocation::tests::a_record_without_a_cause_reads_as_an_explicit_revoke ... ok
+test revocation::tests::obligation_attempts_map_a_record_count_conservatively_and_cap_per_obligation ... ok
+test revocation::tests::only_the_responsible_adapter_serves_an_obligation ... ok
+test revocation::tests::r1318_a_record_is_judged_by_the_lower_of_its_cap_and_the_configured_one ... ok
+test revocation::tests::r1318_a_record_without_the_new_fields_reads_unchanged ... ok
+test revocation::tests::r1318_only_a_round_claimed_after_the_effect_clears_it ... ok
+test revocation::tests::r1319_a_cleanup_intent_round_trips ... ok
+test revocation::tests::r1319_a_record_without_claim_seq_reads_with_a_derived_sequence ... ok
+test revocation::tests::rearmed_effects_round_trip_and_default_to_none ... ok
+test revocation::tests::stale_generation_fails_closed ... ok
+test routes::tests::helper_jump_routes_are_jump_dependencies ... ok
+test routes::tests::host_key_alias_and_identification_bound ... ok
+test routes::tests::rendering_is_native_for_one_route_and_the_helper_otherwise ... ok
+test routes::tests::route_lists_keep_single_hop_jumps ... ok
+test routes::tests::the_definition_is_the_one_element_case ... ok
+test scope::tests::intersection_never_widens ... ok
+test time::tests::absolute_must_be_in_future_and_within_window ... ok
+test time::tests::absolute_with_offset_resolves_to_utc_and_keeps_intent ... ok
+test time::tests::absolute_without_offset_is_malformed ... ok
+test time::tests::ambiguous_or_nonexistent_local_time_is_ambiguous ... ok
+test time::tests::budget_exhaustion_looks_at_the_continuous_clock_of_the_same_boot_only ... ok
+test time::tests::budget_only_shortens_and_survives_restart_in_the_same_boot ... ok
+test time::tests::duration_bounds_and_malformed ... ok
+test time::tests::durations_iso_and_friendly_agree ... ok
+test time::tests::expiry_is_inclusive_at_the_instant ... ok
+test time::tests::first_start_needs_synchronized_time ... ok
+test time::tests::high_water_never_decreases ... ok
+test time::tests::named_zone_without_offset_is_always_refused ... ok
+test time::tests::narrowest_picks_min ... ok
+test time::tests::oversized_intent_is_rejected_before_parsing ... ok
+test time::tests::reboot_needs_mark_and_sync_or_confirmation ... ok
+test time::tests::same_boot_prediction_both_directions ... ok
+test time::tests::zone_annotations_are_not_rfc3339 ... ok
+test time::tests_rev2::accepted_tolerance_is_zero_for_clean_synchronized_acceptance ... ok
+test time::tests_rev2::later_same_boot_confirmation_becomes_the_prediction_reference ... ok
+test time::tests_rev2::reboot_below_mark_is_uncertain_until_confirmed ... ok
+test time::tests_rev2::runtime_anchor_rebases_only_on_synchronized_time_within_a_boot ... ok
+test time::tests_rev2::shorten_keeps_the_tolerance_margin ... ok
+test time::tests_rev2::tolerance_anchor_ends_early_never_late ... ok
+test verification::tests::classify_follows_the_d5_table ... ok
+test verification::tests::known_offset_beyond_the_allowance ... ok
+test verification::tests::one_refusal_per_predicate ... ok
+test workspace::tests::match_wire_forms ... ok
+test workspace::tests::quoted_label_strips_controls_and_bounds ... ok
+test projection::tests::props::step_content_round_trips_and_binds_its_digest ... ok
+test operation::tests::journaled_kinds_golden_matches_operation_kind_names ... ok
+test claims::tests::every_adr_named_residual_is_listed ... ok
+
+successes:
+
+---- projection::tests::props::file_identity_equality_never_wildcards_birth stdout ----
+proptest: Failed to find absolute path of source file '"crates/domain/src/projection.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- projection::tests::props::step_content_round_trips_and_binds_its_digest stdout ----
+proptest: Failed to find absolute path of source file '"crates/domain/src/projection.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+
+successes:
+    binding::tests::foreign_limited_caller_may_not_act
+    catalog::tests::catalog_intent_approval_fits_its_action
+    catalog::tests::domain_eligibility_rule_table
+    catalog::tests::domain_fallback_clearance_rule_table
+    catalog::tests::fallback_clearance_clears_a_managed_entry_only_with_the_adopted_fingerprint
+    catalog::tests::prepared_facts_have_no_interaction_field
+    catalog::tests::route_chain_and_out_of_scope_jump_refused
+    claims::tests::adr_residual_recognition_rule
+    claims::tests::every_adr_named_residual_is_listed
+    claims::tests::every_entry_bound_is_well_formed
+    claims::tests::residuals_are_never_claims
+    claims::tests::table_holds_no_custody_claim
+    claims::tests::version_keys_parse_strictly_per_platform
+    connection::tests::closing_table
+    connection::tests::effective_policy_is_strictest
+    decision::tests::consume_once_and_stale_generation_refused
+    decision::tests::decision_kind_wire_forms
+    enrollment::tests::account_happy_path_and_form_dependent_verifying
+    enrollment::tests::finals_have_no_exit_and_every_target_admits_the_form
+    enrollment::tests::foreign_system_cancel_after_ca_not_held_never_planned_or_withdrawn
+    enrollment::tests::held_exits_follow_the_hold_kind
+    enrollment::tests::withdrawn_with_late_write_is_removable_only_with_the_residual
+    grant::tests::an_origin_without_its_preparing_adapter_reads_unchanged
+    grant::tests::degraded_reason_sign_rule
+    grant::tests::degraded_reason_wire_form_is_snake_case
+    holder::tests::holder_bounds_and_state_wire_names
+    idempotency::tests::an_unmarked_request_hashes_as_before_and_a_marked_step_hashes_apart
+    idempotency::tests::marker_keeps_expired_keys_expired_for_the_window
+    idempotency::tests::remote_client_namespaces_the_key_and_none_keeps_the_old_encoding
+    idempotency::tests::same_hash_replays_different_hash_conflicts_old_expires_pending_never
+    issuance::predicate_tests::agent_forwarding_is_permitted_with_the_capability
+    issuance::predicate_tests::baseline_passes_and_principal_is_exact
+    issuance::predicate_tests::ca_transition_table
+    issuance::predicate_tests::extension_profile_matches_m01_permitted_extensions
+    issuance::predicate_tests::extension_profile_port_forwarding_only_for_jump_pairs_in_scope
+    issuance::predicate_tests::m03_ca_refusals
+    issuance::predicate_tests::publish_rechecks_after_changes_between_reserve_and_publish
+    issuance::predicate_tests::refusals_serialize_without_echoing_input
+    issuance::predicate_tests::refuses_each_predicate
+    issuance::predicate_tests::root_grant_needs_no_ancestors
+    issuance::tests::continuing_is_additive_and_old_rows_read_as_new_activation
+    issuance::tests::residual_counts_reserved_and_published_only
+    lifecycle::tests::nothing_returns_to_active_from_terminal_or_revoking
+    lifecycle::tests::spec_6_3_rows
+    lifecycle::tests::terminal_grant_states_never_move
+    lifecycle::tests::timeout_is_not_an_operation_event_and_terminal_ops_stay
+    managed::tests::lock_epoch_latches_until_acknowledged
+    managed::tests::slot_table
+    operation::tests::journaled_kinds_golden_matches_operation_kind_names
+    operation::tests::local_receipt_wire_forms
+    operation::tests::operation_kind_serde_form_equals_as_str_for_every_kind
+    operation::tests::recovery_intent_local_is_additive_on_the_wire
+    policy::tests::m02_policy_record_reads_defaults_and_reencodes_unchanged
+    policy::tests::m05_window_bounds_and_coalescing_key_inputs
+    policy::tests::strictest_is_fail_closed
+    principal::tests::paired_owner_is_client_scoped_and_local_owner_global
+    procstat::tests::comm_with_spaces_parentheses_and_newline
+    procstat::tests::malformed_is_rejected
+    procstat::tests::start_time_entry_ignores_only_the_group
+    projection::tests::an_item_record_without_an_include_file_reads_back_as_none
+    projection::tests::approval_wire_forms
+    projection::tests::file_identity_wire_forms_with_birth
+    projection::tests::fingerprints_hold_metadata_and_digests_only
+    projection::tests::lock_holder_line_is_one_bounded_line
+    projection::tests::projection_locator_is_canonical_and_resource_ids_are_stable
+    projection::tests::props::file_identity_equality_never_wildcards_birth
+    projection::tests::props::step_content_round_trips_and_binds_its_digest
+    projection::tests::rendered_is_built_only_by_the_renderers
+    projection::tests::setup_intent_content_wire_forms
+    projection::tests::setup_intent_managed_pairs_additive
+    projection::tests::step_shapes_follow_role_base_and_target
+    projection::tests::wave0_z01_completed_restore_keeps_its_cause
+    projection::tests::wave0_z02_recovery_state_build_takes_receipts_then_files
+    projection::tests::wave0_z03_step_decision_and_its_steps_are_domain_types
+    revocation::tests::a_pending_record_without_obligations_reads_unchanged
+    revocation::tests::a_record_without_a_cause_reads_as_an_explicit_revoke
+    revocation::tests::obligation_attempts_map_a_record_count_conservatively_and_cap_per_obligation
+    revocation::tests::only_the_responsible_adapter_serves_an_obligation
+    revocation::tests::r1318_a_record_is_judged_by_the_lower_of_its_cap_and_the_configured_one
+    revocation::tests::r1318_a_record_without_the_new_fields_reads_unchanged
+    revocation::tests::r1318_only_a_round_claimed_after_the_effect_clears_it
+    revocation::tests::r1319_a_cleanup_intent_round_trips
+    revocation::tests::r1319_a_record_without_claim_seq_reads_with_a_derived_sequence
+    revocation::tests::rearmed_effects_round_trip_and_default_to_none
+    revocation::tests::stale_generation_fails_closed
+    routes::tests::helper_jump_routes_are_jump_dependencies
+    routes::tests::host_key_alias_and_identification_bound
+    routes::tests::rendering_is_native_for_one_route_and_the_helper_otherwise
+    routes::tests::route_lists_keep_single_hop_jumps
+    routes::tests::the_definition_is_the_one_element_case
+    scope::tests::intersection_never_widens
+    time::tests::absolute_must_be_in_future_and_within_window
+    time::tests::absolute_with_offset_resolves_to_utc_and_keeps_intent
+    time::tests::absolute_without_offset_is_malformed
+    time::tests::ambiguous_or_nonexistent_local_time_is_ambiguous
+    time::tests::budget_exhaustion_looks_at_the_continuous_clock_of_the_same_boot_only
+    time::tests::budget_only_shortens_and_survives_restart_in_the_same_boot
+    time::tests::duration_bounds_and_malformed
+    time::tests::durations_iso_and_friendly_agree
+    time::tests::expiry_is_inclusive_at_the_instant
+    time::tests::first_start_needs_synchronized_time
+    time::tests::high_water_never_decreases
+    time::tests::named_zone_without_offset_is_always_refused
+    time::tests::narrowest_picks_min
+    time::tests::oversized_intent_is_rejected_before_parsing
+    time::tests::reboot_needs_mark_and_sync_or_confirmation
+    time::tests::same_boot_prediction_both_directions
+    time::tests::zone_annotations_are_not_rfc3339
+    time::tests_rev2::accepted_tolerance_is_zero_for_clean_synchronized_acceptance
+    time::tests_rev2::later_same_boot_confirmation_becomes_the_prediction_reference
+    time::tests_rev2::reboot_below_mark_is_uncertain_until_confirmed
+    time::tests_rev2::runtime_anchor_rebases_only_on_synchronized_time_within_a_boot
+    time::tests_rev2::shorten_keeps_the_tolerance_margin
+    time::tests_rev2::tolerance_anchor_ends_early_never_late
+    verification::tests::classify_follows_the_d5_table
+    verification::tests::known_offset_beyond_the_allowance
+    verification::tests::one_refusal_per_predicate
+    workspace::tests::match_wire_forms
+    workspace::tests::quoted_label_strips_controls_and_bounds
+
+failures:
+
+---- claims::tests::real_table_applies_only_within_its_ranges stdout ----
+
+thread 'claims::tests::real_table_applies_only_within_its_ranges' (115527) panicked at crates/domain/src/claims.rs:1175:9:
+assertion `left == right` failed
+  left: []
+ right: ["enforcement.revocation=bounded_by_credential_expiry", "existing_connections=graceful_dedicated_connections", "existing_connections=strict_disconnect", "new_authentication_expiry=credential_and_signer", "new_signing_expiry=signer", "owned_multiplexing=closed_at_deadline", "revocation.remote=bounded_by_credential_expiry"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    claims::tests::real_table_applies_only_within_its_ranges
+
+test result: FAILED. 119 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.59s
+
+### heimdall_domain-unit exit=101
+### model_issuer_linearization
+
+running 6 tests
+test model_overlapping_narrowings_countermodel_within_derived_bound ... ok
+test model_delegation_during_cascade_and_two_cascades_in_lock_order ... ok
+test model_precheck_before_mark_then_gate_after_mark_refused ... ok
+test model_multi_root_countermodel_within_derived_bound ... ok
+test model_signer_steps_against_each_narrowing ... ok
+test model_issuance_interleavings_activation_and_reissue ... ok
+
+successes:
+
+successes:
+    model_delegation_during_cascade_and_two_cascades_in_lock_order
+    model_issuance_interleavings_activation_and_reissue
+    model_multi_root_countermodel_within_derived_bound
+    model_overlapping_narrowings_countermodel_within_derived_bound
+    model_precheck_before_mark_then_gate_after_mark_refused
+    model_signer_steps_against_each_narrowing
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.38s
+
+### model_issuer_linearization exit=0
+### model_lock_behavior
+
+running 16 tests
+test disclosure_shown_once_then_recorded ... ok
+test disclosure_is_conditional_and_states_saved_limits ... ok
+test epoch_acknowledged_only_after_revocations_commit ... ok
+test continue_grants_unaffected_by_lock ... ok
+test grant_created_under_revoke_floor_stays_revoke_on_lock_after_config_change_and_restart ... ok
+test lock_event_revokes_revoke_on_lock_grants_with_cause_session_locked ... ok
+test lock_event_storm_coalesced_bounded ... ok
+test lock_revocation_between_reserve_and_publish_voids ... ok
+test linux_revoke_on_lock_labelled_signal_unverified ... ok
+test lock_then_unlock_while_consumer_paused_still_revokes ... ok
+test restart_never_reissues_revoke_on_lock_grant ... ok
+test revoke_on_lock_refused_where_signal_unavailable ... ok
+test r3_floor_merged_fail_closed ... ok
+test unknown_state_treated_as_locked ... ok
+test unlock_restores_nothing ... ok
+test widening_to_continue_needs_attended_decision ... ok
+
+successes:
+
+successes:
+    continue_grants_unaffected_by_lock
+    disclosure_is_conditional_and_states_saved_limits
+    disclosure_shown_once_then_recorded
+    epoch_acknowledged_only_after_revocations_commit
+    grant_created_under_revoke_floor_stays_revoke_on_lock_after_config_change_and_restart
+    linux_revoke_on_lock_labelled_signal_unverified
+    lock_event_revokes_revoke_on_lock_grants_with_cause_session_locked
+    lock_event_storm_coalesced_bounded
+    lock_revocation_between_reserve_and_publish_voids
+    lock_then_unlock_while_consumer_paused_still_revokes
+    r3_floor_merged_fail_closed
+    restart_never_reissues_revoke_on_lock_grant
+    revoke_on_lock_refused_where_signal_unavailable
+    unknown_state_treated_as_locked
+    unlock_restores_nothing
+    widening_to_continue_needs_attended_decision
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+### model_lock_behavior exit=0
+### model_managed_domain
+
+running 21 tests
+test ca_state_transition_golden ... ok
+test degraded_reason_sign_rule_table ... ok
+test enrollment_cancel_allowed ... ok
+test decision_kind_wire_forms ... ok
+test extension_profile_matches_adr_0005_3_4_table ... ok
+test issuance_m01_inputs_unchanged ... ok
+test issuance_refuses_ca_not_verified_for_pair ... ok
+test issuance_refuses_ca_retiring ... ok
+test issuance_refuses_pending_ca_for_grant_certificates ... ok
+test issuance_refuses_unknown_ca ... ok
+test operation_kinds_all_15_with_effect_classes ... ok
+test procstat_comm_with_spaces_parentheses_and_newline ... ok
+test procstat_parse_golden ... ok
+test remote_obligation_status_golden ... ok
+test remote_obligation_without_kind_decodes_needs_remote_action ... ok
+test slot_transition_table_golden ... ok
+test target_change_outcomes_golden ... ok
+test verification_check_refuses_each_predicate ... ok
+test enrollment_recovery_paths_each_tested ... ok
+test foreign_removal_paths_golden ... ok
+test enrollment_transition_table_golden ... ok
+
+successes:
+
+successes:
+    ca_state_transition_golden
+    decision_kind_wire_forms
+    degraded_reason_sign_rule_table
+    enrollment_cancel_allowed
+    enrollment_recovery_paths_each_tested
+    enrollment_transition_table_golden
+    extension_profile_matches_adr_0005_3_4_table
+    foreign_removal_paths_golden
+    issuance_m01_inputs_unchanged
+    issuance_refuses_ca_not_verified_for_pair
+    issuance_refuses_ca_retiring
+    issuance_refuses_pending_ca_for_grant_certificates
+    issuance_refuses_unknown_ca
+    operation_kinds_all_15_with_effect_classes
+    procstat_comm_with_spaces_parentheses_and_newline
+    procstat_parse_golden
+    remote_obligation_status_golden
+    remote_obligation_without_kind_decodes_needs_remote_action
+    slot_transition_table_golden
+    target_change_outcomes_golden
+    verification_check_refuses_each_predicate
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+### model_managed_domain exit=0
+### model_narrowing_m03
+
+running 57 tests
+test admit_refuses_when_gate_not_obtained_in_time ... ok
+test admit_checks_pending_first_after_awaited_acquisition ... ok
+test admit_reads_fresh_after_taking_gate ... ok
+test authorization_time_defaults_to_read_only_assessment ... ok
+test admit_refuses_when_ancestor_marked ... ok
+test authorize_linearizes_with_revoke_commit ... ok
+test ancestor_pending_covers_descendant_created_after_mark ... ok
+test authorization_latency_never_extends_continuous_budget ... ok
+test authorize_revalidates_after_unrelated_generation_move ... ok
+test committed_at_unaffected_by_cleanup_retries ... ok
+test cutoff_earlier_takes_gate ... ok
+test authorize_refuses_each_predicate ... ok
+test deferral_releases_held_gates_and_restarts_in_global_order ... ok
+test delegation_during_revocation_child_never_signs_after_ack ... ok
+test delegation_holds_ancestor_chain_in_global_order ... ok
+test delegation_overrun_aborts_fail_closed_entries_counted ... ok
+test delegation_rechecks_pending_after_each_awaited_acquisition_and_before_install ... ok
+test environment_permission_removal_narrows_before_commit ... ok
+test epoch_acknowledged_only_after_revocations_commit ... ok
+test gate_released_after_keys_destroyed ... ok
+test gate_set_growth_hl_interleaving_releases_and_reacquires_no_deadlock ... ok
+test gated_member_of_cascade_takes_full_protocol ... ok
+test later_narrowing_defers_to_earlier_mark_no_deadlock ... ok
+test m02_adapters_unchanged_timed_out_immediate_counts_as_made ... ok
+test injected_set_growth_runs_another_round_and_commits ... ok
+test mixed_gated_and_ungated_set_takes_full_protocol_for_whole_set ... ok
+test narrowing_commit_within_derived_bound_and_reported ... ok
+test narrowing_never_aborts_for_time_reports_over_target ... ok
+test narrowing_wait_bounded_by_rounds_plus_one_times_gate_max_wait ... ok
+test multi_root_countermodel_within_derived_bound ... ok
+test on_session_lock_revokes_then_acknowledges ... ok
+test pause_leaves_active_grant_permit_releasable_and_refuses_new_activation ... ok
+test overlapping_narrowings_countermodel_within_derived_bound ... ok
+test permit_expires_at_matches_expiry ... ok
+test pending_mark_refuses_new_signers_and_delegations ... ok
+test permit_expiry_is_earliest_of_every_bound ... ok
+test precheck_refuses_pending_narrowing ... ok
+test post_mark_flood_and_round_one_descendants_commit_within_bound ... ok
+test register_ordered_with_revocation_by_gate ... ok
+test register_refused_for_ended_or_tombstoned_grant ... ok
+test reacquisition_round_never_grows_set ... ok
+test registration_refused_for_a_binding_no_launcher_holds ... ok
+test narrowing_commit_target_20s_at_budgets ... ok
+test registration_refused_while_pending ... ok
+test revalidation_withdrawal_takes_gate ... ok
+test revoke_closes_processes_only_after_gates_released ... ok
+test revoke_committed_at_read_inside_tombstone_transaction ... ok
+test revoke_replay_returns_original_timestamps ... ok
+test revoke_requested_at_captured_at_admission_before_gate_wait ... ok
+test revoke_takes_gate_before_commit ... ok
+test round_one_marks_new_descendants_before_releasing_gates ... ok
+test set_lock_behavior_revoke_on_lock_narrows_before_commit ... ok
+test slot_files_removed_only_after_gates_released ... ok
+test strict_connection_policy_does_not_narrow_signing_authority ... ok
+test timed_out_immediate_revoke_with_remote_effect_keeps_intent_and_retries ... ok
+test two_concurrent_cascades_no_deadlock_no_late_signature ... ok
+test two_real_policy_cutoffs_overlapping_commit_within_bound ... ok
+
+successes:
+
+successes:
+    admit_checks_pending_first_after_awaited_acquisition
+    admit_reads_fresh_after_taking_gate
+    admit_refuses_when_ancestor_marked
+    admit_refuses_when_gate_not_obtained_in_time
+    ancestor_pending_covers_descendant_created_after_mark
+    authorization_latency_never_extends_continuous_budget
+    authorization_time_defaults_to_read_only_assessment
+    authorize_linearizes_with_revoke_commit
+    authorize_refuses_each_predicate
+    authorize_revalidates_after_unrelated_generation_move
+    committed_at_unaffected_by_cleanup_retries
+    cutoff_earlier_takes_gate
+    deferral_releases_held_gates_and_restarts_in_global_order
+    delegation_during_revocation_child_never_signs_after_ack
+    delegation_holds_ancestor_chain_in_global_order
+    delegation_overrun_aborts_fail_closed_entries_counted
+    delegation_rechecks_pending_after_each_awaited_acquisition_and_before_install
+    environment_permission_removal_narrows_before_commit
+    epoch_acknowledged_only_after_revocations_commit
+    gate_released_after_keys_destroyed
+    gate_set_growth_hl_interleaving_releases_and_reacquires_no_deadlock
+    gated_member_of_cascade_takes_full_protocol
+    injected_set_growth_runs_another_round_and_commits
+    later_narrowing_defers_to_earlier_mark_no_deadlock
+    m02_adapters_unchanged_timed_out_immediate_counts_as_made
+    mixed_gated_and_ungated_set_takes_full_protocol_for_whole_set
+    multi_root_countermodel_within_derived_bound
+    narrowing_commit_target_20s_at_budgets
+    narrowing_commit_within_derived_bound_and_reported
+    narrowing_never_aborts_for_time_reports_over_target
+    narrowing_wait_bounded_by_rounds_plus_one_times_gate_max_wait
+    on_session_lock_revokes_then_acknowledges
+    overlapping_narrowings_countermodel_within_derived_bound
+    pause_leaves_active_grant_permit_releasable_and_refuses_new_activation
+    pending_mark_refuses_new_signers_and_delegations
+    permit_expires_at_matches_expiry
+    permit_expiry_is_earliest_of_every_bound
+    post_mark_flood_and_round_one_descendants_commit_within_bound
+    precheck_refuses_pending_narrowing
+    reacquisition_round_never_grows_set
+    register_ordered_with_revocation_by_gate
+    register_refused_for_ended_or_tombstoned_grant
+    registration_refused_for_a_binding_no_launcher_holds
+    registration_refused_while_pending
+    revalidation_withdrawal_takes_gate
+    revoke_closes_processes_only_after_gates_released
+    revoke_committed_at_read_inside_tombstone_transaction
+    revoke_replay_returns_original_timestamps
+    revoke_requested_at_captured_at_admission_before_gate_wait
+    revoke_takes_gate_before_commit
+    round_one_marks_new_descendants_before_releasing_gates
+    set_lock_behavior_revoke_on_lock_narrows_before_commit
+    slot_files_removed_only_after_gates_released
+    strict_connection_policy_does_not_narrow_signing_authority
+    timed_out_immediate_revoke_with_remote_effect_keeps_intent_and_retries
+    two_concurrent_cascades_no_deadlock_no_late_signature
+    two_real_policy_cutoffs_overlapping_commit_within_bound
+
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.21s
+
+### model_narrowing_m03 exit=0
+### model_operations_m03
+
+running 44 tests
+test connection_policy_widening_classification ... ok
+test connection_absent_hash_unchanged_from_m02 ... ok
+test cancelled_verification_reservation_keeps_admission_until_store_write_finishes ... ok
+test existing_access_prepare_contract_unchanged ... ok
+test enrollment_cancel_before_attempt_cancels ... ok
+test enrollment_cancel_refused_writes_nothing ... ok
+test extension_profile_matches_adr_0005_3_4_table ... ok
+test degraded_reason_sign_rule_table ... ok
+test fence_acquisition_waits_for_verification_reservation_past_its_check ... ok
+test fence_acquisition_waits_for_grant_reservation_past_its_check ... ok
+test issuance_refuses_ca_not_verified_for_pair ... ok
+test holder_registers_dedicated_only_for_verified_ssh ... ok
+test issuance_refuses_ca_retiring ... ok
+test issuance_refuses_unknown_ca ... ok
+test issuing_ca_set_updated_by_e5_and_removal ... ok
+test lock_behavior_narrowing_immediate_widening_needs_decision ... ok
+test merged_policy_fail_closed_for_lock_and_connection ... ok
+test mechanism_per_pair_resolution_table ... ok
+test pending_projection_ensure_resolves_existing_with_warning ... ok
+test origin_lock_and_connection_add_only ... ok
+test pending_projection_refused_only_for_managed_only_minimums ... ok
+test publish_voids_when_ca_retired_between ... ok
+test publish_voids_when_enrollment_removed_between_reserve_and_publish ... ok
+test recheck2_cancelled_reservation_keeps_admission_until_store_write_finishes ... ok
+test recheck2_publication_must_not_rereserve_under_held_fence ... ok
+test reserve_selects_newest_verified_ca_for_pair ... ok
+test reserved_verification_never_published_after_restart ... ok
+test reservation_joined_during_acquisition_cannot_publish_after ... ok
+test reva_probe_pre_fence_reservation_publishes_under_held_fence ... ok
+test unattended_requires_claim_and_continue ... ok
+test set_preference_refused_without_verified_enrollment ... ok
+test strict_request_hash_differs ... ok
+test verification_reserve_refuses_extensions_present ... ok
+test verification_reserve_refuses_ca_mismatch ... ok
+test unix_connection_row_written_at_bind_with_expected_image ... ok
+test verification_entries_counted_in_pair_residual ... ok
+test verification_reserve_refuses_operation_not_verifying ... ok
+test verification_reserve_refuses_pair_mismatch ... ok
+test verification_reserve_refuses_time_uncertain ... ok
+test verification_reserve_refuses_too_many_entries ... ok
+test windows_holder_never_registers_connection_itself ... ok
+test verification_reserve_refuses_unknown_subject_key ... ok
+test verification_reserve_refuses_validity_too_long ... ok
+test verification_reserve_refuses_wrong_principal ... ok
+
+successes:
+
+successes:
+    cancelled_verification_reservation_keeps_admission_until_store_write_finishes
+    connection_absent_hash_unchanged_from_m02
+    connection_policy_widening_classification
+    degraded_reason_sign_rule_table
+    enrollment_cancel_before_attempt_cancels
+    enrollment_cancel_refused_writes_nothing
+    existing_access_prepare_contract_unchanged
+    extension_profile_matches_adr_0005_3_4_table
+    fence_acquisition_waits_for_grant_reservation_past_its_check
+    fence_acquisition_waits_for_verification_reservation_past_its_check
+    holder_registers_dedicated_only_for_verified_ssh
+    issuance_refuses_ca_not_verified_for_pair
+    issuance_refuses_ca_retiring
+    issuance_refuses_unknown_ca
+    issuing_ca_set_updated_by_e5_and_removal
+    lock_behavior_narrowing_immediate_widening_needs_decision
+    mechanism_per_pair_resolution_table
+    merged_policy_fail_closed_for_lock_and_connection
+    origin_lock_and_connection_add_only
+    pending_projection_ensure_resolves_existing_with_warning
+    pending_projection_refused_only_for_managed_only_minimums
+    publish_voids_when_ca_retired_between
+    publish_voids_when_enrollment_removed_between_reserve_and_publish
+    recheck2_cancelled_reservation_keeps_admission_until_store_write_finishes
+    recheck2_publication_must_not_rereserve_under_held_fence
+    reservation_joined_during_acquisition_cannot_publish_after
+    reserve_selects_newest_verified_ca_for_pair
+    reserved_verification_never_published_after_restart
+    reva_probe_pre_fence_reservation_publishes_under_held_fence
+    set_preference_refused_without_verified_enrollment
+    strict_request_hash_differs
+    unattended_requires_claim_and_continue
+    unix_connection_row_written_at_bind_with_expected_image
+    verification_entries_counted_in_pair_residual
+    verification_reserve_refuses_ca_mismatch
+    verification_reserve_refuses_extensions_present
+    verification_reserve_refuses_operation_not_verifying
+    verification_reserve_refuses_pair_mismatch
+    verification_reserve_refuses_time_uncertain
+    verification_reserve_refuses_too_many_entries
+    verification_reserve_refuses_unknown_subject_key
+    verification_reserve_refuses_validity_too_long
+    verification_reserve_refuses_wrong_principal
+    windows_holder_never_registers_connection_itself
+
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.76s
+
+### model_operations_m03 exit=0
+### model_signing_gates
+
+running 29 tests
+test admit_shared_checks_pending_first_and_releases_gate ... ok
+test delegation_refused_from_pending_grant ... ok
+test delegation_holds_ancestor_chain_shared_root_first ... ok
+test delegation_rechecks_pending_after_each_awaited_acquisition ... ok
+test earlier_marks_detected_through_ancestors ... ok
+test existing_access_prepare_contract_unchanged ... ok
+test gate_created_with_first_instance_dropped_with_last ... ok
+test exclusive_acquisition_follows_lock_order ... ok
+test last_instance_release_keeps_gate_while_signer_holds_it ... ok
+test later_narrowing_defers_to_earlier_mark_without_queuing ... ok
+test m03_limits_match_plan_item_17 ... ok
+test managed_prepare_from_without_driver_results_is_protocol_error ... ok
+test narrowing_marks_new_members_under_its_sequence ... ok
+test narrowing_releases_instance_under_its_exclusive_hold ... ok
+test pending_mark_covers_ancestors_and_later_descendants ... ok
+test pending_mark_keeps_retiring_gate ... ok
+test pending_marks_counted_per_narrowing ... ok
+test permit_release_check_refuses_on_expiry_unsafe_time_or_pending ... ok
+test permit_with_unsafe_time_source_never_releases ... ok
+test delegation_wait_is_bounded ... ok
+test release_exclusive_waits_for_holders_then_releases ... ok
+test retain_revives_retiring_gate_with_same_lock ... ok
+test retiring_gate_dropped_once_last_holder_and_mark_gone ... ok
+test gate_is_fair_writer_not_starved ... ok
+test verification_gate_admits_only_while_open ... ok
+test gate_shared_and_exclusive_semantics ... ok
+test verification_gates_are_not_grant_gates ... ok
+test verification_gate_close_after_holders_waits_and_fences_waiters ... ok
+test verification_permit_release_refused_after_gate_closed ... ok
+
+successes:
+
+successes:
+    admit_shared_checks_pending_first_and_releases_gate
+    delegation_holds_ancestor_chain_shared_root_first
+    delegation_rechecks_pending_after_each_awaited_acquisition
+    delegation_refused_from_pending_grant
+    delegation_wait_is_bounded
+    earlier_marks_detected_through_ancestors
+    exclusive_acquisition_follows_lock_order
+    existing_access_prepare_contract_unchanged
+    gate_created_with_first_instance_dropped_with_last
+    gate_is_fair_writer_not_starved
+    gate_shared_and_exclusive_semantics
+    last_instance_release_keeps_gate_while_signer_holds_it
+    later_narrowing_defers_to_earlier_mark_without_queuing
+    m03_limits_match_plan_item_17
+    managed_prepare_from_without_driver_results_is_protocol_error
+    narrowing_marks_new_members_under_its_sequence
+    narrowing_releases_instance_under_its_exclusive_hold
+    pending_mark_covers_ancestors_and_later_descendants
+    pending_mark_keeps_retiring_gate
+    pending_marks_counted_per_narrowing
+    permit_release_check_refuses_on_expiry_unsafe_time_or_pending
+    permit_with_unsafe_time_source_never_releases
+    release_exclusive_waits_for_holders_then_releases
+    retain_revives_retiring_gate_with_same_lock
+    retiring_gate_dropped_once_last_holder_and_mark_gone
+    verification_gate_admits_only_while_open
+    verification_gate_close_after_holders_waits_and_fences_waiters
+    verification_gates_are_not_grant_gates
+    verification_permit_release_refused_after_gate_closed
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+### model_signing_gates exit=0
+all-tests-exit=101

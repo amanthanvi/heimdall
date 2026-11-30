@@ -1,0 +1,276 @@
+{
+  "groups": {
+    "CLAIMS-A07-A23": {
+      "tests": 213,
+      "rows": [
+        {
+          "platform": "macos-arm64 (build host)",
+          "status": "verified",
+          "passed": 213,
+          "failed": [],
+          "ignored": [],
+          "not_run_on_this_platform": [],
+          "platform_neutral_run_elsewhere": [],
+          "exit_codes": {
+            "fixture sshd preflight (non-root, 127.0.0.1) started and stopped by exact PID": 0,
+            "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; inherited agent, Git and Heimdall variables unset)": 1,
+            "cargo test --workspace --locked --no-fail-fast <the observation targets> -- --show-output (TMPDIR in scratch)": 0,
+            "cargo test --locked --no-fail-fast -p heimdall --features iroh <its targets that require the feature> -- --show-output (TMPDIR in scratch)": 0,
+            "cargo test --locked --no-fail-fast -p heimdall-runtime --features iroh <its targets that require the feature> -- --show-output (TMPDIR in scratch)": 0,
+            "the home .ssh directory and Git configuration metadata unchanged by the run": 0,
+            "canary-prefix scan over saved output (count = 0)": 0,
+            "leak scan: saved files still naming the host, the user or the home (0)": 0,
+            "remove exactly the run's scratch directory, then check it is absent": 0
+          },
+          "artifact_digest": "6c2dd852c6a32543bed506dec74b5a0d15b0f200ac75724a88eb727db830afa6",
+          "logs": [
+            "macos/check.txt",
+            "macos/observations.txt",
+            "macos/features.txt"
+          ],
+          "excluded_on_this_platform": 0,
+          "observations": {
+            "e2e_exit_m03::managed_revoke_reaches_revoked_once_the_residual_passes": [
+              "m03 observation: managed_revoke_residual macos certificate_validity_s=90 state_at_revoke=revoking state_after_residual=revoked obligation=bounded_by_expiry clock=unmeasured status=nominally_expired record_kept=true rounds_after_revoke=0"
+            ],
+            "e2e_exit_m03::real_issuer_activation_reissue_revocation_with_fresh_logins": [
+              "m03 observation: issuer_child macos activation=signed_and_login_accepted reissue=signed_and_login_accepted revocation=login_refused reissue_trigger=runtime_restart_same_boot key_id_last_field=serial"
+            ],
+            "integration_connections::unix::foreign_master_at_stable_path_never_serves_after_revocation": [
+              "m03 observation: foreign_master_after_revocation ordinary_exit=Some(0) new_auth=true"
+            ],
+            "integration_connections::unix::forward_through_master_refused_without_permit_port_forwarding": [
+              "m03 observation: forward_through_master control_exit=Some(0) listener=true banner_through_forward=false",
+              "m03 observation: forward_through_master server_lines=0"
+            ],
+            "integration_connections::unix::o_stop_and_o_exit_behaviour_recorded_per_client": [
+              "m03 observation: o_stop client=\"OpenSSH_10.5p1, LibreSSL 3.3.6\" exit=Some(0) master_alive=true preaccepted_alive=true socket_left=false new_session_exit=Some(0) new_session_new_auth=true o_exit_after_stop_exit=Some(255)",
+              "m03 observation: o_exit client=\"OpenSSH_10.5p1, LibreSSL 3.3.6\" exit=Some(0) master_gone=true preaccepted_ended=true socket_left=false"
+            ],
+            "integration_connections::unix::remote_command_stalled_after_its_pidfile_leaves_no_process": [
+              "m03 observation: stalled_remote_command stall=AfterPidfile pid=15168 token=1796053171.458271"
+            ],
+            "integration_connections::unix::remote_command_stalled_before_its_pidfile_leaves_no_process": [
+              "m03 observation: stalled_remote_command stall=BeforePidfile pid=15166 token=1796053171.453670"
+            ],
+            "integration_connections::unix::remote_process_survives_close_reported_not_terminated": [
+              "m03 observation: remote_process_after_close alive=true reported=NotTerminated"
+            ],
+            "integration_connections::unix::run_of_non_ssh_program_reports_existing_connections_not_controlled": [
+              "m03 observation: run_non_ssh existing_connections=NotControlled"
+            ],
+            "integration_connections::unix::unmanaged_alias_master_reported_not_controlled": [
+              "m03 observation: unmanaged_alias_master owned=false reported=NotControlled"
+            ]
+          },
+          "failed_commands_by_construction": {
+            "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+            "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
+            "cause": "C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown",
+            "tests": {
+              "heimdall_domain-unit": [
+                "claims::tests::real_table_applies_only_within_its_ranges"
+              ],
+              "integration_managed_adapter": [
+                "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
+                "report_with_the_real_claim_table_reports_verified_with_record",
+                "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
+              ]
+            },
+            "commands": {
+              "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; inherited agent, Git and Heimdall variables unset)": 1
+            },
+            "cargo_failed_targets": [
+              "heimdall_domain-unit",
+              "integration_managed_adapter"
+            ],
+            "check_steps": {
+              "overall": 1,
+              "test": 101
+            }
+          },
+          "account": "developer"
+        },
+        {
+          "platform": "linux-x86_64 (devbox; headless)",
+          "status": "verified",
+          "passed": 213,
+          "failed": [],
+          "ignored": [],
+          "not_run_on_this_platform": [],
+          "platform_neutral_run_elsewhere": [],
+          "exit_codes": {
+            "ssh <linuxhost> uname -m": 0,
+            "cargo test --target x86_64-unknown-linux-gnu --profile native-test --workspace --no-run --locked (zig cc linker/CC shims at the stable shim directory)": 0,
+            "cargo test --target x86_64-unknown-linux-gnu --profile native-test -p <package> --features iroh --test <each target that requires it> --no-run --locked, and --lib for the unit tests of heimdall-transport-iroh (3 targets built)": 0,
+            "run plan from case-index.json build_host_paths": 0,
+            "ssh <linuxhost> mkdir (exclusive) ~/hm-m06-<random> and its tmp": 0,
+            "stage the repository files the tests read (HM_REPO_ROOT: 1208 files)": 0,
+            "staged set 967260 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+            "tar stream of 7 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+            "remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing binary's exit, 0 if all passed)": 101,
+            "host ~/.ssh and Git configuration metadata unchanged by the run": 0,
+            "canary-prefix scan over saved output (count = 0)": 0,
+            "leak scan: saved files still naming the host, user or a home (0)": 0,
+            "ssh <linuxhost> rm -rf the run's scratch dir, then check it is absent": 0,
+            "staged set 1254628 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+            "tar stream of 9 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+            "staged set 730304 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+            "tar stream of 4 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0
+          },
+          "artifact_digest": "d0b136f573915775f1b8babd723533fd8d41e98b73660d6b11c723e122dc370e",
+          "logs": [
+            "linux-g1/tests.txt",
+            "linux-g2/tests.txt",
+            "linux-g3/tests.txt"
+          ],
+          "excluded_on_this_platform": 0,
+          "observations": {
+            "e2e_exit_m03::managed_revoke_reaches_revoked_once_the_residual_passes": [
+              "m03 observation: managed_revoke_residual linux certificate_validity_s=90 state_at_revoke=revoking state_after_residual=revoked obligation=bounded_by_expiry clock=unmeasured status=nominally_expired record_kept=true rounds_after_revoke=0"
+            ],
+            "e2e_exit_m03::real_issuer_activation_reissue_revocation_with_fresh_logins": [
+              "m03 observation: issuer_child linux activation=signed_and_login_accepted reissue=signed_and_login_accepted revocation=login_refused reissue_trigger=runtime_restart_same_boot key_id_last_field=serial"
+            ],
+            "integration_connections::unix::foreign_master_at_stable_path_never_serves_after_revocation": [
+              "m03 observation: foreign_master_after_revocation ordinary_exit=Some(0) new_auth=true"
+            ],
+            "integration_connections::unix::forward_through_master_refused_without_permit_port_forwarding": [
+              "m03 observation: forward_through_master control_exit=Some(0) listener=true banner_through_forward=false",
+              "m03 observation: forward_through_master server_lines=0"
+            ],
+            "integration_connections::unix::o_stop_and_o_exit_behaviour_recorded_per_client": [
+              "m03 observation: o_stop client=\"OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024\" exit=Some(0) master_alive=true preaccepted_alive=true socket_left=false new_session_exit=Some(0) new_session_new_auth=true o_exit_after_stop_exit=Some(255)",
+              "m03 observation: o_exit client=\"OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024\" exit=Some(0) master_gone=true preaccepted_ended=true socket_left=false"
+            ],
+            "integration_connections::unix::remote_command_stalled_after_its_pidfile_leaves_no_process": [
+              "m03 observation: stalled_remote_command stall=AfterPidfile pid=118132 token=5b8694b1-9421-4347-84a4-0a205c1a5c9b:5052467"
+            ],
+            "integration_connections::unix::remote_command_stalled_before_its_pidfile_leaves_no_process": [
+              "m03 observation: stalled_remote_command stall=BeforePidfile pid=118163 token=5b8694b1-9421-4347-84a4-0a205c1a5c9b:5052523"
+            ],
+            "integration_connections::unix::remote_process_survives_close_reported_not_terminated": [
+              "m03 observation: remote_process_after_close alive=true reported=NotTerminated"
+            ],
+            "integration_connections::unix::run_of_non_ssh_program_reports_existing_connections_not_controlled": [
+              "m03 observation: run_non_ssh existing_connections=NotControlled"
+            ],
+            "integration_connections::unix::unmanaged_alias_master_reported_not_controlled": [
+              "m03 observation: unmanaged_alias_master owned=false reported=NotControlled"
+            ]
+          },
+          "failed_commands_by_construction": {
+            "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+            "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
+            "cause": "C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown",
+            "tests": {
+              "heimdall_domain-unit": [
+                "claims::tests::real_table_applies_only_within_its_ranges"
+              ],
+              "integration_managed_adapter": [
+                "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
+                "report_with_the_real_claim_table_reports_verified_with_record",
+                "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
+              ]
+            },
+            "commands": {
+              "remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing binary's exit, 0 if all passed)": 101
+            },
+            "binary_exits": {
+              "heimdall_domain-unit": 101,
+              "integration_managed_adapter": 101
+            }
+          },
+          "account": "developer"
+        },
+        {
+          "platform": "windows-11-x86_64 (native msvc, local mode)",
+          "status": "verified",
+          "passed": 179,
+          "failed": [],
+          "ignored": [],
+          "not_run_on_this_platform": [],
+          "platform_neutral_run_elsewhere": [],
+          "exit_codes": {
+            "icacls: the run root gets the protected stock profile list (the user, SYSTEM, Administrators; inherited by what is created inside)": 0,
+            "git clone of the public repository into the run directory": 0,
+            "git config --local core.autocrlf false (the clone's own configuration)": 0,
+            "git config --local core.longpaths true (the clone's own configuration)": 0,
+            "git checkout --detach <exit commit>": 0,
+            "the checked-out tree has LF line endings (core.autocrlf=false)": 0,
+            "the clone is at exactly the exit commit": 0,
+            "rustup-init.exe downloaded over HTTPS and its sha256 matches the published one": 0,
+            "rustup-init into the run directory (RUSTUP_HOME and CARGO_HOME there, --no-modify-path, toolchain 1.99.1)": 0,
+            "cargo test --workspace --locked --no-run (native x86_64-pc-windows-msvc)": 0,
+            "wsl.exe: create the WSL scratch directory exclusively": 0,
+            "fixture sshd in WSL scratch reachable from Windows on 127.0.0.1": 0,
+            "strict fixture sshd (MaxAuthTries 3) in WSL scratch reachable from Windows on 127.0.0.1": 0,
+            "fixture sshd enrollment registry in WSL scratch exported": 0,
+            "no heimdall process left under the run directory with its parent gone after the tests (0 recorded and stopped by exact PID)": 0,
+            "every test binary natively, each under its timeout (overall exit = last failing binary's exit, 0 if all passed)": 101,
+            "%USERPROFILE%\\.ssh and .gitconfig metadata unchanged by the run": 0,
+            "wsl.exe: the recorded fixture sshd is stopped (or already gone) at the end of the run": 0,
+            "wsl.exe: the recorded strict fixture sshd is stopped (or already gone, or never started) at the end of the run": 0,
+            "wsl.exe: remove exactly the WSL scratch directory, then check it is absent": 0,
+            "remove the clone, the build and the toolchain from the run directory, then check they are absent": 0,
+            "canary-prefix scan over saved output and metadata (count = 0)": 0,
+            "leak scan: saved files and metadata still naming a host, a user or a home (0)": 0
+          },
+          "artifact_digest": "609aa2934a8549491cd3434ab11ee9d7c8367423f1b3f42f24272f4ba7fe72c6",
+          "logs": [
+            "windows/tests.txt"
+          ],
+          "excluded_on_this_platform": 45,
+          "excluded_by_rationale": {
+            "e2e_consumer_m03::connect_existing_access_pair_flow_unchanged_from_m02": 1,
+            "integration_connections::unix::": 42,
+            "integration_managed_adapter::revoke_during_each_issuance_step": 1,
+            "integration_managed_signer::destroyed_key_makes_installed_certificate_unusable": 1
+          },
+          "observations": {
+            "e2e_exit_m03::managed_revoke_reaches_revoked_once_the_residual_passes": [
+              "m03 observation: managed_revoke_residual windows certificate_validity_s=90 state_at_revoke=revoking state_after_residual=revoked obligation=bounded_by_expiry clock=unmeasured status=nominally_expired record_kept=true rounds_after_revoke=0"
+            ],
+            "e2e_exit_m03::real_issuer_activation_reissue_revocation_with_fresh_logins": [
+              "m03 observation: issuer_child windows activation=signed_and_login_accepted reissue=signed_and_login_accepted revocation=login_refused reissue_trigger=runtime_restart_same_boot key_id_last_field=serial"
+            ],
+            "e2e_deadline_m03::windows::windows_non_ssh_run_has_no_job_object_by_default": [
+              "m03 observation: windows_non_ssh_run child_job=none test_in_job=false"
+            ],
+            "e2e_deadline_m03::windows::windows_revoke_between_register_and_resume_kills_child": [
+              "m03 observation: windows_resume_after_terminate result=Err(Some(\"connection_registration_failed\"))"
+            ],
+            "integration_connections::windows_owned_multiplexing_reported_unavailable": [
+              "m03 observation: windows_ssh_master_attempt exit=Some(-1) socket=false first_line=\"getsockname failed: Not a socket\""
+            ]
+          },
+          "failed_commands_by_construction": {
+            "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+            "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
+            "cause": "C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown",
+            "tests": {
+              "heimdall_domain-unit": [
+                "claims::tests::real_table_applies_only_within_its_ranges"
+              ],
+              "integration_managed_adapter": [
+                "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
+                "report_with_the_real_claim_table_reports_verified_with_record",
+                "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
+              ]
+            },
+            "commands": {
+              "every test binary natively, each under its timeout (overall exit = last failing binary's exit, 0 if all passed)": 101
+            },
+            "binary_exits": {
+              "heimdall_domain-unit": 101,
+              "integration_managed_adapter": 101
+            }
+          },
+          "account": "developer"
+        }
+      ],
+      "status": "verified"
+    }
+  },
+  "exit_claims": {}
+}

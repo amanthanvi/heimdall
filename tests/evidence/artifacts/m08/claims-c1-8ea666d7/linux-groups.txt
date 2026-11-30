@@ -1,0 +1,6 @@
+group 1 free_kb=5239140
+group 1 end free_kb=5238984 (exit: see linux-g1/commands.txt; the first runner was stopped before it could log it)
+group 2 start free_kb=5238976
+exit 101: group 2 (integration_ipc_signing_m03 integration_managed_signer integration_managed_adapter integration_runtime_m03 integration_issuer_store integration_connections integration_projection_managed heimdall_adapters-unit heimdall-unit wsl_managed_ssh); end free_kb=5238676
+group 3 start free_kb=5238676
+exit 0: group 3 (e2e_managed_m03 e2e_exit_m03 e2e_deadline_m03 e2e_consumer_m03); end free_kb=5230296

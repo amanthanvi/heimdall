@@ -1,0 +1,157 @@
+### e2e_consumer_m03
+
+running 7 tests
+test connect_uses_binding_endpoint_via_command_line ... ok
+test inherited_fork_after_authentication_yes_stays_in_foreground ... ok
+test run_ssh_conflicting_control_options_refused ... ok
+test run_ssh_with_f_refused_for_owned_connection ... ok
+test owned_launch_pins_fork_after_authentication_no ... ok
+test existing_access_ensure_bytes_match_base_goldens ... ok
+test connect_existing_access_pair_flow_unchanged_from_m02 ... ok
+
+successes:
+
+successes:
+    connect_existing_access_pair_flow_unchanged_from_m02
+    connect_uses_binding_endpoint_via_command_line
+    existing_access_ensure_bytes_match_base_goldens
+    inherited_fork_after_authentication_yes_stays_in_foreground
+    owned_launch_pins_fork_after_authentication_no
+    run_ssh_conflicting_control_options_refused
+    run_ssh_with_f_refused_for_owned_connection
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+
+### e2e_consumer_m03 exit=0
+### e2e_deadline_m03
+
+running 1 test
+test registration_failure_reasons_are_launch_failed_127 ... ok
+
+successes:
+
+successes:
+    registration_failure_reasons_are_launch_failed_127
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+### e2e_deadline_m03 exit=0
+### e2e_exit_m03
+
+running 14 tests
+test lock::a03_fresh_logins_while_locked_continue ... ignored, run once by tests/native/m03/lock-macos.sh or lock-windows.ps1 (m03-plan §4.4)
+test lock::a03_lock_cleanup ... ignored, run once by tests/native/m03/lock-macos.sh or lock-windows.ps1 (m03-plan §4.4)
+test lock::a03_lock_prepare ... ignored, run once by tests/native/m03/lock-macos.sh or lock-windows.ps1 (m03-plan §4.4)
+test lock::a03_lock_revokes_ends_grant_and_fresh_login_fails ... ignored, run once by tests/native/m03/lock-macos.sh or lock-windows.ps1 (m03-plan §4.4)
+test lock::a03_new_grant_while_locked_under_standing_policy ... ignored, run once by tests/native/m03/lock-macos.sh or lock-windows.ps1 (m03-plan §4.4)
+test lock::a03_post_unlock_follows_remaining_deadline ... ignored, run once by tests/native/m03/lock-macos.sh or lock-windows.ps1 (m03-plan §4.4)
+test lock::a03_vault_stand_in_locked_agent_does_not_matter ... ignored, run once by tests/native/m03/lock-macos.sh or lock-windows.ps1 (m03-plan §4.4)
+test a10_bound_consumer_issuer_reachability_recorded ... ok
+test projection_rolled_back_or_recovery_kept_after_a_failure_after_apply ... ok
+test a33_secret_bytes_scan_all_artifacts ... ok
+test worker_process_entry ... ok
+test real_issuer_signs_verification_certificates_enroll_verify_passes ... ok
+test real_issuer_activation_reissue_revocation_with_fresh_logins ... ok
+test managed_revoke_reaches_revoked_once_the_residual_passes has been running for over 60 seconds
+test managed_revoke_reaches_revoked_once_the_residual_passes ... ok
+
+successes:
+
+---- a10_bound_consumer_issuer_reachability_recorded stdout ----
+m03 observation: a10 linux issuer_path none (endpoints: control=1 environment=1 binding=1 issuer=0 other=0; control: the worker's live binding endpoint is among them)
+m03 observation: a10 linux issuer_child_sockets unobservable: /proc/<pid>/fd is root's for a non-dumpable process (harden_process)
+m03 observation: a10 linux bound_unix_sockets_naming_issuer 0 (the namespace's sockets bound under the Heimdall home are exactly its 3 endpoints; control: the runtime's listeners are listed)
+m03 observation: a10 linux ca_key_listed 0 (agent endpoints listed: 2 from the test, 2 from the worker; control: the worker's binding endpoint lists exactly its grant's certificate, key ID and serial)
+m03 observation: a10 linux issuer_pipe_descriptors 0 (the bound worker holds no pipe but the stdout and stderr this test gave it, so none of the issuer's; 0 other runtime children, not comparable; the issuer pipes' identities are unobservable here: /proc/<pid>/fd is root's for a non-dumpable process (harden_process))
+m03 observation: a10 linux secret_service_item_reading unobservable: no disposable Secret Service on this run (B11)
+m03 observation: a10 linux k_ca_bytes 0 (outputs=14 files=29 crash_files=0 process_argv=3 process_environ=1; control: the CA public blob found in 3 Heimdall-home files)
+m03 observation: a10 linux k_ca_bytes unobservable: environment of the issuer child process: /proc/<pid>/environ is root's for a non-dumpable process (harden_process)
+m03 observation: a10 linux k_ca_bytes unobservable: environment of the runtime process: /proc/<pid>/environ is root's for a non-dumpable process (harden_process)
+m03 observation: a10 linux k_ca_bytes unobservable: system core dumps: core_pattern pipes to a handler whose dumps only root reads
+m03 observation: a10 linux issuer_isolation same_user_process: the boundary is the OS user
+
+---- projection_rolled_back_or_recovery_kept_after_a_failure_after_apply stdout ----
+
+thread 'projection_rolled_back_or_recovery_kept_after_a_failure_after_apply' (120346) panicked at crates/heimdall/../../tests/e2e/exit_m03/world.rs:727:9:
+injected failure after setup apply (W6-R01 regression)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+m03 observation: lock cleanup projection rollback: setup rollback exit 0, restoration verified
+
+thread 'projection_rolled_back_or_recovery_kept_after_a_failure_after_apply' (120346) panicked at crates/heimdall/../../tests/e2e/exit_m03/world.rs:727:9:
+injected failure after setup apply (W6-R01 regression)
+m03 observation: lock cleanup projection rollback FAILED (injected rollback failure (W6-R01 regression)): the scratch home holding the projection's state and backups is kept for recovery
+
+---- a33_secret_bytes_scan_all_artifacts stdout ----
+m03 observation: a33 linux secret_bytes 0 (kinds: k_env 80 forms, k_ca 12 forms, canary 2 forms; checkpoints: after the activation [outputs=18 files=32 crash_files=0 process_argv=4 process_environ=2]; after the re-issue [outputs=42 files=32 crash_files=0 process_argv=4 process_environ=2]; after the revocation [outputs=48 files=23 crash_files=0 process_argv=3 process_environ=1]; controls: CA public blob in 1 Heimdall-home files, placed canary seen in 2 environments, all 2 K_env seeded (indices [0, 1]))
+m03 observation: a33 linux fake_adapter_credential_ref_in_effect_receipts 10 (the test configuration's canary-named credential reference, stored by design in the state database's effect receipts; not counted)
+m03 observation: a33 linux unobservable: environment of the issuer child process: /proc/<pid>/environ is root's for a non-dumpable process (harden_process)
+m03 observation: a33 linux unobservable: environment of the runtime process: /proc/<pid>/environ is root's for a non-dumpable process (harden_process)
+m03 observation: a33 linux unobservable: system core dumps: core_pattern pipes to a handler whose dumps only root reads
+
+---- real_issuer_activation_reissue_revocation_with_fresh_logins stdout ----
+m03 observation: issuer_child linux activation=signed_and_login_accepted reissue=signed_and_login_accepted revocation=login_refused reissue_trigger=runtime_restart_same_boot key_id_last_field=serial
+
+---- managed_revoke_reaches_revoked_once_the_residual_passes stdout ----
+m03 observation: managed_revoke_residual linux certificate_validity_s=90 state_at_revoke=revoking state_after_residual=revoked obligation=bounded_by_expiry clock=unmeasured status=nominally_expired record_kept=true rounds_after_revoke=0
+
+
+successes:
+    a10_bound_consumer_issuer_reachability_recorded
+    a33_secret_bytes_scan_all_artifacts
+    managed_revoke_reaches_revoked_once_the_residual_passes
+    projection_rolled_back_or_recovery_kept_after_a_failure_after_apply
+    real_issuer_activation_reissue_revocation_with_fresh_logins
+    real_issuer_signs_verification_certificates_enroll_verify_passes
+    worker_process_entry
+
+test result: ok. 7 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 94.12s
+
+### e2e_exit_m03 exit=0
+### e2e_managed_m03
+
+running 18 tests
+test client_replaced_while_the_driver_waits_claims_nothing ... ok
+test driver_never_runs_store_work_inside_adapter_bound ... ok
+test credential_instance_persisted_installed_then_destroyed_with_gate ... ok
+test credential_instances_found_by_grant_query_not_fingerprint ... ok
+test existing_access_prepare_contract_unchanged ... ok
+test fresh_bind_after_reissue_never_carries_the_stored_claim_values ... ok
+test existing_access_ensure_intent_and_result_byte_identical_to_m02 ... ok
+test managed_binding_minted_at_resolve_materialized_then_committed_under_it ... ok
+test install_view_refuses_tombstoned_stale_or_expired_grant ... ok
+test managed_effect_steps_run_outside_store_transactions ... ok
+test managed_failure_before_commit_cleans_binding_key_and_instance ... ok
+test managed_prepare_unwired_fails_closed_before_any_effect ... ok
+test managed_preference_refused_unwired_activates_when_wired ... ok
+test managed_replay_of_request_returns_same_binding ... ok
+test reissue_after_reboot_waits_for_time_confirm ... ok
+test revoke_destroys_k_env_under_the_gates ... ok
+test reissue_after_runtime_process_restart_same_boot ... ok
+test revoke_result_reports_requested_and_committed_at ... ok
+
+successes:
+
+successes:
+    client_replaced_while_the_driver_waits_claims_nothing
+    credential_instance_persisted_installed_then_destroyed_with_gate
+    credential_instances_found_by_grant_query_not_fingerprint
+    driver_never_runs_store_work_inside_adapter_bound
+    existing_access_ensure_intent_and_result_byte_identical_to_m02
+    existing_access_prepare_contract_unchanged
+    fresh_bind_after_reissue_never_carries_the_stored_claim_values
+    install_view_refuses_tombstoned_stale_or_expired_grant
+    managed_binding_minted_at_resolve_materialized_then_committed_under_it
+    managed_effect_steps_run_outside_store_transactions
+    managed_failure_before_commit_cleans_binding_key_and_instance
+    managed_preference_refused_unwired_activates_when_wired
+    managed_prepare_unwired_fails_closed_before_any_effect
+    managed_replay_of_request_returns_same_binding
+    reissue_after_reboot_waits_for_time_confirm
+    reissue_after_runtime_process_restart_same_boot
+    revoke_destroys_k_env_under_the_gates
+    revoke_result_reports_requested_and_committed_at
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.94s
+
+### e2e_managed_m03 exit=0
+all-tests-exit=0

@@ -1,0 +1,86 @@
+{
+  "description": "The claims-only subset of tests/native/m08/case-index.json at C1 8ea666d7 (the CLAIMS-A07-A23 section, M03's A07 and A23 groups by reference, the three claim platforms), for the C2 claims record (m08-rc-order §1, case M08-CLAIMS). Derived mechanically from that index: the section unchanged, the index's own guard entries kept only for the targets the section pulls in. The full suite runs at the candidate.",
+  "build_host": "macos",
+  "observation_targets": [],
+  "platforms": {
+    "macos": {
+      "runs": "cargo"
+    },
+    "linux": {
+      "runs": "cargo"
+    },
+    "windows": {
+      "runs": "cargo"
+    }
+  },
+  "build_host_paths": {},
+  "platform_only": {
+    "heimdall-unit::purge_sweep::tests::windows_purge_refuses_a_junction_and_names_its_residual": {
+      "platforms": [
+        "windows"
+      ],
+      "rationale": "#[cfg(windows)] (crates/heimdall/src/purge_sweep.rs): the probe of the Windows-only residual windows_purge_entry_replaced_between_check_and_delete (claims.rs RESIDUALS; ADR-0008 §17.33 items 4 and 7)"
+    },
+    "heimdall-unit::purge_sweep::tests::an_entry_placed_inside_a_quarantined_directory_is_deleted": {
+      "platforms": [
+        "macos",
+        "linux"
+      ],
+      "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs): the probe of purge_entry_placed_in_quarantine_is_deleted (ADR-0008 §17.34 item 1); the Windows purge's own residual is windows_purge_entry_replaced_between_check_and_delete, probed by its Windows test"
+    }
+  },
+  "macro_tests": {},
+  "child_entries": {},
+  "scenario_targets": {},
+  "groups": {
+    "CLAIMS-A07-A23": {
+      "title": "The claims table at the candidate's version: M03's A07 and A23 groups (the claimed fields' tests) rerun on each claim platform with its host facts (the OS release and the OpenSSH client the entries' bounds must equal; claims_table.py), so the claims update can pin each entry to 1.0.0-rc.1 (u0-plan ASK-VERSION)",
+      "requirement_ids": [
+        "R-AU-04",
+        "R-SE-07",
+        "R-AU-05"
+      ],
+      "declared_platforms": [
+        "macos",
+        "linux",
+        "windows"
+      ],
+      "reuse": [
+        {
+          "index": "tests/native/m03/case-index.json",
+          "group": "A07",
+          "rows": false,
+          "platform_map": {
+            "wsl-distro": null,
+            "macos-lock": null,
+            "windows-lock": null,
+            "windows-modeb": null,
+            "windows-lock-modeb": null,
+            "wsl-containers": null,
+            "wsl-login": null,
+            "windows-controller": null,
+            "runner-crosshost": null
+          }
+        },
+        {
+          "index": "tests/native/m03/case-index.json",
+          "group": "A23",
+          "rows": false,
+          "platform_map": {
+            "wsl-distro": null,
+            "macos-lock": null,
+            "windows-lock": null,
+            "windows-modeb": null,
+            "windows-lock-modeb": null,
+            "wsl-containers": null,
+            "wsl-login": null,
+            "windows-controller": null,
+            "runner-crosshost": null
+          }
+        }
+      ],
+      "note": "Rows false and the claim platforms only: claims_table.py requires every row of the cited record that names an entry's platform to be verified, so this record holds exactly the three native rows. The entries are debug-profile, store_kind None (no custody field; lock_continuity stays not_verified)."
+    }
+  },
+  "exit_claims": {}
+}
