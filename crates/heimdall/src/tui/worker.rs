@@ -142,6 +142,9 @@ pub(crate) fn spawn(config: WorkerConfig) -> std::io::Result<Worker> {
     let counted = resizes.clone();
     std::thread::Builder::new()
         .name("heimdall-tui-ipc".into())
+        // ⟨M07 W10, job 77⟩ Control-session work: the command thread's stack, not the 2 MiB
+        // default.
+        .stack_size(crate::MAIN_STACK_BYTES)
         .spawn(move || run(config, rx, tx, counted, settle_rx))?;
     Ok(Worker {
         commands,

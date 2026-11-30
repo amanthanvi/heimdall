@@ -916,6 +916,59 @@ fn moved_executable_is_a_doctor_finding_and_never_a_silent_break() {
 ///
 /// each with its sensitivity, plus M06 `remote_pairings` (paired remote runner environment
 /// and paired remote client) with their removal commands and offline-target note.
+/// ⟨M07 W10, job 77⟩ The main-thread stack Windows gives a process is 1 MiB; this run lowers
+/// the soft stack limit (which Linux and macOS apply to the main thread of a new process) below
+/// it, for `uninstall` and the runtime it starts.
+#[cfg(unix)]
+const SMALL_STACK_KIB: u32 = 768;
+
+/// ⟨M07 W10, job 77⟩ `uninstall`, and the runtime it starts, complete with a main-thread stack
+/// smaller than Windows' 1 MiB ([`SMALL_STACK_KIB`]): the command runs on its own thread with
+/// an explicit stack (`main.rs`, `MAIN_STACK_BYTES`), never on the main thread. Before that,
+/// the runtime polled every request on its main thread, and uninstall's first page of
+/// operations overflowed it on Windows: the runtime died with nothing logged and uninstall
+/// answered `SERVICE_UNAVAILABLE`, effect `unknown`. A host whose hard limit is below
+/// [`SMALL_STACK_KIB`] cannot run this check: it fails naming `blocked`, never passes.
+#[cfg(unix)]
+#[test]
+fn uninstall_and_its_runtime_run_on_a_main_thread_stack_smaller_than_windows_default() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let scratch = Scratch::new();
+    let paths = scratch.paths();
+    paths.ensure().unwrap();
+    // A state store, so that uninstall starts the runtime and reads it by traversal.
+    {
+        let _lock = heimdall_runtime::InstanceLock::try_acquire(&paths.state_dir).unwrap();
+        drop(
+            heimdall_runtime::state_store::open_locked(
+                &paths.state_dir,
+                Arc::new(NoFaults),
+                heimdall_contract::Timestamp::now(),
+            )
+            .unwrap(),
+        );
+    }
+    let wrapper = scratch.dir.path().join("small-stack-heimdall");
+    std::fs::write(
+        &wrapper,
+        format!(
+            "#!/bin/sh\nulimit -s {SMALL_STACK_KIB} || exit 97\nexec '{}' \"$@\"\n",
+            scratch.default_bin().display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let out = scratch.run_bin(&wrapper, &["uninstall"], true, &[]);
+    assert_ne!(
+        out.status.code(),
+        Some(97),
+        "blocked: this host cannot lower the soft stack limit to {SMALL_STACK_KIB} KiB"
+    );
+    assert!(out.status.success(), "uninstall on a small stack: {out:?}");
+    assert_eq!(envelope(&out)["code"], "OK", "{out:?}");
+}
+
 #[test]
 fn uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings() {
     use heimdall_contract::ids::{

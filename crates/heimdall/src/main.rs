@@ -71,6 +71,35 @@ fn main() -> std::process::ExitCode {
             return cli::parse_failure(&e, cli::json_requested(&argv)).into();
         }
     };
-    let code = cli::dispatch(args);
-    code.into()
+    // ⟨M07 W10, job 77⟩ The command runs on a thread of its own with an explicit stack
+    // (`MAIN_STACK_BYTES`), never on the process main thread: Windows gives that thread 1 MiB,
+    // and `service run` polls the whole runtime (every session and request) on the thread that
+    // calls it (a current-thread executor). A deep enough request chain overflowed it, and the
+    // runtime died with nothing logged, its clients seeing a lost connection with effect
+    // `unknown`.
+    let worker = std::thread::Builder::new()
+        .name("heimdall-main".to_owned())
+        .stack_size(MAIN_STACK_BYTES)
+        .spawn(move || cli::dispatch(args));
+    match worker {
+        Ok(handle) => match handle.join() {
+            Ok(code) => code.into(),
+            Err(panic) => std::panic::resume_unwind(panic),
+        },
+        Err(e) => {
+            use std::io::Write as _;
+            // Nothing ran: no fallback onto the small main-thread stack.
+            let _ = writeln!(
+                std::io::stderr(),
+                "heimdall: cannot start the command thread: {}",
+                e.kind()
+            );
+            std::process::ExitCode::FAILURE
+        }
+    }
 }
+
+/// ⟨M07 W10, job 77⟩ The command thread's stack: 8 MiB, the main-thread stack Linux and macOS
+/// give by default, on every platform (Windows' default is 1 MiB). Also the stack of every
+/// other thread that runs control-session work (the TUI's IPC worker).
+pub(crate) const MAIN_STACK_BYTES: usize = 8 * 1024 * 1024;
