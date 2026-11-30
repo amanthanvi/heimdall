@@ -2204,19 +2204,19 @@ async fn report_with_the_real_claim_table_reports_verified_with_record() {
     for (field, record) in [
         (
             "enforcement.revocation",
-            "tests/evidence/m03-a07-revocation.json",
+            "tests/evidence/m08-claims-a07-a23.json",
         ),
         (
             "revocation.remote",
-            "tests/evidence/m03-a07-revocation.json",
+            "tests/evidence/m08-claims-a07-a23.json",
         ),
         (
             "new_signing_expiry",
-            "tests/evidence/m03-a23-deadline-connections.json",
+            "tests/evidence/m08-claims-a07-a23.json",
         ),
         (
             "new_authentication_expiry",
-            "tests/evidence/m03-a23-deadline-connections.json",
+            "tests/evidence/m08-claims-a07-a23.json",
         ),
     ] {
         assert!(

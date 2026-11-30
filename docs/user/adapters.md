@@ -45,9 +45,9 @@ Lock continuity remains unverified in the claims table.
 
 | Native managed-certificate platform | OS floor | OpenSSH | Heimdall signer | Evidence build | Verified behavior |
 |---|---|---|---|---|---|
-| macOS arm64 | 27.2.1 | 10.5p1 | 0.1.0-m01 | Debug | The signer stops new signatures at expiry. The certificate and signer stop new logins at expiry. Strict expiry closes connections Heimdall controls. Graceful expiry can leave dedicated connections open. Shared SSH connections Heimdall manages close at expiry. Remote revocation is bounded by certificate expiry. |
-| Linux x86-64 | 6.8.0-147-generic | 9.6p1 | 0.1.0-m01 | Debug | The signer stops new signatures at expiry. The certificate and signer stop new logins at expiry. Strict expiry closes connections Heimdall controls. Graceful expiry can leave dedicated connections open. Shared SSH connections Heimdall manages close at expiry. Remote revocation is bounded by certificate expiry. |
-| Windows x86-64 | 10.0.26300.9974 | 9.5p2 | 0.1.0-m01 | Debug | The signer stops new signatures at expiry. The certificate and signer stop new logins at expiry. Strict expiry closes connections Heimdall controls. Remote revocation is bounded by certificate expiry. |
+| macOS arm64 | 27.2.1 | 10.5p1 | 1.0.0-rc.1 | Debug | The signer stops new signatures at expiry. The certificate and signer stop new logins at expiry. Strict expiry closes connections Heimdall controls. Graceful expiry can leave dedicated connections open. Shared SSH connections Heimdall manages close at expiry. Remote revocation is bounded by certificate expiry. |
+| Linux x86-64 | 6.8.0-151-generic | 9.6p1 | 1.0.0-rc.1 | Debug | The signer stops new signatures at expiry. The certificate and signer stop new logins at expiry. Strict expiry closes connections Heimdall controls. Graceful expiry can leave dedicated connections open. Shared SSH connections Heimdall manages close at expiry. Remote revocation is bounded by certificate expiry. |
+| Windows x86-64 | 10.0.26300.10075 | 9.5p2 | 1.0.0-rc.1 | Debug | The signer stops new signatures at expiry. The certificate and signer stop new logins at expiry. Strict expiry closes connections Heimdall controls. Remote revocation is bounded by certificate expiry. |
 
 ## WSL, containers, jump hosts and shells
 
