@@ -51,6 +51,28 @@ M08 additions:
     tests/native/m08/claim-audit.json at this build) and `gate_ledger` (the same file's ledger).
     While any audit row is not `mapped` or `removed`, or the audit's check reports a problem, the
     exit record is at most `in_progress` (`claim_audit_gate` says why).
+  * **Failures by construction** (C2; the orchestrator's ruling (A) of 2026-11-30). C1 (8ea666d7)
+    compiles version 1.0.0-rc.1 while its claims table still names 0.1.0-m01, so four tests fail on
+    every platform by construction, and every command that runs them exits nonzero. A runs.json may
+    carry `"failures_by_construction": {"build_commit", "ruling", "cause", "tests", "platforms":
+    {<platform>: {"commands": {<exact command>: <exit>}}}}`. BY_CONSTRUCTION holds the only build it
+    may name, with the ruling, the cause and the four tests, which the declaration restates exactly.
+    The run's build_commit must be that build, so a C3 or C4 run carrying it is refused, and so must
+    each declared platform's run_commit. On each declared platform:
+      - each declared command was recorded with exactly its declared exit (101, the test binaries;
+        1, check.sh), and no other command exited nonzero;
+      - the FAILED tests in its logs are exactly the four, none of them passed in any log, and none
+        is a required test of any section (its inventory, platform_extra, platform_required or a
+        whole target);
+      - the only nonzero `### <target> exit=` trailers, and the only targets cargo reports failed,
+        are the four's two binaries (exit 101), and libtest's summary for each reports exactly its
+        declared failures;
+      - check.sh's only nonzero steps are `test` (101) and `overall` (1).
+    Any deviation is a RunError, so nothing is written. Each row of a declared platform then carries
+    `failed_commands_by_construction` (the build, the ruling, the cause, the four tests, the excused
+    commands with their exits, and the binaries' exits, cargo's failed targets or check.sh's failed
+    steps), and those commands alone no longer keep it below verified. Without a declaration none of
+    this runs.
   * **--check-index** (no run, no inventory, no build): expands the index, runs every index
     check, prints each section's size and what its references dropped. **--check-sources**
     (no build: it reads `cargo metadata --no-deps` and the `.rs` sources): every exact test name
@@ -420,6 +442,243 @@ def install_m08_records():
 
 
 install_m08_records()
+
+
+# --- failures by construction (C1 only; the orchestrator's ruling (A) of 2026-11-30) -----------
+
+# The only build a runs.json `failures_by_construction` declaration may name, with the ruling,
+# the cause and the exact tests it covers (module docstring). A declaration must restate them
+# exactly; any other build, including the candidate C3 and its C4 runs, is refused.
+BY_CONSTRUCTION = {
+    "8ea666d728baa52aa0a8ac3b588a227af61d8bc8": {
+        "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
+        "cause": ("C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, "
+                  "so no claim applies and the product correctly reports Unknown"),
+        "tests": {
+            "heimdall_domain-unit": ["claims::tests::real_table_applies_only_within_its_ranges"],
+            "integration_managed_adapter": [
+                "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
+                "report_with_the_real_claim_table_reports_verified_with_record",
+                "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host",
+            ],
+        },
+    },
+}
+BY_CONSTRUCTION_KEYS = {"build_commit", "ruling", "cause", "tests", "platforms"}
+# libtest exits 101 when a test fails; check.sh then exits 1, with `test` (cargo test, 101) and
+# `overall` its only nonzero steps.
+TEST_BINARY_EXIT = 101
+CHECK_SH_EXIT = 1
+CHECK_STEPS_FAILED = {"test": TEST_BINARY_EXIT, "overall": CHECK_SH_EXIT}
+
+
+def by_construction_scan(path):
+    """One log, read for the declaration's checks: the FAILED and passed tests ({(target, test)}),
+    each `### <target> exit=N` trailer (the M02 harnesses' tests.txt), each target cargo reports
+    failed (its `error: test failed, to rerun pass` line, under the binary whose output it
+    follows), cargo's `error: N targets failed:` counts, each libtest `test result: FAILED` count
+    by target, and each `== <step>: exit N` line (check.sh). Targets are named as parse_log names
+    them."""
+    out = {"failed": set(), "passed": set(), "exits": [], "rerun": set(), "targets_failed": [],
+           "result_failed": {}, "steps": []}
+    current, since = None, 0
+    for raw in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        line = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw).rstrip("\r")
+        m = re.match(r"^\s*Running (.+?) \((?:.*[/\\])?([A-Za-z0-9_-]+?)-[0-9a-f]+(?:\.exe)?\)$", line)
+        if m:
+            src, binary = m.groups()
+            current = binary if src.startswith("../") or src.startswith("tests") else binary + "-unit"
+            continue
+        if re.match(r"^\s*Doc-tests ", line):
+            current = None
+            continue
+        m = re.match(r"^### ([A-Za-z0-9_-]+) exit=(-?\d+)$", line)
+        if m:
+            out["exits"].append((m.group(1), int(m.group(2))))
+            current = None
+            continue
+        m = re.match(r"^### ([A-Za-z0-9_-]+)$", line)
+        if m:
+            current = m.group(1)
+            continue
+        m = re.match(r"^test (\S+) \.\.\. (ok|FAILED|ignored)\b", line)
+        if m:
+            # A failure outside any binary's output (a doc test) is kept under None: never declared.
+            if m.group(2) == "FAILED":
+                out["failed"].add((current, m.group(1)))
+            elif m.group(2) == "ok" and current is not None:
+                out["passed"].add((current, m.group(1)))
+            continue
+        m = re.match(r"^test result: FAILED\. \d+ passed; (\d+) failed;", line)
+        if m:
+            out["result_failed"].setdefault(current, []).append(int(m.group(1)))
+            continue
+        if re.match(r"^error: test failed, to rerun pass `[^`]+`$", line):
+            out["rerun"].add(current)
+            since += 1
+            continue
+        m = re.match(r"^error: (\d+) targets? failed:$", line)
+        if m:
+            # (cargo's count, the binaries it reported failed since its previous count)
+            out["targets_failed"].append((int(m.group(1)), since))
+            since = 0
+            continue
+        m = re.match(r"^== ([A-Za-z0-9_.-]+): exit (-?\d+)$", line)
+        if m:
+            out["steps"].append((m.group(1), int(m.group(2))))
+    return out
+
+
+def _names(pairs):
+    return ", ".join(f"{t}::{n}" for t, n in sorted(pairs, key=lambda p: (str(p[0]), p[1])))
+
+
+def check_by_construction(cfg, index, inv, plats):
+    """{platform: its rows' `failed_commands_by_construction`} for a runs.json declaration, after
+    every check holds (module docstring); otherwise a RunError, so nothing is written."""
+    decl = cfg["failures_by_construction"]
+    where = "failures_by_construction"
+    if not isinstance(decl, dict) or set(decl) != BY_CONSTRUCTION_KEYS:
+        raise ev.RunError(f"{where} needs exactly {', '.join(sorted(BY_CONSTRUCTION_KEYS))}")
+    build = decl["build_commit"]
+    ruling = BY_CONSTRUCTION.get(build) if isinstance(build, str) else None
+    if ruling is None:
+        raise ev.RunError(f"{where} names build {build!r}, which no ruling covers (only {', '.join(BY_CONSTRUCTION)})")
+    if cfg.get("build_commit") != build:
+        raise ev.RunError(f"{where} is bound to build {build}, but this run's build_commit is {cfg.get('build_commit')!r}")
+    for key in ("ruling", "cause", "tests"):
+        if decl[key] != ruling[key]:
+            raise ev.RunError(f"{where}: {key} is not the ruling's own, exactly")
+    declared = {(t, n) for t, names in ruling["tests"].items() for n in names}
+    targets = set(ruling["tests"])
+    for kind, sid, spec, sec in ev.sections(index):
+        req = {(t, n) for t, names in inv[kind][sid]["tests"].items() for n in names}
+        for by_target in (inv.get("platform_extra", {}).get(sid) or {}).values():
+            req |= {(t, n) for t, names in by_target.items() for n in names}
+        for by_target in (sec.get("platform_required") or {}).values():
+            req |= {(t, n) for t, names in by_target.items() for n in names}
+        inside = (declared & req) | {(t, n) for t, n in declared if t in spec and "*" in ev.spec_items(spec[t])}
+        if inside:
+            raise ev.RunError(f"{where}: {_names(inside)} is a required test of {sid}")
+    platforms = decl["platforms"]
+    if not isinstance(platforms, dict) or not platforms:
+        raise ev.RunError(f"{where}: platforms is not a non-empty map")
+    base = Path(cfg.get("artifacts_root", "."))
+    fields = {}
+    for pname, pd in platforms.items():
+        at = f"{where}: {pname}"
+        if pname not in plats:
+            raise ev.RunError(f"{at}: this run has no such platform")
+        p = plats[pname][0]
+        if p.get("unavailable"):
+            raise ev.RunError(f"{at}: the platform is unavailable and ran nothing")
+        if p.get("run_commit") not in (None, build):
+            raise ev.RunError(f"{at}: its run_commit {p.get('run_commit')} is not {build}")
+        if not isinstance(pd, dict) or set(pd) != {"commands"} or not isinstance(pd["commands"], dict) or not pd["commands"]:
+            raise ev.RunError(f"{at} needs exactly a non-empty commands map {{exact command: its exit code}}")
+        codes = p.get("exit_codes") or {}
+        for command, code in pd["commands"].items():
+            if type(code) is not int or code not in (TEST_BINARY_EXIT, CHECK_SH_EXIT):
+                raise ev.RunError(f"{at}: {command!r} is declared with exit {code!r}; only {TEST_BINARY_EXIT} "
+                                  f"(the test binaries) or {CHECK_SH_EXIT} (check.sh) can be")
+            if command not in codes:
+                raise ev.RunError(f"{at}: {command!r} is not a command its commands logs recorded")
+            if codes[command] != code:
+                raise ev.RunError(f"{at}: {command!r} exited {codes[command]!r}, not the declared {code}")
+            if command in (p.get("blocked_commands") or {}):
+                raise ev.RunError(f"{at}: {command!r} is also in blocked_commands")
+        extra = sorted(c for c, v in codes.items() if c not in pd["commands"] and (type(v) is not int or v != 0))
+        if extra:
+            raise ev.RunError(f"{at}: other commands exited nonzero: {extra}")
+        scans = [by_construction_scan(base / rel) for rel in p.get("logs", [])]
+        failed = set().union(*(s["failed"] for s in scans))
+        passed = set().union(*(s["passed"] for s in scans))
+        if failed - declared:
+            raise ev.RunError(f"{at}: undeclared failures: {_names(failed - declared)}")
+        if declared & passed:
+            raise ev.RunError(f"{at}: declared tests that passed: {_names(declared & passed)}")
+        if declared - failed:
+            raise ev.RunError(f"{at}: declared tests that did not fail there: {_names(declared - failed)}")
+        exits = sorted((t, c) for s in scans for t, c in s["exits"] if c != 0)
+        bad = [(t, c) for t, c in exits if t not in targets or c != TEST_BINARY_EXIT]
+        if bad:
+            raise ev.RunError(f"{at}: other nonzero binary exits: {bad}")
+        rerun = set().union(*(s["rerun"] for s in scans))
+        if rerun - targets:
+            raise ev.RunError(f"{at}: cargo reports other failed targets: {sorted(rerun - targets, key=str)}")
+        for t in sorted(targets):
+            if t not in {x for x, _ in exits} and t not in rerun:
+                raise ev.RunError(f"{at}: no log records the failing exit of {t}")
+            counts = [n for s in scans for n in s["result_failed"].get(t, [])]
+            if not counts or any(n != len(ruling["tests"][t]) for n in counts):
+                raise ev.RunError(f"{at}: libtest's summary for {t} does not report exactly its {len(ruling['tests'][t])} declared failure(s): {counts}")
+        others = sorted({t for s in scans for t in s["result_failed"] if t not in targets}, key=str)
+        if others:
+            raise ev.RunError(f"{at}: libtest reports failures in {others}")
+        if any(n != seen for s in scans for n, seen in s["targets_failed"]):
+            raise ev.RunError(f"{at}: cargo's count of failed targets is not the number of binaries it reported failed")
+        steps = {}
+        for s in scans:
+            for step, code in s["steps"]:
+                if code != 0:
+                    steps[step] = code
+        if steps and steps != CHECK_STEPS_FAILED:
+            raise ev.RunError(f"{at}: check.sh's nonzero steps are {steps}, not exactly {CHECK_STEPS_FAILED}")
+        if CHECK_SH_EXIT in pd["commands"].values() and steps != CHECK_STEPS_FAILED:
+            raise ev.RunError(f"{at}: a command is declared with check.sh's exit {CHECK_SH_EXIT}, but no log holds "
+                              f"check.sh's steps {CHECK_STEPS_FAILED}")
+        field = {"build_commit": build, "ruling": ruling["ruling"], "cause": ruling["cause"],
+                 "tests": copy.deepcopy(ruling["tests"]), "commands": dict(sorted(pd["commands"].items()))}
+        if exits:
+            field["binary_exits"] = dict(exits)
+        if rerun:
+            field["cargo_failed_targets"] = sorted(rerun)
+        if steps:
+            field["check_steps"] = dict(sorted(steps.items()))
+        fields[pname] = field
+    return fields
+
+
+def install_by_construction():
+    """Inert without a declaration: only a runs.json that carries `failures_by_construction`
+    reaches check_by_construction() and the three wrappers, which exist for that evaluation alone."""
+    evaluate = ev.evaluate
+
+    def evaluate_by_construction(cfg, index, inv):
+        if "failures_by_construction" not in cfg:
+            return evaluate(cfg, index, inv)
+        saved = (ev.load_platforms, ev.command_failures, ev.row_for)
+        load, failures, row_for = saved
+
+        def load_platforms(c):
+            plats = load(c)
+            for pname, field in check_by_construction(c, index, inv, plats).items():
+                plats[pname][0]["_by_construction"] = field
+            return plats
+
+        def command_failures(pconf):
+            failed, bad = failures(pconf)
+            field = pconf.get("_by_construction")
+            if field:
+                failed = [c for c in failed if c not in field["commands"]]
+            return failed, bad
+
+        def row_for_by_construction(index_, platform, pconf, logs, tests, obs=None, guard=None):
+            row = row_for(index_, platform, pconf, logs, tests, obs, guard)
+            if row and pconf.get("_by_construction"):
+                row["failed_commands_by_construction"] = copy.deepcopy(pconf["_by_construction"])
+            return row
+
+        ev.load_platforms, ev.command_failures, ev.row_for = load_platforms, command_failures, row_for_by_construction
+        try:
+            return evaluate(cfg, index, inv)
+        finally:
+            ev.load_platforms, ev.command_failures, ev.row_for = saved
+
+    ev.evaluate = evaluate_by_construction
+
+
+install_by_construction()
 
 
 # --- static checks (no build) ----------------------------------------------------------------

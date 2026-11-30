@@ -24,7 +24,12 @@ What is pinned:
     verified while an audit row is not mapped;
   * the claim audit's checks: a sentence without an entry, a stale entry, a basis test that its
     section does not require or that no source defines, a step that is not its scenario's, an
-    unknown state, and any lock_continuity claims-table entry (M04-F4) are problems.
+    unknown state, and any lock_continuity claims-table entry (M04-F4) are problems;
+  * failures by construction (C1 only): a declared run leaves its rows verified, each carrying
+    failed_commands_by_construction. Each of these is refused, with nothing written: a run of any
+    other build, a declaration that does not restate the ruling, an undeclared failure, a declared
+    test that passed or that a section requires, an extra nonzero command, an extra nonzero binary
+    exit, and an extra nonzero check.sh step. Without a declaration nothing changes.
 """
 
 import copy
@@ -276,6 +281,217 @@ class FullRun(unittest.TestCase):
             self.assertIn("claim_audit_gate", ex["observed_result"])
         self.assertEqual(recs["m08-g1.json"]["status"], "verified")
         self.assertTrue(all(m08.LABEL_SEP not in r["platform"] for r in recs["m08-g1.json"]["observed_result"]["rows"]))
+
+
+C1 = "8ea666d728baa52aa0a8ac3b588a227af61d8bc8"
+DOMAIN, ADAPTER = "heimdall_domain-unit", "integration_managed_adapter"
+CHECK_SH = "bash tools/validation/check.sh (synthetic)"
+EVERY_BINARY = "every test binary (overall exit = last failing binary's exit, 0 if all passed)"
+
+
+def bc_declaration():
+    ruling = m08.BY_CONSTRUCTION[C1]
+    return {"build_commit": C1, "ruling": ruling["ruling"], "cause": ruling["cause"],
+            "tests": copy.deepcopy(ruling["tests"]),
+            "platforms": {"macos": {"commands": {CHECK_SH: 1}}, "linux": {"commands": {EVERY_BINARY: 101}},
+                          "windows": {"commands": {EVERY_BINARY: 101}}}}
+
+
+class ByConstruction(unittest.TestCase):
+    """The declared failures by construction (the orchestrator's ruling (A), bound to C1): the four
+    tests fail on every platform and nothing else does, so the rows are verified and carry
+    failed_commands_by_construction; every deviation is a RunError and nothing is written."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="m08st")
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        (self.dir / "src" / "tests").mkdir(parents=True)
+        (self.dir / "src" / "tests" / "a.rs").write_text("fn a() {}\n")
+        (self.dir / "out").mkdir()
+        self.four = m08.BY_CONSTRUCTION[C1]["tests"]
+        self.listed = {"t_a": ["x", "y"], DOMAIN: ["claims::tests::other"] + self.four[DOMAIN],
+                       ADAPTER: ["revoke_ok"] + self.four[ADAPTER]}
+        self.section = {"t_a": ["x", "y"], DOMAIN: ["claims::tests::other"], ADAPTER: ["revoke_ok"]}
+        # Every platform's results by target: all pass but the four.
+        self.results = {p: {"t_a": {"x": "ok", "y": "ok"},
+                            DOMAIN: {"claims::tests::other": "ok", **{n: "FAILED" for n in self.four[DOMAIN]}},
+                            ADAPTER: {"revoke_ok": "ok", **{n: "FAILED" for n in self.four[ADAPTER]}}} for p in PLATS}
+        self.exits = {p: {} for p in PLATS}      # extra `### <target> exit=N` overrides (linux, windows)
+        self.steps = {"fmt": 0, "test": 101}     # check.sh's steps before `overall` (macos)
+        self.commands = {"macos": {CHECK_SH: 1, "canary scan": 0},
+                         "linux": {"stage": 0, EVERY_BINARY: 101, "canary scan": 0},
+                         "windows": {"clone": 0, EVERY_BINARY: 101, "canary scan": 0}}
+        self.decl = bc_declaration()
+        self.build = C1
+
+    def harness_log(self, p):
+        lines = []
+        for target, res in self.results[p].items():
+            lines.append(f"### {target}")
+            lines += [f"test {n} ... {r}" for n, r in res.items()]
+            nf = sum(r == "FAILED" for r in res.values())
+            word = "FAILED" if nf else "ok"
+            lines.append(f"test result: {word}. {len(res) - nf} passed; {nf} failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s")
+            lines.append(f"### {target} exit={self.exits[p].get(target, 101 if nf else 0)}")
+        return lines
+
+    def cargo_log(self):
+        src = {"t_a": ("../../tests/a.rs", "t_a"), DOMAIN: ("unittests src/lib.rs", "heimdall_domain"),
+               ADAPTER: ("../../tests/integration/managed_adapter.rs", ADAPTER)}
+        rerun = {"t_a": "-p heimdall --test t_a", DOMAIN: "-p heimdall-domain --lib",
+                 ADAPTER: "-p heimdall-adapters --test integration_managed_adapter"}
+        lines = []
+        for step, code in self.steps.items():
+            lines.append(f"== {step}: synthetic")
+            if step == "test":
+                failed = []
+                for target, res in self.results["macos"].items():
+                    lines.append(f"     Running {src[target][0]} (target/debug/deps/{src[target][1]}-0123abcd)")
+                    lines += [f"test {n} ... {r}" for n, r in res.items()]
+                    nf = sum(r == "FAILED" for r in res.values())
+                    lines.append(f"test result: {'FAILED' if nf else 'ok'}. {len(res) - nf} passed; {nf} failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s")
+                    if nf:
+                        lines.append(f"error: test failed, to rerun pass `{rerun[target]}`")
+                        failed.append(rerun[target])
+                if failed:
+                    lines.append(f"error: {len(failed)} targets failed:")
+                    lines += [f"    `{r}`" for r in failed]
+            lines.append(f"== {step}: exit {code}")
+        lines.append("== overall: exit " + ("1" if any(self.steps.values()) else "0"))
+        return lines
+
+    def write(self):
+        d = self.dir
+        index = base_index()
+        index["groups"]["G1"] = {"title": "g1", "requirement_ids": ["R-AU-04"], "declared_platforms": list(PLATS),
+                                 "tests": self.section}
+        inv = ev.build_inventory(index, lambda t: self.listed.get(t, []), "macos", None, ev.sources_digest(d / "src"))
+        (d / "case-index.json").write_text(json.dumps(index))
+        (d / "required-inventory.json").write_text(json.dumps(inv))
+        cfg = {
+            "case_index": str(d / "case-index.json"), "required_inventory": str(d / "required-inventory.json"),
+            "sources_root": str(d / "src"), "summary_out": str(d / "summary.json"), "artifacts_root": str(d),
+            "build_commit": self.build, "artifact_digest": "a" * 64, "started_at": "2026-11-30T00:00:00+00:00",
+            "environment": {"build_host": {"uname": "synthetic"}}, "commands": ["synthetic"],
+            "evidence_paths": ["synthetic"], "common_limitations": ["synthetic"], "extra_rows": {}, "platforms": {},
+            "records": {"G1": {"case_id": "G1", "path": str(d / "out" / "m08-g1.json"), "requirement_ids": ["R-AU-04"],
+                               "summary": "synthetic g1", "limitations": []}},
+        }
+        if self.decl is not None:
+            cfg["failures_by_construction"] = self.decl
+        for p, meta in PLATS.items():
+            lines = self.cargo_log() if p == "macos" else self.harness_log(p)
+            (d / f"{p}.log").write_text("\n".join(lines) + "\n")
+            (d / f"{p}.commands").write_text("".join(f"exit {v}: {k}\n" for k, v in self.commands[p].items()))
+            (d / f"{p}.facts").write_text("os=synthetic\n")
+            cfg["platforms"][p] = {"label": meta["label"], "account": "developer", "logs": [f"{p}.log"],
+                                   "commands_logs": [f"{p}.commands"], "facts": [f"{p}.facts"], "artifact_digest": "b" * 64}
+        (d / "runs.json").write_text(json.dumps(cfg))
+
+    def run_gen(self, *args):
+        self.write()
+        summary_path = self.dir / "summary.json"
+        if summary_path.exists():
+            summary_path.unlink()
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            try:
+                rc = ev.main(["--config", str(self.dir / "runs.json"), *args])
+            except SystemExit as e:
+                rc = e.code
+        summary = json.loads(summary_path.read_text()) if summary_path.exists() else None
+        return rc, summary, err.getvalue()
+
+    def refused(self, *phrases):
+        rc, summary, err = self.run_gen("--write")
+        self.assertEqual(rc, 2, err)
+        self.assertIn("failures_by_construction", err)
+        for phrase in phrases:
+            self.assertIn(phrase, err)
+        self.assertIsNone(summary, "a refused declaration writes no summary")
+        self.assertEqual(list((self.dir / "out").iterdir()), [], "a refused declaration writes no record")
+
+    def test_declared_failures_leave_the_rows_verified_and_on_record(self):
+        hooks = (ev.load_platforms, ev.command_failures, ev.row_for)
+        rc, summary, err = self.run_gen("--write")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(hooks, (ev.load_platforms, ev.command_failures, ev.row_for), "the wrappers outlive the run")
+        rows = {r["platform"]: r for r in summary["groups"]["G1"]["rows"]}
+        ruling = m08.BY_CONSTRUCTION[C1]
+        for p, meta in PLATS.items():
+            r = rows[meta["label"]]
+            self.assertEqual(r["status"], "verified", r)
+            self.assertNotIn("failed_commands", r)
+            f = r["failed_commands_by_construction"]
+            self.assertEqual((f["build_commit"], f["ruling"], f["cause"], f["tests"]),
+                             (C1, ruling["ruling"], ruling["cause"], ruling["tests"]))
+            self.assertEqual(f["commands"], self.decl["platforms"][p]["commands"])
+        mac = rows[PLATS["macos"]["label"]]["failed_commands_by_construction"]
+        self.assertEqual(mac["check_steps"], {"overall": 1, "test": 101})
+        self.assertEqual(mac["cargo_failed_targets"], [DOMAIN, ADAPTER])
+        lin = rows[PLATS["linux"]["label"]]["failed_commands_by_construction"]
+        self.assertEqual(lin["binary_exits"], {DOMAIN: 101, ADAPTER: 101})
+        rec = json.loads((self.dir / "out" / "m08-g1.json").read_text())
+        self.assertEqual(rec["status"], "verified")
+        self.assertTrue(all("failed_commands_by_construction" in r for r in rec["observed_result"]["rows"]))
+
+    def test_without_a_declaration_the_path_is_inert(self):
+        self.decl = None
+        hooks = (ev.load_platforms, ev.command_failures, ev.row_for)
+        rc, summary, err = self.run_gen()
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(hooks, (ev.load_platforms, ev.command_failures, ev.row_for))
+        for r in summary["groups"]["G1"]["rows"]:
+            self.assertEqual(r["status"], "in_progress", r)
+            self.assertNotIn("failed_commands_by_construction", r)
+            self.assertTrue(r["failed_commands"], r)
+
+    def test_a_run_of_any_other_build_is_refused(self):
+        self.build = "c3" + "0" * 38          # a candidate C3 or C4 run carrying C1's declaration
+        self.refused("is bound to build " + C1)
+        self.decl["build_commit"] = self.build   # a declaration naming that build: no ruling covers it
+        self.refused("which no ruling covers")
+
+    def test_the_declaration_must_restate_the_ruling_exactly(self):
+        self.decl["cause"] += " (edited)"
+        self.refused("cause is not the ruling's own")
+        self.decl = bc_declaration()
+        self.decl["tests"][ADAPTER].append("revoke_ok")
+        self.refused("tests is not the ruling's own")
+
+    def test_an_undeclared_failure_anywhere_is_refused(self):
+        self.listed[DOMAIN].append("claims::tests::fifth")
+        self.results["linux"][DOMAIN]["claims::tests::fifth"] = "FAILED"
+        self.refused("linux: undeclared failures: heimdall_domain-unit::claims::tests::fifth")
+
+    def test_a_declared_test_that_passed_is_refused(self):
+        self.results["windows"][ADAPTER]["report_with_the_real_claim_table_reports_verified_with_record"] = "ok"
+        self.refused("windows: declared tests that passed: integration_managed_adapter::report_with_the_real_claim_table")
+
+    def test_a_declared_test_inside_a_required_section_is_refused(self):
+        self.section[ADAPTER] = ["revoke_ok", "report_with_the_real_claim_table_reports_verified_with_record"]
+        self.refused("is a required test of G1")
+        self.section[ADAPTER] = ["revoke_ok"]
+        self.section[DOMAIN] = "*"
+        self.refused("heimdall_domain-unit::claims::tests::real_table_applies_only_within_its_ranges is a required test of G1")
+
+    def test_an_extra_nonzero_command_is_refused(self):
+        self.commands["windows"]["canary scan"] = 1
+        self.refused("windows: other commands exited nonzero: ['canary scan']")
+        self.commands["windows"]["canary scan"] = 0
+        self.commands["linux"][EVERY_BINARY] = 1
+        self.refused(f"linux: {EVERY_BINARY!r} exited 1, not the declared 101")
+
+    def test_an_extra_nonzero_binary_exit_or_check_step_is_refused(self):
+        self.exits["linux"]["t_a"] = 101
+        self.refused("linux: other nonzero binary exits: [('t_a', 101)]")
+        self.exits["linux"] = {}
+        self.exits["windows"][ADAPTER] = 134
+        self.refused("windows: other nonzero binary exits: [('integration_managed_adapter', 134)]")
+        self.exits["windows"] = {}
+        self.steps["clippy"] = 1
+        self.refused("macos: check.sh's nonzero steps are")
 
 
 class ClaimAuditChecks(unittest.TestCase):

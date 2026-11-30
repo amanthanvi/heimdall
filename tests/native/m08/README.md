@@ -46,3 +46,32 @@ Phase B runs at the candidate commit, version `1.0.0-rc.1`.
 The claim audit runs as the `claim_audit` step of `m08-packaging-macos`
 (`claim_audit.py --check --build <candidate>`). The exit record stays below `verified` while any audit row is not
 `mapped` or `removed`.
+
+## Failures by construction (C1 only)
+
+C2's claims record comes from C1's runs (`8ea666d7`).
+- **Why four tests fail.** C1 compiles version `1.0.0-rc.1`, but its claims table still names `0.1.0-m01`. So four
+  tests fail on every platform by construction:
+  - `heimdall_domain-unit`'s `claims::tests::real_table_applies_only_within_its_ranges`;
+  - three in `integration_managed_adapter`.
+- **The effect.** Every command that runs them exits nonzero. A failed command keeps a row below `verified`, so
+  C3's `claims_table.py` could not cite the record.
+- **The ruling.** The orchestrator ruled on 2026-11-30, (A): "C1's gate red by construction; C3's gate is the gate of
+  record".
+
+C2's `runs.json` therefore carries a `failures_by_construction` declaration (the generator's docstring).
+- **What it holds:**
+  - C1's commit;
+  - the ruling;
+  - the cause;
+  - the four tests;
+  - for each platform, the exact failed commands and their exit codes (101 for the test binaries, 1 for `check.sh`).
+- **What the generator checks.** It accepts the declaration only for C1 (`BY_CONSTRUCTION`), and only when the run is
+  otherwise clean:
+  - the four tests and nothing else failed;
+  - no other command, binary exit or `check.sh` step is nonzero;
+  - no section requires any of the four.
+- **Any deviation** stops the run, and nothing is written.
+- **When it is accepted,** each row carries `failed_commands_by_construction`, so the failures stay on record.
+
+Any other build is refused, so C3 and its C4 runs cannot carry the declaration. C3's own gate must pass in full.
