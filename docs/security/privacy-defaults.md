@@ -1,6 +1,6 @@
 # Privacy defaults
 
-> **Draft (M08 U7a, 2026-11-22), provisional.** Written on today's command names; M06 and M07 will rename some, and `tools/validation/docs_commands_check.py` fails this file until it follows. Commands in blocks marked `planned` do not exist yet (ADR-0014 §7 names their contract delta). Nothing here is a release claim.
+> **Final text for the candidate (M08 U7b, 2026-11-29),** on the command names of main `954a1512`; `tools/validation/docs_commands_check.py` checks them. Nothing here is a release claim until the candidate's claim audit (m08-plan U8).
 
 After a default install, setup and first use:
 
@@ -14,7 +14,7 @@ After a default install, setup and first use:
 | Plug-ins, helpers or skills installed or loaded automatically | None |
 | Update checks and self-update | None |
 | Local history | Kept on this machine. Retention depends on the record type |
-| Support bundles | Made only when you run the command, shown to you first, kept as a local file |
+| Support bundles | Made only when you run the command, shown to you first, kept as local files: the bundle, and beside it the map that resolves its placeholders, which you never send |
 
 ## Local retention
 
@@ -41,5 +41,10 @@ After a default install, setup and first use:
   Unresolved work keeps its recovery records. Earlier generations and migration backups follow
   the state lifecycle and uninstall rules.
   [Store cleanup](../../crates/store/src/lib.rs) · [State lifecycle](../decisions/0014-hardening-and-release-artifacts.md)
+- One exception: a remote runner prunes the authority history its controllers delivered
+  (revocations, pauses and cutoffs, and their acknowledgements) once it no longer has an effect
+  there, on trusted time, after `retention.operations` (a revocation of a grant the runner never
+  held lasts 30 days more). A pause or cutoff in force is never pruned.
+  [Runner history](../../crates/store/src/ext_effects.rs) · [Limits](../user/limitations.md)
 
 Each row is a check in the release's defaults audit (m08-plan §7.3).

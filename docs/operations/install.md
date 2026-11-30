@@ -1,6 +1,6 @@
 # Install
 
-> **Draft (M08 U7a, 2026-11-22), provisional.** Written on today's command names; M06 and M07 will rename some, and `tools/validation/docs_commands_check.py` fails this file until it follows. Commands in blocks marked `planned` do not exist yet (ADR-0014 §7 names their contract delta). Nothing here is a release claim.
+> **Final text for the candidate (M08 U7b, 2026-11-29),** on the command names of main `954a1512`; `tools/validation/docs_commands_check.py` checks them. Nothing here is a release claim until the candidate's claim audit (m08-plan U8).
 
 Heimdall ships as one archive per platform. Nothing is installed system-wide, nothing needs
 administrator rights, and your `~/.ssh` is not touched until you run `heimdall setup` and
@@ -27,12 +27,18 @@ notes. Unsigned means unsigned.
 
 ```
 ./install.sh              # macOS, Linux (inside the unpacked directory)
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1   # Windows (self-tested on Windows; the archive built and installed as files on the PC)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1   # Windows (Windows PowerShell 5.1 or PowerShell 7)
 ```
 
 The script checks the unpacked files against `MANIFEST.sha256`, copies the executable to a
-fixed per-user location, and prints the line you may add to your `PATH`. It does not edit
-your shell profile. On Windows it also places the Linux helper that WSL support uses.
+per-user location, and prints the line you may add to your `PATH`. It does not edit your
+shell profile. On Windows it also places the Linux helper that WSL support uses. The location
+is `~/.local/bin` on macOS and Linux and `%LOCALAPPDATA%\Programs\Heimdall` on Windows;
+`--prefix <dir>` (`-Prefix <dir>` on Windows) chooses another. Keep using the same one: the
+login entry, the route helper and a remote runner's management lines start the executable
+from that path, and on Windows WSL support uses the helper beside it. If it moves,
+`heimdall doctor` names each entry left at the old path (`executable_moved`) with the command
+that updates it.
 
 ## 3. Set up
 
@@ -43,11 +49,14 @@ heimdall doctor
 ```
 
 `heimdall setup` shows every change it would make to your SSH and Git configuration and asks
-before making it. Ordinary `ssh` keeps working with or without Heimdall.
+before making it. Ordinary `ssh` keeps working with or without Heimdall. Its summary also
+shows the longest window new work can be given (`session.max_window` in `config.toml`; a
+policy can set a narrower one).
 
 ## What installing does not do
 
 - It starts nothing at login. `heimdall service autostart enable` does, after showing you
-  the exact entry and asking.
+  the exact entry and asking. `heimdall setup` names that command when you have managed
+  credentials and no login entry; it registers nothing itself.
 - It contacts no network service and sends no usage data.
 - It enrolls nothing on any remote host.

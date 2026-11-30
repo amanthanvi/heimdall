@@ -1,0 +1,22 @@
+== r1-moved-generation
+== r1-moved-generation: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 79 filtered out; finished in 0.32s
+== r2-prepare-guard
+== r2-prepare-guard: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 79 filtered out; finished in 0.30s
+== r3-narrowing
+== r3-narrowing: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 79 filtered out; finished in 1.92s
+== r4-lifted-cutoff
+== r4-lifted-cutoff: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 79 filtered out; finished in 0.30s
+== rq4-rekey-files
+== rq4-rekey-files: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 79 filtered out; finished in 1.10s
+== r5-two-jobs
+== r5-two-jobs: exit 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 4.02s
+== rcd-suite
+== rcd-suite: exit 0
+test result: ok. 80 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.43s
+== done
