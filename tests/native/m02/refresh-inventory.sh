@@ -73,7 +73,7 @@ for spec in linux:x86_64-unknown-linux-gnu windows:x86_64-pc-windows-gnu; do
         case "$HM_FEATURE_UNIT" in *[!a-z0-9,-]*) echo "bad HM_FEATURE_UNIT" >&2; exit 2 ;; esac
         jq -c --arg units "$(printf '%s' "$HM_FEATURE_UNIT" | tr '-' '_')" '
             select(((.reason == "compiler-artifact" and .profile.test == true and (.target.kind | index("lib")) != null
-                     and (($units | split(",")) | index(.target.name)) != null)) | not)' \
+                     and (.target.name as $n | ($units | split(",")) | index($n)) != null)) | not)' \
             "$shim/build.json" >"$shim/build.kept" && mv -f -- "$shim/build.kept" "$shim/build.json"
     fi
     python3 -I "$here/platform-tests.py" --build-json "$shim/build.json" --listed-from "$shim/listed" \
