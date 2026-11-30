@@ -1791,7 +1791,9 @@ impl Txn<'_> {
             after_seq,
             filter,
         )?;
-        sizes_params.push(Value::Integer(i64::from(limit)));
+        // ⟨W10A-03⟩ One row past `limit`, so `more` says an event follows, not only that the
+        // page is full.
+        sizes_params.push(Value::Integer(i64::from(limit).saturating_add(1)));
         let sizes_sql = format!("{sizes_sql} ORDER BY seq LIMIT ?{}", sizes_params.len());
         let sizes: Vec<(u64, u64)> = {
             let mut stmt = self.tx.prepare(&sizes_sql)?;
@@ -1808,13 +1810,13 @@ impl Txn<'_> {
         let mut taken = 0usize;
         let mut bytes = 0u64;
         for &(_, len) in &sizes {
-            if taken > 0 && bytes.saturating_add(len) > budget {
+            if taken >= limit as usize || (taken > 0 && bytes.saturating_add(len) > budget) {
                 break;
             }
             bytes = bytes.saturating_add(len);
             taken += 1;
         }
-        let more = taken < sizes.len() || sizes.len() >= limit as usize;
+        let more = taken < sizes.len();
         let events = match taken.checked_sub(1).and_then(|i| sizes.get(i)) {
             Some(&(last, _)) => {
                 let (rows_sql, mut params) =

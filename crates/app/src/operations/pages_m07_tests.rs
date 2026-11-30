@@ -2209,3 +2209,182 @@ async fn environment_and_policy_pages_read_only_limit_plus_one_rows() {
         );
     }
 }
+
+thread_local! {
+    /// ⟨W10A-01⟩ The test-only seam between a page's row read and its epoch re-read: what runs
+    /// there on this thread (a `#[tokio::test]` polls `inspect_page` on its own thread).
+    static AFTER_ROWS: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// ⟨W10A-01⟩ Called by `inspect_page` after `inspect_rows`, in test builds only.
+pub(super) fn after_rows() {
+    if let Some(f) = AFTER_ROWS.with(|slot| slot.borrow_mut().take()) {
+        f();
+    }
+}
+
+/// ⟨W10A-01⟩ `a_restore_between_a_pages_token_and_its_rows_refuses_the_page`: a restore (an epoch
+/// change) that commits after the page opened its token and before its rows are answered makes
+/// the page `page_token_invalid`, even when it would be the last page (`more: false`), so the
+/// client restarts rather than append post-restore rows to pre-restore pages. With no restore
+/// in between the same page answers `more: false`.
+#[tokio::test]
+async fn a_restore_between_a_pages_token_and_its_rows_refuses_the_page() {
+    let store = store();
+    seed_destinations(&store, ["dst-a", "dst-b", "dst-c"].map(str::to_owned));
+    let ops = ops_on(Arc::clone(&store), env_id()).await;
+    let mut seen = Seen::default();
+    let subject = InspectSubject::Destinations;
+    let first = inspect(&ops, &owner(), paged(subject, Some(2), None), &mut seen)
+        .await
+        .unwrap()
+        .data;
+    assert_eq!(first["more"], true, "{first}");
+    let token: PageToken = serde_json::from_value(first["next_page_token"].clone()).unwrap();
+    let last = paged(subject, Some(2), Some(token));
+    // Undisturbed, the token's page is the last one.
+    let undisturbed = inspect(&ops, &owner(), last.clone(), &mut seen)
+        .await
+        .unwrap()
+        .data;
+    assert_eq!(undisturbed["more"], false, "{undisturbed}");
+    // A restore commits between the token's open and the epoch re-read.
+    let restoring = Arc::clone(&store);
+    AFTER_ROWS.with(|slot| {
+        *slot.borrow_mut() = Some(Box::new(move || {
+            restoring
+                .transaction(|tx| {
+                    tx.raise_restore_epoch_for_test(heimdall_contract::lifecycle::RestoreEpoch(1))
+                })
+                .unwrap();
+        }));
+    });
+    let refused = inspect(&ops, &owner(), last, &mut seen).await;
+    assert!(
+        AFTER_ROWS.with(|slot| slot.borrow().is_none()),
+        "the seam ran"
+    );
+    assert_eq!(
+        refusal(refused),
+        (
+            Code::UsageError,
+            Some(reason::PAGE_TOKEN_INVALID.to_owned())
+        )
+    );
+}
+
+/// ⟨W10A-02; PC17⟩ `a_long_policy_history_pages_within_the_item_bound`: a policy at its field
+/// bounds (128-byte IDs, paused, a cutoff, default) with 400 applied revisions, each at its
+/// longest (a 19-digit revision, a 128-byte decision ID, a nanosecond time), pages without
+/// `response_too_large` (all 400 would be about 90 KiB); its item lists the newest
+/// `POLICY_HISTORY_LISTED`, oldest first, with `history_total: 400` and `history_truncated:
+/// true`, within the constant's arithmetic (9,216 bytes plus its one environment). A policy
+/// with exactly `POLICY_HISTORY_LISTED` revisions lists them all, `history_truncated: false`
+/// (omitted at that default).
+#[tokio::test]
+async fn a_long_policy_history_pages_within_the_item_bound() {
+    use heimdall_contract::ids::{DecisionId, MAX_ID_LEN, WorkspaceId};
+    use heimdall_contract::trust::POLICY_HISTORY_LISTED;
+    use heimdall_domain::workspace::{PolicyChangeCause, PolicyHistoryEntry};
+    const LONG: usize = 400;
+    let store = store();
+    let at: Timestamp = "2026-11-25T09:00:00.123456789Z".parse().unwrap();
+    let top = u64::try_from(i64::MAX).unwrap();
+    let policy = |id: String, revisions: usize| {
+        let p = StandingPolicy {
+            id: PolicyId::parse(&id).unwrap(),
+            revision: PolicyRevision(top),
+            profile: ProfileId::parse(&filled(1, MAX_ID_LEN)).unwrap(),
+            workspace: Some(
+                WorkspaceId::parse(&format!("ws_{}", filled(2, MAX_ID_LEN - 3))).unwrap(),
+            ),
+            scope: Scope::default(),
+            environments: [env_id()].into_iter().collect(),
+            max_window: Duration::from_secs(3600),
+            pause: PauseState::Paused { since: at },
+            cutoff_at: Some(at),
+            source: PolicySource::SetupDefault,
+            lock_behavior: Default::default(),
+            connection: Default::default(),
+            default: true,
+        };
+        let history: Vec<PolicyHistoryEntry> = (0..revisions)
+            .map(|k| PolicyHistoryEntry {
+                policy: p.id.clone(),
+                revision: PolicyRevision(top - u64::try_from(revisions - 1 - k).unwrap()),
+                record: p.clone(),
+                cause: PolicyChangeCause::Decision {
+                    decision: DecisionId::parse(&format!("dec_{}", filled(k, MAX_ID_LEN - 4)))
+                        .unwrap(),
+                },
+                at,
+            })
+            .collect();
+        (p, history)
+    };
+    let long_id = filled(7, MAX_ID_LEN);
+    let short_id = filled(8, MAX_ID_LEN);
+    for (id, n) in [
+        (long_id.clone(), LONG),
+        (short_id.clone(), POLICY_HISTORY_LISTED),
+    ] {
+        let (p, history) = policy(id, n);
+        store
+            .transaction(move |tx| {
+                tx.upsert_policy(&p, false)?;
+                for h in &history {
+                    tx.append_policy_history(h)?;
+                }
+                Ok(())
+            })
+            .unwrap();
+    }
+    let ops = ops_on(store, env_id()).await;
+    let mut seen = Seen::default();
+    let pages = traverse(&ops, &owner(), InspectSubject::Policies, Some(1), &mut seen).await;
+    let items: Vec<&serde_json::Value> = pages
+        .iter()
+        .flat_map(|p| p["items"].as_array().unwrap().iter())
+        .collect();
+    let item = |id: &str| {
+        *items
+            .iter()
+            .find(|i| i["policy_id"] == id)
+            .unwrap_or_else(|| panic!("{id} listed"))
+    };
+    let long = item(&long_id);
+    let listed = long["history"].as_array().unwrap();
+    assert_eq!(listed.len(), POLICY_HISTORY_LISTED);
+    assert_eq!(long["history_total"], LONG);
+    assert_eq!(long["history_truncated"], true);
+    let revisions: Vec<u64> = listed
+        .iter()
+        .map(|r| r["revision"].as_u64().unwrap())
+        .collect();
+    let newest: Vec<u64> = (0..POLICY_HISTORY_LISTED)
+        .map(|k| top - u64::try_from(POLICY_HISTORY_LISTED - 1 - k).unwrap())
+        .collect();
+    assert_eq!(revisions, newest, "the newest, oldest first");
+    let n = item_bytes(long);
+    assert!(
+        n <= 9_216 + MAX_ID_LEN + 3,
+        "a maximal policy item is {n} bytes"
+    );
+    // Through the typed view: `history_truncated` is false, and omitted at that default.
+    let short = item(&short_id);
+    let typed: heimdall_contract::trust::PolicyView =
+        serde_json::from_value(short.clone()).unwrap();
+    assert_eq!(typed.history.len(), POLICY_HISTORY_LISTED);
+    assert_eq!(
+        typed.history_total,
+        u64::try_from(POLICY_HISTORY_LISTED).unwrap()
+    );
+    assert!(!typed.history_truncated);
+    assert!(short.get("history_truncated").is_none(), "{short}");
+    // The point read answers the same item.
+    assert_eq!(
+        &selected_item(&ops, InspectSubject::Policies, &long_id).await,
+        long
+    );
+}

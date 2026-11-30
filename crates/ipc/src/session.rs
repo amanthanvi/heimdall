@@ -815,16 +815,6 @@ fn resync_event_with(
     }
 }
 
-/// ⟨M06-W0-R10⟩ Whether a filter selects an event type whose producing capability the
-/// session did not negotiate (`EventType::required_capability`): refused
-/// `SCHEMA_UNSUPPORTED` at subscribe and `observe`, never an accepted subscription that
-/// silently filters everything out.
-fn selects_unnegotiated(filter: &EventFilter, negotiated: &BTreeSet<String>) -> bool {
-    filter
-        .required_capabilities()
-        .any(|c| !negotiated.contains(c))
-}
-
 /// ⟨M07 W10 S2-08; ADR-0006 §2.4, §19.10⟩ The answer to a request or subscription that needs
 /// a capability (`needed`) the session did not negotiate, or `None` when it negotiated every
 /// one. Authorization comes before capability, as at the hello ([`negotiate_session`]): when
@@ -846,6 +836,50 @@ fn unnegotiated(
     paired: Option<PairedBinding>,
     stamp: Option<(Option<RequestId>, RestoreEpoch)>,
 ) -> Option<ServerMessage> {
+    refused_unnegotiated(
+        seq,
+        needed,
+        negotiated,
+        paired,
+        stamp,
+        "this request needs a capability the session did not negotiate",
+    )
+}
+
+/// ⟨W10B-02; ADR-0006 §19.10⟩ [`unnegotiated`] for an event filter on `observe events` or
+/// `Subscribe`: the capabilities of the event types it selects
+/// (`EventType::required_capability`) go through the same role-first answer, so a type whose
+/// capability the role or the pending invitation cannot hold is `CAPABILITY_UNAVAILABLE` /
+/// `role_insufficient` (or `invitation_pending`), and only one the role holds and the session
+/// did not negotiate is `SCHEMA_UNSUPPORTED` ([`UNNEGOTIATED_SELECTOR`]). ⟨M06-W0-R10⟩ Either
+/// way never an accepted subscription that silently filters everything out.
+fn filter_unnegotiated(
+    seq: u64,
+    filter: &EventFilter,
+    negotiated: &BTreeSet<String>,
+    paired: Option<PairedBinding>,
+    stamp: Option<(Option<RequestId>, RestoreEpoch)>,
+) -> Option<ServerMessage> {
+    refused_unnegotiated(
+        seq,
+        filter.required_capabilities(),
+        negotiated,
+        paired,
+        stamp,
+        UNNEGOTIATED_SELECTOR,
+    )
+}
+
+/// The answer of [`unnegotiated`] and [`filter_unnegotiated`]; `unsupported` is the
+/// `SCHEMA_UNSUPPORTED` message.
+fn refused_unnegotiated<'a>(
+    seq: u64,
+    needed: impl Iterator<Item = &'a str>,
+    negotiated: &BTreeSet<String>,
+    paired: Option<PairedBinding>,
+    stamp: Option<(Option<RequestId>, RestoreEpoch)>,
+    unsupported: &str,
+) -> Option<ServerMessage> {
     let missing: Vec<&str> = needed.filter(|c| !negotiated.contains(*c)).collect();
     if missing.is_empty() {
         return None;
@@ -857,11 +891,7 @@ fn unnegotiated(
         capability::for_role(paired.map_or(Role::Owner, |p| p.role))
     };
     if missing.iter().all(|c| allowed.contains(c)) {
-        return Some(response(
-            seq,
-            Code::SchemaUnsupported,
-            "this request needs a capability the session did not negotiate",
-        ));
+        return Some(response(seq, Code::SchemaUnsupported, unsupported));
     }
     // The wording of `heimdall_remote::roles::Refusal`, which the dispatcher answers.
     let (message, why) = if pending {
@@ -1432,10 +1462,11 @@ where
                                 // S2-08; §19.10⟩ Refused by role first.
                                 Some(refused)
                             } else if let Request::Observe(ObserveRequest::Events { filter, .. }) = &request
-                                && selects_unnegotiated(filter, &negotiated)
+                                && let Some(refused) = filter_unnegotiated(seq, filter, &negotiated, paired, None)
                             {
-                                // ⟨M06-W0-R10⟩ Never dispatched either.
-                                Some(response(seq, Code::SchemaUnsupported, UNNEGOTIATED_SELECTOR))
+                                // ⟨M06-W0-R10⟩ Never dispatched either. ⟨W10B-02⟩ Refused by
+                                // role first.
+                                Some(refused)
                             } else if paired_session && request.requires_attended_session() {
                                 // ⟨rev 6.3; ADR-0006 §18.7 items 9 and 15⟩ A paired session's
                                 // attended-only form (`decide`, `confirm_time`, issuer unlock)
@@ -1488,9 +1519,9 @@ where
                                 Some(refused)
                             } else if from_cursor.as_ref().is_some_and(|c| c.0.len() > MAX_CURSOR_LEN) {
                                 Some(response(seq, Code::UsageError, "cursor exceeds the maximum length"))
-                            } else if selects_unnegotiated(&filter, &negotiated) {
-                                // ⟨M06-W0-R10⟩
-                                Some(response(seq, Code::SchemaUnsupported, UNNEGOTIATED_SELECTOR))
+                            } else if let Some(refused) = filter_unnegotiated(seq, &filter, &negotiated, paired, None) {
+                                // ⟨M06-W0-R10⟩ ⟨W10B-02⟩ Refused by role first.
+                                Some(refused)
                             } else if subs.len() + pending_subscribes >= limits.max_subscriptions {
                                 Some(response(seq, Code::Backpressure, "too many subscriptions on this connection"))
                             } else if inflight.len() >= limits.max_inflight {
@@ -3220,6 +3251,56 @@ mod tests {
         ));
         assert_eq!(asked.lock().unwrap().0, want);
         assert_eq!(asked.lock().unwrap().1, 1);
+    }
+
+    /// ⟨W10B-02; ADR-0006 §19.10⟩ `a_filter_the_role_cannot_hold_is_refused_by_role_first`: a
+    /// paired viewer, which negotiated `events/1`, whose `observe events` or subscribe filter
+    /// names `environment` (its capability `remote-control/1` is outside the viewer's role) is
+    /// refused `CAPABILITY_UNAVAILABLE` / `role_insufficient`, effect `none`, as the same
+    /// viewer's requests needing that capability are; nothing is dispatched. A type the role
+    /// holds and the session did not negotiate (a paired owner on a runtime that does not offer
+    /// `remote-control/1`) stays `SCHEMA_UNSUPPORTED`.
+    #[tokio::test]
+    async fn a_filter_the_role_cannot_hold_is_refused_by_role_first() {
+        let viewer = PairedBinding {
+            role: Role::Viewer,
+            pending: false,
+        };
+        let by_role = (
+            Code::CapabilityUnavailable,
+            Some(reason::ROLE_INSUFFICIENT.to_owned()),
+            EffectStatus::None,
+        );
+        let (mut v, asked) = offering(server_capabilities(), Some(viewer)).await;
+        let observe =
+            wire(r#"{"op":"observe","kind":"events","filter":{"types":["environment"]}}"#);
+        assert_eq!(refusal(&v.request(observe).await.unwrap()), by_role);
+        let environment = || EventFilter {
+            types: vec![heimdall_contract::event::EventType::Environment],
+            ..Default::default()
+        };
+        let outcome = v.subscribe(environment(), None).await.unwrap();
+        assert_eq!(subscribe_refusal(outcome), by_role);
+        assert_eq!(*asked.lock().unwrap(), (Vec::new(), 0), "never dispatched");
+
+        // A type the role holds but the session did not negotiate: SCHEMA_UNSUPPORTED.
+        let owner = PairedBinding {
+            role: Role::Owner,
+            pending: false,
+        };
+        let (mut o, asked) = offering(server_capabilities(), Some(owner)).await;
+        assert!(
+            !o.server()
+                .capabilities
+                .contains(capability::REMOTE_CONTROL_V1)
+        );
+        let unsupported = (Code::SchemaUnsupported, None, EffectStatus::None);
+        let observe =
+            wire(r#"{"op":"observe","kind":"events","filter":{"types":["environment"]}}"#);
+        assert_eq!(refusal(&o.request(observe).await.unwrap()), unsupported);
+        let outcome = o.subscribe(environment(), None).await.unwrap();
+        assert_eq!(subscribe_refusal(outcome), unsupported);
+        assert_eq!(*asked.lock().unwrap(), (Vec::new(), 0), "never dispatched");
     }
 
     /// S2-08, ruled 2026-11-26 (ADR-0006 §19.10): authorization comes before capability. A

@@ -852,7 +852,8 @@ escalations, workflow `wf_11ee3572-cd2` (summary in `progress.md`).
      limited consumer, on any session;
    * idempotent, with a graceful drain;
    * `heimdall service stop` uses it on Unix and Windows; Unix signals remain the
-     fallback.
+     fallback. ⟨M07 W10, 2026-11-30⟩ Narrowed: the fallback signal goes only to a process
+     verified through the endpoint, never on the advertisement alone (§13.7 item 8).
    * Stopping the service is an availability action, not a widening of authority.
      A same-user process could end the process anyway (disclosed with §3.1).
    * The Windows variants of the runtime tests run natively on the Windows PC:
@@ -924,6 +925,27 @@ Source: workflow `wf_886acd0c-ce2` (the fixes for review areas A, B and C).
    control endpoint unusable while the advertisement stays valid. It then asserts that
    `heimdall service stop --json` reports `data.via == "signal"`, exits 0, and removes
    the advertisement.
+
+   ⟨M07 W10, W10B-01, ruled 2026-11-30⟩ **Narrowed.** `service stop` signals only a process
+   it has verified through the endpoint, never on the advertisement alone:
+   * the fallback signal goes only when the verified peer of the control endpoint is the
+     advertised process (PID and start time), and that process's hello or `Shutdown` then
+     fails;
+   * an endpoint served by another process is refused `endpoint_untrusted`, with no
+     `Shutdown` and no signal;
+   * a live advertised process whose endpoint cannot be reached is refused
+     `runtime_unreachable`, with no signal;
+   * in both refusals the owner's recourse is the operating system's own tools, which the
+     message names along with the runtime's PID.
+
+   The advertisement and the endpoint disagree in those cases, so neither can name the right
+   process (W10B-01). The pre-W10 "connection refused, so not running" path never signalled
+   either, so the only case lost is the one the finding is about. The e2e case above becomes
+   `service_stop_refuses_an_endpoint_another_process_serves_and_signals_nothing`
+   (`tests/e2e/cli_m01.rs`). The narrowed fallback is covered at unit level only
+   (`service_cmd::tests::the_signal_fallback_tells_gone_replaced_and_unreadable_apart`); a
+   Linux e2e (stop the runtime child, check the pending `SIGTERM`, continue it) is on the
+   post-1.0 list.
 
 ### 13.8 ⟨r2.5⟩ Rulings on the round-2 code review and the §13.7 escalations (orchestrator, 2026-11-01)
 

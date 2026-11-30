@@ -304,10 +304,43 @@ pub struct PolicyView {
     /// Hard cutoff.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cutoff_at: Option<Timestamp>,
-    /// Applied revisions, oldest first.
+    /// Applied revisions, oldest first: ⟨rev7; PC17⟩ the newest 32 of them
+    /// (`POLICY_HISTORY_LISTED`), so the item stays within the list item bound (ADR-0013 §6.4).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<PolicyRevisionView>,
+    /// ⟨rev7; PC17⟩ How many applied revisions the policy has recorded, listed or not.
+    /// Omitted when 0 (no revision recorded), so an earlier document reads and encodes as
+    /// before.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub history_total: u64,
+    /// ⟨rev7; PC17⟩ Whether `history` leaves out older revisions (`history_total` is more
+    /// than 32, `POLICY_HISTORY_LISTED`). Omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub history_truncated: bool,
 }
+
+/// `serde`'s `skip_serializing_if` for an omitted zero count.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+/// ⟨rev7; PC17⟩ The most applied revisions a policy item lists (the newest ones).
+///
+/// The bound (ADR-0013 §6.4: an item is at most `MAX_ITEM_BYTES`, 65,536 bytes, with
+/// `ITEM_SPARE_BYTES`, 4,096, kept spare). One listed revision serializes to at most 242
+/// bytes, taken here as 256: `{"revision":` (12) + a `u64` (20) + `,"cause":"narrowing"` (20,
+/// the longer cause) + `,"decision_id":"` (16) + a 128-byte ID (`MAX_ID_LEN`; a token
+/// character needs no escaping) + `"` (1) + `,"at":"` (7) + an RFC 3339 time of at most 35
+/// characters + `"}` (2), and the separating comma (1). 32 revisions are at most 8,192 bytes.
+/// The item's other fields at their maximum are at most 1,024 bytes: three 128-byte IDs
+/// (policy, profile, workspace) with their keys (~460), `revision` and `history_total` (20
+/// digits each, with keys ~70), `default`, `history_truncated`, `paused_since` and
+/// `cutoff_at` (~140), the braces and the empty `environments` key (~20). So everything but
+/// `environments` is at most 9,216 bytes, leaving 52,224 bytes under the spare: 398
+/// environment IDs at the 128-byte maximum, 1,340 at the 36 bytes the runtime mints. The
+/// environment list is bounded by the managed set, not by this constant.
+pub const POLICY_HISTORY_LISTED: usize = 32;
 
 /// ⟨M05⟩ Revision 5.1 (§17.9): one environment's default-profile preference
 /// (`catalog set_default_profile`; ADR-0011 §5.1). A preference, never authority.

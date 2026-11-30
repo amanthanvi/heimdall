@@ -300,11 +300,21 @@
           }
         },
         "history": {
-          "description": "Applied revisions, oldest first.",
+          "description": "Applied revisions, oldest first: ⟨rev7; PC17⟩ the newest 32 of them\n(`POLICY_HISTORY_LISTED`), so the item stays within the list item bound (ADR-0013 §6.4).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/PolicyRevisionView"
           }
+        },
+        "history_total": {
+          "description": "⟨rev7; PC17⟩ How many applied revisions the policy has recorded, listed or not.\nOmitted when 0 (no revision recorded), so an earlier document reads and encodes as\nbefore.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "history_truncated": {
+          "description": "⟨rev7; PC17⟩ Whether `history` leaves out older revisions (`history_total` is more\nthan 32, `POLICY_HISTORY_LISTED`). Omitted when false.",
+          "type": "boolean"
         },
         "paused_since": {
           "description": "Paused since.",

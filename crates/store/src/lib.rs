@@ -2453,6 +2453,17 @@ mod tests {
             .unwrap();
         assert_eq!((page.events.len(), page.more), (1, true));
         assert_eq!((page.head_seq, page.tail_seq), (seqs[3], 0));
+        // ⟨W10A-03⟩ Exactly `limit` events left, all within the budget: one page, `more: false`.
+        let page = s
+            .transaction(|tx| tx.stored_event_page_bounded(&env, seqs[2], &filter, 1, 1 << 20))
+            .unwrap();
+        assert_eq!(
+            (
+                page.events.iter().map(|e| e.seq).collect::<Vec<_>>(),
+                page.more
+            ),
+            (vec![seqs[3]], false)
+        );
     }
 
     #[test]

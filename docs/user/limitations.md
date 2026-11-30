@@ -121,13 +121,18 @@ Short, and meant to be read once.
     refuses at about 1,200 of them. Release the bindings you are done with.
   - `setup status`, `connect` and `run`'s pre-launch check, uninstall and the TUI's
     projection state read the record of every file Heimdall projects. A retired key file's
-    record is deleted once Heimdall confirms the file gone, so replacing keys does not grow
-    this read: it stays under about 525 KiB. Only the records of files whose removal keeps
+    record is deleted once cleanup has finished with the file, either removed or left in place
+    because it changed, so replacing keys does not grow this read: it stays under about 525 KiB. Only the records of files whose removal keeps
     failing stay, and about 360 of them beside the largest set of live files make the
     read refuse. Fix what blocks the removal, then run `heimdall service stop` and any
     command: the restarted runtime tries each removal again.
   - A limited runner's `environment status` reads that runner's one environment record, which
     is under 2 KiB.
+- **Only a policy's newest 32 applied revisions are shown.** `heimdall inspect policies` and
+  the TUI's policy history list the newest 32 revisions of each policy. `inspect policies` gives
+  the total (`history_total`) and says when older ones are left out (`history_truncated`); the
+  TUI's policy history pane does not say that the list is cut. Heimdall keeps the older
+  revisions in its records, but no command shows them in 1.0.
 - **Writing a support bundle needs you present.** `heimdall support bundle --out <file>`
   writes only after you see the bundle at a terminal and type yes; there is no way to write
   one without a terminal in 1.0. Scripts and agents use `heimdall support bundle --preview`,

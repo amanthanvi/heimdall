@@ -1775,17 +1775,20 @@ impl Drop for DeadControlEndpoint {
     }
 }
 
-/// ADR-0006 §13.7 item 8 (the §13.6 item 8 fallback): when the control endpoint
-/// cannot be used while the advertisement stays valid, `heimdall service stop`
-/// falls back to SIGTERM to the validated advertised PID (`via: "signal"`); the
-/// runtime drains, removes its advertisement and exits.
+/// ADR-0006 §13.7 item 8 (the §13.6 item 8 fallback), ⟨M07 W10, W10B-01 (2026-11-30)⟩ as narrowed:
+/// when a process other than the advertised runtime serves its control endpoint, the
+/// advertisement and the endpoint disagree, so `heimdall service stop` signals nothing. It is
+/// refused `endpoint_untrusted` before any hello (the connection's verified server PID is not
+/// the advertised one), and the runtime keeps running and stays advertised. The signal
+/// fallback runs only when the verified peer is the advertised process and its hello or
+/// `Shutdown` fails (`service_cmd::fallback`, covered at unit level by
+/// `the_signal_fallback_tells_gone_replaced_and_unreadable_apart`).
 ///
-/// Unix only. On Windows there is no signal fallback by design (§13.6 item 8,
-/// `service_cmd::fallback`): an unusable endpoint is reported, or a runtime that
-/// is already stopping is awaited (`via: "exited"`), so this case does not apply.
+/// Unix only: the replacement endpoint is a Unix socket. On Windows there is no signal
+/// fallback by design (§13.6 item 8, `service_cmd::fallback`).
 #[cfg(unix)]
 #[test]
-fn service_stop_falls_back_to_a_signal_when_the_control_endpoint_is_unusable() {
+fn service_stop_refuses_an_endpoint_another_process_serves_and_signals_nothing() {
     let home = Home::new(&[SYNCED]);
     let mut svc = home.start_service(&[]);
     let pid = svc.pid();
@@ -1802,34 +1805,32 @@ fn service_stop_falls_back_to_a_signal_when_the_control_endpoint_is_unusable() {
     );
 
     let out = home.run(&["service", "stop", "--json"]);
-    assert_eq!(out.code, 0, "{out:?}");
-    let env = out.json();
-    assert_eq!(env["code"], "OK", "{env}");
-    assert_eq!(env["data"]["stopped"], true, "{env}");
-    assert_eq!(env["data"]["via"], "signal", "{env}");
-    assert_eq!(env["data"]["pid"], pid, "{env}");
-
-    let mut child = svc.child.take().unwrap();
-    let code = wait_timeout(&mut child, Duration::from_secs(30));
-    if code.is_none() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
+    assert_eq!(out.code, 5, "{out:?}");
+    assert_eq!(out.code_str(), "SERVICE_UNAVAILABLE", "{out:?}");
     assert_eq!(
-        code,
-        Some(0),
-        "the runtime drains and exits 0 after SIGTERM"
+        out.json()["data"]["error"]["reason"],
+        "endpoint_untrusted",
+        "{out:?}"
     );
-    svc.scan();
-    assert_eq!(home.instance_pid(), None, "advertisement removed");
+    // Nothing was signalled: the runtime still runs and is still advertised.
+    let child = svc.child.as_mut().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
     assert!(
-        dead.close() >= 2,
-        "both the status and the stop client reached the replaced endpoint"
+        child.try_wait().unwrap().is_none(),
+        "the runtime was not signalled"
     );
-    // Nothing is running any more.
-    let again = home.run(&["service", "stop", "--json"]);
-    assert_eq!(again.code, 0, "{again:?}");
-    assert_eq!(again.json()["data"]["stopped"], false);
+    assert_eq!(home.instance_pid(), Some(pid), "still advertised");
+    // The status client reached the replaced endpoint; stop refused before connecting further
+    // than its verification.
+    assert!(
+        dead.close() >= 1,
+        "the status client reached the replaced endpoint"
+    );
+    // The runtime this test started, by its exact child handle.
+    let mut child = svc.child.take().unwrap();
+    child.kill().unwrap();
+    let _ = child.wait();
+    svc.scan();
 }
 
 /// ADR-0006 §13.6 item 4 (verify) through the real binary: a caller's

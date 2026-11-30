@@ -33,7 +33,8 @@ use heimdall_contract::ids::{
 };
 use heimdall_contract::request::{AccessPairRef, Capability, PolicyAction, Verdict};
 use heimdall_contract::trust::{
-    DefaultProfileView, PoliciesView, PolicyRevisionView, PolicyView, TrustProposal, WorkContext,
+    DefaultProfileView, POLICY_HISTORY_LISTED, PoliciesView, PolicyRevisionView, PolicyView,
+    TrustProposal, WorkContext,
 };
 use heimdall_contract::{Code, GrantState, OperationState, Timestamp};
 use heimdall_domain::decision::{DecisionKind, DecisionRecord, DecisionState};
@@ -2294,9 +2295,14 @@ pub(super) fn policies_view_of(
     };
     let mut items = Vec::new();
     for p in policies {
-        let history = tx
-            .policy_history(&p.id)?
-            .into_iter()
+        // ⟨rev7; PC17; W10A-02⟩ The newest `POLICY_HISTORY_LISTED` revisions, oldest first, with
+        // the total and whether older ones are left out, so the item stays within the list
+        // item bound however often the policy changes.
+        let mut recorded = tx.policy_history(&p.id)?;
+        let history_total = recorded.len();
+        let skip = history_total.saturating_sub(POLICY_HISTORY_LISTED);
+        let history = recorded
+            .drain(skip..)
             .map(|h| {
                 let (cause, decision_id) = match h.cause {
                     PolicyChangeCause::Decision { decision } => ("decision", Some(decision)),
@@ -2323,6 +2329,8 @@ pub(super) fn policies_view_of(
             },
             cutoff_at: p.cutoff_at,
             history,
+            history_total: u64::try_from(history_total).unwrap_or(u64::MAX),
+            history_truncated: skip > 0,
         });
     }
     if !matches!(rows, Rows::All) {

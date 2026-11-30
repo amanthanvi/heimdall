@@ -873,9 +873,11 @@ pub(crate) enum Expect {
     /// earlier build and refused `endpoint_untrusted` before any connection.
     Required,
     /// `service stop` only: an advertisement from an earlier build is still stopped (the
-    /// restart guidance names `heimdall service stop`), but only on a connection whose
-    /// verified server PID is the advertised one. With the field present it is checked as
-    /// under [`Expect::Required`].
+    /// restart guidance names `heimdall service stop`). ⟨W10B-01⟩ Whatever the
+    /// advertisement's shape, the connection's verified server PID must be the advertised
+    /// one before the hello, so neither `Shutdown` nor a later signal reaches a process the
+    /// connection did not verify. With the field present it is also checked as under
+    /// [`Expect::Required`].
     StopLegacy,
 }
 
@@ -903,11 +905,22 @@ pub(crate) async fn connect_advertised(
     };
     let endpoint = control_endpoint(paths, info)?;
     let (stream, server_pid) = open_verified(&endpoint).await?;
-    if expected.is_none() && server_pid != info.pid {
-        return Err(untrusted(
-            "the runtime advertisement was written by another build and the process serving \
-             its endpoint is not the advertised one; nothing was sent",
-        ));
+    if server_pid != info.pid {
+        if expected.is_none() {
+            return Err(untrusted(
+                "the runtime advertisement was written by another build and the process serving \
+                 its endpoint is not the advertised one; nothing was sent",
+            ));
+        }
+        // ⟨W10B-01⟩ `service stop` checks the PID before the hello whatever the
+        // advertisement's shape; other commands keep their own later check (`service status`
+        // compares it after the hello).
+        if expect == Expect::StopLegacy {
+            return Err(untrusted(
+                "the process serving the runtime's endpoint is not the advertised one; nothing \
+                 was sent",
+            ));
+        }
     }
     let required: BTreeSet<String> = std::iter::once(capability::OPERATIONS_V1)
         .chain(extra.iter().copied())
@@ -929,7 +942,7 @@ pub(crate) async fn connect_advertised(
     {
         return Err(untrusted(
             "the runtime that answered is not the advertised environment (its hello names \
-             another environment ID); nothing was sent",
+             another environment ID); no request was sent",
         ));
     }
     let mut inner = inner;

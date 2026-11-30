@@ -1050,6 +1050,8 @@ fn connect_and_run_reach_the_runtime_from_a_store_an_update_left_at_an_older_sch
             "--version",
         ];
         type Case<'a> = (Vec<&'a str>, Vec<(&'a str, String)>);
+        // `connect` is added on Unix only (below).
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut cases: Vec<Case<'_>> = vec![(run.to_vec(), Vec::new())];
         // `connect` reads the kind before it starts the runtime: that read must fail closed.
         #[cfg(unix)]

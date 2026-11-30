@@ -711,6 +711,15 @@ impl Operations {
             .await
     }
 
+    /// ⟨W10A-01⟩ The store's restore epoch now, read as [`Self::page_key`] reads it.
+    async fn restore_epoch_now(&self) -> Result<u64, OpError> {
+        let store = std::sync::Arc::clone(&self.inner.config.store);
+        let (_, epoch) = tokio::task::spawn_blocking(move || store.read_page_token_key())
+            .await
+            .map_err(|_| internal("the restore epoch read failed"))??;
+        Ok(epoch)
+    }
+
     /// `inspect` with `select` or `page` (ADR-0013 §6.1), on a session that negotiated
     /// `pages/1` (the IPC gate refuses any other with `SCHEMA_UNSUPPORTED` first).
     pub(super) async fn inspect_form(
@@ -826,6 +835,17 @@ impl Operations {
             take,
         };
         let done = self.inspect_rows(caller, whole, rows).await?;
+        #[cfg(test)]
+        tests::after_rows();
+        // ⟨W10A-01⟩ The rows were read after the token was opened, in a later transaction. A
+        // restore that committed in between changed them and retired every token sealed under
+        // `epoch`, the one this page's token was opened against and its next token would be
+        // sealed with: refuse the page as a stale token, so the client restarts its traversal,
+        // rather than answer post-restore rows (a final `more: false` page) under the old
+        // epoch.
+        if self.restore_epoch_now().await? != epoch {
+            return Err(token_invalid());
+        }
         let mut data = done.data;
         let listing = listing(&subject, &data).ok_or_else(|| internal("a list subject"))?;
         let mut items = items_by_id(&mut data, listing)?;

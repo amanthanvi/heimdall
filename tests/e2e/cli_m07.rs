@@ -1489,7 +1489,10 @@ async fn cli_standalone_access_and_stop() {
 /// connected to), never the advertisement's own `version`; an advertisement without the
 /// environment ID (an earlier build) is refused `endpoint_untrusted` with the restart guidance
 /// and no hello sent; a hello naming another environment, and an advertised PID that is not the
-/// peer's, are refused `endpoint_untrusted`.
+/// peer's, are refused `endpoint_untrusted`. ⟨W10B-01, W10B-03⟩ `service stop` refuses the
+/// unreachable state `runtime_unreachable`, and a PID that is not the peer's
+/// `endpoint_untrusted` before any hello whether or not the advertisement carries the
+/// environment ID.
 #[cfg(unix)]
 #[tokio::test(flavor = "current_thread")]
 async fn service_status_reports_only_the_verified_connection() {
@@ -1556,6 +1559,19 @@ async fn service_status_reports_only_the_verified_connection() {
     advertise(std::process::id(), ours(), Some(FIXTURE_ENV));
     let (out, env) = status().await;
     refused(&out, &env, "runtime_unreachable");
+    // ⟨W10B-03⟩ `service stop` tells the same state apart: refused `runtime_unreachable`,
+    // never the success `running: false` (and nothing signalled: the advertised process is
+    // this test).
+    let out = cli_output(&home, cli(&home, &root, &["--json", "service", "stop"])).await;
+    let env = json(&home, &out, &out.stdout);
+    refused(&out, &env, "runtime_unreachable");
+    assert!(env["data"].get("running").is_none(), "{env}");
+    let message = env["data"]["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains(&format!("PID {}", std::process::id()))
+            && message.contains("operating system's tools"),
+        "{message}"
+    );
 
     // 3. A fixture runtime serving the endpoints, answering every hello for `env_fixture`.
     let control = Listener::bind(&endpoints.control, EndpointKind::Control).unwrap();
@@ -1662,8 +1678,9 @@ async fn service_status_reports_only_the_verified_connection() {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let other_started = heimdall_runtime::platform::process_start_time(other.id()).unwrap();
-    advertise(other.id(), other_started, None);
+    let other_pid = other.id();
+    let other_started = heimdall_runtime::platform::process_start_time(other_pid).unwrap();
+    advertise(other_pid, other_started, None);
     let before = hellos.load(Ordering::SeqCst);
     let out = cli_output(&home, cli(&home, &root, &["--json", "service", "stop"])).await;
     let env = json(&home, &out, &out.stdout);
@@ -1675,7 +1692,38 @@ async fn service_status_reports_only_the_verified_connection() {
     refused(&out, &env, "endpoint_untrusted");
     let message = env["data"]["error"]["message"].as_str().unwrap();
     assert!(message.contains("nothing was stopped"), "{message}");
-    assert!(message.contains("instance.json"), "{message}");
+    // ⟨ADR-0006 §13.7 item 8, narrowed 2026-11-30⟩ It names the PID and the owner's recourse.
+    assert!(message.contains(&format!("PID {}", other_pid)), "{message}");
+    assert!(message.contains("operating system's tools"), "{message}");
+    assert_eq!(hellos.load(Ordering::SeqCst), before, "no hello was sent");
+
+    // 3f. ⟨W10B-01⟩ The advertisement this build writes (with the environment ID, which the
+    // fixture's hello would match) naming another live process: `service stop` checks the
+    // verified peer's PID before the hello whatever the advertisement's shape, so it refuses
+    // `endpoint_untrusted`, sends no hello (so no `Shutdown`) and signals nothing.
+    let mut other = std::process::Command::new("/bin/sleep")
+        .arg("30")
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let other_started = heimdall_runtime::platform::process_start_time(other.id()).unwrap();
+    advertise(other.id(), other_started, Some(FIXTURE_ENV));
+    let before = hellos.load(Ordering::SeqCst);
+    let out = cli_output(&home, cli(&home, &root, &["--json", "service", "stop"])).await;
+    let env = json(&home, &out, &out.stdout);
+    let still_alive = other.try_wait().unwrap().is_none();
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert!(
+        still_alive,
+        "stop signalled a process that was not the verified peer: {env}"
+    );
+    refused(&out, &env, "endpoint_untrusted");
+    let message = env["data"]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("no signal was sent"), "{message}");
     assert_eq!(hellos.load(Ordering::SeqCst), before, "no hello was sent");
 
     server.abort();

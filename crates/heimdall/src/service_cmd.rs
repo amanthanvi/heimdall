@@ -43,8 +43,14 @@
 //!   advertisement is re-validated immediately before the signal, which goes
 //!   through `/bin/kill` or `/usr/bin/kill` by absolute path: no shell, no `PATH`
 //!   lookup, no `unsafe` in this crate; `via: "signal"`); Windows then reports
-//!   `SERVICE_UNAVAILABLE`. Nothing running is success (`stopped: false`):
-//!   repeated stops are idempotent.
+//!   `SERVICE_UNAVAILABLE`. ⟨W10B-04⟩ A process already gone at that re-read is stopped
+//!   (`via: "exited"`); an advertisement that now names another process, or cannot be read
+//!   back, is refused and nothing is signalled. ⟨W10B-01⟩ The connection's verified server
+//!   PID must be the advertised one before the hello, or stop is `endpoint_untrusted` and
+//!   neither `Shutdown` nor a signal is sent. Nothing running is success (`stopped: false`):
+//!   repeated stops are idempotent. ⟨W10B-03⟩ A live advertised process whose endpoint does
+//!   not answer is `runtime_unreachable`, and one whose endpoint a client may not use is
+//!   `endpoint_untrusted`, as in `status`; neither is answered as stopped.
 
 use std::time::Duration;
 
@@ -708,23 +714,24 @@ pub fn stop(ctx: &Ctx) -> ExitCode {
         Ok(p) => p,
         Err(e) => return fail(ctx, *e),
     };
-    let info = match InstanceInfo::read_valid(&paths.runtime_dir) {
-        Ok(None) => {
+    // ⟨W10B-03; ADR-0014 H14⟩ The three states `service status` tells apart: only nothing
+    // advertised is the success `running: false`; a live process whose endpoint does not
+    // answer (`runtime_unreachable`) or names an endpoint a client may not use
+    // (`endpoint_untrusted`) is refused with `service status`'s refusals, never answered as
+    // stopped.
+    let info = match InstanceInfo::read_advertised(&paths.runtime_dir) {
+        Ok(Advertised::NotRunning) => {
             return finish(
                 ctx,
                 Envelope::ok(serde_json::json!({ "running": false, "stopped": false })),
             );
         }
-        Err(e) => {
-            return fail(
-                ctx,
-                error(
-                    Code::ServiceUnavailable,
-                    &format!("the runtime advertisement is not trusted: {}", e.kind()),
-                ),
-            );
-        }
-        Ok(Some(info)) => info,
+        Ok(Advertised::Live(info)) => info,
+        // ⟨ADR-0006 §13.7 item 8, narrowed 2026-11-30⟩ Refused with the PID and the owner's
+        // recourse; nothing is signalled.
+        Ok(Advertised::Unreachable(info)) => return fail(ctx, unreachable_stop(&info)),
+        Ok(Advertised::Untrusted(info)) => return fail(ctx, untrusted_stop(&info)),
+        Err(e) => return fail(ctx, *crate::client::advertisement_untrusted(&e)),
     };
     let rt = match current_thread() {
         Ok(rt) => rt,
@@ -762,9 +769,9 @@ enum StopFailure {
 /// Send `Request::Shutdown` on a session that requires `service-control/1`, to the runtime
 /// `info` advertises. ⟨M07 S2-07⟩ The session is verified as every connect's
 /// (`client::connect_advertised`); an advertisement from an earlier build, without the
-/// environment ID, is still stopped, on a connection whose verified server PID is the
-/// advertised one (`client::Expect::StopLegacy`): `heimdall service stop` is the restart
-/// guidance for such a runtime.
+/// environment ID, is still stopped (`client::Expect::StopLegacy`): `heimdall service stop`
+/// is the restart guidance for such a runtime. ⟨W10B-01⟩ Either way the connection's
+/// verified server PID must be the advertised one before the hello.
 async fn request_shutdown(
     ctx: &Ctx,
     paths: &Paths,
@@ -785,12 +792,14 @@ async fn request_shutdown(
         // ⟨M07 S2-07 Q1; ruled 2026-11-26⟩ A verified mismatch is the one case where the
         // advertisement is known to be untrusted: it is reported, never followed by the
         // signal fallback to whatever process the file names.
-        if e.data.error.reason.as_deref()
-            == Some(heimdall_contract::envelope::reason::ENDPOINT_UNTRUSTED)
-        {
-            StopFailure::Refused(untrusted_stop(paths))
-        } else {
-            StopFailure::Unreachable(*e)
+        // ⟨ADR-0006 §13.7 item 8, narrowed 2026-11-30⟩ An endpoint that cannot be opened
+        // (`runtime_unreachable`) verified no peer, so it is refused too: the fallback is
+        // only for a failure after the verified peer was the advertised process.
+        use heimdall_contract::envelope::reason::{ENDPOINT_UNTRUSTED, RUNTIME_UNREACHABLE};
+        match e.data.error.reason.as_deref() {
+            Some(ENDPOINT_UNTRUSTED) => StopFailure::Refused(untrusted_stop(info)),
+            Some(RUNTIME_UNREACHABLE) => StopFailure::Refused(unreachable_stop(info)),
+            _ => StopFailure::Unreachable(*e),
         }
     })?;
     let env = client.request(Request::Shutdown(ShutdownRequest {})).await;
@@ -822,27 +831,43 @@ async fn request_shutdown(
     }
 }
 
-/// ⟨M07 S2-07 Q1⟩ `service stop`'s answer when the advertised runtime and the endpoint's
-/// server do not match: nothing was stopped and no signal was sent. It names the
-/// advertisement file, so the owner can see which process it names and stop that process
-/// themselves if they recognise it; it never prints a process's command line.
-fn untrusted_stop(paths: &Paths) -> Envelope<ErrorData> {
-    let file = paths
-        .runtime_dir
-        .join(heimdall_runtime::instance::INSTANCE_FILE);
-    let mut env = heimdall_app::OpError::new(
-        Code::ServiceUnavailable,
-        format!(
-            "the runtime advertised in {} is not the process serving its endpoint; nothing \
-             was stopped and no signal was sent. Check which process that file names, and \
-             stop it yourself if you recognise it",
-            file.display()
+/// ⟨M07 S2-07 Q1; ADR-0006 §13.7 item 8, narrowed 2026-11-30⟩ `service stop`'s answer when
+/// another process serves the advertised runtime's endpoint, or the runtime advertises one a
+/// client may not use: nothing was stopped and no signal was sent. It names the runtime's PID
+/// and the owner's recourse; it never prints a process's command line.
+fn untrusted_stop(info: &InstanceInfo) -> Envelope<ErrorData> {
+    stop_refusal(
+        heimdall_contract::envelope::reason::ENDPOINT_UNTRUSTED,
+        &format!(
+            "another process serves the control endpoint of the runtime (PID {}), so nothing \
+             was stopped and no signal was sent; if that runtime should not be running, stop \
+             it with your operating system's tools",
+            info.pid
         ),
     )
-    .with_effect(EffectStatus::None)
-    .into_envelope();
-    env.data.error.reason =
-        Some(heimdall_contract::envelope::reason::ENDPOINT_UNTRUSTED.to_owned());
+}
+
+/// ⟨ADR-0006 §13.7 item 8, narrowed 2026-11-30⟩ `service stop`'s answer when the advertised
+/// runtime is running but its control endpoint does not answer: nothing was stopped and no
+/// signal was sent.
+fn unreachable_stop(info: &InstanceInfo) -> Envelope<ErrorData> {
+    stop_refusal(
+        heimdall_contract::envelope::reason::RUNTIME_UNREACHABLE,
+        &format!(
+            "the runtime (PID {}) is running but its control endpoint does not answer, so \
+             nothing was stopped and no signal was sent; to stop it, use your operating \
+             system's tools",
+            info.pid
+        ),
+    )
+}
+
+/// `SERVICE_UNAVAILABLE` with `reason`, effect `none`.
+fn stop_refusal(reason: &str, message: &str) -> Envelope<ErrorData> {
+    let mut env = heimdall_app::OpError::new(Code::ServiceUnavailable, message)
+        .with_effect(EffectStatus::None)
+        .into_envelope();
+    env.data.error.reason = Some(reason.to_owned());
     env
 }
 
@@ -867,7 +892,9 @@ fn wait_for_exit(info: &InstanceInfo) -> Result<(), Envelope<ErrorData>> {
     }
 }
 
-/// Unix: the signal fallback to the validated advertised PID (`via: "signal"`).
+/// Unix: the signal fallback to the validated advertised PID (`via: "signal"`), after the
+/// re-read [`recheck`] decides it: ⟨W10B-04⟩ a process already gone is stopped (`via:
+/// "exited"`); a replaced or unreadable advertisement is refused, nothing signalled.
 /// Elsewhere there is no fallback: a runtime that was asked over its endpoint
 /// may still be stopping, so wait for it (bounded; `via: "exited"`); otherwise
 /// report why the endpoint could not be used.
@@ -875,10 +902,81 @@ fn wait_for_exit(info: &InstanceInfo) -> Result<(), Envelope<ErrorData>> {
 fn fallback(
     paths: &Paths,
     info: &InstanceInfo,
-    _why: Envelope<ErrorData>,
+    why: Envelope<ErrorData>,
 ) -> Result<&'static str, Envelope<ErrorData>> {
     tracing::debug!("control endpoint unavailable for stop; falling back to a signal");
-    terminate(paths, info).map(|()| "signal")
+    let alive = heimdall_runtime::platform::process_start_time(info.pid)
+        .is_some_and(|s| s == info.started_at);
+    let reread = if alive {
+        InstanceInfo::read_file(&paths.runtime_dir)
+    } else {
+        Ok(None)
+    };
+    match recheck(info, alive, reread) {
+        Recheck::Exited => Ok("exited"),
+        Recheck::Signal => terminate(info).map(|()| "signal"),
+        refused => Err(not_signalled(paths, &refused, &why)),
+    }
+}
+
+/// ⟨W10B-04⟩ What the re-read right before the signal found.
+#[cfg(unix)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Recheck {
+    /// The advertised process (pid + start time) is gone: stopped.
+    Exited,
+    /// It is alive and the advertisement still names it: signal it.
+    Signal,
+    /// It is alive, but the advertisement now names another process.
+    Replaced,
+    /// It is alive, but the advertisement cannot be read back (an I/O error, a file that
+    /// is not private, or one that is absent, oversized or malformed).
+    Unreadable,
+}
+
+/// ⟨W10B-04⟩ Classify the re-read: `alive` is whether `info`'s process (pid + start time)
+/// still runs, `reread` the advertisement read again without liveness checks
+/// ([`InstanceInfo::read_file`]). Pure.
+#[cfg(unix)]
+fn recheck(
+    info: &InstanceInfo,
+    alive: bool,
+    reread: std::io::Result<Option<InstanceInfo>>,
+) -> Recheck {
+    if !alive {
+        return Recheck::Exited;
+    }
+    match reread {
+        Ok(Some(now)) if now.pid == info.pid && now.started_at == info.started_at => {
+            Recheck::Signal
+        }
+        Ok(Some(_)) => Recheck::Replaced,
+        Ok(None) | Err(_) => Recheck::Unreadable,
+    }
+}
+
+/// ⟨W10B-04⟩ The refusal for a re-read that does not name the process this command read:
+/// `SERVICE_UNAVAILABLE`, nothing stopped and no signal sent, with the effect the control
+/// exchange reported (`why`: a `Shutdown` lost in transport may have started a drain).
+#[cfg(unix)]
+fn not_signalled(paths: &Paths, found: &Recheck, why: &Envelope<ErrorData>) -> Envelope<ErrorData> {
+    let file = paths
+        .runtime_dir
+        .join(heimdall_runtime::instance::INSTANCE_FILE);
+    let which = match found {
+        Recheck::Replaced => "now advertises another runtime process",
+        _ => "can no longer be read",
+    };
+    heimdall_app::OpError::new(
+        Code::ServiceUnavailable,
+        format!(
+            "the runtime's control endpoint could not be used, and {} {which}; the runtime \
+             this command read is still running, so it was not stopped and no signal was sent",
+            file.display()
+        ),
+    )
+    .with_effect(why.data.error.effect_status)
+    .into_envelope()
 }
 
 #[cfg(not(unix))]
@@ -890,13 +988,10 @@ fn fallback(
     wait_for_exit(info).map(|()| "exited").map_err(|_| why)
 }
 
+/// Signal `info`'s process, which [`recheck`] has just re-validated (same pid, same OS start
+/// time), and wait for it to end.
 #[cfg(unix)]
-fn terminate(paths: &Paths, info: &InstanceInfo) -> Result<(), Envelope<ErrorData>> {
-    // Re-validate right before signalling: same pid, same OS start time.
-    match InstanceInfo::read_valid(&paths.runtime_dir) {
-        Ok(Some(now)) if now.pid == info.pid && now.started_at == info.started_at => {}
-        _ => return Ok(()),
-    }
+fn terminate(info: &InstanceInfo) -> Result<(), Envelope<ErrorData>> {
     let kill = ["/bin/kill", "/usr/bin/kill"]
         .into_iter()
         .map(std::path::Path::new)
@@ -1473,5 +1568,72 @@ mod tests {
             env.data.error.next, next,
             "the detail's next action is the envelope's"
         );
+    }
+
+    /// ⟨W10B-04⟩ `the_signal_fallback_tells_gone_replaced_and_unreadable_apart`: the re-read
+    /// before the signal answers gone as stopped (`via: "exited"`, nothing signalled), the
+    /// same process as the signal, and a replaced or unreadable advertisement as a refusal
+    /// that names which, says nothing was stopped and keeps the control exchange's effect.
+    #[cfg(unix)]
+    #[test]
+    fn the_signal_fallback_tells_gone_replaced_and_unreadable_apart() {
+        let info = InstanceInfo {
+            pid: 4242,
+            started_at: "t0".to_owned(),
+            version: "v".to_owned(),
+            control_endpoint: "c".to_owned(),
+            signing_endpoint: "s".to_owned(),
+            environment_id: Some("env_x".to_owned()),
+        };
+        let other = InstanceInfo {
+            pid: 4343,
+            ..info.clone()
+        };
+        let restarted = InstanceInfo {
+            started_at: "t1".to_owned(),
+            ..info.clone()
+        };
+        let denied = || Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        // Gone: whatever the file says now.
+        for reread in [Ok(Some(other.clone())), Ok(None), denied()] {
+            assert_eq!(recheck(&info, false, reread), Recheck::Exited);
+        }
+        assert_eq!(
+            recheck(&info, true, Ok(Some(info.clone()))),
+            Recheck::Signal
+        );
+        assert_eq!(recheck(&info, true, Ok(Some(other))), Recheck::Replaced);
+        assert_eq!(recheck(&info, true, Ok(Some(restarted))), Recheck::Replaced);
+        assert_eq!(recheck(&info, true, Ok(None)), Recheck::Unreadable);
+        assert_eq!(recheck(&info, true, denied()), Recheck::Unreadable);
+
+        // A gone process is the success `via: "exited"`, through the real fallback: a pid whose
+        // start time is not the recorded one (nothing is read or signalled, so the runtime
+        // directory need not exist).
+        let paths = Paths::under(std::path::Path::new("/nonexistent-hm-w10b04"));
+        let gone = InstanceInfo {
+            pid: std::process::id(),
+            started_at: "not-this-process".to_owned(),
+            ..info.clone()
+        };
+        let why = heimdall_app::OpError::new(Code::ServiceUnavailable, "unreachable")
+            .with_effect(EffectStatus::Unknown)
+            .into_envelope();
+        assert_eq!(fallback(&paths, &gone, why.clone()).ok(), Some("exited"));
+
+        for (found, which) in [
+            (Recheck::Replaced, "now advertises another runtime process"),
+            (Recheck::Unreadable, "can no longer be read"),
+        ] {
+            let env = not_signalled(&paths, &found, &why);
+            assert_eq!(env.code, Code::ServiceUnavailable);
+            assert_eq!(env.data.error.effect_status, EffectStatus::Unknown);
+            let message = &env.data.error.message;
+            assert!(message.contains(which), "{message}");
+            assert!(
+                message.contains("it was not stopped and no signal was sent"),
+                "{message}"
+            );
+        }
     }
 }
