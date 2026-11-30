@@ -1,0 +1,137 @@
+# The name and licence check (m08-plan U4a; owner input B17)
+
+This is the input to the owner's naming and licensing decision (B17). It doesn't make that decision.
+
+**Status at the release candidate** (C3 `e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39`, `1.0.0-rc.1`):
+- The licence table and the identifier list are complete for the three archives built at C3.
+- The registry lookups are **pending the owner**.
+
+## 1. Scope
+
+m08-plan §2 (U4a) asks for three things:
+1. **Registry lookups:** read-only lookups of the project name in the registries a release might use (§2).
+2. **A licence table:** the dependency licences checked against the candidate project licences (§3).
+3. **An identifier list:** the product identifiers that embed the repository owner's account name, and those that embed the project name, which a rename would touch (§4).
+
+This page uses only material in the repository and the C3 build outputs. The owner's choices themselves aren't decided here:
+- the project licence (`Cargo.toml` `license = "UNLICENSED"` today);
+- `LICENSE`;
+- `SECURITY.md` (B18);
+- the name.
+
+## 2. Registry lookups: pending the owner
+
+The lookups send the project name to outside services. They wait for the owner's approval, which is part of the B17 question. None has been made.
+
+**The proposed lookups:** unauthenticated, read-only requests for the name `heimdall`. Each one's HTTP status and any match would be recorded here, with the date. The registries:
+- crates.io;
+- PyPI;
+- npm;
+- Homebrew formulae and casks;
+- winget-pkgs;
+- a GitHub repository search.
+
+## 3. The dependency licences
+
+**The source:** the CycloneDX SBOMs of the three C3 archives. Each was built by `tools/packaging/build-release.sh` from the package-, target- and feature-selected graph, and checked by `provenance.py`. Windows x86-64 has no C3 archive yet (its build is a PC job), so its column is open.
+
+**The 20 workspace crates** carry the placeholder `UNLICENSED` until B17 is decided. `deny.toml` sets `[licenses.private] ignore = true` for them.
+
+### 3.1 The licence expressions, by number of components
+
+| Licence expression (as declared) | macOS arm64 | Linux arm64 | Linux x86-64 |
+|---|---|---|---|
+| `MIT OR Apache-2.0` / `Apache-2.0 OR MIT` | 144 | 180 | 181 |
+| `MIT` | 37 | 46 | 46 |
+| `Unlicense OR MIT` | 4 | 4 | 4 |
+| `BSD-3-Clause` | 3 | 3 | 3 |
+| `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | 1 | 2 | 2 |
+| `Zlib` | 1 | 1 | 1 |
+| `Apache-2.0 OR BSL-1.0` | 1 | 1 | 1 |
+| `(MIT OR Apache-2.0) AND Unicode-3.0` | 1 | 1 | 1 |
+| `BSD-2-Clause OR Apache-2.0 OR MIT` | 1 | 1 | 1 |
+| Public domain (the SQLite blessing; bundled C) | 1 | 1 | 1 |
+| `UNLICENSED` (this workspace) | 20 | 20 | 20 |
+| **Components** | **214** | **260** | **261** |
+
+### 3.2 The less common licences
+
+These are the components whose licence isn't simply MIT and/or Apache-2.0. All three targets have each of them unless the row says otherwise.
+
+| Component | Licence |
+|---|---|
+| `curve25519-dalek` 4.1.3, `ed25519-dalek` 2.2.0, `subtle` 2.6.1 | `BSD-3-Clause` |
+| `foldhash` 0.2.0 | `Zlib` |
+| `byteorder` 1.5.0, `jiff` 0.2.38, `jiff-core` 0.1.1, `memchr` 2.8.3 | `Unlicense OR MIT` |
+| `ryu` 1.0.23 | `Apache-2.0 OR BSL-1.0` |
+| `unicode-ident` 1.0.27 | `(MIT OR Apache-2.0) AND Unicode-3.0` |
+| `zerocopy` 0.8.63 | `BSD-2-Clause OR Apache-2.0 OR MIT` |
+| `rustix` 1.1.6 (all three); `linux-raw-sys` 0.12.1 (Linux only) | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` |
+| `sqlite` 3.54.1 (bundled C source) | public domain (the SQLite blessing) |
+
+### 3.3 Against the candidate project licences
+
+`deny.toml`'s allow-list holds only permissive licences:
+- MIT;
+- Apache-2.0, and Apache-2.0 WITH LLVM-exception;
+- BSD-2-Clause and BSD-3-Clause;
+- ISC;
+- Zlib;
+- Unicode-3.0;
+- BSL-1.0;
+- Unlicense;
+- CC0-1.0.
+
+The one recorded exception is `webpki-roots` (CDLA-Permissive-2.0), which only the `iroh` source build uses; release archives are built without it.
+
+No dependency licence is copyleft or carries a field-of-use restriction. So any of the usual project licences can take these dependencies:
+- **MIT;**
+- **Apache-2.0;**
+- **MIT OR Apache-2.0,** the Rust ecosystem's convention;
+- **BSD-2-Clause and BSD-3-Clause;**
+- **a proprietary licence.**
+
+Under each, the dependencies' conditions are met by shipping `THIRD-PARTY-NOTICES.txt`, which every archive already carries with each crate's licence text. Notes on particular dependencies:
+- **BSD-3-Clause (`*-dalek`, `subtle`):** its non-endorsement clause limits promotion only.
+- **Unicode-3.0:** it requires its notice, which is in the notices file.
+- **The SQLite blessing:** it imposes no conditions.
+- **Missing licence texts:** `provenance.py` fails a build when a crate's licence text is missing.
+- **Apache-2.0 `NOTICE` files:** whether any dependency ships one that would have to be redistributed hasn't been checked yet. That check is open for the final packaging commit.
+
+**How the choice is checked at packaging** (`tools/packaging/README.md`, the candidate flow):
+- The `Cargo.toml` `license` value must be a valid SPDX expression accepted by `deny.toml`'s allow-list.
+- It must equal the licence `LICENSE` names on its `SPDX-License-Identifier:` line.
+
+## 4. Identifiers a naming decision touches
+
+### 4.1 The repository owner's account name
+
+**One product identifier embeds it:** `LAUNCH_AGENT_LABEL_PREFIX = "io.github.amanthanvi.heimdall."`, at `crates/runtime/src/autostart/render.rs:22`. That's the macOS login entry's label prefix.
+- It is compiled into the macOS executable. In the C3 darwin archive, it's the only member that contains the account name.
+- `build-release.sh` allows exactly that label in the artifact scan (`--allow-exact`), and drops the allowance if the label is renamed.
+- **Renaming it changes the binary,** which makes a new candidate (m08-plan §6.5). Existing installations keep a login entry under the old label, so a rename also needs an upgrade path that removes the old entry.
+
+**Outside the product,** the account name appears only in tests and native harnesses, none of which ships:
+- `tests/e2e/service_login_m04.rs`;
+- `tests/integration/login_entry_m04.rs`;
+- the `run-windows-local.ps1` scripts' default repository URL.
+
+### 4.2 Identifiers built on the project name
+
+A different project name would touch these. Several are persisted on users' machines, so renaming after a release needs migration. Before 1.0 there are no installations to migrate.
+- **Credential store items:**
+  - `heimdall-mgmt`, `heimdall-iroh`, `heimdall-issuer/…` (`crates/credential/src/{mgmt.rs:76,iroh.rs:79,lib.rs:58}`);
+  - the Secret Service attributes `heimdall_application`, `heimdall_environment_id` and `heimdall_endpoint_id` (`crates/credential/src/{mgmt/linux.rs,iroh_linux.rs}`);
+  - the DPAPI entropy and key-file magic strings (`heimdall-mgmt/1 …`, `heimdall-iroh/1 …`).
+- **Local endpoints and paths:**
+  - the Windows pipe prefix `//./pipe/heimdall-` (`crates/credential/src/endpoints/mod.rs:87`);
+  - the agent directory prefix `heimdall-mgmt-`;
+  - the container mount `/run/heimdall` (`crates/app/src/environments.rs:27`).
+- **Service registration:**
+  - the systemd unit `heimdall.service` (`crates/runtime/src/autostart/render.rs:25`);
+  - the macOS label in §4.1.
+- **Formats:** `heimdall-recovery-bundle/1`, `heimdall-portable/1`, `heimdall-support-bundle` (`crates/contract/src/`), and the `heimdall-page-token/1` MAC context.
+- **Interfaces:**
+  - the executable name `heimdall`;
+  - the `HEIMDALL_*` environment variables;
+  - the user-visible command text throughout the CLI and TUI.
