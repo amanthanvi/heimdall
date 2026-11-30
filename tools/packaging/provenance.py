@@ -14,7 +14,8 @@ Usage (`build-release.sh` calls these in this order):
                                repository's target directory; the copy's digest is checked)
     provenance.py stage-payload --stage DIR [--commit C]
                                (with the build commit, a finalized matrix's release notes
-                               name it and the tested commit: the candidate flow, W4B-5)
+                               name it, its first parent (the release base) and the tested
+                               commit: the candidate flow, W4B-5, amended)
     provenance.py check-wsl-helper --archive FILE --index FILE --commit C [--features F]
                                [--candidate] [--out FILE --receipt FILE]
     provenance.py build-record --target T [--features F] --commit C --time ISO --clean yes|no
@@ -753,8 +754,10 @@ def make_record(a, compiled_names):
         "outputs": outputs}
     if "wsl_helper" in a:
         record["wsl_helper"] = a["wsl_helper"]
-    # ⟨M08 W4-RF4; ruling on W4B-5⟩ A finalized matrix in the stage names the tested commit:
-    # the record names it beside its own (`commit`, the tested commit's child).
+    # ⟨M08 W4-RF4; ruling on W4B-5, amended⟩ A finalized matrix in the stage names the tested
+    # commit T: the record names it beside its own (`commit`, X+1) and the release base X,
+    # X+1's first parent in `repo` (this checkout unless given). X is left out only when it
+    # cannot be resolved; the verifier then refuses the candidate unless X is T.
     payload = runpy.run_path(os.path.join(REPO, "tools", "packaging", "release_payload.py"))
     matrix = os.path.join(stage, payload["MATRIX"])
     if os.path.isfile(matrix):
@@ -762,6 +765,10 @@ def make_record(a, compiled_names):
             tested = payload["tested_commit"](fh.read())
         if tested:
             record["tested_commit"] = tested
+            base = payload["release_base"](
+                a["commit"], git=lambda *args: payload["git"](*args, cwd=a.get("repo", REPO)))
+            if base:
+                record["release_base"] = base
     return record
 
 
@@ -977,7 +984,23 @@ def self_test():
             fh.write("# Compatibility matrix\n\nCandidate build: `" + "c" * 40 + "`.\n")
         check("a finalized matrix's tested commit is in the record",
               make_record(inputs, compiled_names).get("tested_commit") == "c" * 40)
+        # ⟨The amended candidate flow⟩ The record also names the release base X, the build
+        # commit's first parent, in a synthetic repository; never when the parent cannot be
+        # resolved (as above), and never for a rehearsal (no finalized matrix).
+        fixture_git = runpy.run_path(os.path.join(REPO, "tools", "packaging", "verify_artifact.py"))["_fixture_git"]
+        commit_in = fixture_git(os.path.join(tmp, "base-repo"))
+        base = commit_in(None, {"docs/x.md": b"x\n"})
+        child = commit_in(base, {"tools/packaging/compatibility-matrix.md": b"finalized\n"})
+        based = make_record(dict(inputs, commit=child, repo=os.path.join(tmp, "base-repo")), compiled_names)
+        check("the record names the release base, the build commit's first parent",
+              based.get("release_base") == base and based.get("tested_commit") == "c" * 40
+              and based.get("commit") == child)
+        check("no release base when the build commit's parent cannot be resolved",
+              "release_base" not in make_record(inputs, compiled_names))
         os.remove(matrix)
+        check("a rehearsal record names no release base",
+              "release_base" not in make_record(dict(inputs, commit=child, repo=os.path.join(tmp, "base-repo")),
+                                                compiled_names))
         # W2-6: two records of the same inputs, built at different times, are byte-identical,
         # and the build times appear only in the external copy.
         first = json.dumps(make_record(dict(inputs, started="2026-01-01T10:00:00Z", finished="2026-01-01T10:05:00Z"), compiled_names), indent=1, sort_keys=True)

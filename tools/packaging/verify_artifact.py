@@ -571,8 +571,9 @@ def verify(src, target=None, forbid=(), index=None, allow_exact=(), candidate=Fa
         elif release_target and set(executables) != {"heimdall"}:
             fail("release must contain exactly the platform's heimdall executable")
         PAYLOAD["check"](Path(root), files, release_target, candidate, fail)
-        # ⟨M08 W4-RF4; ruling on W4B-5⟩ A candidate's matrix, build record and release notes
-        # are bound to the tested commit and to the archive's own commit, its child.
+        # ⟨M08 W4-RF4; ruling on W4B-5, amended⟩ A candidate's matrix, build record and release
+        # notes are bound to the tested commit T, the release base X (T or a descendant that
+        # changes no executable input) and the archive's own commit, X's child.
         if candidate:
             for problem in (binding or PAYLOAD["candidate_binding"])(Path(root), rec):
                 fail(problem)
@@ -670,6 +671,42 @@ def _tree(tmp, name, files, sums=True, tamper=None):
         with open(os.path.join(root, SUMS), "w", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
     return root
+
+
+def _fixture_git(repo):
+    """A Git runner for a synthetic repository in `repo`: no global or system configuration,
+    no inherited GIT_* variables, a fixed identity and fixed dates."""
+    import subprocess
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+               GIT_AUTHOR_NAME="fixture", GIT_AUTHOR_EMAIL="fixture@example.invalid",
+               GIT_COMMITTER_NAME="fixture", GIT_COMMITTER_EMAIL="fixture@example.invalid",
+               GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
+
+    def run(*args):
+        return subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def commit(parent, changes, message="fixture"):
+        """A commit of `changes` ({path: bytes, or None to delete}) on `parent` (None: the root)."""
+        if parent:
+            run("checkout", "-q", "--detach", parent)
+        for path, data in changes.items():
+            full = os.path.join(repo, path)
+            if data is None:
+                if os.path.exists(full):
+                    os.remove(full)
+            else:
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "wb") as fh:
+                    fh.write(data)
+        run("add", "-A")
+        run("commit", "-q", "--allow-empty", "-m", message)
+        return run("rev-parse", "HEAD")
+
+    os.makedirs(repo)
+    run("init", "-q")
+    return commit
 
 
 def self_test():
@@ -961,6 +998,175 @@ def self_test():
             if (not got) != (expected is None) or (expected and not any(expected in g for g in got)):
                 bad += 1
                 print(f"self-test FAILED: {label}: {got}")
+
+        # ⟨The amended candidate flow: test at T, package at X+1⟩ The binding over synthetic Git
+        # repositories: T is X or an ancestor of it, X changes no executable input but the
+        # Cargo.toml license line (check A), X+1 changes only the slot, each executable equals
+        # T's build of it (check B), and the record and notes name X+1, X and T.
+        flow = os.path.join(tmp, "flow-repo")
+        commit = _fixture_git(flow)
+        prov = (PAYLOAD["REPO"] / "tools" / "packaging" / "provenance.py").read_bytes()
+        cargo = (b'[workspace]\nmembers = ["crates/x"]\n\n[workspace.package]\nversion = "1.0.0"\n'
+                 b'license = "UNLICENSED"\n\n[profile.release]\nlto = true\n')
+        deny = (b'[licenses]\nallow = [\n    "MIT",\n    "Apache-2.0",\n'
+                b'    "Apache-2.0 WITH LLVM-exception",\n]\n')
+        slot = PAYLOAD["SLOT"]
+        base_tree = {
+            "Cargo.toml": cargo, "Cargo.lock": b"# lock\n", "rust-toolchain.toml": b"[toolchain]\n",
+            ".cargo/audit.toml": b"[advisories]\n", "deny.toml": deny,
+            "crates/x/Cargo.toml": b"[package]\nname = \"x\"\n", "crates/x/src/lib.rs": b"// x\n",
+            "crates/x/migrations/0001.sql": b"-- sql\n", "fuzz/Cargo.toml": b"[package]\n",
+            "tools/packaging/build-release.sh": b"#!/bin/sh\n", "tools/packaging/build-release.ps1": b"# ps\n",
+            "tools/packaging/provenance.py": prov, "docs/readme.md": b"docs\n", slot: b"placeholder\n"}
+        root_commit = commit(None, base_tree)
+        T = commit(root_commit, {"docs/readme.md": b"docs at T\n"})
+        target, exe = WSL_TARGET, "e" * 64
+        flow_evidence = Path(tmp) / "flow-evidence"
+        (flow_evidence / "artifacts" / "m08-archives-fixture").mkdir(parents=True)
+        (flow_evidence / "at-t.json").write_text(json.dumps(dict(fixture, build_commit=T)), encoding="utf-8")
+        tested_build = {"commit": T, "target": target, "outputs": [{"path": "heimdall", "sha256": exe, "size": 1}]}
+        (flow_evidence / "artifacts" / "m08-archives-fixture" / f"{target}.BUILD-RECORD.json").write_text(
+            json.dumps(tested_build), encoding="utf-8")
+        # Another build of the same target at another commit, which check B must not pick.
+        (flow_evidence / "artifacts" / "m08-archives-other").mkdir()
+        (flow_evidence / "artifacts" / "m08-archives-other" / f"{target}.BUILD-RECORD.json").write_text(
+            json.dumps(dict(tested_build, commit="f" * 40, outputs=[{"path": "heimdall", "sha256": "0" * 64}])),
+            encoding="utf-8")
+        flow_git = lambda *args, **kw: PAYLOAD["git"](*args, cwd=flow, **kw)
+        licensed = {"LICENSE": b"SPDX-License-Identifier: MIT\n\nMIT License\n", "SECURITY.md": b"security\n",
+                    "Cargo.toml": cargo.replace(b'"UNLICENSED"', b'"MIT"')}
+        # The good release base: two commits after T (an ancestor, not the parent), adding the
+        # licence and security files, records and documents, changing the license line,
+        # cargo-audit's policy, and provenance.py outside its stage-exe code.
+        good_x = dict(licensed, **{".cargo/audit.toml": b"[advisories]\nignore = []\n",
+                                   "tools/packaging/provenance.py": prov + b"\n# a tooling change outside stage-exe\n",
+                                   "tests/evidence/x.json": b"{}\n"})
+
+        def stage_exe_edit(old, new):
+            assert old in prov, old
+            return {"tools/packaging/provenance.py": prov.replace(old, new, 1)}
+
+        def flow_case(label, expected, x=None, x_parent=None, x1_extra=None, record=None, notes=None,
+                      same=False):
+            """X: `x` committed on `x_parent` (T's child by default) after one more commit, or T
+            itself when `same`; X+1: the slot (and `x1_extra`) on X."""
+            nonlocal checks, bad
+            checks += 1
+            if same:
+                X = T
+            else:
+                mid = commit(x_parent or T, {"docs/between.md": f"{checks}\n".encode()})
+                X = commit(mid, good_x if x is None else x)
+            X1 = commit(X, dict({slot: f"finalized {checks}\n".encode()}, **(x1_extra or {})))
+            rec = {"commit": X1, "tested_commit": T, "release_base": X, "target": target,
+                   "outputs": [{"path": "heimdall", "sha256": exe, "size": 1}]}
+            rec = record(rec) if record else rec
+            text = (notes or PAYLOAD["build_section"])(X1, T, X)
+            files = {PAYLOAD["MATRIX"]: matrix("at-t", sha=T), PAYLOAD["NOTES"]: text.encode()}
+            root = Path(_tree(tmp, f"flow-{checks}", files))
+            got = PAYLOAD["candidate_binding"](root, rec, git=flow_git, evidence=flow_evidence)
+            if (not got) != (expected is None) or (expected and not any(expected in g for g in got)):
+                bad += 1
+                print(f"self-test FAILED: candidate flow: {label}: {got}")
+
+        flow_case("bound with T == X", None, same=True)
+        flow_case("bound with T == X, a record without release_base (today's records)", None, same=True,
+                  record=lambda r: {k: v for k, v in r.items() if k != "release_base"})
+        flow_case("bound with T an ancestor of X", None)
+        flow_case("bound with a licence choice the allow list accepts (OR)", None,
+                  x=dict(good_x, **{"Cargo.toml": cargo.replace(b'"UNLICENSED"', b'"MIT OR GPL-3.0-only"'),
+                                    "LICENSE": b"SPDX-License-Identifier: MIT OR GPL-3.0-only\n"}))
+        flow_case("T not an ancestor of X", "nor an ancestor of that parent", x_parent=root_commit)
+        flow_case("X+1 changes more than the slot", "changes more than the matrix slot",
+                  x1_extra={"docs/after.md": b"x\n"})
+        flow_case("X+1 changes an executable input besides the slot", "changes more than the matrix slot",
+                  x1_extra={"crates/x/src/lib.rs": b"// changed at X+1\n"})
+        for path, data in (("crates/x/src/lib.rs", b"// changed\n"),
+                           ("crates/x/Cargo.toml", b"[package]\nname = \"y\"\n"),
+                           ("crates/x/migrations/0001.sql", b"-- changed\n"),
+                           ("crates/x/build.rs", b"fn main() {}\n"),
+                           ("Cargo.lock", b"# lock 2\n"), ("Cargo.lock", None),
+                           ("rust-toolchain.toml", b"[toolchain]\nchannel = \"x\"\n"),
+                           (".cargo/config.toml", b"[build]\nrustflags = []\n"),
+                           ("tools/packaging/build-release.sh", b"#!/bin/sh\nexit 0\n"),
+                           ("tools/packaging/build-release.ps1", b"# ps 2\n"),
+                           ("fuzz/Cargo.toml", b"[package]\nname = \"f\"\n"),
+                           ("fuzz/Cargo.lock", b"# fuzz lock\n")):
+            flow_case(f"check A: {path} {'deleted' if data is None else 'changed'} between T and X",
+                      f"{path}: an executable input changed", x=dict(good_x, **{path: data}))
+        for label, edit in (("stage_exe", stage_exe_edit(b"os.chmod(out, 0o755)", b"os.chmod(out, 0o775)")),
+                            ("built_executable", stage_exe_edit(b'heimdall executables, not one"',
+                                                                b'heimdall executables, not exactly one"')),
+                            ("ROOT_CRATE", stage_exe_edit(b'ROOT_CRATE = "heimdall"', b'ROOT_CRATE = "heimdall-cli"')),
+                            ("the stage-exe command", stage_exe_edit(b"staged the executable the build reported",
+                                                                     b"staged an executable the build reported"))):
+            flow_case(f"check A: provenance.py's {label} changed between T and X",
+                      "provenance.py: its stage-exe code changed", x=dict(good_x, **edit))
+        flow_case("check A: a Cargo.toml change beyond the license line",
+                  "changes more than [workspace.package]'s license line",
+                  x=dict(good_x, **{"Cargo.toml": licensed["Cargo.toml"].replace(b'"1.0.0"', b'"1.0.1"')}))
+        flow_case("check A: a second license line in Cargo.toml",
+                  "changes more than [workspace.package]'s license line",
+                  x=dict(good_x, **{"Cargo.toml": licensed["Cargo.toml"].replace(b"lto = true\n",
+                                                                                b'lto = true\nlicense = "MIT"\n')}))
+        for value in ("MIT/Apache-2.0", "mit", "MIT or Apache-2.0", "MIT OR", "Proprietary", "LicenseRef-x+"):
+            flow_case(f"a licence value that is not valid SPDX: {value!r}", "is not a valid SPDX expression",
+                      x=dict(good_x, **{"Cargo.toml": cargo.replace(b'"UNLICENSED"', f'"{value}"'.encode()),
+                                        "LICENSE": f"SPDX-License-Identifier: {value}\n".encode()}))
+        for value in ("GPL-3.0-only", "MIT AND GPL-3.0-only", "MPL-2.0", "Apache-2.0 WITH Classpath-exception-2.0"):
+            flow_case(f"a valid licence outside the allow list: {value!r}", "not accepted by deny.toml",
+                      x=dict(good_x, **{"Cargo.toml": cargo.replace(b'"UNLICENSED"', f'"{value}"'.encode()),
+                                        "LICENSE": f"SPDX-License-Identifier: {value}\n".encode()}))
+        for label, licence in (("another licence", b"SPDX-License-Identifier: Apache-2.0\n"),
+                               ("no identifier line", b"MIT License\n"),
+                               ("two identifier lines", b"SPDX-License-Identifier: MIT\nSPDX-License-Identifier: MIT\n"),
+                               ("no LICENSE file", None)):
+            flow_case(f"a licence not matching the LICENSE file: {label}", "LICENSE: it does not name",
+                      x=dict(good_x, LICENSE=licence))
+        flow_case("a missing T record for the target", "no tested build for aarch64-apple-darwin",
+                  record=lambda r: dict(r, target="aarch64-apple-darwin"))
+        flow_case("an executable digest that differs from T's build", "an executable differs from the tested build",
+                  record=lambda r: dict(r, outputs=[{"path": "heimdall", "sha256": "0" * 64, "size": 1}]))
+        flow_case("an executable T's build does not have", "an executable differs from the tested build",
+                  record=lambda r: dict(r, outputs=r["outputs"] + [{"path": "extra", "sha256": exe}]))
+        flow_case("the record missing X", "does not name the release base",
+                  record=lambda r: {k: v for k, v in r.items() if k != "release_base"})
+        flow_case("the record naming another X", "does not name the release base",
+                  record=lambda r: dict(r, release_base=T))
+        flow_case("the notes missing X", "does not name the release base",
+                  notes=lambda x1, t, x: PAYLOAD["build_section"](x1, t))
+        # The notes' "This build" section names the three commits (the design's section 5).
+        checks += 1
+        section = PAYLOAD["build_section"]("1" * 40, "3" * 40, "2" * 40)
+        if not all(f"{word}: `{sha * 40}`" in section for word, sha in
+                   (("Archive commit", "1"), ("Release base", "2"), ("Tested commit", "3"))) \
+                or "check A" not in section or "check B" not in section:
+            bad += 1
+            print("self-test FAILED: the notes' section does not name X+1, X and T")
+        # The SPDX parser on its own.
+        for text, valid in (("MIT", True), ("MIT OR Apache-2.0", True), ("(MIT OR Apache-2.0) AND Unicode-3.0", True),
+                            ("Apache-2.0 WITH LLVM-exception", True), ("MPL-2.0+", True),
+                            ("LicenseRef-Heimdall-1.0", True), ("((MIT))", True),
+                            ("", False), ("MIT OR", False), ("(MIT", False), ("MIT)", False), ("mit", False),
+                            ("MIT or Apache-2.0", False), ("UNLICENSED", False), ("MIT WITH LLVM", False),
+                            ("MIT WITH", False), ("LicenseRef-x+", False), ("MIT/Apache-2.0", False),
+                            ("MIT Apache-2.0", False), ("(MIT) WITH LLVM-exception", False), ("MIT, ISC", False)):
+            checks += 1
+            try:
+                PAYLOAD["spdx_parse"](text)
+                ok = valid
+            except ValueError:
+                ok = not valid
+            if not ok:
+                bad += 1
+                print(f"self-test FAILED: SPDX parser on {text!r}")
+        checks += 1
+        if (PAYLOAD["spdx_parse"]("(MIT OR Apache-2.0) OR ISC") != PAYLOAD["spdx_parse"]("MIT OR Apache-2.0 OR ISC")
+                or not PAYLOAD["spdx_allowed"](PAYLOAD["spdx_parse"]("Apache-2.0 WITH LLVM-exception"),
+                                               {"Apache-2.0 WITH LLVM-exception"})
+                or PAYLOAD["spdx_allowed"](PAYLOAD["spdx_parse"]("Apache-2.0 WITH LLVM-exception"), {"Apache-2.0"})):
+            bad += 1
+            print("self-test FAILED: SPDX canonical form or allow-list evaluation")
     print(f"verify_artifact self-test: {len(cases) + 15 + checks} cases, {bad} failed")
     return 1 if bad else 0
 

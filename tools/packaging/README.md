@@ -68,15 +68,51 @@ Use `--candidate` or `-Candidate` for a finalized candidate. Replace the U7b pla
 `LICENSE` and `SECURITY.md` first. These checks also run when passing `--candidate` directly
 to the verifier. The D01 `strict_disconnect` and D07 client overrides are pending rulings.
 
-**The candidate flow** (ruling on W4B-5). Test at a commit X. Commit the finalized matrix
-(`matrix.py --write --candidate X`) as X+1, a commit that changes only the matrix slot. Package
-from X+1. Under `--candidate` the verifier refuses the archive unless:
-1. the slot's `Candidate build:` SHA is X+1's first parent;
-2. the diff from that parent to X+1 touches only `tools/packaging/compatibility-matrix.md`;
-3. every label other than `not-tested` cites records whose `build_commit` is that SHA.
+**The candidate flow** (ruling on W4B-5, amended: test at T, package at X+1). Three commits:
+- **T, the tested commit.** Every record behind the matrix cites `build_commit` T.
+- **X, the release base:** T itself, or a descendant of T that adds records, documents,
+  harnesses, `LICENSE`, `SECURITY.md` and the one permitted `Cargo.toml` line, and changes no
+  other executable input.
+- **X+1:** X's child, which changes only the matrix slot (`matrix.py --write --candidate T`).
+  Package from X+1.
 
-The build record names both commits (`commit`, and `tested_commit` from the staged matrix), and
-the staged release notes end with a "This build" section naming both.
+Under `--candidate` the verifier refuses the archive unless:
+1. the slot's `Candidate build:` SHA is T, X is X+1's first parent, the diff from X to X+1
+   touches only `tools/packaging/compatibility-matrix.md`, and T is X or an ancestor of X
+   (`git merge-base --is-ancestor`);
+2. **check A** (when T is not X): `git diff --name-only --no-renames T X` names no executable
+   input: `crates/**`, the root `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `.cargo/**`
+   except `.cargo/audit.toml`, `tools/packaging/build-release.sh`,
+   `tools/packaging/build-release.ps1`, `tools/packaging/provenance.py`'s stage-exe code, and
+   `fuzz/**`. Two exceptions are checked by content:
+   - `Cargo.toml` may differ only in `[workspace.package]`'s `license = "…"` line (the files
+     with that one line removed are byte-equal). The new value must be a valid SPDX expression
+     (a strict parser: listed SPDX ids or `LicenseRef-…`, `+`, `WITH <exception>`, `AND`, `OR`,
+     parentheses; case-sensitive), accepted by `deny.toml`'s `[licenses] allow` list (each
+     licence, with its exception or `+`, listed verbatim; `AND` needs every part, `OR` one), and
+     equal to `LICENSE`'s licence at X. **`LICENSE` names its licence in exactly one
+     `SPDX-License-Identifier: <expression>` line**, compared by parsed expression (whitespace
+     and redundant parentheses aside, the same expression in the same order).
+   - `provenance.py` is compared by its stage-exe code only (`ROOT_CRATE`, `sha256`,
+     `built_executable`, `stage_exe`, `refuse_other_target_dir` and the `stage-exe` command's
+     branch): the rest of the file writes records and the payload, and the tooling commit that
+     implements this flow changes it after T.
+   `.cargo/audit.toml`, `deny.toml` and `clippy.toml` were considered and left out: they are
+   cargo-audit, cargo-deny and clippy policy, which neither cargo nor rustc reads for a build.
+   Toolchain and `zig` drift are covered by check B, not by this list.
+3. **check B** (when T is not X): each `outputs` entry (path and sha256) of the archive's build
+   record equals T's build of the same target. T's records are the committed external
+   `BUILD-RECORD` copies at `tests/evidence/artifacts/<directory>/<target>.BUILD-RECORD.json`
+   whose `commit` is T and `target` is the target (C3's are in `m08-archives-c3/`); several
+   such records must agree. With none, the archive is refused: "no tested build for <target>".
+4. every label other than `not-tested` cites records whose `build_commit` is T;
+5. the build record names `commit` (X+1), `tested_commit` (T) and `release_base` (X; a record
+   without it passes only when X is T), and the staged release notes end with a "This build"
+   section naming all three.
+
+When T is X, checks A and B have nothing to compare and the flow is the unamended one. Rehearsal
+(non-candidate) archives are built and checked as before, with no `tested_commit` or
+`release_base`.
 
 The rebuild comparison uses the selected commit's `build-release.sh`, with a private
 temporary checkout for each build. It compares the archive files, reports the zero-based
