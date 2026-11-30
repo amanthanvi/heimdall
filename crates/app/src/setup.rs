@@ -700,11 +700,26 @@ async fn load_spec(ops: &Operations, t: &ProjectionTarget) -> Result<ProjectionS
                 !ssh_removed
             }
         });
+        // ⟨M07 W10 PC4e⟩ A failed attempt's exchanged files are rows at its generation
+        // that no record item carries: the preview's generation is above them too.
+        let resources = tx.projection_resources(&environment)?;
+        let generation_floor = resources.iter().map(|r| r.generation.0).max().unwrap_or(0);
+        // ⟨M07 W10 PC4e⟩ The files handed to the cleaner and not yet deleted: a preview
+        // re-stages one it keeps at the same bytes, so no kept file stays matched by a row
+        // the cleaner may act on.
+        let retired_paths = resources
+            .iter()
+            .filter(|r| r.desired == ResourceState::Absent)
+            .filter_map(|r| serde_json::from_str::<ProjectionLocator>(&r.locator).ok())
+            .map(|l| l.path)
+            .collect();
         Ok(ProjectionSpec {
             environment,
             aliases,
             record,
             consent,
+            generation_floor,
+            retired_paths,
         })
     })
     .await

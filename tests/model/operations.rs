@@ -12966,33 +12966,55 @@ mod u0b_adapter_bound {
         assert_eq!(w.fake.hangs_dropped(), 1);
 
         // An uncovered grant's immediate call times out: counted as made (QR17).
-        let w = bounded_world(vec![FakeStep::ApplyThenHang(outcome())], Arc::new(NoFaults)).await;
-        let op = hung_ensure(&w, "u0b-rv-imm").await;
-        // Both immediate calls hang: the cancellation's (the attempt in flight),
-        // and the one after the preparation's own bound.
-        w.fake.arm(FakeStep::HangRevoke);
-        w.fake.arm(FakeStep::HangRevoke);
-        ok(w.ops
-            .cancel(
-                &unattended(501),
-                CancelRequest {
-                    operation_id: op.clone(),
-                },
-            )
-            .await);
-        until("the marker's release", || {
-            w.ops.preparing_operations().is_empty()
+        //
+        // ⟨M07 W10 PC4e⟩ On its own current-thread runtime with tokio's clock paused, so
+        // the three bounds (the preparation's, the cancellation's call, the return
+        // path's call) end in the order of their virtual deadlines. With real time, a
+        // loaded host could start the cancellation's call only after the preparation's
+        // 200 ms bound had passed, and the run then took another path (1 or 2 hangs
+        // dropped, not 3). A paused clock advances only when no task can run and no
+        // `spawn_blocking` work (every store write) is in progress, so no real delay
+        // moves it: the cancellation always comes while the preparation is in flight.
+        std::thread::spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .start_paused(true)
+                .build()
+                .unwrap()
+                .block_on(async {
+                    let w =
+                        bounded_world(vec![FakeStep::ApplyThenHang(outcome())], Arc::new(NoFaults))
+                            .await;
+                    let op = hung_ensure(&w, "u0b-rv-imm").await;
+                    // Both immediate calls hang: the cancellation's (the attempt in flight),
+                    // and the one after the preparation's own bound.
+                    w.fake.arm(FakeStep::HangRevoke);
+                    w.fake.arm(FakeStep::HangRevoke);
+                    ok(w.ops
+                        .cancel(
+                            &unattended(501),
+                            CancelRequest {
+                                operation_id: op.clone(),
+                            },
+                        )
+                        .await);
+                    until("the marker's release", || {
+                        w.ops.preparing_operations().is_empty()
+                    })
+                    .await;
+                    until("the intent's removal", || intent_of(&w, &op).is_none()).await;
+                    assert_eq!(w.fake.hangs_dropped(), 3, "the preparation and both calls");
+                    assert!(
+                        w.fake.revocations.lock().unwrap().is_empty(),
+                        "no call answered"
+                    );
+                    w.fake.release_hangs();
+                    tokio::task::yield_now().await;
+                    assert_eq!(w.fake.work_after_drop(), 0);
+                });
         })
-        .await;
-        until("the intent's removal", || intent_of(&w, &op).is_none()).await;
-        assert_eq!(w.fake.hangs_dropped(), 3, "the preparation and both calls");
-        assert!(
-            w.fake.revocations.lock().unwrap().is_empty(),
-            "no call answered"
-        );
-        w.fake.release_hangs();
-        tokio::task::yield_now().await;
-        assert_eq!(w.fake.work_after_drop(), 0);
+        .join()
+        .unwrap();
     }
 
     /// `u0b_adapter_bound_covers_only_the_adapter_call`. One adapter slot. Two

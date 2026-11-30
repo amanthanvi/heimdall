@@ -266,6 +266,8 @@ impl Fx {
             aliases,
             record: None,
             consent: heimdall_domain::projection::ConsentRecord::default(),
+            generation_floor: 0,
+            retired_paths: Vec::new(),
         }
     }
 

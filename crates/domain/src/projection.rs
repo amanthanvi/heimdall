@@ -1187,6 +1187,28 @@ pub struct ProjectionSpec {
     /// The stored consent.
     #[serde(default)]
     pub consent: ConsentRecord,
+    /// ⟨M07 W10 PC4e⟩ The highest generation of any resource row this environment's
+    /// projection holds (0: none). An apply that failed before its commit leaves its
+    /// exchanged files to the cleaner as rows at its intent's generation, which no record
+    /// item carries; the preview's generation is above this floor as well as above the
+    /// record's items, so a retry is strictly newer than any row a failed attempt left.
+    /// Serde default, omitted when 0, so every stored spec and digest is unchanged.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub generation_floor: u64,
+    /// ⟨M07 W10 PC4e⟩ The paths of this environment's projection resource rows that are
+    /// `desired: absent`: files handed to the cleaner (a committed rollback's P and key
+    /// files, a failed attempt's exchanged files) that it has not deleted yet. A preview
+    /// that keeps such a file at the same bytes re-stages it, so its commit names a fresh
+    /// file the cleaner's row cannot match. Serde default, omitted when empty, so every
+    /// stored spec and digest is unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retired_paths: Vec<String>,
+}
+
+/// Serde helper: whether `n` is 0 (`ProjectionSpec::generation_floor`).
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 /// The intent of a decision summary.

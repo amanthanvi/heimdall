@@ -182,6 +182,8 @@ impl Scratch {
             }],
             record: None,
             consent: ConsentRecord::default(),
+            generation_floor: 0,
+            retired_paths: Vec::new(),
         };
         (LocalProjection::writing(config).unwrap(), spec)
     }

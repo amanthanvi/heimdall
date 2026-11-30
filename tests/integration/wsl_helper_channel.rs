@@ -186,6 +186,8 @@ impl World {
             aliases: Vec::new(),
             record,
             consent: ConsentRecord::default(),
+            generation_floor: 0,
+            retired_paths: Vec::new(),
         }
     }
 

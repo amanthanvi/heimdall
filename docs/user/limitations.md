@@ -63,6 +63,10 @@ Short, and meant to be read once.
   exactly.** `heimdall doctor` and `heimdall setup` report a user `Host` line naming a managed
   alias as a literal (letter case aside). A wildcard pattern (`Host web*`) or a `Match` block
   that would also cover the alias is not reported.
+- **A managed SSH file another program edits while `setup apply` updates it is not taken
+  over.** The update is refused, and later applies refuse with `managed_file_edited`. Run the
+  rollback the message names: it keeps the edited file as `ssh_config.hm-conflict-<generation>`.
+  Then apply again.
 - **A few views still come from one answer of at most 768 KiB.** The list commands read in
   pages, but a few views read one list whole. Past its threshold each refuses with
   `response_too_large` (exit 2), and nothing changes:

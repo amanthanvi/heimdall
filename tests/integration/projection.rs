@@ -364,6 +364,8 @@ impl Fx {
             aliases: names.iter().map(|n| self.alias(n)).collect(),
             record,
             consent: heimdall_domain::projection::ConsentRecord::default(),
+            generation_floor: 0,
+            retired_paths: Vec::new(),
         }
     }
 
@@ -3528,6 +3530,8 @@ fn manual_first_adoption_without_b_still_needs_a_decision() {
             items,
         }),
         consent: plan.consent.clone(),
+        generation_floor: 0,
+        retired_paths: Vec::new(),
     };
     let plan = fx.preview(&again, &Fx::apply_intent());
     assert_eq!(plan.view.mode, SetupMode::Manual);
@@ -4056,6 +4060,8 @@ fn empty_item_records_are_absent_git_included() {
                 items,
             }),
             consent: first.consent.clone(),
+            generation_floor: 0,
+            retired_paths: Vec::new(),
         }
     };
     // Rerender over an empty Git record: no Git item is planned.
