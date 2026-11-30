@@ -29,6 +29,10 @@
 #                    the main database file alone).
 #   --old and --new may name the same archive: the update and rollback steps are then
 #   reported as `skipped (one archive)`, never as passed.
+#   --keep DIR, --canaries FILE  (release only; M08 A33, tests/native/m08/a33/README.md) plant
+#                    this run's canaries from FILE and run the fixture sessions its plan names
+#                    (`a33_*` steps); keep in the empty DIR what the A33 harnesses read. Both are
+#                    done by tests/native/m08/a33/journey-hooks.sh; without them nothing changes.
 # Output: `test <step> ... ok|FAILED|skipped (...)` and `fact <name>=<value>` lines.
 # Exit code: 0 when no step failed; 1 otherwise; 2 on a usage or boundary refusal.
 #
@@ -36,7 +40,7 @@
 # account's ~/.ssh/config, as a user's install would, and checks that uninstall puts it
 # back byte for byte.
 set -u
-build=""; index=""; old=""; new=""; killfirst=no
+build=""; index=""; old=""; new=""; killfirst=no; keep=""; canaries=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --build) build=${2:-}; shift 2 ;;
@@ -44,6 +48,8 @@ while [ $# -gt 0 ]; do
         --old) old=${2:-}; shift 2 ;;
         --new) new=${2:-}; shift 2 ;;
         --kill-before-update) killfirst=yes; shift ;;
+        --keep) keep=${2:-}; shift 2 ;;
+        --canaries) canaries=${2:-}; shift 2 ;;
         *) echo "journey: unknown argument" >&2; exit 2 ;;
     esac
 done
@@ -90,6 +96,16 @@ else
     [ -x "$old" ] && [ -x "$new" ] || { echo "journey: --old and --new must be executables" >&2; rm -rf -- "$S0"; exit 2; }
     repo=$(cd "$here/../../../.." && pwd -P)
     SSHHOME=$HEIMDALL_TEST_SSH_HOME   # the scratch account home the product is redirected to
+fi
+# M08 A33 (tests/native/m08/a33/journey-hooks.sh): no-ops unless --keep or --canaries is given.
+a33_hook() { :; }
+a33_comment() { echo hm-m08-journey-k0; }
+if [ -n "$keep$canaries" ]; then
+    [ "$build" = release ] || { echo "journey: --keep and --canaries are for --build release" >&2; rm -rf -- "$S0"; exit 2; }
+    # shellcheck source=tests/native/m08/a33/journey-hooks.sh
+    . "$repo/tests/native/m08/a33/journey-hooks.sh"
+    a33_init "$keep" "$canaries" || exit 2
+    a33_hook start
 fi
 S=$HOME/j
 mkdir -m 700 -- "$S" || { echo "journey: scratch exists" >&2; exit 2; }
@@ -211,7 +227,7 @@ step a31_install_does_not_touch_dot_ssh "$?"
 echo "fact installed-version=$("$HM" --version 2>/dev/null)"
 
 # 3. A user's world before setup: an SSH configuration of their own, a provider agent, a host.
-ssh-keygen -q -t ed25519 -N '' -C hm-m08-journey-k0 -f "$S/k0" </dev/null >/dev/null 2>&1
+ssh-keygen -q -t ed25519 -N '' -C "$(a33_comment)" -f "$S/k0" </dev/null >/dev/null 2>&1
 mkdir -m 700 "$S/agent-home" "$S/decoy-home"
 HOME="$S/agent-home" ssh-agent -D -a "$S/agent.sock" </dev/null >/dev/null 2>&1 &
 agent_pid=$!
@@ -234,6 +250,7 @@ Match host never.example.invalid
 CFG
 chmod 600 "$CFG"
 printf '[127.0.0.1]:%s %s\n' "$port" "$HM2_SSHD_HOSTKEY" >>"$KH"; chmod 600 "$KH"
+a33_hook user-config "$CFG"
 orig=$(sha "$CFG")
 SSH -G unrelated </dev/null >"$S/unrelated.before" 2>/dev/null
 
@@ -266,6 +283,7 @@ step a31_alias_names_only_scratch_identities "$guard"
 if [ "$guard" != 0 ]; then echo "journey: the identity guard refused; no connection was made"; exit 1; fi
 SSH -o BatchMode=yes hmjourney true </dev/null >/dev/null 2>&1; step a31_login_after_install "$?"
 connect_step a31_connect_through_the_runtime
+a33_hook sessions
 SSH -o BatchMode=yes hmjourney 'sleep 600' </dev/null >/dev/null 2>&1 &
 held=$!
 sleep 2
@@ -383,5 +401,6 @@ echo "fact recorded-runtime-pids=$(echo $RECORDED_PIDS | wc -w | tr -d ' ')"
 [ "$left" = 0 ] && ! "$HM" --json --non-interactive service status 2>/dev/null | grep -q '"running":true'
 step a31_no_runtime_left_running "$?"
 [ "$build" = debug ] && echo "fact evidence-class=debug build on fixture stores: mechanism evidence only"
+a33_hook keep
 echo "journey: $([ "$failed" = 0 ] && echo PASS || echo FAIL)"
 exit "$failed"
