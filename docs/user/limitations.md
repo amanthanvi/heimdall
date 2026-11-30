@@ -94,6 +94,9 @@ Short, and meant to be read once.
   over.** The update is refused, and later applies refuse with `managed_file_edited`. Run the
   rollback the message names: it keeps the edited file as `ssh_config.hm-conflict-<generation>`.
   Then apply again.
+- **A key file an update no longer uses stays until a rollback or uninstall.** It stays on disk
+  and in Heimdall's record of the files it manages until `heimdall setup rollback` (without
+  `--keep-key-files`) or `heimdall uninstall` removes it.
 - **A few views still come from one answer of at most 768 KiB.** The list commands read in
   pages, but a few views read one list whole. Past its threshold each refuses with
   `response_too_large` (exit 2), and nothing changes:

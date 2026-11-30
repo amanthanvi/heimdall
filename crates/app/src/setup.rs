@@ -2208,10 +2208,13 @@ fn to_held(
 }
 
 /// ADR-0007 §5.4, §5.8: the files an outcome leaves to the cleaner. A committed
-/// item's target-absent steps (a rollback's P and key files, an update's unreferenced
-/// key files) mark their resource `desired: absent`; an uncommitted item's files that
-/// were exchanged into place and never restored or settled (`written_inactive`) get a
-/// resource at the intent's generation, `desired: absent`, bound to the staged
+/// item's target-absent steps mark their resource `desired: absent`; only a rollback
+/// plans them (its P, P_git and key files, unless `keep_key_files`). An update plans
+/// none: a key file it no longer uses (an alias it drops) keeps its resource
+/// `desired: present`, and `committed_record` keeps naming it, until a rollback (or
+/// uninstall's rollback) retires it (PC4e (a), post-1.0). An uncommitted item's files
+/// that were exchanged into place and never restored or settled (`written_inactive`)
+/// get a resource at the intent's generation, `desired: absent`, bound to the staged
 /// identity and the target digest. Anything else is left alone.
 fn hand_to_cleaner(
     tx: &mut Txn<'_>,

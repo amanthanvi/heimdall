@@ -1,6 +1,6 @@
 # Update and roll back
 
-> **Draft (M08 U7a, 2026-11-22), provisional.** Written on today's command names; M06 and M07 will rename some, and `tools/validation/docs_commands_check.py` fails this file until it follows. Commands in blocks marked `planned` do not exist yet (ADR-0014 §7 names their contract delta). Nothing here is a release claim.
+> **Final text for the candidate (M08 U7b, 2026-11-29),** on the command names of main `954a1512`; `tools/validation/docs_commands_check.py` checks them. Nothing here is a release claim until the candidate's claim audit (m08-plan U8).
 
 Heimdall never updates itself. An update is you running a newer archive's install script.
 
@@ -15,7 +15,11 @@ for you; it only asks whether a runtime is running and refuses while one is. The
 what stopping the runtime interrupts and changes nothing. In short:
 
 - **New connections and signatures** through Heimdall wait until the runtime starts again.
-- **Sessions that are already open keep running.** Heimdall does not close a shell you are in.
+- **Shared connections Heimdall manages are closed.** Stopping closes each SSH multiplexing
+  master Heimdall owns, and every session running over one of them ends with it. A connection
+  that `heimdall connect` or `heimdall run` started is left to its client, and a shell you
+  opened any other way keeps running. The preview lists each connection Heimdall owns with
+  what stopping does to it: `closed` or `left_to_client`.
 - **Working keys held only in memory are gone.** Access you already approved is re-issued
   within its unchanged terms after the restart. Nothing that had ended comes back.
 - **WSL and container endpoints** are unavailable until the restart.
@@ -56,8 +60,13 @@ first.
 
 ## Roll back
 
-- **Same state format:** put `heimdall.previous` back (rerun the older archive's install
-  script). It serves the same state.
+- **Same state format:** put `heimdall.previous` back. It serves the same state. On macOS and
+  Linux, run `./install.sh --rollback` (with the same `--prefix`, if you gave one). It swaps
+  the two executables: the previous one goes back in place, and the one it replaces becomes
+  `heimdall.previous`. Like an update, it refuses while a runtime is running, and it first
+  finishes or undoes a rollback that was interrupted. With no `heimdall.previous` it refuses
+  and changes nothing. Running the older archive's install script again also puts the older
+  executable back. On Windows, see the next item.
 - **Windows:** `install.ps1 -Rollback` swaps the current pair with the previous pair. It
   first finishes or undoes a rollback that was interrupted. Then it refuses, and changes
   nothing, unless the previous pair is complete: the previous
@@ -68,8 +77,10 @@ first.
   A repair of a damaged helper that fails part-way leaves the executable unchanged and the
   helper possibly missing; running the script again repairs it.
 - **The state format changed:** the older executable refuses the newer state and changes
-  nothing. Going back then means a restore (see `recovery.md`), which keeps your identity
-  and settings and ends all access so that you approve it again.
+  nothing: `heimdall status` answers `STATE_UNAVAILABLE` (`state_newer_than_build`, exit 5)
+  and tells you to run the newer build, and the runtime does not start. Install the newer
+  archive again. No way of running the older executable on that state again is tested for
+  this release, so this runbook gives none.
 - **One boundary is one-way:** a pre-release build that predates store generations cannot
   be rolled back to once the newer build has started adopting its state. Every released
   build is on the newer side of that boundary.
