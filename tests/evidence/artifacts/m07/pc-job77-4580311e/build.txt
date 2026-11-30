@@ -1,0 +1,1242 @@
+
+  1.99.1-x86_64-pc-windows-msvc installed - rustc 1.99.1 (58cf8f9c3 2026-10-13)
+
+
+Rust is installed now. Great!
+
+To get started you need Cargo's bin directory (<winhome>\AppData\Local
+\hm-m07-w10cand\h\hm-m06-local-dc5de113a7a1a5db\toolchain\cargo\bin) in your 
+PATH
+environment variable. This has not been done automatically.
+info: profile set to minimal
+info: setting default host tuple to x86_64-pc-windows-msvc
+info: syncing channel updates for 1.99.1-x86_64-pc-windows-msvc
+info: latest update on 2026-10-15 for version 1.99.1 (58cf8f9c3 2026-10-13)
+info: downloading 3 components
+info: default toolchain set to 1.99.1-x86_64-pc-windows-msvc
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded clap_lex v1.1.1
+  Downloaded aead v0.5.2
+  Downloaded cpufeatures v0.2.17
+  Downloaded crossterm_winapi v0.9.1
+  Downloaded crypto-common v0.1.7
+  Downloaded curve25519-dalek-derive v0.1.1
+  Downloaded base64ct v1.8.3
+  Downloaded darling_macro v0.24.1
+  Downloaded fnv v1.0.7
+  Downloaded defmt-parser v1.1.0
+  Downloaded document-features v0.2.12
+  Downloaded futures-core v0.3.34
+  Downloaded base16ct v0.2.0
+  Downloaded clap_builder v4.6.7
+  Downloaded dyn-clone v1.0.20
+  Downloaded equivalent v1.0.3
+  Downloaded futures-macro v0.3.34
+  Downloaded etcetera v0.11.0
+  Downloaded fallible-streaming-iterator v0.1.9
+  Downloaded inout v0.1.4
+  Downloaded opaque-debug v0.3.1
+  Downloaded num-conv v0.2.2
+  Downloaded cpufeatures v0.3.1
+  Downloaded ident_case v1.0.1
+  Downloaded bitflags v2.13.2
+  Downloaded convert_case v0.10.0
+  Downloaded core_detect v1.0.0
+  Downloaded ctr v0.9.2
+  Downloaded digest v0.10.7
+  Downloaded either v1.19.0
+  Downloaded bcrypt-pbkdf v0.10.0
+  Downloaded bit-set v0.11.1
+  Downloaded pkcs8 v0.10.2
+  Downloaded defmt-macros v1.2.0
+  Downloaded ed25519 v2.2.3
+  Downloaded futures-sink v0.3.34
+  Downloaded generic-array v0.14.7
+  Downloaded pbkdf2 v0.12.2
+  Downloaded heck v0.5.0
+  Downloaded palette_math v0.7.7
+  Downloaded num-integer v0.1.47
+  Downloaded deranged v0.5.9
+  Downloaded ecdsa v0.16.9
+  Downloaded fastrand v2.5.0
+  Downloaded ff v0.13.1
+  Downloaded futures-task v0.3.34
+  Downloaded palette_derive v0.7.7
+  Downloaded line-clipping v0.3.8
+  Downloaded block-buffer v0.10.4
+  Downloaded itoa v1.0.18
+  Downloaded bit-vec v0.10.1
+  Downloaded bitflags v1.3.2
+  Downloaded num-iter v0.1.46
+  Downloaded ghash v0.5.1
+  Downloaded jiff-tzdb-platform v0.1.3
+  Downloaded lazy_static v1.5.1
+  Downloaded clap_derive v4.6.7
+  Downloaded const-oid v0.9.6
+  Downloaded cfg-if v1.0.5
+  Downloaded by_address v1.2.1
+  Downloaded find-msvc-tools v0.1.15
+  Downloaded lru v0.18.5
+  Downloaded fallible-iterator v0.3.0
+  Downloaded instability v0.3.14
+  Downloaded block-padding v0.3.3
+  Downloaded blowfish v0.9.1
+  Downloaded castaway v0.2.4
+  Downloaded cfg_aliases v0.2.2
+  Downloaded powerfmt v0.2.1
+  Downloaded quick-error v1.2.3
+  Downloaded foldhash v0.2.0
+  Downloaded once_cell v1.21.4
+  Downloaded anstyle v1.0.14
+  Downloaded glob v0.3.4
+  Downloaded pem-rfc7468 v0.7.0
+  Downloaded pin-project-lite v0.2.17
+  Downloaded pkcs1 v0.7.5
+  Downloaded borsh-derive v1.8.1
+  Downloaded group v0.13.0
+  Downloaded indoc v2.0.8
+  Downloaded kasuari v0.4.13
+  Downloaded lock_api v0.4.14
+  Downloaded parking_lot_core v0.9.12
+  Downloaded unarray v0.1.4
+  Downloaded approx v0.5.1
+  Downloaded darling v0.24.1
+  Downloaded defmt v1.2.0
+  Downloaded elliptic-curve v0.13.8
+  Downloaded getrandom v0.2.17
+  Downloaded getrandom v0.4.3
+  Downloaded hashlink v0.12.2
+  Downloaded hmac v0.12.1
+  Downloaded jiff-tzdb v0.1.9
+  Downloaded litrs v1.0.1
+  Downloaded log v0.4.35
+  Downloaded num-traits v0.2.19
+  Downloaded p256 v0.13.2
+  Downloaded parking_lot v0.12.5
+  Downloaded polyval v0.6.2
+  Downloaded toml_edit v0.25.17+spec-1.1.0
+  Downloaded tracing-attributes v0.1.31
+  Downloaded unicode-ident v1.0.27
+  Downloaded unicode-truncate v2.0.1
+  Downloaded byteorder v1.5.0
+  Downloaded cbc v0.1.2
+  Downloaded compact_str v0.9.1
+  Downloaded crypto-bigint v0.5.5
+  Downloaded darling_core v0.24.1
+  Downloaded der v0.7.10
+  Downloaded derive_more v2.1.1
+  Downloaded ed25519-dalek v2.2.0
+  Downloaded ssh-cipher v0.2.0
+  Downloaded derive_more-impl v2.1.1
+  Downloaded chacha20 v0.9.1
+  Downloaded cipher v0.4.4
+  Downloaded crossterm v0.29.0
+  Downloaded indexmap v2.14.2
+  Downloaded memchr v2.8.3
+  Downloaded mio v1.2.4
+  Downloaded num-bigint-dig v0.8.6
+  Downloaded primeorder v0.13.6
+  Downloaded unicode-segmentation v1.13.3
+  Downloaded hashbrown v0.17.1
+  Downloaded jiff-core v0.1.1
+  Downloaded libm v0.2.16
+  Downloaded p521 v0.13.3
+  Downloaded typenum v1.20.1
+  Downloaded universal-hash v0.5.1
+  Downloaded version_check v0.9.5
+  Downloaded wait-timeout v0.2.1
+  Downloaded futures-util v0.3.34
+  Downloaded p384 v0.13.1
+  Downloaded windows-link v0.2.1
+  Downloaded itertools v0.14.0
+  Downloaded rustc_version v0.4.1
+  Downloaded zeroize v1.9.1
+  Downloaded zmij v1.0.23
+  Downloaded toml_parser v1.1.5+spec-1.1.0
+  Downloaded toml_writer v1.1.3+spec-1.1.0
+  Downloaded winnow v1.0.4
+  Downloaded async-trait v0.1.92
+  Downloaded allocator-api2 v0.2.21
+  Downloaded ref-cast-impl v1.0.27
+  Downloaded ref-cast v1.0.27
+  Downloaded tracing-core v0.1.36
+  Downloaded thread_local v1.1.10
+  Downloaded curve25519-dalek v4.1.3
+  Downloaded rand_chacha v0.3.1
+  Downloaded palette v0.7.7
+  Downloaded aes v0.8.4
+  Downloaded tokio-macros v2.7.2
+  Downloaded static_assertions v1.1.0
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded chacha20 v0.10.2
+  Downloaded tracing-subscriber v0.3.23
+  Downloaded unicode-width v0.2.3
+  Downloaded vcpkg v0.2.15
+  Downloaded tracing v0.1.44
+  Downloaded rand_xorshift v0.5.0
+  Downloaded scopeguard v1.2.0
+  Downloaded signature v2.2.0
+  Downloaded time-core v0.1.9
+  Downloaded strsim v0.11.1
+  Downloaded jiff v0.2.38
+  Downloaded subtle v2.6.1
+  Downloaded ssh-encoding v0.2.0
+  Downloaded rfc6979 v0.4.0
+  Downloaded secrecy v0.10.3
+  Downloaded strum v0.28.0
+  Downloaded serde_spanned v1.1.2
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded bytes v1.12.1
+  Downloaded pkg-config v0.3.34
+  Downloaded rand_core v0.6.4
+  Downloaded quote v1.0.47
+  Downloaded spin v0.9.9
+  Downloaded shlex v2.0.1
+  Downloaded poly1305 v0.8.0
+  Downloaded rand_core v0.10.1
+  Downloaded serde_derive_internals v0.30.0
+  Downloaded thiserror-impl v2.0.21
+  Downloaded ratatui-crossterm v0.1.2
+  Downloaded slab v0.4.12
+  Downloaded rusty-fork v0.3.1
+  Downloaded windows-sys v0.61.2
+  Downloaded libsqlite3-sys v0.39.1
+  Downloaded rustversion v1.0.23
+  Downloaded toml_datetime v1.1.2+spec-1.1.0
+  Downloaded schemars_derive v1.2.3
+  Downloaded spki v0.7.3
+  Downloaded thiserror v2.0.21
+  Downloaded autocfg v1.5.1
+  Downloaded sec1 v0.7.3
+  Downloaded tempfile v3.27.0
+  Downloaded borsh v1.8.1
+  Downloaded smallvec v1.16.4
+  Downloaded sha2 v0.10.9
+  Downloaded strum_macros v0.28.0
+  Downloaded proc-macro2 v1.0.107
+  Downloaded semver v1.0.28
+  Downloaded sharded-slab v0.1.7
+  Downloaded serde_derive v1.0.229
+  Downloaded socket2 v0.6.5
+  Downloaded serde_core v1.0.229
+  Downloaded clap v4.6.7
+  Downloaded ryu v1.0.23
+  Downloaded toml v1.1.8+spec-1.1.0
+  Downloaded ratatui v0.30.2
+  Downloaded ssh-agent-lib v0.6.0
+  Downloaded rand v0.8.8
+  Downloaded rsa v0.9.10
+  Downloaded serde v1.0.229
+  Downloaded rand v0.10.3
+  Downloaded schemars v1.2.3
+  Downloaded cc v1.10.0
+  Downloaded ssh-key v0.6.7
+  Downloaded aes-gcm v0.10.3
+  Downloaded tokio-util v0.7.20
+  Downloaded serde_json v1.0.154
+  Downloaded ratatui-core v0.1.2
+  Downloaded proptest v1.12.0
+  Downloaded rusqlite v0.41.1
+  Downloaded portable-atomic v1.15.0
+  Downloaded ratatui-widgets v0.3.2
+  Downloaded syn v2.0.119
+  Downloaded time v0.3.55
+  Downloaded syn v3.0.9
+  Downloaded zerocopy v0.8.63
+  Downloaded regex-syntax v0.8.11
+  Downloaded tokio v1.54.1
+  Downloaded winapi v0.3.9
+   Compiling cfg-if v1.0.5
+   Compiling zeroize v1.9.1
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling subtle v2.6.1
+   Compiling const-oid v0.9.6
+   Compiling cpufeatures v0.2.17
+   Compiling windows-link v0.2.1
+   Compiling serde_core v1.0.229
+   Compiling thiserror v2.0.21
+   Compiling itoa v1.0.18
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.154
+   Compiling jiff-tzdb v0.1.9
+   Compiling jiff-core v0.1.1
+   Compiling memchr v2.8.3
+   Compiling serde v1.0.229
+   Compiling rand_core v0.10.1
+   Compiling ref-cast v1.0.27
+   Compiling once_cell v1.21.4
+   Compiling getrandom v0.4.3
+   Compiling windows-sys v0.61.2
+   Compiling getrandom v0.2.17
+   Compiling autocfg v1.5.1
+   Compiling libm v0.2.16
+   Compiling der v0.7.10
+   Compiling dyn-clone v1.0.20
+   Compiling jiff-tzdb-platform v0.1.3
+   Compiling generic-array v0.14.7
+   Compiling rand_core v0.6.4
+   Compiling bitflags v2.13.2
+   Compiling base64ct v1.8.3
+   Compiling smallvec v1.16.4
+   Compiling pin-project-lite v0.2.17
+   Compiling equivalent v1.0.3
+   Compiling foldhash v0.2.0
+   Compiling allocator-api2 v0.2.21
+   Compiling base16ct v0.2.0
+   Compiling ff v0.13.1
+   Compiling zerocopy v0.8.63
+   Compiling opaque-debug v0.3.1
+   Compiling spin v0.9.9
+   Compiling num-traits v0.2.19
+   Compiling group v0.13.0
+   Compiling semver v1.0.28
+   Compiling bytes v1.12.1
+   Compiling lazy_static v1.5.1
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.15
+   Compiling hashbrown v0.17.1
+   Compiling vcpkg v0.2.15
+   Compiling num-bigint-dig v0.8.6
+   Compiling pkg-config v0.3.34
+   Compiling pem-rfc7468 v0.7.0
+   Compiling tracing-core v0.1.36
+   Compiling winnow v1.0.4
+   Compiling spki v0.7.3
+   Compiling byteorder v1.5.0
+   Compiling rustc_version v0.4.1
+   Compiling fallible-iterator v0.3.0
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling pkcs8 v0.10.2
+   Compiling futures-sink v0.3.34
+   Compiling futures-core v0.3.34
+   Compiling secrecy v0.10.3
+   Compiling slab v0.4.12
+   Compiling cc v1.10.0
+   Compiling futures-task v0.3.34
+   Compiling fastrand v2.5.0
+   Compiling quick-error v1.2.3
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling pkcs1 v0.7.5
+   Compiling cpufeatures v0.3.1
+   Compiling curve25519-dalek v4.1.3
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling block-padding v0.3.3
+   Compiling sec1 v0.7.3
+   Compiling crypto-bigint v0.5.5
+   Compiling hashlink v0.12.2
+   Compiling tracing v0.1.44
+   Compiling futures-util v0.3.34
+   Compiling universal-hash v0.5.1
+   Compiling digest v0.10.7
+   Compiling inout v0.1.4
+   Compiling aead v0.5.2
+   Compiling wait-timeout v0.2.1
+   Compiling fnv v1.0.7
+   Compiling polyval v0.6.2
+   Compiling cipher v0.4.4
+   Compiling syn v3.0.9
+   Compiling syn v2.0.119
+   Compiling poly1305 v0.8.0
+   Compiling sha2 v0.10.9
+   Compiling signature v2.2.0
+   Compiling hmac v0.12.1
+   Compiling ghash v0.5.1
+   Compiling pbkdf2 v0.12.2
+   Compiling bit-vec v0.10.1
+   Compiling chacha20 v0.10.2
+   Compiling rand v0.10.3
+   Compiling rand_xorshift v0.5.0
+   Compiling regex-syntax v0.8.11
+   Compiling unarray v0.1.4
+   Compiling aes v0.8.4
+   Compiling rfc6979 v0.4.0
+   Compiling ctr v0.9.2
+   Compiling ed25519 v2.2.3
+   Compiling blowfish v0.9.1
+   Compiling cbc v0.1.2
+   Compiling chacha20 v0.9.1
+   Compiling bit-set v0.11.1
+   Compiling ssh-encoding v0.2.0
+   Compiling bcrypt-pbkdf v0.10.0
+   Compiling core_detect v1.0.0
+   Compiling glob v0.3.4
+   Compiling sharded-slab v0.1.7
+   Compiling thread_local v1.1.10
+   Compiling unicode-segmentation v1.13.3
+   Compiling heck v0.5.0
+   Compiling rustversion v1.0.23
+   Compiling aes-gcm v0.10.3
+   Compiling strsim v0.11.1
+   Compiling ident_case v1.0.1
+   Compiling either v1.19.0
+   Compiling ssh-cipher v0.2.0
+   Compiling parking_lot_core v0.9.12
+   Compiling winapi v0.3.9
+   Compiling ryu v1.0.23
+   Compiling scopeguard v1.2.0
+   Compiling unicode-width v0.2.3
+   Compiling static_assertions v1.1.0
+   Compiling elliptic-curve v0.13.8
+   Compiling itertools v0.14.0
+   Compiling convert_case v0.10.0
+   Compiling num-integer v0.1.47
+   Compiling tracing-subscriber v0.3.23
+   Compiling lock_api v0.4.14
+   Compiling lru v0.18.5
+   Compiling litrs v1.0.1
+   Compiling indoc v2.0.8
+   Compiling line-clipping v0.3.8
+   Compiling clap_lex v1.1.1
+   Compiling jiff v0.2.38
+   Compiling ecdsa v0.16.9
+   Compiling primeorder v0.13.6
+   Compiling num-iter v0.1.46
+   Compiling serde_spanned v1.1.2
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling parking_lot v0.12.5
+   Compiling anstyle v1.0.14
+   Compiling libsqlite3-sys v0.39.1
+   Compiling clap_builder v4.6.7
+   Compiling toml v1.1.8+spec-1.1.0
+   Compiling castaway v0.2.4
+   Compiling p521 v0.13.3
+   Compiling p256 v0.13.2
+   Compiling p384 v0.13.1
+   Compiling document-features v0.2.12
+   Compiling compact_str v0.9.1
+   Compiling unicode-truncate v2.0.1
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling strum_macros v0.28.0
+   Compiling derive_more-impl v2.1.1
+   Compiling ppv-lite86 v0.2.21
+   Compiling serde_derive_internals v0.30.0
+   Compiling darling_core v0.24.1
+   Compiling crossterm_winapi v0.9.1
+   Compiling rand_chacha v0.3.1
+   Compiling rand v0.8.8
+   Compiling derive_more v2.1.1
+   Compiling crossterm v0.29.0
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_derive v1.0.229
+   Compiling ref-cast-impl v1.0.27
+   Compiling tokio-macros v2.7.2
+   Compiling async-trait v0.1.92
+   Compiling clap_derive v4.6.7
+   Compiling schemars_derive v1.2.3
+   Compiling ed25519-dalek v2.2.0
+   Compiling strum v0.28.0
+   Compiling rusqlite v0.41.1
+   Compiling rsa v0.9.10
+   Compiling kasuari v0.4.13
+   Compiling heimdall-support v0.1.0-m01 (<run>\src\crates\support)
+   Compiling ratatui-core v0.1.2
+   Compiling clap v4.6.7
+   Compiling ssh-key v0.6.7
+   Compiling darling_macro v0.24.1
+   Compiling darling v0.24.1
+   Compiling instability v0.3.14
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.4
+   Compiling tempfile v3.27.0
+   Compiling etcetera v0.11.0
+   Compiling rusty-fork v0.3.1
+   Compiling ssh-agent-lib v0.6.0
+   Compiling proptest v1.12.0
+   Compiling tokio v1.54.1
+   Compiling ratatui-crossterm v0.1.2
+   Compiling ratatui-widgets v0.3.2
+   Compiling schemars v1.2.3
+   Compiling heimdall-stategen v0.1.0-m01 (<run>\src\crates\stategen)
+   Compiling heimdall-contract v0.1.0-m01 (<run>\src\crates\contract)
+   Compiling ratatui v0.30.2
+   Compiling tokio-util v0.7.20
+   Compiling heimdall-domain v0.1.0-m01 (<run>\src\crates\domain)
+   Compiling heimdall-ipc v0.1.0-m01 (<run>\src\crates\ipc)
+   Compiling heimdall-transport-iroh v0.1.0-m01 (<run>\src\crates\transport-iroh)
+   Compiling heimdall-project v0.1.0-m01 (<run>\src\crates\project)
+   Compiling heimdall-registry v0.1.0-m01 (<run>\src\crates\registry)
+   Compiling heimdall-store v0.1.0-m01 (<run>\src\crates\store)
+   Compiling heimdall-sshconf v0.1.0-m01 (<run>\src\crates\sshconf)
+   Compiling heimdall-app v0.1.0-m01 (<run>\src\crates\app)
+   Compiling heimdall-remote v0.1.0-m01 (<run>\src\crates\remote)
+   Compiling heimdall-credential v0.1.0-m01 (<run>\src\crates\credential)
+   Compiling heimdall-localenv v0.1.0-m01 (<run>\src\crates\localenv)
+   Compiling heimdall-issuer v0.1.0-m01 (<run>\src\crates\issuer)
+   Compiling heimdall-enroll v0.1.0-m01 (<run>\src\crates\enroll)
+   Compiling heimdall-adapters v0.1.0-m01 (<run>\src\crates\adapters)
+   Compiling heimdall-wsl v0.1.0-m01 (<run>\src\crates\wsl)
+   Compiling heimdall-launch v0.1.0-m01 (<run>\src\crates\launch)
+   Compiling heimdall-testkit v0.1.0-m01 (<run>\src\crates\testkit)
+   Compiling heimdall-runtime v0.1.0-m01 (<run>\src\crates\runtime)
+   Compiling heimdall v0.1.0-m01 (<run>\src\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 41s
+
+ Downloading crates ...
+  Downloaded arrayvec v0.7.8
+  Downloaded atomic-waker v1.1.2
+  Downloaded arc-swap v1.9.5
+  Downloaded base16ct v1.0.0
+  Downloaded block-buffer v0.12.1
+  Downloaded cobs v0.3.0
+  Downloaded cmov v0.5.4
+  Downloaded backon v1.6.0
+  Downloaded base64 v0.22.1
+  Downloaded aho-corasick v1.1.5
+  Downloaded constant_time_eq v0.4.2
+  Downloaded base64 v0.23.1
+  Downloaded cordyceps v0.3.5
+  Downloaded const-oid v0.10.2
+  Downloaded blake3 v1.8.7
+  Downloaded chrono v0.4.45
+  Downloaded crypto-common v0.2.2
+  Downloaded ctutils v0.4.6
+  Downloaded data-encoding v2.11.1
+  Downloaded data-encoding-macro-internal v0.1.19
+  Downloaded data-encoding-macro v0.1.21
+  Downloaded curve25519-dalek v5.1.0
+  Downloaded der v0.8.3
+  Downloaded diatomic-waker v0.2.3
+  Downloaded displaydoc v0.2.7
+  Downloaded digest v0.11.3
+  Downloaded ed25519 v3.0.0
+  Downloaded embedded-io v0.6.1
+  Downloaded embedded-io v0.4.0
+  Downloaded ed25519-dalek v3.0.0
+  Downloaded enum-assoc v1.4.2
+  Downloaded fixedbitset v0.5.9
+  Downloaded futures-executor v0.3.34
+  Downloaded form_urlencoded v1.2.3
+  Downloaded futures-channel v0.3.34
+  Downloaded futures v0.3.34
+  Downloaded futures-lite v2.6.1
+  Downloaded futures-io v0.3.34
+  Downloaded futures-buffered v0.2.14
+  Downloaded httpdate v1.0.3
+  Downloaded http v1.5.0
+  Downloaded identity-hash v0.1.0
+  Downloaded icu_locale_core v2.4.0
+  Downloaded hyper-rustls v0.27.10
+  Downloaded http-body v1.1.0
+  Downloaded hyper-util v0.1.21
+  Downloaded icu_normalizer v2.4.0
+  Downloaded hybrid-array v0.4.15
+  Downloaded hyper v1.12.0
+  Downloaded icu_provider v2.4.0
+  Downloaded icu_collections v2.4.0
+  Downloaded idna_adapter v1.2.2
+  Downloaded http-body-util v0.1.5
+  Downloaded httparse v1.10.1
+  Downloaded icu_properties_data v2.4.0
+  Downloaded idna v1.1.0
+  Downloaded icu_properties v2.4.0
+  Downloaded lru-slab v0.1.3
+  Downloaded iroh-metrics-derive v1.0.1
+  Downloaded iroh-metrics v1.0.3
+  Downloaded lru v0.19.1
+  Downloaded iroh-base v1.5.0
+  Downloaded ipconfig v0.3.4
+  Downloaded ipnet v2.12.2
+  Downloaded iroh-dns v1.5.0
+  Downloaded litemap v0.8.3
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded iroh-relay v1.5.0
+  Downloaded iroh v1.4.2
+  Downloaded libc v0.2.191
+  Downloaded n0-future v0.3.2
+  Downloaded matchers v0.2.0
+  Downloaded nu-ansi-term v0.50.3
+  Downloaded n0-error-macros v1.0.3
+  Downloaded noq v1.5.0
+  Downloaded num_enum v0.7.6
+  Downloaded mac-addr v0.3.0
+  Downloaded n0-error v1.0.3
+  Downloaded num_enum_derive v0.7.6
+  Downloaded n0-dns-resolver v0.1.1
+  Downloaded n0-watcher v1.0.1
+  Downloaded noq-udp v1.5.0
+  Downloaded netwatch v0.20.2
+  Downloaded parking v2.2.1
+  Downloaded noq-proto v1.5.0
+  Downloaded pin-project v1.2.0
+  Downloaded papaya v0.2.5
+  Downloaded pem-rfc7468 v1.0.0
+  Downloaded pin-project-internal v1.2.0
+  Downloaded pkcs8 v0.11.0
+  Downloaded percent-encoding v2.3.2
+  Downloaded postcard v1.1.3
+  Downloaded postcard-derive v0.2.2
+  Downloaded potential_utf v0.1.6
+  Downloaded rand_pcg v0.10.3
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded reqwest v0.13.5
+  Downloaded rustls-webpki v0.103.17
+  Downloaded rustls-platform-verifier v0.7.1
+  Downloaded rustc-hash v2.1.3
+  Downloaded regex-automata v0.4.18
+  Downloaded rustls v0.23.46
+  Downloaded ring v0.17.14
+  Downloaded serde_bytes v0.11.19
+  Downloaded signature v3.0.0
+  Downloaded seize v0.5.1
+  Downloaded sha1_smol v1.0.1
+  Downloaded slotmap v1.1.1
+  Downloaded simdutf8 v0.1.5
+  Downloaded sha2 v0.11.1
+  Downloaded serdect v0.4.3
+  Downloaded sorted-index-buffer v0.2.1
+  Downloaded spez v0.1.2
+  Downloaded simple-dns v0.13.1
+  Downloaded spin v0.10.1
+  Downloaded spki v0.8.1
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded sync_wrapper v1.0.2
+  Downloaded synstructure v0.14.0
+  Downloaded tinystr v0.8.5
+  Downloaded tinyvec v1.13.3
+  Downloaded time-macros v0.2.32
+  Downloaded tokio-stream v0.1.19
+  Downloaded tokio-rustls v0.26.6
+  Downloaded tower-layer v0.3.3
+  Downloaded tower-service v0.3.3
+  Downloaded tower v0.5.3
+  Downloaded try-lock v0.2.5
+  Downloaded tower-http v0.6.11
+  Downloaded tracing-log v0.2.0
+  Downloaded tokio-websockets v0.13.3
+  Downloaded unicode-xid v0.2.6
+  Downloaded untrusted v0.9.0
+  Downloaded utf_types v1.0.0
+  Downloaded url v2.5.9
+  Downloaded utf8_iter v1.1.0
+  Downloaded want v0.3.2
+  Downloaded widestring v1.2.1
+  Downloaded webpki-roots v1.0.12
+  Downloaded windows-result v0.4.1
+  Downloaded windows-implement v0.60.2
+  Downloaded windows-registry v0.6.1
+  Downloaded windows-future v0.3.2
+  Downloaded windows-numerics v0.3.1
+  Downloaded windows-collections v0.3.2
+  Downloaded zeroize_derive v1.5.0
+  Downloaded writeable v0.6.4
+  Downloaded yoke-derive v0.8.4
+  Downloaded yoke v0.8.4
+  Downloaded windows-interface v0.59.3
+  Downloaded windows-threading v0.2.1
+  Downloaded windows-strings v0.5.1
+  Downloaded wmi v0.18.4
+  Downloaded windows-core v0.62.2
+  Downloaded zerovec-derive v0.11.7
+  Downloaded zerocopy-derive v0.8.63
+  Downloaded zerotrie v0.2.5
+  Downloaded zerofrom v0.1.8
+  Downloaded zerovec v0.11.9
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded windows v0.62.2
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling serde_core v1.0.229
+   Compiling memchr v2.8.3
+   Compiling serde v1.0.229
+   Compiling smallvec v1.16.4
+   Compiling windows-sys v0.61.2
+   Compiling futures-io v0.3.34
+   Compiling log v0.4.35
+   Compiling slab v0.4.12
+   Compiling futures-channel v0.3.34
+   Compiling cfg_aliases v0.2.2
+   Compiling syn v2.0.119
+   Compiling syn v3.0.9
+   Compiling stable_deref_trait v1.2.1
+   Compiling ff v0.13.1
+   Compiling ring v0.17.14
+   Compiling unicode-xid v0.2.6
+   Compiling group v0.13.0
+   Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
+   Compiling untrusted v0.9.0
+   Compiling utf_types v1.0.0
+   Compiling windows-result v0.4.1
+   Compiling windows-strings v0.5.1
+   Compiling rustls v0.23.46
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling http v1.5.0
+   Compiling libc v0.2.191
+   Compiling percent-encoding v2.3.2
+   Compiling httparse v1.10.1
+   Compiling rand v0.10.3
+   Compiling pem-rfc7468 v1.0.0
+   Compiling rusqlite v0.41.1
+   Compiling tower-service v0.3.3
+   Compiling ipnet v2.12.2
+   Compiling utf8_iter v1.1.0
+   Compiling try-lock v0.2.5
+   Compiling atomic-waker v1.1.2
+   Compiling const-oid v0.10.2
+   Compiling form_urlencoded v1.2.3
+   Compiling n0-future v0.3.2
+   Compiling want v0.3.2
+   Compiling parking v2.2.1
+   Compiling cordyceps v0.3.5
+   Compiling fixedbitset v0.5.9
+   Compiling httpdate v1.0.3
+   Compiling diatomic-waker v0.2.3
+   Compiling hybrid-array v0.4.15
+   Compiling spin v0.10.1
+   Compiling futures-lite v2.6.1
+   Compiling curve25519-dalek v5.1.0
+   Compiling sync_wrapper v1.0.2
+   Compiling tower-layer v0.3.3
+   Compiling base64 v0.23.1
+   Compiling base16ct v1.0.0
+   Compiling winnow v1.0.4
+   Compiling futures-buffered v0.2.14
+   Compiling hashbrown v0.17.1
+   Compiling noq-udp v1.5.0
+   Compiling signature v3.0.0
+   Compiling data-encoding v2.11.1
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling portable-atomic v1.15.0
+   Compiling rustc-hash v2.1.3
+   Compiling http-body v1.1.0
+   Compiling ipconfig v0.3.4
+   Compiling windows-registry v0.6.1
+   Compiling slotmap v1.1.1
+   Compiling windows-threading v0.2.1
+   Compiling n0-dns-resolver v0.1.1
+   Compiling http-body-util v0.1.5
+   Compiling block-buffer v0.12.1
+   Compiling crypto-common v0.2.2
+   Compiling widestring v1.2.1
+   Compiling noq v1.5.0
+   Compiling iroh-dns v1.5.0
+   Compiling simple-dns v0.13.1
+   Compiling blake3 v1.8.7
+   Compiling indexmap v2.14.2
+   Compiling rand_pcg v0.10.3
+   Compiling lru-slab v0.1.3
+   Compiling tinyvec v1.13.3
+   Compiling identity-hash v0.1.0
+   Compiling sorted-index-buffer v0.2.1
+   Compiling netdev v0.47.0 (<run>\src\third_party\netdev-0.47.0)
+   Compiling arc-swap v1.9.5
+   Compiling iroh-relay v1.5.0
+   Compiling digest v0.11.3
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling netwatch v0.20.2
+   Compiling serde_json v1.0.154
+   Compiling jiff v0.2.38
+   Compiling serde_spanned v1.1.2
+   Compiling arrayvec v0.7.8
+   Compiling sha1_smol v1.0.1
+   Compiling mac-addr v0.3.0
+   Compiling constant_time_eq v0.4.2
+   Compiling simdutf8 v0.1.5
+   Compiling base64 v0.22.1
+   Compiling sha2 v0.11.1
+   Compiling serde_bytes v0.11.19
+   Compiling parking_lot_core v0.9.12
+   Compiling iroh v1.4.2
+   Compiling toml v1.1.8+spec-1.1.0
+   Compiling lru v0.19.1
+   Compiling cmov v0.5.4
+   Compiling seize v0.5.1
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling parking_lot v0.12.5
+   Compiling papaya v0.2.5
+   Compiling ctutils v0.4.6
+   Compiling synstructure v0.14.0
+   Compiling serde_derive_internals v0.30.0
+   Compiling darling_core v0.24.1
+   Compiling proc-macro-crate v3.5.0
+   Compiling zeroize_derive v1.5.0
+   Compiling tracing-attributes v0.1.31
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling derive_more-impl v2.1.1
+   Compiling n0-error-macros v1.0.3
+   Compiling spez v0.1.2
+   Compiling strum_macros v0.28.0
+   Compiling windows-implement v0.60.2
+   Compiling windows-interface v0.59.3
+   Compiling iroh-metrics-derive v1.0.1
+   Compiling postcard-derive v0.2.2
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling futures-macro v0.3.34
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling ref-cast-impl v1.0.27
+   Compiling zerovec-derive v0.11.7
+   Compiling schemars_derive v1.2.3
+   Compiling displaydoc v0.2.7
+   Compiling zeroize v1.9.1
+   Compiling async-trait v0.1.92
+   Compiling pin-project-internal v1.2.0
+   Compiling data-encoding-macro-internal v0.1.19
+   Compiling generic-array v0.14.7
+   Compiling der v0.7.10
+   Compiling ref-cast v1.0.27
+   Compiling rustls-pki-types v1.16.0
+   Compiling num-bigint-dig v0.8.6
+   Compiling secrecy v0.10.3
+   Compiling futures-util v0.3.34
+   Compiling n0-error v1.0.3
+   Compiling der v0.8.3
+   Compiling tracing v0.1.44
+   Compiling windows-core v0.62.2
+   Compiling data-encoding-macro v0.1.21
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling block-padding v0.3.3
+   Compiling universal-hash v0.5.1
+   Compiling digest v0.10.7
+   Compiling aead v0.5.2
+   Compiling inout v0.1.4
+   Compiling polyval v0.6.2
+   Compiling crypto-bigint v0.5.5
+   Compiling poly1305 v0.8.0
+   Compiling thiserror v2.0.21
+   Compiling cipher v0.4.4
+   Compiling rustls-webpki v0.103.17
+   Compiling webpki-roots v1.0.12
+   Compiling enum-assoc v1.4.2
+   Compiling sha2 v0.10.9
+   Compiling zerofrom v0.1.8
+   Compiling signature v2.2.0
+   Compiling spki v0.7.3
+   Compiling hmac v0.12.1
+   Compiling ctr v0.9.2
+   Compiling aes v0.8.4
+   Compiling yoke v0.8.4
+   Compiling ghash v0.5.1
+   Compiling sec1 v0.7.3
+   Compiling rfc6979 v0.4.0
+   Compiling pkcs8 v0.10.2
+   Compiling zerovec v0.11.9
+   Compiling aes-gcm v0.10.3
+   Compiling zerotrie v0.2.5
+   Compiling ssh-encoding v0.2.0
+   Compiling ed25519 v2.2.3
+   Compiling blowfish v0.9.1
+   Compiling cbc v0.1.2
+   Compiling chacha20 v0.9.1
+   Compiling pkcs1 v0.7.5
+   Compiling pbkdf2 v0.12.2
+   Compiling curve25519-dalek v4.1.3
+   Compiling strum v0.28.0
+   Compiling spki v0.8.1
+   Compiling pin-project v1.2.0
+   Compiling windows-future v0.3.2
+   Compiling ssh-cipher v0.2.0
+   Compiling windows-collections v0.3.2
+   Compiling bcrypt-pbkdf v0.10.0
+   Compiling windows-numerics v0.3.1
+   Compiling cobs v0.3.0
+   Compiling num_enum_derive v0.7.6
+   Compiling elliptic-curve v0.13.8
+   Compiling rsa v0.9.10
+   Compiling pkcs8 v0.11.0
+   Compiling kasuari v0.4.13
+   Compiling darling_macro v0.24.1
+   Compiling clap_derive v4.6.7
+   Compiling heimdall-support v0.1.0-m01 (<run>\src\crates\support)
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling primeorder v0.13.6
+   Compiling ecdsa v0.16.9
+   Compiling icu_locale_core v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling ed25519-dalek v2.2.0
+   Compiling windows v0.62.2
+   Compiling ratatui-core v0.1.2
+   Compiling darling v0.24.1
+   Compiling derive_more v2.1.1
+   Compiling p521 v0.13.3
+   Compiling p256 v0.13.2
+   Compiling p384 v0.13.1
+   Compiling instability v0.3.14
+   Compiling crossterm v0.29.0
+   Compiling num_enum v0.7.6
+   Compiling schemars v1.2.3
+   Compiling heimdall-stategen v0.1.0-m01 (<run>\src\crates\stategen)
+   Compiling serdect v0.4.3
+   Compiling chrono v0.4.45
+   Compiling postcard v1.1.3
+   Compiling futures-executor v0.3.34
+   Compiling ed25519 v3.0.0
+   Compiling icu_provider v2.4.0
+   Compiling futures v0.3.34
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling clap v4.6.7
+   Compiling ratatui-crossterm v0.1.2
+   Compiling ratatui-widgets v0.3.2
+   Compiling iroh-metrics v1.0.3
+   Compiling ssh-key v0.6.7
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.4
+   Compiling tempfile v3.27.0
+   Compiling etcetera v0.11.0
+   Compiling rusty-fork v0.3.1
+   Compiling heimdall-contract v0.1.0-m01 (<run>\src\crates\contract)
+   Compiling tokio v1.54.1
+warning: unreachable expression
+  --> third_party\netdev-0.47.0\src\net\ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling ed25519-dalek v3.0.0
+   Compiling proptest v1.12.0
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling ratatui v0.30.2
+   Compiling ssh-agent-lib v0.6.0
+   Compiling url v2.5.9
+warning: `netdev` (lib) generated 1 warning
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling noq-proto v1.5.0
+   Compiling iroh-base v1.5.0
+   Compiling tokio-util v0.7.20
+   Compiling tokio-rustls v0.26.6
+   Compiling hyper v1.12.0
+   Compiling tower v0.5.3
+   Compiling backon v1.6.0
+   Compiling tower-http v0.6.11
+   Compiling tokio-stream v0.1.19
+   Compiling tokio-websockets v0.13.3
+   Compiling n0-watcher v1.0.1
+   Compiling hyper-util v0.1.21
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.13.5
+   Compiling wmi v0.18.4
+   Compiling heimdall-domain v0.1.0-m01 (<run>\src\crates\domain)
+   Compiling heimdall-ipc v0.1.0-m01 (<run>\src\crates\ipc)
+   Compiling heimdall-transport-iroh v0.1.0-m01 (<run>\src\crates\transport-iroh)
+   Compiling heimdall-store v0.1.0-m01 (<run>\src\crates\store)
+   Compiling heimdall-project v0.1.0-m01 (<run>\src\crates\project)
+   Compiling heimdall-registry v0.1.0-m01 (<run>\src\crates\registry)
+   Compiling heimdall-sshconf v0.1.0-m01 (<run>\src\crates\sshconf)
+   Compiling heimdall-app v0.1.0-m01 (<run>\src\crates\app)
+   Compiling heimdall-localenv v0.1.0-m01 (<run>\src\crates\localenv)
+   Compiling heimdall-credential v0.1.0-m01 (<run>\src\crates\credential)
+   Compiling heimdall-remote v0.1.0-m01 (<run>\src\crates\remote)
+   Compiling heimdall-issuer v0.1.0-m01 (<run>\src\crates\issuer)
+   Compiling heimdall-enroll v0.1.0-m01 (<run>\src\crates\enroll)
+   Compiling heimdall-adapters v0.1.0-m01 (<run>\src\crates\adapters)
+   Compiling heimdall-wsl v0.1.0-m01 (<run>\src\crates\wsl)
+   Compiling heimdall-launch v0.1.0-m01 (<run>\src\crates\launch)
+   Compiling heimdall-testkit v0.1.0-m01 (<run>\src\crates\testkit)
+   Compiling heimdall-runtime v0.1.0-m01 (<run>\src\crates\runtime)
+   Compiling heimdall v0.1.0-m01 (<run>\src\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 33s
+
+   Compiling bitflags v2.13.2
+   Compiling hashbrown v0.17.1
+   Compiling unicode-segmentation v1.13.3
+warning: unreachable expression
+  --> third_party\netdev-0.47.0\src\net\ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+   Compiling tower-http v0.6.11
+   Compiling simple-dns v0.13.1
+   Compiling proptest v1.12.0
+   Compiling convert_case v0.10.0
+   Compiling reqwest v0.13.5
+   Compiling hashlink v0.12.2
+   Compiling lru v0.18.5
+   Compiling lru v0.19.1
+   Compiling derive_more-impl v2.1.1
+   Compiling rusqlite v0.41.1
+   Compiling heimdall-store v0.1.0-m01 (<run>\src\crates\store)
+   Compiling derive_more v2.1.1
+   Compiling n0-future v0.3.2
+   Compiling iroh-base v1.5.0
+   Compiling noq-proto v1.5.0
+   Compiling n0-dns-resolver v0.1.1
+   Compiling n0-watcher v1.0.1
+   Compiling netwatch v0.20.2
+   Compiling iroh-dns v1.5.0
+   Compiling heimdall-app v0.1.0-m01 (<run>\src\crates\app)
+   Compiling noq v1.5.0
+   Compiling iroh-relay v1.5.0
+   Compiling iroh v1.4.2
+   Compiling heimdall-transport-iroh v0.1.0-m01 (<run>\src\crates\transport-iroh)
+   Compiling heimdall-localenv v0.1.0-m01 (<run>\src\crates\localenv)
+   Compiling heimdall-credential v0.1.0-m01 (<run>\src\crates\credential)
+   Compiling heimdall-remote v0.1.0-m01 (<run>\src\crates\remote)
+   Compiling heimdall-issuer v0.1.0-m01 (<run>\src\crates\issuer)
+   Compiling heimdall-adapters v0.1.0-m01 (<run>\src\crates\adapters)
+   Compiling heimdall-enroll v0.1.0-m01 (<run>\src\crates\enroll)
+   Compiling heimdall-wsl v0.1.0-m01 (<run>\src\crates\wsl)
+   Compiling heimdall-testkit v0.1.0-m01 (<run>\src\crates\testkit)
+   Compiling heimdall-runtime v0.1.0-m01 (<run>\src\crates\runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 42.42s
+
+   Compiling windows-sys v0.61.2
+   Compiling generic-array v0.14.7
+   Compiling subtle v2.6.1
+   Compiling getrandom v0.2.17
+   Compiling base64ct v1.8.3
+   Compiling fastrand v2.5.0
+   Compiling num-traits v0.2.19
+   Compiling curve25519-dalek v5.1.0
+   Compiling ring v0.17.14
+   Compiling futures-lite v2.6.1
+   Compiling pem-rfc7468 v1.0.0
+   Compiling der v0.8.3
+   Compiling crypto-common v0.1.7
+   Compiling inout v0.1.4
+   Compiling block-buffer v0.10.4
+   Compiling universal-hash v0.5.1
+   Compiling aead v0.5.2
+   Compiling digest v0.10.7
+   Compiling cipher v0.4.4
+   Compiling polyval v0.6.2
+   Compiling sha2 v0.10.9
+   Compiling aes v0.8.4
+   Compiling ctr v0.9.2
+   Compiling ghash v0.5.1
+   Compiling chrono v0.4.45
+   Compiling heimdall-contract v0.1.0-m01 (<run>\src\crates\contract)
+   Compiling rustls-webpki v0.103.17
+   Compiling spki v0.8.1
+   Compiling aes-gcm v0.10.3
+   Compiling pkcs8 v0.11.0
+   Compiling ed25519 v3.0.0
+   Compiling rustls v0.23.46
+   Compiling ed25519-dalek v3.0.0
+   Compiling iroh-base v1.5.0
+   Compiling wmi v0.18.4
+   Compiling noq-proto v1.5.0
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.4
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling netdev v0.47.0 (<run>\src\third_party\netdev-0.47.0)
+warning: unreachable expression
+  --> third_party\netdev-0.47.0\src\net\ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling ipconfig v0.3.4
+   Compiling noq-udp v1.5.0
+   Compiling tokio v1.54.1
+warning: `netdev` (lib) generated 1 warning
+   Compiling tokio-util v0.7.20
+   Compiling tokio-rustls v0.26.6
+   Compiling hyper v1.12.0
+   Compiling tower v0.5.3
+   Compiling backon v1.6.0
+   Compiling tower-http v0.6.11
+   Compiling n0-future v0.3.2
+   Compiling tokio-stream v0.1.19
+   Compiling tokio-websockets v0.13.3
+   Compiling n0-watcher v1.0.1
+   Compiling hyper-util v0.1.21
+   Compiling netwatch v0.20.2
+   Compiling noq v1.5.0
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.13.5
+   Compiling n0-dns-resolver v0.1.1
+   Compiling iroh-dns v1.5.0
+   Compiling iroh-relay v1.5.0
+   Compiling iroh v1.4.2
+   Compiling heimdall-transport-iroh v0.1.0-m01 (<run>\src\crates\transport-iroh)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 25.03s
+
+heimdall.exe (iroh feature; HEIMDALL_E2E_BIN for the targets that require it) sha256: 18a05ec1ebc8a310d9901027606c0a9485b49ae184d5dbc693264cc57db45f77
+adversarial_agent_client_frames.exe sha256: 24d944669b780b6c911df873d219943916132cc1a11cbb10e8caf790977aebc3
+adversarial_agent_frames.exe sha256: 4c8e49a70626665a3a441697acea91335e53aa26467459ec0b74b0e6075df9fc
+adversarial_alias_collision.exe sha256: ce5e8f899bc0d403d11ba4a803fa00e4d6a997890c21def4730436e5b437caed
+adversarial_ipc_frames.exe sha256: d39013303db291f19cb7171d87fdb58144183d149248c5711f77c9493822e876
+adversarial_issuer_reservation_replay.exe sha256: d1ad779988b38bf9fbe8bbd5a21e70bc160fe573cf6c955d819d766249fddda1
+adversarial_m08_fuzz_seeds.exe sha256: ca85cb1eb1583e806471de0863fdf15f119892ce2bb50672f67186d29a722ba0
+adversarial_m08_fuzz_seeds_iroh.exe sha256: 9299bc7c2b2d2fc5f1219ba4150e5755a7c5f4afc041f7cb9f52250b2a8cdd40
+adversarial_prompt_injection.exe sha256: 35bf026b91352b30dd62e1bbaf40d1b839426c20a149932b27870246858a2ca1
+adversarial_prompt_injection_cli.exe sha256: 837d90f6c51db9917c1e70bcb7f0162218ed924f43fc46fe8d15425124f6c6be
+adversarial_signer_requests.exe sha256: 286fd5e8a74c3de4de5ae8598d24c86ade31b8185d3a2ef44b7f409e7d014a7f
+adversarial_sshconf_block_scan.exe sha256: c10582d6284ec74ef6c2541a210bb6c456da6c60f3527b48189412b962336bcf
+adversarial_sshconf_hostile.exe sha256: 0d49aca6ef1a14990648699aa669056cc15c6b58711301f1d1a6a5d9f1c6bbf0
+adversarial_stale_signing_handle.exe sha256: 488f48d1eddd8a2e8d3e4a4f2db95e97ccf1e6eed56ff22264093f09705ac89c
+adversarial_stategen_switch_faults.exe sha256: 920c4a6eca7979aa1aab49abf86002b7dfb77cfe6315e7ea2070568b3c4ff46b
+adversarial_store_generations.exe sha256: 92c380beadd63d322fc5fe108a9dc58b453903f445d594a75f1fd52e166fdcfd
+adversarial_support_bundle_redaction.exe sha256: 523e26c7bc1dd21fdba37dcb86555df187e281f9651c9e2141679c75ef83b8a7
+contracts.exe sha256: d2ec1d3ea43c5ee516d7dcd764b1d2a3a2f79346b19223e14d4601c418e2f795
+contracts_replay.exe sha256: 0660299b3d74ebc1be33c0b8f37a4caf7930113aa04292bf9d6c6d159d9b8181
+e2e_cli_m01.exe sha256: 7e0dd5b3942a634ed460cfdb3846f036d7a2c08f108f2e8dd8c075335eefd629
+e2e_cli_m02.exe sha256: f5abd79ab745969f1981d619861b93309026652329f55ac00c8338f4a64aaa86
+e2e_cli_m03.exe sha256: c1010fa3b048b3a7f8a7959c48c595d2b2af460ef93250eff89833a73d52e077
+e2e_cli_m04_m05.exe sha256: 54fcd3c3d509a4f0959db52e6ff77bf5bdb6a77b53917d8e41e86f7a00a94b5e
+e2e_cli_m05.exe sha256: 1a4389676fd47628487e21851ce8855b8193ad2c92caa0c6a59f8c0812ca8bcc
+e2e_cli_m07.exe sha256: ce9186da77f650e629af904df5125c60050bee78b0012cba4534c8946685cc28
+e2e_consumer_m03.exe sha256: f85df3c82b7931968e45b39ba1ddd02bdaf3e9bdaf6ce31355b7fca920fc713d
+e2e_context_m05.exe sha256: 96a608804d151ca7c9a16af2c5f48175b2f08ac0e6ca436adb600cdbb54de7ba
+e2e_deadline_m03.exe sha256: c53ce740e604dc3972dcbc00a0607680d2ce405fd886db89b6467353e0364b83
+e2e_delegation_m05.exe sha256: e2bb80ab1122f5c99a74c51f11d7bf128413641140ed24ce4f49239a523e43c4
+e2e_dev_home_guard.exe sha256: 9a6dfaed0d529709127e75ec0cd12463f6bee179d03cc436256b88d4ba28936c
+e2e_enroll_m03.exe sha256: 7fc8c6f1f466ab8a3cb535601c1dad6a09c3ed7e875d16a5cad0130f1a075b41
+e2e_environment_cli_m06.exe sha256: 1a239a67c8c704d4abf2d4a0504410df3f2785b3d358d09d8482924f3d070a87
+e2e_environment_runner_m06.exe sha256: fa08c8b9a09e2d304cea74895b7d230d6d0486f9e3b9b102c03e85d75dfdd873
+e2e_exit_m03.exe sha256: 250fbb1a4f478abc1a9095c84c60561832cc7c14868d8de4f56e928267b65347
+e2e_exit_m05.exe sha256: 2759cb7c9f09c503dbde3aef1380679f5fdb098bb77e7c332b59ef3766916325
+e2e_exit_m06.exe sha256: cc29334a7af2138bb87aca537f114aaca1cfb3668b823eb5d0ce9b0f8abfa450
+e2e_exit_m06_iroh.exe sha256: a2cffef971a76746d16317eab0bcc375c9074475a3268c8667e9d2238fe8e62a
+e2e_harness_m07.exe sha256: 97ccb62f472909cbe186fe1f52d7f89a99dfe51f3a1a7dea1493929dd69a0260
+e2e_hook_m05.exe sha256: ed3bf60347f9bcbb1f037f0fb4f5cc467b4c3b9992b679ba8b3c04e3efd45540
+e2e_issuer_ceremony.exe sha256: 5d0c98aa3eb2fcc28e17179b36709380819c302d2ced076ad58781aeaa08566f
+e2e_m07_powershell_hook.exe sha256: bfd8a61b35157036620fa5d594e208272d3f750191da0096e22f7655f2726c29
+e2e_managed_m03.exe sha256: 22f1f523adf72e8c2a800990d323ae4801dbecfe81ec2030828efb5f2be68cb6
+e2e_platform_m04.exe sha256: 79dba0395fa78a1502f49f95d89be2c9cb6cc75c3458daa3610527f498fd17c7
+e2e_portable_m05.exe sha256: 0d3867224d0bca074bb024c7bcf86c487378eb59c2af2b67628b3a4379ada025
+e2e_request_epoch.exe sha256: d775ec92dfee2789bd6f1687ac2af86cc08efb0f014a2b9591365f7e24a8ac03
+e2e_route_m04.exe sha256: 7eba73873bf434095c9822cbca0160716b96f137ffef1acb469a910c07a5a4a1
+e2e_run_m02.exe sha256: 4dcf31cd491c57943864e8393deb7315c0d6cc6c54b5bb390b09f471989fa62a
+e2e_setup_dispatch.exe sha256: 7f79f2dbd1cee86b9446322fb5c77fa1e518d0b97ab31d2b89f1130e1ed51894
+e2e_stop_m05.exe sha256: 2f74a5dbb72f42f1ac7b2f0be187263143fc1901c1eb787333d78dc36da45c70
+e2e_store_generations.exe sha256: 1623b86d122aade052ae0cbc9c7d27c0d8931a5402a504241364515383a3d298
+e2e_support_bundle.exe sha256: d1fb95f6247bada53dcfd7f518a7544ad60499692a470abdda0ab568eca8321b
+e2e_tui_m02.exe sha256: f7186a4dc2821291a1035f566befd7ab4576d255943d16ad8a57a350f9eea18e
+e2e_tui_m03.exe sha256: b9c2b6eb83d1f895f63ce42e392f2f42dba439683328b6994ffbe05a23423117
+e2e_tui_m07.exe sha256: 361980e88f92a9efff2e0f001cbfb98f45817a3ef097f79f59ad0b8cd4c64506
+e2e_windows_controller_m06.exe sha256: eaa749e74d61d44be1c4f17fcddb020b4e58ae701d8ddec7e2a942830a60202c
+e2e_wrapper_m07.exe sha256: a56e6354f68abae6d32a411b8fef2b7616656f345af62c9fc3fb26cecacd899c
+heimdall_adapters-unit.exe sha256: c67560093c522f6305deb0bbc7ffa0b4a2ef33d9b417e3e1acd375fde63f9a03
+heimdall_app-unit.exe sha256: ebf8eacdc7873dacf37235b5b470febc70580160cec0a5e755b862e9e67146f1
+heimdall_contract-unit.exe sha256: f615061a21c5b7762a0a68e01a2a22cda7d310aca615dfda300b2fb2082db798
+heimdall_credential-unit.exe sha256: 060b41a2573b84ef12d4631ac89f9542706b105339f3bdf11b1feb239877934a
+heimdall_domain-unit.exe sha256: a65fd7a1227e30bcde4ac7eaa3a597ba65a6d4e73a5d60de7555ff8ce87d00ea
+heimdall_enroll-unit.exe sha256: 8f344dc6e8e1682b905f838226d1230922be8d5807ae372e6fc947c168f0951f
+heimdall_ipc-unit.exe sha256: 56a2dfd62a5eb75739863758d4fe9cfda9faa8510091cbc52bf70ecda80e6b36
+heimdall_issuer-unit.exe sha256: 9e71e1ba02200bc7e9be5d8584788687ae313517d0f7c2f89fa52872411daa5a
+heimdall_launch-unit.exe sha256: 429f6b8ec36cdf91ccc9727b25fcfac952a157facb06e857238bfd2eb18b0296
+heimdall_localenv-unit.exe sha256: af040501021b3094a9a122452367617bfa093631e788fc410116cb14722447ba
+heimdall_registry-unit.exe sha256: 2666b29c6cdf0f644bacc1aa71b669aa8d53ac578ca5f9200b6396abf4bf8b92
+heimdall_remote-unit.exe sha256: bbde897691d748fedcdedc9e0a0d5ed0c5ad63a2c0880d2f7b821d8412caf444
+heimdall_runtime-unit.exe sha256: 460851b590869c958c4fce09dba602f1c669817cf81a5ff158f21864201b1ea8
+heimdall_sshconf-unit.exe sha256: 2d8086a47c739620e32c3bff899a40b5dcd66b6f7877f23b411821454b966d6d
+heimdall_stategen-unit.exe sha256: ebe4da80977edc55b888e9547eebcbcdfaf175fc0b894a9eb826eee23bba054f
+heimdall_store-unit.exe sha256: 329f5bef38d4d69aa122a6fe0892c0d47f6349162b504159df892f465f06334c
+heimdall_support-unit.exe sha256: 2e04400a54756dfa62688dff400de4435adfeec1729f3118653fae80f6015f69
+heimdall_testkit-unit.exe sha256: dab1744c576e57110f7e29596eae963360578b390165e9f4164774aa766ac15e
+heimdall_transport_iroh-unit.exe sha256: 6fa93171a214e85a55fb093ddba5810c9569b18c18bc7e756a2fc0008ce5190c
+heimdall_wsl-unit.exe sha256: 422851c2627c3b173d60bc6d776d14ada97611bb027680f55d8919c43cdb1642
+heimdall-unit.exe sha256: f24d2b23ad701e817da26bf0760dfa9ad5f70a5fb249794d4e1cab45e70e18b6
+integration_adapters.exe sha256: 04578079d6f17adb2ed59abb2e350f646a23f3749e066db110bb45c1f9967707
+integration_connections.exe sha256: af31560c3ba174c8707facdbc3f6be2ef426e3378482b2ed207a7bef54de9fb8
+integration_controller_driver_m06.exe sha256: 153042dd22b31fdb2e3cb6e37519ed990098e1299682eddaaf987a7d9e3eb19a
+integration_credential_cert.exe sha256: 67298d7a5f7c1411b53fdec15bfbed11717e5cae6bac6df5a6069e3edd44319f
+integration_credential_memory.exe sha256: c5893bc5c1d49b58ba2381d90e82d7184c65ffa2312fef06ed0935f1af1744bf
+integration_doctor.exe sha256: 2e30f03363ee20dae95c96a32591a1ec8661ffbea44171f5cd01402d04ec4766
+integration_enroll_registry.exe sha256: c29b7818da4b6a8830682361139868570f6631e041f06cec34ef85eda40aa9f1
+integration_enroll_verify.exe sha256: aa574bc901de5a6312054d5dc8eda75296c4b456899ec56f60154d73c59daa32
+integration_git_observe.exe sha256: b04567c0012437acc59e818fddae89824aae3c83dd06c236ede72b1140c9549e
+integration_ipc_signing_m03.exe sha256: d27037dbbbc27070606c31e615ee1c559991e924b1badcbcdced05219442a3b0
+integration_ipc_unix.exe sha256: 2729daedb4e3cd65ff79388b4fda136367a591796298a208c62e54be83935f97
+integration_issuer_child.exe sha256: d072f1496a54bc06bfc88bcc1e8c61e06db078c0c366c7e6723bbd75339926f0
+integration_issuer_m03.exe sha256: 810c702387e3e1b3a52ce0ca90c71d8a943a0d610f0a014fb9e22c4d6e70ccc2
+integration_issuer_release_gate.exe sha256: f99a199e1d9644c6dfbbef8cfd9e3bf2ff168459ea86c4db9118e874e82ccc27
+integration_issuer_remote_m06.exe sha256: daeffd734fe9661db596986c1ca9d663cc7816d1ee010b4c627566b0af8160fd
+integration_issuer_store.exe sha256: b4fd0d3906183d87148939938287ea6b0e468799a2540a95d784d70729c0ddc2
+integration_login_entry_m04.exe sha256: c3b0c52f0a10af6d3f537942eb0ef8da0729672d7095bbed4b0d98b87c868fbf
+integration_managed_adapter.exe sha256: 0411a037837067e41b602909a1a49e74ba8a17620a15342232880bc9b805cb11
+integration_managed_identity_forms.exe sha256: 7f2fc49383056ccb51866edd1d108ee6dc56daac23f201f489fa485340255668
+integration_managed_signer.exe sha256: 5b6f968d6911cbab5040eef83357cd43581592d4dd8641176075dc73d896e136
+integration_paired_scope_m06.exe sha256: a7258702d7cf1e60c1a2a92e0b410f5524033daa24146147162f35d14202b958
+integration_portable.exe sha256: 16914ecfaf5b5d9cce553c04f32fe5a4d2489837ebda268764712662982da092
+integration_projection.exe sha256: 40d2c4afa447a6f1055d89dd7723a27cfc0172e3b1d1207e4b0fd97ef72d9366
+integration_projection_git.exe sha256: 815f7c03ed8e25e50bdfae91e62d2a058823f1c0205296b672b914e48bab404d
+integration_projection_managed.exe sha256: 04aa387fa6d66dd7f7e44c252800f717261058ce87e8760d42002f3345ad14c1
+integration_projection_recovery_rows.exe sha256: 2c48bcbaff2f7d9378e1df050e67713c28863f8dcd70392a6f0ec0962143886b
+integration_projection_replace.exe sha256: d6e32660055b91ec0defa426a9ada32f17e3847f56452fe93c117b21e842d8d9
+integration_projection_state_dir_guard.exe sha256: 41ecf73ac20b4c766616a0062bdf7192d3978720c69bf5ef0bf0d5960b65d42a
+integration_remote_env_mgmt_m06.exe sha256: 5f4f0ff5caa4fa715833f0255fe658b4823b3a4b8f3b8c7464c471f838db41f4
+integration_remote_runtime_m06.exe sha256: c56e9a0167f34a569fbf521331118021895256af64a06b61271645bcb06cfd6d
+integration_request_epoch.exe sha256: 7200227b546375b31b932cc7e805be1f1d61b746efc15d043abe2f4b209ed93f
+integration_route_enroll_m06.exe sha256: 4cafaa80531dce2b62b795a95a3f9f8c6da3a2c23053f8791a2912a5ed3718db
+integration_route_m06.exe sha256: 239cfae202df28ef75eacab3a3aeb31ea401792597d4a8f10b1d83ee7901fa48
+integration_runner_effects_m06.exe sha256: fcbdf78c21fb511fe5fa3d91be6e6949028dbc8df124d1dc6c05388b1ccb6f29
+integration_runner_history_m08.exe sha256: a97262092f6d54bb73889429d15b9691a38e6ee9db0ff2a998e2ad0ee87fa297
+integration_runner_runtime_m06.exe sha256: 7ae22aee3b3d6bf92aad40028cdc6141a7f786eb116dc76274cb8425c5428849
+integration_runtime.exe sha256: e57cca7e2458e24ef1351894e4c1b343330cbcd7cc41027b31fd4c8da6dadde0
+integration_runtime_m03.exe sha256: 001efae58455a9c4c48f53318dfadcb02e52ce4b418afcc9463aec641ee58f47
+integration_session_lock.exe sha256: f28974bb7c72f0f6577e7854fba575cc4d78bf6208a6dde8e9526661accc1042
+integration_sshconf_vs_ssh_g.exe sha256: 25c33192ea83566ed398946af15bf517779026445b90420677a9fde3f9b354ec
+integration_store.exe sha256: bdddae4664abdb4051f3a75132cc3eec775eb08d15dc672e39c7e919bdf52c59
+integration_store_m03.exe sha256: d6804a1d8097927ddef5a5b7b29a809460f3c560bcda19c68164429c1a47c437
+integration_store_m04_m05.exe sha256: f57f9d59319ca3b12b8fa7545334c52cffe9d3490bb1e2373b94ed8bbdf1c79f
+integration_testkit_fixtures.exe sha256: ca2615d93010ced02a7ce96d3b375d958833cb241ab45c4f410795c308baadf0
+integration_testkit_m03.exe sha256: 6bf32a0ae1d74de43a77b48de6cd82abee6a1025138750248b0967ae9105d972
+integration_transport_supervise_m06.exe sha256: 2b68711130f770457f333a9034abd599a7b4e8e1222d481f50eb655c46d041ed
+integration_workspace_observe.exe sha256: e6b3014f0ab27ae44b374462a9988248a938a6f127787305fe8fbc4fca9bc3c8
+integration_wsl_helper_channel.exe sha256: 346e647dfa4c5a35ce72799928eda176456e464568fc3b0d8f3e3d87b453ca63
+model_authority.exe sha256: 0f3e31bc9e7ae7f87240ed486ba054b32e96793e32df4d781f10664bef9d3f81
+model_decision_budget.exe sha256: 54275d60950d78ab82d1a115c4f596ee3bf6b2d9f35e8e51128a4982a432f873
+model_events.exe sha256: bf6aca1f37958cd3bd16dcc06f8bbbb9cf8a5e34aa6b0956364feab90bc9ebe1
+model_idempotency.exe sha256: 4a18aa7e8e805e7b5c7185aedcbf1824eb1bcf552b29049c61698e9a90a59c14
+model_issuer_linearization.exe sha256: b476138f4639391e8108787d19e1ca38626584c869be98f0d6ae144c1cc76935
+model_lifecycle.exe sha256: 7158ccfe540d26816635d2eb8509f3bc037addd1cbb672b4a9268a3564fac29c
+model_lock_behavior.exe sha256: b217830cd96da362b3109aef168f6c220ad94e3bd40d731f8f6a7893ca3681d9
+model_managed_domain.exe sha256: 1c6fee12a8d49811a4d48c4018ce5e059475327bca92792944c8df819314c00c
+model_narrowing_m03.exe sha256: 27591b874fc4371857db97e49e3a8245847e29127a6748515171e1fd32b18b60
+model_operations.exe sha256: 7989b646fef0245b881a4243b4d4eefdfe961635996153a597210a2d48c6cb81
+model_operations_m03.exe sha256: 9a4560e12eb54a10239640da481cf1bf206cf1882b1a8902d6134fe86e589793
+model_precedence_m05.exe sha256: 927e8fc7861a8e4babe94cf2da7346ca682624e7353fc97e42ffdcffe9ad26a4
+model_project_pure.exe sha256: 9f6e3109a0b5bf16491039f11f262d5340f8065efd00323520a9e13f267a0f9b
+model_projection_recovery.exe sha256: 3f335c2a4aa0039ae059a6ef0fc6590f4c81103f230935ec3b4e2e529ffa6158
+model_registry_pure.exe sha256: a44204f0369df22c6fe0150d4107fe11f9860005d1cd00a4591a69500b33719e
+model_remote_roles.exe sha256: 382bb7c39f3384e773f49afcbf4a5a9888b138157596e863c43daa8264380e4e
+model_remote_sync.exe sha256: 2d57447e2fe1d87ff954a5ad2b8a3049e53ac502f90aef4639172c14cfed01d7
+model_revocation.exe sha256: 962b226503a115bf04c553ed14667ac8e0e76be3558b6bd1789af3218f9b6d85
+model_runner_delivery.exe sha256: a774c088da37cfd290ebfba091612ae40ce84b210978a67d73c03e2722bfbc66
+model_setup.exe sha256: 1a0a5dd20ebaed28a32f7c014658d18b26f443f997177c23236f2f9bbdf978bf
+model_signing_gates.exe sha256: 01019151953cdecd532832c1524edbe802e7d52be158d067294b1b599523316a
+model_slot_accounting.exe sha256: 7681693c195197d46459c5793e02135d1a7d0b225d63b4201d7b10ec10144eb6
+model_sshconf_consent.exe sha256: 0c94740f644ab083374bf9342ccf1e6491657b9686da7d4f01fd0b90901bfe3f
+model_sshconf_edit.exe sha256: c0984edcafa1ed6fe14d2e62dc559faae1e9b083117e59de3b6622d87585d621
+model_sshconf_eval.exe sha256: 3ccfefdb67a3dce7ef7d944683b945e31355c3c89a0ec634531664213c1e3c26
+model_sshconf_parse.exe sha256: b84e8329b4f60f0ffeca8a6b342954fa673fd34dca70513897e3935e72830150
+model_time.exe sha256: a2adccf3730fe7491ea29e81c690c173050f2863dec6f8d111ffe5463f98a76b
+model_timegate.exe sha256: c5bd65ef60d1f5e8318c0fb0ac65e9c6f22e7c7b20ba565889ed21cf3a95ad2a
+model_trust_policy.exe sha256: 92ee2b4646d0b6e0877c34306bc55a6cc92a995ba89cbcf1e946d7d71e431bac
+heimdall.exe (CLI for the e2e suites, HEIMDALL_E2E_BIN) sha256: 8f1c52173c09b7d2620d1fcec77a766d4c224e50ad4c34ff6cdba3f56040db5a
+hm-fixture-hook.exe (HM_FIXTURE_HOOK) sha256: 7b3fa1e8eacb81da862688ba6ee0cd86ac97deed25af85c4edb6957a1220bd43
+hm-pinned-ssh.exe (the debug pinned-client wrapper) sha256: 7e922d7951f670d3fa0129138a4709abbb8d529d3cf23f3f7c6960ee776f5039

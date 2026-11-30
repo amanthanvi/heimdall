@@ -1,0 +1,9 @@
+HEIMDALL_E2E_BIN set=False
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s
+     Running ..\..\tests\e2e\store_generations_cli.rs (target\debug\deps\e2e_store_generations-df03c77a72e126e6.exe)
+
+running 1 test
+test uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.52s
+
