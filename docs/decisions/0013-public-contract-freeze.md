@@ -207,6 +207,14 @@ Retryability, default effect and default next action stay ADR-0006 §5's 30 rows
     - **6 after a terminal event**: a `resync_required` event (every gap ends the stream, §5.4) or the terminal `client` event with `kind: revoked`;
     - otherwise the terminal error envelope's class;
     - a disconnect after the head is a terminal error envelope (`SERVICE_UNAVAILABLE`, exit 5).
+  - ⟨M07 exit, 2026-11-30; corrected by the orchestrator as contract owner⟩ **The revocation ending is the wire's, not
+    a CLI exit 6.** It is the terminal `client` event with `kind: revoked`, then the goodbye with
+    `CAPABILITY_UNAVAILABLE` (tested: `tests/integration/remote_runtime_m06.rs:503`). A local owner session, and so a
+    local CLI follow, has no revocation ending. A CLI follow over a paired session prints the terminal event line, then
+    the goodbye as its one error line, and exits 4 (`CAPABILITY_UNAVAILABLE`'s class), not 6. That is from code reading
+    at C1 (`follow_stream`, `crates/heimdall/src/cli.rs:3384`; the error line at :3444; exit 6 only at :3463), not
+    tested: the test needs the paired fixture and is on the post-1.0 list. Exit 6 stays for the gap endings (trim,
+    lag), as tested (`tests/contracts/emitters.md`).
 - **The TUI:** 0, 129, 130, 143; 2 for refusals before the terminal is touched.
 - **`--help`, `--version`:** 0.
 - **An interrupted synchronous wait** does not cancel. The same `--request-id` reaches the operation again.
@@ -239,7 +247,7 @@ Retryability, default effect and default next action stay ADR-0006 §5's 30 rows
 
 - **A cursor is scoped** to its reader tag (principal, role, `remote_client`) and its environment.
 - **Visibility on every path** (pages, backlog, live) follows revision 6's ruling 17 (§18.5).
-- **A revoked paired client** receives **one** terminal `client` event, `kind: revoked`, after which its subscriptions end and its connection closes. The CLI exits 6 on it.
+- **A revoked paired client** receives **one** terminal `client` event, `kind: revoked`, after which its subscriptions end and its connection closes. The CLI exits 6 on it. ⟨M07 exit, 2026-11-30⟩ **Corrected:** the CLI exits 4 (the goodbye's `CAPABILITY_UNAVAILABLE`), not 6, from code reading, not tested; a local CLI follow has no revocation ending (§4, the note of the same date).
 
 ### 5.3 Subscribing, and cursors by mode
 

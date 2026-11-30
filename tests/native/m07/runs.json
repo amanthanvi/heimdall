@@ -78,6 +78,26 @@
   },
   "extra_rows": {},
   "records": {
+    "A19": {
+      "case_id": "A19",
+      "path": "tests/evidence/m07-a19-structured-operations.json",
+      "requirement_ids": [
+        "R-AP-01",
+        "R-AP-02",
+        "R-AP-04",
+        "R-AP-05",
+        "R-RT-05",
+        "R-RT-06",
+        "R-UX-07"
+      ],
+      "summary": "Structured operations and uncertainty at revision 7: success, pending approval, timeout, cancel, uncertain remote mutation, duplicate events, expired cursor and backpressure; stable validated schemas and codes, the schema-to-emitter checklist (tests/contracts/emitters.md), timeout is not cancel, no blind replay, observers can resync, output stays bounded (R-AP-01, R-AP-02, R-AP-04, R-AP-05, R-RT-05, R-RT-06, R-UX-07).",
+      "limitations": [
+        "M01's A19 group (m01-a19-operations.json, verified at b89743ae) is by reference; the members this group lists are re-run at the M07 build.",
+        "The schema-to-emitter checklist was written at M07's exit from existing tests plus three new --follow e2e tests (acdc26d8); the runtime's own subscribe refusals (a snapshot over its cap, a store failure) have no e2e.",
+        "The revocation ending is the wire's (the terminal client event, then the CAPABILITY_UNAVAILABLE goodbye), tested over the paired session; a CLI follow over a paired session exiting 4 is from code reading at C1, not tested (ADR-0013 §4, §5.2 notes of 2026-11-30; post-1.0 list).",
+        "integration_ipc_unix and e2e_wrapper_m07 run on macOS and Linux only; on Windows the same items are reached through the model and unit targets, the CLI e2e suites and e2e_harness_m07's Windows journeys."
+      ]
+    },
     "A20": {
       "case_id": "A20",
       "path": "tests/evidence/m07-a20-tui-keyboard-responsive.json",
@@ -148,6 +168,32 @@
       "summary": "A30: the default surfaces answer the three questions in everyday words. Blocked on owner inputs B14 and B7 at M07's exit, never passing (m07-plan §6.1); U2a's deterministic checks are its rows once the case index holds them.",
       "limitations": [
         "The participant session runs inside M09-T01's normal-week study (m07-plan §6.1, Q10)."
+      ]
+    },
+    "M07 exit cases (m07-plan §6, §6.1)": {
+      "case_id": "m07-exit-claims",
+      "path": "tests/evidence/m07-exit-claims.json",
+      "requirement_ids": [
+        "R-AP-01",
+        "R-AP-02",
+        "R-AP-04",
+        "R-AP-05",
+        "R-AP-07",
+        "R-AP-08",
+        "R-QU-05",
+        "R-QU-06",
+        "R-RT-05",
+        "R-RT-06",
+        "R-SS-04",
+        "R-UX-03",
+        "R-UX-04",
+        "R-UX-05",
+        "R-UX-07",
+        "R-UX-08"
+      ],
+      "summary": "M07's exit cases per platform from one build (C3): A19, A20, A27's M07 rows, A32, CLI standalone and TUI standalone, with A30 blocked on owner inputs B14 and B7 (m07-plan §6.1).",
+      "limitations": [
+        "Reads blocked while A30 is blocked on B14 and B7, by the lowest-row rule (m07-plan §6.1). The carried rows of §6.1 (A27's Windows console row, B5; the foreign-owner endpoint rows, B2, B3, B8) are in the earlier milestones' records."
       ]
     }
   }

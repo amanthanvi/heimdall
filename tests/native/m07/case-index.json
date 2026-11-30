@@ -1,5 +1,5 @@
 {
-  "description": "M07 case index, GROUNDWORK (wave 8; m07-plan §6 \"Exit mapping\"): the M07 rows that exist today mapped to their Cargo test targets and tests, per platform, in the M02 format (tests/native/m02/case-index.json description). Read by tests/native/m07/m07-evidence.py (wave 9c; m02-evidence.py with the M07 constants, as m05 and m06 did); the records are U9's. Rows that depend on revision 7 (U3's A19 contract tests, U4b, the U5b and U5h remainders, U6, U7) are not listed until they exist. Platform names: macos (the build host), linux (the devbox), windows (Windows 11 native).",
+  "description": "M07 case index, GROUNDWORK (wave 8; m07-plan §6 \"Exit mapping\"): the M07 rows that exist today mapped to their Cargo test targets and tests, per platform, in the M02 format (tests/native/m02/case-index.json description). Read by tests/native/m07/m07-evidence.py (wave 9c; m02-evidence.py with the M07 constants, as m05 and m06 did); the records are U9's. ⟨M07 exit, 2026-11-30⟩ A19 (U3's revision-7 rows, with M01's A19 by reference) and the exit claim are listed at C3. Platform names: macos (the build host), linux (the devbox), windows (Windows 11 native).",
   "build_host": "macos",
   "platforms": {
     "macos": {
@@ -72,9 +72,107 @@
         "windows"
       ],
       "rationale": "#[cfg(windows)]: the testkit's inventoried Windows unsafe module (win.rs)."
+    },
+    "integration_ipc_unix": {
+      "platforms": [
+        "macos",
+        "linux"
+      ],
+      "rationale": "#![cfg(unix)]: the Unix-socket IPC suite. A19's Windows rows are the model and unit targets, the CLI e2e suites and e2e_harness_m07's Windows journeys over the named pipe."
     }
   },
   "groups": {
+    "A19": {
+      "title": "A19: structured operations and uncertainty, at revision 7: success, pending approval, timeout, cancel, uncertain remote mutation, duplicate events, expired cursor and backpressure; stable validated schemas and codes (the schema-to-emitter checklist, tests/contracts/emitters.md), timeout is not cancel, no blind replay, observers can resync, output stays bounded (R-AP-01, R-AP-02, R-AP-04, R-AP-05, R-RT-05, R-RT-06, R-UX-07)",
+      "requirement_ids": [
+        "R-AP-01",
+        "R-AP-02",
+        "R-AP-04",
+        "R-AP-05",
+        "R-RT-05",
+        "R-RT-06",
+        "R-UX-07"
+      ],
+      "tests": {
+        "model_operations": [
+          "a19_success_is_access_ready_with_binding_and_bounded_facts",
+          "a19_added_authority_unattended_is_interaction_required_with_a_decision_ref",
+          "a19_added_authority_attended_waits_for_decide_then_applies_exactly_the_delta",
+          "a19_caller_timeout_is_not_cancellation",
+          "a19_explicit_cancel_reports_possible_external_effect",
+          "a19_outcome_unknown_from_the_adapter_is_never_reported_as_no_effect",
+          "a19_running_limit_gives_backpressure_and_persists_nothing"
+        ],
+        "model_idempotency": [
+          "caller_timeouts_never_cancel_and_uncertain_effects_are_never_reported_as_none",
+          "decisions_are_consumed_once_under_concurrent_decide"
+        ],
+        "model_lifecycle": [
+          "outcome_unknown_is_quiescent_not_settled_until_reconciled"
+        ],
+        "model_remote_sync": [
+          "a_lost_acknowledgement_converges_idempotently"
+        ],
+        "integration_remote_runtime_m06": [
+          "decision_backed_replay_after_a_store_restart_answers_each_record_state",
+          "paired_frames_are_checked_and_revocation_ends_the_clients_sessions",
+          "inspect_capabilities_lists_the_runtimes_offer_for_the_callers_role"
+        ],
+        "model_events": "*",
+        "integration_ipc_unix": [
+          "publish_during_replay_to_live_is_delivered_exactly_once_in_order",
+          "two_readers_get_the_same_event_with_their_own_cursors",
+          "a_trim_marker_ends_the_stream_with_history_trimmed",
+          "seventeenth_inflight_request_gets_backpressure",
+          "fifth_subscription_gets_backpressure_and_events_flow",
+          "lagging_subscriber_gets_one_resync_and_the_backlog_is_dropped",
+          "snapshot_over_a_cap_refuses_the_subscribe_and_sends_nothing_else",
+          "shutdown_sends_goodbye_service_unavailable",
+          "shutdown_needs_the_negotiated_service_control_capability",
+          "revision_6_event_selectors_need_their_capability"
+        ],
+        "contracts": "*",
+        "heimdall_app-unit": [
+          "operations::pages_m07::tests::*",
+          "operations::pages_m07::views_m07_tests::*",
+          "transport::tests::interface_binds_are_canonical_and_transport_bounds_refuse"
+        ],
+        "heimdall_ipc-unit": [
+          "session::tests::a_base_capability_not_negotiated_refuses_its_requests_and_subscriptions",
+          "session::tests::a_capability_the_role_cannot_hold_is_refused_by_role_first",
+          "session::tests::a_filter_the_role_cannot_hold_is_refused_by_role_first",
+          "session::tests::overflowing_reply_after_dispatch_keeps_its_effect"
+        ],
+        "heimdall-unit": [
+          "cli::tests::follow::a_trim_is_the_last_line_and_exits_6",
+          "cli::tests::follow::a_lag_is_the_last_line_and_exits_6"
+        ],
+        "e2e_cli_m01": [
+          "every_exit_class_0_to_7_is_observed_through_the_real_binary",
+          "operation_events_follow_resumes_from_cursor"
+        ],
+        "e2e_cli_m02": [
+          "json::setup_preview_apply_and_status_json_on_every_platform",
+          "json::a11_noninteractive_errors_exit_codes",
+          "u9_usage_errors_exit_2_before_any_runtime_contact"
+        ],
+        "e2e_cli_m07": [
+          "cli_standalone_access_and_stop",
+          "status_answers_over_a_settled_history_past_the_answer_budget",
+          "follow_without_a_cursor_starts_from_a_plain_snapshot",
+          "follow_refused_prints_one_error_line",
+          "follow_ends_with_one_error_line_and_exit_5_when_the_runtime_stops"
+        ],
+        "e2e_wrapper_m07": "*",
+        "e2e_harness_m07": "*"
+      },
+      "declared_platforms": [
+        "macos",
+        "linux",
+        "windows"
+      ],
+      "note": "m07-plan §6 A19: M01's A19 group (tests/native/m01/case-index.json, verified at b89743ae) by reference, with the members above re-run at the M07 build; U3's revision-7 tests; the wrapper journey; H1 and H2 as independent non-Rust callers. tests/contracts/emitters.md maps each exercise item and pass-condition clause, and each row of the schema-to-emitter checklist, to these members. integration_ipc_unix and e2e_wrapper_m07 are Unix only (platform_only); on Windows the same items are reached through the model and unit targets, e2e_cli_m01, e2e_cli_m02 json::, e2e_cli_m07 and e2e_harness_m07's Windows journeys. G08 (m07-plan §6.1) needs every A19 native row verified on all three platforms."
+    },
     "A20": {
       "title": "A20: the TUI is keyboard-only, responsive and restored: every view, focus, controls and results at 40x12 and 120x40, a key answered within 100 ms, a resize, no key acting on a frame not drawn (R-UX-05, R-UX-07)",
       "requirement_ids": [
@@ -174,6 +272,11 @@
           "platform": "windows-11 reference wrapper journey over the named pipe",
           "status": "deferred_with_decision",
           "decision": "Deferred past 1.0 (orchestrator, 2026-11-30; on the post-1.0 list). Not blocked: the platform exists, and what is missing is a test, the Windows wrapper journey over the named pipe (e2e_wrapper_m07 is #![cfg(all(unix, debug_assertions))]); its D12 prerequisite landed in W10 (8be6c69b). A32's pass condition names no platform: H1 and H2 complete their journeys natively on Windows (e2e_harness_m07, rerun by the M06 harness at the candidate), the wrapper's journey passes on Unix (e2e_wrapper_m07), and the wrapper's Windows pipe transport ran natively against the real binary in job 77 at 4580311e (archived: tests/evidence/artifacts/m07/pc-job77-4580311e/s3-w10-wrapper.txt) and runs again at the rc candidate in RC-3, by examples/reference-wrapper/tests/test_smoke.py test_control_endpoint, whose Client uses the default connector, open_pipe with all its checks (reference_wrapper.py:320), not a test connector. Of open_pipe's README checks, native Windows tests (test_windows_native.py) cover: check 1, the path namespace and name after GetFullPathNameW, refusals included (test_real_paths_normalize_and_a_missing_pipe_is_refused, the signing name too), and a missing pipe refused at open (check 2); checks 2-5 only on the accepting path (test_client_talks_to_a_pipe_this_user_owns_and_serves, and test_control_endpoint). Limitation of this deferral: the refusals of checks 3-5 (a handle that is not a pipe, a pipe owned by another SID, a server process of another SID) and the SECURITY_IDENTIFICATION open flag of check 2 are tested only against fakes (test_windows_pipe.py), never natively; a foreign owner or server needs a second account."
+        },
+        {
+          "platform": "macos, linux and windows: the wrapper's skew run against the M06 exit build (m07-plan §6 A32)",
+          "status": "deferred_with_decision",
+          "decision": "Deferred past 1.0 (orchestrator, 2026-11-30; m07-plan §A32 evidence amended by the contract owner): no released earlier runtime exists. The M06 exit build was never shipped, so a 1.0 client never meets it, and ADR-0013 §8's skew rules first apply between 1.0.0 and its first successor. At 1.0 the behaviour is covered by the wrapper's checks in both directions against its fake runtimes (examples/reference-wrapper/tests/test_reference_wrapper.py WrapperTests.test_reject_and_unsupported_hello_major, test_rejects_unsupported_response_major, test_kept_epoch_against_a_runtime_without_request_epoch_refuses_schema_unsupported, test_fresh_request_without_kept_epoch_is_sent_without_one), the negotiation on the current build (e2e_wrapper_m07 hello_inspect_and_version_skew), and the operation-level capability refusal (heimdall_ipc-unit session::tests::a_base_capability_not_negotiated_refuses_its_requests_and_subscriptions; integration_ipc_unix shutdown_needs_the_negotiated_service_control_capability and revision_6_event_selectors_need_their_capability). The first real skew run, 1.0.0 against its successor, is on the post-1.0 list. G08 excuses this row as it does the LLM metrics."
         }
       ],
       "note": "The Python suites of examples/reference-wrapper, examples/harnesses/cli and examples/harnesses/goal-loop run through tools/validation/check.sh and on Windows in the PC job. Held for revision 7: the wrapper's skew run against the M06 exit build, H2's call set from `schema show primitives` (U4b, U5h), pages and the A19 contract rows (U3). A32's LLM metrics are M09-T02. On Windows, task 5 shows two logins, named apart in the journey's output: the endpoint login (task 5's `run` child, a scratch hm-pinned-ssh that uses the binding's own signing endpoint, checked by name, by the pipe server's PID and start time and by `ssh -G`: `a32 endpoint login <harness>-child: logins 1, other keys offered: 0`) and the isolated in-box login the driver makes itself after each harness, outside `heimdall run` (`a32 isolated login <harness>-child: logins 1`). Both seen on Windows in PC job 56 at d3d7afde, for h1 and h2."
@@ -230,5 +333,17 @@
       "note": "Windows (ConPTY variant): windows_console::windows_tui_standalone_access_and_stop covers the whole journey, the connect handoff (c) included, through the debug pinned-client redirect (HEIMDALL_TEST_PINNED_CLIENT, testkit's hm-pinned-ssh with its argument record) against the harness fixture sshd (HM_FIXTURE_SSHD_*). The test asserts the wrapper's `hm-pinned-ssh: checked: identity agent fixture pipe` line and the absence of any `refused:` line on the ConPTY capture, and ssh's `exited with status 0` on the drawn frame; PC job 56 at d3d7afde passed it. Job 56's log does not echo those lines (the test printed only `tui standalone console: other keys offered: 0`); since W9's review (M07-W9-R02) the test also prints the `checked:` verdict it found."
     }
   },
-  "exit_claims": {}
+  "exit_claims": {
+    "M07 exit cases (m07-plan §6, §6.1)": {
+      "groups": [
+        "A19",
+        "A20",
+        "A27-M07",
+        "A32",
+        "CLI-standalone",
+        "TUI-standalone"
+      ],
+      "note": "m07-plan §6.1: every M07 exit case per platform, all rows from one build (C3). A30 is added by the generator as blocked on owner inputs B14 and B7, so this record reads blocked by the lowest-row rule, never verified. Rows deferred by decision (A32's Windows wrapper journey and skew run) stay deferred_with_decision. The carried rows of §6.1 (A27's Windows console row, B5; the foreign-owner endpoint rows, B2, B3, B8) are in the earlier milestones' records."
+    }
+  }
 }
