@@ -1,0 +1,307 @@
+{
+ "categories": {
+  "archives": {
+   "bytes": 97439396,
+   "files_read": 651,
+   "hits": [],
+   "links_not_followed": 0,
+   "not_scanned": []
+  },
+  "install.ps1 output": {
+   "bytes": 14211,
+   "files_read": 2,
+   "hits": [],
+   "links_not_followed": 0,
+   "not_scanned": []
+  },
+  "install.sh output": {
+   "bytes": 1497,
+   "files_read": 5,
+   "hits": [],
+   "links_not_followed": 0,
+   "not_scanned": []
+  },
+  "migration backups": {
+   "bytes": 749568,
+   "files_read": 1,
+   "hits": [],
+   "links_not_followed": 0,
+   "not_scanned": []
+  },
+  "other residue": {
+   "bytes": 804835,
+   "files_read": 3,
+   "hits": [],
+   "links_not_followed": 0,
+   "not_scanned": []
+  },
+  "previous binary": {
+   "bytes": 20809752,
+   "files_read": 1,
+   "hits": [],
+   "links_not_followed": 0,
+   "not_scanned": []
+  }
+ },
+ "controls": [
+  {
+   "control": "the provider key's public blob",
+   "found_in": 2
+  }
+ ],
+ "exit_code": 0,
+ "expected_hits": [
+  {
+   "file": "journey:home/.local/state/heimdall/backups/ssh_config.20261130T184251Z.orig",
+   "form": "raw",
+   "needle": "config_comment",
+   "why": "config canary in residue whose stated sensitivity is secret_material"
+  }
+ ],
+ "finished_at": "2026-11-30T19:53:18Z",
+ "format": 1,
+ "harness": "artifact-scan",
+ "inputs": {
+  "archives": [
+   {
+    "files": 6,
+    "name": "heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz",
+    "sha256": "09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df"
+   },
+   {
+    "files": 215,
+    "name": "heimdall-1.0.0-rc.1-aarch64-apple-darwin.tar.gz",
+    "sha256": "cde191a172fc77805f9989c1510e41962600ebee949019fb188a01f56619186e"
+   },
+   {
+    "files": 215,
+    "name": "heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz",
+    "sha256": "dc81f041d0e6cda5edec97e92f086e773594b67e9bab152cc776580ddc5da26d"
+   },
+   {
+    "files": 215,
+    "name": "heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.tar.gz",
+    "sha256": "3eac4948b27590a193a6da737fe6c923f41d0623dd076dd6bcef18648271e972"
+   }
+  ],
+  "install_ps1_outputs": 2,
+  "journey": {
+   "facts": {
+    "archives": "two",
+    "build": "release",
+    "journey": "lifecycle",
+    "kept_at": "2026-11-30T18:43:01Z",
+    "new_archive_sha256": "dc81f041d0e6cda5edec97e92f086e773594b67e9bab152cc776580ddc5da26d",
+    "new_exe_sha256": "d23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b",
+    "old_archive_sha256": "09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df",
+    "old_exe_sha256": "c547026e253660b5d7138e2e200f6d12ef2448eeb8aa0e2d2aa1d3f375fafbed"
+   },
+   "install_sh_outputs": 5,
+   "kept": "heimdall-a33-journey-keep/1"
+  }
+ },
+ "needles": {
+  "canaries": [
+   {
+    "class": "config",
+    "forms": 8,
+    "name": "config_comment",
+    "planted_in": "a comment line of the user's own ~/.ssh/config"
+   },
+   {
+    "class": "never",
+    "forms": 8,
+    "name": "connect_keystrokes",
+    "planted_in": "keystrokes typed into an interactive `heimdall connect` session on a terminal"
+   },
+   {
+    "class": "never",
+    "forms": 8,
+    "name": "connect_output",
+    "planted_in": "that session's output, built on the remote side"
+   },
+   {
+    "class": "never",
+    "forms": 8,
+    "name": "env_value",
+    "planted_in": "an unrelated environment variable (HM_A33_UNRELATED) of every process the journey starts (M03's canary)"
+   },
+   {
+    "class": "never",
+    "forms": 8,
+    "name": "key_comment",
+    "planted_in": "the comment of the provider agent's fixture key (M03's key comments)"
+   },
+   {
+    "class": "never",
+    "forms": 8,
+    "name": "run_argv",
+    "planted_in": "the argument vector `heimdall run` launches"
+   },
+   {
+    "class": "never",
+    "forms": 8,
+    "name": "run_output",
+    "planted_in": "the output of the program `heimdall run` launched, built on the remote side"
+   },
+   {
+    "class": "never",
+    "forms": 8,
+    "name": "session_command",
+    "planted_in": "the command line of an ordinary ssh session through the managed alias"
+   },
+   {
+    "class": "never",
+    "forms": 8,
+    "name": "session_output",
+    "planted_in": "that session's output, built on the remote side"
+   }
+  ],
+  "generic": [
+   "any other canary-shaped value (verify_artifact.py's shape)",
+   "private-key armour (normalized, also split over two lines), PuTTY and PEM-encryption headers",
+   "the openssh-key-v1 magic, raw and base64 at any alignment",
+   "executables: verify_artifact.py's private key block rule only"
+  ],
+  "keys": [
+   {
+    "forms": 20,
+    "name": "fixture private key fixture-sshd-host",
+    "type": "ssh-ed25519"
+   },
+   {
+    "forms": 18,
+    "name": "fixture private key journey-k0",
+    "type": "ssh-ed25519"
+   }
+  ],
+  "marker": "the bare canary prefix (data files only; the product's redactor carries it as a constant)",
+  "plan": [
+   "session",
+   "run",
+   "connect"
+  ]
+ },
+ "previous_binaries": [
+  {
+   "label": "journey:home/.local/bin/heimdall.previous",
+   "sha256": "c547026e253660b5d7138e2e200f6d12ef2448eeb8aa0e2d2aa1d3f375fafbed"
+  }
+ ],
+ "residue": [
+  {
+   "files": 1,
+   "hits": 0,
+   "kind": "backup",
+   "path_display": "~/.local/state/heimdall/backups/ssh_config.20261130T184251Z.orig",
+   "product_description": "snapshot of your original SSH or Git configuration file; removed by `heimdall uninstall --purge-state` or by hand",
+   "sensitivity": "secret_material",
+   "sensitivity_doc": "User configuration or preserved copies that may contain secrets.",
+   "sensitivity_source": "crates/contract/src/setup.rs:776",
+   "source": "crates/heimdall/src/uninstall_cmd.rs:2220",
+   "table_sensitivity": "secret_material"
+  },
+  {
+   "files": 1,
+   "hits": 0,
+   "kind": "state_store",
+   "path_display": "~/.local/state/heimdall/generations/g-bb209772bdadf01a856eb33240e5731b/state.db",
+   "product_description": "state database with public metadata, catalog and history (no private keys); removed by `heimdall uninstall --purge-state`",
+   "sensitivity": "authority_records",
+   "sensitivity_doc": "Current, earlier or recovery state and its authority records or operation history.",
+   "sensitivity_source": "crates/contract/src/setup.rs:778",
+   "source": "crates/heimdall/src/uninstall_cmd.rs:2215",
+   "table_sensitivity": "authority_records"
+  },
+  {
+   "files": 1,
+   "hits": 0,
+   "kind": "migration_backup",
+   "path_display": "~/.local/state/heimdall/generations/g-bb209772bdadf01a856eb33240e5731b/state.db.v14.backup",
+   "product_description": "old state with public metadata (no private keys); removed by `heimdall uninstall --purge-state` or by hand",
+   "sensitivity": "authority_records",
+   "sensitivity_doc": "Current, earlier or recovery state and its authority records or operation history.",
+   "sensitivity_source": "crates/contract/src/setup.rs:778",
+   "source": "crates/heimdall/src/uninstall_cmd.rs:2195",
+   "table_sensitivity": "authority_records"
+  },
+  {
+   "files": 1,
+   "hits": 0,
+   "kind": "log",
+   "path_display": "~/.local/state/heimdall/log/heimdall.log",
+   "product_description": "Heimdall's log (redacted diagnostics; no secrets or key material); removed by `heimdall uninstall --purge-state` when it is in the state directory or beside it, otherwise by hand",
+   "sensitivity": "identifiers",
+   "sensitivity_doc": "Local path references or other identifiers.",
+   "sensitivity_source": "crates/contract/src/setup.rs:780",
+   "source": "crates/heimdall/src/uninstall_cmd.rs:2245",
+   "table_sensitivity": "identifiers"
+  },
+  {
+   "files": 1,
+   "hits": 0,
+   "kind": "previous_binary",
+   "path_display": "~/.local/bin/heimdall.previous",
+   "product_description": "previous executable kept by an update (no secrets or user data); removed by the next update or by hand",
+   "sensitivity": "public",
+   "sensitivity_doc": "A distributed executable without user data.",
+   "sensitivity_source": "crates/contract/src/setup.rs:782",
+   "source": "crates/heimdall/src/uninstall_cmd.rs:2205",
+   "table_sensitivity": "public"
+  }
+ ],
+ "started_at": "2026-11-30T19:53:14Z",
+ "steps": [
+  {
+   "result": "ok",
+   "step": "a33_scan_inputs_complete",
+   "why": ""
+  },
+  {
+   "result": "ok",
+   "step": "a33_archives_hold_no_canary_or_private_key",
+   "why": ""
+  },
+  {
+   "result": "ok",
+   "step": "a33_previous_binary_holds_no_canary_or_private_key",
+   "why": ""
+  },
+  {
+   "result": "ok",
+   "step": "a33_previous_binary_is_an_archive_executable",
+   "why": "not byte-identical to a scanned archive's executable or the journey's older executable: "
+  },
+  {
+   "result": "ok",
+   "step": "a33_migration_backups_hold_no_canary_or_private_key",
+   "why": ""
+  },
+  {
+   "result": "ok",
+   "step": "a33_other_residue_matches_its_stated_sensitivity",
+   "why": ""
+  },
+  {
+   "result": "ok",
+   "step": "a33_install_sh_output_holds_no_canary_or_private_key",
+   "why": ""
+  },
+  {
+   "result": "ok",
+   "step": "a33_install_ps1_output_holds_no_canary_or_private_key",
+   "why": ""
+  },
+  {
+   "result": "ok",
+   "step": "a33_backups_listed_as_residue_with_their_sensitivity",
+   "why": ""
+  },
+  {
+   "result": "ok",
+   "step": "a33_scan_controls",
+   "why": ""
+  }
+ ],
+ "unlisted_residue": []
+}

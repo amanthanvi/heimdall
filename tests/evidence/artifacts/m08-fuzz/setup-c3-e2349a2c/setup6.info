@@ -1,0 +1,3 @@
+start 2026-12-01T02:42:26Z load= 111.44 72.03 54.39  lock=f370fe209434abef8dada8924b5adcf7a5f4ec816ae0fbce53cb4c324071969b harness-sha=6eb217044a7d25c2c53dc717f8455c547f3d8a60a9b7697cc98d7ac347e671ee image=sha256:404db6bb61bcecd70bdb989ba8ff5e5e95698598e4efcbd3572d4affc88ab0a5
+exit: 0 end 2026-12-01T03:20:09Z lock-after=f370fe209434abef8dada8924b5adcf7a5f4ec816ae0fbce53cb4c324071969b equal min-mem-available-kib=1238592
+volume after setup: 5.229GB

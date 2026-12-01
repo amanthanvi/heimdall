@@ -1,0 +1,19 @@
+806a807
+>  "hmac 0.12.1",
+809a811
+>  "sha2 0.10.9",
+1066a1069,1080
+> name = "heimdall-stategen"
+> version = "1.0.0-rc.1"
+> dependencies = [
+>  "getrandom 0.4.3",
+>  "jiff",
+>  "serde",
+>  "serde_json",
+>  "sha2 0.10.9",
+>  "thiserror",
+> ]
+> 
+> [[package]]
+1071a1086
+>  "heimdall-stategen",

@@ -290,9 +290,16 @@ They are `intended` until the C4 confirmation maps them. The audit runs at the c
 
 ## 11. Benchmark and soak references
 
-- **`tests/evidence/m08-a34-benchmarks.json`:** pending. The candidate's archives are measured against spec §15.1
-  (ADR-0014 §6.1). Supplementary, pre-candidate: rehearsals 1 and 2 at `76595543`
-  (`tests/evidence/artifacts/m08/bench-rehearsal/README.md`).
+- **`tests/evidence/m08-a34-benchmarks.json`:** `implemented_unverified` (C4). C3's Linux arm64 release executable
+  (`d23abc93…`) in the capped container on the Mac; the rerun of 2026-12-01 04:24Z is the run of record for every row,
+  and run 1 (01:26Z) is archived and cited (`tests/evidence/artifacts/m08/bench-c3-e2349a2c/README.md`).
+  - **Pass:** destinations 100; `inspect_warm` p95 13.75 ms; `ensure_warm` p95 57.43 ms; `tui_first_useful_frame` p95
+    319.14 ms; idle CPU 0.30, 0.27 and 0.22 % of one core; idle memory 29.5 MiB; idle polling 0 and 0, with the positive
+    control moving both counters.
+  - **Unmeasured:** `key_to_frame`, "measured under fast concurrent operations; slow-provider case not measured".
+  - **Host load** (1-minute mean / max; 5-minute peak): the rerun 23.2 / 67.4; 52.8. Run 1 53.2 / 135.8; 94.4.
+  - The native rows (B9, B3, B2, the PC window) and the provider row (B1) are not in it (§14).
+  - Supplementary, pre-candidate: rehearsals 1 and 2 at `76595543` (`tests/evidence/artifacts/m08/bench-rehearsal/README.md`).
 - **`tests/evidence/m08-a34-soak.json`:** pending. The 72-hour soak on the candidate's archive lands at least 72 hours
   after it starts (ADR-0014 §6.2–§6.5).
   - **Lane L's previous build:** `3716ae1f`'s Linux arm64 archive, sha256
@@ -358,6 +365,44 @@ Each run is the lead's. Each record is finalized as its run's output exists:
 - **U5b** (the benchmarks, then the 72-hour soak): the candidate's archives. The soak lands last.
 - **The claim audit at the candidate build:** every record above.
 
+**At C4 (2026-12-01): what the C3 runs left open.** The C3 bundles are archived under
+`tests/evidence/artifacts/m08/exit-e2349a2c/` (README there), T's build records and the reproducibility rows under
+`tests/evidence/artifacts/m08-archives-c3/`, and the fuzz setup under `tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/`.
+- **The case records are not written yet.** `m08-evidence.py` refuses to write while a required step is in no log.
+  Still missing: `m08-packaging-macos::claims_table` (run at the records head) and M02-A27's Windows `windows_launch`
+  scenario (4 steps; PC job 82). The other 9 `m08-packaging-macos` steps ran at C3 (attempt 2 of two of them, accepted
+  2026-12-01).
+- **The records' `build_commit` is C3,** filled by `tests/native/m06/fill-run-facts.py --tested-commit` (ruling (A) of
+  2026-12-01): `records_commit` is the records head, and the drift over `crates` (except `crates/testkit`),
+  `Cargo.toml` and `Cargo.lock` must be 0 files.
+- **Linux rows** (ruling (B)): with `named_failures_by_row`, the devbox run's failed command counts only against the
+  rows that require a test it reported FAILED (`adversarial_alias_collision`'s, in A29).
+- **The gate's two record checks** (ruling (D)): `python3 -I -B tools/release/matrix.py --check --candidate <C3>` and
+  `python3 -I tests/native/m08/claim_audit.py --check --build <C3>` run at the records head after `--write` and the
+  bindings. Their exits: pending (recorded here and in the go/no-go draft).
+- **`tests/evidence/m08-release-artifacts.json`:** `blocked` (B17, B18; B13, B16 for signatures), accepted with the
+  SHA256SUMS digest as `artifact_digest`. At C4: the Windows zip's static scan PASS; the macOS executable's ad-hoc
+  signature verified by `codesign`; the Windows zip's notices present and in its manifest; no CycloneDX schema
+  validation (no tool in the repository; pending a ruling on one).
+- **Known index gaps** (no index edit for them; each keeps its rows below `verified`):
+  - Windows exclusions without a rationale in A29, A31, A33, LIMITS, M02-A22, M02-A27, M03-A09 and M05-A28;
+  - ignored Docker tests on macOS in A29, A31, M03-A09 and M03-A10.
+- **No umask-002 set ran at C1 to C3.** C4 added one (`tests/native/m08/umask002-targets.txt`, at `1ea75c30`):
+  `integration_sshconf_vs_ssh_g` failed 8 of 15 at C3's test code under umask 002 (upstream OpenSSH on macOS refuses a
+  group-writable configuration; test fix `39b15bbc`, 15 of 15 under umask 002 and 022); every other target passed
+  (`tests/evidence/artifacts/m08/umask002/README.md`).
+- **No `linux-xcheck --workspace` ran at C1 to C3.** It runs at this C4 head's gate.
+- **The devbox's two C3 failures,** both fixed in the test after C3: `adversarial_alias_collision` failed at C3 (the
+  fixture under umask 0002; `33fad997`), and `integration_testkit_m03`'s fault test flaked once at C3 (`efe782c5`). The
+  Linux rerun of both is blocked on the devbox's free space. On macOS, the alias test passed 5 of 5 under umask 002 after
+  the fix, and failed at C3; the fault test has no post-fix run until this gate's `check.sh`.
+- **The fuzz harness's two defects** (a stale `fuzz/Cargo.lock` since `aaafd1ec`, last touched at `8ea666d7`; the apt
+  packages, `ca-certificates`, `build-essential` and `lld` among them, only in the toolchain step's `--rm` container,
+  which also hides a stale cache after any lock change): both are fixed after X, under `fuzz/**`. The campaign runs on
+  the ruled scratch copy.
+- **The devbox's free space, an owner item:** the cross-host journey needs at least 5 GiB free on the runner and the
+  targeted rerun 4 GiB; the devbox had 4,173,980 KiB at 04:14:37Z on 2026-12-01. About 1.5 GB more is needed.
+
 ## 14. Rows a `go` would have to waive
 
 Each of these rows stays blocked, or not started, without the input named.
@@ -380,6 +425,7 @@ Each of these rows stays blocked, or not started, without the input named.
 | Signature claims beyond macOS ad-hoc | `m08-release-artifacts.json` | B13 (macOS), B16 (Windows, `SHA256SUMS`) |
 | The regression sections' lock procedures (macOS, Windows, M04's Mode B lock row) | `m08-exit-claims.json` | the owner at a lockable console |
 | The soak's runner lane (lane R) | `m08-a34-soak.json` | M06's containers (`m08-rc-order` §3) |
+| The cross-host journey (Mac controller, devbox runner); the devbox rerun of the two test fixes | `m08-exit-claims.json` (`runner-crosshost`); the Linux rows | free space on the devbox (the owner's: about 1.5 GB more) |
 
 ## 15. Authorizations still missing
 

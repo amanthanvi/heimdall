@@ -1,0 +1,10 @@
+### m08-packaging-macos
+test install_selftest_sh ... ok
+test install_selftest_dash ... ok
+test verify_artifact_selftest ... ok
+test provenance_selftest ... ok
+test rebuild_compare_selftest ... ok
+test payload_install_selftest_bash ... ok
+test deny_selftest ... ok
+test docs_commands_check ... ok
+test skill_lint ... ok

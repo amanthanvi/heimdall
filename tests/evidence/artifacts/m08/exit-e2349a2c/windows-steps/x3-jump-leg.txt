@@ -1,0 +1,9 @@
+HEIMDALL_E2E_BIN set=False
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running unittests src\lib.rs (target\debug\deps\heimdall_app-3c00f493cf32e197.exe)
+
+running 1 test
+test routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 209 filtered out; finished in 2.06s
+

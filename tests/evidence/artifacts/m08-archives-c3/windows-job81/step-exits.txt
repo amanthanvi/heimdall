@@ -1,0 +1,9 @@
+s0t toolchain exit=0
+s0-tools-c1 exit=0
+s0-tools-c2 exit=0
+s0-tools-versions exit=0
+s1-helper-check exit=0
+s2-build-1 exit=0
+s2-build-2 (driver named it s2-build-3) exit=0
+s2-fc exit=0
+s2 exit=0

@@ -1,0 +1,9 @@
+exit 0: sh tests/native/m08/lifecycle/install-selftest.sh
+exit 0: PATH=<dir with sh -> /bin/dash>:$PATH bash tests/native/m08/lifecycle/install-selftest.sh (attempt 2; attempt 1 ran the bash script itself under dash: an invocation error)
+exit 0: python3 -I tools/packaging/verify_artifact.py --self-test
+exit 0: python3 -I tools/packaging/provenance.py self-test
+exit 0: python3 -I tools/packaging/rebuild_compare.py --self-test
+exit 0: python3 -I tools/packaging/payload-install-selftest.py --shell bash
+exit 0: bash tools/packaging/deny-selftest.sh (attempt 2, CARGO_HOME set to the account's cargo home; attempt 1's scratch HOME left cargo-deny --offline without the registry index)
+exit 0: sh -c python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py
+exit 0: python3 -I tools/validation/skill_lint.py --heimdall target/debug/deps/heimdall-949373dcc7a6ee0e

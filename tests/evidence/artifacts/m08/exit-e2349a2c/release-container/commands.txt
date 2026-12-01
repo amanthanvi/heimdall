@@ -1,0 +1,5 @@
+exit 0: bash tests/native/m08/lifecycle/run-journey.sh --dir <the C3 archives and both SHA256SUMS> --old heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz --new heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz --keep <empty dir> --canaries <file made by a33lib.py make, plan session,run,connect>
+exit 0: bash tests/native/m08/lifecycle/run-journey.sh --dir <the C3 archives and both SHA256SUMS> --old heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz --new heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz --kill-before-update --keep <empty dir> --canaries <file made by a33lib.py make, plan session,run,connect>
+exit 0: bash tests/native/m08/a33/defaults-audit.sh --dir <the C3 archives and SHA256SUMS> --archive heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz --out <new dir>
+exit 0: python3 -I tests/native/m08/a33/artifact-scan.py over the four archives, journey 1's kept directory and RC-3.7's install.ps1 output (2 files)
+exit 0: python3 -I tests/native/m08/a33/artifact-scan.py over the four archives, journey 2's kept directory and RC-3.7's install.ps1 output (2 files)

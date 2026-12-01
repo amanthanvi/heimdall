@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -u
+R=$HOME/.cache/hm-lead/rc/c4/umask002; cd <home>/.t3/worktrees/heimdall/m08-w21 || exit 2
+echo "head $(git rev-parse HEAD) start $(date -u +%FT%TZ)" > "$R/run.info"
+i=0
+grep -v '^\s*#' tests/native/m08/umask002-targets.txt | grep -v '^\s*$' | while read -r line; do
+  i=$((i+1))
+  # shellcheck disable=SC2086
+  CARGO_BUILD_JOBS=4 TMPDIR=/tmp /tmp/hm-tools/heavy-gate.sh sh -c "umask 002; exec cargo test --locked $line" </dev/null >"$R/set-$i.log" 2>&1
+  rc=$?
+  echo "set-$i exit $rc: $line" >> "$R/run.info"
+done
+echo "end $(date -u +%FT%TZ)" >> "$R/run.info"

@@ -1,0 +1,72 @@
+PIN wasm-bindgen 0.2.130->0.2.129: exit 101
+    error: failed to select a version for the requirement `wasm-bindgen = "=0.2.130"`
+    candidate versions found which didn't match: 0.2.129
+    location searched: crates.io index
+    required by package `js-sys v0.3.107`
+        ... which satisfies dependency `js-sys = "^0.3"` (locked to 0.3.107) of package `uuid v1.29.3`
+        ... which satisfies dependency `uuid = "^1.8.0"` (locked to 1.29.3) of package `zbus v5.19.0`
+        ... which satisfies dependency `zbus = "=5.19.0"` (locked to 5.19.0) of package `heimdall-runtime v1.0.0-rc.1 (/src/crates/runtime)`
+        ... which satisfies path dependency `heimdall-runtime` (locked to 1.0.0-rc.1) of package `heimdall-fuzz v0.0.0 (/src/fuzz)`
+PIN wasm-bindgen-macro 0.2.130->0.2.129: exit 101
+    error: failed to select a version for the requirement `wasm-bindgen-macro = "=0.2.130"`
+    candidate versions found which didn't match: 0.2.129
+    location searched: crates.io index
+    required by package `wasm-bindgen v0.2.130`
+        ... which satisfies dependency `wasm-bindgen = "^0.2"` (locked to 0.2.130) of package `uuid v1.29.3`
+        ... which satisfies dependency `uuid = "^1.8.0"` (locked to 1.29.3) of package `zbus v5.19.0`
+        ... which satisfies dependency `zbus = "=5.19.0"` (locked to 5.19.0) of package `heimdall-runtime v1.0.0-rc.1 (/src/crates/runtime)`
+        ... which satisfies path dependency `heimdall-runtime` (locked to 1.0.0-rc.1) of package `heimdall-fuzz v0.0.0 (/src/fuzz)`
+PIN wasm-bindgen-macro-support 0.2.130->0.2.129: exit 101
+    error: failed to select a version for the requirement `wasm-bindgen-macro-support = "=0.2.130"`
+    candidate versions found which didn't match: 0.2.129
+    location searched: crates.io index
+    required by package `wasm-bindgen-macro v0.2.130`
+        ... which satisfies dependency `wasm-bindgen-macro = "=0.2.130"` (locked to 0.2.130) of package `wasm-bindgen v0.2.130`
+        ... which satisfies dependency `wasm-bindgen = "^0.2"` (locked to 0.2.130) of package `uuid v1.29.3`
+        ... which satisfies dependency `uuid = "^1.8.0"` (locked to 1.29.3) of package `zbus v5.19.0`
+        ... which satisfies dependency `zbus = "=5.19.0"` (locked to 5.19.0) of package `heimdall-runtime v1.0.0-rc.1 (/src/crates/runtime)`
+PIN wasm-bindgen-shared 0.2.130->0.2.129: exit 101
+    error: failed to select a version for the requirement `wasm-bindgen-shared = "=0.2.130"`
+    candidate versions found which didn't match: 0.2.129
+    location searched: crates.io index
+    required by package `wasm-bindgen v0.2.130`
+        ... which satisfies dependency `wasm-bindgen = "^0.2"` (locked to 0.2.130) of package `uuid v1.29.3`
+        ... which satisfies dependency `uuid = "^1.8.0"` (locked to 1.29.3) of package `zbus v5.19.0`
+        ... which satisfies dependency `zbus = "=5.19.0"` (locked to 5.19.0) of package `heimdall-runtime v1.0.0-rc.1 (/src/crates/runtime)`
+        ... which satisfies path dependency `heimdall-runtime` (locked to 1.0.0-rc.1) of package `heimdall-fuzz v0.0.0 (/src/fuzz)`
+PIN aes 0.9.4->0.9.3: exit 0
+PIN bumpalo 3.20.4->3.20.3: exit 0
+PIN bytes 1.12.2->1.12.1: exit 0
+PIN cc 1.11.3->1.10.0: exit 0
+PIN const-oid 0.10.3->0.10.2: exit 0
+PIN ctutils 0.4.8->0.4.6: exit 0
+PIN errno 0.3.15->0.3.14: exit 0
+PIN hashbrown 0.17.2->0.17.1: exit 0
+PIN inout 0.2.6->0.2.5: exit 0
+PIN itoa 1.0.19->1.0.18: exit 0
+PIN jiff-core 0.1.8->0.1.1: exit 0
+PIN jiff-tzdb 0.1.10->0.1.9: exit 0
+PIN js-sys 0.3.107->0.3.106: exit 0
+PIN mio 1.2.5->1.2.4: exit 0
+PIN pin-project-lite 0.2.18->0.2.17: exit 0
+PIN serde_spanned 1.1.3->1.1.2: exit 0
+PIN smallvec 1.16.6->1.16.4: exit 0
+PIN sqlite-wasm-rs 0.6.3->0.6.2: exit 0
+PIN syn 3.0.10->3.0.9: exit 0
+PIN toml_datetime 1.1.3+spec-1.1.0->1.1.2+spec-1.1.0: exit 101
+    error: failed to select a version for the requirement `toml_datetime = "^1.1.3"`
+    candidate versions found which didn't match: 1.1.2+spec-1.1.0
+    location searched: crates.io index
+    required by package `toml_edit v0.25.20+spec-1.1.0`
+        ... which satisfies dependency `toml_edit = "^0.25.0"` (locked to 0.25.20+spec-1.1.0) of package `proc-macro-crate v3.5.0`
+        ... which satisfies dependency `proc-macro-crate = "^3.2.0"` (locked to 3.5.0) of package `zbus_macros v5.19.0`
+        ... which satisfies dependency `zbus_macros = "^5.19.0"` (locked to 5.19.0) of package `zbus v5.19.0`
+        ... which satisfies dependency `zbus = "=5.19.0"` (locked to 5.19.0) of package `heimdall-runtime v1.0.0-rc.1 (/src/crates/runtime)`
+PIN toml_edit 0.25.20+spec-1.1.0->0.25.17+spec-1.1.0: exit 0
+PIN toml_parser 1.1.6+spec-1.1.0->1.1.5+spec-1.1.0: exit 0
+PIN toml_writer 1.2.0+spec-1.1.0->1.1.3+spec-1.1.0: exit 0
+PIN uuid 1.29.3->1.29.0: exit 0
+PIN winnow 1.0.5->1.0.4: exit 0
+PIN zcheapstr 1.4.0->1.1.0: exit 0
+PIN zerocopy 0.8.64->0.8.63: exit 0
+PIN zerocopy-derive 0.8.64->0.8.63: skipped, zerocopy-derive@0.8.64 no longer in the lock (moved by an earlier pin)

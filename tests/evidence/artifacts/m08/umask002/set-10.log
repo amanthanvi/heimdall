@@ -1,0 +1,16 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.17s
+     Running ../../tests/adversarial/store_generations.rs (target/debug/deps/adversarial_store_generations-56b2e70f17d5087f)
+
+running 7 tests
+test child_start ... ok
+test no_store_copy_reads_the_main_file_alone ... ok
+test no_test_builds_the_state_database_path_by_hand ... ok
+test a_stale_install_intent_is_recovered_only_from_an_unfenced_flat_store ... ok
+test adoption_killed_at_each_step_then_older_build_then_newer_build ... ok
+test unreadable_or_dangling_pointer_stops_and_never_picks_another_generation ... ok
+test switch_interrupted_before_and_after_each_sync_and_the_rename ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.90s
+

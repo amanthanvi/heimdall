@@ -1,0 +1,43 @@
+{
+  "artifact_digest": "3eac4948b27590a193a6da737fe6c923f41d0623dd076dd6bcef18648271e972",
+  "build_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+  "case_id": "M08-U4b-same-host-rebuild",
+  "commands_or_harness": "tools/packaging/rebuild-compare.sh via tools/packaging/build-release.sh",
+  "environment": {
+    "architecture": "arm64",
+    "os": "Darwin",
+    "os_release": "27.2.1",
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "evidence_paths": [
+    "target/rebuild-compare/x86_64-unknown-linux-gnu-e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39.json"
+  ],
+  "limitations": [
+    "Two checkout paths on one host",
+    "Static archive comparison; no release executable ran"
+  ],
+  "observed_result": {
+    "archive": "heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.tar.gz",
+    "archive_bytes": [
+      12664921,
+      12664921
+    ],
+    "build_exits": [
+      0,
+      0
+    ],
+    "finished_at": "2026-11-30T20:04:13+00:00",
+    "identical": true,
+    "result": "pass",
+    "sha256": [
+      "3eac4948b27590a193a6da737fe6c923f41d0623dd076dd6bcef18648271e972",
+      "3eac4948b27590a193a6da737fe6c923f41d0623dd076dd6bcef18648271e972"
+    ]
+  },
+  "provider_versions": [],
+  "requirement_ids": [
+    "R-DI-05"
+  ],
+  "started_at": "2026-11-30T19:44:10Z",
+  "status": "verified"
+}

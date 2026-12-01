@@ -34,3 +34,9 @@ the volume after the hunt's last run ended (13:17Z):
 `secs` in `results.txt` is the requested `-max_total_time`, in wall-clock seconds. Two
 targets ran at a time in a container capped at 2 CPUs, so one wall-clock second of a target
 is about one CPU-second; ADR-0014 §2.3's "CPU-hours" are counted that way.
+
+**The C3 campaign's setup (2026-11-30 to 12-01, added at C4).** `setup-c3-e2349a2c/` records how the candidate's
+campaign build was set up: the two harness defects a fresh volume showed (the stale fuzz lock; the apt packages only in
+the toolchain step's `--rm` container), the relock and the 32 pins (lock `f370fe20`), the ruled scratch harness copy
+(redacted, with both digests), the derived image, attempts 1 to 6, the smoke run and the launch incident. It is setup
+only: the campaign's results go into `tests/evidence/m08-fuzz-campaign.json` from its own run.

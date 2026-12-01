@@ -1,0 +1,3 @@
+Comparing files <R>\C1\TARGET\RELEASE-ARTIFACTS\heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.zip and <R>\C2-OTHER-PATH\TARGET\RELEASE-ARTIFACTS\HEIMDALL-1.0.0-RC.1-X86_64-PC-WINDOWS-MSVC.ZIP
+FC: no differences encountered
+

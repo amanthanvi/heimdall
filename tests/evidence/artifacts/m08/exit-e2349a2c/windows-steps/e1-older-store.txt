@@ -1,0 +1,10 @@
+HEIMDALL_E2E_BIN set=False
+   Compiling heimdall v1.0.0-rc.1 (<R>\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.03s
+     Running ..\..\tests\e2e\store_generations_cli.rs (target\debug\deps\e2e_store_generations-8a637ccf1257152c.exe)
+
+running 1 test
+test connect_and_run_reach_the_runtime_from_a_store_an_update_left_at_an_older_schema ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.92s
+

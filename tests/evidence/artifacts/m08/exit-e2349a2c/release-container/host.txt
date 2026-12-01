@@ -1,0 +1,6 @@
+image-tag=hm-m08-soak:1 (A33H's image; its ID was not recorded at C3)
+container-platform=linux/arm64 in Docker Desktop on the Mac (Apple M5 Max)
+container-product=--init, 2 CPUs, 2 GiB, 512 processes, Docker's default capabilities, not privileged, no published port; journeys --network none
+archive-old=heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz (3716ae1f) sha256 09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df, executable sha256 c547026e253660b5d7138e2e200f6d12ef2448eeb8aa0e2d2aa1d3f375fafbed
+archive-new=heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz (C3 e2349a2c) sha256 dc81f041d0e6cda5edec97e92f086e773594b67e9bab152cc776580ddc5da26d, executable sha256 d23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b
+archive-scanned=the C3 archives aarch64-apple-darwin cde191a1, aarch64-unknown-linux-gnu dc81f041, x86_64-unknown-linux-gnu 3eac4948, and the older 09336a4a

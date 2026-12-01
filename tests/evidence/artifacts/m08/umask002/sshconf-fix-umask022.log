@@ -1,0 +1,22 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.81s
+     Running ../../tests/integration/sshconf_vs_ssh_g.rs (target/debug/deps/integration_sshconf_vs_ssh_g-980426c51231f97b)
+
+running 15 tests
+test s01_env_expansion_keywords_match_the_client ... ok
+test corpus_retired_keywords_are_accepted_by_the_client ... ok
+test include_target_with_glob_metacharacters_is_refused_before_any_edit ... ok
+test corpus_unsupported_syntax_loads_and_matches_ssh_g ... ok
+test include_tokens_follow_the_client ... ok
+test include_state_is_restored_after_included_file ... ok
+test include_tilde_follows_home_and_is_undetermined_under_another_home ... ok
+test corpus_nested_includes_and_bytewise_glob_order_match_ssh_g ... ok
+test bom_and_crlf_acceptance ... ok
+test final_pass_case_canonical_and_parse_only_facts_match_ssh_g ... ok
+test sessiontype_in_force_matches_ssh_g ... ok
+test gated_match_criteria_and_keywords_follow_the_client ... ok
+test corpus_basic_patterns_wildcards_negation_and_first_value_match_ssh_g ... ok
+test corpus_identity_list_matches_ssh_g ... ok
+test corpus_lexer_matches_ssh_g_and_command_text_is_the_raw_rest_of_the_line ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+

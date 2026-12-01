@@ -1,0 +1,220 @@
+### e2e_platform_m04
+
+running 13 tests
+test container::a15_container_mounted_flow ... ok
+test service_login::fresh_setup_discloses_configured_window_and_leaves_login_unregistered ... ok
+test runtime_guard_never_kills_a_recorded_process_that_is_not_heimdall ... ok
+test runtime_guard_kills_a_recorded_runtime_service_stop_cannot_reach ... ok
+test service_login::login_mode_yields_to_running_instance ... ok
+test service_login::service_refuses_retired_strict_disconnect_config_key ... ok
+test service_login::uninstall_removes_only_the_owned_login_entry ... ok
+test wsl_cli::wsl_commands_refuse_without_wsl_before_any_runtime_or_home ... ok
+test wsl_mode_b::git_ssh_command_carries_a_config_path_with_spaces_as_one_argument ... ok
+test service_login::managed_setup_suggests_autostart_only_when_registration_is_off ... ok
+test service_login::service_autostart_commands_report_refuse_and_touch_only_their_own_entry ... ok
+test container::a31_uninstall_with_a_live_container_binding ... ok
+test wsl_mode_b::mode_b_end_to_end_through_the_real_bridge_and_helper ... ok
+
+successes:
+
+---- container::a15_container_mounted_flow stdout ----
+SKIPPED a15_container_mounted_flow: HEIMDALL_M04_CONTAINER_ENGINE is not set (the engine rows are blocked, not passed)
+
+---- runtime_guard_never_kills_a_recorded_process_that_is_not_heimdall stdout ----
+runtime guard: a recorded runtime its image is not this suite's heimdall (named "sleep", expected "heimdall"): left alone
+
+
+successes:
+    container::a15_container_mounted_flow
+    container::a31_uninstall_with_a_live_container_binding
+    runtime_guard_kills_a_recorded_runtime_service_stop_cannot_reach
+    runtime_guard_never_kills_a_recorded_process_that_is_not_heimdall
+    service_login::fresh_setup_discloses_configured_window_and_leaves_login_unregistered
+    service_login::login_mode_yields_to_running_instance
+    service_login::managed_setup_suggests_autostart_only_when_registration_is_off
+    service_login::service_autostart_commands_report_refuse_and_touch_only_their_own_entry
+    service_login::service_refuses_retired_strict_disconnect_config_key
+    service_login::uninstall_removes_only_the_owned_login_entry
+    wsl_cli::wsl_commands_refuse_without_wsl_before_any_runtime_or_home
+    wsl_mode_b::git_ssh_command_carries_a_config_path_with_spaces_as_one_argument
+    wsl_mode_b::mode_b_end_to_end_through_the_real_bridge_and_helper
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.98s
+
+### e2e_platform_m04 exit=0
+### e2e_portable_m05
+
+running 1 test
+test export_import_journey_never_creates_authority ... ok
+
+successes:
+
+successes:
+    export_import_journey_never_creates_authority
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+### e2e_portable_m05 exit=0
+### e2e_route_m04
+
+running 9 tests
+test a15_binary_roundtrip_through_jump ... ok
+test a15_proxyjump_substituted_host_keys_fail_before_authentication ... ok
+test a15_proxyjump_through_existing_access_bastion ... ok
+test a15_routed_enrollment_never_verified_around_the_jump_and_held_on_a_changed_final_key ... ok
+test a15_proxyjump_through_managed_bastion ... ok
+test route_rules_through_the_real_binary ... ok
+test a15_user_dash_a_refused_without_capability ... ok
+test a15_non_jump_pair_cannot_open_forwarding ... ok
+test a15_forwarded_endpoint_bounded_to_binding has been running for over 60 seconds
+test a15_forwarded_endpoint_bounded_to_binding ... ok
+
+successes:
+
+successes:
+    a15_binary_roundtrip_through_jump
+    a15_forwarded_endpoint_bounded_to_binding
+    a15_non_jump_pair_cannot_open_forwarding
+    a15_proxyjump_substituted_host_keys_fail_before_authentication
+    a15_proxyjump_through_existing_access_bastion
+    a15_proxyjump_through_managed_bastion
+    a15_routed_enrollment_never_verified_around_the_jump_and_held_on_a_changed_final_key
+    a15_user_dash_a_refused_without_capability
+    route_rules_through_the_real_binary
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 72.91s
+
+### e2e_route_m04 exit=0
+### e2e_run_m02
+
+running 56 tests
+test a11::a11_declaration_withdrawn_after_bind_refused_before_launch ... ok
+test a11::a11_declared_none_allows_noninteractive_launch_and_result_says_declared ... ok
+test a11::a11_confirm_constrained_native_key_refused_before_agent_contact ... ok
+test a11::a11_declaration_expiring_between_bind_and_launch_refused ... ok
+test a11::a11_file_backed_fallback_is_never_cleared ... ok
+test a11::a11_identityfile_added_after_ensure_is_seen_by_prelaunch_check ... ok
+test a11::a11_fallback_cleared_when_alternative_adopted_and_declared_launches ... ok
+test a11::a11_interactive_connect_succeeds_after_provider_approval ... ok
+test a11::a11_inherited_confirm_constrained_fallback_refused_noninteractive_before_agent_contact ... ok
+test a11::a11_multi_pair_binding_refused_when_any_pair_needs_interaction ... ok
+test a11::a11_noninteractive_run_refuses_interactive_identity_before_launch ... ok
+test a11::a11_lapse_recorded_by_failed_listing_between_ensure_and_bind_refuses_launch ... ok
+test a11::a11_redeclaration_after_bind_changes_revision_and_refuses_launch ... ok
+test a11::a27_binary_stdin_stdout_roundtrip_through_ssh ... ok
+test a11::a11_withdrawal_and_redeclaration_after_a_restart_between_ensure_and_bind_refuse ... ok
+test a11::a27_git_clone_and_push_over_ssh_with_binary_blob ... ok
+test a11::connect_accepts_an_observed_alias_the_catalog_lists_under_the_same_check ... ok
+test a11::a11_replayed_bind_result_still_gets_prelaunch_check ... ok
+test a11::a27_scp_and_sftp_binary_with_unicode_and_spaced_paths ... ok
+test a11::connect_launches_the_verified_client_and_checks_the_alias_identity ... ok
+test a11::connect_reaches_the_fixture_sshd_through_the_verified_client ... ok
+test a11::runtime_ensure_refusal_names_the_refused_identityfile_line ... ok
+test a11::q2_a_standalone_ensure_then_run_under_its_request_id_is_refused_before_any_effect ... ok
+test a11::ensure_refuses_exec_only_and_subsystem_only_fallbacks ... ok
+test a11::t01_connect_observed_alias_refuses_exec_only_and_subsystem_only_entries ... ok
+test a27_cf_text_encoding_form_is_exact ... ok
+test a27_argv_canary_absent_from_ipc_store_events_logs_errors_batch_refusals_replay_and_meta ... ok
+test a11::t02_localuser_fallback_is_refused_with_user_unset_or_naming_another_account ... ok
+test a27_child_exit_127_vs_exec_failure_distinguished_by_prelaunch_record ... ok
+test a11::t01_exec_only_and_subsystem_only_entries_are_refused_before_launch ... ok
+test a27_exec_failure_with_failed_meta_write_is_indeterminate ... ok
+test a27_meta_file_existing_or_fd_invalid_is_usage_error_before_ensure ... ok
+test a27_cwd_and_env_preserved_plus_only_documented_additions ... ok
+test a27_missing_executable_exits_127_with_prelaunch_record ... ok
+test a27_kill_between_launching_and_exec_is_indeterminate_never_launched ... ok
+test a27_not_executable_exits_126 ... ok
+test a27_meta_unavailable_aborts_launch_no_child ... ok
+test a27_shell_metacharacters_in_argv_reach_child_verbatim ... ok
+test a27_no_stdout_contamination_in_run_and_connect ... ok
+test a27_sigpipe_ignored_by_caller_is_reset_limitation_recorded ... ok
+test a27_signal_death_preserved ... ok
+test git_run_injection_yields_to_dash_c_and_env ... ok
+test git_run_never_records_child_arguments_or_config_values ... ok
+test git_run_malformed_caller_git_config_count_injects_nothing ... ok
+test pause_fifo_open_is_bounded_when_the_process_exits_first ... ok
+test git_run_resolution_in_child_cwd_reports_local_override_and_injects_nothing ... ok
+test run_retry_with_same_request_id_never_relaunches_automatically ... ok
+test run_replay_of_a_binding_the_holder_pass_released_is_refused_and_never_launched ... ok
+test terminal::a27_ctrl_c_reaches_child_once ... ok
+test holder_pass_releases_the_binding_once_the_run_exits ... ok
+test terminal::a27_ctrl_c_reaches_child_once_when_the_runner_ignores_sigint ... ok
+test terminal::pty_child ... ignored, child-mode entry of the pty tests, started by them
+test terminal::pty_child_runs_the_named_binary_at_the_pty_size ... ok
+test terminal::a27_resize_reaches_child ... ok
+test t04_overlapping_runs_of_one_binding_refuse_the_second_and_keep_the_first_holder ... ok
+test a27_child_exit_codes_0_to_255_preserved ... ok
+
+successes:
+
+---- a27_sigpipe_ignored_by_caller_is_reset_limitation_recorded stdout ----
+limitation recorded: a SIGPIPE disposition ignored by the caller is reset in the child
+
+---- pause_fifo_open_is_bounded_when_the_process_exits_first stdout ----
+
+thread 'pause_fifo_open_is_bounded_when_the_process_exits_first' (331155) panicked at crates/heimdall/../../tests/e2e/run_m02.rs:304:13:
+the process under test exited (exit status: 3) before it opened the pause FIFO
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+successes:
+    a11::a11_confirm_constrained_native_key_refused_before_agent_contact
+    a11::a11_declaration_expiring_between_bind_and_launch_refused
+    a11::a11_declaration_withdrawn_after_bind_refused_before_launch
+    a11::a11_declared_none_allows_noninteractive_launch_and_result_says_declared
+    a11::a11_fallback_cleared_when_alternative_adopted_and_declared_launches
+    a11::a11_file_backed_fallback_is_never_cleared
+    a11::a11_identityfile_added_after_ensure_is_seen_by_prelaunch_check
+    a11::a11_inherited_confirm_constrained_fallback_refused_noninteractive_before_agent_contact
+    a11::a11_interactive_connect_succeeds_after_provider_approval
+    a11::a11_lapse_recorded_by_failed_listing_between_ensure_and_bind_refuses_launch
+    a11::a11_multi_pair_binding_refused_when_any_pair_needs_interaction
+    a11::a11_noninteractive_run_refuses_interactive_identity_before_launch
+    a11::a11_redeclaration_after_bind_changes_revision_and_refuses_launch
+    a11::a11_replayed_bind_result_still_gets_prelaunch_check
+    a11::a11_withdrawal_and_redeclaration_after_a_restart_between_ensure_and_bind_refuse
+    a11::a27_binary_stdin_stdout_roundtrip_through_ssh
+    a11::a27_git_clone_and_push_over_ssh_with_binary_blob
+    a11::a27_scp_and_sftp_binary_with_unicode_and_spaced_paths
+    a11::connect_accepts_an_observed_alias_the_catalog_lists_under_the_same_check
+    a11::connect_launches_the_verified_client_and_checks_the_alias_identity
+    a11::connect_reaches_the_fixture_sshd_through_the_verified_client
+    a11::ensure_refuses_exec_only_and_subsystem_only_fallbacks
+    a11::q2_a_standalone_ensure_then_run_under_its_request_id_is_refused_before_any_effect
+    a11::runtime_ensure_refusal_names_the_refused_identityfile_line
+    a11::t01_connect_observed_alias_refuses_exec_only_and_subsystem_only_entries
+    a11::t01_exec_only_and_subsystem_only_entries_are_refused_before_launch
+    a11::t02_localuser_fallback_is_refused_with_user_unset_or_naming_another_account
+    a27_argv_canary_absent_from_ipc_store_events_logs_errors_batch_refusals_replay_and_meta
+    a27_cf_text_encoding_form_is_exact
+    a27_child_exit_127_vs_exec_failure_distinguished_by_prelaunch_record
+    a27_child_exit_codes_0_to_255_preserved
+    a27_cwd_and_env_preserved_plus_only_documented_additions
+    a27_exec_failure_with_failed_meta_write_is_indeterminate
+    a27_kill_between_launching_and_exec_is_indeterminate_never_launched
+    a27_meta_file_existing_or_fd_invalid_is_usage_error_before_ensure
+    a27_meta_unavailable_aborts_launch_no_child
+    a27_missing_executable_exits_127_with_prelaunch_record
+    a27_no_stdout_contamination_in_run_and_connect
+    a27_not_executable_exits_126
+    a27_shell_metacharacters_in_argv_reach_child_verbatim
+    a27_signal_death_preserved
+    a27_sigpipe_ignored_by_caller_is_reset_limitation_recorded
+    git_run_injection_yields_to_dash_c_and_env
+    git_run_malformed_caller_git_config_count_injects_nothing
+    git_run_never_records_child_arguments_or_config_values
+    git_run_resolution_in_child_cwd_reports_local_override_and_injects_nothing
+    holder_pass_releases_the_binding_once_the_run_exits
+    pause_fifo_open_is_bounded_when_the_process_exits_first
+    run_replay_of_a_binding_the_holder_pass_released_is_refused_and_never_launched
+    run_retry_with_same_request_id_never_relaunches_automatically
+    t04_overlapping_runs_of_one_binding_refuse_the_second_and_keep_the_first_holder
+    terminal::a27_ctrl_c_reaches_child_once
+    terminal::a27_ctrl_c_reaches_child_once_when_the_runner_ignores_sigint
+    terminal::a27_resize_reaches_child
+    terminal::pty_child_runs_the_named_binary_at_the_pty_size
+
+test result: ok. 55 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 49.62s
+
+### e2e_run_m02 exit=0
+all-tests-exit=0

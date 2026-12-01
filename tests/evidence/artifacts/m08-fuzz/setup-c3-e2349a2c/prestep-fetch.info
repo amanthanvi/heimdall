@@ -1,0 +1,4 @@
+volume before pre-step: 715.9MB
+command: docker run --rm --network bridge --cpus 2 --memory 4g -v <C3 checkout>:/src:ro -v hm-m08-fuzz:/vol -e CARGO_HOME=/vol/cargo -e RUSTUP_HOME=/vol/rustup debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 bash -euo pipefail -c 'apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends ca-certificates >/dev/null 2>&1; export PATH=/vol/cargo/bin:$PATH; cargo +nightly-2026-11-15 fetch --locked --manifest-path /src/fuzz/Cargo.toml'
+exit: 101
+volume after pre-step: 715.9MB

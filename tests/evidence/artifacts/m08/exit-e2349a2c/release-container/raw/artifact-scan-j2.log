@@ -1,0 +1,31 @@
+artifact-scan: started 2026-11-30T19:53:10Z
+input: archive heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz sha256 09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df (6 files)
+input: archive heimdall-1.0.0-rc.1-aarch64-apple-darwin.tar.gz sha256 cde191a172fc77805f9989c1510e41962600ebee949019fb188a01f56619186e (215 files)
+input: archive heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz sha256 dc81f041d0e6cda5edec97e92f086e773594b67e9bab152cc776580ddc5da26d (215 files)
+input: archive heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.tar.gz sha256 3eac4948b27590a193a6da737fe6c923f41d0623dd076dd6bcef18648271e972 (215 files)
+category archives: 651 file(s), 97439396 bytes, 0 hit(s), 0 not read, 0 link(s) not followed
+category previous binary: 1 file(s), 20809752 bytes, 0 hit(s), 0 not read, 0 link(s) not followed
+category migration backups: 1 file(s), 749568 bytes, 0 hit(s), 0 not read, 0 link(s) not followed
+category other residue: 3 file(s), 804441 bytes, 0 hit(s), 0 not read, 0 link(s) not followed
+category install.sh output: 5 file(s), 1497 bytes, 0 hit(s), 0 not read, 0 link(s) not followed
+category install.ps1 output: 2 file(s), 14211 bytes, 0 hit(s), 0 not read, 0 link(s) not followed
+residue (as uninstall lists it; sensitivity as the product states it):
+  backup ~/.local/state/heimdall/backups/ssh_config.20261130T184306Z.orig: sensitivity secret_material; "snapshot of your original SSH or Git configuration file; removed by `heimdall uninstall --purge-state` or by hand" (crates/heimdall/src/uninstall_cmd.rs:2220; class: User configuration or preserved copies that may contain secrets. crates/contract/src/setup.rs:776); 1 file(s), 0 hit(s)
+  state_store ~/.local/state/heimdall/generations/g-a992e90ecb31e09039a018b18f94ae68/state.db: sensitivity authority_records; "state database with public metadata, catalog and history (no private keys); removed by `heimdall uninstall --purge-state`" (crates/heimdall/src/uninstall_cmd.rs:2215; class: Current, earlier or recovery state and its authority records or operation history. crates/contract/src/setup.rs:778); 1 file(s), 0 hit(s)
+  migration_backup ~/.local/state/heimdall/generations/g-a992e90ecb31e09039a018b18f94ae68/state.db.v14.backup: sensitivity authority_records; "old state with public metadata (no private keys); removed by `heimdall uninstall --purge-state` or by hand" (crates/heimdall/src/uninstall_cmd.rs:2195; class: Current, earlier or recovery state and its authority records or operation history. crates/contract/src/setup.rs:778); 1 file(s), 0 hit(s)
+  log ~/.local/state/heimdall/log/heimdall.log: sensitivity identifiers; "Heimdall's log (redacted diagnostics; no secrets or key material); removed by `heimdall uninstall --purge-state` when it is in the state directory or beside it, otherwise by hand" (crates/heimdall/src/uninstall_cmd.rs:2245; class: Local path references or other identifiers. crates/contract/src/setup.rs:780); 1 file(s), 0 hit(s)
+  previous_binary ~/.local/bin/heimdall.previous: sensitivity public; "previous executable kept by an update (no secrets or user data); removed by the next update or by hand" (crates/heimdall/src/uninstall_cmd.rs:2205; class: A distributed executable without user data. crates/contract/src/setup.rs:782); 1 file(s), 0 hit(s)
+expected (stated sensitivity): journey:home/.local/state/heimdall/backups/ssh_config.20261130T184306Z.orig: config_comment (raw)
+control: the provider key's public blob: found in 2 file(s)
+### a33-artifact-scan
+test a33_scan_inputs_complete ... ok
+test a33_archives_hold_no_canary_or_private_key ... ok
+test a33_previous_binary_holds_no_canary_or_private_key ... ok
+test a33_previous_binary_is_an_archive_executable ... ok
+test a33_migration_backups_hold_no_canary_or_private_key ... ok
+test a33_other_residue_matches_its_stated_sensitivity ... ok
+test a33_install_sh_output_holds_no_canary_or_private_key ... ok
+test a33_install_ps1_output_holds_no_canary_or_private_key ... ok
+test a33_backups_listed_as_residue_with_their_sensitivity ... ok
+test a33_scan_controls ... ok
+artifact-scan: PASS

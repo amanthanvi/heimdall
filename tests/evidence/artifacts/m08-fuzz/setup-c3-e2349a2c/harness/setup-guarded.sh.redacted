@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Fuzz setup with the patched scratch harness, under the orchestrator's guard (VM MemAvailable < 1 GiB,
+# or the soak not running: stop the setup container by its exact name and stop).
+set -u
+F=$HOME/.cache/hm-lead/rc/c3-e2349a2c/fuzz; S=$F/harness; W=<home>/.t3/worktrees/heimdall/m08-fuzz-c3
+want=f370fe209434abef8dada8924b5adcf7a5f4ec816ae0fbce53cb4c324071969b
+IMG=$(cut -d' ' -f1 "$S/image-id.txt"); SOAK=hm-m08-soak-c3-e2349a2c-72h; I=$F/setup6.info; G=$F/setup6-guard.ndjson
+cd "$W" || exit 2
+[ "$(shasum -a 256 fuzz/Cargo.lock | cut -d' ' -f1)" = "$want" ] || { echo "lock changed before setup" >>"$I"; exit 8; }
+echo "start $(date -u +%FT%TZ) load=$(sysctl -n vm.loadavg | tr -d '{}') lock=$want harness-sha=$(shasum -a 256 "$S/run-campaign.sh" | cut -c1-64) image=$IMG" >>"$I"
+HM_FUZZ_RELOCK=1 bash "$S/run-campaign.sh" setup >"$F/setup-attempt6.log" 2>&1 &
+sp=$!; minavail=""
+while kill -0 "$sp" 2>/dev/null; do
+  avail=$(docker run --rm --network none "$IMG" awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+  soak=$(docker inspect -f '{{.State.Running}}' "$SOAK" 2>/dev/null)
+  names=$(docker ps --filter "ancestor=$IMG" --format '{{.Names}}' | tr '\n' ' ')
+  stats=$(docker stats --no-stream --format '{{.Name}}={{.MemUsage}}' 2>/dev/null | tr '\n' ' ')
+  printf '{"at":"%s","mem_available_kib":"%s","soak_running":"%s","stats":"%s"}\n' "$(date -u +%FT%TZ)" "$avail" "$soak" "$stats" >>"$G"
+  case "$avail" in ''|*[!0-9]*) ;; *) [ -z "$minavail" ] || [ "$avail" -lt "$minavail" ] && minavail=$avail ;; esac
+  if [ "$soak" != true ] || { [ -n "$avail" ] && [ "$avail" -lt 1048576 ] 2>/dev/null; }; then
+    echo "GUARD $(date -u +%FT%TZ): soak_running=$soak mem_available_kib=$avail; stopping setup containers: $names" >>"$I"
+    for n in $names; do [ "$n" = "$SOAK" ] || docker stop "$n" >/dev/null; done
+    wait "$sp"; echo "exit: guard-stop end $(date -u +%FT%TZ)" >>"$I"; exit 7
+  fi
+  sleep 30
+done
+wait "$sp"; rc=$?
+after=$(shasum -a 256 fuzz/Cargo.lock | cut -d' ' -f1)
+echo "exit: $rc end $(date -u +%FT%TZ) lock-after=$after $([ "$after" = "$want" ] && echo equal || echo LOCK-CHANGED) min-mem-available-kib=$minavail" >>"$I"
+docker system df -v 2>/dev/null | awk '$1=="hm-m08-fuzz"{print "volume after setup:",$3}' >>"$I"

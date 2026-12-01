@@ -1,0 +1,88 @@
+tests/native/m08/lifecycle/install-selftest.sh: 13: Bad substitution
+cp: //tools/packaging/install.sh: No such file or directory
+sha256sum: install.sh: No such file or directory
+cp: //tools/packaging/install.sh: No such file or directory
+sha256sum: install.sh: No such file or directory
+cp: //tools/packaging/install.sh: No such file or directory
+sha256sum: install.sh: No such file or directory
+cp: //tools/packaging/install.sh: No such file or directory
+sha256sum: install.sh: No such file or directory
+cp: //tools/packaging/install.sh: No such file or directory
+sha256sum: install.sh: No such file or directory
+cp: //tools/packaging/install.sh: No such file or directory
+sha256sum: install.sh: No such file or directory
+cp: //tools/packaging/install.sh: No such file or directory
+sha256sum: install.sh: No such file or directory
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix/heimdall: not found
+FAIL a fresh install puts the executable in place
+FAIL it prints the PATH line and does not edit a profile
+FAIL installing the same version again changes nothing
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix/heimdall: not found
+FAIL an update keeps the previous executable
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix/heimdall: not found
+FAIL a rollback swaps the two
+sha256sum: /tmp/hm-install-selftest.KKhHEV/prefix/heimdall: No such file or directory
+FAIL a damaged tree is refused (exit 1) and nothing changes
+FAIL an incomplete tree is refused
+FAIL an update is refused while a runtime runs, and says how to stop it
+FAIL the refusal names the stop preview
+FAIL interrupted after step 1: the install path holds the complete heimdall 1.0.0
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix-int1/heimdall: not found
+FAIL interrupted after step 1: rerunning finishes the update
+FAIL interrupted after step 2: the install path holds the complete heimdall 1.0.0
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix-int2/heimdall: not found
+FAIL interrupted after step 2: rerunning finishes the update
+FAIL interrupted after step 3: the install path holds the complete heimdall 1.0.0
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix-int3/heimdall: not found
+FAIL interrupted after step 3: rerunning finishes the update
+FAIL interrupted after step 4: the install path holds the complete heimdall 2.0.0
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix-int4/heimdall: not found
+FAIL interrupted after step 4: rerunning finishes the update
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix/heimdall: not found
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix/heimdall.previous: not found
+FAIL after an update both names hold complete, different executables
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix/heimdall: not found
+FAIL update then rollback: the install path holds the older executable, the newer is kept
+tests/native/m08/lifecycle/install-selftest.sh: 103: /tmp/hm-install-selftest.KKhHEV/prefix-keep/heimdall: not found
+tests/native/m08/lifecycle/install-selftest.sh: 103: /tmp/hm-install-selftest.KKhHEV/prefix-keep/heimdall.previous: not found
+     R01 case observed: exit 127, cur=, prev=
+FAIL R01: a failed backup stops the update before the replace (exit 1, cur 2.0.0, prev 1.0.0, nothing staged)
+ln: /tmp/hm-install-selftest.KKhHEV/prefix-link/.heimdall.new: No such file or directory
+FAIL R02: a dangling symlink at the staging name is removed, never written through
+ln: /tmp/hm-install-selftest.KKhHEV/prefix-link2/heimdall.previous.tmp: No such file or directory
+ln: /tmp/hm-install-selftest.KKhHEV/prefix-link2/.heimdall.swap: No such file or directory
+ok   R02: symlinks at the other staging names leave their target untouched
+FAIL R02: a symbolic link at the install path is refused and left alone
+mkdir: /tmp/hm-install-selftest.KKhHEV/prefix-dir: No such file or directory
+FAIL R10: a directory at heimdall.previous is refused, and nothing is claimed kept
+FAIL R03: a tampered file named on an unterminated last manifest line is refused
+FAIL R04: an advertised runtime that does not answer refuses the update, with a next action
+FAIL R04: an installed executable that says nothing refuses the update too
+FAIL R04: --assume-stopped is the stated way past a broken executable
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix/heimdall: not found
+FAIL R04: the plain not-running answer (also given for a stale advertisement after a crash) lets the update proceed
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix-rb/heimdall: not found
+FAIL an interrupted rollback: the install path holds the older executable
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix-rb/heimdall.previous: not found
+FAIL an interrupted rollback: the next run keeps the newer executable as the previous one
+tests/native/m08/lifecycle/install-selftest.sh: 1: eval: /tmp/hm-install-selftest.KKhHEV/prefix-rb1/heimdall: not found
+FAIL a rollback interrupted before its replace: the rerun keeps v2 current and v1 as the previous one
+tests/native/m08/lifecycle/install-selftest.sh: 170: cannot create /tmp/hm-install-selftest.KKhHEV/prefix-alive/heimdall: Directory nonexistent
+tests/native/m08/lifecycle/install-selftest.sh: 171: /tmp/hm-install-selftest.KKhHEV/prefix-alive/heimdall: not found
+FAIL a live process from the installed path refuses the update although status says none
+FAIL --assume-stopped does not override a live process
+FAIL R06: a relative --prefix still finds the live process
+FAIL R06: a --prefix through a symbolic link still finds the live process
+mv: rename /tmp/hm-install-selftest.KKhHEV/prefix-alive/heimdall to /tmp/hm-install-selftest.KKhHEV/prefix-alive/heimdall.moved: No such file or directory
+FAIL W2-R04: with the installed file moved away, its live process still refuses the install
+FAIL W2-R04: and so does a relative --prefix to the same directory
+mv: rename /tmp/hm-install-selftest.KKhHEV/prefix-alive/heimdall.moved to /tmp/hm-install-selftest.KKhHEV/prefix-alive/heimdall: No such file or directory
+FAIL once that process has ended, the update proceeds
+FAIL a manifest naming '../outside.txt' is refused, nothing written
+FAIL a manifest naming '/etc/hosts' is refused, nothing written
+FAIL a manifest naming 'sub//x' is refused, nothing written
+FAIL a manifest naming './README' is refused, nothing written
+FAIL a manifest naming 'a\b' is refused, nothing written
+FAIL a manifest naming 'c:x' is refused, nothing written
+FAIL R10: a prefix beginning with a dash is a directory, not an option
+install-selftest: FAIL

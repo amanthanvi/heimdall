@@ -1,0 +1,114 @@
+defaults-audit: started 2026-11-30T18:44:26Z
+run 1 (no network):
+  capabilities: {"account": {"CapBnd": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID", "SETPCAP", "NET_BIND_SERVICE", "NET_RAW", "SYS_CHROOT", "MKNOD", "AUDIT_WRITE", "SETFCAP"], "CapEff": []}, "root": {"CapBnd": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID", "SETPCAP", "NET_BIND_SERVICE", "NET_RAW", "SYS_CHROOT", "MKNOD", "AUDIT_WRITE", "SETFCAP"], "CapEff": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID", "SETPCAP", "NET_BIND_SERVICE", "NET_RAW", "SYS_CHROOT", "MKNOD", "AUDIT_WRITE", "SETFCAP"]}}
+  containers_unprivileged_no_published_port: ok; observed {"interfaces": ["erspan0", "gre0", "gretap0", "ip6_vti0", "ip6gre0", "ip6tnl0", "ip_vti0", "lo", "sit0", "tunl0"], "judged_by": "flags", "up_besides_loopback": []}
+  first_journey_completes: ok; observed {"exit": "0", "failed": [], "skipped": ["a31_rollback_never_changes_the_environment_identity", "a31_rollback_puts_the_previous_executable_back", "a31_the_held_session_survives_the_update", "a31_update_is_refused_while_the_runtime_runs", "a31_update_keeps_the_environment_identity", "a31_update_keeps_the_previous_executable"], "steps": 29}
+  observer_complete: ok; observed {"heimdall_processes": 7, "kernel_drops": 0, "mean_sample_interval_s": 0.112, "packets": 448, "processes_seen": 96, "samples": 138}
+  no_packet_leaves_loopback: ok; observed {"kernel_counters_in_window": {"erspan0": {"rx": 0, "tx": 0}, "gre0": {"rx": 0, "tx": 0}, "gretap0": {"rx": 0, "tx": 0}, "ip6_vti0": {"rx": 0, "tx": 0}, "ip6gre0": {"rx": 0, "tx": 0}, "ip6tnl0": {"rx": 0, "tx": 0}, "ip_vti0": {"rx": 0, "tx": 0}, "sit0": {"rx": 0, "tx": 0}, "tunl0": {"rx": 0, "tx": 0}}, "off_loopback_outside_window": 0, "received_off_loopback": 0, "sent_off_loopback": 0}
+  no_listening_tcp_or_udp_socket: ok; observed {"named_endpoints": [{"endpoint": "tcp 127.0.0.1:57970 (LISTEN; held by sshd)", "name": "the journey's fixture sshd (tests/native/m02/remote-lib.sh: ListenAddress 127.0.0.1), not Heimdall's"}]}
+  no_heimdall_network_socket: ok; observed {"heimdall_sockets": 0, "heimdall_udp_sockets": 0, "sockets_tied_to_a_process": 13, "unheld_explained_by_address": 0}
+  loopback_traffic_explained: ok; observed {"flows": [{"ends": "127.0.0.1:39430 <-> 127.0.0.1:57970", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 74}, {"ends": "127.0.0.1:39442 <-> 127.0.0.1:57970", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 74}, {"ends": "127.0.0.1:39448 <-> 127.0.0.1:57970", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 80}, {"ends": "127.0.0.1:39462 <-> 127.0.0.1:57970", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 76}, {"ends": "127.0.0.1:39470 <-> 127.0.0.1:57970", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 82}, {"ends": "127.0.0.1:39482 <-> 127.0.0.1:57970", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 62}]}
+  control_endpoint_is_per_user: ok; observed {"control_endpoints": [{"dirs": ["~/.local/state/heimdall/run 0700", "~/.local/state/heimdall 0700", "~/.local/state 0700", "~/.local 0755", "~/. 0700"], "mode": "0600", "owner_is_the_account": true, "socket": "~/.local/state/heimdall/run/signing.sock"}, {"dirs": ["~/.local/state/heimdall/run 0700", "~/.local/state/heimdall 0700", "~/.local/state 0700", "~/.local 0755", "~/. 0700"], "mode": "0600", "owner_is_the_account": true, "socket": "~/.local/state/heimdall/run/control.sock"}], "other_listening_unix_sockets": ["/home/soaks/j/agent.sock (ssh-agent)", "/home/soaks/j/decoy.sock (ssh-agent)"]}
+  store_and_logs_hold_no_session_content: ok; observed {"bytes": 803669, "control_found_in": 1, "files_read": 10, "hits": 0}
+  account_files_hold_no_canary: ok; observed {"account files": {"files_read": 11, "hits": 0}, "new files": {"files_read": 0, "hits": 0}, "outputs": {"files_read": 3, "hits": 0}}
+  transport_off_until_asked_for: ok; observed {"destination_routes": 0, "stop_preview": {"remote": 0, "running": true}, "tables": {"remote_client_endpoints": 0, "remote_clients": 0, "remote_invitations": 0, "route_consents": 0, "transport_keys": 0}}
+  no_bundle_until_asked_for: ok; observed {"bundle_files": []}
+  no_extension_loads: ok; observed {"archive_copies": [], "children": ["became /usr/bin/ssh x1", "started /usr/bin/ssh x1"], "children_exited_before_identified": ["systemctl"], "data_mappings": ["/home/soaks/.local/state/heimdall/generations/g-8ab03848335150a1318136f49749a461/state.db-shm"], "mapped_unexpected": [], "maps_unreadable": 0, "other_executables": [], "skill_files": []}
+  no_self_update: ok; observed {"installed_is_the_archive_executable": true}
+  local_history_is_owner_only: ok; observed {"directories": {".config/heimdall": "0700", ".local/state/heimdall": "0700"}, "home_mode": "700", "log_files": ["heimdall.log 3608 bytes"], "stores": 1}
+  expected: run1:home/.local/state/heimdall/backups/ssh_config.20261130T184353Z.orig: config_comment (raw): the user's own SSH configuration, or residue stated secret_material
+  expected: run1:home/.ssh/config: config_comment (raw): the user's own SSH configuration, or residue stated secret_material
+run 2 (an internal network):
+  capabilities: {"account": {"CapBnd": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID", "SETPCAP", "NET_BIND_SERVICE", "NET_RAW", "SYS_CHROOT", "MKNOD", "AUDIT_WRITE", "SETFCAP"], "CapEff": []}, "root": {"CapBnd": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID", "SETPCAP", "NET_BIND_SERVICE", "NET_RAW", "SYS_CHROOT", "MKNOD", "AUDIT_WRITE", "SETFCAP"], "CapEff": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID", "SETPCAP", "NET_BIND_SERVICE", "NET_RAW", "SYS_CHROOT", "MKNOD", "AUDIT_WRITE", "SETFCAP"]}}
+  containers_unprivileged_no_published_port: ok; observed {"interfaces": ["erspan0", "eth0", "gre0", "gretap0", "ip6_vti0", "ip6gre0", "ip6tnl0", "ip_vti0", "lo", "sit0", "tunl0"], "judged_by": "flags", "up_besides_loopback": ["eth0"]}
+  first_journey_completes: ok; observed {"exit": "0", "failed": [], "skipped": ["a31_rollback_never_changes_the_environment_identity", "a31_rollback_puts_the_previous_executable_back", "a31_the_held_session_survives_the_update", "a31_update_is_refused_while_the_runtime_runs", "a31_update_keeps_the_environment_identity", "a31_update_keeps_the_previous_executable"], "steps": 29}
+  observer_complete: ok; observed {"heimdall_processes": 9, "kernel_drops": 0, "mean_sample_interval_s": 0.112, "packets": 468, "processes_seen": 94, "samples": 152}
+  no_packet_leaves_loopback: ok; observed {"kernel_counters_in_window": {"erspan0": {"rx": 0, "tx": 0}, "eth0": {"rx": 0, "tx": 0}, "gre0": {"rx": 0, "tx": 0}, "gretap0": {"rx": 0, "tx": 0}, "ip6_vti0": {"rx": 0, "tx": 0}, "ip6gre0": {"rx": 0, "tx": 0}, "ip6tnl0": {"rx": 0, "tx": 0}, "ip_vti0": {"rx": 0, "tx": 0}, "sit0": {"rx": 0, "tx": 0}, "tunl0": {"rx": 0, "tx": 0}}, "off_loopback_outside_window": 16, "received_off_loopback": 0, "sent_off_loopback": 0}
+  no_listening_tcp_or_udp_socket: ok; observed {"named_endpoints": [{"endpoint": "tcp 127.0.0.11:45895 (LISTEN; held by no process in the namespace)", "name": "Docker's embedded DNS resolver for a user-defined network (127.0.0.11; the engine's, held by no process in the container)"}, {"endpoint": "udp 127.0.0.11:53891 (UNCONNECTED; held by no process in the namespace)", "name": "Docker's embedded DNS resolver for a user-defined network (127.0.0.11; the engine's, held by no process in the container)"}, {"endpoint": "tcp 127.0.0.1:33707 (LISTEN; held by sshd)", "name": "the journey's fixture sshd (tests/native/m02/remote-lib.sh: ListenAddress 127.0.0.1), not Heimdall's"}]}
+  no_heimdall_network_socket: ok; observed {"heimdall_sockets": 0, "heimdall_udp_sockets": 0, "sockets_tied_to_a_process": 13, "unheld_explained_by_address": 2}
+  loopback_traffic_explained: ok; observed {"flows": [{"ends": "127.0.0.1:33707 <-> 127.0.0.1:37652", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 74}, {"ends": "127.0.0.1:33707 <-> 127.0.0.1:37656", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 74}, {"ends": "127.0.0.1:33707 <-> 127.0.0.1:37666", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 80}, {"ends": "127.0.0.1:33707 <-> 127.0.0.1:37670", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 80}, {"ends": "127.0.0.1:33707 <-> 127.0.0.1:37686", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 82}, {"ends": "127.0.0.1:33707 <-> 127.0.0.1:56504", "held_by": ["ssh", "sshd", "sshd-auth", "sshd-session"], "judged": "the journey's ssh to its fixture sshd", "l4": "tcp", "packets": 62}]}
+  control_endpoint_is_per_user: ok; observed {"control_endpoints": [{"dirs": ["~/.local/state/heimdall/run 0700", "~/.local/state/heimdall 0700", "~/.local/state 0700", "~/.local 0755", "~/. 0700"], "mode": "0600", "owner_is_the_account": true, "socket": "~/.local/state/heimdall/run/signing.sock"}, {"dirs": ["~/.local/state/heimdall/run 0700", "~/.local/state/heimdall 0700", "~/.local/state 0700", "~/.local 0755", "~/. 0700"], "mode": "0600", "owner_is_the_account": true, "socket": "~/.local/state/heimdall/run/control.sock"}], "other_listening_unix_sockets": ["/home/soaks/j/agent.sock (ssh-agent)", "/home/soaks/j/decoy.sock (ssh-agent)"]}
+  store_and_logs_hold_no_session_content: ok; observed {"bytes": 803671, "control_found_in": 1, "files_read": 10, "hits": 0}
+  account_files_hold_no_canary: ok; observed {"account files": {"files_read": 11, "hits": 0}, "new files": {"files_read": 0, "hits": 0}, "outputs": {"files_read": 3, "hits": 0}}
+  transport_off_until_asked_for: ok; observed {"destination_routes": 0, "stop_preview": {"remote": 0, "running": true}, "tables": {"remote_client_endpoints": 0, "remote_clients": 0, "remote_invitations": 0, "route_consents": 0, "transport_keys": 0}}
+  no_bundle_until_asked_for: ok; observed {"bundle_files": []}
+  no_extension_loads: ok; observed {"archive_copies": [], "children": ["became /usr/bin/ssh x1"], "children_exited_before_identified": ["git", "systemctl"], "data_mappings": ["/home/soaks/.local/state/heimdall/generations/g-233f14a258d544bb4379ceeb2204e2d6/state.db-shm"], "mapped_unexpected": [], "maps_unreadable": 0, "other_executables": [], "skill_files": []}
+  no_self_update: ok; observed {"installed_is_the_archive_executable": true}
+  local_history_is_owner_only: ok; observed {"directories": {".config/heimdall": "0700", ".local/state/heimdall": "0700"}, "home_mode": "700", "log_files": ["heimdall.log 3608 bytes"], "stores": 1}
+  expected: run2:home/.local/state/heimdall/backups/ssh_config.20261130T184417Z.orig: config_comment (raw): the user's own SSH configuration, or residue stated secret_material
+  expected: run2:home/.ssh/config: config_comment (raw): the user's own SSH configuration, or residue stated secret_material
+privacy-defaults rows:
+  Usage data, telemetry (docs/security/privacy-defaults.md:9): ok [a33_privacy_usage_data_telemetry]
+    checked: run 2: no packet left loopback (nothing was sent anywhere)
+    checked: both runs: no Heimdall process held an IPv4 or IPv6 socket
+    checked: both runs: every loopback flow is the journey's ssh, or a name lookup by another program
+    checked: the archive's configuration schema has no telemetry or usage-data setting ('nothing to turn off')
+    not checked: data collected locally for a later upload is not separately looked for: the store and logs scans look for this run's canaries, not for usage counters
+  Network connections made by Heimdall itself (docs/security/privacy-defaults.md:10): ok [a33_privacy_network_connections_made_by_heimdall_itself]
+    checked: both runs: no Heimdall process held an IPv4 or IPv6 socket in any state
+    checked: run 2: no packet left loopback, and the kernel counted none sent
+    checked: both runs: every loopback flow is the user's ssh to the fixture sshd (or a lookup by another program)
+    checked: the user's ssh connects as before: the journey's login and connect steps passed
+    not checked: a socket opened and closed between two 0.1 s samples is not attributed to its process; the capture still sees every packet it sends, on every interface, and an attempt to an address off the internal network fails in the kernel before any packet, which only a name lookup (seen on loopback) precedes
+  Listening network ports (docs/security/privacy-defaults.md:11): ok [a33_privacy_listening_network_ports]
+    checked: both runs: no TCP socket listening and no UDP socket bound, beyond the named fixture endpoints
+    checked: both runs: Heimdall's control endpoint is a Unix socket under the account home, owner-only
+  Recording of commands, output or keystrokes (docs/security/privacy-defaults.md:12): ok [a33_privacy_recording_of_commands_output_or_keystrokes]
+    checked: both runs: a session through the alias, a `heimdall run` and an interactive `heimdall connect` carried canaries in their command, argument vector, keystrokes and output; none is in Heimdall's store (also read through SQLite), logs, configuration or runtime files, in the rest of the account's files, in new files under /tmp, /var/tmp, /dev/shm and /run, or in the product's kept outputs
+    checked: the scan reads the store: its control (the provider key's public blob) was found there
+    not checked: memory is not inspected: a recording held only in a process's memory is not observable on disk
+  Reachability through a relay or peer-to-peer transport (docs/security/privacy-defaults.md:13): ok [a33_privacy_reachability_through_a_relay_or_peer_to_peer_transport]
+    checked: both runs: no transport endpoint key, exposure consent, paired client or invitation in the store; no route names the transport; the stop preview lists no served transport or runner; no Heimdall UDP socket
+    checked: run 2: no packet left loopback
+    not checked: the platform key store (Secret Service) is not inspected: the M08 container has none; the store's transport_keys table is the product's record of every endpoint key it made
+  Plug-ins, helpers or skills installed or loaded automatically (docs/security/privacy-defaults.md:14): ok [a33_privacy_plug_ins_helpers_or_skills_installed_or_loaded_automatically]
+    checked: both runs: every Heimdall process mapped only a Heimdall executable and the libraries tools/packaging/verify_artifact.py allows (and the C library's name-service modules)
+    checked: both runs: every child of a Heimdall process is Heimdall or a system program (ssh)
+    checked: both runs: no skill file, agent directory, file copied out of the archive, or other executable in the account's files or the new world-writable files
+    not checked: a child that exits before its executable is read is listed by name (children_exited_before_identified), not judged; a file it would run is still covered by the executable check
+    not checked: macOS and Windows installs are not audited here (the defaults audit is the Linux container's, m08-plan section 7.3)
+  Update checks and self-update (docs/security/privacy-defaults.md:15): ok [a33_privacy_update_checks_and_self_update]
+    checked: run 2: no packet left loopback (no update check reached anything)
+    checked: both runs: no Heimdall process held a network socket
+    checked: both runs: the installed executable, while the runtime served, is the archive's executable
+    checked: both runs: no other executable appeared in the account's files or the new world-writable files
+    not checked: an update check made only on a network with a route out is not exercised: the audit has no route out by design; such a check would first show as a name lookup or a packet, which the capture sees
+  Local history (docs/security/privacy-defaults.md:16): ok [a33_privacy_local_history]
+    checked: both runs: Heimdall's directories are owner-only (0700) and the account's; the store is under ~/.local/state/heimdall; the log keeps at most heimdall.log and one previous file below the rotation size
+    checked: run 2: nothing left the machine
+    not checked: retention periods (seven days for settled operations and events, 30 or 37 days for expired-request markers, the ledger trim) need days of trusted time; they are the unit tests' (the doc's Local retention links: crates/runtime/src/config.rs, crates/app/src/operations.rs, crates/store/src/lib.rs, crates/domain/src/idempotency.rs, crates/stategen/src/ledger.rs)
+  Support bundles (docs/security/privacy-defaults.md:17): ok [a33_privacy_support_bundles]
+    checked: both runs: no support bundle, inverse map, recovery bundle or export bundle exists anywhere in the account's files or the new world-writable files (by the formats the product's source declares)
+    checked: both runs: the support bundle preview ran and wrote nothing, and its output holds no canary
+    checked: run 2: nothing was sent
+    not checked: 'kept as local files: the bundle, and beside it the map' is the written bundle's behaviour, which the first journey never asks for; A33's support bundle rows test it (e2e_support_bundle, adversarial_support_bundle_redaction)
+### a33-defaults-audit
+test a33_defaults_run1_no_network_containers_unprivileged_no_published_port ... ok
+test a33_defaults_run1_no_network_first_journey_completes ... ok
+test a33_defaults_run1_no_network_observer_complete ... ok
+test a33_defaults_run2_internal_network_containers_unprivileged_no_published_port ... ok
+test a33_defaults_run2_internal_network_first_journey_completes ... ok
+test a33_defaults_run2_internal_network_observer_complete ... ok
+test a33_defaults_run2_no_packet_leaves_loopback ... ok
+test a33_defaults_no_listening_tcp_or_udp_socket ... ok
+test a33_defaults_no_heimdall_network_socket ... ok
+test a33_defaults_loopback_traffic_explained ... ok
+test a33_defaults_control_endpoint_is_per_user ... ok
+test a33_defaults_store_and_logs_hold_no_session_content ... ok
+test a33_defaults_account_files_hold_no_canary ... ok
+test a33_defaults_transport_off_until_asked_for ... ok
+test a33_defaults_no_bundle_until_asked_for ... ok
+test a33_defaults_no_extension_loads ... ok
+test a33_defaults_no_self_update ... ok
+test a33_defaults_local_history_is_owner_only ... ok
+test a33_privacy_usage_data_telemetry ... ok
+test a33_privacy_network_connections_made_by_heimdall_itself ... ok
+test a33_privacy_listening_network_ports ... ok
+test a33_privacy_recording_of_commands_output_or_keystrokes ... ok
+test a33_privacy_reachability_through_a_relay_or_peer_to_peer_transport ... ok
+test a33_privacy_plug_ins_helpers_or_skills_installed_or_loaded_automatically ... ok
+test a33_privacy_update_checks_and_self_update ... ok
+test a33_privacy_local_history ... ok
+test a33_privacy_support_bundles ... ok
+test a33_privacy_rows_all_mapped ... ok
+defaults-audit: PASS

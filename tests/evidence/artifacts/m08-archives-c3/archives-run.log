@@ -1,0 +1,6 @@
+== aarch64-apple-darwin start 2026-11-30T18:25:45Z load { 4.47 4.98 7.84 }
+== aarch64-apple-darwin exit 0 2026-11-30T18:32:04Z
+== aarch64-unknown-linux-gnu start 2026-11-30T18:32:04Z load { 22.01 12.40 9.94 }
+== aarch64-unknown-linux-gnu exit 0 2026-11-30T18:41:42Z
+== x86_64-unknown-linux-gnu start 2026-11-30T18:41:42Z load { 11.90 17.20 15.32 }
+== x86_64-unknown-linux-gnu exit 0 2026-11-30T18:50:21Z

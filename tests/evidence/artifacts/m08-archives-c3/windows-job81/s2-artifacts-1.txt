@@ -1,0 +1,7 @@
+release-artifacts listing (name size sha256):
+heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.build-record.json 1974 0ed26fb43aa9822dfa596e8bb54dd3bbfd873e392bfe9b760dbeb4f61c97ca61
+heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.cdx.json 154814 47c97954fcb21d464247d9847eb158a6b547ea2e76067b6f322ec6718fd6f025
+heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.zip 25335612 e1745ce096d1cd2d785c991e75874c4dad24f2f525aa45314c22c3d1461d2c26
+SHA256SUMS 358 65f533f57530b0ceeea6b6a0e888a58ecfb76df0edbeabf27517f298216b7d73
+zip: target\release-artifacts\heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.zip size=25335612 sha256=e1745ce096d1cd2d785c991e75874c4dad24f2f525aa45314c22c3d1461d2c26
+build record: target\release-artifacts\heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.build-record.json sha256=0ed26fb43aa9822dfa596e8bb54dd3bbfd873e392bfe9b760dbeb4f61c97ca61

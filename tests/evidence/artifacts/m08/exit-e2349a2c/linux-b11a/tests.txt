@@ -1,0 +1,311 @@
+### e2e_delegation_m05
+
+running 5 tests
+test probe_process_entry ... ok
+test parent_binding_flags_are_validated_before_any_runtime_contact ... ok
+test wider_or_longer_request_launches_nothing ... ok
+test a_standalone_delegate_then_run_parent_binding_under_its_request_id_is_refused ... ok
+test run_parent_binding_gives_the_worker_only_the_child_endpoint ... ok
+
+successes:
+
+successes:
+    a_standalone_delegate_then_run_parent_binding_under_its_request_id_is_refused
+    parent_binding_flags_are_validated_before_any_runtime_contact
+    probe_process_entry
+    run_parent_binding_gives_the_worker_only_the_child_endpoint
+    wider_or_longer_request_launches_nothing
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.81s
+
+### e2e_delegation_m05 exit=0
+### e2e_dev_home_guard
+
+running 2 tests
+test the_escape_variable_lets_it_through ... ok
+test a_debug_build_refuses_the_account_home_without_touching_anything ... ok
+
+successes:
+
+successes:
+    a_debug_build_refuses_the_account_home_without_touching_anything
+    the_escape_variable_lets_it_through
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+### e2e_dev_home_guard exit=0
+### e2e_enroll_m03
+
+running 102 tests
+test abandon_from_outcome_unknown_remove_unknown_and_rollback_pending ... ok
+test a10_narrow_certificate_refused_on_other_host_system_form ... ok
+test a10_narrow_certificate_refused_on_other_host_account_form ... ok
+test abandoned_with_late_write_removed_before_not_after_keeps_residual ... ok
+test absence_verify_before_not_after_keeps_late_write ... ok
+test an_over_bound_enrollment_target_is_refused_and_changes_nothing ... ok
+test ca_retirement_refused_until_every_enrollment_final_or_abandoned ... ok
+test cli_killed_during_append_step_leaves_outcome_unknown ... ok
+test client_change_triggers_prompt_reverification ... ok
+test e5_rotation_keeps_projection_and_adds_issuing_ca ... ok
+test enroll_account_approval_records_lock_disclosure_acknowledgement_once ... ok
+test enroll_noninteractive_provider_interaction_refused_before_write ... ok
+test enroll_password_only_account_refused_existing_access_kind_unsupported ... ok
+test enroll_preview_apply_verify_setup_apply_ensure_ssh ... ok
+test enroll_reconcile_applied ... ok
+test abandoned_with_late_write_removed_after_not_after_clears_residual has been running for over 60 seconds
+test absence_verify_after_not_after_observing_absence_clears_late_write has been running for over 60 seconds
+test absence_verify_observing_line_present_keeps_late_write has been running for over 60 seconds
+test enroll_reconcile_approval_lapsed has been running for over 60 seconds
+test abandoned_with_late_write_removed_after_not_after_clears_residual ... ok
+test absence_verify_after_not_after_observing_absence_clears_late_write ... ok
+test enroll_reconcile_unreachable ... ok
+test absence_verify_observing_line_present_keeps_late_write ... ok
+test enroll_requires_attended_decision ... ok
+test enroll_remove_lists_affected_grants_and_degrades_them ... ok
+test enroll_same_key_replays_different_params_conflict ... ok
+test enroll_second_for_same_pair_and_ca_already_enrolled ... ok
+test enroll_restart_leaves_operation_unresolved_and_reported ... ok
+test enrollment_result_next_discloses_slot_free ... ok
+test enroll_system_form_manual_apply_verify_and_manual_removal_with_absence_check ... ok
+test evidence_invalidated_on_host_key_or_client_change ... ok
+test fence::acquisition_waits_for_in_flight_activation ... ok
+test ensure_scope_minimum_refused_before_any_pass ... ok
+test fence::activation_refused_while_fence_is_being_acquired ... ok
+test fence::cancelled_verification_leader_with_a_pending_result_write_is_never_repeated ... ok
+test fence::deferred_verification_is_not_duplicated_by_step_and_reconcile ... ok
+test fence::concurrent_reverification_resumes_run_one_verification ... ok
+test fence::deferred_verification_runs_after_the_fence_lifts ... ok
+test enroll_reconcile_approval_lapsed ... ok
+test fence::recheck2_deferred_verification_is_not_duplicated_by_two_steps ... ok
+test fence::recheck_allowed_step_result_does_not_start_new_issuance_under_fence ... ok
+test fence::recheck_direct_admission_refused_under_uninstall_fence ... ok
+test fence::recheck_direct_issuer_request_refused_under_uninstall_fence ... ok
+test fence::recheck_verification_reservation_refused_under_uninstall_fence ... ok
+test fence::recheck3_fence_holder_can_finish_own_verification ... ok
+test fence::verification_fence_refusal_is_returned_and_changes_no_evidence ... ok
+test fence_audit_keeps_signals_sent_on_unproven ... ok
+test fence::verification_result_write_records_only_the_run_it_started_from ... ok
+test foreign_removal_approved_planned_to_removing ... ok
+test foreign_removal_denied_withdrawn_nothing_remote ... ok
+test fence::refused_reverification_is_resumed_once_after_the_fence_lifts ... ok
+test foreign_removal_from_second_installation_with_different_catalog ... ok
+test foreign_removal_held_recovery_by_new_decision_or_abandon ... ok
+test fence_unproven_never_unlocks_and_counts_attempt ... ok
+test foreign_removal_refuses_bundle_host_mismatch ... ok
+test foreign_removal_held_reuse_needs_the_exact_descriptor ... ok
+test foreign_removal_refuses_non_concrete_recorded_endpoint ... ok
+test foreign_removal_refuses_redacted_bundle_and_line_hash_mismatch ... ok
+test foreign_removal_lost_reply_reconciled_by_marker ... ok
+test foreign_removal_system_form_manual_route_never_reported_removed ... ok
+test foreign_system_form_abandon_keeps_pending_until_line_removed ... ok
+test foreign_system_form_cancel_after_ca_not_held_never_planned_or_withdrawn ... ok
+test held_host_key_change_needs_target_reapproval_with_key_diff ... ok
+test held_removal_with_freshly_evaluated_target ... ok
+test held_evidence_hold_reverifies_on_owner_request ... ok
+test inconclusive_reverification_after_client_change_keeps_scope_unknown ... ok
+test initial_verification_retry_under_open_apply_via_reconcile ... ok
+test journal_never_stores_foreign_registry_bytes ... ok
+test journal_never_stores_marker_bearing_foreign_lines ... ok
+test late_write_present_check_reports_late_write_present_and_keeps_residual ... ok
+test late_write_cleared_record_is_no_longer_an_outstanding_obligation ... ok
+test manual_removal_cancel_returns_to_origin_state_and_evidence ... ok
+test managed_ensure_result_carries_d8_connection_policy_graceful_and_strict ... ok
+test initial_verification_failure_after_approval_lapsed_holds ... ok
+test recheck_manual_recovered_last_removal_drops_issuing_ca ... ok
+test recheck_manual_recovered_withdrawn_removal_clears_residual ... ok
+test reconcile_terminates_stale_holder_then_redispatches ... ok
+test reconcile_after_manual_recovery_classifies_without_redispatch ... ok
+test reenroll_after_abandoned_uses_new_marker_old_residual_listed ... ok
+test removal_finding_the_line_gone_is_finished_once_by_two_steps ... ok
+test removing_old_enrollment_keeps_ca_while_a_newer_verified_one_trusts_it ... ok
+test removing_the_last_enrollment_under_a_ca_drops_it_from_the_issuing_set ... ok
+test removing_withdrawn_residual_keeps_ca_while_a_newer_verified_one_trusts_it ... ok
+test rotation_and_removal_with_every_managed_binding_released_and_issuer_unavailable ... ok
+test routed_enrollment_held_on_a_changed_final_key_and_never_verified_around_its_route ... ok
+test second_step_refused_while_one_outstanding ... ok
+test step_refused_when_route_changed_after_approval ... ok
+test step_result_timeout_marks_mutation_uncertain_and_read_retryable ... ok
+test step_result_with_wrong_token_refused_nothing_recorded ... ok
+test rotation_two_accounts_one_unreachable ... ok
+test system_form_cancel_from_manual_pending_keeps_entry_until_absence_verified ... ok
+test supervisor_reverifies_before_freshness_lapses ... ok
+test system_form_never_reported_removed_without_absence_check ... ok
+test target_change_failure_or_inconclusive_keeps_approved_target_and_held ... ok
+test target_change_pass_replaces_approved_target_atomically ... ok
+test target_change_pins_come_from_proposed_target ... ok
+test verification_authority_apply_initial_needs_its_own_approval_and_stage ... ok
+test verification_authority_system_absence_own_stage ... ok
+test verification_authority_target_change_needs_its_own_decision_and_stage ... ok
+test verification_refused_by_the_issuer_before_any_login_is_unclassified ... ok
+test verification_session_dropped_on_every_exit_path ... ok
+test withdrawn_with_late_write_remove_removes_exactly_that_line_and_clears_residual ... ok
+test withdrawn_without_late_write_refuses_remove ... ok
+test enroll_reconcile_not_applied_within_validity has been running for over 60 seconds
+test reconcile_redispatch_requires_attended_session has been running for over 60 seconds
+test enroll_reconcile_not_applied_within_validity ... ok
+test uncertain_append_left_for_withdrawn_keeps_late_write_residual has been running for over 60 seconds
+test reconcile_redispatch_requires_attended_session ... ok
+test uncertain_append_left_for_withdrawn_keeps_late_write_residual ... ok
+
+successes:
+
+successes:
+    a10_narrow_certificate_refused_on_other_host_account_form
+    a10_narrow_certificate_refused_on_other_host_system_form
+    abandon_from_outcome_unknown_remove_unknown_and_rollback_pending
+    abandoned_with_late_write_removed_after_not_after_clears_residual
+    abandoned_with_late_write_removed_before_not_after_keeps_residual
+    absence_verify_after_not_after_observing_absence_clears_late_write
+    absence_verify_before_not_after_keeps_late_write
+    absence_verify_observing_line_present_keeps_late_write
+    an_over_bound_enrollment_target_is_refused_and_changes_nothing
+    ca_retirement_refused_until_every_enrollment_final_or_abandoned
+    cli_killed_during_append_step_leaves_outcome_unknown
+    client_change_triggers_prompt_reverification
+    e5_rotation_keeps_projection_and_adds_issuing_ca
+    enroll_account_approval_records_lock_disclosure_acknowledgement_once
+    enroll_noninteractive_provider_interaction_refused_before_write
+    enroll_password_only_account_refused_existing_access_kind_unsupported
+    enroll_preview_apply_verify_setup_apply_ensure_ssh
+    enroll_reconcile_applied
+    enroll_reconcile_approval_lapsed
+    enroll_reconcile_not_applied_within_validity
+    enroll_reconcile_unreachable
+    enroll_remove_lists_affected_grants_and_degrades_them
+    enroll_requires_attended_decision
+    enroll_restart_leaves_operation_unresolved_and_reported
+    enroll_same_key_replays_different_params_conflict
+    enroll_second_for_same_pair_and_ca_already_enrolled
+    enroll_system_form_manual_apply_verify_and_manual_removal_with_absence_check
+    enrollment_result_next_discloses_slot_free
+    ensure_scope_minimum_refused_before_any_pass
+    evidence_invalidated_on_host_key_or_client_change
+    fence::acquisition_waits_for_in_flight_activation
+    fence::activation_refused_while_fence_is_being_acquired
+    fence::cancelled_verification_leader_with_a_pending_result_write_is_never_repeated
+    fence::concurrent_reverification_resumes_run_one_verification
+    fence::deferred_verification_is_not_duplicated_by_step_and_reconcile
+    fence::deferred_verification_runs_after_the_fence_lifts
+    fence::recheck2_deferred_verification_is_not_duplicated_by_two_steps
+    fence::recheck3_fence_holder_can_finish_own_verification
+    fence::recheck_allowed_step_result_does_not_start_new_issuance_under_fence
+    fence::recheck_direct_admission_refused_under_uninstall_fence
+    fence::recheck_direct_issuer_request_refused_under_uninstall_fence
+    fence::recheck_verification_reservation_refused_under_uninstall_fence
+    fence::refused_reverification_is_resumed_once_after_the_fence_lifts
+    fence::verification_fence_refusal_is_returned_and_changes_no_evidence
+    fence::verification_result_write_records_only_the_run_it_started_from
+    fence_audit_keeps_signals_sent_on_unproven
+    fence_unproven_never_unlocks_and_counts_attempt
+    foreign_removal_approved_planned_to_removing
+    foreign_removal_denied_withdrawn_nothing_remote
+    foreign_removal_from_second_installation_with_different_catalog
+    foreign_removal_held_recovery_by_new_decision_or_abandon
+    foreign_removal_held_reuse_needs_the_exact_descriptor
+    foreign_removal_lost_reply_reconciled_by_marker
+    foreign_removal_refuses_bundle_host_mismatch
+    foreign_removal_refuses_non_concrete_recorded_endpoint
+    foreign_removal_refuses_redacted_bundle_and_line_hash_mismatch
+    foreign_removal_system_form_manual_route_never_reported_removed
+    foreign_system_form_abandon_keeps_pending_until_line_removed
+    foreign_system_form_cancel_after_ca_not_held_never_planned_or_withdrawn
+    held_evidence_hold_reverifies_on_owner_request
+    held_host_key_change_needs_target_reapproval_with_key_diff
+    held_removal_with_freshly_evaluated_target
+    inconclusive_reverification_after_client_change_keeps_scope_unknown
+    initial_verification_failure_after_approval_lapsed_holds
+    initial_verification_retry_under_open_apply_via_reconcile
+    journal_never_stores_foreign_registry_bytes
+    journal_never_stores_marker_bearing_foreign_lines
+    late_write_cleared_record_is_no_longer_an_outstanding_obligation
+    late_write_present_check_reports_late_write_present_and_keeps_residual
+    managed_ensure_result_carries_d8_connection_policy_graceful_and_strict
+    manual_removal_cancel_returns_to_origin_state_and_evidence
+    recheck_manual_recovered_last_removal_drops_issuing_ca
+    recheck_manual_recovered_withdrawn_removal_clears_residual
+    reconcile_after_manual_recovery_classifies_without_redispatch
+    reconcile_redispatch_requires_attended_session
+    reconcile_terminates_stale_holder_then_redispatches
+    reenroll_after_abandoned_uses_new_marker_old_residual_listed
+    removal_finding_the_line_gone_is_finished_once_by_two_steps
+    removing_old_enrollment_keeps_ca_while_a_newer_verified_one_trusts_it
+    removing_the_last_enrollment_under_a_ca_drops_it_from_the_issuing_set
+    removing_withdrawn_residual_keeps_ca_while_a_newer_verified_one_trusts_it
+    rotation_and_removal_with_every_managed_binding_released_and_issuer_unavailable
+    rotation_two_accounts_one_unreachable
+    routed_enrollment_held_on_a_changed_final_key_and_never_verified_around_its_route
+    second_step_refused_while_one_outstanding
+    step_refused_when_route_changed_after_approval
+    step_result_timeout_marks_mutation_uncertain_and_read_retryable
+    step_result_with_wrong_token_refused_nothing_recorded
+    supervisor_reverifies_before_freshness_lapses
+    system_form_cancel_from_manual_pending_keeps_entry_until_absence_verified
+    system_form_never_reported_removed_without_absence_check
+    target_change_failure_or_inconclusive_keeps_approved_target_and_held
+    target_change_pass_replaces_approved_target_atomically
+    target_change_pins_come_from_proposed_target
+    uncertain_append_left_for_withdrawn_keeps_late_write_residual
+    verification_authority_apply_initial_needs_its_own_approval_and_stage
+    verification_authority_system_absence_own_stage
+    verification_authority_target_change_needs_its_own_decision_and_stage
+    verification_refused_by_the_issuer_before_any_login_is_unclassified
+    verification_session_dropped_on_every_exit_path
+    withdrawn_with_late_write_remove_removes_exactly_that_line_and_clears_residual
+    withdrawn_without_late_write_refuses_remove
+
+test result: ok. 102 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 226.50s
+
+### e2e_enroll_m03 exit=0
+### e2e_environment_cli_m06
+
+running 4 tests
+test m06_help_goldens ... ok
+test show_key_creates_k_mgmt_once_and_a_locked_store_refuses ... ok
+test oversized_authority_report_wording_is_shown_by_status_and_doctor ... ok
+test environment_commands_use_the_controller_records_under_the_instance_lock ... ok
+
+successes:
+
+successes:
+    environment_commands_use_the_controller_records_under_the_instance_lock
+    m06_help_goldens
+    oversized_authority_report_wording_is_shown_by_status_and_doctor
+    show_key_creates_k_mgmt_once_and_a_locked_store_refuses
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+
+### e2e_environment_cli_m06 exit=0
+### e2e_environment_runner_m06
+
+running 9 tests
+test driver_e2e::the_controllers_runtime_hosts_the_driver_and_reports_through_environment_status ... ok
+test a_controller_reaches_a_real_runner_through_its_management_line ... ok
+test driver_e2e::a_forwarded_ensure_reaches_onward_ssh_from_the_runner_with_the_controller_stopped ... ok
+test driver_e2e::the_driver_issues_revokes_while_disconnected_and_resynchronizes ... ok
+test the_bootstrap_offers_to_start_the_runner_runtime_in_its_attended_session ... ok
+test remote_init_refuses_and_reports_what_it_never_changes ... ok
+test the_bridge_refuses_a_session_with_a_terminal_or_a_forwarded_agent ... ok
+test the_runners_sshd_policy_reaches_the_runner_and_gates_limited_roles ... ok
+test driver_e2e::a_controller_policy_naming_the_runner_issues_for_a_runner_originated_grant ... ok
+
+successes:
+
+---- the_bootstrap_offers_to_start_the_runner_runtime_in_its_attended_session stdout ----
+m06 observation: bootstrap runtime-offer: declined=not_started_next_step_named accepted=started_in_session_serving running=stated_no_offer by_hand=no_offer
+
+
+successes:
+    a_controller_reaches_a_real_runner_through_its_management_line
+    driver_e2e::a_controller_policy_naming_the_runner_issues_for_a_runner_originated_grant
+    driver_e2e::a_forwarded_ensure_reaches_onward_ssh_from_the_runner_with_the_controller_stopped
+    driver_e2e::the_controllers_runtime_hosts_the_driver_and_reports_through_environment_status
+    driver_e2e::the_driver_issues_revokes_while_disconnected_and_resynchronizes
+    remote_init_refuses_and_reports_what_it_never_changes
+    the_bootstrap_offers_to_start_the_runner_runtime_in_its_attended_session
+    the_bridge_refuses_a_session_with_a_terminal_or_a_forwarded_agent
+    the_runners_sshd_policy_reaches_the_runner_and_gates_limited_roles
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 34.17s
+
+### e2e_environment_runner_m06 exit=0
+all-tests-exit=0

@@ -1,0 +1,3 @@
+2026-12-01T04:53:51Z round r1 start: run 5400 all
+2026-12-01T04:53:53Z check: volume 5106445 KiB (stop line 26214400), VM free 40830396 KiB, soak running
+2026-12-01T04:54:14Z ABORTED attempt 1: the driver ran under the agent's 2 h background limit; stopped it, then the orphaned container angry_euclid (image 404db6bb, created 04:53:51Z) by exact name after ~15 s; it wrote no results line; gitedit_scan and sshconf_parse corpora gained entries (1040 and 744 files) in those seconds; no artifacts

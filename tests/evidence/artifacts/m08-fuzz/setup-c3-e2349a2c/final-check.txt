@@ -1,0 +1,25 @@
+shared names: 230; not equal to the root lock (version+checksum): 0
+fuzz-only names: 4
+  arbitrary 1.5.0 unchanged
+  heimdall-fuzz 0.0.0 unchanged
+  jobserver 0.1.35 unchanged
+  libfuzzer-sys 0.4.13 unchanged
+entries changed by the pins: 49 ; beyond the 32 names: ['async-recursion', 'async-trait', 'cipher', 'defmt-macros', 'digest', 'futures-macro', 'ref-cast-impl', 'schemars_derive', 'secret-service', 'serde_derive', 'serde_derive_internals', 'serde_repr', 'thiserror-impl', 'tokio-macros', 'zbus_macros', 'zvariant_derive', 'zvariant_utils']
+  async-recursion 1.2.0: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  async-trait 0.1.92: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  cipher 0.5.2: version/source/checksum unchanged; only dependency references changed: ['inout'] (all pinned names)
+  defmt-macros 1.2.0: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  digest 0.11.3: version/source/checksum unchanged; only dependency references changed: ['const-oid'] (all pinned names)
+  futures-macro 0.3.34: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  ref-cast-impl 1.0.27: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  schemars_derive 1.2.3: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  secret-service 5.2.0: version/source/checksum unchanged; only dependency references changed: ['aes'] (all pinned names)
+  serde_derive 1.0.229: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  serde_derive_internals 0.30.0: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  serde_repr 0.1.21: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  thiserror-impl 2.0.21: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  tokio-macros 2.7.2: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  zbus_macros 5.19.0: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  zvariant_derive 5.15.1: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+  zvariant_utils 4.2.0: version/source/checksum unchanged; only dependency references changed: ['syn'] (all pinned names)
+orchestrator's count: 230 shared names, 245 entries, all in the root lock (version+checksum); 4 fuzz-only crates unchanged

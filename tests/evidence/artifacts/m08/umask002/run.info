@@ -1,0 +1,15 @@
+head 1ea75c306b2e0ae957191df7a71fe050f9694156 start 2026-12-01T03:23:42Z
+set-1 exit 101: -p heimdall-localenv
+set-2 exit 0: -p heimdall-adapters --test integration_managed_adapter
+set-3 exit 0: -p heimdall-runtime --test integration_runtime_m03
+set-4 exit 0: -p heimdall-runtime --test integration_runner_history_m08 --test integration_request_epoch
+set-5 exit 0: -p heimdall-issuer --test adversarial_issuer_reservation_replay
+set-6 exit 0: -p heimdall-remote --test adversarial_m08_fuzz_seeds
+set-7 exit 0: -p heimdall-transport-iroh --test adversarial_m08_fuzz_seeds_iroh
+set-8 exit 0: -p heimdall-credential --test adversarial_stale_signing_handle
+set-9 exit 0: -p heimdall-stategen --test adversarial_stategen_switch_faults
+set-10 exit 0: -p heimdall-store --test adversarial_store_generations
+set-11 exit 0: -p heimdall-support --test adversarial_support_bundle_redaction
+set-12 exit 0: -p heimdall --test e2e_request_epoch --test e2e_store_generations --test e2e_support_bundle
+end 2026-12-01T03:50:44Z
+set-1b exit 101: -p heimdall-localenv --no-fail-fast (the rest of set-1's targets after its first failure; a first attempt was terminated in heavy-gate's wait by a T3 restart, before cargo ran)

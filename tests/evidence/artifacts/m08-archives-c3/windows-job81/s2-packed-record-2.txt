@@ -1,0 +1,3 @@
+member: heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc/BUILD-RECORD.json
+commit: e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39
+outputs: [{"path":"heimdall.exe","sha256":"fffea68c0f9f3b147fd4ed91457673ef3cd8c610c30ef1d56b60b81c1165d560","size":34758656},{"path":"linux-x86_64/heimdall","sha256":"e89e5a6837346e7b61884e9eb7789d1035066c39cf3358ff41dd8015a6c16e5f","size":27794464}]

@@ -1,0 +1,7 @@
+PIN(pass 2) wasm-bindgen 0.2.130->0.2.129: skipped, wasm-bindgen@0.2.130 no longer in the lock (moved by an earlier pin)
+PIN(pass 2) wasm-bindgen-macro 0.2.130->0.2.129: skipped, wasm-bindgen-macro@0.2.130 no longer in the lock (moved by an earlier pin)
+PIN(pass 2) wasm-bindgen-macro-support 0.2.130->0.2.129: skipped, wasm-bindgen-macro-support@0.2.130 no longer in the lock (moved by an earlier pin)
+PIN(pass 2) wasm-bindgen-shared 0.2.130->0.2.129: skipped, wasm-bindgen-shared@0.2.130 no longer in the lock (moved by an earlier pin)
+PIN(pass 2) PIN toml_datetime->1.1.3+spec-1.1.0->1.1.2+spec-1.1.0: exit 101: skipped, PIN@toml_datetime no longer in the lock (moved by an earlier pin)
+PIN(pass 2) zerocopy-derive 0.8.64->0.8.63: skipped, zerocopy-derive@0.8.64 no longer in the lock (moved by an earlier pin)
+PIN(pass 2) toml_datetime 1.1.3+spec-1.1.0->1.1.2+spec-1.1.0: exit 0

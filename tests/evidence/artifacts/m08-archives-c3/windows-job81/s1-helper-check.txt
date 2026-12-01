@@ -1,0 +1,4 @@
+provenance: verified Linux x86-64 WSL helper (sha256 e89e5a683734…)
+provenance: WSL helper commit e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39
+provenance: WSL helper target x86_64-unknown-linux-gnu
+provenance: WSL helper features --no-default-features

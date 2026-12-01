@@ -1,0 +1,1 @@
+exit 0: RC-3.4 d2, the Windows controller journey (the same script as d1) with -WithoutProgramData and a fresh empty -Out; exit code from d2-controller-noprogdata.exit; tests.txt reads 10 passed, 0 failed

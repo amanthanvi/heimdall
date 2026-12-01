@@ -1,0 +1,56 @@
+test a31_old_archive_matches_the_external_index ... ok
+test a31_new_archive_matches_the_external_index ... ok
+fact archives=two
+test a31_archive_carries_its_install_script ... ok
+test a31_install_from_the_archive_alone ... ok
+test a31_install_edits_no_shell_profile ... ok
+test a31_install_does_not_touch_dot_ssh ... ok
+fact installed-version=heimdall 0.1.0-m01
+test fixture_sshd ... ok
+test a31_setup_apply ... ok
+test a31_alias_names_only_scratch_identities ... ok
+test a31_login_after_install ... ok
+test a31_connect_through_the_runtime ... ok
+test a33_fixture_session_through_the_alias ... ok
+fact a33-profile-create-code=OK
+fact a33-run-exit=0
+test a33_heimdall_run_session ... ok
+fact a33-connect-exit=0
+test a33_connect_session_with_keystrokes ... ok
+test a31_a_session_is_held_open ... ok
+test a31_environment_identity_readable ... ok
+test a31_runtime_pid_recorded ... ok
+test a31_update_is_refused_while_the_runtime_runs ... ok
+fact before-kill-db-bytes=4096 wal-bytes=2616232
+fact before-kill-alias-in-main-db-file=no
+fact before-kill-alias-in-wal-file=yes
+test a31_runtime_killed_without_a_clean_close ... ok
+fact after-kill-db-bytes=4096 wal-bytes=2616232
+test a31_update_keeps_the_previous_executable ... ok
+test a31_the_held_session_survives_the_update ... ok
+test a31_login_after_update ... ok
+test a31_connect_after_update ... ok
+test a31_update_keeps_the_environment_identity ... ok
+test a31_a_pre_migration_backup_exists ... ok
+fact backup=state.db.v14.backup bytes=749568 integrity ok user_version 14 rows_naming_the_destination 17 
+test a31_the_pre_migration_backup_holds_the_work_done_before_the_stop ... ok
+test a31_rollback_puts_the_previous_executable_back ... ok
+fact after-rollback-connect-code=STATE_UNAVAILABLE (exit 5)
+fact after-rollback-connect-reason=
+fact after-rollback-connect-message=this installation's kind cannot be read; nothing was launched
+fact after-rollback-status-code=SERVICE_UNAVAILABLE; message=no runtime is running; read-only commands do not start one (effectful commands start it on demand)
+fact after-rollback-doctor-code=OK
+fact after-rollback-recorded-processes-alive=0
+test a31_rollback_never_changes_the_environment_identity ... ok
+fact recorded-processes-alive-after-service-stop=0
+test a31_roll_forward_puts_the_newer_executable_back ... ok
+test a31_connect_after_roll_forward ... ok
+test a31_the_refused_rollback_changed_nothing ... ok
+fact uninstall-code=OK
+fact uninstall-remaining=[{'kind': 'backup', 'path_display': '~/.local/state/heimdall/backups/ssh_config.20261130T184306Z.orig', 'sensitivity': 'secret_material'}, {'kind': 'state_store', 'path_display': '~/.local/state/heimdall/generations/g-a992e90ecb31e09039a018b18f94ae68/state.db', 'sensitivity': 'authority_records'}, {
+test a31_uninstall_restores_the_users_ssh_config_byte_for_byte ... ok
+test a31_unrelated_alias_unchanged ... ok
+fact recorded-runtime-pids=3
+test a31_no_runtime_left_running ... ok
+test a33_kept_for_the_scan ... ok
+journey: PASS

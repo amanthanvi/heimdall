@@ -1,0 +1,26 @@
+sshconf_parse: not run
+gitedit_scan: not run
+agent_reply: not run
+control_frame: not run
+signing_request: not run
+userauth_request: not run
+registry_hm1: not run
+project_manifest: not run
+runtime_config: not run
+sshconf_eval: not run
+frame_codec: exit 0 2026-12-01T03:21:51Z secs=60 build=6ecb0473ed8eca49 | counted 60s (this build 60s, declared earlier 0s; all runs 60s) | cov: 98 ft: 416 corp: 73/10046b | execs 2442007 | last new input at #2371177 | last run cov 36 -> 98, ft 37 -> 416, new units 219 | findings 0 | stopping rule: not met
+registry_line: not run
+issuer_protocol: not run
+issuer_backup: not run
+known_hosts_match: not run
+runtime_instance: not run
+registry_script: not run
+remote_bridge: not run
+remote_join: not run
+sshd_policy: not run
+route_preident: not run
+iroh_policy: not run
+page_select: not run
+route_ssh_g: not run
+fuzz lock sha256: f370fe209434abef8dada8924b5adcf7a5f4ec816ae0fbce53cb4c324071969b
+build: 6ecb0473ed8eca49 linked-crates=crates/adapters,crates/app,crates/contract,crates/credential,crates/domain,crates/enroll,crates/ipc,crates/issuer,crates/localenv,crates/project,crates/registry,crates/remote,crates/runtime,crates/sshconf,crates/stategen,crates/store,crates/transport-iroh,crates/wsl toolchain-file=product-rust-toolchain.toml image=sha256:404db6bb61bcecd70bdb989ba8ff5e5e95698598e4efcbd3572d4affc88ab0a5 nightly=nightly-2026-11-15 rustc=rustc_1.102.0-nightly_(5f4effd57_2026-11-13) cargo-fuzz=0.13.2 rustflags=-Clink-arg=-fuse-ld=lld

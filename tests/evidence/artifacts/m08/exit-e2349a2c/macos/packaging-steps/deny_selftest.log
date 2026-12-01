@@ -1,0 +1,7 @@
+ok   the real workspace passes (exit 0)
+ok   the binary with the iroh feature passes (exit 0)
+ok   a permissive fixture passes (exit 0)
+ok   a copyleft crate is refused for its licence (exit 4)
+ok   webpki-roots under CDLA-Permissive-2.0 passes (the recorded exception) (exit 0)
+ok   another crate under CDLA-Permissive-2.0 is refused (exit 4)
+deny-selftest: PASS

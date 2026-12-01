@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# The m08-packaging-macos steps that do not read the records (9 of 12), at C3 in the clean C3 checkout.
+# Each line of steps.tsv: <step>\t<exit>\t<command>. Every step gets a scratch HOME and the Heimdall test
+# variables (no step runs a release heimdall; skill_lint runs the recorded debug build's --help only).
+set -u
+P=$HOME/.cache/hm-lead/rc/c4/packaging-macos; cd <home>/.t3/worktrees/heimdall/m08-rc-arch || exit 2
+[ "$(git rev-parse HEAD)" = e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39 ] && [ -z "$(git status --porcelain)" ] || { echo bad-tree; exit 2; }
+S=$(mktemp -d /tmp/hm-pkgmac.XXXXXX); mkdir -p "$S/home" "$S/hh" "$S/ssh"
+export HOME="$S/home" HEIMDALL_HOME="$S/hh" HEIMDALL_TEST_SSH_HOME="$S/ssh" HEIMDALL_TEST_SECRET_STORE=scratch \
+  HEIMDALL_TEST_MGMT_STORE="fixture-file:$S/mgmt" HEIMDALL_TEST_IROH_KEY_STORE="$S/iroh" TMPDIR=/tmp CARGO_BUILD_JOBS=4
+: >"$P/steps.tsv"
+step() { local name=$1; shift; "$@" >"$P/$name.log" 2>&1; local rc=$?; printf '%s\t%s\t%s\n' "$name" "$rc" "$*" >>"$P/steps.tsv"; }
+step install_selftest_sh sh tests/native/m08/lifecycle/install-selftest.sh
+step install_selftest_dash dash tests/native/m08/lifecycle/install-selftest.sh
+step verify_artifact_selftest python3 -I tools/packaging/verify_artifact.py --self-test
+step provenance_selftest python3 -I tools/packaging/provenance.py self-test
+step rebuild_compare_selftest python3 -I tools/packaging/rebuild_compare.py --self-test
+step payload_install_selftest_bash python3 -I tools/packaging/payload-install-selftest.py --shell bash
+step deny_selftest bash tools/packaging/deny-selftest.sh
+step docs_commands_check sh -c 'python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py'
+step skill_lint python3 -I tools/validation/skill_lint.py --heimdall target/debug/deps/heimdall-949373dcc7a6ee0e
+rm -rf "$S"; echo done >"$P/DONE"

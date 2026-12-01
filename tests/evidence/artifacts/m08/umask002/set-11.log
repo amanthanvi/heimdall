@@ -1,0 +1,26 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.32s
+     Running ../../tests/adversarial/support_bundle_redaction.rs (target/debug/deps/adversarial_support_bundle_redaction-064cab62e270eebe)
+
+running 16 tests
+test an_unreadable_store_reports_only_its_integrity_code ... ok
+test canaries_in_every_input_never_reach_the_bundle ... ok
+test labels_and_key_comments_stay_pseudonyms_with_inclusion ... ok
+test identifier_bearing_diagnostics_are_withheld_or_pseudonymized ... ok
+test previewed_bytes_are_the_written_bytes ... ok
+test bundle_holds_only_codes_safe_values_and_pseudonyms ... ok
+test the_fixture_wires_every_slot ... ok
+test free_text_is_never_exported ... ok
+test the_inverse_map_is_not_in_the_bundle ... ok
+test random_looking_path_segments_are_withheld_under_inclusion ... ok
+test unmarked_secrets_never_reach_the_bundle ... ok
+test split_and_multiline_key_material_never_reaches_the_bundle ... ok
+test bundle_is_plain_text_and_bounded ... ok
+test include_identifiers_never_bypasses_secret_checks ... ok
+test arbitrary_identifiers_are_pseudonymized_or_withheld ... ok
+test arbitrary_free_text_and_secrets_never_reach_the_bundle ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.83s
+

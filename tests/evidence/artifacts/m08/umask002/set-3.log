@@ -1,0 +1,67 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.90s
+     Running ../../tests/integration/runtime_m03.rs (target/debug/deps/integration_runtime_m03-604c707e2b9b5cb2)
+
+running 60 tests
+test config_refuses_lock_behavior_and_registry_path ... ok
+test inspect_destinations_carries_pair_preference ... ok
+test bounded_obligation_never_moves_on_uncertain_time ... ok
+test bounded_complete_only_record_removed ... ok
+test bounded_obligation_completes_after_measured_bound_on_safe_time ... ok
+test issuer_endpoint_kind_reserved_never_bound ... ok
+test issuer_crash::bind_endpoint_r3::existing_access_bind_result_unchanged_by_endpoint_wiring ... ok
+test installed_instances_become_lost_at_restart ... ok
+test bounded_obligation_consumes_no_attempt ... ok
+test capabilities_offered_after_activation ... ok
+test nominally_expired_obligation_keeps_record_grant_still_revoked ... ok
+test pending_instances_destroyed_at_restart_entries_still_counted ... ok
+test platform_start_time_uses_shared_parser_semantics_unchanged ... ok
+test procstat_comm_with_spaces_parentheses_and_newline ... ok
+test round2::managed_report_selection_follows_alias_classification ... ok
+test mixed_obligations_revoke_with_the_last_confirmation ... ok
+test lost_instance_grant_degraded_credential_reissue_pending ... ok
+test issuer_crash::bind_endpoint_r3::managed_bind_result_names_live_binding_endpoint ... ok
+test issuer_crash::issuer_crash_blocks_reissue_not_signing ... ok
+test issuer_crash::refused_activation_carries_issuer_store_reason ... ok
+test kept_cleanup_intents_retried_with_bounded_jittered_backoff ... ok
+test retirement_resumes_at_start_from_each_state ... ok
+test round2::windows_pipe_token_stable_across_runtime_restart ... ok
+test step_and_reconcile_refused_for_non_owner_role ... ok
+test setup_switch::r2f_r3::manual_mode_apply_counts_as_applied_with_diagnostic ... ok
+test timed_out_remote_effect_intent_retried_after_backoff ... ok
+test umask_anchors::umask_child_entry ... ok
+test setup_switch::r2f_r3::removed_destination_preference_returns_to_pending ... ok
+test umask_anchors::production_anchors_are_owner_only_under_umask_002 ... ok
+test w0_m03_requests_fail_closed_before_any_record ... ok
+test w0_new_decision_kinds_refused_not_consumed ... ok
+test setup_switch::r2f_r3::existing_preference_recorded_applied_when_its_rendering_commits ... ok
+test setup_switch::stale_preview_cannot_mark_pair_applied ... ok
+test unmeasured_obligation_becomes_nominally_expired_never_cleared ... ok
+test setup_switch::setup_rollback_or_existing_rendering_never_marks_managed_applied ... ok
+test w0_revision_5_requests_fail_closed_before_any_record ... ok
+test w0_open_enrollment_operations_stay_unresolved_at_restart ... ok
+test wave4::a_forward_wall_step_past_a_cutoff_ends_its_grant_at_the_next_poll ... ok
+test wave4::a_policy_cutoff_ends_its_grant_and_closes_its_connection_at_the_cutoff ... ok
+test wave4::a_preparing_grant_crossing_its_bound_after_the_tick_is_rechecked_and_ends ... ok
+test wave4::connections_close_routed_for_owner_only_with_event ... ok
+test wave4::inspect_connections_lists_owned_rows_owner_only ... ok
+test setup_switch::setup_apply_managed_rendering_marks_only_that_pair_applied ... ok
+test setup_switch::r2f_r3::unchanged_apply_still_commits_generation_and_preference ... ok
+test wave4::ended_grant_held_slot_cleared_by_its_generation ... ok
+test wave4::released_binding_held_slot_cleared_after_grant_ends ... ok
+test wave4::runtime_start_without_ca_starts_no_issuer ... ok
+test wave4::sweep_closes_ended_grants_connections_with_reason_once ... ok
+test wave4::small_forward_wall_steps_past_a_cutoff_end_its_grant_at_the_next_poll ... ok
+test w0_no_reachable_todo ... ok
+test wave4::w4_issuer_child_entry ... ok
+test wave5_r2::inspect_capabilities_reports_lock_behavior_disclosure_and_acknowledgement ... ok
+test wave5_r2::inspect_destinations_preference_connection_policy_uses_runtime_wording ... ok
+test wave4::shutdown_zeroizes_vault_and_stops_issuer ... ok
+test wave4::runtime_start_order_issuer_before_listen ... ok
+test wave4::service_stop_via_signal_fallback_still_zeroizes ... ok
+test wave4::teardown_r3::failed_start_after_issuer_unwinds_and_stops_it ... ok
+test wave4::teardown_r3::failed_start_after_managed_start_unwinds_and_stops_issuer ... ok
+test wave4::teardown_r3::dropped_started_service_stops_issuer_and_releases_vault ... ok
+test wave4::a_slow_pass_never_runs_the_next_pass_straight_after_it ... ok
+
+test result: ok. 60 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.97s
+

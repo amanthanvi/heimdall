@@ -1,0 +1,19 @@
+# CLI wording, group-writable SSH case (scratch homes; debug heimdall at d89c3268, src equal to C3)
+## ~/.ssh 0775, config 0664: setup preview --non-interactive
+OK
+Setup plan: apply (manual mode), plan digest 566d116de5e0c519ff0bc4b6a24e406570ad2ecb9a07663a717fc87e3df05c69
+Manual mode: Heimdall will not edit your file (unmanageable_file); add the include block yourself.
+File <scratch>/hh/config/ssh_config (managed_ssh): absent -> 61e47bd73ef9
+    +# heimdall managed ssh configuration (generated; do not edit)
+Needs no new decision: every affected state is one you consented to.
+json: {"schema_version": "1", "state": "succeeded", "code": "OK", "data": {"aliases": [], "consent": {"decision_required": false, "reasons": []}, "files": [{"after_sha256": "61e47bd73ef92ad7a05ee1e2034caf63bebff274f950651d4a0d76e079306644", "diff": "+# heimdall managed ssh configuration (generated; do not edit)\n", "path_display": "<scratch>/hh/config/ssh_config", "role": "managed_ssh"}], "findings": [], "intent": {"include_git": false, "kind": "apply"}, "manual_reasons": ["unmanageable_file"], "mode": "manual", "plan_digest": "566d116de5e0c519ff0bc4b6a24e406570ad2ecb9a07663a717fc87e3df05c69", "unaffected_names_checked": 0}, "warnings": [], "next": null}
+## control: ~/.ssh 0700, config 0600
+OK
+Setup plan: apply (automatic mode), plan digest 37817e53fc0bc102cb986213c99a21bd0745213d6e6e327200707e5fff99a6d1
+File <scratch>/hh/config/ssh_config (managed_ssh): absent -> 61e47bd73ef9
+    +# heimdall managed ssh configuration (generated; do not edit)
+File ~/.ssh/config (user_ssh): 2f12f70cf5d4 -> 6a3d26930a75
+    +# >>> heimdall managed include (id hm-dad5a12b65207a6a); remove with `heimdall setup rollback`
+    +Include "<scratch>/hh/config/ssh_config"
+    +# <<< heimdall managed include (id hm-dad5a12b65207a6a)
+Needs no new decision: every affected state is one you consented to.

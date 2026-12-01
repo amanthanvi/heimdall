@@ -1,0 +1,23 @@
+--- <home>/.cache/hm-lead/rc/c3-e2349a2c/fuzz/harness/run-campaign.c3.sh	2026-11-30 21:42:01
++++ <home>/.cache/hm-lead/rc/c3-e2349a2c/fuzz/harness/run-campaign.sh	2026-11-30 21:42:01
+@@ -28,7 +28,9 @@
+ 
+ # The base image, pinned by its index digest (Debian 13 slim, 2026-11-24; review M08-W2 re-check:
+ # a mutable tag sat outside the build identity). It is part of the identity below.
+-IMAGE="debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
++# Scratch copy (M08 C3 fuzz evidence): every step runs in a local image derived from the pinned
++# debian image plus the toolchain step's apt packages; see harness/image/Dockerfile.
++IMAGE="sha256:404db6bb61bcecd70bdb989ba8ff5e5e95698598e4efcbd3572d4affc88ab0a5"
+ NIGHTLY="nightly-2026-11-15"
+ CARGO_FUZZ="0.13.2"
+ RUSTUP_VERSION="1.29.3"
+@@ -38,7 +40,8 @@
+ # must not touch the campaign's volume.
+ VOLUME="${HM_FUZZ_VOLUME:-hm-m08-fuzz}"
+ case "$VOLUME" in hm-m08-fuzz|hm-m08-fuzz-[a-z0-9]*) ;; *) echo "run-campaign: HM_FUZZ_VOLUME must be hm-m08-fuzz or hm-m08-fuzz-<suffix>" >&2; exit 2 ;; esac
+-repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
++# Scratch copy: the copy lives outside the checkout, so the checkout is named here.
++repo="<home>/.t3/worktrees/heimdall/m08-fuzz-c3"
+ 
+ # target:max_len (just above each boundary's own cap, ADR-0014 section 2.1). M08 U1b's seven
+ # (boundaries 12 to 15): remote_bridge a 16 KiB hello plus one 1 MiB frame; remote_join and

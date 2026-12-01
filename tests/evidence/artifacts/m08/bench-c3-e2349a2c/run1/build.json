@@ -1,0 +1,18 @@
+{
+  "binary_sha256": "d23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b",
+  "commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+  "features": "--no-default-features",
+  "target": "aarch64-unknown-linux-gnu",
+  "toolchain": {
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "rustc": {
+      "LLVM version": "23.1.1",
+      "binary": "rustc",
+      "commit-date": "2026-10-13",
+      "commit-hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "release": "1.99.1"
+    }
+  },
+  "tree_clean": true
+}

@@ -1,0 +1,102 @@
+### e2e_request_epoch
+
+running 12 tests
+test environment_status_explains_a_controller_restore_hold ... ok
+test access_release_takes_a_request_id_and_its_epoch ... ok
+test clients_carry_the_epoch_with_a_kept_request_id_through_the_cli ... ok
+test rotating_exposure_disabled_by_restore_answers_the_restore_reason ... ok
+test run_parent_binding_reports_its_minted_request_id_with_the_epoch ... ok
+test run_reports_its_minted_request_id_with_the_epoch ... ok
+test stale_epoch_is_refused_before_any_write_through_the_cli ... ok
+test corrupt_store_stops_unsafe_operations_and_offers_recovery ... ok
+test state_status_reports_healthy_and_damaged_state_without_writes ... ok
+test state_status_lists_restore_holds_and_last_backup ... ok
+test status_chores_leave_the_stopped_store_byte_identical ... ok
+test stale_epoch_is_refused_before_any_write_through_the_wrapper ... ok
+
+successes:
+
+successes:
+    access_release_takes_a_request_id_and_its_epoch
+    clients_carry_the_epoch_with_a_kept_request_id_through_the_cli
+    corrupt_store_stops_unsafe_operations_and_offers_recovery
+    environment_status_explains_a_controller_restore_hold
+    rotating_exposure_disabled_by_restore_answers_the_restore_reason
+    run_parent_binding_reports_its_minted_request_id_with_the_epoch
+    run_reports_its_minted_request_id_with_the_epoch
+    stale_epoch_is_refused_before_any_write_through_the_cli
+    stale_epoch_is_refused_before_any_write_through_the_wrapper
+    state_status_lists_restore_holds_and_last_backup
+    state_status_reports_healthy_and_damaged_state_without_writes
+    status_chores_leave_the_stopped_store_byte_identical
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.80s
+
+### e2e_request_epoch exit=0
+### e2e_store_generations
+
+running 6 tests
+test moved_executable_is_a_doctor_finding_and_never_a_silent_break ... ok
+test stop_preview_lists_what_stopping_interrupts ... ok
+test uninstall_and_its_runtime_run_on_a_main_thread_stack_smaller_than_windows_default ... ok
+test older_build_on_newer_store_refuses_and_touches_nothing ... ok
+test uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings ... ok
+test connect_and_run_reach_the_runtime_from_a_store_an_update_left_at_an_older_schema ... ok
+
+successes:
+
+successes:
+    connect_and_run_reach_the_runtime_from_a_store_an_update_left_at_an_older_schema
+    moved_executable_is_a_doctor_finding_and_never_a_silent_break
+    older_build_on_newer_store_refuses_and_touches_nothing
+    stop_preview_lists_what_stopping_interrupts
+    uninstall_and_its_runtime_run_on_a_main_thread_stack_smaller_than_windows_default
+    uninstall_lists_backups_earlier_generations_previous_binary_and_remote_pairings
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.86s
+
+### e2e_store_generations exit=0
+### e2e_support_bundle
+
+running 16 tests
+test an_on_demand_start_refused_by_the_instance_lock_says_so_at_once ... ok
+test a_failed_preview_refuses_before_the_owner_is_asked ... ok
+test bundle_counts_see_state_that_is_only_in_the_write_ahead_log ... ok
+test bundle_works_with_a_corrupt_store ... ok
+test jsonschema_lite::tests::accepts_and_rejects_basic_shapes ... ok
+test jsonschema_lite::tests::one_of_requires_exactly_one_match ... ok
+test jsonschema_lite::tests::unique_items_detects_duplicates ... ok
+test jsonschema_lite::tests::unsupported_keywords_fail_loudly ... ok
+test a33_support_bundle_journey ... ok
+test neither_doctor_nor_the_bundle_holds_the_instance_lock_at_its_prompt ... ok
+test doctor_and_the_bundle_preview_write_nothing_into_a_stopped_home ... ok
+test the_bundles_doctor_pass_contacts_no_runtime ... ok
+test bundle_writes_nothing_without_the_command ... ok
+test the_bundles_json_data_validates_against_its_declared_schema ... ok
+test the_non_interactive_refusal_says_whether_the_bundle_was_shown ... ok
+test the_page_token_key_never_reaches_the_bundle ... ok
+
+successes:
+
+successes:
+    a33_support_bundle_journey
+    a_failed_preview_refuses_before_the_owner_is_asked
+    an_on_demand_start_refused_by_the_instance_lock_says_so_at_once
+    bundle_counts_see_state_that_is_only_in_the_write_ahead_log
+    bundle_works_with_a_corrupt_store
+    bundle_writes_nothing_without_the_command
+    doctor_and_the_bundle_preview_write_nothing_into_a_stopped_home
+    jsonschema_lite::tests::accepts_and_rejects_basic_shapes
+    jsonschema_lite::tests::one_of_requires_exactly_one_match
+    jsonschema_lite::tests::unique_items_detects_duplicates
+    jsonschema_lite::tests::unsupported_keywords_fail_loudly
+    neither_doctor_nor_the_bundle_holds_the_instance_lock_at_its_prompt
+    the_bundles_doctor_pass_contacts_no_runtime
+    the_bundles_json_data_validates_against_its_declared_schema
+    the_non_interactive_refusal_says_whether_the_bundle_was_shown
+    the_page_token_key_never_reaches_the_bundle
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.46s
+
+### e2e_support_bundle exit=0
+all-tests-exit=0

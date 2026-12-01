@@ -257,3 +257,31 @@ The orchestrator ruled on phase A's questions on 2026-11-30; the lead relayed th
     expected record names only. U8's check of the C3 patch found that the real-table test of
     `integration_managed_adapter` named M03's records, and the orchestrator added the file for those lines.
     `docs/compatibility/matrix.md` was allowed only if `matrix.py --check` needed it at C3. It did not.
+
+## 9. The C4 records batch (2026-12-01)
+
+What the C4 batch archived from C3's runs, and what it left open. The worksheet's §13 has the same list, and the exit
+run's README has the detail (`tests/evidence/artifacts/m08/exit-e2349a2c/README.md`).
+- **Archived:** the exit run's configuration, filled at C3 (`exit-e2349a2c/runs.json`, `digests.txt`), with the devbox
+  bundle, the Windows packaging, exact and controller rows, and the release-container journeys, scan and audit. The
+  macOS row of record, the Windows harness bundle and twelve devbox batches are read from M07's byte-identical archive.
+  Also archived: T's build records and the reproducibility rows (`tests/evidence/artifacts/m08-archives-c3/`), the
+  umask-002 set (`tests/evidence/artifacts/m08/umask002/`), the CLI wording check, the benchmark runs, and the fuzz
+  campaign's setup (`tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/`).
+- **Written:** `m08-a34-benchmarks.json`, `implemented_unverified`: every measured row passes, and `key_to_frame` is
+  "measured under fast concurrent operations; slow-provider case not measured".
+- **Also written:** `m08-release-artifacts.json`, `blocked` (B17 and B18: `LICENSE` and `SECURITY.md` are not packaged;
+  B13 and B16 for signatures), from C3's archives, build records, SBOMs, notices and rebuild comparisons, with C4's
+  checks on C3's files (the Windows zip's static scan, `codesign` on the macOS executable, the Windows notices).
+- **Not written yet:** the case records (A29, A31, A33 and the exit record). The generator refuses `--write` while
+  `m08-packaging-macos::claims_table` (run at the records head) and M02-A27's 4 Windows `windows_launch` steps (PC job 82)
+  are in no log. `matrix_check_candidate` and `claim_audit` moved to the gate (ruling (D)); the records' `build_commit`
+  is C3 through `fill-run-facts.py --tested-commit` (ruling (A)); a failed command counts only against the rows holding
+  its named failures (ruling (B), `named_failures_by_row`).
+- **Blocked on the devbox's free space** (the owner's, about 1.5 GB more): the cross-host journey (`runner-crosshost`) and
+  the Linux rerun of the two test fixes.
+- **Gaps the C3 runs leave:**
+  - no umask-002 set ran at C1 to C3 (C4's found `integration_sshconf_vs_ssh_g`'s test defect, fixed in `39b15bbc`);
+  - no `linux-xcheck --workspace` ran at C1 to C3 (it runs at the C4 head's gate);
+  - the fuzz harness's two defects, both fixed after X under `fuzz/**`;
+  - the fault test's post-fix run is the C4 head's `check.sh`.

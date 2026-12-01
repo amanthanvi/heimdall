@@ -1,0 +1,4 @@
+exit 0: cargo test -p heimdall --test e2e_windows_controller_m06 --no-run --locked (the macOS debug heimdall and the fixture driver)
+exit 0: cargo test --target x86_64-unknown-linux-gnu --profile native-test -p heimdall --test e2e_windows_controller_m06 --no-run --locked (zig cc, glibc 2.31 floor)
+exit 0: ssh <runnerhost> uname -m
+exit 0: ssh <runnerhost> df (free space in the account's home, GiB: 4)

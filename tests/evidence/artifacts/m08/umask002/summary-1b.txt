@@ -1,0 +1,13 @@
+set-1b unittests: ok. 118 passed, 0 failed, 0 ignored
+set-1b alias_collision.rs: ok. 5 passed, 0 failed, 0 ignored
+set-1b doctor.rs: ok. 25 passed, 0 failed, 0 ignored
+set-1b git_observe.rs: ok. 17 passed, 0 failed, 0 ignored
+set-1b projection.rs: ok. 112 passed, 0 failed, 0 ignored
+set-1b projection_git.rs: ok. 49 passed, 0 failed, 0 ignored
+set-1b projection_managed.rs: ok. 24 passed, 0 failed, 0 ignored
+set-1b projection_recovery_rows.rs: ok. 1 passed, 0 failed, 0 ignored
+set-1b projection_replace.rs: ok. 29 passed, 0 failed, 0 ignored
+set-1b projection_state_dir_guard.rs: ok. 6 passed, 0 failed, 0 ignored
+set-1b sshconf_vs_ssh_g.rs: FAILED. 7 passed, 8 failed, 0 ignored
+set-1b projection_recovery.rs: ok. 9 passed, 0 failed, 0 ignored
+set-1b doc-tests: ok. 0 passed, 0 failed, 0 ignored

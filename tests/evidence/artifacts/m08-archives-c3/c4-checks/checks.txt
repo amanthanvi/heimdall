@@ -1,0 +1,32 @@
+# The release-artifacts record's four C4 checks on C3's files (2026-12-01, on the Mac; nothing executed)
+
+## 1. The static archive scan over the Windows zip (job 81 c1), the scanner the build used for every archive
+$ python3 -I tools/packaging/verify_artifact.py <job 81 c1>/heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.zip --target x86_64-pc-windows-msvc --index <job 81 c1>/SHA256SUMS
+verify_artifact: PASS (0 failure(s))
+exit 0
+(A33H's artifact-scan.py was not run on it: it requires a kept journey directory, --journey, and the C3 journeys' kept directories were scratch.)
+
+## 2. CycloneDX schema validation of the four SBOMs
+not run: the repository has no CycloneDX schema validator (provenance.py validates the SBOM's contents against the selected graph at build time, not against the CycloneDX schema; tests/g02/minischema.py fails closed on keywords it does not support); nothing was installed (options in the lead's report).
+
+## 3. codesign on the macOS archive's executable, extracted from the archive into a temporary directory and removed afterwards (never executed)
+sha256 of the extracted file: 1b83b6c244374352a3306b9f73b996cd0c1e501fb2b778a2dd1eef9735c48642 (equal to the build record's)
+$ codesign --verify --strict --verbose=2 <tmp>/heimdall
+<tmp>/heimdall: valid on disk
+<tmp>/heimdall: satisfies its Designated Requirement
+exit 0
+$ codesign -dv <tmp>/heimdall
+Executable=<tmp>/heimdall
+Identifier=heimdall-4c6209c7139016f2
+Format=Mach-O thin (arm64)
+CodeDirectory v=20400 size=137592 flags=0x20002(adhoc,linker-signed) hashes=4296+0 location=embedded
+Signature=adhoc
+Info.plist=not bound
+TeamIdentifier=not set
+Sealed Resources=none
+Internal requirements=none
+exit 0
+
+## 4. The notices in the Windows zip
+member heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc/THIRD-PARTY-NOTICES.txt: present, 404,492 bytes, sha256 900bcde4feff8227b9578b6b51499eece29d6f3eda0cdcd60a1901b28d173b6d
+MANIFEST.sha256 line: "900bcde4feff8227b9578b6b51499eece29d6f3eda0cdcd60a1901b28d173b6d  THIRD-PARTY-NOTICES.txt" (the digest matches)

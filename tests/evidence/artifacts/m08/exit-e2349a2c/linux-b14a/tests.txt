@@ -1,0 +1,86 @@
+### adversarial_alias_collision
+
+running 5 tests
+test setup_applies_the_plan_with_the_conflict_and_leaves_the_users_lines ... FAILED
+test setup_reports_the_conflict_and_keeps_its_steps ... ok
+test doctor_reports_a_legacy_catalog_case_pair ... ok
+test wildcard_negated_and_match_lines_are_out_of_scope ... ok
+test doctor_reports_a_same_name_host_line_in_the_user_file_and_an_included_file ... ok
+
+successes:
+
+successes:
+    doctor_reports_a_legacy_catalog_case_pair
+    doctor_reports_a_same_name_host_line_in_the_user_file_and_an_included_file
+    setup_reports_the_conflict_and_keeps_its_steps
+    wildcard_negated_and_match_lines_are_out_of_scope
+
+failures:
+
+---- setup_applies_the_plan_with_the_conflict_and_leaves_the_users_lines stdout ----
+
+thread 'setup_applies_the_plan_with_the_conflict_and_leaves_the_users_lines' (337394) panicked at crates/localenv/../../tests/adversarial/alias_collision.rs:369:5:
+[NotApplied { item: Ssh, reason: Some(UnmanageableFile) }]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    setup_applies_the_plan_with_the_conflict_and_leaves_the_users_lines
+
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+### adversarial_alias_collision exit=101
+### adversarial_issuer_reservation_replay
+
+running 2 tests
+test pre_restart_reservation_replay_is_refused_after_revocation ... ok
+test pre_restart_reservation_replay_is_bound_to_its_own_reservation_and_age ... ok
+
+successes:
+
+successes:
+    pre_restart_reservation_replay_is_bound_to_its_own_reservation_and_age
+    pre_restart_reservation_replay_is_refused_after_revocation
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.55s
+
+### adversarial_issuer_reservation_replay exit=0
+### adversarial_m08_fuzz_seeds
+
+running 7 tests
+test page_select_seeds_decode_their_forms ... ok
+test remote_join_seeds_activate_only_the_matching_join ... ok
+test route_ssh_g_seeds_verify_one_proxy_each ... ok
+test every_new_target_is_listed_with_a_cap_above_its_seeds ... ok
+test sshd_policy_seeds_verify_only_the_devbox_shape ... ok
+test remote_bridge_seeds_reach_the_relay_and_each_closing_rule ... ok
+test route_preident_seeds_identify_or_overflow_at_the_bounds ... ok
+
+successes:
+
+successes:
+    every_new_target_is_listed_with_a_cap_above_its_seeds
+    page_select_seeds_decode_their_forms
+    remote_bridge_seeds_reach_the_relay_and_each_closing_rule
+    remote_join_seeds_activate_only_the_matching_join
+    route_preident_seeds_identify_or_overflow_at_the_bounds
+    route_ssh_g_seeds_verify_one_proxy_each
+    sshd_policy_seeds_verify_only_the_devbox_shape
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+### adversarial_m08_fuzz_seeds exit=0
+### adversarial_m08_fuzz_seeds_iroh
+
+running 1 test
+test iroh_policy_seeds_reach_each_refusal_and_an_approval ... ok
+
+successes:
+
+successes:
+    iroh_policy_seeds_reach_each_refusal_and_an_approval
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+### adversarial_m08_fuzz_seeds_iroh exit=0
+all-tests-exit=101

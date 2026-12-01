@@ -1,0 +1,40 @@
+{
+ "builder_os": "macOS 27.2.1 arm64",
+ "cargo_lock_sha256": "d6c773cc69adfbb95fbd561ab72f98adaf99e99ee863bf8323fadd74dd4d5c30",
+ "commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+ "commit_time": "2026-11-30T17:15:30Z",
+ "features": "--no-default-features",
+ "finished_at": "2026-11-30T18:50:00Z",
+ "iroh_transport": "not built (release artifacts ship without the iroh feature; the Iroh transport is a source-build preview)",
+ "outputs": [
+  {
+   "path": "heimdall",
+   "sha256": "e89e5a6837346e7b61884e9eb7789d1035066c39cf3358ff41dd8015a6c16e5f",
+   "size": 27794464
+  }
+ ],
+ "profile": "release",
+ "rustflags": "--remap-path-prefix=<home>=/builder --remap-path-prefix=<rustup-home>=/rustup --remap-path-prefix=<cargo-home>=/cargo --remap-path-prefix=<checkout>=/heimdall",
+ "schema": "heimdall-build-record/1",
+ "signature": "none",
+ "started_at": "2026-11-30T18:41:46Z",
+ "target": "x86_64-unknown-linux-gnu",
+ "test_kit": "not included (release artifacts are built with --no-default-features, without the test-config feature)",
+ "toolchain": {
+  "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+  "rustc": {
+   "LLVM version": "23.1.1",
+   "binary": "rustc",
+   "commit-date": "2026-10-13",
+   "commit-hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+   "host": "aarch64-apple-darwin",
+   "release": "1.99.1"
+  }
+ },
+ "tools": {
+  "cargo-cyclonedx": "0.5.10",
+  "python": "3.15.2",
+  "zig": "0.17.1"
+ },
+ "tree_clean": true
+}

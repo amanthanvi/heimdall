@@ -1,0 +1,2 @@
+install_selftest_dash	0	PATH=<dir with sh -> /bin/dash>:$PATH bash tests/native/m08/lifecycle/install-selftest.sh (attempt 2; attempt 1 ran the bash script itself under dash: an invocation error)
+deny_selftest	0	bash tools/packaging/deny-selftest.sh (attempt 2, CARGO_HOME set to the account's cargo home; attempt 1's scratch HOME left cargo-deny --offline without the registry index)

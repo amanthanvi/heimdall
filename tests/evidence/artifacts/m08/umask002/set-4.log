@@ -1,0 +1,58 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.73s
+     Running ../../tests/integration/request_epoch.rs (target/debug/deps/integration_request_epoch-0f9a4602ac9df30b)
+
+running 30 tests
+test a_frame_refused_for_its_role_appends_nothing_to_the_ledger ... ok
+test a_request_the_uninstall_fence_refuses_appends_nothing_to_the_ledger ... ok
+test a_decision_minted_under_an_older_epoch_is_stale ... ok
+test a_damaged_ledger_refuses_every_request_with_a_request_id ... ok
+test a_release_by_request_ref_is_keyed_and_epoch_checked_by_its_own_request_id ... ok
+test a_flood_of_distinct_keys_keeps_the_ledger_bounded ... ok
+test a_requester_keeping_an_epoch_from_before_a_raise_is_refused_before_any_write ... ok
+test equal_request_ids_across_clients_roles_and_kinds_have_separate_fences ... ok
+test clients_carry_the_epoch_with_a_kept_request_id ... ok
+test an_unrecorded_decision_reference_is_stale_once_the_epoch_is_above_zero ... ok
+test a_paired_owner_across_a_restart_stops_at_the_reserve_line ... ok
+test m06_request_id_kinds_complete_with_terminal_records_and_only_the_incomplete_are_fenced ... ok
+test binding_use_reports_that_restore_ended_its_grant ... ok
+test fence_retention_follows_the_idempotency_contract ... ok
+test ledger_append_precedes_the_first_store_write ... ok
+test a_local_requester_principal_is_bounded_by_its_share ... ok
+test on_a_runner_an_unrecorded_decision_reference_names_both_causes ... ok
+test repair_that_cuts_the_ledger_refuses_pre_repair_request_ids ... ok
+test no_duplicate_effect_when_store_and_ledger_are_both_lost ... ok
+test old_decision_reference_is_refused_after_restore_and_reauthorization ... ok
+test s2_01_paired_owner_cannot_run_runner_local_configuration_and_writes_nothing ... ok
+test reset_then_restart_serves_the_new_generation ... ok
+test restore_keeps_a_later_revoked_grant_ended ... ok
+test the_trim_drops_an_entry_only_after_its_marker_window ... ok
+test stale_epoch_is_refused_before_any_write ... ok
+test u2b_3a_unattended_local_owner_widening_runner_local_appends_nothing_to_ledger ... ok
+test request_completed_after_the_backup_is_never_run_again ... ok
+test restore_voids_consumed_and_expired_invitations ... ok
+test restore_quarantines_a_later_revoked_management_client ... ok
+test two_paired_owners_stop_at_the_reserve_line_and_the_local_owner_fills_it ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.58s
+
+     Running ../../tests/integration/runner_history_m08.rs (target/debug/deps/integration_runner_history_m08-e9647c262be22005)
+
+running 15 tests
+test authority_history_growth ... ignored, run with tools/benchmarks/m08/run-soak.sh --authority-history-growth
+test a_runners_settled_local_widening_record_survives_the_retention_pass ... ok
+test a_controllers_settled_local_widening_record_survives_the_retention_pass ... ok
+test acknowledgements_go_with_their_history_never_while_in_force ... ok
+test the_report_at_the_envelopes_maximum_is_within_the_budget ... ok
+test tombstones_are_pruned_on_safe_time_only_and_their_rows_still_deny ... ok
+test lifted_revisions_go_after_confirmation_and_in_force_ones_never ... ok
+test coalesced_lift_requires_both_acknowledgements_for_reserve_and_publish ... ok
+test widening_records_lapse_and_are_purged_into_markers ... ok
+test pending_widening_records_are_capped_and_effective_narrowings_still_land ... ok
+test bare_revokes_are_capped_and_effective_narrowings_still_land ... ok
+test tombstones_for_already_expired_grants_are_pruned ... ok
+test an_over_budget_report_keeps_the_barrier_closed_and_reopens_after_pruning ... ok
+test revisions_are_coalesced_and_unmatched_scopes_capped ... ok
+test authority_history_stays_flat_across_retention_cycles ... ok
+
+test result: ok. 14 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 15.19s
+

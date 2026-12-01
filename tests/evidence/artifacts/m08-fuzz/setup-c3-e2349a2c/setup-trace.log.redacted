@@ -1,0 +1,215 @@
++ set -euo pipefail
++ IMAGE=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
++ NIGHTLY=nightly-2026-11-15
++ CARGO_FUZZ=0.13.2
++ RUSTUP_VERSION=1.29.3
++ RUSTUP_SHA_AARCH64=9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282
++ RUSTUP_SHA_X86_64=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
++ VOLUME=hm-m08-fuzz
++ case "$VOLUME" in
++++ dirname fuzz/run-campaign.sh
+++ cd fuzz/..
+++ pwd -P
++ repo=<home>/.t3/worktrees/heimdall/m08-rc-arch
++ TARGETS='sshconf_parse:1052672 gitedit_scan:1052672 agent_reply:266240 control_frame:1052672
+signing_request:266240 userauth_request:70000 registry_hm1:70000 project_manifest:1052672 runtime_config:1052672
+sshconf_eval:1052672 frame_codec:1052672 registry_line:1052672 issuer_protocol:1052672 issuer_backup:70000
+known_hosts_match:70000 runtime_instance:70000 registry_script:70000
+remote_bridge:1069056 remote_join:1052672 sshd_policy:266240 route_preident:12288 iroh_policy:70000
+page_select:1052672 route_ssh_g:1052672'
++ local_root=
++ '[' -n '' ']'
++ command -v docker
++ BUILD_ID_SCRIPT='
+    export PATH=$V/cargo/bin:$PATH
+    out=$1; net=$2
+    cd $V/work/src
+    off=--offline; [ "$net" = offline ] || off=
+    dirs=$(cargo "+$NIGHTLY" tree $off --manifest-path fuzz/Cargo.toml --prefix none -e normal,build 2>/dev/null \
+        | grep -o "($V/work/src/crates/[^)]*)" | tr -d "()" | sed "s#^$V/work/src/##" | sort -u)
+    [ -n "$dirs" ] || { echo "run-campaign: cannot list the crates the fuzz crate links" >&2; exit 1; }
+    toolfile=absent; [ ! -f product-rust-toolchain.toml ] || toolfile=product-rust-toolchain.toml
+    inputs="image=$IMAGE nightly=$NIGHTLY rustc=$(rustc "+$NIGHTLY" --version | tr " " "_") cargo-fuzz=$CARGO_FUZZ rustflags=$RUSTFLAGS"
+    id=$( { { find $dirs -type f ! -path "*/target/*"; find fuzz/fuzz_targets -type f; echo fuzz/Cargo.toml; echo fuzz/Cargo.lock
+              echo Cargo.toml; echo Cargo.lock; [ "$toolfile" = absent ] || echo "$toolfile"; } \
+            | LC_ALL=C sort | xargs sha256sum; echo "$inputs"; } | sha256sum | cut -c1-16)
+    line=$(printf "%s linked-crates=%s toolchain-file=%s %s" "$id" "$(echo $dirs | tr " " ",")" "$toolfile" "$inputs")
+    if [ "$out" = - ]; then echo "$line"; else printf "%s\n" "$line" >"$V/work/out/$out"; echo "build-id: $id"; fi
+'
++ case "${1:-}" in
++ '[' -n '' ']'
++ docker volume create hm-m08-fuzz
++ HM_FUZZ_MEMORY=8g
++ HM_FUZZ_JOBS=1
++ in_container none 'mkdir -p $V/work/out && rm -f $V/work/out/build-id $V/work/out/build-id.pending'
++ local net=none 'script=mkdir -p $V/work/out && rm -f $V/work/out/build-id $V/work/out/build-id.pending'
++ shift 2
++ docker run --rm --network none --cpus 2 --memory 8g --pids-limit 512 -v <home>/.t3/worktrees/heimdall/m08-rc-arch:/src:ro -v hm-m08-fuzz:/vol -e V=/vol -e S=/src -e CARGO_HOME=/vol/cargo -e RUSTUP_HOME=/vol/rustup -e CARGO_BUILD_JOBS=1 -e RUSTFLAGS=-Clink-arg=-fuse-ld=lld -e RUSTUP_VERSION=1.29.3 -e RUSTUP_SHA_AARCH64=9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282 -e RUSTUP_SHA_X86_64=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55 -e NIGHTLY=nightly-2026-11-15 -e CARGO_FUZZ=0.13.2 -e 'TARGETS=sshconf_parse:1052672 gitedit_scan:1052672 agent_reply:266240 control_frame:1052672
+signing_request:266240 userauth_request:70000 registry_hm1:70000 project_manifest:1052672 runtime_config:1052672
+sshconf_eval:1052672 frame_codec:1052672 registry_line:1052672 issuer_protocol:1052672 issuer_backup:70000
+known_hosts_match:70000 runtime_instance:70000 registry_script:70000
+remote_bridge:1069056 remote_join:1052672 sshd_policy:266240 route_preident:12288 iroh_policy:70000
+page_select:1052672 route_ssh_g:1052672' -e IMAGE=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 bash -euo pipefail -c 'mkdir -p $V/work/out && rm -f $V/work/out/build-id $V/work/out/build-id.pending' campaign
++ '[' -n '' ']'
++ in_container bridge '
+        export PATH=$V/cargo/bin:$PATH
+        apt-get update -qq >/dev/null
+        apt-get install -y -qq --no-install-recommends ca-certificates curl build-essential lld >/dev/null
+        if ! command -v rustup >/dev/null; then
+            # The installer is pinned by version and digest and checked before it runs;
+            # nothing is piped from the network into a shell.
+            case "$(uname -m)" in
+                aarch64) ru_arch=aarch64-unknown-linux-gnu; ru_sha=$RUSTUP_SHA_AARCH64 ;;
+                x86_64) ru_arch=x86_64-unknown-linux-gnu; ru_sha=$RUSTUP_SHA_X86_64 ;;
+                *) echo "run-campaign: no pinned rustup installer for $(uname -m)" >&2; exit 2 ;;
+            esac
+            curl -fsS -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$ru_arch/rustup-init"
+            echo "$ru_sha  /tmp/rustup-init" | sha256sum -c - >/dev/null || { echo "run-campaign: the rustup installer does not match its pinned digest" >&2; exit 1; }
+            chmod 0755 /tmp/rustup-init
+            /tmp/rustup-init -y --profile minimal --default-toolchain none >/dev/null
+            rm -f /tmp/rustup-init
+        fi
+        rustup toolchain install "$NIGHTLY" --profile minimal >/dev/null
+        cargo "+$NIGHTLY" install --locked --version "=$CARGO_FUZZ" cargo-fuzz >/dev/null 2>&1 || cargo "+$NIGHTLY" install --locked --version "=$CARGO_FUZZ" cargo-fuzz
+    '
++ local net=bridge 'script=
+        export PATH=$V/cargo/bin:$PATH
+        apt-get update -qq >/dev/null
+        apt-get install -y -qq --no-install-recommends ca-certificates curl build-essential lld >/dev/null
+        if ! command -v rustup >/dev/null; then
+            # The installer is pinned by version and digest and checked before it runs;
+            # nothing is piped from the network into a shell.
+            case "$(uname -m)" in
+                aarch64) ru_arch=aarch64-unknown-linux-gnu; ru_sha=$RUSTUP_SHA_AARCH64 ;;
+                x86_64) ru_arch=x86_64-unknown-linux-gnu; ru_sha=$RUSTUP_SHA_X86_64 ;;
+                *) echo "run-campaign: no pinned rustup installer for $(uname -m)" >&2; exit 2 ;;
+            esac
+            curl -fsS -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$ru_arch/rustup-init"
+            echo "$ru_sha  /tmp/rustup-init" | sha256sum -c - >/dev/null || { echo "run-campaign: the rustup installer does not match its pinned digest" >&2; exit 1; }
+            chmod 0755 /tmp/rustup-init
+            /tmp/rustup-init -y --profile minimal --default-toolchain none >/dev/null
+            rm -f /tmp/rustup-init
+        fi
+        rustup toolchain install "$NIGHTLY" --profile minimal >/dev/null
+        cargo "+$NIGHTLY" install --locked --version "=$CARGO_FUZZ" cargo-fuzz >/dev/null 2>&1 || cargo "+$NIGHTLY" install --locked --version "=$CARGO_FUZZ" cargo-fuzz
+    '
++ shift 2
++ docker run --rm --network bridge --cpus 2 --memory 8g --pids-limit 512 -v <home>/.t3/worktrees/heimdall/m08-rc-arch:/src:ro -v hm-m08-fuzz:/vol -e V=/vol -e S=/src -e CARGO_HOME=/vol/cargo -e RUSTUP_HOME=/vol/rustup -e CARGO_BUILD_JOBS=1 -e RUSTFLAGS=-Clink-arg=-fuse-ld=lld -e RUSTUP_VERSION=1.29.3 -e RUSTUP_SHA_AARCH64=9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282 -e RUSTUP_SHA_X86_64=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55 -e NIGHTLY=nightly-2026-11-15 -e CARGO_FUZZ=0.13.2 -e 'TARGETS=sshconf_parse:1052672 gitedit_scan:1052672 agent_reply:266240 control_frame:1052672
+signing_request:266240 userauth_request:70000 registry_hm1:70000 project_manifest:1052672 runtime_config:1052672
+sshconf_eval:1052672 frame_codec:1052672 registry_line:1052672 issuer_protocol:1052672 issuer_backup:70000
+known_hosts_match:70000 runtime_instance:70000 registry_script:70000
+remote_bridge:1069056 remote_join:1052672 sshd_policy:266240 route_preident:12288 iroh_policy:70000
+page_select:1052672 route_ssh_g:1052672' -e IMAGE=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 bash -euo pipefail -c '
+        export PATH=$V/cargo/bin:$PATH
+        apt-get update -qq >/dev/null
+        apt-get install -y -qq --no-install-recommends ca-certificates curl build-essential lld >/dev/null
+        if ! command -v rustup >/dev/null; then
+            # The installer is pinned by version and digest and checked before it runs;
+            # nothing is piped from the network into a shell.
+            case "$(uname -m)" in
+                aarch64) ru_arch=aarch64-unknown-linux-gnu; ru_sha=$RUSTUP_SHA_AARCH64 ;;
+                x86_64) ru_arch=x86_64-unknown-linux-gnu; ru_sha=$RUSTUP_SHA_X86_64 ;;
+                *) echo "run-campaign: no pinned rustup installer for $(uname -m)" >&2; exit 2 ;;
+            esac
+            curl -fsS -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$ru_arch/rustup-init"
+            echo "$ru_sha  /tmp/rustup-init" | sha256sum -c - >/dev/null || { echo "run-campaign: the rustup installer does not match its pinned digest" >&2; exit 1; }
+            chmod 0755 /tmp/rustup-init
+            /tmp/rustup-init -y --profile minimal --default-toolchain none >/dev/null
+            rm -f /tmp/rustup-init
+        fi
+        rustup toolchain install "$NIGHTLY" --profile minimal >/dev/null
+        cargo "+$NIGHTLY" install --locked --version "=$CARGO_FUZZ" cargo-fuzz >/dev/null 2>&1 || cargo "+$NIGHTLY" install --locked --version "=$CARGO_FUZZ" cargo-fuzz
+    ' campaign
+debconf: unable to initialize frontend: Dialog
+debconf: (TERM is not set, so the dialog frontend is not usable.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC entries checked: /etc/perl /usr/local/lib/aarch64-linux-gnu/perl/5.40.1 /usr/local/share/perl/5.40.1 /usr/lib/aarch64-linux-gnu/perl5/5.40 /usr/share/perl5 /usr/lib/aarch64-linux-gnu/perl-base /usr/lib/aarch64-linux-gnu/perl/5.40 /usr/share/perl/5.40 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 8, <STDIN> line 83.)
+debconf: falling back to frontend: Teletype
+debconf: unable to initialize frontend: Teletype
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Noninteractive
+info: syncing channel updates for nightly-2026-11-15-aarch64-unknown-linux-gnu
+info: checking for self-update (current version: 1.29.3)
+info: `RUSTUP_VERSION` has been set to `1.29.3`
++ in_container none '
+        rm -rf $V/work/src && mkdir -p $V/work/src $V/work/corpus $V/work/out
+        # The product toolchain file is copied under another name: as rust-toolchain.toml it
+        # would select stable. It is hashed into the build identity.
+        cp -R $S/Cargo.toml $S/Cargo.lock $S/crates $S/fuzz $V/work/src/
+        cp $S/rust-toolchain.toml $V/work/src/product-rust-toolchain.toml
+    '
++ local net=none 'script=
+        rm -rf $V/work/src && mkdir -p $V/work/src $V/work/corpus $V/work/out
+        # The product toolchain file is copied under another name: as rust-toolchain.toml it
+        # would select stable. It is hashed into the build identity.
+        cp -R $S/Cargo.toml $S/Cargo.lock $S/crates $S/fuzz $V/work/src/
+        cp $S/rust-toolchain.toml $V/work/src/product-rust-toolchain.toml
+    '
++ shift 2
++ docker run --rm --network none --cpus 2 --memory 8g --pids-limit 512 -v <home>/.t3/worktrees/heimdall/m08-rc-arch:/src:ro -v hm-m08-fuzz:/vol -e V=/vol -e S=/src -e CARGO_HOME=/vol/cargo -e RUSTUP_HOME=/vol/rustup -e CARGO_BUILD_JOBS=1 -e RUSTFLAGS=-Clink-arg=-fuse-ld=lld -e RUSTUP_VERSION=1.29.3 -e RUSTUP_SHA_AARCH64=9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282 -e RUSTUP_SHA_X86_64=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55 -e NIGHTLY=nightly-2026-11-15 -e CARGO_FUZZ=0.13.2 -e 'TARGETS=sshconf_parse:1052672 gitedit_scan:1052672 agent_reply:266240 control_frame:1052672
+signing_request:266240 userauth_request:70000 registry_hm1:70000 project_manifest:1052672 runtime_config:1052672
+sshconf_eval:1052672 frame_codec:1052672 registry_line:1052672 issuer_protocol:1052672 issuer_backup:70000
+known_hosts_match:70000 runtime_instance:70000 registry_script:70000
+remote_bridge:1069056 remote_join:1052672 sshd_policy:266240 route_preident:12288 iroh_policy:70000
+page_select:1052672 route_ssh_g:1052672' -e IMAGE=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 bash -euo pipefail -c '
+        rm -rf $V/work/src && mkdir -p $V/work/src $V/work/corpus $V/work/out
+        # The product toolchain file is copied under another name: as rust-toolchain.toml it
+        # would select stable. It is hashed into the build identity.
+        cp -R $S/Cargo.toml $S/Cargo.lock $S/crates $S/fuzz $V/work/src/
+        cp $S/rust-toolchain.toml $V/work/src/product-rust-toolchain.toml
+    ' campaign
++ in_container bridge '
+    export PATH=$V/cargo/bin:$PATH
+    out=$1; net=$2
+    cd $V/work/src
+    off=--offline; [ "$net" = offline ] || off=
+    dirs=$(cargo "+$NIGHTLY" tree $off --manifest-path fuzz/Cargo.toml --prefix none -e normal,build 2>/dev/null \
+        | grep -o "($V/work/src/crates/[^)]*)" | tr -d "()" | sed "s#^$V/work/src/##" | sort -u)
+    [ -n "$dirs" ] || { echo "run-campaign: cannot list the crates the fuzz crate links" >&2; exit 1; }
+    toolfile=absent; [ ! -f product-rust-toolchain.toml ] || toolfile=product-rust-toolchain.toml
+    inputs="image=$IMAGE nightly=$NIGHTLY rustc=$(rustc "+$NIGHTLY" --version | tr " " "_") cargo-fuzz=$CARGO_FUZZ rustflags=$RUSTFLAGS"
+    id=$( { { find $dirs -type f ! -path "*/target/*"; find fuzz/fuzz_targets -type f; echo fuzz/Cargo.toml; echo fuzz/Cargo.lock
+              echo Cargo.toml; echo Cargo.lock; [ "$toolfile" = absent ] || echo "$toolfile"; } \
+            | LC_ALL=C sort | xargs sha256sum; echo "$inputs"; } | sha256sum | cut -c1-16)
+    line=$(printf "%s linked-crates=%s toolchain-file=%s %s" "$id" "$(echo $dirs | tr " " ",")" "$toolfile" "$inputs")
+    if [ "$out" = - ]; then echo "$line"; else printf "%s\n" "$line" >"$V/work/out/$out"; echo "build-id: $id"; fi
+' build-id.pending online
++ local net=bridge 'script=
+    export PATH=$V/cargo/bin:$PATH
+    out=$1; net=$2
+    cd $V/work/src
+    off=--offline; [ "$net" = offline ] || off=
+    dirs=$(cargo "+$NIGHTLY" tree $off --manifest-path fuzz/Cargo.toml --prefix none -e normal,build 2>/dev/null \
+        | grep -o "($V/work/src/crates/[^)]*)" | tr -d "()" | sed "s#^$V/work/src/##" | sort -u)
+    [ -n "$dirs" ] || { echo "run-campaign: cannot list the crates the fuzz crate links" >&2; exit 1; }
+    toolfile=absent; [ ! -f product-rust-toolchain.toml ] || toolfile=product-rust-toolchain.toml
+    inputs="image=$IMAGE nightly=$NIGHTLY rustc=$(rustc "+$NIGHTLY" --version | tr " " "_") cargo-fuzz=$CARGO_FUZZ rustflags=$RUSTFLAGS"
+    id=$( { { find $dirs -type f ! -path "*/target/*"; find fuzz/fuzz_targets -type f; echo fuzz/Cargo.toml; echo fuzz/Cargo.lock
+              echo Cargo.toml; echo Cargo.lock; [ "$toolfile" = absent ] || echo "$toolfile"; } \
+            | LC_ALL=C sort | xargs sha256sum; echo "$inputs"; } | sha256sum | cut -c1-16)
+    line=$(printf "%s linked-crates=%s toolchain-file=%s %s" "$id" "$(echo $dirs | tr " " ",")" "$toolfile" "$inputs")
+    if [ "$out" = - ]; then echo "$line"; else printf "%s\n" "$line" >"$V/work/out/$out"; echo "build-id: $id"; fi
+'
++ shift 2
++ docker run --rm --network bridge --cpus 2 --memory 8g --pids-limit 512 -v <home>/.t3/worktrees/heimdall/m08-rc-arch:/src:ro -v hm-m08-fuzz:/vol -e V=/vol -e S=/src -e CARGO_HOME=/vol/cargo -e RUSTUP_HOME=/vol/rustup -e CARGO_BUILD_JOBS=1 -e RUSTFLAGS=-Clink-arg=-fuse-ld=lld -e RUSTUP_VERSION=1.29.3 -e RUSTUP_SHA_AARCH64=9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282 -e RUSTUP_SHA_X86_64=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55 -e NIGHTLY=nightly-2026-11-15 -e CARGO_FUZZ=0.13.2 -e 'TARGETS=sshconf_parse:1052672 gitedit_scan:1052672 agent_reply:266240 control_frame:1052672
+signing_request:266240 userauth_request:70000 registry_hm1:70000 project_manifest:1052672 runtime_config:1052672
+sshconf_eval:1052672 frame_codec:1052672 registry_line:1052672 issuer_protocol:1052672 issuer_backup:70000
+known_hosts_match:70000 runtime_instance:70000 registry_script:70000
+remote_bridge:1069056 remote_join:1052672 sshd_policy:266240 route_preident:12288 iroh_policy:70000
+page_select:1052672 route_ssh_g:1052672' -e IMAGE=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 bash -euo pipefail -c '
+    export PATH=$V/cargo/bin:$PATH
+    out=$1; net=$2
+    cd $V/work/src
+    off=--offline; [ "$net" = offline ] || off=
+    dirs=$(cargo "+$NIGHTLY" tree $off --manifest-path fuzz/Cargo.toml --prefix none -e normal,build 2>/dev/null \
+        | grep -o "($V/work/src/crates/[^)]*)" | tr -d "()" | sed "s#^$V/work/src/##" | sort -u)
+    [ -n "$dirs" ] || { echo "run-campaign: cannot list the crates the fuzz crate links" >&2; exit 1; }
+    toolfile=absent; [ ! -f product-rust-toolchain.toml ] || toolfile=product-rust-toolchain.toml
+    inputs="image=$IMAGE nightly=$NIGHTLY rustc=$(rustc "+$NIGHTLY" --version | tr " " "_") cargo-fuzz=$CARGO_FUZZ rustflags=$RUSTFLAGS"
+    id=$( { { find $dirs -type f ! -path "*/target/*"; find fuzz/fuzz_targets -type f; echo fuzz/Cargo.toml; echo fuzz/Cargo.lock
+              echo Cargo.toml; echo Cargo.lock; [ "$toolfile" = absent ] || echo "$toolfile"; } \
+            | LC_ALL=C sort | xargs sha256sum; echo "$inputs"; } | sha256sum | cut -c1-16)
+    line=$(printf "%s linked-crates=%s toolchain-file=%s %s" "$id" "$(echo $dirs | tr " " ",")" "$toolfile" "$inputs")
+    if [ "$out" = - ]; then echo "$line"; else printf "%s\n" "$line" >"$V/work/out/$out"; echo "build-id: $id"; fi
+' campaign build-id.pending online

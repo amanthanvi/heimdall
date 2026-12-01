@@ -1,0 +1,5 @@
+volume before: 763.8MB
+command: docker run --rm --network bridge --cpus 2 --memory 4g -v <m08-fuzz-c3>:/src:ro -v hm-m08-fuzz:/vol -e CARGO_HOME=/vol/cargo -e RUSTUP_HOME=/vol/rustup debian@sha256:8aa5a7bf… bash -euo pipefail -c 'apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends ca-certificates >/dev/null 2>&1; export PATH=/vol/cargo/bin:$PATH; cargo +nightly-2026-11-15 fetch --locked --manifest-path /src/fuzz/Cargo.toml' (lock f370fe20)
+exit: 0
+volume after: 794.3MB
+offline cargo tree (copy of the worktree at f370fe20, network none): exit 0, 18 linked workspace crates

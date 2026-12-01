@@ -87,6 +87,9 @@ claim applies, and the product correctly reports `Unknown`. This record is what 
 - **`macos/`.** The lead's run outputs, copied unchanged.
   - The run's `target/debug/heimdall` had sha256 `9d669330c77f9d8c7a9a7e3f4008bb053fbab914505c28d69793a01725b1af5c`.
     The lead and U8 each computed it, and the two values agree.
+  - That is the file at the end of the run. `run-macos.sh` runs the iroh-feature pass last, so it is most likely that
+    pass's build (an inference: the run did not record which step built it). The claims tests are unit and integration
+    test binaries, which don't run the CLI. (Added at C4; the value is unchanged.)
 - **`linux-g1/`, `linux-g2/`, `linux-g3/`.** The lead's group outputs, copied unchanged.
   - The groups ran with `HM_STAGE_MAX_KB=1258291`, as their `commands.txt` record.
   - **`linux-groups.txt`** is the groups' runner log, with the devbox's free space before and after each group:

@@ -1,0 +1,189 @@
+### integration_testkit_fixtures
+
+running 19 tests
+test counting_proxy_counts_frames ... ok
+test client_command_never_adds_selection_options ... ok
+test default_identity_guard_covers_every_invocation_and_session_type ... ok
+test default_identity_guard_refuses_alias_without_scratch_identities ... ok
+test counting_proxy_in_front_of_a_disposable_ssh_agent ... ok
+test disposable_agent_runs_with_scratch_home ... ok
+test fake_agent_signatures_verify_with_ssh_keygen ... ok
+test f23_confirm_constraint_installed_prompts_per_signature_and_is_not_listed ... ok
+test fixture_sshd_session_has_a_scratch_home_and_no_account_startup_files ... ok
+test fake_agent_modes_behave_as_documented ... ok
+test hook_modes_behave_as_documented ... ok
+test nothing_listens_beyond_loopback ... ok
+test fake_agent_stall_points_hold_the_connection_until_the_peer_closes ... ok
+test properties::identities_answer_round_trips_and_prefixes_never_parse ... ok
+test properties::scratch_path_rule ... ok
+test scratch_home_cleans_up ... ok
+test many_keys_exhaust_max_auth_tries_without_identities_only ... ok
+test fake_agent_round_trip_with_real_ssh_login ... ok
+test parallel_fixtures_keep_their_own_keys_and_logins ... ok
+
+successes:
+
+---- fixture_sshd_session_has_a_scratch_home_and_no_account_startup_files stdout ----
+m06 observation: fixture-sshd-env home=scratch zdotdir=scratch bash_env=empty login_shell=bash
+
+---- properties::identities_answer_round_trips_and_prefixes_never_parse stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/integration/testkit_fixtures.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- properties::scratch_path_rule stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/integration/testkit_fixtures.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- scratch_home_cleans_up stdout ----
+
+thread 'scratch_home_cleans_up' (271698) panicked at crates/testkit/../../tests/integration/testkit_fixtures.rs:119:9:
+a test failure inside a fixture
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+successes:
+    client_command_never_adds_selection_options
+    counting_proxy_counts_frames
+    counting_proxy_in_front_of_a_disposable_ssh_agent
+    default_identity_guard_covers_every_invocation_and_session_type
+    default_identity_guard_refuses_alias_without_scratch_identities
+    disposable_agent_runs_with_scratch_home
+    f23_confirm_constraint_installed_prompts_per_signature_and_is_not_listed
+    fake_agent_modes_behave_as_documented
+    fake_agent_round_trip_with_real_ssh_login
+    fake_agent_signatures_verify_with_ssh_keygen
+    fake_agent_stall_points_hold_the_connection_until_the_peer_closes
+    fixture_sshd_session_has_a_scratch_home_and_no_account_startup_files
+    hook_modes_behave_as_documented
+    many_keys_exhaust_max_auth_tries_without_identities_only
+    nothing_listens_beyond_loopback
+    parallel_fixtures_keep_their_own_keys_and_logins
+    properties::identities_answer_round_trips_and_prefixes_never_parse
+    properties::scratch_path_rule
+    scratch_home_cleans_up
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+
+### integration_testkit_fixtures exit=0
+### integration_testkit_m03
+
+running 19 tests
+test docker_ca_hook_is_container_internal_only ... ignored, docker: the M00-T03 ca1/ca2 fixtures after a clean up.sh; run with HM_DOCKER_TESTS=1 cargo test -p heimdall-testkit --features fixtures,managed --test integration_testkit_m03 -- --ignored docker_ca_hook_is_container_internal_only
+test docker_enrollable2_seeded_like_enrollable ... ignored, docker: the M00-T03 fixtures after a clean up.sh; run with HM_DOCKER_TESTS=1 cargo test -p heimdall-testkit --features fixtures,managed --test integration_testkit_m03 -- --ignored docker_enrollable2_seeded_like_enrollable
+test fake_lock_source_pauses_consumer_and_latches ... ok
+test faults_each_produce_the_intended_transport_failure ... FAILED
+test owner_digest_detects_change ... ok
+test managed_run_context_sets_binding_endpoint ... ok
+test lagging_clock_fixture_reports_offset_and_changes_no_clock ... ok
+test loopback_system_form_accepts_test_ca_certificate ... ok
+test probe_shims_produce_syntax_error_and_disagreement ... ok
+test procstat_fixtures_cover_spaces_parentheses_and_newline ... ok
+test registry_guard_refuses_non_scratch_paths ... ok
+test pause_hook_blocks_and_releases ... ok
+test shell_containers_run_each_shell_as_group_leader ... ignored, docker: disposable shell containers (pinned debian and alpine); run with HM_DOCKER_TESTS=1 cargo test -p heimdall-testkit --features fixtures,managed --test integration_testkit_m03 -- --ignored shell_containers_run_each_shell_as_group_leader
+test second_installation_has_distinct_catalog_and_ids ... ok
+test principals_not_enforced_fixture_accepts_both_principals ... ok
+test two_hosts_have_distinct_principals ... ok
+test pause_hooks_stop_and_continue_exact_group ... ok
+test three_hosts_key_ids_attributed_per_host ... ok
+test wrong_key_fixture_variants_each_present_the_wrong_key ... ok
+
+successes:
+
+---- owner_digest_detects_change stdout ----
+
+thread 'owner_digest_detects_change' (271821) panicked at crates/testkit/src/owner_digest.rs:282:9:
+owner material changed: ssh_tree 3b6d7642e760c8d41abbb8660298655cb02b809a92167476cd6e0aeb935a08bb -> ad1874349319d22f738c4fe6b71ae3f5aac40c8f1e1171e9ffe6007451840983; owner material changed: git_global e388802d4e293825018dc6e6cb2d29478bbc30182f07fd55d8c235a414f7079c -> 0d71195a3ace40a0998f90a67a667c866861fc767e1cbfd4a329d13db5ec4641
+
+
+successes:
+    fake_lock_source_pauses_consumer_and_latches
+    lagging_clock_fixture_reports_offset_and_changes_no_clock
+    loopback_system_form_accepts_test_ca_certificate
+    managed_run_context_sets_binding_endpoint
+    owner_digest_detects_change
+    pause_hook_blocks_and_releases
+    pause_hooks_stop_and_continue_exact_group
+    principals_not_enforced_fixture_accepts_both_principals
+    probe_shims_produce_syntax_error_and_disagreement
+    procstat_fixtures_cover_spaces_parentheses_and_newline
+    registry_guard_refuses_non_scratch_paths
+    second_installation_has_distinct_catalog_and_ids
+    three_hosts_key_ids_attributed_per_host
+    two_hosts_have_distinct_principals
+    wrong_key_fixture_variants_each_present_the_wrong_key
+
+failures:
+
+---- faults_each_produce_the_intended_transport_failure stdout ----
+
+thread 'faults_each_produce_the_intended_transport_failure' (271732) panicked at crates/testkit/../../tests/integration/testkit_m03.rs:737:9:
+assertion failed: faults.applied() || kind == FaultKind::MaxStartupsDuringNegative
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    faults_each_produce_the_intended_transport_failure
+
+test result: FAILED. 15 passed; 1 failed; 3 ignored; 0 measured; 0 filtered out; finished in 3.29s
+
+### integration_testkit_m03 exit=101
+### integration_transport_supervise_m06
+test revocation_is_applied_only_after_the_child_closed_the_live_connection ... ok (368.6ms)
+test route_connect_through_iroh_reaches_a_server_first_target ... ok (1.4s)
+test an_invalid_or_silent_client_reaches_no_target_through_iroh ... ok (3.8s)
+test rotation_replaces_the_child_under_a_new_endpoint ... ok (383.5ms)
+test transport_disable_clears_the_client_allowlist_before_any_re_enable ... ok (448.8ms)
+test the_serve_port_is_stable_and_an_unbindable_one_fails_closed ... ok (369.9ms)
+test an_unacknowledged_suspend_stops_the_child_by_its_exact_pid ... ok (8.3s)
+test unreadable_authority_starts_no_child_and_stops_a_running_one ... ok (284.7ms)
+test no_verified_store_is_transport_key_store_unavailable_and_direct_routes_still_work ... ok (4.6s)
+test the_route_helper_dials_iroh_with_identification_gating_and_fails_over ... ok (8.4s)
+test remote_exposure_widening_stays_pending ... ok (21.6µs)
+test credential_and_transport_agree_on_the_endpoint_id ... ok (46.0ms)
+test the_runtime_killed_mid_revocation_orphan_exits_and_closure_is_replayed ... ok (390.1ms)
+test result: ok. 13 passed; 0 failed
+### integration_transport_supervise_m06 exit=0
+### integration_workspace_observe
+
+running 5 tests
+test a_case_variant_working_directory_observes_the_recorded_root ... ok
+test symlinked_root_is_canonicalized ... ok
+test symlinked_fifo_directory_and_device_manifests_are_refused ... ok
+test file_identity_is_stable_and_differs_for_a_copy_and_a_reclone ... ok
+test a_concurrently_swapped_manifest_is_never_parsed_from_other_bytes_than_hashed ... ok
+
+successes:
+
+successes:
+    a_case_variant_working_directory_observes_the_recorded_root
+    a_concurrently_swapped_manifest_is_never_parsed_from_other_bytes_than_hashed
+    file_identity_is_stable_and_differs_for_a_copy_and_a_reclone
+    symlinked_fifo_directory_and_device_manifests_are_refused
+    symlinked_root_is_canonicalized
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+### integration_workspace_observe exit=0
+### integration_wsl_helper_channel
+
+running 5 tests
+test bridge_relay::bridge_restart_after_a_killed_helper_removes_the_stale_endpoint ... ok
+test a_second_helper_for_the_same_account_answers_busy ... ok
+test driver::d02_distribution_git_through_the_setup_driver_restart_and_cleanup ... ok
+test d02_lost_reply_then_reconcile_over_real_helper_channel ... ok
+test bridge_relay::bridge_relays_listing_and_signing_with_peer_and_classify_checks ... ok
+
+successes:
+
+successes:
+    a_second_helper_for_the_same_account_answers_busy
+    bridge_relay::bridge_relays_listing_and_signing_with_peer_and_classify_checks
+    bridge_relay::bridge_restart_after_a_killed_helper_removes_the_stale_endpoint
+    d02_lost_reply_then_reconcile_over_real_helper_channel
+    driver::d02_distribution_git_through_the_setup_driver_restart_and_cleanup
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.86s
+
+### integration_wsl_helper_channel exit=0
+all-tests-exit=101

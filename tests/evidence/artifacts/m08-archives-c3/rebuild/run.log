@@ -1,0 +1,6 @@
+== aarch64-apple-darwin start 2026-11-30T18:52:37Z load { 27.77 23.34 20.99 } free 329333020KiB
+== aarch64-apple-darwin exit 0 2026-11-30T19:11:28Z
+== aarch64-unknown-linux-gnu start 2026-11-30T19:11:28Z load { 36.89 46.34 38.14 } free 325153388KiB
+== aarch64-unknown-linux-gnu exit 0 2026-11-30T19:44:09Z
+== x86_64-unknown-linux-gnu start 2026-11-30T19:44:09Z load { 18.48 32.18 42.44 } free 323976400KiB
+== x86_64-unknown-linux-gnu exit 0 2026-11-30T20:05:02Z

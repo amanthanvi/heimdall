@@ -1,0 +1,4 @@
+command: docker run --rm --network bridge --cpus 2 --memory 4g -v <fuzz C3 worktree>:/src -v hm-m08-fuzz:/vol -e CARGO_HOME=/vol/cargo -e RUSTUP_HOME=/vol/rustup debian@sha256:8aa5a7bf… bash -euo pipefail -c 'apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends ca-certificates >/dev/null 2>&1; export PATH=/vol/cargo/bin:$PATH; cd /src && cargo +nightly-2026-11-15 fetch --manifest-path fuzz/Cargo.toml'
+exit: 0
+61d9be67f44351db39e8a5ce8c70595de8c9075c37590fd21e4c9089c5f38471  fuzz/Cargo.lock
+C3 fuzz/Cargo.lock: 30ea551d9c307abeda564dd3749cc199fa1ec7ba97de24c2f4f556b9d3bb032a

@@ -1,0 +1,24 @@
+### a33-artifact-scan
+test a33_scan_inputs_complete ... ok
+test a33_archives_hold_no_canary_or_private_key ... ok
+test a33_previous_binary_holds_no_canary_or_private_key ... ok
+test a33_previous_binary_is_an_archive_executable ... ok
+test a33_migration_backups_hold_no_canary_or_private_key ... ok
+test a33_other_residue_matches_its_stated_sensitivity ... ok
+test a33_install_sh_output_holds_no_canary_or_private_key ... ok
+test a33_install_ps1_output_holds_no_canary_or_private_key ... ok
+test a33_backups_listed_as_residue_with_their_sensitivity ... ok
+test a33_scan_controls ... ok
+artifact-scan: PASS
+### a33-artifact-scan
+test a33_scan_inputs_complete ... ok
+test a33_archives_hold_no_canary_or_private_key ... ok
+test a33_previous_binary_holds_no_canary_or_private_key ... ok
+test a33_previous_binary_is_an_archive_executable ... ok
+test a33_migration_backups_hold_no_canary_or_private_key ... ok
+test a33_other_residue_matches_its_stated_sensitivity ... ok
+test a33_install_sh_output_holds_no_canary_or_private_key ... ok
+test a33_install_ps1_output_holds_no_canary_or_private_key ... ok
+test a33_backups_listed_as_residue_with_their_sensitivity ... ok
+test a33_scan_controls ... ok
+artifact-scan: PASS

@@ -1,0 +1,28 @@
+s1 HEIMDALL_E2E_BIN set=False
+s1 exit=0
+s2 exit=0
+x1-pty-preflight exit=0 running=1 passed=1 failed=0 ignored=0 filtered=209 HEIMDALL_E2E_BIN set=False
+x2-preflight-options exit=0 running=1 passed=1 failed=0 ignored=0 filtered=209 HEIMDALL_E2E_BIN set=False
+x3-jump-leg exit=0 running=1 passed=1 failed=0 ignored=0 filtered=209 HEIMDALL_E2E_BIN set=False
+x4-route-check exit=0 running=1 passed=1 failed=0 ignored=0 filtered=209 HEIMDALL_E2E_BIN set=False
+s3 exit=0
+s4 build exit=0 driver-build exit=0 driver_found=True HEIMDALL_E2E_BIN set=False
+d1-controller exit=0 HEIMDALL_E2E_BIN set=False
+d2-controller-noprogdata exit=0 HEIMDALL_E2E_BIN set=False
+s4 exit=0
+e1-older-store exit=0 running=1 passed=1 failed=0 ignored=0 filtered=5 HEIMDALL_E2E_BIN set=False
+e2-cli-m07 exit=101 running=9 passed=8 failed=1 ignored=0 filtered=0 HEIMDALL_E2E_BIN set=False
+e3-platform-service exit=0 running=32 passed=13 failed=0 ignored=19 filtered=0 HEIMDALL_E2E_BIN set=False
+e4 heimdall.exe sha256 now=8a2d6ed13adecec9e8bf74c4fba8892596cc9d41237053b610e0feb37e461292 same_as_s4=True
+e4-w10-wrapper exit=0 HEIMDALL_E2E_BIN set=False | Ran 40 tests in 1.059s | OK (skipped=22) | test_control_endpoint (test_smoke.RealBinarySmoke.test_control_endpoint) ... ok
+s5 exit=1
+install_selftest_ps1_powershell51 exit=0 HEIMDALL_E2E_BIN set=False ok_lines=86 FAIL_lines=0 last=[install-selftest: PASS (86 checks)]
+install_selftest_ps1_pwsh exit=0 HEIMDALL_E2E_BIN set=False ok_lines=86 FAIL_lines=0 last=[install-selftest: PASS (86 checks)]
+install_revert_proofs_powershell51 exit=0 HEIMDALL_E2E_BIN set=False ok_lines=0 FAIL_lines=0 last=[install-revert-proofs: PASS]
+install_revert_proofs_pwsh exit=0 HEIMDALL_E2E_BIN set=False ok_lines=0 FAIL_lines=0 last=[install-revert-proofs: PASS]
+payload_install_selftest_powershell51_parent exit=0 HEIMDALL_E2E_BIN set=False ok_lines=0 FAIL_lines=0 last=[payload-install-selftest: PASS install.ps1 [pwsh-like PSModulePath] (fresh install and reinstall)]
+payload_install_selftest_pwsh_parent exit=0 HEIMDALL_E2E_BIN set=False ok_lines=0 FAIL_lines=0 last=[payload-install-selftest: PASS install.ps1 [pwsh-like PSModulePath] (fresh install and reinstall)]
+build_release_features_selftest_powershell51 exit=0 HEIMDALL_E2E_BIN set=False ok_lines=18 FAIL_lines=0 last=[build-release-features-selftest: PASS (18 checks)]
+build_release_features_selftest_pwsh exit=0 HEIMDALL_E2E_BIN set=False ok_lines=18 FAIL_lines=0 last=[build-release-features-selftest: PASS (18 checks)]
+build_release_wsl_selftest exit=0 HEIMDALL_E2E_BIN set=False ok_lines=8 FAIL_lines=0 last=[build-release-wsl-selftest: PASS (8 checks)]
+s7 exit=0

@@ -389,6 +389,14 @@ that target.
    - **Git 2.43.0 behaves like 2.54.0.** The devbox's umask 0002 makes a fixture's Git directory group-writable, and
      the writer refuses it. An account with umask 0002 therefore gets the Git item as `not_applicable`
      (`unmanageable_file`), named at preview, while SSH still applies (§12.34).
+   - **A group-writable `~/.ssh` or `~/.ssh/config`** (as umask 0002 leaves a file an editor creates) gets setup's SSH
+     item in manual mode (`unmanageable_file`), named at preview: Heimdall doesn't edit the file, and asks the user to
+     add the include block themselves. The message doesn't say that the reason is the file's permissions. Post-1.0:
+     name the reason, and the `chmod` that fixes it. (M08 C4's CLI wording check, debug build at `d89c3268` with C3's
+     sources, scratch homes: `tests/evidence/artifacts/m08/cli-wording/wording.txt`.)
+   - **Upstream OpenSSH on macOS (10.5p1) refuses a group-writable configuration file itself** ("Bad owner or
+     permissions"; `ssh -G` exits 255). That is OpenSSH's behaviour, not Heimdall's
+     (`tests/evidence/artifacts/m08/umask002/README.md`).
 4. **Atomic exchange per filesystem** (ADR-0007 §5.9 item 3). Where it is absent, manual mode applies.
    - APFS (macOS): supported (`exchange_supported_on_target_fs os=macos supported=true`).
    - ext4 (Linux devbox): supported (`os=linux supported=true`).

@@ -1,0 +1,293 @@
+{
+  "artifact_digest": "d23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b",
+  "build_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+  "case_id": "A34-benchmark",
+  "commands_or_harness": "tools/benchmarks/m08/run-bench.sh and analyze.py --benchmark",
+  "environment": {
+    "container": {
+      "arch": "aarch64",
+      "cpus_seen": 8,
+      "kernel": "7.0.14-linuxkit",
+      "mem_total_kib": 10135908
+    },
+    "host": {
+      "container": "hm-m08-bench-c3-e2349a2c",
+      "harness_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+      "host_cpu": "Apple M5 Max",
+      "host_memory_bytes": "68719476736",
+      "host_model": "Mac17,6",
+      "host_os": "27.2.1 26B131",
+      "host_power": "AC Power",
+      "host_shared": "the Mac runs other workloads; host load is sampled in host-load.ndjson",
+      "host_started_at": "2026-12-01T01:26:55Z",
+      "image": "hm-m08-soak:1",
+      "limits": "network none, 2 CPUs, 2 GiB, 512 pids"
+    },
+    "target": "aarch64-unknown-linux-gnu"
+  },
+  "evidence_paths": [
+    "host.json",
+    "host-end.json",
+    "build.json",
+    "run.json",
+    "bench/bench.json",
+    "host-load.ndjson"
+  ],
+  "limitations": [
+    "Container benchmark only; the native platform rows and soak require separate evidence.",
+    "Key latency under real slow provider work was not measured.",
+    "The fixture sshd and agent proxy did not both report idle polling counts."
+  ],
+  "observed_result": {
+    "budgets": {
+      "destinations": 100,
+      "ensure_warm": {
+        "max_p95_ms": 250,
+        "min_samples": 200
+      },
+      "idle_cpu": {
+        "less_than_percent_of_one_core": 0.5,
+        "min_settle_seconds": 600,
+        "min_window_seconds": 300,
+        "min_windows": 3
+      },
+      "idle_memory": {
+        "max_mib": 150
+      },
+      "idle_polling": {
+        "max_unrequested_attempts_per_provider": 0,
+        "providers": [
+          "sshd",
+          "agent_proxy"
+        ]
+      },
+      "inspect_warm": {
+        "max_p95_ms": 100,
+        "min_samples": 200
+      },
+      "key_to_frame": {
+        "max_p95_ms": 100,
+        "min_samples": 200,
+        "slow_provider": true
+      },
+      "max_errors_per_latency_metric": 0,
+      "tui_first_useful_frame": {
+        "max_p95_ms": 750,
+        "min_samples": 50
+      }
+    },
+    "build": {
+      "binary_sha256": "d23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b",
+      "commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+      "features": "--no-default-features",
+      "target": "aarch64-unknown-linux-gnu",
+      "toolchain": {
+        "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+        "rustc": {
+          "LLVM version": "23.1.1",
+          "binary": "rustc",
+          "commit-date": "2026-10-13",
+          "commit-hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+          "host": "aarch64-apple-darwin",
+          "release": "1.99.1"
+        }
+      },
+      "tree_clean": true
+    },
+    "checks": {
+      "destinations": "pass",
+      "ensure_warm": "pass",
+      "idle_cpu": "pass",
+      "idle_memory": "pass",
+      "idle_polling": "unmeasured",
+      "inspect_warm": "pass",
+      "key_to_frame": "unmeasured",
+      "tui_first_useful_frame": "pass"
+    },
+    "container_exit": 0,
+    "measurements": {
+      "activate_covered": {
+        "conditions": "end to end including process start: the trusted project's hook, covered by its standing authority",
+        "errors": 0,
+        "max_ms": 191.78,
+        "min_ms": 32.82,
+        "p50_ms": 83.11,
+        "p95_ms": 128.39,
+        "samples": 200
+      },
+      "background_ensures": {
+        "count": 135,
+        "errors": [],
+        "min_ms": 15.36,
+        "p50_ms": 52.08,
+        "succeeded": 135
+      },
+      "cli_inspect": {
+        "conditions": "end to end including process start; for information, not the budget",
+        "errors": 0,
+        "max_ms": 34.71,
+        "min_ms": 7.7,
+        "p50_ms": 11.88,
+        "p95_ms": 23.61,
+        "samples": 50
+      },
+      "cli_status": {
+        "conditions": "end to end including process start; for information, not the budget",
+        "errors": 0,
+        "max_ms": 142.21,
+        "min_ms": 30.25,
+        "p50_ms": 43.0,
+        "p95_ms": 83.05,
+        "samples": 50
+      },
+      "destinations": 100,
+      "ensure_replay": {
+        "conditions": "one open control session; the approved request ID replayed (answered from its record); 20 warm-up requests first",
+        "errors": 0,
+        "max_ms": 23.85,
+        "min_ms": 3.4,
+        "p50_ms": 7.15,
+        "p95_ms": 15.16,
+        "samples": 200
+      },
+      "ensure_warm": {
+        "conditions": "THE spec 15.1 row: one open control session; the profile covered by a standing personal policy (access allow); a new request ID each time; 20 warm-up requests first",
+        "errors": 0,
+        "max_ms": 165.83,
+        "min_ms": 18.31,
+        "p50_ms": 47.5,
+        "p95_ms": 75.76,
+        "samples": 200
+      },
+      "finished_at": "2026-12-01T01:54:12Z",
+      "idle": {
+        "cpu_method": "utime+stime ticks of the runtime process over the window (a child's time is not included)",
+        "memory_method": "VmRSS of the runtime process (/proc/<pid>/status)",
+        "scope": "the runtime process alone (spec section 15.1 'Idle runtime CPU' and 'Idle runtime memory'); its children at each window's end are named, not measured",
+        "settle_s": 600,
+        "windows": [
+          {
+            "children_not_measured": [],
+            "cpu_percent_of_one_core": 0.263,
+            "rss_mib": 29.7,
+            "seconds": 300.0,
+            "threads": 6
+          },
+          {
+            "children_not_measured": [],
+            "cpu_percent_of_one_core": 0.227,
+            "rss_mib": 29.7,
+            "seconds": 300.0,
+            "threads": 6
+          },
+          {
+            "children_not_measured": [],
+            "cpu_percent_of_one_core": 0.277,
+            "rss_mib": 29.7,
+            "seconds": 300.0,
+            "threads": 6
+          }
+        ]
+      },
+      "inspect_first": {
+        "conditions": "the first wrapper request after the world was built, on a new session (one sample)",
+        "errors": 0,
+        "max_ms": 5.56,
+        "min_ms": 5.56,
+        "p50_ms": 5.56,
+        "p95_ms": 5.56,
+        "samples": 1
+      },
+      "inspect_session": {
+        "conditions": "a new control session per sample (connect, hello, request); the runtime warm",
+        "errors": 0,
+        "max_ms": 109.94,
+        "min_ms": 2.73,
+        "p50_ms": 4.41,
+        "p95_ms": 10.0,
+        "samples": 200
+      },
+      "inspect_warm": {
+        "conditions": "one open control session, 20 warm-up requests first; process start excluded",
+        "errors": 0,
+        "max_ms": 9.08,
+        "min_ms": 2.25,
+        "p50_ms": 2.98,
+        "p95_ms": 6.27,
+        "samples": 200
+      },
+      "key_to_first_byte": {
+        "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; measured under FAST CONCURRENT OPERATIONS: policy-covered ensures of profile 'slow' kept in flight on a second session (they do not contact the provider, so the 500 ms delaying proxy is not in their path); NOT measured under slow provider work (ruled 2026-11-23: that case is the candidate's benchmark of record, with the managed recipe)",
+        "errors": 0,
+        "max_ms": 46.32,
+        "min_ms": 0.7,
+        "p50_ms": 1.97,
+        "p95_ms": 8.87,
+        "samples": 200
+      },
+      "key_to_first_byte_quiet": {
+        "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; no background work (for comparison)",
+        "errors": 0,
+        "max_ms": 7.49,
+        "min_ms": 0.86,
+        "p50_ms": 1.13,
+        "p95_ms": 2.54,
+        "samples": 200
+      },
+      "key_to_frame": {
+        "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; measured under FAST CONCURRENT OPERATIONS: policy-covered ensures of profile 'slow' kept in flight on a second session (they do not contact the provider, so the 500 ms delaying proxy is not in their path); NOT measured under slow provider work (ruled 2026-11-23: that case is the candidate's benchmark of record, with the managed recipe); timed only once the reconstructed screen shows the selected view's title, absent before the key; the frame ends at the last byte before 20 ms of quiet",
+        "errors": 0,
+        "max_ms": 47.6,
+        "min_ms": 1.61,
+        "missed": {
+          "no_effect_within_2s": 0,
+          "title_already_shown": 0
+        },
+        "p50_ms": 3.17,
+        "p95_ms": 9.93,
+        "samples": 200
+      },
+      "key_to_frame_quiet": {
+        "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; no background work (for comparison); timed only once the reconstructed screen shows the selected view's title, absent before the key; the frame ends at the last byte before 20 ms of quiet",
+        "errors": 0,
+        "max_ms": 8.42,
+        "min_ms": 1.72,
+        "missed": {
+          "no_effect_within_2s": 0,
+          "title_already_shown": 0
+        },
+        "p50_ms": 2.25,
+        "p95_ms": 4.45,
+        "samples": 200
+      },
+      "sample_floor": 200,
+      "schema": "heimdall-m08-bench/1",
+      "started_at": "2026-12-01T01:27:11Z",
+      "tui_first_runtime_frame": {
+        "conditions": "informational: spawn to the first screen showing 'listings read'; 120x40 pty; the screen reconstructed",
+        "errors": 0,
+        "max_ms": 251.64,
+        "min_ms": 105.64,
+        "p50_ms": 109.26,
+        "p95_ms": 121.18,
+        "samples": 200
+      },
+      "tui_first_useful_frame": {
+        "conditions": "THE spec row: spawn to the first screen showing the catalog counts ('<N> destinations,'); 120x40 pty; the screen reconstructed",
+        "errors": 0,
+        "max_ms": 653.61,
+        "min_ms": 307.98,
+        "p50_ms": 318.55,
+        "p95_ms": 436.31,
+        "samples": 200
+      }
+    },
+    "result": "fail"
+  },
+  "provider_versions": [],
+  "requirement_ids": [
+    "R-QU-03"
+  ],
+  "started_at": "2026-12-01T01:27:11Z",
+  "status": "implemented_unverified"
+}

@@ -1,0 +1,38 @@
+debconf: unable to initialize frontend: Dialog
+debconf: (TERM is not set, so the dialog frontend is not usable.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC entries checked: /etc/perl /usr/local/lib/aarch64-linux-gnu/perl/5.40.1 /usr/local/share/perl/5.40.1 /usr/lib/aarch64-linux-gnu/perl5/5.40 /usr/share/perl5 /usr/lib/aarch64-linux-gnu/perl-base /usr/lib/aarch64-linux-gnu/perl/5.40 /usr/share/perl/5.40 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 8, <STDIN> line 83.)
+debconf: falling back to frontend: Teletype
+debconf: unable to initialize frontend: Teletype
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Noninteractive
+info: syncing channel updates for nightly-2026-11-15-aarch64-unknown-linux-gnu
+info: checking for self-update (current version: 1.29.3)
+info: `RUSTUP_VERSION` has been set to `1.29.3`
+build-id: 546f7b076cfb79ea
+built: 0 of 24
+NOT BUILT: sshconf_parse: error: linker `cc` not found
+NOT BUILT: gitedit_scan: error: linker `cc` not found
+NOT BUILT: agent_reply: error: linker `cc` not found
+NOT BUILT: control_frame: error: linker `cc` not found
+NOT BUILT: signing_request: error: linker `cc` not found
+NOT BUILT: userauth_request: error: linker `cc` not found
+NOT BUILT: registry_hm1: error: linker `cc` not found
+NOT BUILT: project_manifest: error: linker `cc` not found
+NOT BUILT: runtime_config: error: linker `cc` not found
+NOT BUILT: sshconf_eval: error: linker `cc` not found
+NOT BUILT: frame_codec: error: linker `cc` not found
+NOT BUILT: registry_line: error: linker `cc` not found
+NOT BUILT: issuer_protocol: error: linker `cc` not found
+NOT BUILT: issuer_backup: error: linker `cc` not found
+NOT BUILT: known_hosts_match: error: linker `cc` not found
+NOT BUILT: runtime_instance: error: linker `cc` not found
+NOT BUILT: registry_script: error: linker `cc` not found
+NOT BUILT: remote_bridge: error: linker `cc` not found
+NOT BUILT: remote_join: error: linker `cc` not found
+NOT BUILT: sshd_policy: error: linker `cc` not found
+NOT BUILT: route_preident: error: linker `cc` not found
+NOT BUILT: iroh_policy: error: linker `cc` not found
+NOT BUILT: page_select: error: linker `cc` not found
+NOT BUILT: route_ssh_g: error: linker `cc` not found

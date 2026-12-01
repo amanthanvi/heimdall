@@ -1,0 +1,9 @@
+exit 0: sh tests/native/m08/lifecycle/install-selftest.sh
+exit 1: dash tests/native/m08/lifecycle/install-selftest.sh
+exit 0: python3 -I tools/packaging/verify_artifact.py --self-test
+exit 0: python3 -I tools/packaging/provenance.py self-test
+exit 0: python3 -I tools/packaging/rebuild_compare.py --self-test
+exit 0: python3 -I tools/packaging/payload-install-selftest.py --shell bash
+exit 1: bash tools/packaging/deny-selftest.sh
+exit 0: sh -c python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py
+exit 0: python3 -I tools/validation/skill_lint.py --heimdall target/debug/deps/heimdall-949373dcc7a6ee0e

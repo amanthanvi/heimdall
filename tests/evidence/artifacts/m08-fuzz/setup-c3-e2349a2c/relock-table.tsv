@@ -1,0 +1,3 @@
+heimdall-app	changed	fuzz=1.0.0-rc.1	root=1.0.0-rc.1	equal
+heimdall-stategen	added	fuzz=1.0.0-rc.1	root=1.0.0-rc.1	equal
+heimdall-store	changed	fuzz=1.0.0-rc.1	root=1.0.0-rc.1	equal
