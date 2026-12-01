@@ -1,8 +1,9 @@
 # ADR-0013: Public contract freeze (G08, final)
 
-**Status:** proposed, revision 3 · **Date:** 2026-11-21 · **Gate:** G08 (final contract freeze) · **Milestone:** M07 (T03, T04, T05)
+**Status:** accepted · G08 ratified 2026-12-01 by the orchestrator under the owner's delegation; revision 7 final · (proposed at revision 3) · **Date:** 2026-11-21 · **Gate:** G08 (final contract freeze) · **Milestone:** M07 (T03, T04, T05)
 **Decided by:** nothing yet. This is the M07 design unit's proposal to the contract owner (the orchestrator, ADR-0009 §2.6).
 **Acceptance:** this ADR is accepted, and G08 ratified, only after the native A19 and A32 rows pass (§1.2; M07 plan U9). Until then, revision 7 is **provisional**.
+**Ratified (2026-12-01, the orchestrator as contract owner under the owner's delegation):** every A19 and A32 native row passes on macOS, the devbox and Windows, with the reference wrapper and both harnesses, at C3 `e2349a2c`; the only open rows are the ones §1.2 excuses as amended at the M07 exit (`d7379f8c`); and the scoped re-check (Cursor grok-4.7, xhigh; `tests/evidence/artifacts/review-m07/exit-recheck.md`) found 0 blocking, reproduced the records byte for byte and confirmed the amendment against its cited decisions (`docs/architecture/m07-exit.md` §7). Revision 7 is final; ADR-0006's additive rule (§3.2) binds from here on.
 
 **Revision 3 (2026-11-21):**
 - **What it applies:** the scoped re-check (Codex, FIX FIRST, M07-RC-R01–R11; `/tmp/hm-tools/m07-design-recheck-out/report.md`), under the orchestrator's simplification rulings S1–S4 and the rulings on RC02 and RC05–RC11.
@@ -54,7 +55,11 @@ M07's W1 lands only harmless, preparatory parts of revision 7 (§1.3). The rest 
 
 **Ratification** marks this ADR accepted, G08 closed, and revision 7 final. It requires every **A19 and A32 native row** in U9 to pass on macOS, the devbox and Windows, with the reference wrapper and both harnesses. Only these rows are excused:
 - rows blocked **solely** on named owner inputs: the foreign-owner endpoint rows, on B2 (Windows), B3 (macOS) and B8 (devbox);
-- A32's LLM-harness metrics, deferred by plan §5 to M09-T02.
+- A32's LLM-harness metrics, deferred by plan §5 to M09-T02;
+- ⟨M07 exit, 2026-11-30⟩ **A32's Windows reference-wrapper journey over the named pipe**, `deferred_with_decision` (the orchestrator, 2026-11-30; recorded in `159c9c23` and corrected in `dbd7c52f`, `tests/native/m07/case-index.json` A32). The journey test is not written; its D12 prerequisite landed in W10. Native coverage that exists: the wrapper's `test_control_endpoint` (`examples/reference-wrapper/tests/test_smoke.py`) through `open_pipe` on Windows, in PC job 77 at `4580311e` (`tests/evidence/artifacts/m07/pc-job77-4580311e/s3-w10-wrapper.txt`) and RC-3 at C3 `e2349a2c` (`tests/evidence/artifacts/m07/exit-e2349a2c/windows-extra/e4-w10-wrapper.txt`); H1 and H2's Windows journeys (`e2e_harness_m07`, A32's Windows row, `verified` at C3); the wrapper's whole journey on macOS and the devbox (`e2e_wrapper_m07`, `verified` at C3);
+- ⟨M07 exit, 2026-11-30⟩ **A32's wrapper skew run against the M06 exit build**, `deferred_with_decision` (the orchestrator as contract owner, 2026-11-30; recorded in `cc0a3ab7`, `tests/native/m07/case-index.json` A32; m07-plan §6 A32 amended): no released earlier runtime exists, and §8's skew rules first apply between 1.0.0 and its first successor. Coverage that exists: the wrapper's checks in both directions against its fake runtimes (`examples/reference-wrapper/tests/test_reference_wrapper.py`, run by `tools/validation/check.sh`); the negotiation on the current build (`e2e_wrapper_m07` `hello_inspect_and_version_skew`, `verified` at C3 on macOS and the devbox); the operation-level capability refusal (`heimdall_ipc-unit` `session::tests::a_base_capability_not_negotiated_refuses_its_requests_and_subscriptions`, A19's rows at C3).
+
+The last two were added at the M07 exit, before ratification, by the orchestrator under the owner's delegation; the 1.0 go/no-go record lists them.
 
 Everything learned before ratification amends revision 7 under §1.3. After ratification, ADR-0006's additive rule (§3.2) binds.
 
@@ -207,6 +212,14 @@ Retryability, default effect and default next action stay ADR-0006 §5's 30 rows
     - **6 after a terminal event**: a `resync_required` event (every gap ends the stream, §5.4) or the terminal `client` event with `kind: revoked`;
     - otherwise the terminal error envelope's class;
     - a disconnect after the head is a terminal error envelope (`SERVICE_UNAVAILABLE`, exit 5).
+  - ⟨M07 exit, 2026-11-30; corrected by the orchestrator as contract owner⟩ **The revocation ending is the wire's, not
+    a CLI exit 6.** It is the terminal `client` event with `kind: revoked`, then the goodbye with
+    `CAPABILITY_UNAVAILABLE` (tested: `tests/integration/remote_runtime_m06.rs:503`). A local owner session, and so a
+    local CLI follow, has no revocation ending. A CLI follow over a paired session prints the terminal event line, then
+    the goodbye as its one error line, and exits 4 (`CAPABILITY_UNAVAILABLE`'s class), not 6. That is from code reading
+    at C1 (`follow_stream`, `crates/heimdall/src/cli.rs:3384`; the error line at :3444; exit 6 only at :3463-3464), not
+    tested: the test needs the paired fixture and is on the post-1.0 list. Exit 6 stays for the gap endings (trim,
+    lag), as tested (`tests/contracts/emitters.md`).
 - **The TUI:** 0, 129, 130, 143; 2 for refusals before the terminal is touched.
 - **`--help`, `--version`:** 0.
 - **An interrupted synchronous wait** does not cancel. The same `--request-id` reaches the operation again.
@@ -239,7 +252,7 @@ Retryability, default effect and default next action stay ADR-0006 §5's 30 rows
 
 - **A cursor is scoped** to its reader tag (principal, role, `remote_client`) and its environment.
 - **Visibility on every path** (pages, backlog, live) follows revision 6's ruling 17 (§18.5).
-- **A revoked paired client** receives **one** terminal `client` event, `kind: revoked`, after which its subscriptions end and its connection closes. The CLI exits 6 on it.
+- **A revoked paired client** receives **one** terminal `client` event, `kind: revoked`, after which its subscriptions end and its connection closes. The CLI exits 6 on it. ⟨M07 exit, 2026-11-30⟩ **Corrected:** the CLI exits 4 (the goodbye's `CAPABILITY_UNAVAILABLE`), not 6, from code reading, not tested; a local CLI follow has no revocation ending (§4, the note of the same date).
 
 ### 5.3 Subscribing, and cursors by mode
 

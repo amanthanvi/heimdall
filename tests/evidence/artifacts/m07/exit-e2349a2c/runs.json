@@ -1,0 +1,263 @@
+{
+  "$comment": "M07's exit configuration at C3 (e2349a2c): tests/native/m07/runs.json with the run fields filled for the C3 bundles under this directory. fill-run-facts.py fills build_commit, started_at, environment and the digests; m07-evidence.py --write reads it.",
+  "case_index": "tests/native/m07/case-index.json",
+  "required_inventory": "tests/native/m07/required-inventory.json",
+  "summary_out": "tests/evidence/artifacts/m07/exit-e2349a2c/case-summary.json",
+  "artifacts_root": "tests/evidence/artifacts/m07/exit-e2349a2c",
+  "build_commit": "88bf56cf208a544147edf721cc513bd58aaa422e",
+  "artifact_digest": "c6fdf25f47eca92eccc8c2680d462719fc5f74cfd4d24a236d5b3a0455b22e86",
+  "started_at": "2026-11-30T18:24:21Z",
+  "environment": {
+    "build_host": {
+      "uname": "Darwin 27.2.0 arm64",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "zig": "0.17.1"
+    },
+    "platforms": {
+      "macos": "macos-arm64 (build host; M08 C3 rerun, clean checkout); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
+      "linux": "linux-x86_64 (devbox; headless; M08 C3 batches, the twelve holding M07 targets); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
+      "windows": "windows-11-x86_64 (native; RC-3, PC job 80, the M06 harness); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)"
+    }
+  },
+  "commands": [
+    "tests/native/m07/refresh-inventory.sh at C3 e2349a2c (through heavy-gate), committed in m07/exit cc0a3ab7",
+    "macOS: tests/native/m08/run-macos.sh at C3 in a clean checkout (M08's C3 rerun, the macOS row of record; ruled 2026-11-30)",
+    "linux: tests/native/m06/run-linux-batches.sh at C3 (M08's C3 devbox run, 26 batches over two runner invocations); the M07 targets' twelve batches are imported",
+    "windows: RC-3, PC job 80, the full M06 harness with iroh at C3, imported with tests/native/m02/import-windows-bundle.py --commit e2349a2c",
+    "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at 2026-11-30T18:24:21Z",
+    "python3 -I tests/native/m07/m07-evidence.py --config <artifacts_root>/runs.json --write"
+  ],
+  "evidence_paths": [
+    "tests/native/m07/case-index.json",
+    "tests/native/m07/runs.json",
+    "tests/native/m07/required-inventory.json",
+    "tests/native/m07/m07-evidence.py",
+    "tests/native/m07/refresh-inventory.sh",
+    "tests/native/m07/selftest.sh",
+    "tests/native/m06/m06-evidence.py",
+    "tests/native/m05/m05-evidence.py",
+    "tests/native/m02/platform-tests.py",
+    "tests/native/m02/refresh-inventory.sh",
+    "tests/native/m02/m02-evidence.py",
+    "tests/evidence/artifacts/m07/exit-e2349a2c/digests.txt",
+    "tests/evidence/artifacts/m07/exit-e2349a2c/runs.json"
+  ],
+  "common_limitations": [
+    "Status discipline (m07-plan §6, M01 rule E15): verified rows mean the required tests ran and passed on that platform in this run; not an independent review of the units. The lowest-row rule applies: a row the case index carries for something not built yet (revision 7) or for an owner input keeps its record blocked, and no claim is widened to cover it.",
+    "A30 is reported blocked on owner inputs B14 and B7 at M07's exit, never as passing (m07-plan §6.1).",
+    "Linux binaries are cross-built on the macOS host with zig and run natively on the devbox; Windows binaries are built and run natively on the PC. Tests that read the repository at its compile-time path read it through HM_REPO_ROOT, which the harnesses set.",
+    "service stop (ADR-0006 §13.7 item 8, narrowed 2026-11-30, W10B-01): the refusals for an endpoint another process serves (endpoint_untrusted) and for a live runtime whose endpoint does not answer (runtime_unreachable) are tested end to end on Unix (cli_m01 service_stop_refuses_an_endpoint_another_process_serves_and_signals_nothing; cli_m07 service_status_reports_only_the_verified_connection). The narrowed signal fallback, where the verified peer is the advertised process and its hello or Shutdown then fails, is covered at unit level only (service_cmd::tests::the_signal_fallback_tells_gone_replaced_and_unreadable_apart); no e2e drives it in 1.0.",
+    "Every fixture is disposable: per-run keys, the loopback fixture sshd, disposable ssh-agents with a scratch HOME, scratch configuration and Heimdall homes; the owners' keys, agents, keychains, ~/.ssh and Git configuration are never test material.",
+    "the macOS digests were read after the run from the clean checkout `m08-rc-arch` at e2349a2c, from cargo's build output and fingerprints; run-macos.sh does not record them during the run (unlike the Windows build.txt); post-1.0: record each heimdall build's sha256 during the run.",
+    "The devbox run at C3 (M08's, 26 batches over two runner invocations) exited 101 as a whole, and is not recorded as green. Two batches exited 101, neither on an M07 target: b14a, adversarial_alias_collision::setup_applies_the_plan_with_the_conflict_and_leaves_the_users_lines (M08's test; deterministic on Linux under the devbox umask 0002; the product refusal is correct per ADR-0007 §5.3 step 1; M08 fixes the test at C4+), and b07b, integration_testkit_m03::faults_each_produce_the_intended_transport_failure (M03's testkit test; failed once and passed on the r1 rerun; M08 fixes it at C4+). Batch b05 stopped at the stage cap (exit 7, nothing copied) and ran as b05a and b05b. These records import only the twelve batches that hold M07 targets (b01, b02, b03, b04, b06a, b08a, b08b, b09a, b10a, b10b, b12a, b13b), each at exit 0; the run's own batch log is archived as linux-batches-run.txt.",
+    "Windows: RC-3's row e2-cli-m07 ran e2e_cli_m07 outside the harness without the fixture sshd, so cli_standalone_access_and_stop stopped on SshdUnavailable. It is a job-design gap (the orchestrator's), not a failure, and these records do not read it: the same test passed in the harness bundle, the Windows source of record.",
+    "macOS: the first C3 bundle (M08's run-macos.sh, check.sh exit 1 on one step, the m03 harness self-test 22 of 23, then 23 of 23 in a quiet rerun) is C3's gate of record and not a row source. The macOS rows come from M08's C3 rerun (ruled 2026-11-30)."
+  ],
+  "platforms": {
+    "macos": {
+      "label": "macos-arm64 (build host; M08 C3 rerun, clean checkout); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
+      "logs": [
+        "macos/check.txt",
+        "macos/observations.txt"
+      ],
+      "commands_logs": [
+        "macos/commands.txt"
+      ],
+      "facts": [
+        "macos/host.txt"
+      ],
+      "artifact_digest": "7532c36be320517862694c237411083b7d0ff29c91ac86a1ddf95b0e9184a5c6",
+      "run_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+      "run_commit_reason": "C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source)",
+      "run_commit_drift": {
+        "range": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39..88bf56cf208a544147edf721cc513bd58aaa422e",
+        "count": 0,
+        "files": []
+      }
+    },
+    "linux": {
+      "label": "linux-x86_64 (devbox; headless; M08 C3 batches, the twelve holding M07 targets); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
+      "logs": [
+        "linux-b01/tests.txt",
+        "linux-b02/tests.txt",
+        "linux-b03/tests.txt",
+        "linux-b04/tests.txt",
+        "linux-b06a/tests.txt",
+        "linux-b08a/tests.txt",
+        "linux-b08b/tests.txt",
+        "linux-b09a/tests.txt",
+        "linux-b10a/tests.txt",
+        "linux-b10b/tests.txt",
+        "linux-b12a/tests.txt",
+        "linux-b13b/tests.txt"
+      ],
+      "commands_logs": [
+        "linux-b01/commands.txt",
+        "linux-b02/commands.txt",
+        "linux-b03/commands.txt",
+        "linux-b04/commands.txt",
+        "linux-b06a/commands.txt",
+        "linux-b08a/commands.txt",
+        "linux-b08b/commands.txt",
+        "linux-b09a/commands.txt",
+        "linux-b10a/commands.txt",
+        "linux-b10b/commands.txt",
+        "linux-b12a/commands.txt",
+        "linux-b13b/commands.txt"
+      ],
+      "facts": [
+        "linux-b01/host.txt"
+      ],
+      "artifact_digest": "91bceca35d6b6e88608dca0dedf89df3f5b6e299688879c086db42c35f960de6",
+      "run_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+      "run_commit_reason": "C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source)",
+      "run_commit_drift": {
+        "range": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39..88bf56cf208a544147edf721cc513bd58aaa422e",
+        "count": 0,
+        "files": []
+      }
+    },
+    "windows": {
+      "label": "windows-11-x86_64 (native; RC-3, PC job 80, the M06 harness); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
+      "logs": [
+        "windows/tests.txt"
+      ],
+      "commands_logs": [
+        "windows/commands.txt"
+      ],
+      "facts": [
+        "windows/host.txt"
+      ],
+      "artifact_digest": "327a4347bd6f9cebcb42af76e097a9f33bb18e04e163f547d7374165f1660b81",
+      "run_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+      "run_commit_reason": "C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source)",
+      "run_commit_drift": {
+        "range": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39..88bf56cf208a544147edf721cc513bd58aaa422e",
+        "count": 0,
+        "files": []
+      }
+    }
+  },
+  "extra_rows": {},
+  "records": {
+    "A19": {
+      "case_id": "A19",
+      "path": "tests/evidence/m07-a19-structured-operations.json",
+      "requirement_ids": [
+        "R-AP-01",
+        "R-AP-02",
+        "R-AP-04",
+        "R-AP-05",
+        "R-RT-05",
+        "R-RT-06",
+        "R-UX-07"
+      ],
+      "summary": "Structured operations and uncertainty at revision 7: success, pending approval, timeout, cancel, uncertain remote mutation, duplicate events, expired cursor and backpressure; stable validated schemas and codes, the schema-to-emitter checklist (tests/contracts/emitters.md), timeout is not cancel, no blind replay, observers can resync, output stays bounded (R-AP-01, R-AP-02, R-AP-04, R-AP-05, R-RT-05, R-RT-06, R-UX-07).",
+      "limitations": [
+        "M01's A19 group (m01-a19-operations.json, verified at b89743ae) is by reference; the members this group lists are re-run at the M07 build.",
+        "The schema-to-emitter checklist was written at M07's exit from existing tests plus three new --follow e2e tests (acdc26d8); the runtime's own subscribe refusals (a snapshot over its cap, a store failure) have no e2e.",
+        "The revocation ending is the wire's (the terminal client event, then the CAPABILITY_UNAVAILABLE goodbye), tested over the paired session; a CLI follow over a paired session exiting 4 is from code reading at C1, not tested (ADR-0013 §4, §5.2 notes of 2026-11-30; post-1.0 list).",
+        "integration_ipc_unix and e2e_wrapper_m07 run on macOS and Linux only; on Windows the same items are reached through the model and unit targets, the CLI e2e suites and e2e_harness_m07's Windows journeys."
+      ]
+    },
+    "A20": {
+      "case_id": "A20",
+      "path": "tests/evidence/m07-a20-tui-keyboard-responsive.json",
+      "requirement_ids": [
+        "R-UX-05",
+        "R-UX-07"
+      ],
+      "summary": "The TUI is keyboard-only, responsive and restored: every view, focus, controls and results at 40x12 and 120x40, a key answered within 100 ms, a resize, no key acting on a frame not drawn; the Windows row on a pseudoconsole (R-UX-05, R-UX-07).",
+      "limitations": [
+        "By reference, the M02, M03 and M05 TUI tests (their own records). U6's stale-page test arrives with U3 (revision 7)."
+      ]
+    },
+    "A27-M07": {
+      "case_id": "A27",
+      "path": "tests/evidence/m07-a27-powershell-hook.json",
+      "requirement_ids": [
+        "R-SS-04"
+      ],
+      "summary": "A27's M07 rows: the PowerShell hook writes nothing to the shell's stdout, bounds its child, and starts safely with no runtime, an unreachable runtime or a hostile state, on Windows PowerShell 5.1 and PowerShell 7 (R-SS-04).",
+      "limitations": [
+        "The M07 rows of A27 only; M02's and M04's groups and M03's ConPTY rows are their own records. U7's rendered route-helper rows are not indexed yet."
+      ]
+    },
+    "A32": {
+      "case_id": "A32",
+      "path": "tests/evidence/m07-a32-third-party-composition.json",
+      "requirement_ids": [
+        "R-AP-07",
+        "R-AP-08",
+        "R-UX-04",
+        "R-QU-05"
+      ],
+      "summary": "Third-party composition: harnesses H1 and H2 each complete the seven deterministic tasks over the CLI, and the reference wrapper completes its journey over the local protocol, with no private file, database or state path read (R-AP-07, R-AP-08, R-UX-04, R-QU-05).",
+      "limitations": [
+        "Deferred past 1.0 (ruled 2026-11-30): the Windows reference wrapper journey over the named pipe. Its D12 prerequisite landed in W10 (8be6c69b); the test is not written. The wrapper's Windows pipe transport ran natively against the real binary in job 77 at 4580311e (archived: tests/evidence/artifacts/m07/pc-job77-4580311e/s3-w10-wrapper.txt) and runs again at the rc candidate in RC-3, in examples/reference-wrapper/tests/test_smoke.py test_control_endpoint, through open_pipe with all its checks (the default connector, reference_wrapper.py:320), not a test connector.",
+        "Of open_pipe's README checks, native Windows tests (test_windows_native.py) refuse a bad path or name after GetFullPathNameW (check 1, the signing name included) and a missing pipe (check 2), and pass checks 2-5 on an owner-only pipe this user serves; the refusals of checks 3-5 (not a pipe, another owner SID, a server process of another SID) and check 2's SECURITY_IDENTIFICATION flag are tested against fakes only (test_windows_pipe.py), never natively: a foreign owner or server needs a second account.",
+        "A32's LLM metrics are M09-T02's (deferred_with_decision)."
+      ]
+    },
+    "CLI-standalone": {
+      "case_id": "M07-CLI-standalone",
+      "path": "tests/evidence/m07-cli-standalone.json",
+      "requirement_ids": [
+        "R-UX-05"
+      ],
+      "summary": "CLI standalone: access and stop through the CLI only (R-UX-05).",
+      "limitations": []
+    },
+    "TUI-standalone": {
+      "case_id": "M07-TUI-standalone",
+      "path": "tests/evidence/m07-tui-standalone.json",
+      "requirement_ids": [
+        "R-UX-05"
+      ],
+      "summary": "TUI standalone: access and stop through the TUI only; the Windows row on a pseudoconsole (R-UX-05).",
+      "limitations": [
+        "Windows: the connect handoff (c) runs through the debug pinned-client redirect (HEIMDALL_TEST_PINNED_CLIENT, testkit's hm-pinned-ssh), not the product's pinned in-box ssh.exe directly; the test asserts the wrapper's `checked:` verdict and no `refused:` line on the ConPTY capture, and ssh's exit status 0 on the drawn frame."
+      ]
+    },
+    "A30": {
+      "case_id": "A30",
+      "path": "tests/evidence/m07-a30-everyday-words.json",
+      "requirement_ids": [
+        "R-UX-03",
+        "R-UX-08",
+        "R-QU-06"
+      ],
+      "summary": "A30: the default surfaces answer the three questions in everyday words. Blocked on owner inputs B14 and B7 at M07's exit, never passing (m07-plan §6.1); U2a's deterministic checks are its rows once the case index holds them.",
+      "limitations": [
+        "The participant session runs inside M09-T01's normal-week study (m07-plan §6.1, Q10)."
+      ]
+    },
+    "M07 exit cases (m07-plan §6, §6.1)": {
+      "case_id": "m07-exit-claims",
+      "path": "tests/evidence/m07-exit-claims.json",
+      "requirement_ids": [
+        "R-AP-01",
+        "R-AP-02",
+        "R-AP-04",
+        "R-AP-05",
+        "R-AP-07",
+        "R-AP-08",
+        "R-QU-05",
+        "R-QU-06",
+        "R-RT-05",
+        "R-RT-06",
+        "R-SS-04",
+        "R-UX-03",
+        "R-UX-04",
+        "R-UX-05",
+        "R-UX-07",
+        "R-UX-08"
+      ],
+      "summary": "M07's exit cases per platform from one build (C3): A19, A20, A27's M07 rows, A32, CLI standalone and TUI standalone, with A30 blocked on owner inputs B14 and B7 (m07-plan §6.1).",
+      "limitations": [
+        "Reads blocked while A30 is blocked on B14 and B7, by the lowest-row rule (m07-plan §6.1). The carried rows of §6.1 (A27's Windows console row, B5; the foreign-owner endpoint rows, B2, B3, B8) are in the earlier milestones' records."
+      ]
+    }
+  }
+}

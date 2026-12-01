@@ -1,0 +1,3 @@
+macos heimdall (default features, test-config; the check.sh `test` step's CLI build, deps/heimdall-949373dcc7a6ee0e) sha256: a438fb6c7361a12701cc616f9eea1202eac3cd24cc9f6bc91463b3be5796dd8f
+macos heimdall (default features, test-config; a second CLI build during check.sh, deps/heimdall-f52b424ee6d382f7, step not identified from the logs) sha256: c87241127bdaa76a87685b7aba849e9a6f27c085236ef436cdecf686e9ba31cc
+macos heimdall (iroh feature; the run-macos.sh iroh-feature pass, deps/heimdall-1e05b20a285ea986, target/debug/heimdall at the end of the run) sha256: 4b7a98d4137938dadcfb5cb30b85b39b4ba9130dc77587e92bc95237579bac14
