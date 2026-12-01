@@ -1199,9 +1199,10 @@ class FillRunFacts(unittest.TestCase):
             self.fill()
 
 
-class FillRunFactsRunCommit(unittest.TestCase):
-    """⟨M06 exit C10b⟩ fill-run-facts.py's per-platform run_commit, against a scratch git
-    repository (never this repository's history); only the toolchain is stubbed."""
+class ScratchRepoFill:
+    """A scratch git repository and exit configuration for fill-run-facts.py (never this
+    repository's history); only the toolchain is stubbed. Shared by the run_commit and the
+    --tested-commit cases."""
 
     def git(self, *args):
         return subprocess.run(("git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
@@ -1256,6 +1257,11 @@ class FillRunFactsRunCommit(unittest.TestCase):
         with self.assertRaises(self.f.Refused) as cm:
             self.fill()
         self.assertIn(needle, str(cm.exception))
+
+
+class FillRunFactsRunCommit(ScratchRepoFill, unittest.TestCase):
+    """⟨M06 exit C10b⟩ fill-run-facts.py's per-platform run_commit, against a scratch git
+    repository (never this repository's history); only the toolchain is stubbed."""
 
     def test_default_without_run_commit_the_outputs_name_head(self):
         self.names(self.head)
@@ -1315,6 +1321,54 @@ class FillRunFactsRunCommit(unittest.TestCase):
         new, _, _ = self.fill()
         self.assertEqual(new["platforms"]["windows-controller"]["run_commit_drift"]["count"], 0)
         self.assertIn("product drift 0 files", new["platforms"]["windows-controller"]["label"])
+
+
+class FillRunFactsTestedCommit(ScratchRepoFill, unittest.TestCase):
+    """⟨M08 C4⟩ fill-run-facts.py --tested-commit, against a scratch git repository: build_commit is
+    the tested commit only when it is an ancestor of HEAD, the tree is clean and nothing under
+    crates (but crates/testkit), Cargo.toml or Cargo.lock changed since it."""
+
+    def setUp(self):
+        super().setUp()
+        # The records head: tests, testkit and evidence only since `tested`.
+        self.tested = self.commit({"Cargo.toml": "[workspace]\n", "Cargo.lock": "lock\n"}, "tested")
+        self.head = self.commit({"crates/testkit/src/lib.rs": "t3\n", "tests/x.rs": "x4\n",
+                                 "tests/evidence/r.json": "{}\n"}, "records")
+        self.names(self.tested)
+
+    def fill(self):
+        return self.f.fill(self.cfg, str(self.art / "runs.json"), "2000-01-01T00:00:00Z", repo=self.repo,
+                           tested_commit=self.tested)
+
+    def test_tested_commit_is_accepted_with_no_product_drift(self):
+        new, _, _ = self.fill()
+        self.assertEqual(new["build_commit"], self.tested)
+        self.assertEqual(new["records_commit"], self.head)
+        drift = {"range": f"{self.tested}..{self.head}", "count": 0, "files": []}
+        self.assertEqual(new["tested_commit_drift"], drift)
+        self.assertEqual(new["environment"]["records_commit"], self.head)
+        self.assertEqual(new["platforms"]["windows-controller"]["label"], "wc", "no run_commit suffix")
+        self.assertEqual(m06.identity_problems(new), [])
+
+    def test_tested_commit_with_drift_is_refused(self):
+        for rel in ("crates/app/src/lib.rs", "Cargo.lock", "Cargo.toml"):
+            with self.subTest(rel=rel):
+                self.head = self.commit({rel: "changed " + rel + "\n"}, "drift")
+                self.refused("product drift")
+                self.git("reset", "-q", "--hard", "HEAD~1")
+
+    def test_tested_commit_that_is_not_an_ancestor_is_refused(self):
+        self.tested = self.side
+        self.names(self.side)
+        self.refused("is not an ancestor of HEAD")
+
+    def test_tested_commit_on_a_dirty_tree_is_refused(self):
+        (self.repo / "tests" / "x.rs").write_text("dirty\n")
+        self.refused("uncommitted changes")
+
+    def test_a_platform_run_commit_is_refused_with_tested_commit(self):
+        self.plat(run_commit=self.tested, run_commit_reason="r")
+        self.refused("refused with --tested-commit")
 
 
 class SkipTargetsAndFiles(unittest.TestCase):

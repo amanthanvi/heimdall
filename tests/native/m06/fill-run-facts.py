@@ -24,6 +24,14 @@ Inputs, each read here:
     recorder), and for each --bin PLATFORM:NAME=PATH the sha256 computed here (macOS: check.sh
     builds in this checkout's target/, so its binaries are named on the command line). A
     platform that ran and has no digest is refused;
+  * ⟨M08 C4⟩ --tested-commit <sha>: the records are written at a descendant of the tested commit
+    (records, documents and harnesses only). build_commit is then <sha>, accepted only when the
+    tracked tree is clean, <sha> is an ancestor of HEAD, and the drift
+    `git diff --name-only <sha> HEAD -- crates ':!crates/testkit' Cargo.toml Cargo.lock` is 0
+    files; any drift, a non-ancestor or a dirty tree is refused (nothing written). Every
+    platform's run commit is <sha> (a platform's own run_commit is refused with it), and the
+    configuration and its environment record records_commit (HEAD) and tested_commit_drift
+    ({range, count, files});
   * started_at: --started-at, RFC 3339 with an offset (the instant the first exit step started,
     as the integrator noted it); refused when malformed or later than the oldest configured
     artifact file;
@@ -38,7 +46,7 @@ import-windows-bundle.py's checks (canaries, SIDs, home paths, non-loopback addr
 
 Usage (repository root):
   python3 -I tests/native/m06/fill-run-facts.py --config $A/runs.json --started-at <RFC 3339>
-      [--commit <40hex>] [--bin macos:heimdall=target/debug/heimdall ...] [--dry-run]
+      [--commit <40hex>] [--tested-commit <40hex>] [--bin macos:heimdall=target/debug/heimdall ...] [--dry-run]
 Exit: 0 written (or, with --dry-run, printed), 1 refused (nothing written), 2 usage.
 """
 
@@ -182,13 +190,31 @@ def run_commit_facts(pname, p, head, repo):
     return rc, {"range": f"{rc}..{head}", "count": len(files), "files": files, "reason": reason.strip()}
 
 
+TESTED_DRIFT_PATHS = ("crates", ":!crates/testkit", "Cargo.toml", "Cargo.lock")
+
+
+def tested_commit_facts(tested, head, repo):
+    """⟨M08 C4⟩ {commit, drift} for --tested-commit; raises Refused (the caller has checked the
+    tracked tree is clean)."""
+    if not isinstance(tested, str) or not re.fullmatch(r"[0-9a-f]{40}", tested):
+        raise Refused("--tested-commit must be 40 lowercase hex digits")
+    if not is_ancestor(tested, head, repo):
+        raise Refused(f"--tested-commit {tested} is not an ancestor of HEAD {head}")
+    out = run("git", "diff", "--name-only", tested, head, "--", *TESTED_DRIFT_PATHS, cwd=repo)
+    files = sorted(f for f in (out or "").splitlines() if f)
+    if files:
+        raise Refused(f"--tested-commit {tested}: {len(files)} file(s) of product drift to HEAD {head} "
+                      f"(crates except crates/testkit, Cargo.toml, Cargo.lock): {', '.join(files)}")
+    return {"commit": tested, "drift": {"range": f"{tested}..{head}", "count": 0, "files": []}}
+
+
 def drift_label(label, rc, drift):
     rng = f"{drift['range'].split('..')[0][:8]}..{drift['range'].split('..')[1][:8]}"
     suffix = f"; ran at {rc[:8]} ({drift['reason']}; product drift {drift['count']} files {rng})"
     return label if (label or "").endswith(suffix) else f"{label}{suffix}"
 
 
-def fill(cfg, cfg_path, started_at, commit=None, bins=None, repo=ROOT):
+def fill(cfg, cfg_path, started_at, commit=None, bins=None, repo=ROOT, tested_commit=None):
     """(new configuration, digests.txt text); raises Refused."""
     base = Path(cfg.get("artifacts_root", "."))
     if not base.is_absolute():
@@ -198,6 +224,7 @@ def fill(cfg, cfg_path, started_at, commit=None, bins=None, repo=ROOT):
     head = run("git", "rev-parse", "HEAD", cwd=repo)
     if commit and head != commit:
         raise Refused(f"HEAD is {head}, not --commit {commit}")
+    tested = tested_commit_facts(tested_commit, head, repo) if tested_commit else None
     when = parse_started_at(started_at)
     oldest = oldest_artifact(cfg, base)
     if oldest and when > oldest:
@@ -205,7 +232,12 @@ def fill(cfg, cfg_path, started_at, commit=None, bins=None, repo=ROOT):
     ran_at = {}
     for pname, p in cfg["platforms"].items():
         if not p.get("unavailable"):
-            ran_at[pname] = run_commit_facts(pname, p, head, repo)
+            if tested:
+                if p.get("run_commit") or p.get("run_commit_reason") or p.get("run_commit_drift_allow"):
+                    raise Refused(f"{pname}: a platform run_commit is refused with --tested-commit (every platform ran the tested commit)")
+                ran_at[pname] = (tested["commit"], None)
+            else:
+                ran_at[pname] = run_commit_facts(pname, p, head, repo)
     sums, commits = collect(cfg, base, bins or {})
     for pname, cs in commits.items():
         want = ran_at[pname][0]
@@ -225,7 +257,7 @@ def fill(cfg, cfg_path, started_at, commit=None, bins=None, repo=ROOT):
             p = new["platforms"][pname]
             p["run_commit_drift"] = {k: drift[k] for k in ("range", "count", "files")}
             p["label"] = drift_label(p.get("label"), rc, drift)
-    new["build_commit"] = head
+    new["build_commit"] = tested["commit"] if tested else head
     new["artifact_digest"] = hashlib.sha256(digests.encode()).hexdigest()
     new["started_at"] = started_at
     env = dict(new.get("environment") or {})
@@ -236,6 +268,11 @@ def fill(cfg, cfg_path, started_at, commit=None, bins=None, repo=ROOT):
         "zig": run("zig", "version"),
     }
     env["platforms"] = {pname: p.get("label") for pname, p in new["platforms"].items()}
+    if tested:
+        new["records_commit"] = head
+        new["tested_commit_drift"] = dict(tested["drift"])
+        env["records_commit"] = head
+        env["tested_commit_drift"] = dict(tested["drift"])
     new["environment"] = env
     paths = list(new.get("evidence_paths") or [])
     for extra in (base / "digests.txt", Path(cfg_path).resolve()):
@@ -265,6 +302,7 @@ def main(argv=None):
     ap.add_argument("--config", required=True)
     ap.add_argument("--started-at", required=True)
     ap.add_argument("--commit")
+    ap.add_argument("--tested-commit")
     ap.add_argument("--bin", action="append", default=[], metavar="PLATFORM:NAME=PATH")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
@@ -278,7 +316,7 @@ def main(argv=None):
         unknown = sorted(set(bins) - set(cfg.get("platforms", {})))
         if unknown:
             raise Refused(f"--bin names unknown platforms: {', '.join(unknown)}")
-        new, digests, base = fill(cfg, a.config, a.started_at, a.commit, bins)
+        new, digests, base = fill(cfg, a.config, a.started_at, a.commit, bins, tested_commit=a.tested_commit)
     except Refused as e:
         print(f"refused (nothing written): {e}", file=sys.stderr)
         return 1
