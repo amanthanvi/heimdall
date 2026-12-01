@@ -316,6 +316,7 @@ windows windows/e2e_windows_controller_m06.exe sha256: 50774606cc0b0492ab21c8a8a
 windows windows/e2e_wrapper_m07.exe sha256: 681038cd8250fd5e4cf43cd57835192477a4e1b922993e1ee4e5b9577e3c7f5f
 windows windows/heimdall-unit.exe sha256: 750517381eda4861d68162ed3b8d82a41f3c8f87fcdba6bd8d09f30304059c22
 windows windows/heimdall.exe (CLI for the e2e suites, HEIMDALL_E2E_BIN) sha256: 41c51c613358454385faeebb331aa7c5949f2ea4ea4c0d4b41bcc980f3b07641
+windows windows/heimdall.exe (PC job 82, the windows_launch drivers' CLI: debug, default features, built natively at C3; 84442112 bytes) sha256: ceccb3fb3e2c76314ef019e85fa278df7ee9fce0c195ef4e70a358830ba29ee4
 windows windows/heimdall.exe (iroh feature; HEIMDALL_E2E_BIN for the targets that require it) sha256: 82d10f2b2cc2eb52ffb3bcc771da3651c05e960ef66463e0d77f151d4cfe9635
 windows windows/heimdall_adapters-unit.exe sha256: 8f788c0b4f89a5be5de39f3dfd10de0ec2e1518bad1e1d0f3c5018e4cf1b08bb
 windows windows/heimdall_app-unit.exe sha256: 29866a8fbc28750936263a9c790a4ec2d6d62186fb12c85c4ed7f77ae57bcb52

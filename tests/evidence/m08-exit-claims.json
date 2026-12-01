@@ -14,7 +14,7 @@
     "R-DI-07"
   ],
   "build_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
-  "artifact_digest": "8979abb0af2b7970e80213d2285b182ef9dae66f3e6608b6da7c97accc3931dd",
+  "artifact_digest": "d3c08648538415fd35322837374fd6c6366cfd15b036dc1e4fe46e2c4ce7960c",
   "environment": {
     "build_host": {
       "uname": "Darwin 27.2.0 arm64",
@@ -38,9 +38,9 @@
       "release-container": "linux-arm64 release archive in a capped container on the Mac (supplementary; the native row is B9's)",
       "clean-wsl": "linux-x86_64 clean machine: a fresh disposable WSL2 distribution (stock Ubuntu 24.04 root file system) on the PC"
     },
-    "records_commit": "b52fea725e28c97bebceff074f556454eb011002",
+    "records_commit": "185bc07632ce0615ddfd55c396a0f4ffcfbea30e",
     "tested_commit_drift": {
-      "range": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39..b52fea725e28c97bebceff074f556454eb011002",
+      "range": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39..185bc07632ce0615ddfd55c396a0f4ffcfbea30e",
       "count": 0,
       "files": []
     },
@@ -16726,9 +16726,7 @@
           "state": "intended"
         }
       ],
-      "check_problems": [
-        "tests/evidence/m08-claims-a07-a23.json: build_commit 8ea666d728baa52aa0a8ac3b588a227af61d8bc8 is not the candidate e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39"
-      ]
+      "check_problems": []
     },
     "gate_ledger": [
       {
@@ -16780,7 +16778,7 @@
         "open": "A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase B"
       }
     ],
-    "claim_audit_gate": "224 audit row(s) not mapped and 1 check problem(s) at this build: the exit record stays below verified until each is mapped, narrowed or removed"
+    "claim_audit_gate": "224 audit row(s) not mapped and 0 check problem(s) at this build: the exit record stays below verified until each is mapped, narrowed or removed"
   },
   "evidence_paths": [
     "tests/native/m08/case-index.json",
