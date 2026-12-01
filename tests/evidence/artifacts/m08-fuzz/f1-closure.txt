@@ -11,3 +11,5 @@ Executed <volume>/work/artifacts/gitedit_scan/oom-83ec233de3e57bb251bc802adc2131
 stat::peak_rss_mb:              45
 ## 3. 3600 s of fuzzing (report line; peak RSS 816 MB from the run's statistics, as recorded in fuzz/README.md):
 gitedit_scan: exit 0 2026-11-24T08:44:55Z secs=3600 build=13453c69d123f948 | counted 3600s (this build 3600s, declared earlier 0s; all runs 16200s) | cov: 962 ft: 6065 corp: 1890/8630Kb | execs 8936718 | last new input at #8935623 | last run cov 936 -> 962, ft 5724 -> 6065, new units 6114 | findings 1 | stopping rule: not met
+## 4. The input itself (archived 2026-12-01, before the volume was cleaned for the C3 campaign): oom-83ec233de3e57bb251bc802adc213196bf6ed430 beside this file, from the old volume's work/artifacts-history/9dd72f8fd9e5c17c/gitedit_scan/, 124182 bytes, dated 2026-11-23 18:56, sha256 63fa15e78ad9e91a5e9d83a4d19953475d3ceaa94a5280e5315b28791579ba56.
+Archived as evidence; not a seed; promoting it to the regression corpus is post-1.0.
