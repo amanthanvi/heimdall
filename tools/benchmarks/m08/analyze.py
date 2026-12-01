@@ -117,8 +117,14 @@ def judge_benchmark(metrics):
         else:
             checks[name] = "pass" if all(v < bound or (inclusive and v == bound) for v in values) else "fail"
     polls = idle.get("unrequested_polls", {})
-    counts = [polls.get(provider) for provider in BENCH_BUDGETS["idle_polling"]["providers"]]
-    if not enough or not all(type(count) is int and count >= 0 for count in counts):
+    providers = BENCH_BUDGETS["idle_polling"]["providers"]
+    counts = [polls.get(provider) for provider in providers]
+    # The positive control (ruled 2026-12-01): one requested event per counter after the windows.
+    # A counter that did not move on it may be blind, so its zero proves nothing: unmeasured.
+    control = idle.get("positive_control", {})
+    deltas = [(control.get(provider) or {}).get("delta") for provider in providers]
+    if (not enough or not all(type(count) is int and count >= 0 for count in counts)
+            or not all(type(delta) is int and delta > 0 for delta in deltas)):
         checks["idle_polling"] = "unmeasured"
     else:
         checks["idle_polling"] = "pass" if not any(counts) else "fail"
@@ -139,7 +145,7 @@ def benchmark_evidence(out):
     if checks["key_to_frame"] == "unmeasured":
         limitations.append("Key latency under real slow provider work was not measured.")
     if checks["idle_polling"] == "unmeasured":
-        limitations.append("The fixture sshd and agent proxy did not both report idle polling counts.")
+        limitations.append("The fixture sshd and agent proxy did not both report idle polling counts, or a counter did not move on its positive control.")
     if not checked_binary:
         limitations.append("The container did not report the recorded executable digest.")
     evidence = {
@@ -322,7 +328,8 @@ def benchmark_self_test():
     metrics["key_to_frame"]["slow_provider"] = True
     metrics["idle"] = {"settle_s": 600, "windows": [
         {"seconds": 300, "cpu_percent_of_one_core": 0.49, "rss_mib": 150} for _ in range(3)
-    ], "unrequested_polls": {"sshd": 0, "agent_proxy": 0}}
+    ], "unrequested_polls": {"sshd": 0, "agent_proxy": 0},
+        "positive_control": {"sshd": {"delta": 1}, "agent_proxy": {"delta": 1}}}
     stage_record = {"schema": "heimdall-build-record/1", "profile": "release",
                     "target": "aarch64-unknown-linux-gnu", "commit": "a" * 40,
                     "features": "--no-default-features", "tree_clean": True, "toolchain": {}}
@@ -344,6 +351,8 @@ def benchmark_self_test():
                 ("budget equality allowed", "pass", {}),
                 ("strict CPU bound and latency miss", "fail", {"idle_cpu": "fail", "ensure_warm": "fail"}),
                 ("fast-work and missing polls", "fail", {"key_to_frame": "unmeasured", "idle_polling": "unmeasured"}),
+                ("a blind counter is unmeasured, never a pass", "fail", {"idle_polling": "unmeasured"}),
+                ("an unrequested poll fails", "fail", {"idle_polling": "fail"}),
                 ("digest mismatch", "fail", {}),
                 ("container failure without metrics", "fail", {"inspect_warm": "unmeasured"})):
             write_json(bench_path, metrics)
@@ -359,6 +368,14 @@ def benchmark_self_test():
                 write_json(bench_path, metrics)
                 metrics["key_to_frame"]["slow_provider"] = True
                 metrics["idle"]["unrequested_polls"] = {"sshd": 0, "agent_proxy": 0}
+            if name == "a blind counter is unmeasured, never a pass":
+                metrics["idle"]["positive_control"]["agent_proxy"]["delta"] = 0
+                write_json(bench_path, metrics)
+                metrics["idle"]["positive_control"]["agent_proxy"]["delta"] = 1
+            if name == "an unrequested poll fails":
+                metrics["idle"]["unrequested_polls"]["sshd"] = 1
+                write_json(bench_path, metrics)
+                metrics["idle"]["unrequested_polls"]["sshd"] = 0
             if name == "digest mismatch":
                 write_json(out / "run.json", {"binary_sha256": "b" * 64, "arch": "aarch64"})
             if name == "container failure without metrics":
@@ -374,7 +391,7 @@ def benchmark_self_test():
                     or any(result["checks"][row] != value for row, value in checks.items())):
                 bad += 1
                 print(f"self-test FAILED: benchmark {name}")
-    return 5, bad
+    return 7, bad
 
 
 def self_test():

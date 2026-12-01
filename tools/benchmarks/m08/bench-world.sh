@@ -74,7 +74,9 @@ SSH_AUTH_SOCK="$S/agent1.sock" ssh-add -q "$S/k1" </dev/null >/dev/null 2>&1 || 
 upstream="$S/agent1.sock"
 [ "$(SSH_AUTH_SOCK="$upstream" ssh-add -l 2>/dev/null | awk '{print $2}')" = "$(ssh-keygen -lf "$S/k1.pub" | awk '{print $2}')" ] \
     || fail "the delaying proxy's upstream is not the agent this run started"
-python3 -I /src/tools/benchmarks/m08/agent-delay.py "$S/slow.sock" "$upstream" "${BG_DELAY_MS:-500}" "$S" </dev/null >"$S/agent-delay.err" 2>&1 &
+# Its request log is the idle-polling counter for the agent side (spec section 15.1): one line per
+# connection and per request it relays.
+python3 -I /src/tools/benchmarks/m08/agent-delay.py "$S/slow.sock" "$upstream" "${BG_DELAY_MS:-500}" "$S" "$S/agent-delay.requests" </dev/null >"$S/agent-delay.err" 2>&1 &
 i=0; while [ $i -lt 100 ] && [ ! -S "$S/slow.sock" ]; do sleep 0.1; i=$((i + 1)); done
 [ -S "$S/slow.sock" ] || fail "the delaying proxy did not start"
 { printf 'restrict '; cat "$S/k0.pub"; printf 'restrict '; cat "$S/k1.pub"; } >"$S/authorized_keys"
@@ -172,4 +174,6 @@ printf '{"phase":"world","state":"READY","destinations":%s}\n' "$dests" >"$out/s
 
 exec python3 -I /src/tools/benchmarks/m08/bench.py --heimdall "$HM" --control "$control" --environment "$environment" \
     --profile bench --work-id bench-work --request-id bench-r0 --project "$proj" --slow-profile slow --bg-delay-ms "${BG_DELAY_MS:-500}" ${BENCH_CAPTURE:+--capture} --out "$out" --samples "$samples" --destinations "$dests" \
-    --settle "$settle" --idle-window "$window" --idle-windows "$windows"
+    --settle "$settle" --idle-window "$window" --idle-windows "$windows" \
+    --sshd-log "$S/sshd.log" --agent-log "$S/agent-delay.requests" \
+    --control-ssh-sock "$S/decoy.sock" --control-sign-sock "$S/slow.sock" --control-sign-key "$S/k1.pub"

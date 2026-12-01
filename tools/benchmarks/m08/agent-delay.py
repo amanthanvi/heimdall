@@ -2,7 +2,7 @@
 """A delaying ssh-agent proxy for the benchmark's background work (W2-3; spec section 15.1
 "responsive key handling under background operations"). Standard library only.
 
-Usage: agent-delay.py LISTEN_SOCKET UPSTREAM_SOCKET DELAY_MS ALLOWED_DIR
+Usage: agent-delay.py LISTEN_SOCKET UPSTREAM_SOCKET DELAY_MS ALLOWED_DIR [REQUEST_LOG]
        agent-delay.py self-test
 
 Listens on LISTEN_SOCKET (mode 0600) and relays every connection to the real agent at
@@ -13,6 +13,10 @@ unprivileged account, inside the container, until killed.
 It refuses to start (exit 2) unless UPSTREAM_SOCKET, every link resolved, is a socket owned by
 the calling account inside ALLOWED_DIR (the run's scratch directory), so it never relays to an
 agent the run did not create (review M08-W2-R06).
+With REQUEST_LOG, every connection it accepts and every request message a client sends (the
+agent protocol's length-prefixed frames, counted by their type byte) is appended there as one
+line, "<unix time> conn" or "<unix time> req <type>": the benchmark's idle-polling counter
+(spec section 15.1 "no unrequested active credential/network probe").
 """
 import os
 import socket
@@ -81,7 +85,43 @@ class Upstream:
         return up
 
 
-def relay(client, upstream, delay):
+class RequestLog:
+    """Appends one line per accepted connection and per request frame (see the module text)."""
+
+    def __init__(self, path):
+        self.path = path
+        self.lock = threading.Lock()
+
+    def note(self, what):
+        if self.path is None:
+            return
+        with self.lock, open(self.path, "a", encoding="ascii") as fh:
+            fh.write(f"{time.time():.3f} {what}\n")
+
+
+class Frames:
+    """Splits a client's byte stream into agent protocol frames (4-byte length, then the
+    message, whose first byte is its type) and reports each frame's type once complete."""
+
+    def __init__(self):
+        self.buf = b""
+
+    def feed(self, data):
+        self.buf += data
+        types = []
+        while len(self.buf) >= 4:
+            n = int.from_bytes(self.buf[:4], "big")
+            if len(self.buf) < 4 + n:
+                break
+            types.append(self.buf[4] if n else None)
+            self.buf = self.buf[4 + n:]
+        return types
+
+
+def relay(client, upstream, delay, log=None):
+    log = log or RequestLog(None)
+    log.note("conn")
+    frames = Frames()
     try:
         up = upstream.open()
     except OSError:
@@ -106,6 +146,8 @@ def relay(client, upstream, delay):
             data = client.recv(65536)
             if not data:
                 break
+            for kind in frames.feed(data):
+                log.note(f"req {kind}")
             time.sleep(delay)
             up.sendall(data)
     except OSError:
@@ -207,15 +249,32 @@ def self_test():
                 sk.close()
     for name in bad:
         print(f"FAIL {name}")
+    # The idle-polling counter: frames split across reads are counted once each, by type, and
+    # a partial frame is not counted until it is complete.
+    fr = Frames()
+    one = (1).to_bytes(4, "big") + bytes([11])  # SSH2_AGENTC_REQUEST_IDENTITIES
+    two = (5).to_bytes(4, "big") + bytes([13, 0, 0, 0, 0])  # a SIGN_REQUEST-typed frame
+    seen = fr.feed(one + two[:3]) + fr.feed(two[3:])
+    if seen != [11, 13] or fr.buf != b"" or fr.feed(two[:6]) != []:
+        bad.append("request frames are counted once each, by type, across reads")
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "requests")
+        log = RequestLog(path)
+        log.note("conn")
+        log.note("req 11")
+        with open(path, encoding="ascii") as fh:
+            lines = [line.split(" ", 1)[1].strip() for line in fh]
+        if lines != ["conn", "req 11"]:
+            bad.append("the request log holds one line per connection and per request")
     # Not covered here: a socket owned by another account (making one needs a second account).
-    print(f"agent-delay self-test: {len(bad)} failed of 10")
+    print(f"agent-delay self-test: {len(bad)} failed of 12")
     return 1 if bad else 0
 
 
 def main():
     if sys.argv[1:] == ["self-test"]:
         return self_test()
-    if len(sys.argv) != 5:
+    if len(sys.argv) not in (5, 6):
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2
     listen, upstream, delay, allowed = sys.argv[1], sys.argv[2], int(sys.argv[3]) / 1000, sys.argv[4]
@@ -224,6 +283,7 @@ def main():
         print(f"agent-delay: refused: {why}", file=sys.stderr)
         return 2
     checked = Upstream(upstream)
+    log = RequestLog(sys.argv[5] if len(sys.argv) == 6 else None)
     if os.path.exists(listen):
         os.unlink(listen)
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -233,7 +293,7 @@ def main():
     srv.listen(16)
     while True:
         c, _ = srv.accept()
-        threading.Thread(target=relay, args=(c, checked, delay), daemon=True).start()
+        threading.Thread(target=relay, args=(c, checked, delay, log), daemon=True).start()
 
 
 if __name__ == "__main__":
