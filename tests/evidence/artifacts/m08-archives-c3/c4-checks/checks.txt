@@ -1,4 +1,4 @@
-# The release-artifacts record's four C4 checks on C3's files (2026-12-01, on the Mac; nothing executed)
+# The release-artifacts record's four C4 checks on C3's files (2026-12-01, on the Mac; no Heimdall executable run; check 2 ran in round 4)
 
 ## 1. The static archive scan over the Windows zip (job 81 c1), the scanner the build used for every archive
 $ python3 -I tools/packaging/verify_artifact.py <job 81 c1>/heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.zip --target x86_64-pc-windows-msvc --index <job 81 c1>/SHA256SUMS
@@ -6,8 +6,43 @@ verify_artifact: PASS (0 failure(s))
 exit 0
 (A33H's artifact-scan.py was not run on it: it requires a kept journey directory, --journey, and the C3 journeys' kept directories were scratch.)
 
-## 2. CycloneDX schema validation of the four SBOMs
-not run: the repository has no CycloneDX schema validator (provenance.py validates the SBOM's contents against the selected graph at build time, not against the CycloneDX schema; tests/g02/minischema.py fails closed on keywords it does not support); nothing was installed (options in the lead's report).
+## 2. CycloneDX schema validation of the four SBOMs (round 4, 2026-12-01, option (a) by ruling; offline)
+Round 3: not run (no CycloneDX schema validator in the repository; tests/g02/minischema.py fails closed on its keywords).
+Round 4, by the orchestrator's ruling:
+- specVersion read from each SBOM: "1.5" (bomFormat CycloneDX) in all four.
+- Schemas, from the official CycloneDX specification repository at tag 1.5 = commit c320fc0f0b46873864927d9d5684eea7ba439728
+  (resolved through api.github.com/repos/CycloneDX/specification/git/refs/tags/1.5), into a new empty directory under /tmp:
+  https://raw.githubusercontent.com/CycloneDX/specification/c320fc0f0b46873864927d9d5684eea7ba439728/schema/bom-1.5.schema.json  sha256 067f7824b08653839ea050ae9e09ca48375eadc2652b0e2a299476e7db90335b
+  https://raw.githubusercontent.com/CycloneDX/specification/c320fc0f0b46873864927d9d5684eea7ba439728/schema/spdx.schema.json      sha256 4f6e2b05c05d26a4f2dc5879fbc2fca94b0a28db46289d0c51345621b71cfbfc
+  https://raw.githubusercontent.com/CycloneDX/specification/c320fc0f0b46873864927d9d5684eea7ba439728/schema/jsf-0.82.schema.json  sha256 8bae002c25e723db7ee1f26afde680ae1a2b1a8f6b4b4b0fd65dc3becb090aae
+  bom-1.5 $refs exactly spdx.schema.json and jsf-0.82.schema.json; spdx has no external $ref; jsf's $refs are internal only. All three declare draft-07.
+- Validator: jsonschema 4.26.0 (Draft7Validator, its default format checker) in a venv under /tmp on python 3.15.2 (macOS arm64),
+  installed with: python -I -m pip install --only-binary :all: --require-hashes -r cdx-requirements.txt   exit 0; pip check exit 0
+  cdx-requirements.txt (sha256 49ff05bd7acd532ecec85c63fd6a705137baad96ffaaac32f02e660528c9c6a0; versions and wheel sha256s from PyPI's JSON API):
+    jsonschema 4.26.0 (d489f152…), attrs 26.1.0 (c647aa4a…), jsonschema-specifications 2025.9.1 (98802fee…),
+    referencing 0.37.0 (381329a9…), rpds-py 2026.9.1 cp315 macosx_11_0_arm64 (00ba2d8c…); typing-extensions is required only below python 3.13.
+- Resolver: a referencing.Registry holding the three local schemas (by $id and file name); its retrieve function refuses any other URI,
+  so nothing is fetched during validation. Script cdx-validate.py (sha256 737aaf3bb35949be6fbfe10af67a02811a39e87eabe2de07f8a0890045a737f1),
+  run with python -I from an empty working directory, one SBOM per run:
+$ python -I cdx-validate.py <schemas> heimdall-1.0.0-rc.1-aarch64-apple-darwin.cdx.json (sha256 c65302fd…)
+heimdall-1.0.0-rc.1-aarch64-apple-darwin.cdx.json: specVersion 1.5, components 214, errors 0
+exit 0
+$ python -I cdx-validate.py <schemas> heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.cdx.json (sha256 d81b4e32…)
+heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.cdx.json: specVersion 1.5, components 260, errors 0
+exit 0
+$ python -I cdx-validate.py <schemas> heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.cdx.json (sha256 b4330617…)
+heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.cdx.json: specVersion 1.5, components 261, errors 0
+exit 0
+$ python -I cdx-validate.py <schemas> <job 81 c1>/heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.cdx.json (sha256 47c97954…)
+heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.cdx.json: specVersion 1.5, components 210, errors 0
+exit 0
+(each run also printed "jsonschema 4.26.0 validator Draft7Validator" and a DeprecationWarning for jsonschema.__version__)
+- Controls, cdx-controls.py (sha256 cf14412fb08c8ab478801b3f59bebb0d1225a50444a369bf379ccb4593e26030), on in-memory copies of the macOS SBOM:
+  a bad component type: 1 error; a non-SPDX licence id (checked through spdx.schema.json by $ref): 1 error; bomFormat "SPDX": 1 error;
+  unmodified: 0 errors; non-local retrievals attempted: none. exit 0
+- The SBOMs read are the sidecar .cdx.json files (the record states the packed copies are byte-identical); their sha256s equal the record's.
+- Afterwards the venv, the requirements directory, the schema downloads and the script directory under /tmp were removed by exact path.
+- Limit: formats are checked only where jsonschema has a built-in checker (no optional format packages installed).
 
 ## 3. codesign on the macOS archive's executable, extracted from the archive into a temporary directory and removed afterwards (never executed)
 sha256 of the extracted file: 1b83b6c244374352a3306b9f73b996cd0c1e501fb2b778a2dd1eef9735c48642 (equal to the build record's)

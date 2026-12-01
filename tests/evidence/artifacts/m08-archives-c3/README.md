@@ -66,3 +66,8 @@ build records. `SHA256SUMS.x86_64-pc-windows-msvc` is job 81 `c1`'s (sha256 `65f
 and committed digests in the lead's report) and `c4-checks/checks.txt`: the release-artifacts record's four checks on
 C3's files (verify_artifact over the Windows zip: PASS; no CycloneDX schema validation in the repository, not run;
 codesign on the macOS executable: valid, ad-hoc, linker-signed; the Windows zip's notices member and manifest line).
+
+**Added at C4 (round 4):** check 2 ran, by the orchestrator's ruling (option (a)): the four C3 SBOMs validate against
+CycloneDX 1.5 (tag 1.5 = `c320fc0f`; schema URLs and sha256s in `c4-checks/checks.txt`) under hash-pinned `jsonschema`
+4.26.0, offline, 0 errors each. `c4-checks/cdx-validate.py`, `cdx-controls.py` and `cdx-requirements.txt` are the script,
+its negative controls and the hash-pinned requirements; the venv and the downloads were removed afterwards.

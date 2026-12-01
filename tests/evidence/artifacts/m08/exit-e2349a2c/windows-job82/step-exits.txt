@@ -1,0 +1,6 @@
+HEIMDALL_E2E_BIN set=False
+s0t toolchain exit=0
+HEIMDALL_E2E_BIN set=False
+s1 exit=0
+HEIMDALL_E2E_BIN set=False
+s2 exit=0

@@ -3,10 +3,12 @@
 C3 is `e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39`, version `1.0.0-rc.1`. This directory is the M08 exit suite's artifact
 root (`runs.json`'s `artifacts_root`). Every row source here ran at C3.
 
-**State at C4 (round 3): the case records are not written yet.** `runs.json` is staged and every bundle below is in
-place. Two inputs are still missing, and until they exist `m08-evidence.py --write` writes nothing (exit 1):
-- `m08-packaging-macos::claims_table` (run at the records head);
-- M02-A27's Windows `windows_launch` scenario, 4 steps (PC job 82; to be `windows/launch.txt`).
+**State at C4 (round 6): the case records are written** (`m08-evidence.py --write`, exit 0, 2026-12-01). The two
+inputs the write waited for are in:
+- `m08-packaging-macos::claims_table`, run at the records head (`macos/records*`, below);
+- M02-A27's Windows `windows_launch` scenario, 4 steps, from PC job 82 (`windows/launch*`, `windows-job82/`, below).
+
+`case-summary.json` is the write's summary.
 
 `matrix_check_candidate` and `claim_audit` are no longer steps of the suite: they moved to the gate (the orchestrator's
 ruling (D) of 2026-12-01), after `--write` and the matrix bindings. The run's identity is filled by
@@ -35,6 +37,8 @@ counts only against the rows that require a test it reported FAILED.
 | The devbox | M08's C3 row: `run-linux-batches.sh`'s loop in `devbox/runner-rc-c3-devbox.redacted.sh`, 26 batches over two invocations, run exit 101 | twelve batches from M07's copy (`../../m07/exit-e2349a2c/linux-{b01,b02,b03,b04,b06a,b08a,b08b,b09a,b10a,b10b,b12a,b13b}/`), the other fourteen here (`linux-{b05a,b05b,b06b,b07a,b07b,b09b,b11a,b11b,b12b,b13a,b14a,b14b,b15a,b15b}/`), and the `linux-r1` rerun's commands log. All 162 files equal the bundle's `bundle.sha256` |
 | Windows | RC-3, PC job 80: the M06 harness with iroh, imported by M07 (`import-windows-bundle.py --commit e2349a2c`; M07's importer digest `327a4347…`) | `../../m07/exit-e2349a2c/windows/` (tests, commands, host, build), read from there; `windows/packaging.txt` and `windows/exact.txt` here |
 | Windows, packaging and exact | RC-3.7's nine `m08-packaging-windows` steps and RC-3.3's four `m08-windows-exact` steps (x1 to x4), each exit 0, each x step's result line `1 passed; 0 failed` | `windows/*-steps.tsv` (step, real exit, command) through `steps-to-log.py` into `windows/{packaging,exact}.txt` and `-commands.txt`; the PC's outputs in `windows-steps/` |
+| Windows, `windows_launch` | PC job 82 at C3: the pseudoconsole drivers alone (`tests/native/windows-launch/Invoke-WindowsLaunch.ps1` under Windows PowerShell 5.1, exactly as `run-windows-local.ps1` runs them) against a native debug `heimdall.exe` built at C3; s0, s0t, s1 and s2 exit 0; four rows pass, none killed by the harness | `windows/launch.txt` (converted from the report, below), `windows/launch-commands.txt` (the driver command, exit 0), `windows/launch-host.txt` (facts); the bundle in `windows-job82/` |
+| macOS, records step | `m08-packaging-macos::claims_table`, `python3 -I tools/validation/claims_table.py` at the records head (b52fea72 plus the round-6 records, before `--write`), exit 0 | `macos/records-steps.tsv` through `steps-to-log.py` into `macos/records.txt` and `macos/records-commands.txt`; its output in `macos/records-steps/claims_table.log` |
 | Windows controller | RC-3.4 d1, `record-windows-controller.ps1`: 10 of 10, exit 0; d2 `-WithoutProgramData`: 10 of 10, exit 0 | `windows-controller/` (imported by `import-windows-controller.py --commit e2349a2c`, artifact digest `364e8244…4c26`), `windows-controller-noprogdata/` (d2's files, and a commands line from `d2-controller-noprogdata.exit`) |
 | Release container | `lifecycle/run-journey.sh` plain and `--kill-before-update` (35 ok each), `a33/defaults-audit.sh` (28 of 28), `a33/artifact-scan.py` once per kept directory (10 of 10 each); all exit 0 | `release-container/` (below) |
 | Cross-host | `tests/native/m06/run-crosshost.sh` at C3: exit 3, blocked | `crosshost/` |
@@ -117,3 +121,35 @@ Every file here was scanned before commit for a home path, an account name, a ca
 **Redacted here:** `macos/packaging-steps/run.sh.redacted` (the checkout path's home directory → `<home>`): original sha256
 `2bf386d71c11032b5994b2648ffa21c8a56fd2072a8f0e7f8183f92ef2cef087`, committed copy
 `9257d593329f81673da34347f4f2ffb033743e67834b07dc5ef6e83b5fae15b2`. The step logs are byte-identical copies.
+
+### PC job 82: `windows_launch` (C4 round 6)
+
+- **The bundle:** `raw/bundle.b64` sha256 `ca69f5adb3c178e17c0ee3b80ec627912d03d0e1151fb43300156ebdba2456b7`, decoded
+  `raw/bundle.zip` sha256 `0733dd12ddfcc9ebf9a43020808b34b616f3f1de29d3b3e76a0a658ab6714aec` (the lead's copy; cited by
+  digest, not committed). Its 23 files plus `SHA256SUMS` are in `windows-job82/`, copied byte-identical after a scan
+  (no home path, account name, SID, canary prefix, key armour or e-mail address). `shasum -a 256 -c SHA256SUMS` there:
+  23 of 23 OK. `SHA256SUMS` itself: `74085fbb09ba749fdd067b0f6139e0bcac4691e6c5e9e611af3a2d565331e931`.
+- **The run:** the job's brief is the lead's (`PC-M08-WINLAUNCH-C3.md`): argvdump.exe `8934e80c…` checked first; a
+  fresh clone at C3 (0 status lines); the pinned toolchain (rustc 1.99.1); `cargo build --locked -p heimdall --bin
+  heimdall` (debug, default features; `heimdall.exe` sha256 `ceccb3fb3e2c76314ef019e85fa278df7ee9fce0c195ef4e70a358830ba29ee4`,
+  84,442,112 bytes); then the driver, bounded at 600 s, which ran 9 s. `heimdall.exe` was run only by the driver.
+- **End checks:** no `heimdall.exe` or other process left from the job's root, no `heimdall-*` pipe (1,187 pipes
+  enumerated), no scratch left in TEMP; `.ssh` and `.gitconfig` metadata digest equal at start and end; Credential
+  Manager 172 entries at start and end, 0 Heimdall-like; the PC's canary-prefix and leak scans over the bundle: 0 and 0.
+- **The conversion:** `python3 -I windows/launch-convert.py windows-job82/s2-windows-launch-report.json
+  windows-job82/s2.exit > windows/launch.txt` (exit 0). The script (sha256 `900d01a1…`) writes run-windows-local.ps1's
+  own format (`tests/native/m02/run-windows-local.ps1:1366-1376` and `Format-TargetOutput`, :197-201): `### windows_launch`,
+  then per row `test <id> ... ok|FAILED` (ok when `verdict` is `pass`) and `  observed: <compact JSON>`, then
+  `### windows_launch exit=<s2.exit>`. The output (sha256 `abfb6944…`) matches M02's exit-run section
+  (`../../m02/exit-517160e0/windows/tests.txt:4133-4142`) line for line, the senders' tick values aside.
+- **Facts:** `windows/launch-host.txt` holds `ctrl-c-inherited=processed` (the report's fact) and the job's
+  `heimdall.exe` digest, size, argvdump digest, toolchain, OS, PowerShell versions and end checks. Its keys do not
+  overlap M07's `host.txt`. It names no `build-commit=` line, so `fill-run-facts.py` reads nothing new from it; the
+  debug `heimdall.exe` digest is a fact here, not a `digests.txt` line (no `build.txt` was added beside the logs).
+- **`runs.json`:** the Windows platform gains `windows/launch.txt` (logs), `windows/launch-commands.txt` (commands)
+  and `windows/launch-host.txt` (facts); macOS gains `macos/records.txt` and `macos/records-commands.txt`. These edits
+  came after the `--tested-commit` refill at b52fea72. `digests.txt` and every `artifact_digest` are unchanged, because
+  the refill's digests come from `build.txt` files, and none was added.
+- **`claims_table`:** the C3 macOS run's `check.sh` also ran `claims_table.py` (its `claims-table` step,
+  `../../m07/exit-e2349a2c/macos/check.txt`); the scenario step `m08-packaging-macos::claims_table` is the run at
+  the records head above, which supersedes that line for the step.

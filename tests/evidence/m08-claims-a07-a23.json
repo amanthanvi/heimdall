@@ -6,8 +6,8 @@
     "R-SE-07",
     "R-AU-05"
   ],
-  "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
-  "artifact_digest": "9e2bdd6f9b87efaddb5cd8a1dfa6ebdc7cfb165a724c07cb6ebed461c662d0b0",
+  "build_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+  "artifact_digest": "8979abb0af2b7970e80213d2285b182ef9dae66f3e6608b6da7c97accc3931dd",
   "environment": {
     "build_host": {
       "uname": "Darwin 27.2.0 arm64",
@@ -18,7 +18,24 @@
     "platforms": {
       "macos": "macos-arm64 (build host)",
       "linux": "linux-x86_64 (devbox; headless)",
-      "windows": "windows-11-x86_64 (native msvc, local mode)"
+      "windows": "windows-11-x86_64 (native msvc, local mode)",
+      "wsl-distro": "wsl2-disposable-distribution (Ubuntu 24.04 image)",
+      "macos-lock": "macos-arm64 lock procedure (debug build, test store: mechanism evidence only)",
+      "windows-lock": "windows-11-x86_64 lock procedure (release profile, product DPAPI store)",
+      "windows-modeb": "windows-11-x86_64 (native msvc, M04 Mode B, two disposable distributions)",
+      "windows-lock-modeb": "windows-11-x86_64 (M04 Mode B lock procedure)",
+      "wsl-containers": "windows-11-x86_64 (M04 containers, one disposable distribution with Podman and Docker Engine)",
+      "wsl-login": "windows-11-x86_64 (M04 login entry, one disposable systemd distribution)",
+      "windows-controller": "windows-11-x86_64 (controller journey: heimdall.exe, DPAPI K_mgmt, named-pipe session agent, in-box OpenSSH; fixture Linux runner in a scratch directory of the existing WSL distribution)",
+      "runner-crosshost": "macos-arm64 controller + linux-x86_64 runner on another host (the devbox): the cross-host journey",
+      "release-container": "linux-arm64 release archive in a capped container on the Mac (supplementary; the native row is B9's)",
+      "clean-wsl": "linux-x86_64 clean machine: a fresh disposable WSL2 distribution (stock Ubuntu 24.04 root file system) on the PC"
+    },
+    "records_commit": "b52fea725e28c97bebceff074f556454eb011002",
+    "tested_commit_drift": {
+      "range": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39..b52fea725e28c97bebceff074f556454eb011002",
+      "count": 0,
+      "files": []
     },
     "host_facts": {
       "macos": {
@@ -63,9 +80,11 @@
         "ssh-V-inbox": "OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2",
         "ssh-V-path-first": "OpenSSH_for_Windows_10.0p2 Win32-OpenSSH-GitHub, LibreSSL 4.2.0 (candidate, not selected)",
         "git-version-windows": "git version 2.55.0.windows.3",
-        "build-commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
+        "build-commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
         "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
         "toolchain-msvc": "18.11.2 (Visual Studio Build Tools, read only)",
+        "feature-targets": "iroh: e2e_exit_m06_iroh heimdall_transport_iroh-unit integration_transport_supervise_m06",
+        "feature-cli": "the iroh-feature heimdall.exe (HEIMDALL_E2E_BIN for those targets only)",
         "ssh-V-wsl": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
         "sshd-V-wsl": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
         "git-version-wsl": "git version 2.43.0 (exit 0)",
@@ -83,6 +102,22 @@
         "localappdata-heimdall-after": "absent",
         "fixture-sshd-at-end": "stopped",
         "fixture-sshd-strict-at-end": "stopped"
+      },
+      "windows-controller": {
+        "mode": "windows",
+        "ssh-V-wsl": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024",
+        "sshd-V-wsl": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024",
+        "ssh-V": "OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2",
+        "fixture-sshd": "two, each the child of a held session: unprivileged, 127.0.0.1 only, free high ports chosen at run time, per-run host keys",
+        "fixture-sshd-reachable-on-loopback": "true"
+      },
+      "release-container": {
+        "image-tag": "hm-m08-soak:1 (A33H's image; its ID was not recorded at C3)",
+        "container-platform": "linux/arm64 in Docker Desktop on the Mac (Apple M5 Max)",
+        "container-product": "--init, 2 CPUs, 2 GiB, 512 processes, Docker's default capabilities, not privileged, no published port; journeys --network none",
+        "archive-old": "heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz (3716ae1f) sha256 09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df, executable sha256 c547026e253660b5d7138e2e200f6d12ef2448eeb8aa0e2d2aa1d3f375fafbed",
+        "archive-new": "heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz (C3 e2349a2c) sha256 dc81f041d0e6cda5edec97e92f086e773594b67e9bab152cc776580ddc5da26d, executable sha256 d23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b",
+        "archive-scanned": "the C3 archives aarch64-apple-darwin cde191a1, aarch64-unknown-linux-gnu dc81f041, x86_64-unknown-linux-gnu 3eac4948, and the older 09336a4a"
       }
     }
   },
@@ -99,16 +134,21 @@
     "windows ssh-V-path-first: OpenSSH_for_Windows_10.0p2 Win32-OpenSSH-GitHub, LibreSSL 4.2.0 (candidate, not selected)",
     "windows ssh-V-tests: OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2 (what the tests resolve)",
     "windows ssh-V-wsl: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
-    "windows sshd-V-wsl: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)"
+    "windows sshd-V-wsl: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024 (exit 0)",
+    "windows-controller ssh-V: OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2",
+    "windows-controller ssh-V-wsl: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024",
+    "windows-controller sshd-V-wsl: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024"
   ],
-  "started_at": "2026-11-30T09:03:31-05:00",
+  "started_at": "2026-11-30T18:24:21Z",
   "commands_or_harness": [
-    "the required inventory at C1: HM_HARNESS_DIR=<a directory whose runs.json names the claims-only index> HM_EVIDENCE=m08-evidence.py HM_FEATURE=iroh HM_FEATURE_UNIT=heimdall-transport-iroh /tmp/hm-tools/heavy-gate.sh bash tests/native/m02/refresh-inventory.sh (the host listing, the Linux and Windows cross-builds and scans; README.md)",
-    "macOS, the build host: HM_HARNESS_DIR=/tmp/hm-rc-c1-harness HM_FEATURE=iroh TMPDIR=/tmp /tmp/hm-tools/heavy-gate.sh bash tests/native/m02/run-macos.sh <artifacts_root>/macos at C1 (tools/validation/check.sh with every workspace test, the observation pass over the filled-in observation targets, the iroh-feature targets)",
-    "the devbox: HM_ONLY=<the group's targets> HM_STAGE_MAX_KB=1258291 /tmp/hm-tools/heavy-gate.sh bash tests/native/m06/run-linux.sh <artifacts_root>/linux-g<N> <devbox> at C1, in three sequential groups over the claims section's 20 Linux targets (g1: the model targets and heimdall_domain-unit; g2: the integration targets, heimdall_adapters-unit and heimdall-unit; g3: the four e2e targets), with the devbox's free space recorded before and after each group (linux-groups.txt, the groups' runner log; debug test binaries cross-built on the Mac, zig shims, glibc 2.31 floor)",
-    "the PC, job RC-1 (PC-M08-RC template): tests/native/m02/run-windows-local.ps1 -Commit 8ea666d728baa52aa0a8ac3b588a227af61d8bc8, every test binary, default features; imported with tests/native/m02/import-windows-bundle.py",
-    "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at <RFC 3339> --commit 8ea666d728baa52aa0a8ac3b588a227af61d8bc8 --bin macos:heimdall=<the run's target/debug/heimdall>",
-    "python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write (the generator, its self-test and README of 5843be82 placed on a C1 checkout after the facts were filled; README.md)",
+    "tests/native/m08/refresh-inventory.sh with this case index, at a commit whose .rs files are the candidate's (the Linux scan with the iroh-feature targets, the Windows scan)",
+    "macOS, the build host, at C3: tests/native/m08/run-macos.sh (tools/validation/check.sh with every workspace test through heavy-gate, the observation pass over the index's observation_targets, the iroh-feature targets with --show-output), then the m08-packaging-macos commands through tests/native/m08/steps-to-log.py",
+    "the devbox, at C3: the candidate's debug test binaries cross-built on the Mac (zig shims, glibc 2.31 floor) and run in batches under the free-space floor (tests/native/m06/run-linux-batches.sh)",
+    "the PC, job RC-3 at C3: RC-3.1 the M06 Windows harness over every test binary with the iroh feature (tests/native/m06/run-windows-local.ps1), RC-3.3 the four in-box-client tests by exact name (cargo test --locked -p heimdall-app --lib -- --ignored --exact <name>, one command each), RC-3.4 the windows-controller journey (tests/native/m06/record-windows-controller.ps1, and run-windows-controller.ps1 -WithoutProgramData), RC-3.7 the m08-packaging-windows scripts under Windows PowerShell 5.1 and PowerShell 7",
+    "the cross-host journey at C3: tests/native/m06/run-crosshost.sh (the Mac as controller, the devbox as runner)",
+    "the release container (the Mac's Docker, linux/arm64): tests/native/m08/lifecycle/run-journey.sh with the previous archive and the candidate's, plain and --kill-before-update, each with A33's --keep and --canaries; tests/native/m08/a33/artifact-scan.py; tests/native/m08/a33/defaults-audit.sh",
+    "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at <RFC 3339> --commit <the candidate SHA> --bin <platform>:<name>=<path>...",
+    "python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write",
     "python3 -I tools/validation/validate-records.py"
   ],
   "observed_result": {
@@ -124,20 +164,32 @@
         "platform_neutral_run_elsewhere": [],
         "exit_codes": {
           "fixture sshd preflight (non-root, 127.0.0.1) started and stopped by exact PID": 0,
-          "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; inherited agent, Git and Heimdall variables unset)": 1,
+          "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; inherited agent, Git and Heimdall variables unset)": 0,
           "cargo test --workspace --locked --no-fail-fast <the observation targets> -- --show-output (TMPDIR in scratch)": 0,
           "cargo test --locked --no-fail-fast -p heimdall --features iroh <its targets that require the feature> -- --show-output (TMPDIR in scratch)": 0,
           "cargo test --locked --no-fail-fast -p heimdall-runtime --features iroh <its targets that require the feature> -- --show-output (TMPDIR in scratch)": 0,
           "the home .ssh directory and Git configuration metadata unchanged by the run": 0,
           "canary-prefix scan over saved output (count = 0)": 0,
           "leak scan: saved files still naming the host, the user or the home (0)": 0,
-          "remove exactly the run's scratch directory, then check it is absent": 0
+          "remove exactly the run's scratch directory, then check it is absent": 0,
+          "sh tests/native/m08/lifecycle/install-selftest.sh": 0,
+          "PATH=<dir with sh -> /bin/dash>:$PATH bash tests/native/m08/lifecycle/install-selftest.sh (attempt 2; attempt 1 ran the bash script itself under dash: an invocation error)": 0,
+          "python3 -I tools/packaging/verify_artifact.py --self-test": 0,
+          "python3 -I tools/packaging/provenance.py self-test": 0,
+          "python3 -I tools/packaging/rebuild_compare.py --self-test": 0,
+          "python3 -I tools/packaging/payload-install-selftest.py --shell bash": 0,
+          "bash tools/packaging/deny-selftest.sh (attempt 2, CARGO_HOME set to the account's cargo home; attempt 1's scratch HOME left cargo-deny --offline without the registry index)": 0,
+          "sh -c python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py": 0,
+          "python3 -I tools/validation/skill_lint.py --heimdall target/debug/deps/heimdall-949373dcc7a6ee0e": 0,
+          "python3 -I tools/validation/claims_table.py": 0
         },
-        "artifact_digest": "6c2dd852c6a32543bed506dec74b5a0d15b0f200ac75724a88eb727db830afa6",
+        "artifact_digest": "e66d427507cff466181208ce941cdb2929e9b83b8495a49c2eaa42742f35516d",
         "logs": [
-          "macos/check.txt",
-          "macos/observations.txt",
-          "macos/features.txt"
+          "../../m07/exit-e2349a2c/macos/check.txt",
+          "../../m07/exit-e2349a2c/macos/observations.txt",
+          "../../m07/exit-e2349a2c/macos/features.txt",
+          "macos/packaging.txt",
+          "macos/records.txt"
         ],
         "excluded_on_this_platform": 0,
         "observations": {
@@ -159,10 +211,10 @@
             "m03 observation: o_exit client=\"OpenSSH_10.5p1, LibreSSL 3.3.6\" exit=Some(0) master_gone=true preaccepted_ended=true socket_left=false"
           ],
           "integration_connections::unix::remote_command_stalled_after_its_pidfile_leaves_no_process": [
-            "m03 observation: stalled_remote_command stall=AfterPidfile pid=15168 token=1796053171.458271"
+            "m03 observation: stalled_remote_command stall=AfterPidfile pid=95760 token=1796078035.200793"
           ],
           "integration_connections::unix::remote_command_stalled_before_its_pidfile_leaves_no_process": [
-            "m03 observation: stalled_remote_command stall=BeforePidfile pid=15166 token=1796053171.453670"
+            "m03 observation: stalled_remote_command stall=BeforePidfile pid=95752 token=1796078035.167842"
           ],
           "integration_connections::unix::remote_process_survives_close_reported_not_terminated": [
             "m03 observation: remote_process_after_close alive=true reported=NotTerminated"
@@ -173,32 +225,6 @@
           "integration_connections::unix::unmanaged_alias_master_reported_not_controlled": [
             "m03 observation: unmanaged_alias_master owned=false reported=NotControlled"
           ]
-        },
-        "failed_commands_by_construction": {
-          "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
-          "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
-          "cause": "C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown",
-          "tests": {
-            "heimdall_domain-unit": [
-              "claims::tests::real_table_applies_only_within_its_ranges"
-            ],
-            "integration_managed_adapter": [
-              "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
-              "report_with_the_real_claim_table_reports_verified_with_record",
-              "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
-            ]
-          },
-          "commands": {
-            "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; inherited agent, Git and Heimdall variables unset)": 1
-          },
-          "cargo_failed_targets": [
-            "heimdall_domain-unit",
-            "integration_managed_adapter"
-          ],
-          "check_steps": {
-            "overall": 1,
-            "test": 101
-          }
         },
         "account": "developer"
       },
@@ -217,23 +243,75 @@
           "run plan from case-index.json build_host_paths": 0,
           "ssh <linuxhost> mkdir (exclusive) ~/hm-m06-<random> and its tmp": 0,
           "stage the repository files the tests read (HM_REPO_ROOT: 1208 files)": 0,
-          "staged set 967260 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "tar stream of 7 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "staged set 1100820 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 12 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
           "remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing binary's exit, 0 if all passed)": 101,
           "host ~/.ssh and Git configuration metadata unchanged by the run": 0,
           "canary-prefix scan over saved output (count = 0)": 0,
           "leak scan: saved files still naming the host, user or a home (0)": 0,
           "ssh <linuxhost> rm -rf the run's scratch dir, then check it is absent": 0,
-          "staged set 1254628 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "tar stream of 9 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
-          "staged set 730304 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "tar stream of 4 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0
+          "staged set 1051684 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 708732 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 7 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "staged set 1001428 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 913648 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 6 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "staged set 931532 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 818764 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 1052860 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 768016 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 5 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "staged set 789304 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 1073812 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 8 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "staged set 967424 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 929576 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 725476 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 926144 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 857408 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 4 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "staged set 810440 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 740300 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 985580 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 880444 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 1073708 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 718544 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 3 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "staged set 655948 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 693852 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 645860 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 755992 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "tar stream of 2 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
+          "staged set 559384 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0
         },
-        "artifact_digest": "d0b136f573915775f1b8babd723533fd8d41e98b73660d6b11c723e122dc370e",
+        "artifact_digest": "5cda10fe6409cb99272afe9038bece108d33790130b15028caa695ab1b98e32b",
         "logs": [
-          "linux-g1/tests.txt",
-          "linux-g2/tests.txt",
-          "linux-g3/tests.txt"
+          "../../m07/exit-e2349a2c/linux-b01/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b02/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b03/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b04/tests.txt",
+          "linux-b05a/tests.txt",
+          "linux-b05b/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b06a/tests.txt",
+          "linux-b06b/tests.txt",
+          "linux-b07a/tests.txt",
+          "linux-b07b/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b08a/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b08b/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b09a/tests.txt",
+          "linux-b09b/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b10a/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b10b/tests.txt",
+          "linux-b11a/tests.txt",
+          "linux-b11b/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b12a/tests.txt",
+          "linux-b12b/tests.txt",
+          "linux-b13a/tests.txt",
+          "../../m07/exit-e2349a2c/linux-b13b/tests.txt",
+          "linux-b14a/tests.txt",
+          "linux-b14b/tests.txt",
+          "linux-b15a/tests.txt",
+          "linux-b15b/tests.txt"
         ],
         "excluded_on_this_platform": 0,
         "observations": {
@@ -255,10 +333,10 @@
             "m03 observation: o_exit client=\"OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024\" exit=Some(0) master_gone=true preaccepted_ended=true socket_left=false"
           ],
           "integration_connections::unix::remote_command_stalled_after_its_pidfile_leaves_no_process": [
-            "m03 observation: stalled_remote_command stall=AfterPidfile pid=118132 token=5b8694b1-9421-4347-84a4-0a205c1a5c9b:5052467"
+            "m03 observation: stalled_remote_command stall=AfterPidfile pid=191253 token=5b8694b1-9421-4347-84a4-0a205c1a5c9b:7938464"
           ],
           "integration_connections::unix::remote_command_stalled_before_its_pidfile_leaves_no_process": [
-            "m03 observation: stalled_remote_command stall=BeforePidfile pid=118163 token=5b8694b1-9421-4347-84a4-0a205c1a5c9b:5052523"
+            "m03 observation: stalled_remote_command stall=BeforePidfile pid=191277 token=5b8694b1-9421-4347-84a4-0a205c1a5c9b:7938505"
           ],
           "integration_connections::unix::remote_process_survives_close_reported_not_terminated": [
             "m03 observation: remote_process_after_close alive=true reported=NotTerminated"
@@ -270,27 +348,8 @@
             "m03 observation: unmanaged_alias_master owned=false reported=NotControlled"
           ]
         },
-        "failed_commands_by_construction": {
-          "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
-          "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
-          "cause": "C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown",
-          "tests": {
-            "heimdall_domain-unit": [
-              "claims::tests::real_table_applies_only_within_its_ranges"
-            ],
-            "integration_managed_adapter": [
-              "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
-              "report_with_the_real_claim_table_reports_verified_with_record",
-              "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
-            ]
-          },
-          "commands": {
-            "remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing binary's exit, 0 if all passed)": 101
-          },
-          "binary_exits": {
-            "heimdall_domain-unit": 101,
-            "integration_managed_adapter": 101
-          }
+        "failed_commands_not_counted": {
+          "remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing binary's exit, 0 if all passed)": "every failure it reported is a named test this row does not require: adversarial_alias_collision::setup_applies_the_plan_with_the_conflict_and_leaves_the_users_lines, integration_testkit_m03::faults_each_produce_the_intended_transport_failure"
         },
         "account": "developer"
       },
@@ -313,23 +372,44 @@
           "rustup-init.exe downloaded over HTTPS and its sha256 matches the published one": 0,
           "rustup-init into the run directory (RUSTUP_HOME and CARGO_HOME there, --no-modify-path, toolchain 1.99.1)": 0,
           "cargo test --workspace --locked --no-run (native x86_64-pc-windows-msvc)": 0,
+          "list the test targets that require feature iroh": 0,
+          "cargo test --locked --no-run -p heimdall --features iroh --test <each target that requires it> (native x86_64-pc-windows-msvc)": 0,
+          "cargo test --locked --no-run -p heimdall-runtime --features iroh --test <each target that requires it> (native x86_64-pc-windows-msvc)": 0,
+          "cargo test --locked --no-run -p heimdall-transport-iroh --features iroh --lib (native x86_64-pc-windows-msvc)": 0,
           "wsl.exe: create the WSL scratch directory exclusively": 0,
           "fixture sshd in WSL scratch reachable from Windows on 127.0.0.1": 0,
           "strict fixture sshd (MaxAuthTries 3) in WSL scratch reachable from Windows on 127.0.0.1": 0,
           "fixture sshd enrollment registry in WSL scratch exported": 0,
           "no heimdall process left under the run directory with its parent gone after the tests (0 recorded and stopped by exact PID)": 0,
-          "every test binary natively, each under its timeout (overall exit = last failing binary's exit, 0 if all passed)": 101,
+          "every test binary natively, each under its timeout (overall exit = last failing binary's exit, 0 if all passed)": 0,
           "%USERPROFILE%\\.ssh and .gitconfig metadata unchanged by the run": 0,
           "wsl.exe: the recorded fixture sshd is stopped (or already gone) at the end of the run": 0,
           "wsl.exe: the recorded strict fixture sshd is stopped (or already gone, or never started) at the end of the run": 0,
           "wsl.exe: remove exactly the WSL scratch directory, then check it is absent": 0,
           "remove the clone, the build and the toolchain from the run directory, then check they are absent": 0,
           "canary-prefix scan over saved output and metadata (count = 0)": 0,
-          "leak scan: saved files and metadata still naming a host, a user or a home (0)": 0
+          "leak scan: saved files and metadata still naming a host, a user or a home (0)": 0,
+          "powershell -NoProfile -ExecutionPolicy Bypass -File tests\\native\\m08\\lifecycle\\install-selftest.ps1": 0,
+          "pwsh -NoProfile -ExecutionPolicy Bypass -File tests\\native\\m08\\lifecycle\\install-selftest.ps1": 0,
+          "powershell -NoProfile -ExecutionPolicy Bypass -File tests\\native\\m08\\lifecycle\\install-revert-proofs.ps1": 0,
+          "pwsh -NoProfile -ExecutionPolicy Bypass -File tests\\native\\m08\\lifecycle\\install-revert-proofs.ps1": 0,
+          "powershell -NoProfile -NonInteractive -Command \"python -I tools/packaging/payload-install-selftest.py --shell powershell; exit $LASTEXITCODE\" (from a Windows PowerShell 5.1 parent; PC-M08-PAYLOAD3.md §1)": 0,
+          "pwsh -NoProfile -NonInteractive -Command \"python -I tools/packaging/payload-install-selftest.py --shell powershell; exit $LASTEXITCODE\" (from a PowerShell 7 parent; PC-M08-PAYLOAD3.md §2)": 0,
+          "powershell -NoProfile -ExecutionPolicy Bypass -File tools\\packaging\\build-release-features-selftest.ps1": 0,
+          "pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\packaging\\build-release-features-selftest.ps1": 0,
+          "powershell -NoProfile -ExecutionPolicy Bypass -File tools\\packaging\\build-release-wsl-selftest.ps1": 0,
+          "cargo test --locked -p heimdall-app --lib -- --ignored --exact remote_env::ssh::tests::the_windows_inbox_client_preflight_from_a_pseudoconsole": 0,
+          "cargo test --locked -p heimdall-app --lib -- --ignored --exact remote_env::ssh::tests::the_windows_inbox_client_accepts_the_preflight_options": 0,
+          "cargo test --locked -p heimdall-app --lib -- --ignored --exact routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing": 0,
+          "cargo test --locked -p heimdall-app --lib -- --ignored --exact routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing": 0,
+          "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <R>\\c1\\tests\\native\\windows-launch\\Invoke-WindowsLaunch.ps1 -Heimdall <R>\\c1\\target\\debug\\heimdall.exe -ArgvDump <R>\\in\\argvdump.exe -Out <R>\\s2-windows-launch-report.json (PC job 82 step s2, Windows PowerShell 5.1, at C3 e2349a2c; windows-job82/s2.exit)": 0
         },
-        "artifact_digest": "609aa2934a8549491cd3434ab11ee9d7c8367423f1b3f42f24272f4ba7fe72c6",
+        "artifact_digest": "f80b59b83f9f90ef231230188bb58eed0c405f460616431b2590361773847e3d",
         "logs": [
-          "windows/tests.txt"
+          "../../m07/exit-e2349a2c/windows/tests.txt",
+          "windows/packaging.txt",
+          "windows/exact.txt",
+          "windows/launch.txt"
         ],
         "excluded_on_this_platform": 45,
         "excluded_by_rationale": {
@@ -355,76 +435,51 @@
             "m03 observation: windows_ssh_master_attempt exit=Some(-1) socket=false first_line=\"getsockname failed: Not a socket\""
           ]
         },
-        "failed_commands_by_construction": {
-          "build_commit": "8ea666d728baa52aa0a8ac3b588a227af61d8bc8",
-          "ruling": "2026-11-30: C1's gate red by construction; C3's gate is the gate of record",
-          "cause": "C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown",
-          "tests": {
-            "heimdall_domain-unit": [
-              "claims::tests::real_table_applies_only_within_its_ranges"
-            ],
-            "integration_managed_adapter": [
-              "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
-              "report_with_the_real_claim_table_reports_verified_with_record",
-              "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
-            ]
-          },
-          "commands": {
-            "every test binary natively, each under its timeout (overall exit = last failing binary's exit, 0 if all passed)": 101
-          },
-          "binary_exits": {
-            "heimdall_domain-unit": 101,
-            "integration_managed_adapter": 101
-          }
-        },
         "account": "developer"
       }
     ],
     "row_statuses": {
       "verified": 3
     },
-    "summary": "The claimed fields' tests (M03's A07 and A23 groups) at C1 8ea666d7, version 1.0.0-rc.1, on each claim platform, with the host facts the claims table's bounds must equal (claims_table.py; m08-rc-order §1, C2)."
+    "summary": "The claimed fields' tests (M03's A07 and A23 groups) at the candidate's version, on each claim platform, with the host facts the claims table's bounds must equal (claims_table.py; u0-plan ASK-VERSION)."
   },
   "evidence_paths": [
     "tests/native/m08/case-index.json",
+    "tests/native/m08/runs.json",
+    "tests/native/m08/required-inventory.json",
     "tests/native/m08/m08-evidence.py",
     "tests/native/m08/refresh-inventory.sh",
-    "tests/native/m02/run-macos.sh",
-    "tests/native/m06/run-linux.sh",
-    "tests/native/m02/run-linux.sh",
-    "tests/native/m02/run-windows-local.ps1",
-    "tests/native/m02/import-windows-bundle.py",
-    "tests/native/m06/fill-run-facts.py",
+    "tests/native/m08/steps-to-log.py",
+    "tests/native/m08/README.md",
+    "tests/native/m08/a33/README.md",
     "tests/native/m07/m07-evidence.py",
     "tests/native/m06/m06-evidence.py",
     "tests/native/m05/m05-evidence.py",
     "tests/native/m02/platform-tests.py",
     "tests/native/m02/refresh-inventory.sh",
     "tests/native/m02/m02-evidence.py",
-    "tests/native/m03/case-index.json",
-    "tools/validation/claims_table.py",
-    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/README.md",
-    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/required-inventory.json",
-    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/observation-case-index.json",
-    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/linux-groups.txt",
-    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/digests.txt",
-    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/runs.json",
-    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/case-index.json",
-    "tests/evidence/artifacts/m08/claims-c1-8ea666d7/case-summary.json"
+    "tests/evidence/artifacts/m08/exit-e2349a2c/digests.txt",
+    "tests/evidence/artifacts/m08/exit-e2349a2c/runs.json",
+    "tests/native/m08/case-index.json",
+    "tests/evidence/artifacts/m08/exit-e2349a2c/case-summary.json"
   ],
   "limitations": [
-    "The claims evidence comes from C1's build (8ea666d7, version 1.0.0-rc.1, the code freeze). In crates/, the candidate C3 differs from it only by the claims constants in crates/domain/src/claims.rs and their test, which the freeze check records (git diff --stat C1 C3 -- crates/; m08-rc-order §1); the other commits between them are tests, harness and evidence only (below). A07 and A23 are rerun on C3's build on all three platforms as the C4 confirmation (macOS run-macos.sh, the devbox, PC RC-3.1), and must pass: a failure means the claims cannot rest on C1, and the fix is a binary change that goes to the orchestrator as a go/no-go input (ADR-0014 §6.5).",
-    "C1's gate red by construction; C3's gate is the gate of record (the orchestrator's ruling of 2026-11-30). In every C1 run (macOS check.sh's test step, the devbox's groups and the PC's RC-1) exactly four tests failed, and no other: heimdall_domain-unit's claims::tests::real_table_applies_only_within_its_ranges, and integration_managed_adapter's report_with_the_real_claim_table_reports_verified_with_record, container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host and wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host. The cause: C1 compiles SIGNER_BUILD 1.0.0-rc.1 while the claims table's entries still name 0.1.0-m01, so no claim applies and the product correctly reports Unknown; this record is what lets C3 pin the entries to 1.0.0-rc.1. None of the four is a required test of this record's section. The runs' configuration declares them (failures_by_construction, the orchestrator's ruling (A); tests/native/m08/m08-evidence.py as of 5843be82), and the generator accepted the declaration only because the four and nothing else failed, and only the commands that run them exited nonzero (the test binaries 101, check.sh 1 with only its test and overall steps nonzero). Each row carries failed_commands_by_construction: those commands and their exits, the failing binaries, the four tests, the cause and the ruling.",
-    "The record was written by tests/native/m08/m08-evidence.py as of 5843be82 (87f395fa and its review fixes; harness only, on M07's commit acdc26d8), run on a C1 checkout: acdc26d8 adds tests/e2e/cli_m07.rs, which changes the .rs digest the required inventory is bound to, so 5843be82's three tests/native/m08 files were placed on C1 after fill-run-facts.py had filled the facts there (README.md).",
-    "The macOS run is tests/native/m02/run-macos.sh at C1 with HM_HARNESS_DIR=/tmp/hm-rc-c1-harness, HM_FEATURE=iroh and TMPDIR=/tmp, through heavy-gate (artifact root c1-8ea666d7-r2). Its observation pass read the observation targets from /tmp/hm-rc-c1-harness/case-index.json: the C1 index with observation_targets filled in, expanded from its references (20 targets), because the C1 index's own list is empty (a phase A defect, fixed in the index after C3). Every other field equals the C1 index (tests/evidence/artifacts/m08/claims-c1-8ea666d7/macos/observation-case-index.json, with its sha256 in tests/evidence/artifacts/m08/claims-c1-8ea666d7/README.md).",
-    "The tests-only commit between C1 and C2 (M07's tests/e2e/cli_m07.rs) enters no executable that these runs built or that the release ships: it changes only the e2e_cli_m07 test target, which is not one of the claims section's targets (the orchestrator's ruling of 2026-11-30; git diff --name-only C1 <its commit> lists that file alone).",
+    "At the candidate this record is the C4 confirmation: A07 and A23 on C3's build (e2349a2c) on all three platforms, which must pass (the Q1 condition). The claims table cites the C2 version of this file (record_commit 4b1cf159), which holds the runs on C1's build (8ea666d7). The freeze check (git diff --name-only 8ea666d7 e2349a2c; m08-rc-order §1) lists 46 paths, each on its allow-list: crates/domain/src/claims.rs, the only file in crates/ (the claims constants and their module tests); the test files tests/e2e/cli_m07.rs (M07's acdc26d8) and tests/integration/managed_adapter.rs (C3: the four expected record names in report_with_the_real_claim_table_reports_verified_with_record; the orchestrator's ruling of 2026-11-30); the harness files tests/native/m08/m08-evidence.py, selftest_synthetic.py and README.md (87f395fa and 5843be82); docs/user/adapters.md (C3: the adapter page's mirror of the bounds, gate step adapter-page); and 39 files under tests/evidence/ (C2's record and its artifacts). The test and harness files enter no executable the release ships.",
     "Debug test-configured runs: no custody field is claimed (lock_continuity stays not_verified, F03).",
-    "A claims-only import at C1, not the M08 exit suite. The case index is the CLAIMS-A07-A23 section of tests/native/m08/case-index.json at C1, unchanged, with the index's own guard entries for its targets (tests/evidence/artifacts/m08/claims-c1-8ea666d7/case-index.json). The required inventory was generated from that index at C1 by tests/native/m02/refresh-inventory.sh with the M08 wrapper's settings (the M08 generator, the iroh feature), its sources_sha256 the C1 .rs files' (tests/evidence/artifacts/m08/claims-c1-8ea666d7/required-inventory.json; tests/evidence/artifacts/m08/claims-c1-8ea666d7/README.md). The full suite runs at the candidate.",
     "Status discipline (m08-plan §7.6, M01 rule E15): verified rows mean the required tests ran and passed on that platform in this run; not an independent review. The lowest-row rule applies: a row blocked on a named owner input keeps its record blocked, and no claim is widened to cover it.",
     "Earlier milestones' groups are reused by reference (m08-plan rule 7): their tests, platforms and rows are read from their own case indexes at this commit (tests/native/m08/m08-evidence.py). A regression row at this build says those tests passed here; the earlier record stays the record of its own build.",
     "Debug test-configured builds on the developer machines (macOS, the devbox, the PC) are mechanism evidence for release claims (ADR-0008 D12 item 3): the release rows are the release-container, clean-wsl and owner-input rows, and the linked release-artifacts, benchmark and soak records.",
     "Linux binaries are cross-built on the macOS host with zig and run natively on the devbox; Windows binaries are built and run natively on the PC. Tests that read the repository at its compile-time path read it through HM_REPO_ROOT, which the harnesses set.",
-    "Every fixture is disposable: per-run keys, the loopback fixture sshd (AllowAgentForwarding no), disposable ssh-agents with a scratch HOME, scratch configuration and Heimdall homes, fixture key stores; the owner's keys, agents, keychains, ~/.ssh and Git configuration are never test material."
+    "Every fixture is disposable: per-run keys, the loopback fixture sshd (AllowAgentForwarding no), disposable ssh-agents with a scratch HOME, scratch configuration and Heimdall homes, fixture key stores; the owner's keys, agents, keychains, ~/.ssh and Git configuration are never test material.",
+    "The macOS digests were read after the run from the run's clean checkout (m08-rc-arch at e2349a2c), from cargo's build output and fingerprints; unlike the Windows build.txt, run-macos.sh doesn't record them during the run. Post-1.0: run-macos.sh records each heimdall build's sha256 during the run.",
+    "macOS: the first C3 bundle (check.sh exit 1 on one step, the m03 harness self-test's flake) is C3's gate of record and not a row source; the macOS rows come from M08's C3 rerun in a clean checkout (ruled 2026-11-30), read from M07's byte-identical archive.",
+    "The devbox run at C3 (26 batches over two runner invocations) exited 101, so every Linux row reads below verified: b14a, adversarial_alias_collision::setup_applies_the_plan_with_the_conflict_and_leaves_the_users_lines, failed (the fixture under the devbox's umask 0002; the product's refusal is correct per ADR-0007 §5.3 step 1; fixed in the test after C3, 33fad997), and b07b, integration_testkit_m03::faults_each_produce_the_intended_transport_failure, flaked once (passed on the r1 rerun; fixed in the test after C3, efe782c5). The Linux rerun of both fixes is blocked on the devbox's free space (4,173,980 KiB at 2026-12-01 04:14:37Z, under the 4 GiB floor). Batch b05 stopped at the stage cap (exit 7, nothing copied) and ran as b05a and b05b.",
+    "macOS, the two test fixes: adversarial_alias_collision failed at C3 under umask 002 and passed 5 of 5 under umask 002 after 33fad997; the fault test has no post-fix run until the C4 head's check.sh (integration_runtime_m03's line is not that test).",
+    "C1 to C3 ran no test target under umask 0002 on macOS; C4's umask-002 set (tests/native/m08/umask002-targets.txt, at 1ea75c30) found integration_sshconf_vs_ssh_g 7 passed, 8 failed at C3's test code (upstream OpenSSH on macOS refuses a group-writable configuration file; test fix 39b15bbc: 15 of 15 under umask 002 and 022), and every other target passing (tests/evidence/artifacts/m08/umask002/README.md).",
+    "C1 to C3 ran no linux-xcheck --workspace; it runs at the C4 head's gate.",
+    "Windows: RC-3's row e2-cli-m07 ran e2e_cli_m07 outside the harness without the fixture sshd, so cli_standalone_access_and_stop stopped on SshdUnavailable. It is a job-design gap, not a failure, and these records do not read it: the same test passed in the harness bundle, the Windows source of record.",
+    "The cross-host journey is blocked on the devbox's free space (run-crosshost.sh needs at least 5 GiB free on the runner; the devbox had 4 GiB): an owner item, about 1.5 GB more.",
+    "macOS packaging steps: attempt 1 of install_selftest_dash (the bash script run directly under dash: an invocation error) and deny_selftest (the scratch HOME left cargo-deny --offline without the registry index: an invocation error) exited 1; attempt 2 of each exited 0. The orchestrator accepted attempt 2 as the result on 2026-12-01: attempt 1's logs are archived (macos/packaging-attempt1*.txt, macos/packaging-steps/attempt1/) and are not row sources."
   ],
   "blocked_on": null
 }

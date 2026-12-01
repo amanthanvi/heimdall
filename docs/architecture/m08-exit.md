@@ -272,12 +272,17 @@ run's README has the detail (`tests/evidence/artifacts/m08/exit-e2349a2c/README.
   "measured under fast concurrent operations; slow-provider case not measured".
 - **Also written:** `m08-release-artifacts.json`, `blocked` (B17 and B18: `LICENSE` and `SECURITY.md` are not packaged;
   B13 and B16 for signatures), from C3's archives, build records, SBOMs, notices and rebuild comparisons, with C4's
-  checks on C3's files (the Windows zip's static scan, `codesign` on the macOS executable, the Windows notices).
-- **Not written yet:** the case records (A29, A31, A33 and the exit record). The generator refuses `--write` while
-  `m08-packaging-macos::claims_table` (run at the records head) and M02-A27's 4 Windows `windows_launch` steps (PC job 82)
-  are in no log. `matrix_check_candidate` and `claim_audit` moved to the gate (ruling (D)); the records' `build_commit`
-  is C3 through `fill-run-facts.py --tested-commit` (ruling (A)); a failed command counts only against the rows holding
-  its named failures (ruling (B), `named_failures_by_row`).
+  checks on C3's files (the Windows zip's static scan, `codesign` on the macOS executable, the Windows notices, and in
+  round 4 the SBOMs' CycloneDX 1.5 schema validation: 0 errors each).
+- **Written (C4 round 6):** the case records (A29, A31, A33, the claims record and the exit record), by
+  `m08-evidence.py --write` (exit 0), once `m08-packaging-macos::claims_table` (run at the records head, exit 0) and
+  M02-A27's 4 Windows `windows_launch` steps (PC job 82 at C3, all four pass) were in their logs. A29, A31, A33 and the
+  exit record are `blocked`; the claims record is `verified` (worksheet §13 has the row counts).
+  - `matrix_check_candidate` and `claim_audit` moved to the gate (ruling (D)). At the records head, `claim_audit.py --check
+    --build <C3>` exits 0. `matrix.py --check --candidate <C3>` exits 1, because the packaged slot is X+1's, after the
+    63 candidate bindings in `tools/release/matrix-rows.json`.
+  - The records' `build_commit` is C3 through `fill-run-facts.py --tested-commit` (ruling (A)).
+  - A failed command counts only against the rows holding its named failures (ruling (B), `named_failures_by_row`).
 - **Blocked on the devbox's free space** (the owner's, about 1.5 GB more): the cross-host journey (`runner-crosshost`) and
   the Linux rerun of the two test fixes.
 - **Gaps the C3 runs leave:**
@@ -285,3 +290,6 @@ run's README has the detail (`tests/evidence/artifacts/m08/exit-e2349a2c/README.
   - no `linux-xcheck --workspace` ran at C1 to C3 (it runs at the C4 head's gate);
   - the fuzz harness's two defects, both fixed after X under `fuzz/**`;
   - the fault test's post-fix run is the C4 head's `check.sh`.
+- **Index gaps** (worksheet §13): the platform exclusions without a rationale are closed by 40 `platform_only` entries
+  in the M08 case index, each citing its `#[cfg]` gate (C4 round 5; the earlier indexes are unchanged). The 176 Docker
+  tests ignored on macOS wait for the Docker lane at C3, scheduled after fuzz.

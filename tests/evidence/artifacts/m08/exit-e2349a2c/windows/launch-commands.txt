@@ -1,0 +1,1 @@
+exit 0: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <R>\c1\tests\native\windows-launch\Invoke-WindowsLaunch.ps1 -Heimdall <R>\c1\target\debug\heimdall.exe -ArgvDump <R>\in\argvdump.exe -Out <R>\s2-windows-launch-report.json (PC job 82 step s2, Windows PowerShell 5.1, at C3 e2349a2c; windows-job82/s2.exit)

@@ -1,0 +1,2 @@
+heimdall_exe_from_root=0 any_process_from_root=0 heimdall_pipes=0 (pipes enumerated=1187)
+hm-u8-launch scratch left in TEMP=0

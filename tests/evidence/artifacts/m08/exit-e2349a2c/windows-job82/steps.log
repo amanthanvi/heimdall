@@ -1,0 +1,10 @@
+[00:42:57] job 82 driver start
+[00:44:04] cpu gate s0t: samples=33,48,19,36,68,68 avg=45.3
+[00:44:04] rustup-init sha256 matches=True
+[00:44:11] s0t-rustup-init.txt: exit=0 secs=7
+[00:44:12] s0t-rustc-version.txt: exit=0 secs=1
+[00:45:19] cpu gate s1: samples=40,35,47,31,34,26 avg=35.5
+[00:47:37] s1-build.txt: exit=0 secs=138
+[00:48:44] cpu gate s2: samples=54,34,35,22,20,21 avg=31
+[00:48:53] s2-driver.txt: exit=0 secs=9
+[00:48:54] driver done

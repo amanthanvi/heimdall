@@ -1,0 +1,10 @@
+### windows_launch
+test ctrlc.event ... ok
+  observed: {"child_ready":true,"sender":"ok 639317009267009769","heimdall_ctrl_c":"processed","heimdall_alive_600ms_after":true,"child_interrupts":1,"heimdall_exit":42,"killed_by_harness":false}
+test ctrlc.keystroke ... ok
+  observed: {"child_ready":true,"sender":"typed ^C into the pseudoconsole input","heimdall_ctrl_c":"processed","heimdall_alive_600ms_after":true,"child_interrupts":1,"heimdall_exit":42,"killed_by_harness":false}
+test ctrlc.break ... ok
+  observed: {"child_ready":true,"sender":"ok 639317009310592100","heimdall_ctrl_c":"processed","heimdall_alive_600ms_after":true,"child_interrupts":1,"heimdall_exit":42,"killed_by_harness":false}
+test resize ... ok
+  observed: {"child_ready":true,"heimdall_ctrl_c":"processed","resize_hr":0,"child_saw":"100x30 132x40","heimdall_exit":0,"killed_by_harness":false}
+### windows_launch exit=0

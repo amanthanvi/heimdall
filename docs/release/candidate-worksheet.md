@@ -368,10 +368,22 @@ Each run is the lead's. Each record is finalized as its run's output exists:
 **At C4 (2026-12-01): what the C3 runs left open.** The C3 bundles are archived under
 `tests/evidence/artifacts/m08/exit-e2349a2c/` (README there), T's build records and the reproducibility rows under
 `tests/evidence/artifacts/m08-archives-c3/`, and the fuzz setup under `tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/`.
-- **The case records are not written yet.** `m08-evidence.py` refuses to write while a required step is in no log.
-  Still missing: `m08-packaging-macos::claims_table` (run at the records head) and M02-A27's Windows `windows_launch`
-  scenario (4 steps; PC job 82). The other 9 `m08-packaging-macos` steps ran at C3 (attempt 2 of two of them, accepted
-  2026-12-01).
+- **The case records are written** (C4 round 6, 2026-12-01: `m08-evidence.py --write`, exit 0). The two inputs it
+  waited for are in:
+  - M02-A27's Windows `windows_launch` scenario: PC job 82 at C3 (s0, s0t, s1 and s2 exit 0; the debug `heimdall.exe`
+    `ceccb3fb…`, 84,442,112 bytes; `ctrl-c-inherited` processed). All four rows pass (`ctrlc.event`,
+    `ctrlc.keystroke`, `resize`, and the non-gating `ctrlc.break`), none killed by the harness.
+  - `m08-packaging-macos::claims_table`: `python3 -I tools/validation/claims_table.py` at the records head, exit 0.
+
+  The other 9 `m08-packaging-macos` steps ran at C3 (attempt 2 of two of them, accepted 2026-12-01). Record statuses:
+
+  | Record | Status | Rows |
+  |---|---|---|
+  | `m08-a29-hostile-input.json` | `blocked` | 6: 3 `in_progress`, 2 `blocked`, 1 `not_started` (the fuzz campaign) |
+  | `m08-a31-lifecycle.json` | `blocked` | 13: 2 `verified`, 2 `in_progress`, 9 `blocked` |
+  | `m08-a33-secrets.json` | `blocked` | 6: 4 `verified`, 2 `blocked` |
+  | `m08-claims-a07-a23.json` | `verified` | 3: 3 `verified` |
+  | `m08-exit-claims.json` | `blocked` | 308: 180 `verified`, 108 `blocked`, 9 `deferred_with_decision`, 8 `in_progress`, 2 `not_started`, 1 `implemented_unverified` |
 - **The records' `build_commit` is C3,** filled by `tests/native/m06/fill-run-facts.py --tested-commit` (ruling (A) of
   2026-12-01): `records_commit` is the records head, and the drift over `crates` (except `crates/testkit`),
   `Cargo.toml` and `Cargo.lock` must be 0 files.
@@ -379,14 +391,40 @@ Each run is the lead's. Each record is finalized as its run's output exists:
   rows that require a test it reported FAILED (`adversarial_alias_collision`'s, in A29).
 - **The gate's two record checks** (ruling (D)): `python3 -I -B tools/release/matrix.py --check --candidate <C3>` and
   `python3 -I tests/native/m08/claim_audit.py --check --build <C3>` run at the records head after `--write` and the
-  bindings. Their exits: pending (recorded here and in the go/no-go draft).
+  bindings. **Their exits at the records head (C4 round 6, 2026-12-01; tree b52fea72 plus the round-6 records):**
+  - `claim_audit.py --check --build <C3>`: **exit 0** (204 sentences, 19 claims-table entries, 14 residuals; 0 problems).
+  - `matrix.py --check --candidate <C3>`: **exit 1**, "compatibility-matrix.md: candidate matrix still has its
+    placeholder". The candidate check reads the packaged slot, which only X+1 writes (`tools/packaging/README.md`,
+    the candidate flow: X+1 changes only `tools/packaging/compatibility-matrix.md`, by `matrix.py --write --candidate
+    <T>`). At X the slot is the draft's placeholder, so the check cannot pass there. A trial of X+1 on this tree
+    (`--write --candidate <C3>`, exit 0, then `--check --candidate <C3>`, exit 0, 81 rows) was reverted; X+1 is its own
+    commit after X.
+  - The bindings (`tools/release/matrix-rows.json`): 63 `candidate` bindings on 57 rows, each selecting one row of
+    `m08-exit-claims.json` by `<platform label> · <section id>`. No `candidate_label` is set (`not-tested` until the
+    review against spec §3.3).
 - **`tests/evidence/m08-release-artifacts.json`:** `blocked` (B17, B18; B13, B16 for signatures), accepted with the
   SHA256SUMS digest as `artifact_digest`. At C4: the Windows zip's static scan PASS; the macOS executable's ad-hoc
-  signature verified by `codesign`; the Windows zip's notices present and in its manifest; no CycloneDX schema
-  validation (no tool in the repository; pending a ruling on one).
-- **Known index gaps** (no index edit for them; each keeps its rows below `verified`):
-  - Windows exclusions without a rationale in A29, A31, A33, LIMITS, M02-A22, M02-A27, M03-A09 and M05-A28;
-  - ignored Docker tests on macOS in A29, A31, M03-A09 and M03-A10.
+  signature verified by `codesign`; the Windows zip's notices present and in its manifest; the four SBOMs valid against
+  CycloneDX 1.5 (round 4: tag 1.5 schemas, hash-pinned `jsonschema` 4.26.0, offline; 0 errors each).
+- **Index gaps:**
+  - **Platform exclusions without a rationale** in A29, A31, A33, LIMITS, M02-A22, M02-A27, M03-A09 and M05-A28
+    (48 section entries, 46 test-platform pairs): closed at C4 round 5 by 40 `platform_only` entries in
+    `tests/native/m08/case-index.json` (the orchestrator's approval, 2026-12-01). Each cites its `#[cfg]` gate at
+    file:line at C3, and the earlier milestones' indexes are unchanged. All are Windows exclusions of `#[cfg(unix)]`
+    tests except one: A31's Linux exclusion of `heimdall-unit::purge_sweep::tests::secure_path_full_chain_from_root_without_the_hook`,
+    which is gated to macOS (`#[cfg(target_os = "macos")]`) and is excluded on both Linux and Windows. Dry evaluation
+    at C3: six section rows (and their six exit-record copies) go from `in_progress` to `verified`: A31 on Linux, and
+    A33, LIMITS, M02-A22, M03-A09 and M05-A28 on Windows.
+  - **176 Docker tests ignored on macOS** (A29, A31, M03-A09 and M03-A10): Docker lane at C3 scheduled after fuzz (the
+    orchestrator's ruling, 2026-12-01), through `tests/native/m03/run-macos.sh` with the new opt-in `HM_DOCKER_ONLY=1`,
+    which skips the M02 harness phase (its `check.sh` runs a release `heimdall` on the host). Until it runs, their macOS
+    rows stay below `verified` in part 2.
+  - **`heimdall_ipc-unit::windows::tests::connect_with_owner_verified_refuses_a_foreign_server`** is `ignored` on
+    Windows: blocked on owner input B2 (a disposable second Windows account), already on the owner checklist. A29's and
+    A31's Windows rows (and M04-A14's) stay below `verified` for that reason.
+  - **M09 harness item:** the Docker lane's `hm-u5s-*` containers (`tests/integration/enroll_registry.rs`, the
+    docker_debian_dash rows) and the `heimdall-u5s-debian-acl:local` image have no memory or pids caps, and
+    `tests/fixtures/ssh/down.sh` does not clean them up. After the lane, remove them by exact name.
 - **No umask-002 set ran at C1 to C3.** C4 added one (`tests/native/m08/umask002-targets.txt`, at `1ea75c30`):
   `integration_sshconf_vs_ssh_g` failed 8 of 15 at C3's test code under umask 002 (upstream OpenSSH on macOS refuses a
   group-writable configuration; test fix `39b15bbc`, 15 of 15 under umask 002 and 022); every other target passed
@@ -410,6 +448,7 @@ Each of these rows stays blocked, or not started, without the input named.
 | Row | Record | Blocking input |
 |---|---|---|
 | A29's and A33's cross-user rows | `m08-a29-hostile-input.json`, `m08-a33-secrets.json` | B2 |
+| A29's and A31's Windows rows (and M04-A14's): `connect_with_owner_verified_refuses_a_foreign_server`, ignored without a second account | `m08-a29-hostile-input.json`, `m08-a31-lifecycle.json`, `m08-exit-claims.json` | B2 |
 | Every Linux arm64 native row (A29, A31, A34) | the A29, A31 and A34 records | B9 |
 | Windows and macOS clean-machine first journeys | `m08-a31-lifecycle.json` | B15 |
 | Linux x86-64 clean machine (M08-LINUX-X64) and the WSL rows (M08-WSL) | `m08-a31-lifecycle.json` and the regression sections | the owner's idle window on the PC |

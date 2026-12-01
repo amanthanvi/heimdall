@@ -1,0 +1,4 @@
+s0 exit=0
+s0t exit=0
+s1 exit=0
+s2 exit=0

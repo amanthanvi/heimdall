@@ -1,0 +1,6 @@
+e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39
+
+[32;1mLines[0m[32;1m Words[0m[32;1m Characters[0m[32;1m Property[0m
+[32;1m-----[0m [32;1m-----[0m [32;1m----------[0m [32;1m--------[0m
+    0                  
+

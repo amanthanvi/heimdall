@@ -1,0 +1,5 @@
+windows: Windows 10 Pro 26H2 build 26300.10075
+powershell 5.1: 5.1.26100.10068 Desktop
+pwsh: 7.6.10 Core
+rustc: rustc 1.99.1 (58cf8f9c3 2026-10-13)
+cargo: cargo 1.99.1 (5f94df478 2026-08-27)

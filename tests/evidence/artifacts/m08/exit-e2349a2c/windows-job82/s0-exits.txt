@@ -1,0 +1,2 @@
+s0-argvdump exit=0
+s0-clone exit=0

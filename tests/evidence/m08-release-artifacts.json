@@ -23,7 +23,8 @@
     "bash tools/packaging/rebuild-compare.sh <target> for the three Mac targets (2026-11-30 18:52Z to 20:05Z; each identical, the tool's record verified)",
     "python3 -I tests/native/m08/a33/artifact-scan.py over the three Mac C3 archives (and the older archive, the journeys' kept output and RC-3.7's install.ps1 output), twice: a33_archives_hold_no_canary_or_private_key ok, exit 0",
     "at C4, read-only: each archive's SBOM component count from its .cdx.json, and the sha256 of THIRD-PARTY-NOTICES.txt and of the packed .cdx.json read from each archive (python3 tarfile/zipfile, nothing extracted to disk)",
-    "at C4 on the Mac, on C3's files: verify_artifact.py over the Windows zip; codesign --verify --strict and codesign -dv on the macOS executable extracted to a temporary directory (never executed); the Windows zip's notices member and MANIFEST line (python3 zipfile)"
+    "at C4 on the Mac, on C3's files: verify_artifact.py over the Windows zip; codesign --verify --strict and codesign -dv on the macOS executable extracted to a temporary directory (never executed); the Windows zip's notices member and MANIFEST line (python3 zipfile)",
+    "at C4 round 4 on the Mac (ruling 2026-12-01, option (a)): python -I c4-checks/cdx-validate.py <the CycloneDX 1.5 schemas, tag 1.5 = c320fc0f> <SBOM>, once per C3 SBOM, under jsonschema 4.26.0 installed with pip --require-hashes from c4-checks/cdx-requirements.txt, offline (a local-only $ref registry); then c4-checks/cdx-controls.py"
   ],
   "observed_result": {
     "archives": {
@@ -141,7 +142,6 @@
       }
     ],
     "no_c3_source": [
-      "a CycloneDX schema validation of the SBOMs: none in the repository; not run (the component counts were read at C4)",
       "the Windows zip in A33H's artifact scan: that scanner needs a kept journey directory; the zip has verify_artifact's static scan only",
       "reproducibility across hosts: not run at C3 (the devbox has no space)"
     ],
@@ -155,7 +155,97 @@
     "c4_checks": {
       "source": "tests/evidence/artifacts/m08-archives-c3/c4-checks/checks.txt",
       "windows_zip_scan": "verify_artifact.py --target x86_64-pc-windows-msvc --index <job 81 c1 SHA256SUMS> over job 81 c1's zip, on the Mac at C4: PASS (0 failures), exit 0. A33H's artifact-scan.py needs a kept journey directory and was not run on it.",
-      "sbom_schema_validation": "not run: no CycloneDX schema validator in the repository; nothing installed (pending a ruling on the tool)",
+      "sbom_schema_validation": {
+        "result": "all four C3 SBOMs valid against CycloneDX 1.5 (0 errors each; each run exit 0)",
+        "spec_version_read": "1.5 in all four (bomFormat CycloneDX)",
+        "schemas": {
+          "source": "the official CycloneDX specification repository, tag 1.5 = commit c320fc0f0b46873864927d9d5684eea7ba439728",
+          "files": [
+            {
+              "url": "https://raw.githubusercontent.com/CycloneDX/specification/c320fc0f0b46873864927d9d5684eea7ba439728/schema/bom-1.5.schema.json",
+              "sha256": "067f7824b08653839ea050ae9e09ca48375eadc2652b0e2a299476e7db90335b"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/CycloneDX/specification/c320fc0f0b46873864927d9d5684eea7ba439728/schema/spdx.schema.json",
+              "sha256": "4f6e2b05c05d26a4f2dc5879fbc2fca94b0a28db46289d0c51345621b71cfbfc"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/CycloneDX/specification/c320fc0f0b46873864927d9d5684eea7ba439728/schema/jsf-0.82.schema.json",
+              "sha256": "8bae002c25e723db7ee1f26afde680ae1a2b1a8f6b4b4b0fd65dc3becb090aae"
+            }
+          ],
+          "refs": "bom-1.5 refers to spdx.schema.json and jsf-0.82.schema.json only; their own $refs are internal; all draft-07"
+        },
+        "validator": {
+          "python": "3.15.2 (macOS arm64), venv under /tmp, removed afterwards",
+          "install": "pip install --only-binary :all: --require-hashes -r cdx-requirements.txt: exit 0; pip check: exit 0",
+          "requirements_sha256": "49ff05bd7acd532ecec85c63fd6a705137baad96ffaaac32f02e660528c9c6a0",
+          "packages": [
+            {
+              "name": "jsonschema",
+              "version": "4.26.0",
+              "wheel_sha256": "d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce"
+            },
+            {
+              "name": "attrs",
+              "version": "26.1.0",
+              "wheel_sha256": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+            },
+            {
+              "name": "jsonschema-specifications",
+              "version": "2025.9.1",
+              "wheel_sha256": "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe"
+            },
+            {
+              "name": "referencing",
+              "version": "0.37.0",
+              "wheel_sha256": "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231"
+            },
+            {
+              "name": "rpds-py",
+              "version": "2026.9.1",
+              "wheel": "cp315-cp315-macosx_11_0_arm64",
+              "wheel_sha256": "00ba2d8c7dd4ee537978ddf4b3fbd712bef2d8751603f7f3146b3f4287768e25"
+            }
+          ],
+          "class": "Draft7Validator with its default format checker",
+          "resolver": "a referencing.Registry of the three local schemas; any other URI is refused (no network during validation)",
+          "script_sha256": "737aaf3bb35949be6fbfe10af67a02811a39e87eabe2de07f8a0890045a737f1"
+        },
+        "per_sbom": [
+          {
+            "target": "aarch64-apple-darwin",
+            "sbom_sha256": "c65302fdbcebc05ffe1a5a75a8da6e6d00c0ecf191ea8d7e99eb062b44484622",
+            "components": 214,
+            "errors": 0,
+            "exit": 0
+          },
+          {
+            "target": "aarch64-unknown-linux-gnu",
+            "sbom_sha256": "d81b4e32c86bb356e739c3ce4db3728862ae5fac231ee9f1392fc12a7f92ad16",
+            "components": 260,
+            "errors": 0,
+            "exit": 0
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "sbom_sha256": "b4330617e0728132b74b47ac251c6384ff80d2f444073055e92d0ac34987d0f9",
+            "components": 261,
+            "errors": 0,
+            "exit": 0
+          },
+          {
+            "target": "x86_64-pc-windows-msvc",
+            "sbom_sha256": "47c97954fcb21d464247d9847eb158a6b547ea2e76067b6f322ec6718fd6f025",
+            "components": 210,
+            "errors": 0,
+            "exit": 0
+          }
+        ],
+        "controls": "cdx-controls.py (sha256 cf14412f…) on in-memory copies of the macOS SBOM: a bad component type, a non-SPDX licence id (through spdx.schema.json) and bomFormat SPDX each give 1 error; unmodified 0; no non-local retrieval; exit 0",
+        "limit": "formats are checked only where jsonschema has a built-in checker",
+        "source": "tests/evidence/artifacts/m08-archives-c3/c4-checks/checks.txt §2, cdx-validate.py, cdx-controls.py, cdx-requirements.txt"
+      },
       "macos_codesign": "codesign --verify --strict on the archive's heimdall (extracted, sha256 1b83b6c2…, equal to the build record; never executed): valid on disk, satisfies its Designated Requirement, exit 0. codesign -dv: Signature=adhoc, flags adhoc,linker-signed, TeamIdentifier not set, Format Mach-O thin (arm64), exit 0",
       "windows_notices": "THIRD-PARTY-NOTICES.txt is a member of the Windows zip (404,492 bytes, sha256 900bcde4…) and its MANIFEST.sha256 line matches"
     },
@@ -180,7 +270,10 @@
     "tools/packaging/build-release.ps1",
     "tools/packaging/verify_artifact.py",
     "tests/evidence/artifacts/m08/release-dryrun/76595543/README.md",
-    "tests/evidence/artifacts/m08-archives-c3/c4-checks/checks.txt"
+    "tests/evidence/artifacts/m08-archives-c3/c4-checks/checks.txt",
+    "tests/evidence/artifacts/m08-archives-c3/c4-checks/cdx-validate.py",
+    "tests/evidence/artifacts/m08-archives-c3/c4-checks/cdx-controls.py",
+    "tests/evidence/artifacts/m08-archives-c3/c4-checks/cdx-requirements.txt"
   ],
   "limitations": [
     "Signatures are stated exactly as produced (macOS ad-hoc; Windows unsigned; Linux none; SHA256SUMS unsigned): B13 and B16 change them (m08-plan §12).",

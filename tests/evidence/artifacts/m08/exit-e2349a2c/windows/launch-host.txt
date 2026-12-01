@@ -1,0 +1,13 @@
+ctrl-c-inherited=processed
+windows-launch-job=PC job 82 (the windows_launch drivers alone, at C3; windows-job82/)
+windows-launch-build-commit=e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39
+windows-launch-heimdall-exe=target\debug\heimdall.exe (debug, default features; cargo build --locked -p heimdall --bin heimdall)
+windows-launch-heimdall-exe-sha256=ceccb3fb3e2c76314ef019e85fa278df7ee9fce0c195ef4e70a358830ba29ee4
+windows-launch-heimdall-exe-bytes=84442112
+windows-launch-argvdump-sha256=8934e80c22ff9270b9cc2660ec093aa868d493af0c32190410610f8623e3d454
+windows-launch-toolchain=rustc 1.99.1 (58cf8f9c3 2026-10-13)
+windows-launch-os=Windows 10 Pro 26H2 build 26300.10075
+windows-launch-powershell=5.1.26100.10068 Desktop (the driver); pwsh 7.6.10 Core
+windows-launch-end-checks=heimdall_exe_from_root=0 any_process_from_root=0 heimdall_pipes=0; scratch left in TEMP=0
+windows-launch-owner-ssh-git=26:39bb1c54a9bc0af2bb6f5291 (start and end)
+windows-launch-credential-manager=172 at start, 172 at end; 0 Heimdall-like entries

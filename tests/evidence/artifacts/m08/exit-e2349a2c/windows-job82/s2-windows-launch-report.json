@@ -1,0 +1,68 @@
+{
+    "suite":  "m02-u8-windows-launch",
+    "heimdall":  "<R>\\c1\\target\\debug\\heimdall.exe",
+    "facts":  {
+                  "ctrl-c-inherited":  "processed"
+              },
+    "rows":  [
+                 {
+                     "id":  "ctrlc.event",
+                     "verdict":  "pass",
+                     "gating":  true,
+                     "claim":  "a27_ctrl_c_reaches_child_once (event): the child counts exactly one interrupt, heimdall is alive 600 ms later and exits with the child\u0027s 42",
+                     "observed":  {
+                                      "child_ready":  true,
+                                      "sender":  "ok 639317009267009769",
+                                      "heimdall_ctrl_c":  "processed",
+                                      "heimdall_alive_600ms_after":  true,
+                                      "child_interrupts":  1,
+                                      "heimdall_exit":  42,
+                                      "killed_by_harness":  false
+                                  }
+                 },
+                 {
+                     "id":  "ctrlc.keystroke",
+                     "verdict":  "pass",
+                     "gating":  true,
+                     "claim":  "a27_ctrl_c_reaches_child_once (keystroke): the child counts exactly one interrupt, heimdall is alive 600 ms later and exits with the child\u0027s 42",
+                     "observed":  {
+                                      "child_ready":  true,
+                                      "sender":  "typed ^C into the pseudoconsole input",
+                                      "heimdall_ctrl_c":  "processed",
+                                      "heimdall_alive_600ms_after":  true,
+                                      "child_interrupts":  1,
+                                      "heimdall_exit":  42,
+                                      "killed_by_harness":  false
+                                  }
+                 },
+                 {
+                     "id":  "ctrlc.break",
+                     "verdict":  "pass",
+                     "gating":  false,
+                     "claim":  "a27_ctrl_c_reaches_child_once (break): the child counts exactly one interrupt, heimdall is alive 600 ms later and exits with the child\u0027s 42",
+                     "observed":  {
+                                      "child_ready":  true,
+                                      "sender":  "ok 639317009310592100",
+                                      "heimdall_ctrl_c":  "processed",
+                                      "heimdall_alive_600ms_after":  true,
+                                      "child_interrupts":  1,
+                                      "heimdall_exit":  42,
+                                      "killed_by_harness":  false
+                                  }
+                 },
+                 {
+                     "id":  "resize",
+                     "verdict":  "pass",
+                     "gating":  true,
+                     "claim":  "a27_resize_reaches_child: ResizePseudoConsole 100x30 -\u003e 132x40 reaches the child through heimdall run, which exits with the child\u0027s 0",
+                     "observed":  {
+                                      "child_ready":  true,
+                                      "heimdall_ctrl_c":  "processed",
+                                      "resize_hr":  0,
+                                      "child_saw":  "100x30 132x40",
+                                      "heimdall_exit":  0,
+                                      "killed_by_harness":  false
+                                  }
+                 }
+             ]
+}
