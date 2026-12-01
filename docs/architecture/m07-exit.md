@@ -30,7 +30,7 @@ Record and row statuses are the generator's (`tests/native/m07/m07-evidence.py -
 
 | m07-plan §6 row | Record | macOS arm64 | Devbox | Windows 11 | Rows not verified (owner input or decision) |
 |---|---|---|---|---|---|
-| **A19** (R-AP-01, R-AP-02, R-AP-04, R-AP-05, R-RT-05, R-RT-06, R-UX-07): 247 required tests | `m07-a19-structured-operations.json` (`blocked`) | `verified` (247) | `verified` (247) | `verified` (229; 20 excluded on this platform) | blocked: the macOS foreign-owner endpoint (B3) |
+| **A19** (R-AP-01, R-AP-02, R-AP-04, R-AP-05, R-RT-05, R-RT-06, R-UX-07): 249 required tests | `m07-a19-structured-operations.json` (`blocked`) | `verified` (249) | `verified` (249) | `verified` (231; 20 excluded on this platform) | blocked: the macOS foreign-owner endpoint (B3) |
 | **A20** (R-UX-05, R-UX-07): 10 | `m07-a20-tui-keyboard-responsive.json` (`verified`) | `verified` (10) | `verified` (10) | `verified` (1; 10 excluded on this platform) | — |
 | **A27**, M07 rows (R-SS-04): 7 | `m07-a27-powershell-hook.json` (`verified`) | `verified` (7) | `verified` (7; batch b12a) | `verified` (5; 2 excluded on this platform) | carried: A27's Windows console row (B5), in `m02-a27-child-integrity.json` |
 | **A32** (R-AP-07, R-AP-08, R-UX-04, R-QU-05): 16 | `m07-a32-third-party-composition.json` (`verified`) | `verified` (16) | `verified` (16) | `verified` (10; 10 excluded on this platform) | deferred: the Windows wrapper journey over the named pipe; the skew run against the M06 exit build (§6) |
@@ -59,8 +59,8 @@ Record and row statuses are the generator's (`tests/native/m07/m07-evidence.py -
 | Platform | Source of record | Commands | Result |
 |---|---|---|---|
 | macOS arm64 (build host) | M08's C3 rerun, `tests/native/m08/run-macos.sh` in a clean checkout at `e2349a2c` (`exit-e2349a2c/macos/`) | 9 of 9 at exit 0 | check.sh 24 of 24 steps at exit 0; 4696 passed, 0 failed, 205 ignored; canary 0, leak 0 |
-| Linux x86-64 (the devbox) | M08's C3 run, `tests/native/m06/run-linux-batches.sh`, 26 batches over two runner invocations (`exit-e2349a2c/linux-*`: the twelve batches holding M07 targets; the run's batch log `linux-batches-run.txt`) | each imported batch: its commands at exit 0 | the run as a whole exited 101, on two non-M07 targets (below); one build (157 binaries; 112 digest lines compared across the two invocations, 0 differ); canary 0, leak 0 in every batch |
-| Windows 11 x64 | RC-3, PC job 80: the full M06 harness with iroh (`exit-e2349a2c/windows/`, imported with `--commit e2349a2c`; digest `327a4347…`) | the harness's | 153 binaries at exit 0; 4024 passed, 0 failed, 53 ignored; canary 0, leak 0 |
+| Linux x86-64 (the devbox) | M08's C3 run, `tests/native/m06/run-linux-batches.sh`, 26 batches over two runner invocations (`exit-e2349a2c/linux-*`: the twelve batches holding M07 targets; the run's batch log `linux-batches-run.txt`) | each imported batch: its commands at exit 0 | the run as a whole exited 101, on two non-M07 targets (below); one build: per M08's devbox bundle README (sha256 `7263e1ef…`; its comparison over all 28 `build.txt` files, 112 lines across the two runner invocations, 0 differ; archived with M08's C4 records); this archive's 12 batches: 136 lines over 92 names, no name with two hashes; canary 0, leak 0 in every batch |
+| Windows 11 x64 | RC-3, PC job 80: the full M06 harness with iroh (`exit-e2349a2c/windows/`, imported with `--commit e2349a2c`; the importer's digest of the bundle's six files `327a4347…`) | the harness's | 153 binaries at exit 0; 4024 passed, 0 failed, 53 ignored; canary 0, leak 0 |
 
 - **The devbox run is not recorded as green.** It exited 101 as a whole. Two batches exited 101, neither on an M07
   target: b14a, `adversarial_alias_collision::setup_applies_the_plan_with_the_conflict_and_leaves_the_users_lines`
@@ -79,8 +79,11 @@ Record and row statuses are the generator's (`tests/native/m07/m07-evidence.py -
   failure: the same test passed in the harness bundle, which is the Windows source of record. The generator does not
   read that row.
 - **Binary digests** (`exit-e2349a2c/digests.txt`, 296 lines; the run's `artifact_digest` `c6fdf25f47eca92e…`; per
-  platform: macOS `7532c36b…`, the devbox `91bceca3…`, Windows `327a4347…`): the devbox from each imported batch's
-  `build.txt`, recorded during the run; Windows from the bundle's `build.txt` (157 lines). macOS from `exit-e2349a2c/macos/build.txt`,
+  platform: macOS `7532c36b…`, the devbox `91bceca3…`, Windows `327a4347…`): macOS's and the devbox's are the sha256 of
+  the platform's lines in `digests.txt`, the devbox's from each imported batch's `build.txt`, recorded during the run.
+  Windows's `327a4347…` is not: it is `import-windows-bundle.py`'s digest of the bundle's six files (`:308`), which
+  `fill-run-facts.py` keeps because the configuration already held it; the bundle's `build.txt` gives `digests.txt` its
+  157 Windows lines, whose sha256 is `6651f9758cd526e3…`. macOS's lines come from `exit-e2349a2c/macos/build.txt`,
   which is M08's `macos-r2run/digests.txt` verbatim (sha256 `7a310fe3264542c4…`): the check.sh `test` step's CLI
   `a438fb6c…`, a second CLI build during check.sh `c8724112…` (its step not identified, as M08 wrote it), and the
   iroh-feature pass `4b7a98d4…`. `fill-run-facts.py` reads a platform's digests from that file name; nothing in M08's
@@ -169,7 +172,7 @@ orchestrator under the owner's delegation, before ratification), names exactly t
 
 **The proposal (the M07 integrator, to the orchestrator as contract owner): the condition holds, so ratify revision 7,
 close G08 and mark ADR-0013 accepted.** From the written records:
-- **A19:** `verified` on macOS (247 of 247), the devbox (247 of 247) and Windows (229; 20 excluded on that platform by
+- **A19:** `verified` on macOS (249 of 249), the devbox (249 of 249) and Windows (231; 20 excluded on that platform by
   the case index). Its only other row is the macOS foreign-owner endpoint, `blocked` solely on B3: excused.
 - **A32:** `verified` on all three platforms (16, 16 and 10). Its other two rows, the Windows wrapper journey and the skew
   run, are `deferred_with_decision` and are the two rows the amended list names; the LLM metrics are M09-T02's:

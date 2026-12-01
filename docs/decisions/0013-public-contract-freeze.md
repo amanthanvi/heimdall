@@ -216,7 +216,7 @@ Retryability, default effect and default next action stay ADR-0006 §5's 30 rows
     `CAPABILITY_UNAVAILABLE` (tested: `tests/integration/remote_runtime_m06.rs:503`). A local owner session, and so a
     local CLI follow, has no revocation ending. A CLI follow over a paired session prints the terminal event line, then
     the goodbye as its one error line, and exits 4 (`CAPABILITY_UNAVAILABLE`'s class), not 6. That is from code reading
-    at C1 (`follow_stream`, `crates/heimdall/src/cli.rs:3384`; the error line at :3444; exit 6 only at :3463), not
+    at C1 (`follow_stream`, `crates/heimdall/src/cli.rs:3384`; the error line at :3444; exit 6 only at :3463-3464), not
     tested: the test needs the paired fixture and is on the post-1.0 list. Exit 6 stays for the gap endings (trim,
     lag), as tested (`tests/contracts/emitters.md`).
 - **The TUI:** 0, 129, 130, 143; 2 for refusals before the terminal is touched.

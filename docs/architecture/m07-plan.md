@@ -640,7 +640,8 @@ That is the M01 and M03 rule. **The one ruled exception to plan §5 M07's list i
 
 **G08 ratification** (ADR-0013 §1.2) requires every A19 and A32 native row to be `verified` on macOS, the devbox and Windows. The only rows excused are:
 - rows blocked **solely** on B2, B3 or B8, which are the foreign-owner endpoint rows;
-- the deferred LLM metrics.
+- the deferred LLM metrics;
+- ⟨2026-11-30, the orchestrator under the owner's delegation, before ratification⟩ A32's Windows reference-wrapper journey over the named pipe (`deferred_with_decision`; `159c9c23`, `dbd7c52f`) and A32's wrapper skew run against the M06 exit build (`deferred_with_decision`; `cc0a3ab7`), as ADR-0013 §1.2 lists them, amended at the M07 exit; §1.2 gives each row's decision and native coverage.
 
 Until then, revision 7 stays provisional, and M07 does not claim G08.
 

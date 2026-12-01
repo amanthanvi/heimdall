@@ -145,11 +145,13 @@
         ],
         "heimdall-unit": [
           "cli::tests::follow::a_trim_is_the_last_line_and_exits_6",
-          "cli::tests::follow::a_lag_is_the_last_line_and_exits_6"
+          "cli::tests::follow::a_lag_is_the_last_line_and_exits_6",
+          "client::resolution_tests::no_internal_resolution_traverses"
         ],
         "e2e_cli_m01": [
           "every_exit_class_0_to_7_is_observed_through_the_real_binary",
-          "operation_events_follow_resumes_from_cursor"
+          "operation_events_follow_resumes_from_cursor",
+          "cli_exits_2_not_1"
         ],
         "e2e_cli_m02": [
           "json::setup_preview_apply_and_status_json_on_every_platform",
@@ -223,6 +225,7 @@
       },
       "declared_platforms": [
         "macos",
+        "linux",
         "windows"
       ],
       "platform_required": {

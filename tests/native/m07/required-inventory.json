@@ -147,6 +147,7 @@
           "schema_export::schema_ids_are_never_secret_bearing_formats"
         ],
         "e2e_cli_m01": [
+          "cli_exits_2_not_1",
           "every_exit_class_0_to_7_is_observed_through_the_real_binary",
           "operation_events_follow_resumes_from_cursor"
         ],
@@ -181,7 +182,8 @@
         ],
         "heimdall-unit": [
           "cli::tests::follow::a_lag_is_the_last_line_and_exits_6",
-          "cli::tests::follow::a_trim_is_the_last_line_and_exits_6"
+          "cli::tests::follow::a_trim_is_the_last_line_and_exits_6",
+          "client::resolution_tests::no_internal_resolution_traverses"
         ],
         "heimdall_app-unit": [
           "operations::pages_m07::tests::a_legacy_over_limit_row_stays_readable_and_unrewritten",

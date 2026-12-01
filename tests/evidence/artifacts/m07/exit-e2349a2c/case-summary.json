@@ -1,12 +1,12 @@
 {
   "groups": {
     "A19": {
-      "tests": 247,
+      "tests": 249,
       "rows": [
         {
           "platform": "macos-arm64 (build host; M08 C3 rerun, clean checkout); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
           "status": "verified",
-          "passed": 247,
+          "passed": 249,
           "failed": [],
           "ignored": [],
           "not_run_on_this_platform": [],
@@ -32,7 +32,7 @@
         {
           "platform": "linux-x86_64 (devbox; headless; M08 C3 batches, the twelve holding M07 targets); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
           "status": "verified",
-          "passed": 247,
+          "passed": 249,
           "failed": [],
           "ignored": [],
           "not_run_on_this_platform": [],
@@ -89,7 +89,7 @@
         {
           "platform": "windows-11-x86_64 (native; RC-3, PC job 80, the M06 harness); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
           "status": "verified",
-          "passed": 229,
+          "passed": 231,
           "failed": [],
           "ignored": [],
           "not_run_on_this_platform": [],
@@ -845,12 +845,12 @@
   },
   "exit_claims": {
     "M07 exit cases (m07-plan \u00a76, \u00a76.1)": {
-      "tests": 285,
+      "tests": 287,
       "rows": [
         {
           "platform": "macos-arm64 (build host; M08 C3 rerun, clean checkout); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
           "status": "verified",
-          "passed": 247,
+          "passed": 249,
           "failed": [],
           "ignored": [],
           "not_run_on_this_platform": [],
@@ -876,7 +876,7 @@
         {
           "platform": "linux-x86_64 (devbox; headless; M08 C3 batches, the twelve holding M07 targets); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
           "status": "verified",
-          "passed": 247,
+          "passed": 249,
           "failed": [],
           "ignored": [],
           "not_run_on_this_platform": [],
@@ -933,7 +933,7 @@
         {
           "platform": "windows-11-x86_64 (native; RC-3, PC job 80, the M06 harness); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
           "status": "verified",
-          "passed": 229,
+          "passed": 231,
           "failed": [],
           "ignored": [],
           "not_run_on_this_platform": [],

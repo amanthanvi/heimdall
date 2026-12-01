@@ -126,12 +126,12 @@
     "python3 -I tests/native/m07/m07-evidence.py --config <artifacts_root>/runs.json --write"
   ],
   "observed_result": {
-    "indexed_tests": 285,
+    "indexed_tests": 287,
     "rows": [
       {
         "platform": "macos-arm64 (build host; M08 C3 rerun, clean checkout); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
         "status": "verified",
-        "passed": 247,
+        "passed": 249,
         "failed": [],
         "ignored": [],
         "not_run_on_this_platform": [],
@@ -157,7 +157,7 @@
       {
         "platform": "linux-x86_64 (devbox; headless; M08 C3 batches, the twelve holding M07 targets); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
         "status": "verified",
-        "passed": 247,
+        "passed": 249,
         "failed": [],
         "ignored": [],
         "not_run_on_this_platform": [],
@@ -214,7 +214,7 @@
       {
         "platform": "windows-11-x86_64 (native; RC-3, PC job 80, the M06 harness); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
         "status": "verified",
-        "passed": 229,
+        "passed": 231,
         "failed": [],
         "ignored": [],
         "not_run_on_this_platform": [],
