@@ -52,6 +52,10 @@ What is pinned:
       - a libtest count other than the declared one, or another failed target cargo reports.
     A _by_construction planted on a platform object after loading excuses nothing. Without a
     declaration nothing changes.
+  * named failures by row (C4, ruling (B); opt-in `named_failures_by_row`): a failed command whose
+    every failure is a named FAILED test counts only against the rows that require one (the others
+    list it as not counted); a crash or an unnamed libtest failure stays platform-wide, as it does
+    without the key; a missing test is still blocked on its missing capability or incomplete.
 """
 
 import copy
@@ -712,6 +716,111 @@ class ByConstruction(unittest.TestCase):
     def test_a_headerless_pass_of_a_declared_test_is_refused(self):
         self.headerless["linux"] = ["test claims::tests::real_table_applies_only_within_its_ranges ... ok"]
         self.refused("linux: declared tests that passed: heimdall_domain-unit::claims::tests::real_table_applies_only_within_its_ranges")
+
+
+class NamedFailures(unittest.TestCase):
+    """⟨C4, ruling (B)⟩ With `named_failures_by_row`, a failed command whose every failure is a named
+    FAILED test counts only against the rows that require one; any other failure stays
+    platform-wide; a missing test is still caught. One platform (linux) in two batch directories."""
+
+    CMD = "remote: every test binary (synthetic)"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="m08nf")
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        (self.dir / "src").mkdir()
+        (self.dir / "src" / "a.rs").write_text("fn a() {}\n")
+        self.sections = {"G1": {"t_a": ["x"]}, "G2": {"t_b": ["y"]}}
+        self.listed = {"t_a": ["x"], "t_b": ["y"]}
+        # batch -> (target, {test: result}, exit, failed count override)
+        self.batches = {"b1": ("t_a", {"x": "FAILED"}, 101, None), "b2": ("t_b", {"y": "ok"}, 0, None)}
+        self.key = True
+        self.caps = None
+
+    def run_gen(self):
+        d = self.dir
+        index = base_index()
+        index["platforms"] = {"linux": dict(PLATS["linux"])}
+        for gid, tests in self.sections.items():
+            index["groups"][gid] = {"title": gid, "requirement_ids": ["R-SE-05"], "declared_platforms": ["linux"], "tests": tests}
+        inv = ev.build_inventory(index, lambda t: self.listed.get(t, []), "macos", None, ev.sources_digest(d / "src"))
+        (d / "case-index.json").write_text(json.dumps(index))
+        (d / "required-inventory.json").write_text(json.dumps(inv))
+        logs, cmds = [], []
+        for b, (target, res, code, count) in self.batches.items():
+            (d / b).mkdir(exist_ok=True)
+            nf = sum(r == "FAILED" for r in res.values())
+            lines = [f"### {target}"] + [f"test {n} ... {r}" for n, r in res.items()]
+            lines.append(f"test result: {'FAILED' if code else 'ok'}. {len(res) - nf} passed; {nf if count is None else count} failed; 0 ignored")
+            lines.append(f"### {target} exit={code}")
+            (d / b / "tests.txt").write_text("\n".join(lines) + "\n")
+            (d / b / "commands.txt").write_text(f"exit 0: stage\nexit {101 if code else 0}: {self.CMD}\n")
+            logs.append(f"{b}/tests.txt")
+            cmds.append(f"{b}/commands.txt")
+        plat = {"label": PLATS["linux"]["label"], "logs": logs, "commands_logs": cmds, "facts": []}
+        if self.caps:
+            plat["missing_capabilities"] = self.caps
+        cfg = {"case_index": str(d / "case-index.json"), "required_inventory": str(d / "required-inventory.json"),
+               "sources_root": str(d / "src"), "summary_out": str(d / "summary.json"), "artifacts_root": str(d),
+               "build_commit": None, "platforms": {"linux": plat}, "extra_rows": {}, "records": {}}
+        if self.key:
+            cfg[m08.NAMED_FAILURES_KEY] = True
+        (d / "runs.json").write_text(json.dumps(cfg))
+        out, err = io.StringIO(), io.StringIO()
+        hooks = (ev.load_platforms, ev.command_failures, ev.row_for)
+        with redirect_stdout(out), redirect_stderr(err):
+            ev.main(["--config", str(d / "runs.json")])
+        self.assertEqual(hooks, (ev.load_platforms, ev.command_failures, ev.row_for), "the wrappers outlive the run")
+        summary = json.loads((d / "summary.json").read_text())
+        return {gid: summary["groups"][gid]["rows"][0] for gid in self.sections}
+
+    def test_a_named_failure_counts_only_against_its_rows(self):
+        rows = self.run_gen()
+        self.assertEqual(rows["G1"]["status"], "in_progress")
+        self.assertEqual(rows["G1"]["failed_commands"], [self.CMD])
+        self.assertEqual(rows["G2"]["status"], "verified", rows["G2"])
+        self.assertNotIn("failed_commands", rows["G2"])
+        self.assertIn("t_a::x", rows["G2"]["failed_commands_not_counted"][self.CMD])
+
+    def test_without_the_key_a_failure_stays_platform_wide(self):
+        self.key = False
+        rows = self.run_gen()
+        self.assertEqual(rows["G2"]["status"], "in_progress")
+        self.assertEqual(rows["G2"]["failed_commands"], [self.CMD])
+
+    def test_an_unnamed_failure_stays_platform_wide(self):
+        for batch in (("t_a", {"x": "ok"}, 139, None),      # a crash after its tests
+                      ("t_a", {"x": "FAILED"}, 101, 2)):    # libtest counts a failure it does not name
+            with self.subTest(batch=batch):
+                self.batches["b1"] = batch
+                rows = self.run_gen()
+                self.assertEqual(rows["G2"]["status"], "in_progress", rows["G2"])
+                self.assertEqual(rows["G2"]["failed_commands"], [self.CMD])
+                self.assertNotIn("failed_commands_not_counted", rows["G2"])
+
+    def test_a_missing_test_is_still_missing(self):
+        self.listed["t_b"] = ["y", "z"]
+        self.sections["G2"] = {"t_b": ["y", "z"]}
+        self.caps = {"t_b::z": "the fixture host"}
+        rows = self.run_gen()
+        self.assertEqual(rows["G2"]["status"], "blocked", rows["G2"])
+        self.assertEqual(rows["G2"]["not_run_on_this_platform"], ["t_b::z"])
+        self.caps = None
+        rows = self.run_gen()
+        self.assertEqual(rows["G2"]["status"], "in_progress")
+        self.assertEqual(rows["G2"]["incomplete_run"], ["t_b::z"])
+
+    def test_the_key_is_refused_beside_a_by_construction_declaration(self):
+        with self.assertRaises(ev.RunError):
+            ev.evaluate({m08.NAMED_FAILURES_KEY: True, "failures_by_construction": {}}, {}, {})
+        with self.assertRaises(ev.RunError):
+            ev.evaluate({m08.NAMED_FAILURES_KEY: "yes"}, {}, {})
+
+    def test_the_parser_reads_only_harness_output(self):
+        self.assertEqual(m08.named_failures("### t\ntest a ... FAILED\ntest result: FAILED. 0 passed; 1 failed;\n### t exit=101\n"), {("t", "a")})
+        self.assertIsNone(m08.named_failures("test a ... FAILED\n"), "a FAILED line outside a section")
+        self.assertIsNone(m08.named_failures("### t\ntest result: ok. 1 passed; 0 failed;\n"), "no trailer")
 
 
 class ClaimAuditChecks(unittest.TestCase):

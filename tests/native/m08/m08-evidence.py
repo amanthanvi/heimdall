@@ -99,6 +99,22 @@ M08 additions:
     steps), and that command alone no longer keeps it below verified. What is excused is held only
     for that evaluation, keyed by the platform objects the checks passed, and never read from a
     platform object. Without a declaration none of this runs.
+  * **Named failures count against their rows** (C4; the orchestrator's ruling (B) of 2026-12-01;
+    opt-in: a runs.json with `"named_failures_by_row": true`). By default a nonzero command keeps
+    every row of its platform below verified. With the key, a failed command counts only against
+    the rows that require a test it reported FAILED, when, in every commands log that recorded it
+    nonzero, it is that log's only nonzero command and the one test log beside it (the same
+    directory, listed in the platform's logs, or else that directory's unlisted tests.txt, the
+    output of a rerun whose commands log alone is listed, read only to attribute it) is harness output in which every failure is a named
+    test: each `### <target>` section closes with its `### <target> exit=N` trailer and has one
+    libtest result line, an exit 0 section reads `ok` with 0 failed and no FAILED test, and a
+    nonzero section exits 101 with `FAILED` and exactly as many failed as named `test <name> ...
+    FAILED` lines (at least one); no FAILED line stands outside a section. Any other failure
+    (a build failure, a crash, a timeout, a cargo log, no named failure, two nonzero commands in
+    one log) keeps today's platform-wide effect. A row holding a named failure keeps the command
+    in `failed_commands`; a row that does not lists it in `failed_commands_not_counted` with the
+    tests it named. A test missing from the logs is untouched (incomplete, or a missing
+    capability). The key is refused beside a `failures_by_construction` declaration.
   * **--check-index** (no run, no inventory, no build): expands the index, runs every index
     check, prints each section's size and what its references dropped. ⟨M08 phase B⟩ It also
     requires the index's own `observation_targets` to hold every one its references pull in:
@@ -887,6 +903,151 @@ def install_by_construction():
 
 
 install_by_construction()
+
+
+# --- named failures count against their rows (C4; ruling (B) of 2026-12-01; opt-in) -------------
+
+NAMED_FAILURES_KEY = "named_failures_by_row"
+_SECTION_END = re.compile(r"^### (\S+) exit=(-?\d+)$")
+_SECTION = re.compile(r"^### (\S+)$")
+_FAILED_TEST = re.compile(r"^test (\S+) \.\.\. FAILED$")
+_RESULT = re.compile(r"^test result: (ok|FAILED)\. \d+ passed; (\d+) failed\b")
+
+
+def named_failures(text):
+    """{(target, test)} when `text` is harness output whose every failure is a named FAILED test
+    (module docstring), else None."""
+    sections, cur = {}, None
+    for line in text.splitlines():
+        m = _SECTION_END.match(line)
+        if m:
+            sec = sections.get(m.group(1))
+            if sec is None or sec["exit"] is not None:
+                return None
+            sec["exit"], cur = int(m.group(2)), None
+            continue
+        m = _SECTION.match(line)
+        if m:
+            if m.group(1) in sections:
+                return None
+            cur = m.group(1)
+            sections[cur] = {"failed": set(), "results": [], "exit": None}
+            continue
+        m = _FAILED_TEST.match(line)
+        if m:
+            if cur is None:
+                return None
+            sections[cur]["failed"].add(m.group(1))
+            continue
+        m = _RESULT.match(line)
+        if m and cur is not None:
+            sections[cur]["results"].append((m.group(1), int(m.group(2))))
+    if not sections:
+        return None
+    out = set()
+    for target, sec in sections.items():
+        if sec["exit"] is None or len(sec["results"]) != 1:
+            return None
+        word, nfailed = sec["results"][0]
+        if sec["exit"] == 0:
+            if word != "ok" or nfailed or sec["failed"]:
+                return None
+        elif sec["exit"] != 101 or word != "FAILED" or not sec["failed"] or nfailed != len(sec["failed"]):
+            return None
+        out |= {(target, n) for n in sec["failed"]}
+    return out
+
+
+def attributed_commands(cfg, pconf):
+    """{command: sorted qualified tests} for a platform's failed commands whose every failure is a
+    named test (module docstring); a command that failed any other way is left out."""
+    base = Path(cfg.get("artifacts_root", "."))
+    logs = [Path(rel) for rel in pconf.get("logs", [])]
+    found, other = {}, set()
+    for rel in pconf.get("commands_logs", []):
+        codes = ev.parse_commands(base / rel)
+        bad = [c for c, v in codes.items() if type(v) is not int or v != 0]
+        if not bad:
+            continue
+        beside = [log for log in logs if log.parent == Path(rel).parent]
+        if not beside and (base / Path(rel).parent / "tests.txt").is_file():
+            # A rerun's commands log is listed without its log (README: a rerun's log never stands
+            # beside the run it repeats): its own tests.txt is read to attribute it, never as results.
+            beside = [Path(rel).parent / "tests.txt"]
+        tests = None
+        if len(bad) == 1 and len(beside) == 1:
+            tests = named_failures((base / beside[0]).read_text(encoding="utf-8", errors="replace"))
+        if not tests:
+            other.update(bad)
+            continue
+        found.setdefault(bad[0], set()).update(f"{t}::{n}" for t, n in tests)
+    return {c: sorted(t) for c, t in found.items() if c not in other}
+
+
+def install_named_failures():
+    """Inert without the runs.json key. What is attributed is held per evaluation, keyed by the
+    platform objects load_platforms returned, and never read from a platform object."""
+    evaluate = ev.evaluate
+
+    def evaluate_named(cfg, index, inv):
+        if not cfg.get(NAMED_FAILURES_KEY):
+            return evaluate(cfg, index, inv)
+        if cfg[NAMED_FAILURES_KEY] is not True:
+            raise ev.RunError(f"{NAMED_FAILURES_KEY} must be true or absent")
+        if "failures_by_construction" in cfg:
+            raise ev.RunError(f"{NAMED_FAILURES_KEY} is refused beside failures_by_construction")
+        saved = (ev.load_platforms, ev.command_failures, ev.row_for)
+        load, failures, row_for = saved
+        held = {}
+
+        def load_platforms(c):
+            plats = load(c)
+            for pname, (p, _) in plats.items():
+                if not p.get("unavailable"):
+                    att = attributed_commands(c, p)
+                    if att:
+                        held[id(p)] = (p, att)
+            return plats
+
+        def attributed(pconf):
+            entry = held.get(id(pconf))
+            return entry[1] if entry is not None and entry[0] is pconf else {}
+
+        def command_failures(pconf):
+            failed, bad = failures(pconf)
+            att = attributed(pconf)
+            return [c for c in failed if c not in att], bad
+
+        def row_for_named(index_, platform, pconf, logs, tests, obs=None, guard=None):
+            row = row_for(index_, platform, pconf, logs, tests, obs, guard)
+            att = attributed(pconf)
+            if not row or not att:
+                return row
+            mine = {f"{t}::{n}" for t, n in tests}
+            for command, named in sorted(att.items()):
+                hit = sorted(set(named) & mine)
+                if hit:
+                    row.setdefault("failed_commands", [])
+                    if command not in row["failed_commands"]:
+                        row["failed_commands"].append(command)
+                    if row["status"] in ("verified", "blocked"):
+                        row["status"] = "in_progress"
+                        row.pop("blocked_on", None)
+                else:
+                    row.setdefault("failed_commands_not_counted", {})[command] = (
+                        "every failure it reported is a named test this row does not require: " + ", ".join(named))
+            return row
+
+        ev.load_platforms, ev.command_failures, ev.row_for = load_platforms, command_failures, row_for_named
+        try:
+            return evaluate(cfg, index, inv)
+        finally:
+            ev.load_platforms, ev.command_failures, ev.row_for = saved
+
+    ev.evaluate = evaluate_named
+
+
+install_named_failures()
 
 
 # --- static checks (no build) ----------------------------------------------------------------
