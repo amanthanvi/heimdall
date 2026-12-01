@@ -734,6 +734,16 @@ fn faults_each_produce_the_intended_transport_failure() {
         let first = ssh(&home, "f", "echo positive-ok");
         assert!(first.status.success(), "{kind:?}: {}", text(&first.stderr));
         assert_eq!(first.stdout, b"positive-ok\n");
+        // The proxy applies the fault on its own thread when a pump of connection 1 sees EOF,
+        // before that close is passed on; the client exits without waiting for it, so under
+        // load this thread can look first (the devbox at C3, b07b). Wait for it, bounded.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !faults.applied()
+            && kind != FaultKind::MaxStartupsDuringNegative
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
         assert!(faults.applied() || kind == FaultKind::MaxStartupsDuringNegative);
         let second = ssh(&home, "f", "echo negative");
         let err = text(&second.stderr);
