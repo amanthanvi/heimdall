@@ -54,7 +54,11 @@ M07's W1 lands only harmless, preparatory parts of revision 7 (§1.3). The rest 
 
 **Ratification** marks this ADR accepted, G08 closed, and revision 7 final. It requires every **A19 and A32 native row** in U9 to pass on macOS, the devbox and Windows, with the reference wrapper and both harnesses. Only these rows are excused:
 - rows blocked **solely** on named owner inputs: the foreign-owner endpoint rows, on B2 (Windows), B3 (macOS) and B8 (devbox);
-- A32's LLM-harness metrics, deferred by plan §5 to M09-T02.
+- A32's LLM-harness metrics, deferred by plan §5 to M09-T02;
+- ⟨M07 exit, 2026-11-30⟩ **A32's Windows reference-wrapper journey over the named pipe**, `deferred_with_decision` (the orchestrator, 2026-11-30; recorded in `159c9c23` and corrected in `dbd7c52f`, `tests/native/m07/case-index.json` A32). The journey test is not written; its D12 prerequisite landed in W10. Native coverage that exists: the wrapper's `test_control_endpoint` (`examples/reference-wrapper/tests/test_smoke.py`) through `open_pipe` on Windows, in PC job 77 at `4580311e` (`tests/evidence/artifacts/m07/pc-job77-4580311e/s3-w10-wrapper.txt`) and RC-3 at C3 `e2349a2c` (`tests/evidence/artifacts/m07/exit-e2349a2c/windows-extra/e4-w10-wrapper.txt`); H1 and H2's Windows journeys (`e2e_harness_m07`, A32's Windows row, `verified` at C3); the wrapper's whole journey on macOS and the devbox (`e2e_wrapper_m07`, `verified` at C3);
+- ⟨M07 exit, 2026-11-30⟩ **A32's wrapper skew run against the M06 exit build**, `deferred_with_decision` (the orchestrator as contract owner, 2026-11-30; recorded in `cc0a3ab7`, `tests/native/m07/case-index.json` A32; m07-plan §6 A32 amended): no released earlier runtime exists, and §8's skew rules first apply between 1.0.0 and its first successor. Coverage that exists: the wrapper's checks in both directions against its fake runtimes (`examples/reference-wrapper/tests/test_reference_wrapper.py`, run by `tools/validation/check.sh`); the negotiation on the current build (`e2e_wrapper_m07` `hello_inspect_and_version_skew`, `verified` at C3 on macOS and the devbox); the operation-level capability refusal (`heimdall_ipc-unit` `session::tests::a_base_capability_not_negotiated_refuses_its_requests_and_subscriptions`, A19's rows at C3).
+
+The last two were added at the M07 exit, before ratification, by the orchestrator under the owner's delegation; the 1.0 go/no-go record lists them.
 
 Everything learned before ratification amends revision 7 under §1.3. After ratification, ADR-0006's additive rule (§3.2) binds.
 

@@ -159,18 +159,23 @@ Each row names its input:
 ## 7. G08: the ratification proposal
 
 ADR-0013 §1.2 ratifies revision 7, closes G08 and marks ADR-0013 accepted only if every **A19 and A32 native row**
-is `verified` on macOS, the devbox and Windows. Only these rows are excused:
+is `verified` on macOS, the devbox and Windows. Its excused list, as amended at the M07 exit (2026-11-30, the
+orchestrator under the owner's delegation, before ratification), names exactly these rows:
 - rows blocked **solely** on B2, B3 or B8, the foreign-owner endpoint rows: A19's macOS row (B3, this index); the
   Windows rows (B2) and the devbox row (B8) cited in §4;
-- A32's LLM-harness metrics (M09-T02); and, as ruled on 2026-11-30, A32's skew run against the M06 exit build.
+- A32's LLM-harness metrics (M09-T02);
+- A32's Windows reference-wrapper journey over the named pipe (`deferred_with_decision`; `159c9c23`, `dbd7c52f`);
+- A32's wrapper skew run against the M06 exit build (`deferred_with_decision`; `cc0a3ab7`).
 
 **The proposal (the M07 integrator, to the orchestrator as contract owner): the condition holds, so ratify revision 7,
 close G08 and mark ADR-0013 accepted.** From the written records:
 - **A19:** `verified` on macOS (247 of 247), the devbox (247 of 247) and Windows (229; 20 excluded on that platform by
   the case index). Its only other row is the macOS foreign-owner endpoint, `blocked` solely on B3: excused.
-- **A32:** `verified` on all three platforms (16, 16 and 10). Its other rows are `deferred_with_decision` (the Windows
-  wrapper journey; the skew run, excused as ruled); the LLM metrics are M09-T02's: excused.
-- **The excused rows' inputs are owner inputs only** (B2, B3, B8), and none is widened into a claim.
+- **A32:** `verified` on all three platforms (16, 16 and 10). Its other two rows, the Windows wrapper journey and the skew
+  run, are `deferred_with_decision` and are the two rows the amended list names; the LLM metrics are M09-T02's:
+  excused.
+- **Each open row is on the amended list by name:** the blocked rows wait only on owner inputs (B2, B3, B8); the two
+  deferred rows rest on the decisions the list cites. None is widened into a claim.
 - **What ratification does not claim:** the rows in §4 and §6, which stay open in their records; the residuals in §5.
 
 The orchestrator decides it. Until then revision 7 stays provisional and M07 does not claim G08.
