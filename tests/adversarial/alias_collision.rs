@@ -91,6 +91,28 @@ impl Scratch {
         }
         // The system file names the managed alias too: it is not the user's, never compared.
         std::fs::write(s.system.join("ssh_config"), "Host alpha\n    Port 2222\n").unwrap();
+        // Owner-only modes, whatever the umask: under 0002 (the devbox's) the writer refuses a
+        // group-writable `~/.ssh`, config or directory as ADR-0007 §5.3 step 1 requires, and the
+        // apply settled `not_applied` (`unmanageable_file`) at C3 (as cli_m02.rs's `owner_only_dir`).
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = |p: &std::path::Path, m: u32| {
+                std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
+            };
+            for d in [
+                s.home.join(".ssh"),
+                s.home.join(".ssh").join("conf.d"),
+                s.config_dir.clone(),
+                s.state_dir.clone(),
+            ] {
+                mode(&d, 0o700);
+            }
+            mode(&s.user_config(), 0o600);
+            for (rel, _) in files {
+                mode(&s.home.join(".ssh").join(rel), 0o600);
+            }
+        }
         s
     }
 
