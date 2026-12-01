@@ -1,0 +1,21 @@
+# The umask-002 set (M08; orchestrator ruling 2026-12-01). C1-C3 ran no test target under umask 0002 on
+# macOS; the devbox C3 row ran all 153 targets natively under umask 0002. Each line is a `cargo test`
+# argument list, run from the repository root as:
+#   sh -c 'umask 002; exec cargo test --locked <line>'
+# through /tmp/hm-tools/heavy-gate.sh with CARGO_BUILD_JOBS=4 and TMPDIR=/tmp. Passed, failed and
+# ignored counts are recorded per target.
+#
+# The localenv crate (all of its targets) and the two targets that create managed files:
+-p heimdall-localenv
+-p heimdall-adapters --test integration_managed_adapter
+-p heimdall-runtime --test integration_runtime_m03
+# Every test target added by an M08 commit (the commit that added its [[test]] entry):
+-p heimdall-runtime --test integration_runner_history_m08 --test integration_request_epoch
+-p heimdall-issuer --test adversarial_issuer_reservation_replay
+-p heimdall-remote --test adversarial_m08_fuzz_seeds
+-p heimdall-transport-iroh --test adversarial_m08_fuzz_seeds_iroh
+-p heimdall-credential --test adversarial_stale_signing_handle
+-p heimdall-stategen --test adversarial_stategen_switch_faults
+-p heimdall-store --test adversarial_store_generations
+-p heimdall-support --test adversarial_support_bundle_redaction
+-p heimdall --test e2e_request_epoch --test e2e_store_generations --test e2e_support_bundle
