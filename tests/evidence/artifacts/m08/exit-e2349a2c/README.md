@@ -144,12 +144,28 @@ Every file here was scanned before commit for a home path, an account name, a ca
   (`../../m02/exit-517160e0/windows/tests.txt:4133-4142`) line for line, the senders' tick values aside.
 - **Facts:** `windows/launch-host.txt` holds `ctrl-c-inherited=processed` (the report's fact) and the job's
   `heimdall.exe` digest, size, argvdump digest, toolchain, OS, PowerShell versions and end checks. Its keys do not
-  overlap M07's `host.txt`. It names no `build-commit=` line, so `fill-run-facts.py` reads nothing new from it; the
-  debug `heimdall.exe` digest is a fact here, not a `digests.txt` line (no `build.txt` was added beside the logs).
+  overlap M07's `host.txt`. It names no `build-commit=` line, so `fill-run-facts.py` reads nothing new from it.
+- **`windows/build.txt`** (C4 round 7) holds job 82's own build, apart from RC-3's two debug `heimdall.exe` lines
+  (`../../m07/exit-e2349a2c/windows/build.txt`). It is where `fill-run-facts.py` takes binary digests: a `build.txt`
+  beside a platform's logs, here `windows/launch.txt`. It has three lines:
+  - a comment naming its source;
+  - `commit=e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39`, from `windows-job82/s0-clone.txt`'s first line, the clone's
+    HEAD;
+  - `heimdall.exe (PC job 82, the windows_launch drivers' CLI: debug, default features, built natively at C3; 84442112
+    bytes) sha256: ceccb3fb3e2c76314ef019e85fa278df7ee9fce0c195ef4e70a358830ba29ee4`, from
+    `windows-job82/s1-heimdall.txt` (`target\debug\heimdall.exe sha256=… size=…`).
+
+  It was converted by a short Python reading those two bundle files. The script checks each file's exact form and
+  that the values are C3 and `ceccb3fb…`. The file's sha256 is `cbf9dcc7…`.
+
+  The next `fill-run-facts.py --tested-commit` adds the line `windows windows/heimdall.exe (PC job 82, …) sha256:
+  ceccb3fb…` to `digests.txt`, 424 lines instead of 423, so the run's `artifact_digest` changes. This was checked
+  with the tool's own `collect()`, without writing anything. The Windows platform's `artifact_digest` (`f80b59b8…`,
+  the importer's) is kept, because the tool never replaces a configured value.
 - **`runs.json`:** the Windows platform gains `windows/launch.txt` (logs), `windows/launch-commands.txt` (commands)
   and `windows/launch-host.txt` (facts); macOS gains `macos/records.txt` and `macos/records-commands.txt`. These edits
-  came after the `--tested-commit` refill at b52fea72. `digests.txt` and every `artifact_digest` are unchanged, because
-  the refill's digests come from `build.txt` files, and none was added.
+  came after the `--tested-commit` refill at b52fea72. `windows/build.txt` (round 7) needs a new refill, then
+  `--write`.
 - **`claims_table`:** the C3 macOS run's `check.sh` also ran `claims_table.py` (its `claims-table` step,
   `../../m07/exit-e2349a2c/macos/check.txt`); the scenario step `m08-packaging-macos::claims_table` is the run at
   the records head above, which supersedes that line for the step.

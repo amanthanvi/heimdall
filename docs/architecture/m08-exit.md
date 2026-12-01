@@ -279,8 +279,10 @@ run's README has the detail (`tests/evidence/artifacts/m08/exit-e2349a2c/README.
   M02-A27's 4 Windows `windows_launch` steps (PC job 82 at C3, all four pass) were in their logs. A29, A31, A33 and the
   exit record are `blocked`; the claims record is `verified` (worksheet §13 has the row counts).
   - `matrix_check_candidate` and `claim_audit` moved to the gate (ruling (D)). At the records head, `claim_audit.py --check
-    --build <C3>` exits 0. `matrix.py --check --candidate <C3>` exits 1, because the packaged slot is X+1's, after the
-    63 candidate bindings in `tools/release/matrix-rows.json`.
+    --build <C3>` exits 0. `matrix.py --check --candidate e2349a2c` exits 1 at the records head: the candidate matrix's
+    placeholder, filled only at X+1 by the candidate flow. A dry X+1 run (`--write --candidate`, then `--check
+    --candidate`, both exit 0, reverted) is the evidence that X+1 will pass. The real gate is at X+1. There are 65
+    candidate bindings on 58 rows of `tools/release/matrix-rows.json`.
   - The records' `build_commit` is C3 through `fill-run-facts.py --tested-commit` (ruling (A)).
   - A failed command counts only against the rows holding its named failures (ruling (B), `named_failures_by_row`).
 - **Blocked on the devbox's free space** (the owner's, about 1.5 GB more): the cross-host journey (`runner-crosshost`) and

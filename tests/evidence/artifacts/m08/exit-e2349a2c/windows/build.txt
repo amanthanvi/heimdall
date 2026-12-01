@@ -1,0 +1,3 @@
+# PC job 82's own build (not RC-3's): the windows_launch drivers' heimdall.exe, from windows-job82/s1-heimdall.txt and s0-clone.txt
+commit=e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39
+heimdall.exe (PC job 82, the windows_launch drivers' CLI: debug, default features, built natively at C3; 84442112 bytes) sha256: ceccb3fb3e2c76314ef019e85fa278df7ee9fce0c195ef4e70a358830ba29ee4

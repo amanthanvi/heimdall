@@ -393,15 +393,24 @@ Each run is the lead's. Each record is finalized as its run's output exists:
   `python3 -I tests/native/m08/claim_audit.py --check --build <C3>` run at the records head after `--write` and the
   bindings. **Their exits at the records head (C4 round 6, 2026-12-01; tree b52fea72 plus the round-6 records):**
   - `claim_audit.py --check --build <C3>`: **exit 0** (204 sentences, 19 claims-table entries, 14 residuals; 0 problems).
-  - `matrix.py --check --candidate <C3>`: **exit 1**, "compatibility-matrix.md: candidate matrix still has its
-    placeholder". The candidate check reads the packaged slot, which only X+1 writes (`tools/packaging/README.md`,
-    the candidate flow: X+1 changes only `tools/packaging/compatibility-matrix.md`, by `matrix.py --write --candidate
-    <T>`). At X the slot is the draft's placeholder, so the check cannot pass there. A trial of X+1 on this tree
-    (`--write --candidate <C3>`, exit 0, then `--check --candidate <C3>`, exit 0, 81 rows) was reverted; X+1 is its own
-    commit after X.
-  - The bindings (`tools/release/matrix-rows.json`): 63 `candidate` bindings on 57 rows, each selecting one row of
-    `m08-exit-claims.json` by `<platform label> · <section id>`. No `candidate_label` is set (`not-tested` until the
-    review against spec §3.3).
+  - **`matrix.py --check --candidate e2349a2c` exit 1 at the records head: the candidate matrix's placeholder, filled
+    only at X+1 by the candidate flow** (`tools/packaging/README.md`: X+1 is X's child and changes only
+    `tools/packaging/compatibility-matrix.md`, by `matrix.py --write --candidate <T>`). The real gate for the matrix
+    is at X+1.
+  - **The evidence that X+1 will pass:** a dry X+1 run on the records tree, reverted afterwards (the slot was restored
+    with `git checkout`). `matrix.py --write --candidate e2349a2c` exited 0, then `matrix.py --check --candidate
+    e2349a2c` exited 0, with 81 rows in candidate mode. It ran first at C4 round 6 (slot sha256 `ca9acd83…`) and again
+    at round 7 with the M08-LINUX-ARM64 bindings (slot sha256 `a71ff7c8…`).
+  - The bindings (`tools/release/matrix-rows.json`): 65 `candidate` bindings on 58 rows. Each selects one row of
+    `m08-exit-claims.json` by `<platform label> · <section id>`.
+    - M04-6 and M06-1 are bound to the rows whose labels were renamed (confirmed by the orchestrator, 2026-12-01).
+    - Of the seven M08 clean-machine and fresh-account rows, only M08-LINUX-ARM64 is bound (round 7). Its evidence is
+      the A33H release-archive journey in a fresh container account (A31's `linux-arm64 release archive in a capped
+      container on the Mac` row). Its native row (`linux-arm64 native`, B9) keeps it `blocked`.
+    - The other six stay `not-tested`, each with its missing input in `pending`: M08-MAC (B15, a clean macOS VM),
+      M08-WIN (B15, a clean Windows VM or Windows Sandbox), M08-MAC-FRESH (B3, a disposable macOS standard account),
+      M08-WIN-FRESH (B2, the disposable second Windows account), and M08-LINUX-X64 and M08-WSL (the owner's WSL window).
+    - No `candidate_label` is set (`not-tested` until the review against spec §3.3).
 - **`tests/evidence/m08-release-artifacts.json`:** `blocked` (B17, B18; B13, B16 for signatures), accepted with the
   SHA256SUMS digest as `artifact_digest`. At C4: the Windows zip's static scan PASS; the macOS executable's ad-hoc
   signature verified by `codesign`; the Windows zip's notices present and in its manifest; the four SBOMs valid against
