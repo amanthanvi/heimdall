@@ -160,6 +160,285 @@
     "linux"
    ],
    "rationale": "#[cfg(unix)] (tests/e2e/cli_m01.rs): the replacement endpoint is a Unix socket; on Windows there is no signal fallback by design (ADR-0006 §13.6 item 8, service_cmd::fallback). It replaces M01's test of the same rule (renamed in M01-A17-local's reference), which M01's index lists for macOS and Linux without a rationale"
+  },
+  "adversarial_agent_client_frames::unix_socket::": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] on mod unix_socket (tests/adversarial/agent_client_frames.rs:401): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "integration_issuer_child::process::": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] on mod process (tests/integration/issuer_child.rs:1812): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "integration_runtime_m03::wave4::": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] on mod wave4 (tests/integration/runtime_m03.rs:2909): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "e2e_delegation_m05::a_standalone_delegate_then_run_parent_binding_under_its_request_id_is_refused": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/m05_delegation.rs:452): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "model_operations_m03::unix_connection_row_written_at_bind_with_expected_image": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/model/operations_m03.rs:1937): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "e2e_enroll_m03::routed_enrollment_held_on_a_changed_final_key_and_never_verified_around_its_route": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/enroll_m03.rs:7825): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "e2e_request_epoch::stale_epoch_is_refused_before_any_write_through_the_wrapper": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/request_epoch_cli.rs:563): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "e2e_support_bundle::a_failed_preview_refuses_before_the_owner_is_asked": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/support_bundle_m08.rs:1455): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "e2e_support_bundle::the_bundles_doctor_pass_contacts_no_runtime": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/support_bundle_m08.rs:1478): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "integration_projection_git::git_preview_digest_is_stable_under_a_slow_git": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/integration/projection_git.rs:4628): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "e2e_run_m02::a27_cf_text_encoding_form_is_exact": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/run_m02.rs:1244): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::service_cmd::tests::the_signal_fallback_tells_gone_replaced_and_unreadable_apart": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/service_cmd.rs:1599): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::state_cmd::tests::restore_refuses_a_backup_another_account_can_write": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/state_cmd.rs:1243): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::a_group_writable_refusal_names_the_fix": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4572): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::a_linked_ancestor_refuses_the_anchoring": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4610): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::partial_delete_renames_the_database_back": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4841): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::purge_trusted_top_conditions": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4434): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::quarantine_failed_restore_is_left_and_reported": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4735): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::quarantine_refuses_a_decoy_database_before_its_read": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4802): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::quarantine_refuses_a_leaf_replaced_before_it": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4700): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::recheck4_leaf_replacement_must_keep_unconfirmed_owner_data": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4666): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::restore_never_replaces_an_entry_at_the_original_name": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4892): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::secure_path_on_synthetic_trees": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4343): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::swap_between_quarantine_and_unlink_spares_new_data": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4773): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::the_purge_deletes_the_state_logs_and_flat_migration_backups": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4153): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::uninstall_purge_link_between_passes_deletes_nothing": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4188): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::user_private_group_lookup_runs": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/purge_sweep.rs:4565): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::final_read_refuses_a_planted_wal": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8786): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::final_read_wal_swapped_during_open_keeps_committed_record": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8742): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::recheck3_purge_does_not_follow_nested_links": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8463): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::recheck3_purge_never_follows_runtime_root_replacement": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8422): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::recheck3_purge_removes_cleanup_mux_path": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8490): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::recheck4_transient_state_swap_must_keep_unconfirmed_recovery": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8629): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::uninstall_purge_never_follows_state_root_replacement": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8444): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::uninstall_purge_refuses_a_linked_managed_dir": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8280): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::uninstall_purge_refuses_a_replaced_common_parent": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8541): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::uninstall_purge_refuses_a_shared_runtime_root": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8515): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::uninstall_cmd::tests::uninstall_purge_refuses_a_swapped_owner_only_state": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/heimdall/src/uninstall_cmd.rs:8589): a platform exclusion: not compiled on Windows (C4 index-gap ruling, 2026-12-01)"
+  },
+  "e2e_store_generations::uninstall_and_its_runtime_run_on_a_main_thread_stack_smaller_than_windows_default": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/store_generations_cli.rs:1131): a platform exclusion: it reproduces job 77's Windows main-thread stack overflow on Unix (setrlimit to a 768 KiB stack, below Windows' 1 MiB default; SMALL_STACK_KIB at :1122), and is gated off Windows for that reason (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall-unit::purge_sweep::tests::secure_path_full_chain_from_root_without_the_hook": {
+   "platforms": [
+    "macos"
+   ],
+   "rationale": "#[cfg(target_os = \"macos\")] (crates/heimdall/src/purge_sweep.rs:4416): a platform exclusion on Linux and Windows: macOS only, because Linux test hosts keep scratch under the sticky /tmp, which the rule refuses (its doc comment, purge_sweep.rs:4405-4415), and Windows does not compile it (C4 index-gap ruling, 2026-12-01)"
   }
  },
  "macro_tests": {},
