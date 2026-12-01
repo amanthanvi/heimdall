@@ -690,6 +690,27 @@ Row 15 of the matrix table (Iroh) gets no product row: the transport is a previe
 - **Certificate content change, for the M08 release notes:** the bastion of an approved jump route now gets
   `permit-port-forwarding` in its certificate (ADR-0012 §5). The destination's certificate is unchanged.
 
+## M07 everyday experience and the final contract (the M07 exit at C3, 2026-11-30)
+
+> **M07 exit records (2026-11-30).** The records are `tests/evidence/m07-*.json` (build commit
+> `88bf56cf208a544147edf721cc513bd58aaa422e`); every platform ran at C3, `e2349a2c` (the release candidate 1.0.0-rc.1), with
+> product drift 0 files to the build commit. Every native row of every M07 case is `verified` on macOS arm64, the devbox
+> (Linux x86-64) and Windows 11 x64; each record that is not `verified` is `blocked` only on named owner inputs. **Exit
+> record:** `docs/architecture/m07-exit.md`, pending the scoped re-check and the orchestrator's exit decision.
+
+These rows test Heimdall itself.
+- **Records:** `tests/evidence/m07-*.json` (A19, A20, A27's M07 rows, A32, CLI standalone, TUI standalone, A30 and the
+  exit claims). **Artifacts:** `tests/evidence/artifacts/m07/exit-e2349a2c/` (`runs.json` holds the configuration, with
+  each platform's `run_commit`; `digests.txt` lists every binary).
+- **Label.** Every row stays `not-tested` (ADR-0001 §9).
+- **What the rows cover.** The TUI on a pty and on a Windows pseudoconsole (A20); the PowerShell hook in Windows
+  PowerShell 5.1 and PowerShell 7 (A27's M07 rows); structured operations at contract revision 7: pages, typed views,
+  item bounds, snapshots, gap endings and the CLI emitters (A19); two independent non-Rust harnesses and the reference
+  wrapper (A32); access and stop through the CLI only and through the TUI only. Servers are loopback fixture `sshd`s; every
+  Heimdall home, key store and SSH configuration is scratch.
+- **Not covered here.** A30's participant session (B14, B7); the macOS foreign-owner endpoint row (B3); the carried B2,
+  B5 and B8 rows (`m07-exit.md` §4); A32's Windows wrapper journey and skew run (`deferred_with_decision`).
+
 ## M08 runs on the developer machines (the W4 candidate and RT1, 2026-11-29)
 
 > **These runs have no evidence record.** Their artifacts are under `tests/evidence/artifacts/m08/`. M08's records

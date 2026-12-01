@@ -4,10 +4,22 @@
   "required_inventory": "tests/native/m07/required-inventory.json",
   "summary_out": "tests/evidence/artifacts/m07/exit-e2349a2c/case-summary.json",
   "artifacts_root": "tests/evidence/artifacts/m07/exit-e2349a2c",
-  "build_commit": null,
-  "artifact_digest": null,
-  "started_at": null,
-  "environment": {},
+  "build_commit": "88bf56cf208a544147edf721cc513bd58aaa422e",
+  "artifact_digest": "c6fdf25f47eca92eccc8c2680d462719fc5f74cfd4d24a236d5b3a0455b22e86",
+  "started_at": "2026-11-30T18:24:21Z",
+  "environment": {
+    "build_host": {
+      "uname": "Darwin 27.2.0 arm64",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "zig": "0.17.1"
+    },
+    "platforms": {
+      "macos": "macos-arm64 (build host; M08 C3 rerun, clean checkout); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
+      "linux": "linux-x86_64 (devbox; headless; M08 C3 batches, the twelve holding M07 targets); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
+      "windows": "windows-11-x86_64 (native; RC-3, PC job 80, the M06 harness); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)"
+    }
+  },
   "commands": [
     "tests/native/m07/refresh-inventory.sh at C3 e2349a2c (through heavy-gate), committed in m07/exit cc0a3ab7",
     "macOS: tests/native/m08/run-macos.sh at C3 in a clean checkout (M08's C3 rerun, the macOS row of record; ruled 2026-11-30)",
@@ -27,7 +39,9 @@
     "tests/native/m05/m05-evidence.py",
     "tests/native/m02/platform-tests.py",
     "tests/native/m02/refresh-inventory.sh",
-    "tests/native/m02/m02-evidence.py"
+    "tests/native/m02/m02-evidence.py",
+    "tests/evidence/artifacts/m07/exit-e2349a2c/digests.txt",
+    "tests/evidence/artifacts/m07/exit-e2349a2c/runs.json"
   ],
   "common_limitations": [
     "Status discipline (m07-plan §6, M01 rule E15): verified rows mean the required tests ran and passed on that platform in this run; not an independent review of the units. The lowest-row rule applies: a row the case index carries for something not built yet (revision 7) or for an owner input keeps its record blocked, and no claim is widened to cover it.",
@@ -42,7 +56,7 @@
   ],
   "platforms": {
     "macos": {
-      "label": "macos-arm64 (build host; M08 C3 rerun, clean checkout)",
+      "label": "macos-arm64 (build host; M08 C3 rerun, clean checkout); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
       "logs": [
         "macos/check.txt",
         "macos/observations.txt"
@@ -53,12 +67,17 @@
       "facts": [
         "macos/host.txt"
       ],
-      "artifact_digest": null,
+      "artifact_digest": "7532c36be320517862694c237411083b7d0ff29c91ac86a1ddf95b0e9184a5c6",
       "run_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
-      "run_commit_reason": "C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source)"
+      "run_commit_reason": "C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source)",
+      "run_commit_drift": {
+        "range": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39..88bf56cf208a544147edf721cc513bd58aaa422e",
+        "count": 0,
+        "files": []
+      }
     },
     "linux": {
-      "label": "linux-x86_64 (devbox; headless; M08 C3 batches, the twelve holding M07 targets)",
+      "label": "linux-x86_64 (devbox; headless; M08 C3 batches, the twelve holding M07 targets); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
       "logs": [
         "linux-b01/tests.txt",
         "linux-b02/tests.txt",
@@ -90,12 +109,17 @@
       "facts": [
         "linux-b01/host.txt"
       ],
-      "artifact_digest": null,
+      "artifact_digest": "91bceca35d6b6e88608dca0dedf89df3f5b6e299688879c086db42c35f960de6",
       "run_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
-      "run_commit_reason": "C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source)"
+      "run_commit_reason": "C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source)",
+      "run_commit_drift": {
+        "range": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39..88bf56cf208a544147edf721cc513bd58aaa422e",
+        "count": 0,
+        "files": []
+      }
     },
     "windows": {
-      "label": "windows-11-x86_64 (native; RC-3, PC job 80, the M06 harness)",
+      "label": "windows-11-x86_64 (native; RC-3, PC job 80, the M06 harness); ran at e2349a2c (C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source); product drift 0 files e2349a2c..88bf56cf)",
       "logs": [
         "windows/tests.txt"
       ],
@@ -107,7 +131,12 @@
       ],
       "artifact_digest": "327a4347bd6f9cebcb42af76e097a9f33bb18e04e163f547d7374165f1660b81",
       "run_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
-      "run_commit_reason": "C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source)"
+      "run_commit_reason": "C3, the release candidate; m07/exit adds records, docs, the case index, its inventory and evidence tooling only (no product source)",
+      "run_commit_drift": {
+        "range": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39..88bf56cf208a544147edf721cc513bd58aaa422e",
+        "count": 0,
+        "files": []
+      }
     }
   },
   "extra_rows": {},
