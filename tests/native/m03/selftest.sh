@@ -23,6 +23,8 @@
 #   wsl_harness_unregisters_only_its_distribution        (tests/native/m02/selftest.sh's
 #       D11/D12 run against tests/native/m03/run-wsl-distro.sh; reported there)
 #   m03_linux_wrapper_*                                    (the Linux wrapper's settings)
+#   m03_macos_docker_only_skips_the_m02_phase             (⟨M08 C4⟩ run-macos.sh HM_DOCKER_ONLY=1 in
+#       a stub tree: no M02 harness, no real docker or cargo; the lock, recording and scans kept)
 # Prints one line per check and `m03-selftest: N passed, M failed`; exit 0 only when every
 # check passed.
 
@@ -343,6 +345,66 @@ if command -v pwsh >/dev/null 2>&1 && [ -f "$here/lock-windows.ps1" ]; then
 else
     skip windows_lock_run_is_release_profile_on_dpapi_store "pwsh or lock-windows.ps1 absent"
 fi
+
+# --- m03_macos_docker_only_skips_the_m02_phase (⟨M08 C4⟩ HM_DOCKER_ONLY=1) ------------------
+# run-macos.sh in a stub tree: the M02 harness, up.sh and down.sh are stubs that log their
+# calls, and `docker` and `cargo` are stubs first on PATH, so nothing real is built, started or
+# run. lib.sh is the real one (the recording, redaction and scans).
+dock_world() {
+    D="$T/dock-$1"
+    mkdir -p "$D/tests/native/m03" "$D/tests/native/m02" "$D/tests/fixtures/ssh" "$D/bin" "$D/art"
+    cp "$here/run-macos.sh" "$D/tests/native/m03/run-macos.sh"
+    cp "$here/../m02/lib.sh" "$D/tests/native/m02/lib.sh"
+    : >"$D/calls"
+    cat >"$D/tests/native/m02/run-macos.sh" <<EOF
+#!/usr/bin/env bash
+echo "m02-harness \$*" >>"$D/calls"
+EOF
+    cat >"$D/tests/fixtures/ssh/up.sh" <<EOF
+#!/usr/bin/env bash
+echo "up.sh" >>"$D/calls"
+EOF
+    cat >"$D/tests/fixtures/ssh/down.sh" <<EOF
+#!/usr/bin/env bash
+echo "down.sh" >>"$D/calls"
+echo "CLEANUP CONFIRMED"
+EOF
+    for b in docker cargo; do
+        cat >"$D/bin/$b" <<EOF
+#!/bin/sh
+echo "$b HM_DOCKER_TESTS=\${HM_DOCKER_TESTS:-unset} \$*" >>"$D/calls"
+EOF
+        chmod +x "$D/bin/$b"
+    done
+}
+dock_run() {
+    (PATH="$D/bin:$PATH" bash "$D/tests/native/m03/run-macos.sh" "$D/art" >"$D/log" 2>&1)
+    rc=$?
+}
+dock_world only
+HM_DOCKER_ONLY=1 dock_run
+check "m03_macos_docker_only_skips_the_m02_phase: no M02 harness call; up.sh, the three HM_DOCKER_TESTS=1 cargo runs and down.sh; the lock taken and released; scans recorded; exit 0" \
+    bash -c '[ "$1" = 0 ] && ! grep -q "^m02-harness" "$2/calls" && grep -qx "up.sh" "$2/calls" && grep -qx "down.sh" "$2/calls" &&
+        [ "$(grep -c "^cargo HM_DOCKER_TESTS=1 test --locked --no-fail-fast " "$2/calls")" = 3 ] &&
+        ! grep -q "^cargo HM_DOCKER_TESTS=unset" "$2/calls" && [ ! -e "$2/tests/fixtures/ssh/runtime.owner.lock" ] &&
+        c="$2/art/macos/docker-commands.txt" && grep -q "^exit 0: tests/fixtures/ssh/up.sh" "$c" &&
+        grep -q "^exit 0: tests/fixtures/ssh/down.sh (exit 0) printed CLEANUP CONFIRMED$" "$c" &&
+        grep -q "^exit 0: release the Docker fixture ownership lock$" "$c" && grep -q "^exit 0: canary-prefix scan" "$c" &&
+        grep -q "^exit 0: leak scan over macos/" "$c" && [ "$(grep -c "^exit 0: HM_DOCKER_TESTS=1 cargo test " "$c")" = 3 ] &&
+        [ -f "$2/art/macos/docker.txt" ] && [ ! -e "$2/art/macos/check.txt" ] &&
+        grep -q "M02 harness phase skipped (HM_DOCKER_ONLY=1)" "$2/log"' _ "$rc" "$D"
+dock_world default
+HM_SKIP_DOCKER=1 dock_run
+check "m03_macos_docker_only_skips_the_m02_phase: without the flag the M02 harness runs first (HM_SKIP_DOCKER=1: no docker, cargo or fixture call)" \
+    bash -c '[ "$1" = 0 ] && grep -qx "m02-harness $2/art/macos" "$2/calls" && [ "$(wc -l <"$2/calls" | tr -d " ")" = 1 ]' _ "$rc" "$D"
+dock_world both
+HM_DOCKER_ONLY=1 HM_SKIP_DOCKER=1 dock_run
+check "m03_macos_docker_only_skips_the_m02_phase: HM_DOCKER_ONLY=1 with HM_SKIP_DOCKER=1 is refused (exit 2, nothing called)" \
+    bash -c '[ "$1" = 2 ] && [ ! -s "$2/calls" ]' _ "$rc" "$D"
+dock_world bad
+HM_DOCKER_ONLY=yes dock_run
+check "m03_macos_docker_only_skips_the_m02_phase: a value other than 0 or 1 is refused (exit 2, nothing called)" \
+    bash -c '[ "$1" = 2 ] && [ ! -s "$2/calls" ]' _ "$rc" "$D"
 
 # --- the Linux wrapper ------------------------------------------------------------------------
 check "m03_linux_wrapper_sets_the_m03_plan_prefix_and_facts" \

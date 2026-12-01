@@ -22,6 +22,12 @@
 #   writes <artifact-root>/macos/{check,observations,host,commands,canary-scan}.txt (the M02
 #   harness) and <artifact-root>/macos/{docker,docker-commands,docker-host}.txt.
 #   HM_SKIP_DOCKER=1  skip the Docker phase (its rows then stay blocked: "not run").
+#   HM_DOCKER_ONLY=1  ⟨M08 C4⟩ skip step 1 (the M02 harness, whose check.sh builds and runs a
+#                     release heimdall on the host) and run only the Docker phase (steps 2 to 4,
+#                     with the same lock, recording, redaction, scans and down.sh trap). It
+#                     writes only <artifact-root>/macos/{docker,docker-commands,docker-host}.txt;
+#                     the M02 harness's files come from their own run. Refused (exit 2) with
+#                     HM_SKIP_DOCKER=1, which would leave nothing to run.
 # Exit: the M02 harness's exit when nonzero; else 1 when a Docker step fails, down.sh does not
 # confirm, or a canary or leak is found; 3 when the fixtures belong to another run; else 0.
 
@@ -35,11 +41,24 @@ mkdir -p "$root/macos"
 out=$(cd "$root/macos" && pwd)
 unset CARGO_TARGET_DIR
 
-set +e
-TMPDIR=/tmp HM_HARNESS_DIR="$here" bash "$here/../m02/run-macos.sh" "$out"
-mrc=$?
-set -e
-[ "$mrc" = 0 ] || exit "$mrc"
+docker_only=${HM_DOCKER_ONLY:-0}
+case "$docker_only" in
+    0 | 1) ;;
+    *) echo "HM_DOCKER_ONLY must be 0 or 1" >&2; exit 2 ;;
+esac
+if [ "$docker_only" = 1 ] && [ "${HM_SKIP_DOCKER:-0}" = 1 ]; then
+    echo "HM_DOCKER_ONLY=1 with HM_SKIP_DOCKER=1 leaves nothing to run" >&2
+    exit 2
+fi
+if [ "$docker_only" = 1 ]; then
+    echo "M02 harness phase skipped (HM_DOCKER_ONLY=1): the Docker phase only"
+else
+    set +e
+    TMPDIR=/tmp HM_HARNESS_DIR="$here" bash "$here/../m02/run-macos.sh" "$out"
+    mrc=$?
+    set -e
+    [ "$mrc" = 0 ] || exit "$mrc"
+fi
 [ "${HM_SKIP_DOCKER:-0}" = 1 ] && { echo "docker phase skipped (HM_SKIP_DOCKER=1)"; exit 0; }
 
 commands="$out/docker-commands.txt"
