@@ -1,0 +1,477 @@
+### model_remote_roles
+
+running 24 tests
+test a_forward_wall_jump_during_the_join_expires_the_invitation ... ok
+test an_unavailable_continuous_clock_refuses_the_join ... ok
+test concurrent_join_commits_once ... ok
+test a_wall_rollback_during_the_join_is_time_uncertain ... ok
+test focused_fault_wall_clock_rollback_between_authentication_and_join ... ok
+test focused_fault_delayed_join_past_expiry ... ok
+test focused_fault_crash_between_commit_and_line_rewrite ... ok
+test expiry_wins_over_an_in_flight_reconcile ... ok
+test invitation_gates ... ok
+test invite_samples_time_at_its_commit ... ok
+test join_rechecks_liveness_at_its_commit_point ... ok
+test invite_decision_binds_the_exact_key_and_role ... ok
+test pending_key_reaches_only_probe_and_join ... ok
+test key_uniqueness_is_per_runner_and_role_table ... ok
+test retried_join_checks_identity_before_the_recorded_result ... ok
+test revocation_wins_over_a_join_line_write ... ok
+test revocation_wins_over_an_invite_line_write ... ok
+test revocation_wins_over_an_in_flight_reconcile ... ok
+test t_ra1_owner_widening_stays_pending_including_exposure ... ok
+test t_ra3_terminal_result_replay ... ok
+test t_ra4_limited_widening_is_role_insufficient ... ok
+test the_wire_probe_needs_a_live_pending_invitation ... ok
+test t_ra2_decide_and_attend_refused_before_dispatch ... ok
+test no_sequence_activates_a_dead_invitation ... ok
+
+successes:
+
+---- no_sequence_activates_a_dead_invitation stdout ----
+proptest: Failed to find absolute path of source file '"crates/remote/../../tests/model/remote_roles.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+
+successes:
+    a_forward_wall_jump_during_the_join_expires_the_invitation
+    a_wall_rollback_during_the_join_is_time_uncertain
+    an_unavailable_continuous_clock_refuses_the_join
+    concurrent_join_commits_once
+    expiry_wins_over_an_in_flight_reconcile
+    focused_fault_crash_between_commit_and_line_rewrite
+    focused_fault_delayed_join_past_expiry
+    focused_fault_wall_clock_rollback_between_authentication_and_join
+    invitation_gates
+    invite_decision_binds_the_exact_key_and_role
+    invite_samples_time_at_its_commit
+    join_rechecks_liveness_at_its_commit_point
+    key_uniqueness_is_per_runner_and_role_table
+    no_sequence_activates_a_dead_invitation
+    pending_key_reaches_only_probe_and_join
+    retried_join_checks_identity_before_the_recorded_result
+    revocation_wins_over_a_join_line_write
+    revocation_wins_over_an_in_flight_reconcile
+    revocation_wins_over_an_invite_line_write
+    t_ra1_owner_widening_stays_pending_including_exposure
+    t_ra2_decide_and_attend_refused_before_dispatch
+    t_ra3_terminal_result_replay
+    t_ra4_limited_widening_is_role_insufficient
+    the_wire_probe_needs_a_live_pending_invitation
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.55s
+
+### model_remote_roles exit=0
+### model_remote_sync
+
+running 7 tests
+test a_lost_acknowledgement_converges_idempotently ... ok
+test a_future_cutoff_delivered_early_then_replayed_under_uncertainty ... ok
+test a_cutoff_delivered_late_applies_at_the_durable_apply ... ok
+test a_cutoff_delivered_while_disconnected_refuses_a_fresh_work_id_after_reconnect ... ok
+test a_pause_preserves_running_grants ... ok
+test a_stale_issuance_cannot_reactivate_a_tombstoned_grant ... ok
+test two_controllers_effects_interleave_with_no_collision ... ok
+
+successes:
+
+successes:
+    a_cutoff_delivered_late_applies_at_the_durable_apply
+    a_cutoff_delivered_while_disconnected_refuses_a_fresh_work_id_after_reconnect
+    a_future_cutoff_delivered_early_then_replayed_under_uncertainty
+    a_lost_acknowledgement_converges_idempotently
+    a_pause_preserves_running_grants
+    a_stale_issuance_cannot_reactivate_a_tombstoned_grant
+    two_controllers_effects_interleave_with_no_collision
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.16s
+
+### model_remote_sync exit=0
+### model_revocation
+
+running 60 tests
+test a07_a_reservation_found_after_a_restart_stays_counted_and_is_never_published ... ok
+test a07_permitted_extensions_come_from_the_grant_snapshot_not_the_caller ... ok
+test a07_a_pending_approval_cannot_complete_after_a_revoke ... ok
+test a07_remote_pending_and_residual_are_reported_truthfully ... ok
+test a07_reserve_refuses_on_the_same_predicates ... ok
+test a07_revoke_during_a_slow_prepare_denies_child_and_parent_and_ignores_the_late_prepared ... ok
+test a07_revoking_an_awaiting_grant_ends_its_operation_at_once ... ok
+test a_cutoff_ending_a_grant_records_policy_cutoff_reason_and_deadline_expiry_does_not ... ok
+test a_single_policy_cutoff_already_reached_ends_the_grant_at_the_apply ... ok
+test an_approval_whose_widening_fails_to_apply_leaves_the_decision_as_it_was ... ok
+test confirm_time_answers_a_refused_completion_and_rolls_back ... ok
+test a_cutoff_shortens_the_grant_anchor_in_its_own_transaction ... ok
+test a07_publish_rechecks_every_predicate_and_voids_after_each_change ... ok
+test confirm_time_runs_in_one_transaction ... ok
+test equivalent_work_after_the_first_finished_is_prepared_again ... ok
+test equivalent_work_is_single_flight_with_separate_references ... ok
+test publication_answers_from_the_state_and_time_of_its_own_transaction ... ok
+test r137_2_a_fully_covered_shared_request_activates_every_waiter_once ... ok
+test r137_2_a_fully_covered_waiting_request_activates_without_a_decision ... ok
+test r137_3_a_narrowing_inside_the_approved_delta_and_a_pause_keep_the_grant ... ok
+test r137_3_a_narrowing_outside_the_approved_delta_ends_the_grant ... ok
+test r137_3_an_approved_grant_survives_purge_of_its_operation_and_revalidates ... ok
+test r137_4_a_deny_after_a_transfer_settles_every_waiter ... ok
+test r137_4_cancelling_the_creator_moves_the_shared_decision_to_the_oldest_waiter ... ok
+test r137_4_the_shared_grant_ends_only_when_every_waiter_cancelled ... ok
+test r137_5_an_environment_permission_change_revalidates_and_ends_the_grant ... ok
+test r138_1_a_rereservation_returns_to_the_issuer_unpublished ... ok
+test r138_1_a_revoke_between_signing_the_replacement_and_publishing_it_voids_it ... ok
+test r138_1_an_expiry_between_signing_the_replacement_and_publishing_it_voids_it ... ok
+test r138_2_a_decision_resuming_five_waiters_waits_one_bound_in_total ... ok
+test r138_5_a_restart_after_the_creators_cancellation_completes_the_shared_preparation ... ok
+test r138_5_cancelling_the_creator_after_approval_leaves_the_preparation_to_the_waiters ... ok
+test r138_5_the_last_attached_cancellation_cancels_and_cleans_up_the_grant ... ok
+test r139_4_an_activated_shared_grant_is_released_when_every_attached_operation_cancels ... ok
+test review_13_6_11_a_failed_revalidation_answers_its_own_code ... ok
+test review_13_6_11_a_generation_still_racing_after_three_attempts_is_service_unavailable ... ok
+test review_a01_publish_assesses_time_inside_its_own_transaction ... ok
+test review_a01_reserve_assesses_time_inside_its_own_transaction ... ok
+test review_a02_a_widening_record_reassesses_time_in_its_transaction ... ok
+test a_shared_decision_survives_any_cancel_order_until_its_last_waiter ... ok
+test review_a02_bind_reassesses_time_in_the_admitting_transaction ... ok
+test review_a02_commit_reassesses_time_with_the_gate ... ok
+test review_a02_an_approval_reassesses_time_in_the_deciding_transaction ... ok
+test review_a03_authority_is_rechecked_after_waiting_for_an_adapter_slot ... ok
+test review_a03_earlier_attempts_are_reconciled_after_authority_ended ... ok
+test ended_grants_never_return_and_restart_never_resets_the_clock ... ok
+test review_a04_achieved_enforcement_below_the_minimum_is_capability_unavailable ... ok
+test review_a03_no_preparation_after_the_deadline_or_a_cutoff ... ok
+test review_a04_an_unmet_offline_minimum_is_capability_unavailable ... ok
+test review_a04_minimums_survive_coalescing ... ok
+test review_a04_minimums_survive_recovery ... ok
+test review_a06_a_fresh_decision_after_a_lifted_pause_completes ... ok
+test review_a06_a_fresh_decision_recomputes_the_delta_against_current_policy ... ok
+test review_a07_a_broader_request_never_joins_a_narrower_decision ... ok
+test review_a07_cancel_and_deny_of_a_shared_decision ... ok
+test review_a06_an_approval_is_revalidated_before_preparation ... ok
+test review_a07_equivalent_added_authority_requests_share_one_decision ... ok
+test continuing_use_is_allowed_exactly_within_policy_and_approved_delta ... ok
+test sharing_never_merges_unrelated_scopes_or_outlives_the_deadline ... ok
+test tombstones_and_cutoffs_are_never_defeated_by_stale_callbacks_or_new_ids ... ok
+
+successes:
+
+---- publication_answers_from_the_state_and_time_of_its_own_transaction stdout ----
+proptest: Failed to find absolute path of source file '"crates/app/../../tests/model/revocation.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- a_shared_decision_survives_any_cancel_order_until_its_last_waiter stdout ----
+proptest: Failed to find absolute path of source file '"crates/app/../../tests/model/revocation.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- ended_grants_never_return_and_restart_never_resets_the_clock stdout ----
+proptest: Failed to find absolute path of source file '"crates/app/../../tests/model/revocation.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- continuing_use_is_allowed_exactly_within_policy_and_approved_delta stdout ----
+proptest: Failed to find absolute path of source file '"crates/app/../../tests/model/revocation.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- sharing_never_merges_unrelated_scopes_or_outlives_the_deadline stdout ----
+proptest: Failed to find absolute path of source file '"crates/app/../../tests/model/revocation.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- tombstones_and_cutoffs_are_never_defeated_by_stale_callbacks_or_new_ids stdout ----
+proptest: Failed to find absolute path of source file '"crates/app/../../tests/model/revocation.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+
+successes:
+    a07_a_pending_approval_cannot_complete_after_a_revoke
+    a07_a_reservation_found_after_a_restart_stays_counted_and_is_never_published
+    a07_permitted_extensions_come_from_the_grant_snapshot_not_the_caller
+    a07_publish_rechecks_every_predicate_and_voids_after_each_change
+    a07_remote_pending_and_residual_are_reported_truthfully
+    a07_reserve_refuses_on_the_same_predicates
+    a07_revoke_during_a_slow_prepare_denies_child_and_parent_and_ignores_the_late_prepared
+    a07_revoking_an_awaiting_grant_ends_its_operation_at_once
+    a_cutoff_ending_a_grant_records_policy_cutoff_reason_and_deadline_expiry_does_not
+    a_cutoff_shortens_the_grant_anchor_in_its_own_transaction
+    a_shared_decision_survives_any_cancel_order_until_its_last_waiter
+    a_single_policy_cutoff_already_reached_ends_the_grant_at_the_apply
+    an_approval_whose_widening_fails_to_apply_leaves_the_decision_as_it_was
+    confirm_time_answers_a_refused_completion_and_rolls_back
+    confirm_time_runs_in_one_transaction
+    continuing_use_is_allowed_exactly_within_policy_and_approved_delta
+    ended_grants_never_return_and_restart_never_resets_the_clock
+    equivalent_work_after_the_first_finished_is_prepared_again
+    equivalent_work_is_single_flight_with_separate_references
+    publication_answers_from_the_state_and_time_of_its_own_transaction
+    r137_2_a_fully_covered_shared_request_activates_every_waiter_once
+    r137_2_a_fully_covered_waiting_request_activates_without_a_decision
+    r137_3_a_narrowing_inside_the_approved_delta_and_a_pause_keep_the_grant
+    r137_3_a_narrowing_outside_the_approved_delta_ends_the_grant
+    r137_3_an_approved_grant_survives_purge_of_its_operation_and_revalidates
+    r137_4_a_deny_after_a_transfer_settles_every_waiter
+    r137_4_cancelling_the_creator_moves_the_shared_decision_to_the_oldest_waiter
+    r137_4_the_shared_grant_ends_only_when_every_waiter_cancelled
+    r137_5_an_environment_permission_change_revalidates_and_ends_the_grant
+    r138_1_a_rereservation_returns_to_the_issuer_unpublished
+    r138_1_a_revoke_between_signing_the_replacement_and_publishing_it_voids_it
+    r138_1_an_expiry_between_signing_the_replacement_and_publishing_it_voids_it
+    r138_2_a_decision_resuming_five_waiters_waits_one_bound_in_total
+    r138_5_a_restart_after_the_creators_cancellation_completes_the_shared_preparation
+    r138_5_cancelling_the_creator_after_approval_leaves_the_preparation_to_the_waiters
+    r138_5_the_last_attached_cancellation_cancels_and_cleans_up_the_grant
+    r139_4_an_activated_shared_grant_is_released_when_every_attached_operation_cancels
+    review_13_6_11_a_failed_revalidation_answers_its_own_code
+    review_13_6_11_a_generation_still_racing_after_three_attempts_is_service_unavailable
+    review_a01_publish_assesses_time_inside_its_own_transaction
+    review_a01_reserve_assesses_time_inside_its_own_transaction
+    review_a02_a_widening_record_reassesses_time_in_its_transaction
+    review_a02_an_approval_reassesses_time_in_the_deciding_transaction
+    review_a02_bind_reassesses_time_in_the_admitting_transaction
+    review_a02_commit_reassesses_time_with_the_gate
+    review_a03_authority_is_rechecked_after_waiting_for_an_adapter_slot
+    review_a03_earlier_attempts_are_reconciled_after_authority_ended
+    review_a03_no_preparation_after_the_deadline_or_a_cutoff
+    review_a04_achieved_enforcement_below_the_minimum_is_capability_unavailable
+    review_a04_an_unmet_offline_minimum_is_capability_unavailable
+    review_a04_minimums_survive_coalescing
+    review_a04_minimums_survive_recovery
+    review_a06_a_fresh_decision_after_a_lifted_pause_completes
+    review_a06_a_fresh_decision_recomputes_the_delta_against_current_policy
+    review_a06_an_approval_is_revalidated_before_preparation
+    review_a07_a_broader_request_never_joins_a_narrower_decision
+    review_a07_cancel_and_deny_of_a_shared_decision
+    review_a07_equivalent_added_authority_requests_share_one_decision
+    sharing_never_merges_unrelated_scopes_or_outlives_the_deadline
+    tombstones_and_cutoffs_are_never_defeated_by_stale_callbacks_or_new_ids
+
+test result: ok. 60 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.33s
+
+### model_revocation exit=0
+### model_runner_delivery
+
+running 1 test
+test runner_delivery_is_linearized_with_revocation_in_every_order ... ok
+
+successes:
+
+successes:
+    runner_delivery_is_linearized_with_revocation_in_every_order
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.17s
+
+### model_runner_delivery exit=0
+### model_setup
+
+running 58 tests
+test a_plan_whose_full_diff_exceeds_the_bound_is_refused_before_anything_is_journaled ... ok
+test a_rollback_is_refused_for_its_owner_file_change_alone ... ok
+test apply_after_base_change_is_config_conflict_and_nothing_written ... ok
+test apply_executes_exactly_the_decided_plan_digest ... ok
+test apply_requires_decision_attended_and_unattended ... ok
+test catalog_alias_case_variant_is_refused_at_write ... ok
+test a_plan_that_reports_a_conflict_but_changes_nothing_is_refused_by_the_driver ... ok
+test apply_through_operations_snapshots_the_original_user_file ... ok
+test catalog_alias_rename_keeps_destination_id ... ok
+test changed_plan_same_request_is_request_conflict ... ok
+test crash_during_setup_admission_leaves_no_blocker ... ok
+test declaration_validity_follows_the_configured_days ... ok
+test declaration_written_from_decision_fields_only_and_stale_on_endpoint_change ... ok
+test declare_interaction_needs_attended_decision_and_lapses_on_endpoint_change_and_expiry ... ok
+test expired_projection_decision_expires_the_operation ... ok
+test expired_declaration_decision_expires_the_catalog_operation ... ok
+test git_item_reasons_are_contract_reasons ... ok
+test expired_projection_decision_expires_at_decide_tick_and_restart ... ok
+test held_first_adoption_reports_restored_files ... ok
+test held_item_is_outcome_unknown_with_the_held_repair_options ... ok
+test held_operation_blocks_setup_except_its_repair ... ok
+test held_repair_paused_before_the_writer_refuses_cancel_and_a_second_repair ... ok
+test include_target_glob_is_its_own_manual_reason ... ok
+test inspect_destinations_lists_the_catalog_with_alias_and_definition ... ok
+test inspect_profiles_lists_the_catalog_definitions ... ok
+test item_record_aliases_merged_when_p_unchanged ... ok
+test held_repair_preview_binds_content_fingerprints ... ok
+test held_repair_retry_continues_and_keep_closes_without_moving ... ok
+test limited_consumer_refused ... ok
+test managed_file_edited_is_resolved_by_rollback_and_never_by_rerender ... ok
+test multi_operation_repair_is_offered_again_until_none_left ... ok
+test pc4e_a_key_retired_and_readded_before_cleanup_is_committed_and_kept ... ok
+test pc4e_a_retry_after_a_restored_apply_commits_its_files_and_cleanup_keeps_them ... ok
+test pc4e_a_retry_committed_between_the_cleanup_guard_and_its_delete_keeps_its_files ... ok
+test pc4e_a_retry_with_a_changed_rendering_after_a_restored_apply_ends_ok ... ok
+test profile_upsert_bumps_revision_and_does_not_widen_existing_grant ... ok
+test pc4e_a_retry_after_a_failed_update_loses_no_file ... ok
+test projection_events_carry_generation_and_change ... ok
+test remove_destination_marks_projection_stale_and_changes_no_file ... ok
+test remove_profile_refuses_new_work_and_keeps_pinned_snapshots ... ok
+test restart_child_aborts_inside_apply ... ok
+test rerender_repair_to_consented_state_needs_no_decision ... ok
+test pc4e_every_file_a_successful_apply_keeps_has_a_live_row ... ok
+test rollback_after_match_exec_command_edit_needs_decision ... ok
+test restart_reconciles_attempted_apply_never_reapplies ... ok
+test rollback_exposing_inherited_hostname_and_agent_added_after_apply_needs_decision ... ok
+test rollback_to_consented_restore_needs_no_decision ... ok
+test second_setup_while_one_is_open_is_setup_in_progress ... ok
+test same_request_id_replays_apply ... ok
+test setup_in_progress_persists_across_restart ... ok
+test sink_refuses_consent_under_another_decision ... ok
+test stale_declaration_decision_is_reissued_bound_to_the_current_identity ... ok
+test supervisor_wakes_at_the_earliest_pending_decision_deadline ... ok
+test unreadable_receipt_leaves_setup_unresolved_and_reported ... ok
+test restart_reconciles_attempted_apply_never_reapplies_after_a_process_abort ... ok
+test withdraw_declaration_needs_no_decision ... ok
+test verified_client_unavailable_at_apply_is_capability_unavailable ... ok
+test a_rollback_of_a_p_well_over_the_bound_is_previewed_and_applied ... ok
+
+successes:
+
+successes:
+    a_plan_that_reports_a_conflict_but_changes_nothing_is_refused_by_the_driver
+    a_plan_whose_full_diff_exceeds_the_bound_is_refused_before_anything_is_journaled
+    a_rollback_is_refused_for_its_owner_file_change_alone
+    a_rollback_of_a_p_well_over_the_bound_is_previewed_and_applied
+    apply_after_base_change_is_config_conflict_and_nothing_written
+    apply_executes_exactly_the_decided_plan_digest
+    apply_requires_decision_attended_and_unattended
+    apply_through_operations_snapshots_the_original_user_file
+    catalog_alias_case_variant_is_refused_at_write
+    catalog_alias_rename_keeps_destination_id
+    changed_plan_same_request_is_request_conflict
+    crash_during_setup_admission_leaves_no_blocker
+    declaration_validity_follows_the_configured_days
+    declaration_written_from_decision_fields_only_and_stale_on_endpoint_change
+    declare_interaction_needs_attended_decision_and_lapses_on_endpoint_change_and_expiry
+    expired_declaration_decision_expires_the_catalog_operation
+    expired_projection_decision_expires_at_decide_tick_and_restart
+    expired_projection_decision_expires_the_operation
+    git_item_reasons_are_contract_reasons
+    held_first_adoption_reports_restored_files
+    held_item_is_outcome_unknown_with_the_held_repair_options
+    held_operation_blocks_setup_except_its_repair
+    held_repair_paused_before_the_writer_refuses_cancel_and_a_second_repair
+    held_repair_preview_binds_content_fingerprints
+    held_repair_retry_continues_and_keep_closes_without_moving
+    include_target_glob_is_its_own_manual_reason
+    inspect_destinations_lists_the_catalog_with_alias_and_definition
+    inspect_profiles_lists_the_catalog_definitions
+    item_record_aliases_merged_when_p_unchanged
+    limited_consumer_refused
+    managed_file_edited_is_resolved_by_rollback_and_never_by_rerender
+    multi_operation_repair_is_offered_again_until_none_left
+    pc4e_a_key_retired_and_readded_before_cleanup_is_committed_and_kept
+    pc4e_a_retry_after_a_failed_update_loses_no_file
+    pc4e_a_retry_after_a_restored_apply_commits_its_files_and_cleanup_keeps_them
+    pc4e_a_retry_committed_between_the_cleanup_guard_and_its_delete_keeps_its_files
+    pc4e_a_retry_with_a_changed_rendering_after_a_restored_apply_ends_ok
+    pc4e_every_file_a_successful_apply_keeps_has_a_live_row
+    profile_upsert_bumps_revision_and_does_not_widen_existing_grant
+    projection_events_carry_generation_and_change
+    remove_destination_marks_projection_stale_and_changes_no_file
+    remove_profile_refuses_new_work_and_keeps_pinned_snapshots
+    rerender_repair_to_consented_state_needs_no_decision
+    restart_child_aborts_inside_apply
+    restart_reconciles_attempted_apply_never_reapplies
+    restart_reconciles_attempted_apply_never_reapplies_after_a_process_abort
+    rollback_after_match_exec_command_edit_needs_decision
+    rollback_exposing_inherited_hostname_and_agent_added_after_apply_needs_decision
+    rollback_to_consented_restore_needs_no_decision
+    same_request_id_replays_apply
+    second_setup_while_one_is_open_is_setup_in_progress
+    setup_in_progress_persists_across_restart
+    sink_refuses_consent_under_another_decision
+    stale_declaration_decision_is_reissued_bound_to_the_current_identity
+    supervisor_wakes_at_the_earliest_pending_decision_deadline
+    unreadable_receipt_leaves_setup_unresolved_and_reported
+    verified_client_unavailable_at_apply_is_capability_unavailable
+    withdraw_declaration_needs_no_decision
+
+test result: ok. 58 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.75s
+
+### model_setup exit=0
+### model_signing_gates
+
+running 29 tests
+test admit_shared_checks_pending_first_and_releases_gate ... ok
+test delegation_refused_from_pending_grant ... ok
+test delegation_holds_ancestor_chain_shared_root_first ... ok
+test delegation_rechecks_pending_after_each_awaited_acquisition ... ok
+test earlier_marks_detected_through_ancestors ... ok
+test existing_access_prepare_contract_unchanged ... ok
+test exclusive_acquisition_follows_lock_order ... ok
+test gate_created_with_first_instance_dropped_with_last ... ok
+test last_instance_release_keeps_gate_while_signer_holds_it ... ok
+test later_narrowing_defers_to_earlier_mark_without_queuing ... ok
+test m03_limits_match_plan_item_17 ... ok
+test managed_prepare_from_without_driver_results_is_protocol_error ... ok
+test narrowing_marks_new_members_under_its_sequence ... ok
+test narrowing_releases_instance_under_its_exclusive_hold ... ok
+test pending_mark_covers_ancestors_and_later_descendants ... ok
+test pending_mark_keeps_retiring_gate ... ok
+test pending_marks_counted_per_narrowing ... ok
+test permit_release_check_refuses_on_expiry_unsafe_time_or_pending ... ok
+test permit_with_unsafe_time_source_never_releases ... ok
+test release_exclusive_waits_for_holders_then_releases ... ok
+test delegation_wait_is_bounded ... ok
+test retain_revives_retiring_gate_with_same_lock ... ok
+test verification_gate_admits_only_while_open ... ok
+test retiring_gate_dropped_once_last_holder_and_mark_gone ... ok
+test gate_is_fair_writer_not_starved ... ok
+test gate_shared_and_exclusive_semantics ... ok
+test verification_gates_are_not_grant_gates ... ok
+test verification_gate_close_after_holders_waits_and_fences_waiters ... ok
+test verification_permit_release_refused_after_gate_closed ... ok
+
+successes:
+
+successes:
+    admit_shared_checks_pending_first_and_releases_gate
+    delegation_holds_ancestor_chain_shared_root_first
+    delegation_rechecks_pending_after_each_awaited_acquisition
+    delegation_refused_from_pending_grant
+    delegation_wait_is_bounded
+    earlier_marks_detected_through_ancestors
+    exclusive_acquisition_follows_lock_order
+    existing_access_prepare_contract_unchanged
+    gate_created_with_first_instance_dropped_with_last
+    gate_is_fair_writer_not_starved
+    gate_shared_and_exclusive_semantics
+    last_instance_release_keeps_gate_while_signer_holds_it
+    later_narrowing_defers_to_earlier_mark_without_queuing
+    m03_limits_match_plan_item_17
+    managed_prepare_from_without_driver_results_is_protocol_error
+    narrowing_marks_new_members_under_its_sequence
+    narrowing_releases_instance_under_its_exclusive_hold
+    pending_mark_covers_ancestors_and_later_descendants
+    pending_mark_keeps_retiring_gate
+    pending_marks_counted_per_narrowing
+    permit_release_check_refuses_on_expiry_unsafe_time_or_pending
+    permit_with_unsafe_time_source_never_releases
+    release_exclusive_waits_for_holders_then_releases
+    retain_revives_retiring_gate_with_same_lock
+    retiring_gate_dropped_once_last_holder_and_mark_gone
+    verification_gate_admits_only_while_open
+    verification_gate_close_after_holders_waits_and_fences_waiters
+    verification_gates_are_not_grant_gates
+    verification_permit_release_refused_after_gate_closed
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+### model_signing_gates exit=0
+### model_slot_accounting
+
+running 3 tests
+test join_and_handover_tables ... ok
+test model_traces_exercise_every_path ... ok
+test shared_slots_carry_one_grant_hand_over_to_the_latest_deadline_and_end_with_the_last_referencer ... ok
+
+successes:
+
+---- shared_slots_carry_one_grant_hand_over_to_the_latest_deadline_and_end_with_the_last_referencer stdout ----
+proptest: Failed to find absolute path of source file '"crates/domain/../../tests/model/slot_accounting.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+
+successes:
+    join_and_handover_tables
+    model_traces_exercise_every_path
+    shared_slots_carry_one_grant_hand_over_to_the_latest_deadline_and_end_with_the_last_referencer
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+### model_slot_accounting exit=0
+all-tests-exit=0

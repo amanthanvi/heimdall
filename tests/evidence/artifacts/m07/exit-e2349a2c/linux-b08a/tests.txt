@@ -1,0 +1,411 @@
+### model_authority
+
+running 22 tests
+test a05_distinct_new_work_obeys_standing_policy ... ok
+test a05_pause_blocks_new_activation_even_when_fully_covered ... ok
+test a05_fresh_work_after_cutoff_is_denied ... ok
+test a05_expired_binding_is_not_extended ... ok
+test approval_delta_names_only_the_added_authority ... ok
+test capability_minimum_table ... ok
+test delegation_table ... ok
+test allowed_meets_required_minimums ... ok
+test delegation_never_exceeds_or_outlives_parent ... ok
+test environment_and_policy_gaps_require_a_decision ... ok
+test approval_delta_is_requested_minus_covered ... ok
+test effective_deadline_is_narrowest_bound ... ok
+test effective_scope_within_every_bound ... ok
+test narrowing_an_allowed_request_stays_allowed ... ok
+test limited_consumer_never_escalates ... ok
+test precedence_table ... ok
+test scope_algebra_laws ... ok
+test pause_and_cutoff_always_block ... ok
+test unbounded_policy_window_never_narrows ... ok
+test two_policy_trace_resolution_is_by_context_never_by_id ... ok
+test resolution_is_pure_under_shuffles ... ok
+test generator_reaches_every_outcome_class ... ok
+
+successes:
+
+---- allowed_meets_required_minimums stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- delegation_never_exceeds_or_outlives_parent stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- approval_delta_is_requested_minus_covered stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- effective_deadline_is_narrowest_bound stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- effective_scope_within_every_bound stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- narrowing_an_allowed_request_stays_allowed stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- limited_consumer_never_escalates stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- scope_algebra_laws stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- pause_and_cutoff_always_block stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- two_policy_trace_resolution_is_by_context_never_by_id stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+---- resolution_is_pure_under_shuffles stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/authority.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+
+successes:
+    a05_distinct_new_work_obeys_standing_policy
+    a05_expired_binding_is_not_extended
+    a05_fresh_work_after_cutoff_is_denied
+    a05_pause_blocks_new_activation_even_when_fully_covered
+    allowed_meets_required_minimums
+    approval_delta_is_requested_minus_covered
+    approval_delta_names_only_the_added_authority
+    capability_minimum_table
+    delegation_never_exceeds_or_outlives_parent
+    delegation_table
+    effective_deadline_is_narrowest_bound
+    effective_scope_within_every_bound
+    environment_and_policy_gaps_require_a_decision
+    generator_reaches_every_outcome_class
+    limited_consumer_never_escalates
+    narrowing_an_allowed_request_stays_allowed
+    pause_and_cutoff_always_block
+    precedence_table
+    resolution_is_pure_under_shuffles
+    scope_algebra_laws
+    two_policy_trace_resolution_is_by_context_never_by_id
+    unbounded_policy_window_never_narrows
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+
+### model_authority exit=0
+### model_decision_budget
+
+running 2 tests
+test p10_trust_cooldown_no_record_until_owner_asks ... ok
+test p10_one_record_per_delta_none_during_a_cooldown ... ok
+
+successes:
+
+---- p10_trust_cooldown_no_record_until_owner_asks stdout ----
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- p10_one_record_per_delta_none_during_a_cooldown stdout ----
+proptest: Failed to find absolute path of source file '"crates/runtime/../../tests/model/decision_budget.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+
+successes:
+    p10_one_record_per_delta_none_during_a_cooldown
+    p10_trust_cooldown_no_record_until_owner_asks
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.20s
+
+### model_decision_budget exit=0
+### model_events
+
+running 29 tests
+test cursors_round_trip_and_are_reader_scoped ... ok
+test a_publish_during_replay_to_live_is_delivered_exactly_once ... ok
+test duplicate_delivery_is_deduplicated_by_event_id ... ok
+test a_mutation_during_the_snapshot_is_not_lost_and_not_duplicated ... ok
+test an_event_page_limit_of_0_or_over_500_is_refused ... ok
+test failed_catch_up_read_never_advances_the_live_stream_past_a_gap ... ok
+test foreign_malformed_and_expired_cursors_require_a_resync ... ok
+test held_back_events_are_delivered_in_order_once_the_store_is_readable ... ok
+test live_events_are_delivered_in_sequence_order_when_announced_in_reverse ... ok
+test lag_past_the_256_event_buffer_yields_one_resync_required ... ok
+test observe_pages_events_after_a_cursor_in_order_without_gaps ... ok
+test operations_publish_ordered_redacted_events_per_environment ... ok
+test event_pages_are_bounded_by_bytes_and_a_large_first_event_comes_alone ... ok
+test r03_age_retention_before_an_announcement_requires_a_resync ... ok
+test page_mode_resync_names_its_reason_and_carries_no_cursor ... ok
+test r03_retention_between_a_failed_catch_up_and_its_retry_requires_a_resync ... ok
+test r03_retention_gap_reaches_session_receivers_through_the_relay_as_a_trim ... ok
+test retention_of_delivered_history_needs_no_resync ... ok
+test snapshot_sections_follow_the_filter ... ok
+test snapshot_is_one_transaction_with_its_boundary ... ok
+test subscribe_from_a_cursor_replays_the_backlog_personalized_for_the_reader ... ok
+test subscribe_without_a_cursor_starts_from_a_consistent_snapshot ... ok
+test subscribe_backlog_is_exact_and_capped_and_a_restart_names_its_reason ... ok
+test subscribed_cursor_is_the_head_boundary_not_the_clients_cursor ... ok
+test wire_gaps::a_trim_ends_the_stream_visibly ... ok
+test wire_gaps::a_lag_ends_the_stream_told_apart_from_a_trim ... ok
+test wire_gaps::the_backlog_count_is_the_frames_that_follow ... ok
+test snapshot_over_a_cap_refuses_naming_section_and_filter ... ok
+test props_announce::live_stream_never_passes_a_gap_under_catch_up_faults_and_retention ... ok
+
+successes:
+
+---- props_announce::live_stream_never_passes_a_gap_under_catch_up_faults_and_retention stdout ----
+proptest: Failed to find absolute path of source file '"crates/runtime/../../tests/model/events.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+
+successes:
+    a_mutation_during_the_snapshot_is_not_lost_and_not_duplicated
+    a_publish_during_replay_to_live_is_delivered_exactly_once
+    an_event_page_limit_of_0_or_over_500_is_refused
+    cursors_round_trip_and_are_reader_scoped
+    duplicate_delivery_is_deduplicated_by_event_id
+    event_pages_are_bounded_by_bytes_and_a_large_first_event_comes_alone
+    failed_catch_up_read_never_advances_the_live_stream_past_a_gap
+    foreign_malformed_and_expired_cursors_require_a_resync
+    held_back_events_are_delivered_in_order_once_the_store_is_readable
+    lag_past_the_256_event_buffer_yields_one_resync_required
+    live_events_are_delivered_in_sequence_order_when_announced_in_reverse
+    observe_pages_events_after_a_cursor_in_order_without_gaps
+    operations_publish_ordered_redacted_events_per_environment
+    page_mode_resync_names_its_reason_and_carries_no_cursor
+    props_announce::live_stream_never_passes_a_gap_under_catch_up_faults_and_retention
+    r03_age_retention_before_an_announcement_requires_a_resync
+    r03_retention_between_a_failed_catch_up_and_its_retry_requires_a_resync
+    r03_retention_gap_reaches_session_receivers_through_the_relay_as_a_trim
+    retention_of_delivered_history_needs_no_resync
+    snapshot_is_one_transaction_with_its_boundary
+    snapshot_over_a_cap_refuses_naming_section_and_filter
+    snapshot_sections_follow_the_filter
+    subscribe_backlog_is_exact_and_capped_and_a_restart_names_its_reason
+    subscribe_from_a_cursor_replays_the_backlog_personalized_for_the_reader
+    subscribe_without_a_cursor_starts_from_a_consistent_snapshot
+    subscribed_cursor_is_the_head_boundary_not_the_clients_cursor
+    wire_gaps::a_lag_ends_the_stream_told_apart_from_a_trim
+    wire_gaps::a_trim_ends_the_stream_visibly
+    wire_gaps::the_backlog_count_is_the_frames_that_follow
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.39s
+
+### model_events exit=0
+### model_idempotency
+
+running 4 tests
+test context_retries_converge_and_conflict_on_another_workspace_or_digest ... ok
+test decisions_are_consumed_once_under_concurrent_decide ... ok
+test caller_timeouts_never_cancel_and_uncertain_effects_are_never_reported_as_none ... ok
+test retries_converge_conflict_and_expire_under_interleavings_and_purges ... ok
+
+successes:
+
+---- context_retries_converge_and_conflict_on_another_workspace_or_digest stdout ----
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- decisions_are_consumed_once_under_concurrent_decide stdout ----
+proptest: Failed to find absolute path of source file '"crates/app/../../tests/model/idempotency.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- caller_timeouts_never_cancel_and_uncertain_effects_are_never_reported_as_none stdout ----
+proptest: Failed to find absolute path of source file '"crates/app/../../tests/model/idempotency.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- retries_converge_conflict_and_expire_under_interleavings_and_purges stdout ----
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+
+successes:
+    caller_timeouts_never_cancel_and_uncertain_effects_are_never_reported_as_none
+    context_retries_converge_and_conflict_on_another_workspace_or_digest
+    decisions_are_consumed_once_under_concurrent_decide
+    retries_converge_conflict_and_expire_under_interleavings_and_purges
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.82s
+
+### model_idempotency exit=0
+### model_issuer_linearization
+
+running 6 tests
+test model_overlapping_narrowings_countermodel_within_derived_bound ... ok
+test model_delegation_during_cascade_and_two_cascades_in_lock_order ... ok
+test model_precheck_before_mark_then_gate_after_mark_refused ... ok
+test model_multi_root_countermodel_within_derived_bound ... ok
+test model_signer_steps_against_each_narrowing ... ok
+test model_issuance_interleavings_activation_and_reissue ... ok
+
+successes:
+
+successes:
+    model_delegation_during_cascade_and_two_cascades_in_lock_order
+    model_issuance_interleavings_activation_and_reissue
+    model_multi_root_countermodel_within_derived_bound
+    model_overlapping_narrowings_countermodel_within_derived_bound
+    model_precheck_before_mark_then_gate_after_mark_refused
+    model_signer_steps_against_each_narrowing
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.26s
+
+### model_issuer_linearization exit=0
+### model_lifecycle
+
+running 12 tests
+test only_active_and_degraded_permit_use ... ok
+test grant_table_matches_adr_0006_exactly ... ok
+test operation_table_matches_adr_0006_exactly ... ok
+test outcome_unknown_is_quiescent_not_settled_until_reconciled ... ok
+test props::expired_and_revoked_are_absorbing ... ok
+test props::grant_traces_never_reactivate ... ok
+test props::stale_generations_fail_closed ... ok
+test rejected_transition_names_state_and_event ... ok
+test revoking_stays_pending_at_deadline_until_complete ... ok
+test props::delegation_is_narrower ... ok
+test props::operation_traces_are_absorbing ... ok
+test props::delegation_chains_stay_within_the_root ... ok
+
+successes:
+
+---- props::expired_and_revoked_are_absorbing stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/lifecycle.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- props::grant_traces_never_reactivate stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/lifecycle.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- props::stale_generations_fail_closed stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/lifecycle.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- props::delegation_is_narrower stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/lifecycle.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- props::operation_traces_are_absorbing stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/lifecycle.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+---- props::delegation_chains_stay_within_the_root stdout ----
+proptest: Failed to find absolute path of source file '"crates/testkit/../../tests/model/lifecycle.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::WithSource set, but no source file known
+
+
+successes:
+    grant_table_matches_adr_0006_exactly
+    only_active_and_degraded_permit_use
+    operation_table_matches_adr_0006_exactly
+    outcome_unknown_is_quiescent_not_settled_until_reconciled
+    props::delegation_chains_stay_within_the_root
+    props::delegation_is_narrower
+    props::expired_and_revoked_are_absorbing
+    props::grant_traces_never_reactivate
+    props::operation_traces_are_absorbing
+    props::stale_generations_fail_closed
+    rejected_transition_names_state_and_event
+    revoking_stays_pending_at_deadline_until_complete
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+### model_lifecycle exit=0
+### model_lock_behavior
+
+running 16 tests
+test disclosure_is_conditional_and_states_saved_limits ... ok
+test disclosure_shown_once_then_recorded ... ok
+test epoch_acknowledged_only_after_revocations_commit ... ok
+test continue_grants_unaffected_by_lock ... ok
+test grant_created_under_revoke_floor_stays_revoke_on_lock_after_config_change_and_restart ... ok
+test lock_event_revokes_revoke_on_lock_grants_with_cause_session_locked ... ok
+test lock_event_storm_coalesced_bounded ... ok
+test lock_revocation_between_reserve_and_publish_voids ... ok
+test linux_revoke_on_lock_labelled_signal_unverified ... ok
+test lock_then_unlock_while_consumer_paused_still_revokes ... ok
+test revoke_on_lock_refused_where_signal_unavailable ... ok
+test restart_never_reissues_revoke_on_lock_grant ... ok
+test r3_floor_merged_fail_closed ... ok
+test unknown_state_treated_as_locked ... ok
+test unlock_restores_nothing ... ok
+test widening_to_continue_needs_attended_decision ... ok
+
+successes:
+
+successes:
+    continue_grants_unaffected_by_lock
+    disclosure_is_conditional_and_states_saved_limits
+    disclosure_shown_once_then_recorded
+    epoch_acknowledged_only_after_revocations_commit
+    grant_created_under_revoke_floor_stays_revoke_on_lock_after_config_change_and_restart
+    linux_revoke_on_lock_labelled_signal_unverified
+    lock_event_revokes_revoke_on_lock_grants_with_cause_session_locked
+    lock_event_storm_coalesced_bounded
+    lock_revocation_between_reserve_and_publish_voids
+    lock_then_unlock_while_consumer_paused_still_revokes
+    r3_floor_merged_fail_closed
+    restart_never_reissues_revoke_on_lock_grant
+    revoke_on_lock_refused_where_signal_unavailable
+    unknown_state_treated_as_locked
+    unlock_restores_nothing
+    widening_to_continue_needs_attended_decision
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+
+### model_lock_behavior exit=0
+### model_managed_domain
+
+running 21 tests
+test degraded_reason_sign_rule_table ... ok
+test enrollment_cancel_allowed ... ok
+test ca_state_transition_golden ... ok
+test extension_profile_matches_adr_0005_3_4_table ... ok
+test decision_kind_wire_forms ... ok
+test issuance_m01_inputs_unchanged ... ok
+test issuance_refuses_ca_not_verified_for_pair ... ok
+test issuance_refuses_ca_retiring ... ok
+test issuance_refuses_pending_ca_for_grant_certificates ... ok
+test issuance_refuses_unknown_ca ... ok
+test operation_kinds_all_15_with_effect_classes ... ok
+test procstat_comm_with_spaces_parentheses_and_newline ... ok
+test procstat_parse_golden ... ok
+test remote_obligation_status_golden ... ok
+test remote_obligation_without_kind_decodes_needs_remote_action ... ok
+test slot_transition_table_golden ... ok
+test target_change_outcomes_golden ... ok
+test verification_check_refuses_each_predicate ... ok
+test enrollment_recovery_paths_each_tested ... ok
+test foreign_removal_paths_golden ... ok
+test enrollment_transition_table_golden ... ok
+
+successes:
+
+successes:
+    ca_state_transition_golden
+    decision_kind_wire_forms
+    degraded_reason_sign_rule_table
+    enrollment_cancel_allowed
+    enrollment_recovery_paths_each_tested
+    enrollment_transition_table_golden
+    extension_profile_matches_adr_0005_3_4_table
+    foreign_removal_paths_golden
+    issuance_m01_inputs_unchanged
+    issuance_refuses_ca_not_verified_for_pair
+    issuance_refuses_ca_retiring
+    issuance_refuses_pending_ca_for_grant_certificates
+    issuance_refuses_unknown_ca
+    operation_kinds_all_15_with_effect_classes
+    procstat_comm_with_spaces_parentheses_and_newline
+    procstat_parse_golden
+    remote_obligation_status_golden
+    remote_obligation_without_kind_decodes_needs_remote_action
+    slot_transition_table_golden
+    target_change_outcomes_golden
+    verification_check_refuses_each_predicate
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+### model_managed_domain exit=0
+all-tests-exit=0

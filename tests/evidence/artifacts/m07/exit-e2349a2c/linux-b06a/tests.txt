@@ -1,0 +1,240 @@
+### integration_projection_managed
+
+running 24 tests
+test a_native_route_without_an_approved_jump_key_is_not_ready ... ok
+test a_defeated_native_pin_is_reported_and_its_alias_is_omitted ... ok
+test a_user_setting_that_defeats_the_pin_is_reported_and_the_helper_is_not_rendered ... ok
+test a_pin_defeat_in_the_forward_only_jump_is_reported ... ok
+test an_existing_access_alias_with_routes_stays_native_and_the_preview_says_so ... ok
+test apply_preview_discloses_slot_free_ordinary_ssh ... ok
+test deadline_wording_follows_identity_selection ... ok
+test existing_access_aliases_render_byte_identical_to_m02 ... ok
+test absent_slot_fails_closed ... ok
+test an_undetermined_pin_setting_keeps_the_helper_and_the_plan_says_undetermined ... ok
+test an_unapproved_key_blocks_managed_credentials_but_leaves_fixed_identity_ready ... ok
+test identity_agent_references_follow_client_include_behaviour ... ok
+test inherited_identityfile_makes_selection_not_exclusive_and_noninteractive_refused ... ok
+test managed_selection_follows_identity_form ... ok
+test p_renders_managed_alias_with_slot_paths_and_control_none ... ok
+test p_renders_owned_master_control_path_when_enabled ... ok
+test ordinary_ssh_through_p_uses_environment_endpoint ... ok
+test git_scp_sftp_through_managed_alias ... ok
+test slot_paths_refuse_unsafe_destination_ids ... ok
+test windows_environment_pipe_renders_installation_token ... ok
+test projection_pending_until_setup_apply ... ok
+test writing_projection_config_without_state_dir_refused ... ok
+test route_helper_changes_only_the_alias_with_routes_and_shows_it_first ... ok
+test native_managed_host_pin_refuses_substitution_at_each_hop ... ok
+
+successes:
+
+successes:
+    a_defeated_native_pin_is_reported_and_its_alias_is_omitted
+    a_native_route_without_an_approved_jump_key_is_not_ready
+    a_pin_defeat_in_the_forward_only_jump_is_reported
+    a_user_setting_that_defeats_the_pin_is_reported_and_the_helper_is_not_rendered
+    absent_slot_fails_closed
+    an_existing_access_alias_with_routes_stays_native_and_the_preview_says_so
+    an_unapproved_key_blocks_managed_credentials_but_leaves_fixed_identity_ready
+    an_undetermined_pin_setting_keeps_the_helper_and_the_plan_says_undetermined
+    apply_preview_discloses_slot_free_ordinary_ssh
+    deadline_wording_follows_identity_selection
+    existing_access_aliases_render_byte_identical_to_m02
+    git_scp_sftp_through_managed_alias
+    identity_agent_references_follow_client_include_behaviour
+    inherited_identityfile_makes_selection_not_exclusive_and_noninteractive_refused
+    managed_selection_follows_identity_form
+    native_managed_host_pin_refuses_substitution_at_each_hop
+    ordinary_ssh_through_p_uses_environment_endpoint
+    p_renders_managed_alias_with_slot_paths_and_control_none
+    p_renders_owned_master_control_path_when_enabled
+    projection_pending_until_setup_apply
+    route_helper_changes_only_the_alias_with_routes_and_shows_it_first
+    slot_paths_refuse_unsafe_destination_ids
+    windows_environment_pipe_renders_installation_token
+    writing_projection_config_without_state_dir_refused
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.74s
+
+### integration_projection_managed exit=0
+### integration_projection_recovery_rows
+
+running 1 test
+test recovery_table_rows_each_have_a_test_vector ... ok
+
+successes:
+
+---- recovery_table_rows_each_have_a_test_vector stdout ----
+80 rows; 134 step and item vectors, 11 cleaner vectors
+
+
+successes:
+    recovery_table_rows_each_have_a_test_vector
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.62s
+
+### integration_projection_recovery_rows exit=0
+### integration_projection_replace
+
+running 29 tests
+test dir_handle_refuses_symlink_foreign_mode_and_files ... ok
+test exchange_supported_on_target_fs ... ok
+test create_is_no_replace_and_never_overwrites ... ok
+test materialize_absent_base_is_insert_only ... ok
+test materialize_checks_both_digests_from_the_step ... ok
+test materialize_refuses_shapes_that_do_not_fit_the_role ... ok
+test file_identity_birth_recorded_on_target_fs ... ok
+test observe_fingerprint_records_digests_and_metadata_only ... ok
+test own_sources_never_remove_outside_the_quarantine ... ok
+test edit_after_restore_check_is_kept_in_quarantine_never_deleted ... ok
+test quarantine_validation_owner_mode_symlink_mount ... ok
+test lock_name_without_birth_time_is_foreign ... ok
+test observe_step_classifies_each_name ... ok
+test race_in_place_write_before_exchange_is_restored ... ok
+test private_key_files_never_opened ... ok
+test race_rename_replace_before_exchange_is_restored_never_overwritten ... ok
+test race_symlink_substitution_at_boundary_is_held ... ok
+test range::materialize_range_arithmetic_is_checked ... ok
+test remove_verified_hook_marks_the_residual_window ... ok
+test remove_verified_rechecks_the_name_before_removal ... ok
+test remove_verified_identity_and_content_mismatch_outcomes ... ok
+test restore_with_names_in_a_fresh_handle ... ok
+test restore_holds_on_modified_active_entry_or_third_writer_and_moves_nothing ... ok
+test stage_keeps_the_original_permission_bits ... ok
+test range::materialize_range_corners ... ok
+test stage_names_its_target_only_through_learn_step ... ok
+test unrecorded_entry_at_staged_name_is_s_by_digest_never_at_lock_name ... ok
+test settle_outcomes_missing_foreign_occupied_modified ... ok
+test validate_refuses_unmanageable_and_changed_bases ... ok
+
+successes:
+
+---- exchange_supported_on_target_fs stdout ----
+observation: exchange_supported_on_target_fs os=linux supported=true
+
+---- file_identity_birth_recorded_on_target_fs stdout ----
+observation: file_identity_birth_recorded_on_target_fs os=linux birth_recorded=true inode_reused=true
+
+---- range::materialize_range_arithmetic_is_checked stdout ----
+proptest: Failed to find absolute path of source file '"crates/localenv/../../tests/integration/projection_replace.rs"'. Ensure the test is being run from somewhere within the crate directory hierarchy.
+proptest: FileFailurePersistence::SourceParallel set, but no source file known
+
+
+successes:
+    create_is_no_replace_and_never_overwrites
+    dir_handle_refuses_symlink_foreign_mode_and_files
+    edit_after_restore_check_is_kept_in_quarantine_never_deleted
+    exchange_supported_on_target_fs
+    file_identity_birth_recorded_on_target_fs
+    lock_name_without_birth_time_is_foreign
+    materialize_absent_base_is_insert_only
+    materialize_checks_both_digests_from_the_step
+    materialize_refuses_shapes_that_do_not_fit_the_role
+    observe_fingerprint_records_digests_and_metadata_only
+    observe_step_classifies_each_name
+    own_sources_never_remove_outside_the_quarantine
+    private_key_files_never_opened
+    quarantine_validation_owner_mode_symlink_mount
+    race_in_place_write_before_exchange_is_restored
+    race_rename_replace_before_exchange_is_restored_never_overwritten
+    race_symlink_substitution_at_boundary_is_held
+    range::materialize_range_arithmetic_is_checked
+    range::materialize_range_corners
+    remove_verified_hook_marks_the_residual_window
+    remove_verified_identity_and_content_mismatch_outcomes
+    remove_verified_rechecks_the_name_before_removal
+    restore_holds_on_modified_active_entry_or_third_writer_and_moves_nothing
+    restore_with_names_in_a_fresh_handle
+    settle_outcomes_missing_foreign_occupied_modified
+    stage_keeps_the_original_permission_bits
+    stage_names_its_target_only_through_learn_step
+    unrecorded_entry_at_staged_name_is_s_by_digest_never_at_lock_name
+    validate_refuses_unmanageable_and_changed_bases
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+### integration_projection_replace exit=0
+### integration_projection_state_dir_guard
+
+running 6 tests
+test a_literal_needs_a_state_directory_that_is_not_none ... ok
+test a_new_without_a_state_directory_is_a_violation_and_with_one_is_not ... ok
+test a_passive_entry_is_held_to_its_word ... ok
+test tests_comments_strings_and_other_functions_are_not_constructions ... ok
+test taking_the_state_directory_out_of_a_real_constructor_is_caught ... ok
+test every_production_projection_config_sets_its_state_directory ... ok
+
+successes:
+
+successes:
+    a_literal_needs_a_state_directory_that_is_not_none
+    a_new_without_a_state_directory_is_a_violation_and_with_one_is_not
+    a_passive_entry_is_held_to_its_word
+    every_production_projection_config_sets_its_state_directory
+    taking_the_state_directory_out_of_a_real_constructor_is_caught
+    tests_comments_strings_and_other_functions_are_not_constructions
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+### integration_projection_state_dir_guard exit=0
+### integration_remote_env_mgmt_m06
+
+running 3 tests
+test isolated_config_is_effective_at_every_hop ... ok
+test bootstrap_refuses_an_unverified_host_key_and_never_scans ... ok
+test k_mgmt_authenticates_only_through_its_session_agent ... ok
+
+successes:
+
+successes:
+    bootstrap_refuses_an_unverified_host_key_and_never_scans
+    isolated_config_is_effective_at_every_hop
+    k_mgmt_authenticates_only_through_its_session_agent
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+### integration_remote_env_mgmt_m06 exit=0
+### integration_remote_runtime_m06
+
+running 16 tests
+test enroll_owner_is_attended_idempotent_and_never_replaces_an_endpoint ... ok
+test a_joins_probe_observation_is_checked_before_the_commit ... ok
+test a_refused_joins_downgrade_commits_with_the_refusal_or_not_at_all ... ok
+test decision_backed_replay_after_a_store_restart_answers_each_record_state ... ok
+test only_a_runner_accepts_a_paired_client_and_only_a_resolved_one ... ok
+test paired_frames_are_checked_and_revocation_ends_the_clients_sessions ... ok
+test paired_runner_forms_reach_the_runner_runtime_and_other_runtimes_refuse_them ... ok
+test pending_sessions_reach_only_the_probe_and_join ... ok
+test sshd_t_alone_does_not_lift_the_downgrade ... ok
+test runner_local_decisions_are_the_attended_local_owners_only ... ok
+test paired_widening_is_confirmed_runner_locally_and_replays_its_result ... ok
+test inspect_capabilities_lists_the_runtimes_offer_for_the_callers_role ... ok
+test the_dispatcher_names_local_owner_required_for_a_paired_callers_attended_only_form ... ok
+test the_owner_only_downgrade_lifts_only_on_fresh_agreeing_evidence_attended ... ok
+test transport_widening_runs_only_its_exact_delta_and_revocation_narrows_admission ... ok
+test the_runner_marker_decides_what_a_started_runtime_serves ... ok
+
+successes:
+
+successes:
+    a_joins_probe_observation_is_checked_before_the_commit
+    a_refused_joins_downgrade_commits_with_the_refusal_or_not_at_all
+    decision_backed_replay_after_a_store_restart_answers_each_record_state
+    enroll_owner_is_attended_idempotent_and_never_replaces_an_endpoint
+    inspect_capabilities_lists_the_runtimes_offer_for_the_callers_role
+    only_a_runner_accepts_a_paired_client_and_only_a_resolved_one
+    paired_frames_are_checked_and_revocation_ends_the_clients_sessions
+    paired_runner_forms_reach_the_runner_runtime_and_other_runtimes_refuse_them
+    paired_widening_is_confirmed_runner_locally_and_replays_its_result
+    pending_sessions_reach_only_the_probe_and_join
+    runner_local_decisions_are_the_attended_local_owners_only
+    sshd_t_alone_does_not_lift_the_downgrade
+    the_dispatcher_names_local_owner_required_for_a_paired_callers_attended_only_form
+    the_owner_only_downgrade_lifts_only_on_fresh_agreeing_evidence_attended
+    the_runner_marker_decides_what_a_started_runtime_serves
+    transport_widening_runs_only_its_exact_delta_and_revocation_narrows_admission
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.55s
+
+### integration_remote_runtime_m06 exit=0
+all-tests-exit=0

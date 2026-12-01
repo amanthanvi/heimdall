@@ -1,0 +1,157 @@
+# M07 exit record: the everyday experience, and the final public contract (revision 7)
+
+**Date:** 2026-11-30 · **Build:** C3, `e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39` (the release candidate 1.0.0-rc.1).
+Every native run cited here ran at C3. The records' build commit is `m07/exit`'s HEAD at `--write`, which changes only
+records, docs, the case index and tooling on top of C3 (§2) · **Decided by:** the orchestrator, under the owner's
+delegation (ADR-0004).
+
+**Decision:** ⟨PENDING: the generator's `--write` with the devbox bundle⟩. The rule is m07-plan §6.1's:
+
+> M07 exits when every record is `verified`, except rows blocked solely on named owner inputs and rows deferred by
+> decision.
+
+- every row is `verified`, `blocked` on a named owner input, or `deferred_with_decision` with its decision cited;
+- blocked rows stay `blocked` with `blocked_on`, and no claim is widened to cover them;
+- a `deferred_with_decision` row is not part of the claim and does not count (`tests/evidence/README.md`);
+- the lowest-row rule applies, so a record with any owner-input row is `blocked`;
+- A30 stays `blocked` on owner inputs B14 and B7 (§6.1's ruled exception), so the exit record reads `blocked`, never
+  `verified`.
+
+## 1. Exit evidence (m07-plan §6)
+
+Record and row statuses are the generator's (`tests/native/m07/m07-evidence.py --write`;
+`tests/evidence/artifacts/m07/exit-e2349a2c/case-summary.json`). The case index
+(`tests/native/m07/case-index.json`) and its inventory regenerated at C3
+(`tests/native/m07/required-inventory.json`) are authoritative for what each row requires.
+
+| m07-plan §6 row | Record | macOS arm64 | Devbox | Windows 11 | Rows not verified (owner input or decision) |
+|---|---|---|---|---|---|
+| **A19** (R-AP-01, R-AP-02, R-AP-04, R-AP-05, R-RT-05, R-RT-06, R-UX-07): 247 required tests | `m07-a19-structured-operations.json` | ⟨PENDING⟩ | ⟨PENDING⟩ | `verified` in the dry run (229; 20 Unix-only excluded) | blocked: the macOS foreign-owner endpoint (B3) |
+| **A20** (R-UX-05, R-UX-07): 10 | `m07-a20-tui-keyboard-responsive.json` | ⟨PENDING⟩ | ⟨PENDING⟩ | `verified` in the dry run | — |
+| **A27**, M07 rows (R-SS-04): 7 | `m07-a27-powershell-hook.json` | ⟨PENDING⟩ | n/a (not declared) | `verified` in the dry run | carried: A27's Windows console row (B5), in `m02-a27-child-integrity.json` |
+| **A32** (R-AP-07, R-AP-08, R-UX-04, R-QU-05): 16 | `m07-a32-third-party-composition.json` | ⟨PENDING⟩ | ⟨PENDING⟩ | `verified` in the dry run | deferred: the Windows wrapper journey over the named pipe; the skew run against the M06 exit build (§6) |
+| **A30** (R-UX-03, R-UX-08, R-QU-06) | `m07-a30-everyday-words.json` (its owner row added by the generator) | — | — | — | blocked: B14, B7 (m07-plan §6.1) |
+| **CLI standalone**: 4 | `m07-cli-standalone.json` | ⟨PENDING⟩ | ⟨PENDING⟩ | `verified` in the dry run | — |
+| **TUI standalone**: 1 | `m07-tui-standalone.json` | ⟨PENDING⟩ | ⟨PENDING⟩ | `verified` in the dry run | — |
+| **All of the above** | `m07-exit-claims.json` | | | | the union of the rows above, and A30 |
+
+**What proves each claim** (the case index is authoritative):
+- **A19:** M01's A19 group by reference, with the members mapped to the spec's exercise items re-run at C3; U3's
+  revision-7 tests (pages, point lookups, typed views, item bounds, snapshots, gap endings, capability refusals); the
+  CLI emitters, through `tests/contracts/emitters.md`, the schema-to-emitter checklist written at exit (three
+  `--follow` tests added for its uncovered rows in `acdc26d8`); the wrapper journey; H1 and H2 as independent non-Rust
+  callers.
+- **A20:** `e2e_tui_m07` (the pty rows on macOS and the devbox; `windows_tui_walkthrough` on a pseudoconsole). The M02,
+  M03 and M05 TUI tests are their own records.
+- **A27's M07 rows:** `e2e_m07_powershell_hook`, in Windows PowerShell 5.1 and PowerShell 7.
+- **A32:** `e2e_harness_m07` (H1 and H2, tasks 1–7, the Windows journeys through the in-box client's isolation),
+  `e2e_wrapper_m07` (Unix), the testkit's pinned-client pipe rows. The wrapper's pipe transport ran natively on Windows
+  in RC-3 (`exit-e2349a2c/windows-extra/e4-w10-wrapper.txt`: 40 run, OK, `test_control_endpoint` ok).
+- **CLI and TUI standalone:** `cli_standalone_access_and_stop`; `tui_standalone_access_and_stop` and its ConPTY
+  variant.
+
+## 2. Native runs at C3
+
+| Platform | Source of record | Commands | Result |
+|---|---|---|---|
+| macOS arm64 (build host) | M08's C3 rerun, `tests/native/m08/run-macos.sh` in a clean checkout at `e2349a2c` (`exit-e2349a2c/macos/`) | 9 of 9 at exit 0 | check.sh 24 of 24 steps at exit 0; 4696 passed, 0 failed, 205 ignored; canary 0, leak 0 |
+| Linux x86-64 (the devbox) | ⟨PENDING: M08's C3 Linux batches⟩ | ⟨PENDING⟩ | ⟨PENDING⟩ |
+| Windows 11 x64 | RC-3, PC job 80: the full M06 harness with iroh (`exit-e2349a2c/windows/`, imported with `--commit e2349a2c`; digest `327a4347…`) | the harness's | 153 binaries at exit 0; 4024 passed, 0 failed, 53 ignored; canary 0, leak 0 |
+
+- **The first C3 macOS bundle** (M08's `run-macos.sh` before the rerun) is C3's gate of record, as the gate plus a
+  quiet rerun of its one failing step (the m03 harness self-test, 22 of 23, then 23 of 23). It is not a row source:
+  the generator leaves no `verified` row on a platform with a failed required command, and no exception path was
+  added (ruled 2026-11-30). The rerun above is the macOS row of record for M07's and M08's C3 records.
+- **RC-3's row `e2-cli-m07`** ran `e2e_cli_m07` outside the harness without the fixture sshd, so
+  `cli_standalone_access_and_stop` stopped on `SshdUnavailable`. It is a job-design gap (the orchestrator's), not a
+  failure: the same test passed in the harness bundle, which is the Windows source of record. The generator does not
+  read that row.
+- **Binary digests:** Windows from the bundle's `build.txt` (157 lines). macOS from `exit-e2349a2c/macos/build.txt`,
+  which is M08's `macos-r2run/digests.txt` verbatim (sha256 `7a310fe3264542c4…`): the check.sh `test` step's CLI
+  `a438fb6c…`, a second CLI build during check.sh `c8724112…` (its step not identified, as M08 wrote it), and the
+  iroh-feature pass `4b7a98d4…`. `fill-run-facts.py` reads a platform's digests from that file name; nothing in M08's
+  checkout was hashed for these records. The macOS digests were read after the run from its checkout's build output and fingerprints, because
+  `run-macos.sh` does not record them during the run (unlike the Windows `build.txt`). Recording them during the run is
+  a post-1.0 harness item.
+- **`started_at`:** `2026-11-30T18:24:21Z`, the earliest C3 run's start: job 80 (RC-3) baseline start, PC-local
+  13:24:21, its zone (UTC−5) from the PC thread's UTC turn times (job 80's `baseline-start.txt`, an output of that job,
+  not among the importer's six files). The macOS rerun started at about 20:23Z.
+- **Product drift between C3 and the records' build commit:** none. `m07/exit` changes records, docs, the case index,
+  its inventory and evidence tooling only (the post-C3 binary guard: no `crates/*/src/**`, `build.rs`, `Cargo.toml`,
+  `Cargo.lock` or `fuzz/Cargo.lock`).
+
+## 3. Independent review
+
+One review and one scoped re-check per wave (ADR-0009 §2), archived in `tests/evidence/artifacts/review-m07/`:
+
+| Wave | Review (reviewer): verdict | Blocking findings and where they were fixed | Re-check |
+|---|---|---|---|
+| Design | `review-m07-design/round1-codex.md` (Codex) | 14 findings, design revision 2 | `round2-recheck-codex.md` (Codex) |
+| W0 | `w0.md` (Codex): FIX FIRST | M07-W0-R01 (a Settings change without informed confirmation), R02; fixed in W1 | in `w1.md` |
+| W1 | `w1.md` (Codex): FIX FIRST | M07-W1-R01 (a resize could invalidate the visible confirmation); W1.1 | in `w2.md` |
+| W1.1, W2 | `w2.md` (Gemini): FIX FIRST | M07-W2-R01 (a round-trip resize before redraw); W2.1 | `w2-recheck.md` (Gemini): CLOSED |
+| W3 | `w3.md` (Codex): MERGE | none | — |
+| W4 | `w4.md` (Codex): MERGE | none | — |
+| W5 | `w5.md` (Codex): MERGE | none; four non-blocking findings fixed in W6 | `w6-recheck.md` (Opus): CLOSED |
+| W7 | `w7.md` (Opus): MERGE | none | — |
+| W8 | `w8.md` (Opus): MERGE | none | — |
+| W9 | `w9.md` (Opus): MERGE WITH FIXES | none | — |
+| W10 | `w10-a.md`, `w10-b.md`, `w10-c.md` (Cursor grok-4.7, three scopes): 0 blocking | A33H finding 1 (M08's container rehearsal) was blocking, fixed in `5968ab20` with a revert proof; the job 77 overflow, fixed in `0d9017a2` with Windows revert proof (job 78) | `w10-recheck.md` (grok-4.7): 0 blocking; W10R-01, R04, R05 fixed in `523e6478`, R02 and R03 in `dbd7c52f` (`w10-README.md`) |
+| The exit (`m07/exit`, `acdc26d8`) | ⟨PENDING: the one scoped Grok re-check⟩ | | |
+
+## 4. Blocked on owner inputs
+
+Each row names its input:
+- **B14 and B7** (one person unfamiliar with Heimdall; the baseline worksheet): A30's participant session. It runs
+  inside M09-T01's normal-week study (m07-plan §6.1).
+- **B3, a disposable second macOS account:** A19's macOS foreign-owner endpoint row (another account's control socket
+  refused by the client's owner check; ADR-0013 §1.2). No earlier record held it, so it is A19's own row. What exists
+  is non-native: `integration_ipc_unix` `foreign_owned_socket_is_never_probed_or_unlinked` runs the client's socket and
+  directory rules with injected foreign owners. That is information, not closure.
+- **Carried rows, cited, not duplicated** (m07-plan §6.1; open in their own records):
+  - **B5,** an operator at the Windows console: A27's Windows console row, `m02-a27-child-integrity.json`.
+  - **B2,** the disposable second Windows account: the Windows foreign-owner endpoint rows,
+    `m01-a29-local-hostile-input.json`, `m05-a29-hostile-input.json` and `m08-a29-hostile-input.json`.
+  - **B8,** owner authorization for Docker or a disposable local user on the devbox: the devbox cross-user row,
+    `m04-a15-containers-bastion.json`.
+
+## 5. Limitations and residuals
+
+- **The revocation ending** is the wire's: the terminal `client` event with `kind: revoked`, then the goodbye with
+  `CAPABILITY_UNAVAILABLE`, tested over the paired session. A CLI follow over a paired session exiting 4 is from code
+  reading at C1, not tested (ADR-0013 §4 and §5.2 notes of 2026-11-30); a local CLI follow has no revocation ending.
+- **The runtime's own subscribe refusals** (a snapshot over its cap, a store failure) print through the same error path
+  as the tested ones but have no e2e (`emitters.md`).
+- **The narrowed `service stop` fallback** (ADR-0006 §13.7 item 8, 2026-11-30) is covered at unit level only.
+- **Unix-only rows:** `integration_ipc_unix` and `e2e_wrapper_m07` run on macOS and the devbox only. On Windows the
+  same A19 items are reached through the model and unit targets, the CLI e2e suites and `e2e_harness_m07`'s journeys.
+- **Policy history:** inspect and the TUI list a policy's newest 32 revisions; the TUI pane does not say the list is cut
+  (`docs/user/limitations.md`).
+- ⟨PENDING: anything the devbox bundle adds⟩.
+
+## 6. Deferred and handed on
+
+- **A32's Windows wrapper journey over the named pipe:** `deferred_with_decision` (the orchestrator, 2026-11-30). The
+  test is not written; its D12 prerequisite landed in W10. The pipe transport runs natively through the wrapper's
+  `test_control_endpoint` (job 77 at `4580311e`; RC-3 at C3).
+- **A32's skew run against the M06 exit build:** `deferred_with_decision` (the orchestrator as contract owner,
+  2026-11-30; m07-plan §6 A32 amended). No released earlier runtime exists, and ADR-0013 §8's skew rules first apply
+  between 1.0.0 and its first successor, which is the first real skew run (post-1.0 list).
+- **A32's LLM-harness metrics:** deferred to M09-T02 (plan §5).
+- **Post-1.0 list** (the orchestrator's): the CLI revocation-ending test over a paired session; a Linux e2e for the
+  narrowed `service stop` fallback; a bound on a policy view's `environments` list; the TUI saying a policy history is
+  cut; recording the macOS binary digests during the run.
+
+## 7. G08: the ratification proposal
+
+ADR-0013 §1.2 ratifies revision 7, closes G08 and marks ADR-0013 accepted only if every **A19 and A32 native row**
+is `verified` on macOS, the devbox and Windows. Only these rows are excused:
+- rows blocked **solely** on B2, B3 or B8, the foreign-owner endpoint rows: A19's macOS row (B3, this index); the
+  Windows rows (B2) and the devbox row (B8) cited in §4;
+- A32's LLM-harness metrics (M09-T02); and, as ruled on 2026-11-30, A32's skew run against the M06 exit build.
+
+⟨PENDING: the proposal, from the written records⟩. The orchestrator decides it.
+
+## 8. Next
+
+⟨PENDING⟩
