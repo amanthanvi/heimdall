@@ -1,8 +1,9 @@
 # ADR-0013: Public contract freeze (G08, final)
 
-**Status:** proposed, revision 3 · **Date:** 2026-11-21 · **Gate:** G08 (final contract freeze) · **Milestone:** M07 (T03, T04, T05)
+**Status:** accepted · G08 ratified 2026-12-01 by the orchestrator under the owner's delegation; revision 7 final · (proposed at revision 3) · **Date:** 2026-11-21 · **Gate:** G08 (final contract freeze) · **Milestone:** M07 (T03, T04, T05)
 **Decided by:** nothing yet. This is the M07 design unit's proposal to the contract owner (the orchestrator, ADR-0009 §2.6).
 **Acceptance:** this ADR is accepted, and G08 ratified, only after the native A19 and A32 rows pass (§1.2; M07 plan U9). Until then, revision 7 is **provisional**.
+**Ratified (2026-12-01, the orchestrator as contract owner under the owner's delegation):** every A19 and A32 native row passes on macOS, the devbox and Windows, with the reference wrapper and both harnesses, at C3 `e2349a2c`; the only open rows are the ones §1.2 excuses as amended at the M07 exit (`d7379f8c`); and the scoped re-check (Cursor grok-4.7, xhigh; `tests/evidence/artifacts/review-m07/exit-recheck.md`) found 0 blocking, reproduced the records byte for byte and confirmed the amendment against its cited decisions (`docs/architecture/m07-exit.md` §7). Revision 7 is final; ADR-0006's additive rule (§3.2) binds from here on.
 
 **Revision 3 (2026-11-21):**
 - **What it applies:** the scoped re-check (Codex, FIX FIRST, M07-RC-R01–R11; `/tmp/hm-tools/m07-design-recheck-out/report.md`), under the orchestrator's simplification rulings S1–S4 and the rulings on RC02 and RC05–RC11.

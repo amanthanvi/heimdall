@@ -696,7 +696,7 @@ Row 15 of the matrix table (Iroh) gets no product row: the transport is a previe
 > `88bf56cf208a544147edf721cc513bd58aaa422e`); every platform ran at C3, `e2349a2c` (the release candidate 1.0.0-rc.1), with
 > product drift 0 files to the build commit. Every native row of every M07 case is `verified` on macOS arm64, the devbox
 > (Linux x86-64) and Windows 11 x64; each record that is not `verified` is `blocked` only on named owner inputs. **Exit
-> record:** `docs/architecture/m07-exit.md`, pending the scoped re-check and the orchestrator's exit decision.
+> record:** `docs/architecture/m07-exit.md`; M07 exited and G08 was ratified on 2026-12-01 (the orchestrator).
 
 These rows test Heimdall itself.
 - **Records:** `tests/evidence/m07-*.json` (A19, A20, A27's M07 rows, A32, CLI standalone, TUI standalone, A30 and the

@@ -2,11 +2,16 @@
 
 **Date:** 2026-11-30 · **Build:** C3, `e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39` (the release candidate 1.0.0-rc.1).
 Every native run cited here ran at C3. The records' build commit is `88bf56cf208a544147edf721cc513bd58aaa422e`,
-`m07/exit`'s HEAD at `--write`, which changes only records, docs, the case index and evidence tooling on top of C3
+`m07/exit`'s HEAD at the first `--write` (rewritten at part 11, `bc179ed3`, for A19's two added tests; same
+configuration and build commit), which changes only records, docs, the case index and evidence tooling on top of C3
 (product drift 0 files, §2) · **Decided by:** the orchestrator, under the owner's
 delegation (ADR-0004).
 
-**Decision:** the generator (`--write` at `88bf56cf`) puts every row at `verified`, `blocked` on a named owner input, or
+**Decision (the orchestrator, 2026-12-01):** M07 exits; **G08 is ratified**, ADR-0013 is accepted and revision 7 is
+final (§7). M07's records stay `blocked` exactly where they are: A19 on its macOS foreign-owner endpoint row (B3), A30 on
+B14 and B7, and the exit claim on both.
+
+The generator (`--write` at `88bf56cf`) puts every row at `verified`, `blocked` on a named owner input, or
 `deferred_with_decision` with its decision cited. Every native row of every M07 case is `verified` on macOS arm64, the
 devbox and Windows 11. The records that are not `verified` are `blocked` on owner inputs only: A19 (its macOS
 foreign-owner endpoint row, B3), A30 (B14, B7) and the exit record, which carries both. The rule is m07-plan §6.1's:
@@ -114,7 +119,7 @@ One review and one scoped re-check per wave (ADR-0009 §2), archived in `tests/e
 | W8 | `w8.md` (Opus): MERGE | none | — |
 | W9 | `w9.md` (Opus): MERGE WITH FIXES | none | — |
 | W10 | `w10-a.md`, `w10-b.md`, `w10-c.md` (Cursor grok-4.7, three scopes): 0 blocking | A33H finding 1 (M08's container rehearsal) was blocking, fixed in `5968ab20` with a revert proof; the job 77 overflow, fixed in `0d9017a2` with Windows revert proof (job 78) | `w10-recheck.md` (grok-4.7): 0 blocking; W10R-01, R04, R05 fixed in `523e6478`, R02 and R03 in `dbd7c52f` (`w10-README.md`) |
-| The exit (`m07/exit`, `acdc26d8`) | ⟨PENDING: the one scoped Grok re-check⟩ | | |
+| The exit (`m07/exit`, `acdc26d8`) | none (the exit adds records, docs and three tests; ADR-0009 §2's one re-check covers it) | — | `exit-recheck.md` (Cursor grok-4.7, xhigh), at `d7379f8c`: 0 blocking, 4 non-blocking, 2 nits; it reproduced the eight records byte for byte and confirmed part 10 against its cited decisions. All six fixed in `bc179ed3` (part 11), as the orchestrator ruled: M07X-01 the Windows digest's description; M07X-02 two `emitters.md` rows narrowed to what each test asserts; M07X-03 A19 gains `no_internal_resolution_traverses` and `cli_exits_2_not_1` (249/249/231, statuses unchanged); M07X-04 m07-plan §6.1's dated note; M07X-05 `:3463-3464`; M07X-06 A27 declares linux. No second re-check (ADR-0009 §2) |
 
 ## 4. Blocked on owner inputs
 
@@ -181,14 +186,15 @@ close G08 and mark ADR-0013 accepted.** From the written records:
   deferred rows rest on the decisions the list cites. None is widened into a claim.
 - **What ratification does not claim:** the rows in §4 and §6, which stay open in their records; the residuals in §5.
 
-The orchestrator decides it. Until then revision 7 stays provisional and M07 does not claim G08.
+**Decision (the orchestrator as contract owner, under the owner's delegation, 2026-12-01): G08 is RATIFIED.** ADR-0013
+is accepted, G08 is closed and revision 7 is final; ADR-0006's additive rule (§3.2) binds from here on. Grounds: the
+condition above holds at C3 `e2349a2c`; the only open rows are the amended list's; the scoped re-check found 0 blocking.
+The ratification does not change any record's status.
 
 ## 8. Next
 
-- **The one scoped re-check** of `m07/exit` (ADR-0009 §2), then the orchestrator's verification and merge into
-  `m08/rc` before the go/no-go.
-- **G08:** the orchestrator's decision on §7's proposal; on ratification, ADR-0013's status line and the M07-T00 row of
-  `progress.md` (the G08 final freeze plan) are the contract owner's to change.
+- The orchestrator's verification and merge of `m07/exit` into `m08/rc` before the go/no-go.
+- **The 1.0 go/no-go record** lists ADR-0013 §1.2's two added excusals (A32's Windows wrapper journey and its skew run).
 - **Owner inputs** (§4): B3 (the macOS foreign-owner endpoint row), B14 and B7 (A30, inside M09-T01), and the carried
   B2, B5 and B8 rows.
 - **The post-1.0 list** (§6).
