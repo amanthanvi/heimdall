@@ -134,6 +134,13 @@ impl Harness {
         env: &[(&str, &str)],
         invocation: &Invocation,
     ) -> (i32, BTreeMap<String, Vec<String>>, String) {
+        // The fixture's files are written with the process umask. Under umask 002 they are
+        // group-writable, and upstream OpenSSH (macOS) refuses such a configuration file
+        // ("Bad owner or permissions") before evaluating it. So the scratch tree is made
+        // private (0700 directories, 0600 files) before each run of the client, as an
+        // account's own ~/.ssh would be.
+        #[cfg(unix)]
+        private_modes(&self.root);
         let mut cmd = Command::new(&self.ssh);
         cmd.env_clear()
             .envs(client_base_env())
@@ -301,6 +308,23 @@ fn platform_name(p: Platform) -> &'static str {
         Platform::MacOs => "macos",
         Platform::Windows => "windows",
         Platform::OtherUnix => "unix",
+    }
+}
+
+/// 0700 on every directory and 0600 on every regular file under `dir` (symbolic links are
+/// left alone), so the client's permission check sees a private tree whatever the umask.
+#[cfg(unix)]
+fn private_modes(dir: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let kind = std::fs::symlink_metadata(&path).unwrap().file_type();
+        if kind.is_dir() {
+            private_modes(&path);
+        } else if kind.is_file() {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
     }
 }
 
