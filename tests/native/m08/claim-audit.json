@@ -2050,10 +2050,7 @@
      "decision": "the compatibility matrix, regenerated from the exit records at the candidate"
     },
     {
-     "section": "CANDIDATE-CHECKS",
-     "tests": [
-      "m08-packaging-macos::matrix_check_candidate"
-     ]
+     "decision": "the gate: tools/release/matrix.py --check --candidate <the tested commit> at the records head, after --write and the matrix bindings; its exit is recorded in docs/release/candidate-worksheet.md and the go/no-go draft (the orchestrator's ruling (D) of 2026-12-01: matrix_check_candidate moved out of m08-packaging-macos)"
     }
    ],
    "state": "intended"

@@ -2424,9 +2424,7 @@
     "CANDIDATE-CHECKS": {
       "tests": {
         "m08-packaging-macos": [
-          "claim_audit",
-          "claims_table",
-          "matrix_check_candidate"
+          "claims_table"
         ]
       }
     },

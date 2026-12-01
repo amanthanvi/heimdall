@@ -295,10 +295,8 @@
     "payload_install_selftest_bash": "python3 -I tools/packaging/payload-install-selftest.py --shell bash: PASS",
     "deny_selftest": "tools/packaging/deny-selftest.sh: PASS (the licence and source policy passes on the tree and fails on the copyleft and git-source fixtures)",
     "docs_commands_check": "tools/validation/docs_commands_check.py (with its self-test): every runbook command is in the command-tree golden",
-    "matrix_check_candidate": "python3 -I -B tools/release/matrix.py --check --candidate <the candidate SHA>: every candidate binding names a record at the candidate build",
     "claims_table": "python3 -I tools/validation/claims_table.py: every CLAIMS entry's record verified for its platform row at its commit, bounds equal to its host facts",
-    "skill_lint": "tools/validation/skill_lint.py against the debug binary: the skill names only commands the CLI has and never an approval or a boundary escape (R-AP-08)",
-    "claim_audit": "python3 -I tests/native/m08/claim_audit.py --check --build <the candidate SHA>: every claims-table entry and every sentence of the limitation statement and the release notes maps to a record at the candidate build"
+    "skill_lint": "tools/validation/skill_lint.py against the debug binary: the skill names only commands the CLI has and never an approval or a boundary escape (R-AP-08)"
    }
   },
   "m08-packaging-windows": {
@@ -1298,7 +1296,7 @@
    "note": "Exactly the four parents PC job RC-3.3 runs (x1 to x4), each `cargo test --locked -p heimdall-app --lib -- --ignored --exact <name>`, which must give exactly 1 passed; never a child test."
   },
   "CANDIDATE-CHECKS": {
-   "title": "The candidate's static release checks on the build host: every matrix candidate binding names a record at the candidate build, every claims-table entry's record and bounds hold at the candidate's version, and the claim audit passes at the candidate build (m08-plan §2 U7b and U8; plan §10.2)",
+   "title": "The candidate's static release check on the build host: every claims-table entry's record and bounds hold at the candidate's version (m08-plan §2 U7b and U8; plan §10.2). The matrix candidate check and the claim audit run in the gate (note)",
    "requirement_ids": [
     "R-DI-06",
     "R-AU-04"
@@ -1308,11 +1306,10 @@
    ],
    "tests": {
     "m08-packaging-macos": [
-     "matrix_check_candidate",
-     "claims_table",
-     "claim_audit"
+     "claims_table"
     ]
-   }
+   },
+   "note": "matrix_check_candidate (tools/release/matrix.py --check --candidate <the tested commit>) and claim_audit (tests/native/m08/claim_audit.py --check --build <the tested commit>) moved out of this section and out of m08-packaging-macos into the gate (the orchestrator's ruling (D) of 2026-12-01): both read the exit records, so they run at the records head after --write and the matrix bindings, and their exits go into docs/release/candidate-worksheet.md and the go/no-go draft."
   },
   "M01-A06": {
    "reuse": [

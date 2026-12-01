@@ -74,8 +74,10 @@ C4 and later (records, harnesses and documents; no `.rs` file changes after C3).
    - **When:** the bindings are written once the candidate's records exist, then checked with
      `python3 -I -B tools/release/matrix.py --check --candidate <C3>`.
 
-The claim audit runs as the `claim_audit` step of `m08-packaging-macos`
-(`claim_audit.py --check --build <candidate>`). The exit record stays below `verified` while any audit row is not
+The claim audit (`claim_audit.py --check --build <the tested commit>`) and the matrix's candidate check
+(`matrix.py --check --candidate <the tested commit>`) run in the gate, at the records head after `--write` and the
+bindings, and their exits go into the worksheet and the go/no-go draft (the orchestrator's ruling (D) of 2026-12-01:
+both read the exit records, so they left `m08-packaging-macos`, where they could only run before the records existed). The exit record stays below `verified` while any audit row is not
 `mapped` or `removed`.
 
 ## Failures by construction (C1 only)
