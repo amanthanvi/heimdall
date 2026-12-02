@@ -1,0 +1,13 @@
+# remote_join's r5 run (its closing run): no INITED line, because the run hit -rss_limit_mb=1024 while loading the seed corpus. libFuzzer's lines from the run's log (<volume> is the campaign volume's mount; the log's sha256 is 358ced182c03ae665a92e9c117765dc37ff3557e61b39e6097003ce7ec640ea9, 9,570 bytes, the volume's out/remote_join.log and the host copy r5-remote_join.log are equal); the allocation stacks are left out (see ../remote_join-c3-closure.txt).
+INFO:    25568 files found in <volume>/work/corpus/remote_join
+INFO: seed corpus: files: 25568 min: 1b max: 343015b total: 104349721b rss: 67Mb
+==370== ERROR: libFuzzer: out-of-memory (used: 1037Mb; limit: 1024Mb)
+Live Heap Allocations: 42448530 bytes in 69604 chunks; quarantined: 259813780 bytes in 454295 chunks; 443306 other chunks; total chunks: 967205; showing top 95% (at most 8 unique contexts)
+MS: 0 ; base unit: 0000000000000000000000000000000000000000
+artifact_prefix='<volume>/work/artifacts/remote_join/'; Test unit written to <volume>/work/artifacts/remote_join/oom-a234859c4a10a344f9972d9519d91235f1f8e0f4
+SUMMARY: libFuzzer: out-of-memory
+stat::number_of_executed_units: 24919
+stat::average_exec_per_sec:     4983
+stat::new_units_added:          0
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              1038

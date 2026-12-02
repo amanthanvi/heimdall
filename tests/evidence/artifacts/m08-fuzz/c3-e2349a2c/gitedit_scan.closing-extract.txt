@@ -1,0 +1,10 @@
+#17585	INITED cov: 910 ft: 5683 corp: 1752/6246Kb exec/s: 5861 rss: 924Mb
+#3602351	REDUCE cov: 914 ft: 5754 corp: 1807/7546Kb lim: 166502 exec/s: 2004 rss: 924Mb L: 54/155568 MS: 1 EraseBytes-
+#3603850	REDUCE cov: 914 ft: 5754 corp: 1807/7544Kb lim: 166502 exec/s: 2004 rss: 924Mb L: 38575/155568 MS: 4 ShuffleBytes-ChangeByte-EraseBytes-CopyPart-
+#3605955	DONE   cov: 914 ft: 5754 corp: 1807/7544Kb lim: 166519 exec/s: 2002 rss: 924Mb
+Done 3605955 runs in 1801 second(s)
+stat::number_of_executed_units: 3605955
+stat::average_exec_per_sec:     2002
+stat::new_units_added:          4310
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              924

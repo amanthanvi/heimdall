@@ -294,4 +294,13 @@ run's README has the detail (`tests/evidence/artifacts/m08/exit-e2349a2c/README.
   - the fault test's post-fix run is the C4 head's `check.sh`.
 - **Index gaps** (worksheet §13): the platform exclusions without a rationale are closed by 40 `platform_only` entries
   in the M08 case index, each citing its `#[cfg]` gate (C4 round 5; the earlier indexes are unchanged). The 176 Docker
-  tests ignored on macOS wait for the Docker lane at C3, scheduled after fuzz.
+  tests ignored on macOS ran in the Docker lane at C3 (2026-12-02 17:06:08Z to 17:09:41Z, after the fuzz campaign):
+  lane exit 0, 176 passed and 0 failed, CLEANUP CONFIRMED, the u5s image unchanged and no `hm-u5s-*` container left.
+  With its outputs in the macOS logs, `--write` (exit 0) moved the macOS rows of A29, A31, M03-A09 and M03-A10 from
+  `in_progress` to `verified` (the exit run's README, "The Docker lane at C3").
+- **The fuzz campaign at C3** (2026-12-01 03:20:49Z to 2026-12-02 16:58:02Z; `tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/`):
+  all 24 targets from zero on C3's build, five rounds. By the orchestrator's rulings of 2026-12-02: 11 targets met the
+  stopping rule; 12 did not (rounds exhausted after r5, 0 findings); remote_join did not (its r5 run hit the harness's
+  1024 MB RSS limit at corpus load; `remote_join-c3-closure.txt`). The 12 and remote_join are a disclosed limitation on
+  the go/no-go fuzz scope line, with post-1.0 work (worksheet §14 and post-1.0 obligation 9). `m08-fuzz-campaign.json`
+  is drafted `verified` at C3, with those 13 rows `deferred_with_decision`; its status is the orchestrator's to confirm.

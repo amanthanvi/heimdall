@@ -1,0 +1,10 @@
+#229	INITED cov: 129 ft: 646 corp: 205/48Kb exec/s: 0 rss: 51Mb
+#252425389	REDUCE cov: 129 ft: 647 corp: 206/44Kb lim: 70000 exec/s: 143668 rss: 541Mb L: 4474/5387 MS: 4 ShuffleBytes-ShuffleBytes-ChangeByte-EraseBytes-
+#255862647	REDUCE cov: 129 ft: 647 corp: 206/44Kb lim: 70000 exec/s: 143179 rss: 541Mb L: 4468/5387 MS: 3 ChangeASCIIInt-ChangeBinInt-EraseBytes-
+#257276518	DONE   cov: 129 ft: 647 corp: 206/44Kb lim: 70000 exec/s: 142852 rss: 541Mb
+Done 257276518 runs in 1801 second(s)
+stat::number_of_executed_units: 257276518
+stat::average_exec_per_sec:     142852
+stat::new_units_added:          249
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              541

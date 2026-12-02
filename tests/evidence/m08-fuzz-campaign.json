@@ -1,14 +1,14 @@
 {
   "case_id": "A29",
-  "status": "not_started",
+  "status": "verified",
   "requirement_ids": [
     "R-SE-05",
     "R-SE-06"
   ],
-  "build_commit": null,
-  "artifact_digest": null,
+  "build_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+  "artifact_digest": "sha256:09ed8d5f1c5c1ecc76279e390b0bb85352658c28e5dc7db31c9411783aa61a97",
   "environment": {
-    "phase": "B (record skeleton)",
+    "phase": "C4 (the C3 campaign's record, 2026-12-02)",
     "base_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
     "candidate": "C3 e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39: C2 plus the claims constants and their module tests (crates/domain/src/claims.rs), the adapter page's mirror of the bounds (docs/user/adapters.md) and the adapter test's expected record names (tests/integration/managed_adapter.rs; the orchestrator's ruling of 2026-11-30) (m08-rc-order §1)",
     "host_cpu": "Apple M5 Max (Apple silicon, aarch64)",
@@ -24,17 +24,24 @@
       }
     },
     "containers": "one at a time",
-    "stop_line": "min(25 GiB, the VM's free disk - 10 GB) for the volume hm-m08-fuzz (the orchestrator's ruling of 2026-11-30): with the 32,738,204 KiB free measured on 2026-11-30, about 23.5 GB (21.9 GiB)"
+    "stop_line": "min(25 GiB, the VM's free disk - 10 GB) for the volume hm-m08-fuzz (the orchestrator's ruling of 2026-11-30): with the 32,738,204 KiB free measured on 2026-11-30, about 23.5 GB (21.9 GiB)",
+    "artifact_digest_is": "the sha256 of the campaign's results.txt (every run line, 96, each ending build=6ecb0473ed8eca49), tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/results.txt; a fuzz campaign has no release artifact",
+    "started_at_is": "the smoke run's start (frame_codec, 60 s, the same build; it counts under ruling 1); round r1 started at 2026-12-01T04:54:14Z",
+    "fuzz_build": "6ecb0473ed8eca49 linked-crates=crates/adapters,crates/app,crates/contract,crates/credential,crates/domain,crates/enroll,crates/ipc,crates/issuer,crates/localenv,crates/project,crates/registry,crates/remote,crates/runtime,crates/sshconf,crates/stategen,crates/store,crates/transport-iroh,crates/wsl toolchain-file=product-rust-toolchain.toml image=sha256:404db6bb61bcecd70bdb989ba8ff5e5e95698598e4efcbd3572d4affc88ab0a5 nightly=nightly-2026-11-15 rustc=rustc_1.102.0-nightly_(5f4effd57_2026-11-13) cargo-fuzz=0.13.2 rustflags=-Clink-arg=-fuse-ld=lld (build-id, sha256 a997cf1c33ae95e19c925051ad86a396c6be1b0e89bbf640b1f00bf60abb64ca)",
+    "fuzz_lock_sha256": "f370fe209434abef8dada8924b5adcf7a5f4ec816ae0fbce53cb4c324071969b (C3's fuzz lock plus the stategen entries and 32 pins to the root lock; setup-c3-e2349a2c/)",
+    "harness": "the ruled scratch copy (ruling (b), 2026-12-01): C3's fuzz/run-campaign.sh plus the package provisioning, sha256 6eb217044a7d25c2c53dc717f8455c547f3d8a60a9b7697cc98d7ac347e671ee (tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/harness/: the redacted copy, its diff and both digests)",
+    "container": "one at a time, the harness's: --cpus 2 --memory 4g --pids-limit 512, --network none for the runs; libFuzzer -rss_limit_mb=1024"
   },
   "provider_versions": [],
-  "started_at": null,
+  "started_at": "2026-12-01T03:20:49Z",
   "commands_or_harness": [
-    "planned at the candidate C3 (not executed): fuzz/run-campaign.sh in the Mac's Docker (linux/arm64; libFuzzer, address sanitizer; ADR-0014 §2.3). Every one of the 24 targets starts from zero on C3's build (accepted 2026-11-30): the C1 bump changes the root Cargo.toml and Cargo.lock, which are in the build identity, and W4 to W10 changed the linked product crates, so fuzz/accounting.txt's equivalence rule does not apply.",
-    "One container at a time, because MemTotal is under 12 GiB and the VM has under 35 GB free (m08-rc-order §3; the orchestrator's ruling of 2026-11-30): --cpus 2 --memory 4g --pids-limit 512 (setup: 8 GiB and one compile job; setup uses the network for the crates and the pinned nightly, run has none). A container is stopped between targets and resumed as run-campaign.sh supports, never docker pause; each target's record counts the fuzzing time it actually got.",
-    "Stop and report at min(25 GiB, the VM's free disk - 10 GB) for the volume hm-m08-fuzz (the orchestrator's ruling of 2026-11-30): with the 32,738,204 KiB free measured on 2026-11-30, about 23.5 GB (21.9 GiB); the volume is removed with run-campaign.sh clean after the record."
+    "fuzz/run-campaign.sh as the ruled scratch copy (ruling (b): C3's harness plus the package provisioning; sha256 6eb21704…, tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/harness/) in the Mac's Docker (linux/arm64; libFuzzer, address sanitizer; ADR-0014 §2.3), on the image sha256:404db6bb… and the fuzz lock f370fe20…: setup, the smoke run (frame_codec, 60 s, 2026-12-01T03:20:49Z), then the driver.",
+    "The driver tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/drive.sh (log progress.txt): round r1 runs every target 5400 s; rounds r2 to r5 run, 1800 s each, every target that has not met the stopping rule after the previous round's `run-campaign.sh report` (24, 24, 18, 15 and 14 targets); one container at a time; a guard samples the VM's MemAvailable every 30 s and stops below 1 GiB; a new file in any artifact directory stops the driver after the round (\"FINDING ... stop and report\").",
+    "After each round: run-campaign.sh report (round-r1.log to round-r5.log). After the campaign: results.txt and the corpus digests from the volume; the closing extracts read from the volume read-only (docker run --rm --network none -v hm-m08-fuzz:/vol:ro on the pinned debian image, grep -a).",
+    "remote_join's finding: the closure checks in tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt (the input alone; the whole-corpus replay at the harness limit; the replay with ASan quarantine off and -malloc_limit_mb=64), each in a --network none --cpus 2 --memory 4g container with the volume read-only."
   ],
   "observed_result": {
-    "phase": "Phase B record skeleton (M08 U8, 2026-11-30), written on C1 8ea666d7 (the code freeze) and rebased onto the candidate C3 e2349a2c. No run at the candidate is recorded here, so nothing here is an observed candidate result and the status is not_started. The record is written from the candidate's own runs: the case index's sections through m08-evidence.py, or the run's own tool for a linked record (m08-rc-order §3).",
+    "summary": "All 24 targets ran from zero on C3's build (fuzz build 6ecb0473ed8eca49), 2026-12-01T03:20:49Z (the smoke run) and 04:54:14Z (r1) to 2026-12-02T16:58:02Z (r5's end), in five rounds. By the orchestrator's rulings of 2026-12-02: 11 targets met the stopping rule; 12 did not, rounds exhausted after r5, with 0 findings; remote_join did not (its r5 run hit the harness's RSS limit at corpus load). Findings: 1 (remote_join, r5); 0 for every other target in every round. The 12 and remote_join are deferred by that decision (a disclosed limitation on the go/no-go fuzz scope line, post-1.0 work), and the 11 are verified.",
     "targets": [
       "sshconf_parse",
       "gitedit_scan",
@@ -62,136 +69,736 @@
       "route_ssh_g"
     ],
     "target_count": 24,
-    "scope_at_the_candidate": "all 24 targets from zero on C3's build; an earlier campaign is cited only as supplementary",
-    "stopping_rule": "ADR-0014 §2.3: at least 2 CPU-hours from the seeded corpus; stop when there is no new coverage in the last 30 minutes and no open finding; a finding stops its target, is minimized and goes to the orchestrator (a product fix after C3 is a binary change, ADR-0014 §6.5); ceiling 8 CPU-hours per target per candidate (a target still finding coverage there stops, its curve recorded as a residual)",
+    "stopping_rule": "as documented in run-campaign.sh (ruling 1): at least 7,200 s counted, a last run of at least 1,800 s with no cov gained, and no finding; judged on cov only; frame_codec's 60 s smoke run counts. ADR-0014 §2.3 is the rule's source.",
+    "result_counts": {
+      "stopping rule: met": 11,
+      "stopping rule: not met (rounds exhausted after r5)": 12,
+      "stopping rule: not met (finding at r5 corpus load)": 1
+    },
+    "rounds": [
+      {
+        "round": "r1",
+        "window": "2026-12-01T04:54:14Z to 2026-12-01T22:54:44Z",
+        "run_s": 5400,
+        "targets": 24,
+        "exit": 0
+      },
+      {
+        "round": "r2",
+        "window": "2026-12-01T22:54:44Z to 2026-12-02T04:55:28Z",
+        "run_s": 1800,
+        "targets": 24,
+        "exit": 0
+      },
+      {
+        "round": "r3",
+        "window": "2026-12-02T04:55:28Z to 2026-12-02T09:25:53Z",
+        "run_s": 1800,
+        "targets": 18,
+        "exit": 0
+      },
+      {
+        "round": "r4",
+        "window": "2026-12-02T09:25:53Z to 2026-12-02T13:27:31Z",
+        "run_s": 1800,
+        "targets": 15,
+        "exit": 0
+      },
+      {
+        "round": "r5",
+        "window": "2026-12-02T13:27:31Z to 2026-12-02T16:58:02Z",
+        "run_s": 1800,
+        "targets": 14,
+        "exit": 1,
+        "note": "FINDING: artifacts 0 -> 1 at 16:00:41Z (remote_join); the driver finished the round, logged 'FINDING in round r5: stop and report' and exited 1"
+      }
+    ],
+    "rows": [
+      {
+        "platform": "fuzz target sshconf_parse",
+        "counted_seconds": 10800,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T06:24:17Z",
+          "r2 1800 s, exit 0, ended 2026-12-01T23:24:46Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T05:25:30Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T09:55:55Z"
+        ],
+        "execs_total": 67207569,
+        "cov_ft_per_round": {
+          "r1": "cov 425 ft 2888 corp 887/622Kb",
+          "r2": "cov 431 ft 2926 corp 903/601Kb",
+          "r3": "cov 436 ft 2942 corp 920/471Kb",
+          "r4": "cov 436 ft 2962 corp 933/381Kb"
+        },
+        "last_run_cov": "r4: 436 -> 436 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshconf_parse.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target gitedit_scan",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T06:24:17Z",
+          "r2 1800 s, exit 0, ended 2026-12-01T23:24:46Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T05:25:30Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T09:55:55Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T13:57:44Z"
+        ],
+        "execs_total": 39766599,
+        "cov_ft_per_round": {
+          "r1": "cov 796 ft 4794 corp 1492/3383Kb",
+          "r2": "cov 807 ft 4955 corp 1549/5412Kb",
+          "r3": "cov 842 ft 5175 corp 1636/5455Kb",
+          "r4": "cov 914 ft 5731 corp 1817/8140Kb",
+          "r5": "cov 914 ft 5754 corp 1807/7544Kb"
+        },
+        "last_run_cov": "r5: 910 -> 914 (+4)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/gitedit_scan.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target agent_reply",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T07:54:19Z",
+          "r2 1800 s, exit 0, ended 2026-12-01T23:54:47Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T05:55:32Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T10:25:57Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T13:57:44Z"
+        ],
+        "execs_total": 1222167281,
+        "cov_ft_per_round": {
+          "r1": "cov 1255 ft 2915 corp 397/49Kb",
+          "r2": "cov 1319 ft 3237 corp 376/51Kb",
+          "r3": "cov 1327 ft 3247 corp 369/49Kb",
+          "r4": "cov 1336 ft 3273 corp 375/52Kb",
+          "r5": "cov 1348 ft 3666 corp 407/62Kb"
+        },
+        "last_run_cov": "r5: 1336 -> 1348 (+12)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/agent_reply.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target control_frame",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T07:54:19Z",
+          "r2 1800 s, exit 0, ended 2026-12-01T23:54:48Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T05:55:32Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T10:25:57Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T14:27:46Z"
+        ],
+        "execs_total": 333212145,
+        "cov_ft_per_round": {
+          "r1": "cov 4545 ft 13288 corp 3841/312Kb",
+          "r2": "cov 4823 ft 13838 corp 2881/242Kb",
+          "r3": "cov 4959 ft 14095 corp 2917/245Kb",
+          "r4": "cov 5072 ft 14311 corp 2939/247Kb",
+          "r5": "cov 5323 ft 14655 corp 3038/256Kb"
+        },
+        "last_run_cov": "r5: 5072 -> 5323 (+251)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/control_frame.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target signing_request",
+        "counted_seconds": 9000,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T09:24:21Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T00:24:49Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T06:25:33Z"
+        ],
+        "execs_total": 5160338338,
+        "cov_ft_per_round": {
+          "r1": "cov 96 ft 97 corp 23/260b",
+          "r2": "cov 96 ft 98 corp 22/244b",
+          "r3": "cov 96 ft 97 corp 21/228b"
+        },
+        "last_run_cov": "r3: 96 -> 96 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/signing_request.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target userauth_request",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T09:24:21Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T00:24:49Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T06:25:33Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T10:55:59Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T14:27:46Z"
+        ],
+        "execs_total": 3434952252,
+        "cov_ft_per_round": {
+          "r1": "cov 679 ft 828 corp 211/11778b",
+          "r2": "cov 685 ft 841 corp 195/10617b",
+          "r3": "cov 688 ft 845 corp 192/10430b",
+          "r4": "cov 691 ft 849 corp 193/10054b",
+          "r5": "cov 699 ft 864 corp 196/10243b"
+        },
+        "last_run_cov": "r5: 691 -> 699 (+8)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/userauth_request.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target registry_hm1",
+        "counted_seconds": 7200,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T10:54:23Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T00:54:51Z"
+        ],
+        "execs_total": 739897487,
+        "cov_ft_per_round": {
+          "r1": "cov 585 ft 1488 corp 589/171Kb",
+          "r2": "cov 585 ft 1497 corp 491/123Kb"
+        },
+        "last_run_cov": "r2: 585 -> 585 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/registry_hm1.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target project_manifest",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T10:54:23Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T00:54:51Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T06:55:35Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T10:56:00Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T14:57:48Z"
+        ],
+        "execs_total": 82734509,
+        "cov_ft_per_round": {
+          "r1": "cov 5318 ft 29366 corp 8045/8800Kb",
+          "r2": "cov 5416 ft 29968 corp 6922/8319Kb",
+          "r3": "cov 5450 ft 30160 corp 7018/8398Kb",
+          "r4": "cov 5483 ft 30421 corp 7138/9251Kb",
+          "r5": "cov 5501 ft 30528 corp 7169/9009Kb"
+        },
+        "last_run_cov": "r5: 5483 -> 5501 (+18)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/project_manifest.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target runtime_config",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T12:24:25Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T01:24:52Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T06:55:35Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T11:26:02Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T14:57:48Z"
+        ],
+        "execs_total": 61949770,
+        "cov_ft_per_round": {
+          "r1": "cov 5650 ft 26435 corp 7356/5862Kb",
+          "r2": "cov 5732 ft 26943 corp 6299/7952Kb",
+          "r3": "cov 5841 ft 27234 corp 6411/8886Kb",
+          "r4": "cov 5911 ft 27508 corp 6462/9893Kb",
+          "r5": "cov 5967 ft 27752 corp 6545/10111Kb"
+        },
+        "last_run_cov": "r5: 5911 -> 5967 (+56)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/runtime_config.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target sshconf_eval",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T12:24:25Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T01:24:52Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T07:25:38Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T11:26:01Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T15:27:49Z"
+        ],
+        "execs_total": 2513361,
+        "cov_ft_per_round": {
+          "r1": "cov 1705 ft 7884 corp 1508/338Kb",
+          "r2": "cov 1705 ft 7944 corp 1338/366Kb",
+          "r3": "cov 1710 ft 8014 corp 1370/418Kb",
+          "r4": "cov 1710 ft 8029 corp 1392/425Kb",
+          "r5": "cov 1714 ft 8051 corp 1386/451Kb"
+        },
+        "last_run_cov": "r5: 1706 -> 1714 (+8)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshconf_eval.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target frame_codec",
+        "counted_seconds": 7260,
+        "runs": [
+          "smoke 60 s (2026-12-01T03:20:49Z to 03:21:52Z)",
+          "r1 5400 s, exit 0, ended 2026-12-01T13:54:26Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T01:54:54Z"
+        ],
+        "execs_total": 349505066,
+        "execs_note": "excludes the 60 s smoke run's execs (the round logs do not carry them)",
+        "cov_ft_per_round": {
+          "r1": "cov 98 ft 423 corp 75/8548b",
+          "r2": "cov 98 ft 423 corp 74/7993b"
+        },
+        "last_run_cov": "r2: 98 -> 98 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/frame_codec.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target registry_line",
+        "counted_seconds": 7200,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T13:54:26Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T01:54:54Z"
+        ],
+        "execs_total": 57357266,
+        "cov_ft_per_round": {
+          "r1": "cov 115 ft 721 corp 269/171Kb",
+          "r2": "cov 115 ft 723 corp 236/84Kb"
+        },
+        "last_run_cov": "r2: 115 -> 115 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/registry_line.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target issuer_protocol",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T15:24:28Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T02:24:56Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T07:25:37Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T11:56:03Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T15:27:49Z"
+        ],
+        "execs_total": 278880672,
+        "cov_ft_per_round": {
+          "r1": "cov 3182 ft 11044 corp 3197/1490Kb",
+          "r2": "cov 3215 ft 11156 corp 2802/1437Kb",
+          "r3": "cov 3228 ft 11257 corp 2861/1606Kb",
+          "r4": "cov 3232 ft 11304 corp 2899/1367Kb",
+          "r5": "cov 3245 ft 11359 corp 2927/1314Kb"
+        },
+        "last_run_cov": "r5: 3232 -> 3245 (+13)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_protocol.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target issuer_backup",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T15:24:28Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T02:24:56Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T07:55:39Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T11:56:03Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T15:57:51Z"
+        ],
+        "execs_total": 663111776,
+        "cov_ft_per_round": {
+          "r1": "cov 4946 ft 12989 corp 5762/1828Kb",
+          "r2": "cov 4959 ft 13013 corp 5090/1740Kb",
+          "r3": "cov 4963 ft 13032 corp 5223/1628Kb",
+          "r4": "cov 4965 ft 13045 corp 5307/1507Kb",
+          "r5": "cov 4966 ft 13056 corp 5388/1455Kb"
+        },
+        "last_run_cov": "r5: 4965 -> 4966 (+1)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_backup.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target known_hosts_match",
+        "counted_seconds": 7200,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T16:54:30Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T02:54:58Z"
+        ],
+        "execs_total": 1034168335,
+        "cov_ft_per_round": {
+          "r1": "cov 129 ft 646 corp 244/50Kb",
+          "r2": "cov 129 ft 647 corp 206/44Kb"
+        },
+        "last_run_cov": "r2: 129 -> 129 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/known_hosts_match.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target runtime_instance",
+        "counted_seconds": 9000,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T16:54:30Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T02:54:58Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T07:55:39Z"
+        ],
+        "execs_total": 1011697691,
+        "cov_ft_per_round": {
+          "r1": "cov 1870 ft 5391 corp 2194/234Kb",
+          "r2": "cov 1872 ft 5421 corp 1989/184Kb",
+          "r3": "cov 1872 ft 5428 corp 2051/177Kb"
+        },
+        "last_run_cov": "r3: 1872 -> 1872 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/runtime_instance.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target registry_script",
+        "counted_seconds": 7200,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T18:24:31Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T03:25:00Z"
+        ],
+        "execs_total": 1623318652,
+        "cov_ft_per_round": {
+          "r1": "cov 416 ft 1268 corp 581/112Kb",
+          "r2": "cov 416 ft 1268 corp 494/97Kb"
+        },
+        "last_run_cov": "r2: 416 -> 416 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/registry_script.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target remote_bridge",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T18:24:31Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T03:25:00Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T08:25:41Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T12:26:05Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T15:57:51Z"
+        ],
+        "execs_total": 89431938,
+        "cov_ft_per_round": {
+          "r1": "cov 4464 ft 12297 corp 1945/475Kb",
+          "r2": "cov 4777 ft 13344 corp 1387/535Kb",
+          "r3": "cov 4871 ft 13500 corp 1414/530Kb",
+          "r4": "cov 4992 ft 13827 corp 1450/743Kb",
+          "r5": "cov 5164 ft 14058 corp 1469/715Kb"
+        },
+        "last_run_cov": "r5: 4981 -> 5164 (+183)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/remote_bridge.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target remote_join",
+        "counted_seconds": 10800,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T19:54:33Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T03:55:02Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T08:25:41Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T12:26:05Z",
+          "r5 1800 s, exit 1, ended 2026-12-02T15:57:57Z"
+        ],
+        "execs_total": 94651333,
+        "cov_ft_per_round": {
+          "r1": "cov 8324 ft 24716 corp 7345/23Mb",
+          "r2": "cov 8603 ft 25243 corp 6762/21Mb",
+          "r3": "cov 8814 ft 26016 corp 6984/24Mb",
+          "r4": "cov 8966 ft 26553 corp 7121/26Mb",
+          "r5": "no coverage line"
+        },
+        "last_run_cov": "r5: no coverage line (the run stopped during corpus load)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 1
+        },
+        "result": "stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (ruling 4): stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0); residual: per-input transient peaks were not measured one by one; post-1.0: cargo fuzz cmin, a remote_join rerun, and the input promoted to the regression corpus (as F1, f1-closure.txt §4) (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "evidence": [
+          "tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt",
+          "tests/evidence/artifacts/m08-fuzz/oom-a234859c4a10a344f9972d9519d91235f1f8e0f4"
+        ],
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/remote_join.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target sshd_policy",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T19:54:33Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T03:55:02Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T08:55:43Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T12:56:07Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T16:27:53Z"
+        ],
+        "execs_total": 393383238,
+        "cov_ft_per_round": {
+          "r1": "cov 730 ft 2658 corp 834/276Kb",
+          "r2": "cov 734 ft 2674 corp 713/209Kb",
+          "r3": "cov 741 ft 2725 corp 768/182Kb",
+          "r4": "cov 743 ft 2754 corp 777/178Kb",
+          "r5": "cov 745 ft 2777 corp 805/178Kb"
+        },
+        "last_run_cov": "r5: 743 -> 745 (+2)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshd_policy.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target route_preident",
+        "counted_seconds": 7200,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T21:24:35Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T04:25:04Z"
+        ],
+        "execs_total": 25426623,
+        "cov_ft_per_round": {
+          "r1": "cov 68 ft 267 corp 93/36Kb",
+          "r2": "cov 68 ft 267 corp 79/35Kb"
+        },
+        "last_run_cov": "r2: 68 -> 68 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/route_preident.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target iroh_policy",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T21:24:35Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T04:25:04Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T08:55:42Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T12:56:07Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T16:57:54Z"
+        ],
+        "execs_total": 126182970,
+        "cov_ft_per_round": {
+          "r1": "cov 790 ft 3528 corp 1310/5974Kb",
+          "r2": "cov 796 ft 3548 corp 1064/4838Kb",
+          "r3": "cov 801 ft 3579 corp 1090/4756Kb",
+          "r4": "cov 803 ft 3593 corp 1107/4710Kb",
+          "r5": "cov 803 ft 3596 corp 1098/4634Kb"
+        },
+        "last_run_cov": "r5: 803 -> 803 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/iroh_policy.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target page_select",
+        "counted_seconds": 9000,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T22:54:37Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T04:55:06Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T09:25:45Z"
+        ],
+        "execs_total": 502306758,
+        "cov_ft_per_round": {
+          "r1": "cov 1880 ft 6968 corp 2445/308Kb",
+          "r2": "cov 1881 ft 6984 corp 2128/290Kb",
+          "r3": "cov 1881 ft 6989 corp 2180/259Kb"
+        },
+        "last_run_cov": "r3: 1881 -> 1881 (no cov gained)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0
+        },
+        "result": "stopping rule: met",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/page_select.closing-extract.txt"
+      },
+      {
+        "platform": "fuzz target route_ssh_g",
+        "counted_seconds": 12600,
+        "runs": [
+          "r1 5400 s, exit 0, ended 2026-12-01T22:54:37Z",
+          "r2 1800 s, exit 0, ended 2026-12-02T04:55:06Z",
+          "r3 1800 s, exit 0, ended 2026-12-02T09:25:45Z",
+          "r4 1800 s, exit 0, ended 2026-12-02T13:26:08Z",
+          "r5 1800 s, exit 0, ended 2026-12-02T16:57:54Z"
+        ],
+        "execs_total": 52065231,
+        "cov_ft_per_round": {
+          "r1": "cov 577 ft 2127 corp 813/1399Kb",
+          "r2": "cov 582 ft 2136 corp 710/1266Kb",
+          "r3": "cov 584 ft 2149 corp 712/1215Kb",
+          "r4": "cov 584 ft 2160 corp 712/1218Kb",
+          "r5": "cov 584 ft 2169 corp 705/1182Kb"
+        },
+        "last_run_cov": "r5: 582 -> 584 (+2)",
+        "findings_per_round": {
+          "r1": 0,
+          "r2": 0,
+          "r3": 0,
+          "r4": 0,
+          "r5": 0
+        },
+        "result": "stopping rule: not met (rounds exhausted after r5)",
+        "status": "deferred_with_decision",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/route_ssh_g.closing-extract.txt"
+      }
+    ],
+    "remote_join_finding": {
+      "unit": "oom-a234859c4a10a344f9972d9519d91235f1f8e0f4",
+      "input_sha256": "945cdb8c29982c82d6462a745206d49a879c8f00f03a2a97e942e4d9e186f0b0",
+      "input_bytes": 41451,
+      "binary_sha256": "3b5e691df9aef2d3e28600c7d75778d403d99693cc84fd2a3a3735dab02535cc",
+      "result": "stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0)",
+      "symbolised_sites": "all in libFuzzer (main, InputCorpus::AddToCorpus via ReadAndExecuteSeedCorpora, ReadCorpora, Fuzzer::Fuzzer); none in the target or product code",
+      "second_replay_unit": "oom-a05a51f90ea753ccca59f03b58a2d4761ebc70d7 (its sha1, libFuzzer's name), discarded with the container, not archived",
+      "input_byte_scan": "count-only, before it was placed: 0 hits",
+      "residual": "per-input transient peaks were not measured one by one",
+      "post_1_0": "cargo fuzz cmin, a remote_join rerun, and the input promoted to the regression corpus (as F1, f1-closure.txt §4)"
+    },
+    "findings_elsewhere": "0 for every other target, in every round (round-r1.log to round-r5.log)",
+    "guard": "4,251 samples, 2026-12-01T04:53:52Z to 2026-12-02T16:57:32Z; MemAvailable min 7,372,984 KiB at 2026-12-01T12:22:16Z; the 1 GiB stop line never reached (guard-summary.txt)",
     "host_for_the_record": "Apple M5 Max (Apple silicon, aarch64), Docker Desktop's linuxkit VM (linux/arm64): curve25519-dalek 4.1.3's AVX-512 backend (RUSTSEC-2026-0620, docs/architecture/dependencies.md) is not compiled; a run on any other host names its CPU here (hand-off 8)",
     "supplementary_pre_candidate": [
       {
         "what": "the W1 and W2 campaign and the W2 defect hunt on build 13453c69d123f948 (17 targets then; 0 files in every target's crash directory at the second copy, 2026-11-24)",
         "artifacts": "tests/evidence/artifacts/m08-fuzz/README.md",
         "standing": "supplementary, pre-candidate: sets no status of this record"
-      }
-    ],
-    "rows_planned_at_the_rc": [
-      {
-        "platform": "fuzz target sshconf_parse",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target gitedit_scan",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target agent_reply",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target control_frame",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target signing_request",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target userauth_request",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target registry_hm1",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target project_manifest",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target runtime_config",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target sshconf_eval",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target frame_codec",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target registry_line",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target issuer_protocol",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target issuer_backup",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target known_hosts_match",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target runtime_instance",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target registry_script",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target remote_bridge",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target remote_join",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target sshd_policy",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target route_preident",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target iroh_policy",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target page_select",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
-      },
-      {
-        "platform": "fuzz target route_ssh_g",
-        "expected_until_its_input": "not_started",
-        "waits_on": "its campaign from zero on C3's build"
       }
     ]
   },
@@ -200,11 +807,25 @@
     "fuzz/accounting.txt",
     "fuzz/run-campaign.sh",
     "tests/evidence/artifacts/m08-fuzz/README.md",
+    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/README.md",
+    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/targets.tsv",
+    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/results.txt",
+    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/round-r5.log",
+    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/progress.txt",
+    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/guard-summary.txt",
+    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/corpus-digests.txt",
+    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/build-id",
+    "tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt",
+    "tests/evidence/artifacts/m08-fuzz/oom-a234859c4a10a344f9972d9519d91235f1f8e0f4",
+    "tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/README.md",
     "tests/evidence/artifacts/m08/a33r-af88b1a4/README.md"
   ],
   "limitations": [
+    "12 targets did not meet the stopping rule (rounds exhausted after r5; 12,600 s counted each, 0 findings): gitedit_scan, agent_reply, control_frame, userauth_request, project_manifest, runtime_config, sshconf_eval, issuer_protocol, issuer_backup, remote_bridge, sshd_policy and route_ssh_g; each row gives its execs, cov and ft per round and its last run's cov gain. A disclosed limitation on the go/no-go fuzz scope line, not a blocker (the orchestrator's ruling of 2026-12-02); continued fuzzing of them is a post-1.0 item. m08-plan §7.1's passing condition (every target met the stopping rule with no open finding) holds for 11 of the 24 targets.",
+    "remote_join: stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0). Residual: per-input transient peaks were not measured one by one. Post-1.0: cargo fuzz cmin, a remote_join rerun, and the input promoted to the regression corpus (as F1 §4). The second replay unit was discarded with the container, not archived.",
+    "The harness is the ruled scratch copy (ruling (b)), not the committed fuzz/run-campaign.sh: C3's harness plus the package provisioning, with C3's fuzz lock plus the stategen entries and 32 pins (f370fe20). The committed harness's two defects are fixed after X, under fuzz/** (setup-c3-e2349a2c/README.md).",
     "The campaign's host is the Mac's Linux arm64 container on an Apple M5 Max (aarch64): curve25519-dalek 4.1.3's AVX-512 backend is not compiled there (ADR-0014 §2.3; hand-off 8, RUSTSEC-2026-0620).",
     "One container, not two: MemTotal 10,379,169,792 bytes is under 12 GiB and the VM's 32,738,204 KiB free is under 35 GB (Docker's figures, environment.docker).",
-    "Every target's row waits on its campaign from zero at the candidate; no earlier campaign sets a status."
+    "frame_codec's total execs exclude its 60 s smoke run's; the closing extracts were read from the volume after the campaign, and the corpora themselves are not archived (corpus-digests.txt gives their manifest digests)."
   ]
 }

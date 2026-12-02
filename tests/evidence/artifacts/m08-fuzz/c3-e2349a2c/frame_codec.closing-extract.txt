@@ -1,0 +1,10 @@
+#285	INITED cov: 98 ft: 423 corp: 74/8047b exec/s: 0 rss: 51Mb
+#70679542	REDUCE cov: 98 ft: 423 corp: 74/7994b lim: 706108 exec/s: 53022 rss: 121Mb L: 11/1537 MS: 2 EraseBytes-ChangeBit-
+#84140844	REDUCE cov: 98 ft: 423 corp: 74/7993b lim: 840362 exec/s: 53422 rss: 121Mb L: 27/1537 MS: 2 ChangeBit-EraseBytes-
+#98221524	DONE   cov: 98 ft: 423 corp: 74/7993b lim: 980791 exec/s: 54537 rss: 121Mb
+Done 98221524 runs in 1801 second(s)
+stat::number_of_executed_units: 98221524
+stat::average_exec_per_sec:     54537
+stat::new_units_added:          28
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              121

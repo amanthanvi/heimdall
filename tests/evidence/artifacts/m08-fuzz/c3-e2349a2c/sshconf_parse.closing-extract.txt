@@ -1,0 +1,10 @@
+#14945	INITED cov: 436 ft: 2942 corp: 923/460Kb exec/s: 3736 rss: 650Mb
+#16952832	REDUCE cov: 436 ft: 2962 corp: 933/381Kb lim: 224570 exec/s: 9428 rss: 653Mb L: 436/34838 MS: 1 EraseBytes-
+#16961764	REDUCE cov: 436 ft: 2962 corp: 933/381Kb lim: 224655 exec/s: 9423 rss: 653Mb L: 182/34838 MS: 2 EraseBytes-ChangeByte-
+#16963664	DONE   cov: 436 ft: 2962 corp: 933/381Kb lim: 224672 exec/s: 9419 rss: 653Mb
+Done 16963664 runs in 1801 second(s)
+stat::number_of_executed_units: 16963664
+stat::average_exec_per_sec:     9419
+stat::new_units_added:          2094
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              653

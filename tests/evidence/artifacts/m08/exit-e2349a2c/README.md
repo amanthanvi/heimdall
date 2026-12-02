@@ -39,6 +39,7 @@ counts only against the rows that require a test it reported FAILED.
 | Windows, packaging and exact | RC-3.7's nine `m08-packaging-windows` steps and RC-3.3's four `m08-windows-exact` steps (x1 to x4), each exit 0, each x step's result line `1 passed; 0 failed` | `windows/*-steps.tsv` (step, real exit, command) through `steps-to-log.py` into `windows/{packaging,exact}.txt` and `-commands.txt`; the PC's outputs in `windows-steps/` |
 | Windows, `windows_launch` | PC job 82 at C3: the pseudoconsole drivers alone (`tests/native/windows-launch/Invoke-WindowsLaunch.ps1` under Windows PowerShell 5.1, exactly as `run-windows-local.ps1` runs them) against a native debug `heimdall.exe` built at C3; s0, s0t, s1 and s2 exit 0; four rows pass, none killed by the harness | `windows/launch.txt` (converted from the report, below), `windows/launch-commands.txt` (the driver command, exit 0), `windows/launch-host.txt` (facts); the bundle in `windows-job82/` |
 | macOS, records step | `m08-packaging-macos::claims_table`, `python3 -I tools/validation/claims_table.py` at the records head (b52fea72 plus the round-6 records, before `--write`), exit 0 | `macos/records-steps.tsv` through `steps-to-log.py` into `macos/records.txt` and `macos/records-commands.txt`; its output in `macos/records-steps/claims_table.log` |
+| macOS, Docker lane | The 176 Docker tests at C3 (C4, 2026-12-02 17:06:08Z to 17:09:41Z; the orchestrator's ruling of 2026-12-01, after the fuzz campaign): `tests/native/m03/run-macos.sh` from `4cb32ae6` with `HM_DOCKER_ONLY=1` in a throwaway C3 worktree (as `lane.sh`'s header states), lane exit 0; `integration_testkit_m03` 3 passed, `integration_enroll_verify` 1 passed, `integration_enroll_registry` 172 passed, 0 failed; `down.sh` printed CLEANUP CONFIRMED; `docker-commands.txt` 8 of 8 exit 0 | `macos/docker.txt`, `macos/docker-commands.txt`, `macos/docker-host.txt` (facts), `macos/canary-scan.txt`, byte-identical to the run's; the lane's driver in `macos/docker-lane/` (below) |
 | Windows controller | RC-3.4 d1, `record-windows-controller.ps1`: 10 of 10, exit 0; d2 `-WithoutProgramData`: 10 of 10, exit 0 | `windows-controller/` (imported by `import-windows-controller.py --commit e2349a2c`, artifact digest `364e8244…4c26`), `windows-controller-noprogdata/` (d2's files, and a commands line from `d2-controller-noprogdata.exit`) |
 | Release container | `lifecycle/run-journey.sh` plain and `--kill-before-update` (35 ok each), `a33/defaults-audit.sh` (28 of 28), `a33/artifact-scan.py` once per kept directory (10 of 10 each); all exit 0 | `release-container/` (below) |
 | Cross-host | `tests/native/m06/run-crosshost.sh` at C3: exit 3, blocked | `crosshost/` |
@@ -121,6 +122,31 @@ Every file here was scanned before commit for a home path, an account name, a ca
 **Redacted here:** `macos/packaging-steps/run.sh.redacted` (the checkout path's home directory → `<home>`): original sha256
 `2bf386d71c11032b5994b2648ffa21c8a56fd2072a8f0e7f8183f92ef2cef087`, committed copy
 `9257d593329f81673da34347f4f2ffb033743e67834b07dc5ef6e83b5fae15b2`. The step logs are byte-identical copies.
+
+### The Docker lane at C3 (C4 records batch F+D, 2026-12-02)
+
+- **The run:** `lane.sh` (`macos/docker-lane/lane.sh.redacted`) started `tests/native/m03/run-macos.sh` from `4cb32ae6` (the
+  `HM_DOCKER_ONLY=1` opt-in, which skips the M02 harness phase: `lane.out`) in a throwaway C3 worktree, under a 3 h
+  timeout and a guard that sampled the VM's MemAvailable and the Mac's free disk every 30 s (7 samples, MemAvailable min
+  9,060,316 KiB, Mac free min 443,720,160 KiB; the soak container `running` in each; no GUARD STOP). `progress.txt`:
+  lane start 17:06:08Z, lane exit 0 at 17:09:41Z; `lane.exit` 0.
+- **The outputs** (`macos/docker.txt` 667 lines, sha256 `58d228cf…`; `docker-commands.txt` `c1b6fe06…`; `docker-host.txt`
+  `78478b23…`; `canary-scan.txt` `6dea443d…`) are the run's files, copied byte-identical after a scan (no home path,
+  account or host name, canary prefix or key armour). The canary-prefix scan in the run counted 0.
+- **Docker state before and after** (17:05:33Z and 17:09:58Z, the lead's snapshots; not committed, because the image and
+  container lists name the owner's unrelated images): the container, image and network lists and the
+  `heimdall-u5s-debian-acl:local` image id (`sha256:1ac98bd5…`) equal before and after (sha256 of the snapshots: containers
+  `da16d732…`, images `b549f804…`, networks `b90e0d68…`, u5s image `e95b0ee7…`, each the same pre and post), so no
+  `hm-u5s-*` container was left.
+- **`runs.json`:** macOS gains `macos/docker.txt` (logs, after M07's `features.txt`, because M07's `observations.txt` also
+  logs the Docker tests as `ignored` and a later log replaces an earlier one), `macos/docker-commands.txt` (commands) and
+  `macos/docker-host.txt` (facts; the M08 generator keeps no `docker-*` fact in the records, so it is archived here only).
+  No `build.txt` is added, so `digests.txt` and the artifact digests do not change. `m08-evidence.py --write`, exit 0:
+  the macOS rows of A29, A31, M03-A09 and M03-A10 go from `in_progress` to `verified`.
+- **Redacted here:** `macos/docker-lane/lane.sh.redacted` (the worktree path's home directory → `<home>`; `$HOME` left as
+  written): original sha256 `3caa1f6c4fc86ba494aa8f2630eca2c0238b0a400eea68cf6da89c176666002d`, committed copy
+  `2b92a99d7d228ae3d2b90126663859d73e714283562bb5796312e181ec70b9e4`. `progress.txt`, `lane.out`, `lane.exit` and
+  `guard.ndjson` are byte-identical (`driver.out` was empty, not copied).
 
 ### PC job 82: `windows_launch` (C4 round 6)
 

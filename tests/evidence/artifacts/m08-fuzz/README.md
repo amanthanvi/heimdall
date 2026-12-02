@@ -40,3 +40,15 @@ campaign build was set up: the two harness defects a fresh volume showed (the st
 the toolchain step's `--rm` container), the relock and the 32 pins (lock `f370fe20`), the ruled scratch harness copy
 (redacted, with both digests), the derived image, attempts 1 to 6, the smoke run and the launch incident. It is setup
 only: the campaign's results go into `tests/evidence/m08-fuzz-campaign.json` from its own run.
+
+**The C3 campaign (2026-12-01 to 12-02, added at C4).** `c3-e2349a2c/` holds the candidate's campaign on build
+`6ecb0473ed8eca49`: the five round reports, the driver and its log, the memory guard and its summary, `results.txt`,
+the corpus digests, the build identity, every target's closing extract and a per-target table (`targets.tsv`). It is a
+subdirectory so the W1/W2 extracts above (build `13453c69d123f948`, supplementary and pre-candidate) are left as they
+were. Its README gives each file's source and the ruled result: 11 targets met the stopping rule, 12 did not (rounds
+exhausted after r5, 0 findings), and remote_join's r5 run hit the RSS limit at corpus load. Beside F1's:
+- `oom-a234859c4a10a344f9972d9519d91235f1f8e0f4`: that unit, byte for byte (41,451 bytes, sha256
+  `945cdb8c` in the closure). It is evidence, not a seed;
+- `remote_join-c3-closure.txt`: its closure checks (the input alone, the whole-corpus replays), in `f1-closure.txt`'s
+  shape, with the second replay unit's sha1 name (discarded with the container, not archived).
+The record is `tests/evidence/m08-fuzz-campaign.json`.

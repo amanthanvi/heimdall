@@ -1,0 +1,10 @@
+#583	INITED cov: 585 ft: 1488 corp: 485/144Kb exec/s: 0 rss: 54Mb
+#103947636	REDUCE cov: 585 ft: 1497 corp: 491/123Kb lim: 70000 exec/s: 58266 rss: 618Mb L: 6914/19462 MS: 1 EraseBytes-
+#104477987	REDUCE cov: 585 ft: 1497 corp: 491/123Kb lim: 70000 exec/s: 58205 rss: 618Mb L: 2537/19462 MS: 1 EraseBytes-
+#104686887	DONE   cov: 585 ft: 1497 corp: 491/123Kb lim: 70000 exec/s: 58127 rss: 618Mb
+Done 104686887 runs in 1801 second(s)
+stat::number_of_executed_units: 104686887
+stat::average_exec_per_sec:     58127
+stat::new_units_added:          587
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              618

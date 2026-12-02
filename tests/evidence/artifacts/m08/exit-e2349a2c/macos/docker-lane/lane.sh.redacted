@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# M08 Docker lane at C3 (orchestrator approval 2026-12-02): run-macos.sh from 4cb32ae6 in a throwaway C3 worktree,
+# HM_DOCKER_ONLY=1, timeout 3h, heavy-gate; guard every 30 s: VM MemAvailable < 1 GiB or Mac free < 300 GiB ->
+# SIGTERM to the exact timeout PID (verified by start time), whose group signal reaches run-macos.sh (EXIT trap -> down.sh).
+set -u
+R=$HOME/.cache/hm-lead/rc/c4/docker-c3-run; ROOT=$HOME/.cache/hm-lead/rc/c4/docker-c3
+W=<home>/.t3/worktrees/heimdall/m08-docker-c3
+BASE=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+note() { echo "$(date -u +%FT%TZ) $*" >>"$R/progress.txt"; }
+cd "$W" || exit 9
+note "lane start"
+HM_DOCKER_ONLY=1 /opt/homebrew/bin/timeout 3h bash /tmp/hm-tools/heavy-gate.sh bash tests/native/m03/run-macos.sh "$ROOT" >"$R/lane.out" 2>&1 &
+T=$!; TST=$(ps -o lstart= -p $T); note "timeout pid $T start $TST"
+while kill -0 $T 2>/dev/null; do
+  av=$(docker run --rm --network none "$BASE" awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+  fr=$(df -k / | awk 'NR==2{print $4}')
+  printf '{"at":"%s","vm_mem_available_kib":"%s","mac_free_kib":"%s","soak":"%s"}\n' "$(date -u +%FT%TZ)" "$av" "$fr" "$(docker inspect -f '{{.State.Status}}' hm-m08-soak-c3-e2349a2c-72h 2>&1)" >>"$R/guard.ndjson"
+  why=""
+  case "$av" in ''|*[!0-9]*) ;; *) [ "$av" -ge 1048576 ] || why="VM MemAvailable $av KiB < 1 GiB" ;; esac
+  case "$fr" in ''|*[!0-9]*) ;; *) [ "$fr" -ge 314572800 ] || why="Mac free $fr KiB < 300 GiB" ;; esac
+  if [ -n "$why" ] && [ "$(ps -o lstart= -p $T)" = "$TST" ]; then note "GUARD STOP: $why; SIGTERM timeout pid $T"; kill -TERM $T; fi
+  sleep 30
+done
+wait $T; rc=$?; note "lane exit $rc"; echo $rc >"$R/lane.exit"

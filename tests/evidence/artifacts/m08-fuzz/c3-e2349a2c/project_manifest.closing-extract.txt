@@ -1,0 +1,10 @@
+#31862	INITED cov: 5483 ft: 30421 corp: 7111/8963Kb exec/s: 2450 rss: 750Mb
+#10596614	REDUCE cov: 5501 ft: 30528 corp: 7169/9009Kb lim: 246611 exec/s: 5887 rss: 845Mb L: 34/243263 MS: 1 EraseBytes-
+#10601332	REDUCE cov: 5501 ft: 30528 corp: 7169/9009Kb lim: 246645 exec/s: 5889 rss: 845Mb L: 971/243263 MS: 3 ChangeBinInt-EraseBytes-CopyPart-
+#10601597	DONE   cov: 5501 ft: 30528 corp: 7169/9009Kb lim: 246645 exec/s: 5886 rss: 845Mb
+Done 10601597 runs in 1801 second(s)
+stat::number_of_executed_units: 10601597
+stat::average_exec_per_sec:     5886
+stat::new_units_added:          5767
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              845

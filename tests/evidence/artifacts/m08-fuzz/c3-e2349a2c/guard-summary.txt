@@ -1,0 +1,12 @@
+# The campaign driver's guard (drive.sh: every 30 s, the VM's MemAvailable and the running fuzz container's name; stop below 1 GiB). Computed from guard.ndjson beside this file.
+samples: 4251, 2026-12-01T04:53:52Z to 2026-12-02T16:57:32Z
+MemAvailable: min 7,372,984 KiB at 2026-12-01T12:22:16Z; max 9,479,948 KiB at 2026-12-01T04:53:52Z; the guard's stop line 1,048,576 KiB was never reached (no GUARD STOP line in progress.txt)
+the first sample is the first, orphaned driver's (container angry_euclid, 2026-12-01T04:53:52Z; ../setup-c3-e2349a2c/campaign-launch-incident.txt); every other sample is the second driver's
+samples per fuzz container name docker ps reported (in order of first appearance; the harness starts its own containers, so names change between rounds):
+  angry_euclid: 1 samples, 2026-12-01T04:53:52Z to 2026-12-01T04:53:52Z, min MemAvailable 9,479,948 KiB
+  quirky_visvesvaraya: 2124 samples, 2026-12-01T04:54:15Z to 2026-12-01T22:54:14Z, min MemAvailable 7,372,984 KiB
+  jolly_goldberg: 709 samples, 2026-12-01T22:54:45Z to 2026-12-02T04:54:58Z, min MemAvailable 7,975,124 KiB
+  unruffled_kirch: 531 samples, 2026-12-02T04:55:28Z to 2026-12-02T09:25:20Z, min MemAvailable 7,898,944 KiB
+  magical_edison: 472 samples, 2026-12-02T09:25:54Z to 2026-12-02T13:26:06Z, min MemAvailable 7,769,292 KiB
+  bold_mcnulty: 1 samples, 2026-12-02T13:27:01Z to 2026-12-02T13:27:01Z, min MemAvailable 9,326,936 KiB
+  optimistic_agnesi: 413 samples, 2026-12-02T13:27:43Z to 2026-12-02T16:57:32Z, min MemAvailable 7,771,088 KiB

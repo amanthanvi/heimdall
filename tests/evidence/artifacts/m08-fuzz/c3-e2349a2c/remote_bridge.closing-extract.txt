@@ -1,0 +1,10 @@
+#3566	INITED cov: 4981 ft: 13799 corp: 1417/643Kb exec/s: 0 rss: 237Mb
+#7853115	REDUCE cov: 5149 ft: 14043 corp: 1468/715Kb lim: 109710 exec/s: 4379 rss: 576Mb L: 46/28239 MS: 5 PersAutoDict-ChangeBit-ShuffleBytes-PersAutoDict-EraseBytes- DE: "capabili"-"required"-
+#7880902	NEW    cov: 5164 ft: 14058 corp: 1469/715Kb lim: 109982 exec/s: 4385 rss: 576Mb L: 417/28239 MS: 2 ChangeBinInt-CMP- DE: "binding_id"-
+#7896572	DONE   cov: 5164 ft: 14058 corp: 1469/715Kb lim: 110126 exec/s: 4384 rss: 576Mb
+Done 7896572 runs in 1801 second(s)
+stat::number_of_executed_units: 7896572
+stat::average_exec_per_sec:     4384
+stat::new_units_added:          309
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              576

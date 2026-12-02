@@ -1,0 +1,10 @@
+#3948	INITED cov: 1881 ft: 6984 corp: 2176/271Kb exec/s: 0 rss: 117Mb
+#85930497	REDUCE cov: 1881 ft: 6989 corp: 2180/259Kb lim: 899691 exec/s: 48113 rss: 517Mb L: 4082/49454 MS: 1 EraseBytes-
+#86465544	REDUCE cov: 1881 ft: 6989 corp: 2180/259Kb lim: 905011 exec/s: 48063 rss: 517Mb L: 11/49454 MS: 2 EraseBytes-PersAutoDict- DE: "ids"-
+#86503509	DONE   cov: 1881 ft: 6989 corp: 2180/259Kb lim: 905372 exec/s: 48030 rss: 517Mb
+Done 86503509 runs in 1801 second(s)
+stat::number_of_executed_units: 86503509
+stat::average_exec_per_sec:     48030
+stat::new_units_added:          788
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              517

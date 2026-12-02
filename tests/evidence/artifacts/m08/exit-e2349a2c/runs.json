@@ -91,16 +91,19 @@
         "../../m07/exit-e2349a2c/macos/check.txt",
         "../../m07/exit-e2349a2c/macos/observations.txt",
         "../../m07/exit-e2349a2c/macos/features.txt",
+        "macos/docker.txt",
         "macos/packaging.txt",
         "macos/records.txt"
       ],
       "commands_logs": [
         "../../m07/exit-e2349a2c/macos/commands.txt",
         "macos/packaging-commands.txt",
-        "macos/records-commands.txt"
+        "macos/records-commands.txt",
+        "macos/docker-commands.txt"
       ],
       "facts": [
-        "../../m07/exit-e2349a2c/macos/host.txt"
+        "../../m07/exit-e2349a2c/macos/host.txt",
+        "macos/docker-host.txt"
       ],
       "artifact_digest": "e66d427507cff466181208ce941cdb2929e9b83b8495a49c2eaa42742f35516d"
     },

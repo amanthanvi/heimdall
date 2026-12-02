@@ -1,7 +1,7 @@
 # The fuzz campaign's setup at the candidate C3 `e2349a2c` (2026-11-30 to 12-01)
 
-**Scope: the setup only.** The campaign itself (`fuzz/run-campaign.sh run`, all 24 targets from zero on C3's build) is
-running. Its result goes into `tests/evidence/m08-fuzz-campaign.json` from its own run, and nothing here sets that
+**Scope: the setup only.** The campaign itself (`fuzz/run-campaign.sh run`, all 24 targets from zero on C3's build) was
+running when this was written; it ended on 2026-12-02 and its run is in `../c3-e2349a2c/`. Its result goes into `tests/evidence/m08-fuzz-campaign.json` from its own run, and nothing here sets that
 record's status. This directory records how the campaign's build was set up, the two defects the C3 harness showed on a
 fresh volume, the ruled scratch harness copy, and the launch incident.
 

@@ -1,0 +1,10 @@
+#2862	INITED cov: 1706 ft: 8003 corp: 1354/396Kb exec/s: 168 rss: 588Mb
+#211177	REDUCE cov: 1714 ft: 8051 corp: 1386/451Kb lim: 4712 exec/s: 118 rss: 588Mb L: 176/4437 MS: 2 EraseBytes-CopyPart-
+#211592	REDUCE cov: 1714 ft: 8051 corp: 1386/451Kb lim: 4712 exec/s: 118 rss: 588Mb L: 553/4437 MS: 5 CopyPart-ChangeBinInt-EraseBytes-PersAutoDict-EraseBytes- DE: "\256\001"-
+#213772	DONE   cov: 1714 ft: 8051 corp: 1386/451Kb lim: 4724 exec/s: 118 rss: 588Mb
+Done 213772 runs in 1801 second(s)
+stat::number_of_executed_units: 213772
+stat::average_exec_per_sec:     118
+stat::new_units_added:          330
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              588

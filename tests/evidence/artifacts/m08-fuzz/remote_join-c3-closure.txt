@@ -1,0 +1,28 @@
+# M08 C3 fuzz finding: remote_join oom-a234859c4a10a344f9972d9519d91235f1f8e0f4 (r5, 2026-12-02), closure checks on fuzz build 6ecb0473ed8eca49
+# binary sha256 3b5e691df9aef2d3e28600c7d75778d403d99693cc84fd2a3a3735dab02535cc, image sha256:404db6bb61bc…, <volume> read-only, --network none --cpus 2 --memory 4g
+# input sha256 945cdb8c29982c82d6462a745206d49a879c8f00f03a2a97e942e4d9e186f0b0 (41451 B), archived unopened; the r5 run hit -rss_limit_mb=1024 during seed-corpus load (24919 units; live heap 42.4 MB; quarantine 259.8 MB)
+## 1. The input alone (2026-12-02T16:02:37Z), harness flags:
+Executed <volume>/work/artifacts/remote_join/oom-a234859c4a10a344f9972d9519d91235f1f8e0f4 in 2 ms
+stat::peak_rss_mb:              56
+exit 0
+## 2. The whole remote_join corpus replayed at the harness limit, -runs=0 -rss_limit_mb=1024 (2026-12-02T16:58:41Z):
+INFO: seed corpus: files: 25568 min: 1b max: 343015b total: 104349721b rss: 70Mb
+==8== ERROR: libFuzzer: out-of-memory (used: 1029Mb; limit: 1024Mb)
+   To change the out-of-memory limit use -rss_limit_mb=<N>
+Live Heap Allocations: 42297425 bytes in 69855 chunks; quarantined: 240005603 bytes in 419889 chunks; 477056 other chunks; total chunks: 966800; showing top 95% (at most 8 unique contexts)
+SUMMARY: libFuzzer: out-of-memory
+stat::number_of_executed_units: 24892
+stat::peak_rss_mb:              1029
+exit 71
+# symbolised allocation sites (addr2line): all in libFuzzer (main, InputCorpus::AddToCorpus via ReadAndExecuteSeedCorpora, ReadCorpora, Fuzzer::Fuzzer); none in the target or product code
+## 3. The same replay with ASan quarantine off, ASAN_OPTIONS=quarantine_size_mb=0:allocator_release_to_os_interval_ms=500, -rss_limit_mb=1024 -malloc_limit_mb=64 (2026-12-02T17:01:59Z):
+#25569	INITED cov: 8966 ft: 26553 corp: 7093/26Mb exec/s: 6392 rss: 115Mb
+Done 25569 runs in 4 second(s)
+stat::peak_rss_mb:              115
+exit 0
+## Residual: per-input transient peaks were not measured one by one; no single allocation reached 64 MB in step 3.
+## Disposition (orchestrator ruling 2026-12-02): stopping rule not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit); disclosed limitation; post-1.0: cargo fuzz cmin, a remote_join rerun, the input promoted to the regression corpus.
+## 4. The input itself (archived 2026-12-02 from the volume's work/artifacts/remote_join/): oom-a234859c4a10a344f9972d9519d91235f1f8e0f4 beside this file, 41451 bytes, sha256 945cdb8c29982c82d6462a745206d49a879c8f00f03a2a97e942e4d9e186f0b0; copied byte for byte, never opened; a count-only byte scan before it was placed (verify_artifact.py's build-host, private-key, canary and home-path patterns, plus the canary prefix, SIDs, e-mail addresses and the account and host names): 0 hits.
+Archived as evidence; not a seed; promoting it to the regression corpus is post-1.0 (as F1's, f1-closure.txt §4).
+## 5. The second replay unit: oom-a05a51f90ea753ccca59f03b58a2d4761ebc70d7 (step 2's replay wrote it to the replay container's /tmp; libFuzzer names a unit by its SHA-1, so this is its sha1), discarded with the container, not archived; no sha256 was taken.
+# Lines 1-24 above are closure-draft.txt as accepted by the orchestrator (sha256 46fdb6f24088fc8bb299a80e2cd3c0f73fae51566c9e6907d380eab33ecd6eed); sections 4 and 5 were added with the record (C4, 2026-12-02).
