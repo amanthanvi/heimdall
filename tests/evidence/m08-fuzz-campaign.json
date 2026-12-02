@@ -169,7 +169,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/gitedit_scan.closing-extract.txt"
       },
       {
@@ -200,7 +200,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/agent_reply.closing-extract.txt"
       },
       {
@@ -231,7 +231,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/control_frame.closing-extract.txt"
       },
       {
@@ -286,7 +286,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/userauth_request.closing-extract.txt"
       },
       {
@@ -338,7 +338,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/project_manifest.closing-extract.txt"
       },
       {
@@ -369,7 +369,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/runtime_config.closing-extract.txt"
       },
       {
@@ -400,7 +400,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshconf_eval.closing-extract.txt"
       },
       {
@@ -475,7 +475,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_protocol.closing-extract.txt"
       },
       {
@@ -506,7 +506,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_backup.closing-extract.txt"
       },
       {
@@ -603,7 +603,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/remote_bridge.closing-extract.txt"
       },
       {
@@ -634,7 +634,7 @@
         },
         "result": "stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (ruling 4): stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0); residual: per-input transient peaks were not measured one by one; post-1.0: cargo fuzz cmin, a remote_join rerun, and the input promoted to the regression corpus (as F1, f1-closure.txt §4) (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (ruling 4): stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0); residual: per-input transient peaks were not measured one by one; post-1.0: cargo fuzz cmin, a remote_join rerun, and the input promoted to the regression corpus (as F1, f1-closure.txt §4) (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "evidence": [
           "tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt",
           "tests/evidence/artifacts/m08-fuzz/oom-a234859c4a10a344f9972d9519d91235f1f8e0f4"
@@ -669,7 +669,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshd_policy.closing-extract.txt"
       },
       {
@@ -775,7 +775,7 @@
         },
         "result": "stopping rule: not met (rounds exhausted after r5)",
         "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 9)",
+        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
         "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/route_ssh_g.closing-extract.txt"
       }
     ],

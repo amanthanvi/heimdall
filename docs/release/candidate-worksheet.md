@@ -238,11 +238,6 @@ reviewed in M09-T03, ADR-0009 §3). Their probes run in the exit suite's RESIDUA
    removal of the management lines at uninstall; client path overrides; report paging.
 8. The issuer reservation's hardening: a reservation row that names its runtime instance, so a restarted child refuses
    an earlier instance's reservation (m08-plan §7.1).
-9. **Fuzzing past the C3 campaign** (the orchestrator's ruling of 2026-12-02; `tests/evidence/m08-fuzz-campaign.json`):
-   continued fuzzing of the 12 targets whose rounds were exhausted after r5 (gitedit_scan, agent_reply, control_frame,
-   userauth_request, project_manifest, runtime_config, sshconf_eval, issuer_protocol, issuer_backup, remote_bridge,
-   sshd_policy, route_ssh_g); for remote_join, `cargo fuzz cmin`, a rerun, and the r5 input
-   (`oom-a234859c4a10a344f9972d9519d91235f1f8e0f4`) promoted to the regression corpus, as F1's (`f1-closure.txt` §4).
 9. Not a residual: `routes_trust`'s mechanism is fixed by RT1 (`a26_iroh_routes_trust`).
 10. **An update retires the key files it drops** (PC4e (a)). Today a key file an update stops using keeps its record until
     a rollback, so replacing keys through updates grows the projection record's read (`docs/user/limitations.md`).
@@ -250,6 +245,11 @@ reviewed in M09-T03, ADR-0009 §3). Their probes run in the exit suite's RESIDUA
     is refused with `response_too_large`, and `heimdall setup rollback` is the way out.
 12. **The `response_too_large` refusal of `connect`, `run`, `delegate`, `setup status` and `uninstall` names
     `heimdall setup rollback` as its next step,** not `narrow_request`, which an owner can't act on there.
+13. **Fuzzing past the C3 campaign** (the orchestrator's ruling of 2026-12-02; `tests/evidence/m08-fuzz-campaign.json`):
+    continued fuzzing of the 12 targets whose rounds were exhausted after r5 (gitedit_scan, agent_reply, control_frame,
+    userauth_request, project_manifest, runtime_config, sshconf_eval, issuer_protocol, issuer_backup, remote_bridge,
+    sshd_policy, route_ssh_g); for remote_join, `cargo fuzz cmin`, a rerun, and the r5 input
+    (`oom-a234859c4a10a344f9972d9519d91235f1f8e0f4`) promoted to the regression corpus, as F1's (`f1-closure.txt` §4).
 
 Items 10 to 12 are the orchestrator's ruling of 2026-11-30 on U8's finding that `uninstall` is refused past the limit.
 They don't block 1.0.
@@ -321,7 +321,7 @@ They are `intended` until the C4 confirmation maps them. The audit runs at the c
   - **The result** (the orchestrator's rulings of 2026-12-02): 11 targets met the stopping rule (`verified` rows); 12
     did not, rounds exhausted after r5 with 0 findings, and remote_join did not (a finding at r5 corpus load: OOM at the
     harness's 1024 MB RSS limit). Those 13 rows are `deferred_with_decision`: the fuzz scope line in §14 and post-1.0
-    obligation 9. Findings: 0 for every other target in every round. The guard's MemAvailable minimum was 7,372,984 KiB.
+    obligation 13. Findings: 0 for every other target in every round. The guard's MemAvailable minimum was 7,372,984 KiB.
 - **Docker's figures** (2026-11-30, by A33R; Docker Desktop's settings not changed): NCPU 8; MemTotal
   10,379,169,792 bytes; the VM's disk 61,202,244 KiB in total, with 32,738,204 KiB free.
 
@@ -508,7 +508,7 @@ sshd_policy and route_ssh_g. remote_join did not: a finding at r5 corpus load, O
 the input alone runs in 2 ms at 56 MB, exit 0; the whole-corpus replay at the same limit OOMs at 24,892 units (live heap
 42.3 MB, quarantine 240 MB, every symbolised site in libFuzzer), and with quarantine off and `-malloc_limit_mb=64` it
 completes (25,569 runs, peak 115 MB, exit 0); per-input transient peaks were not measured one by one. No other finding
-in any round. Continued fuzzing is post-1.0 obligation 9.
+in any round. Continued fuzzing is post-1.0 obligation 13.
 
 ## 15. Authorizations still missing
 

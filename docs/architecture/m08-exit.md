@@ -302,5 +302,5 @@ run's README has the detail (`tests/evidence/artifacts/m08/exit-e2349a2c/README.
   all 24 targets from zero on C3's build, five rounds. By the orchestrator's rulings of 2026-12-02: 11 targets met the
   stopping rule; 12 did not (rounds exhausted after r5, 0 findings); remote_join did not (its r5 run hit the harness's
   1024 MB RSS limit at corpus load; `remote_join-c3-closure.txt`). The 12 and remote_join are a disclosed limitation on
-  the go/no-go fuzz scope line, with post-1.0 work (worksheet §14 and post-1.0 obligation 9). `m08-fuzz-campaign.json`
+  the go/no-go fuzz scope line, with post-1.0 work (worksheet §14 and post-1.0 obligation 13). `m08-fuzz-campaign.json`
   is drafted `verified` at C3, with those 13 rows `deferred_with_decision`; its status is the orchestrator's to confirm.
