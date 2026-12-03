@@ -7,8 +7,10 @@ Usage: agent-delay.py LISTEN_SOCKET UPSTREAM_SOCKET DELAY_MS ALLOWED_DIR [REQUES
 
 Listens on LISTEN_SOCKET (mode 0600) and relays every connection to the real agent at
 UPSTREAM_SOCKET, holding each request DELAY_MS milliseconds before forwarding it. The answer is
-the real agent's, unchanged: the provider is slow, not different. Runs as the benchmark's own
-unprivileged account, inside the container, until killed.
+the real agent's, unchanged: the provider is slow, not different. With DELAY_MS 0 it is a plain
+request-logging relay: bench-world.sh puts every adopted agent behind one (review M09 RC-02), so
+the idle-polling counter covers them all. Runs as the benchmark's own unprivileged account,
+inside the container, until killed.
 
 It refuses to start (exit 2) unless UPSTREAM_SOCKET, every link resolved, is a socket owned by
 the calling account inside ALLOWED_DIR (the run's scratch directory), so it never relays to an

@@ -17,7 +17,7 @@ test results. **Blocked** means a test still needs the input named below.
 | OpenSSH agent on Linux x86-64 | not-tested | **Verified** with a disposable agent, OpenSSH, Git, `scp` and `sftp` on a headless Linux host. | M02-5, M02-6, M02-7, M02-8 |
 | OpenSSH agent on Linux arm64 | not-tested | **Blocked** on a native Linux arm64 host. | M02-20 |
 | OpenSSH agent on Windows x86-64 | not-tested | **Verified** with a test agent and the Windows inbox OpenSSH tools. The system agent is **blocked** on a disposable Windows host whose agent can hold test keys. Ordinary SSH using the account's own configuration needs a disposable second account. Git transport used the inbox client explicitly. Git's bundled MSYS SSH can't use the Windows agent pipe in the recorded tests. | 16, M02-9, M02-10, M02-11, M02-12, M02-13, M02-18 |
-| OpenSSH agent inside WSL2 | not-tested | **Verified** with a disposable Ubuntu distribution and its own Linux agent and OpenSSH tools. | M02-19 |
+| OpenSSH agent inside WSL2 | not-tested | **Blocked** at 1.0.0-rc.1 on the owner's Windows test window for fresh disposable WSL2 distributions. | M02-19 |
 | 1Password on macOS arm64, Linux x86-64 or Windows x86-64 | not-tested | **Blocked** on an authorized disposable 1Password account and vault with test keys. The Windows coexistence test also needs a disposable Windows host. | M02-14, M02-15, M02-16 |
 | 1Password on Linux arm64 | not-tested | **Blocked** on native Linux arm64 and a disposable 1Password account and vault with test keys. | 5, M02-20 |
 
@@ -33,7 +33,7 @@ guarantees below apply to Heimdall's own signer.
 | Native Linux x86-64 | not-tested | **Verified** enrollment, new logins and expiry on a headless host. Testing desktop lock and key storage is **blocked** on a Linux desktop with Secret Service and a disposable account. | M03-3, M03-9 |
 | Native Linux arm64 | not-tested | **Blocked** on a native Linux arm64 host. | 6, M05-5 |
 | Native Windows x86-64 | not-tested | **Verified** enrollment, new logins and strict expiry with the inbox OpenSSH client. Testing the Windows protected key store across lock and signer restart is **blocked** on a disposable second Windows account. | M03-4, M03-7 |
-| Managed access inside WSL2 | not-tested | **Verified** enrollment and ordinary SSH tools in a disposable Ubuntu distribution. The test set up the signing key in advance. | M03-5 |
+| Managed access inside WSL2 | not-tested | **Blocked** at 1.0.0-rc.1 on the owner's Windows test window for fresh disposable WSL2 distributions. | M03-5 |
 
 ### What Heimdall can report for managed certificates
 
@@ -53,11 +53,11 @@ Lock continuity remains unverified in the claims table.
 
 | Setup | Support label | What was tested and what is still open | Matrix rows |
 |---|---|---|---|
-| WSL2 Mode A | not-tested | **Verified** with Git in WSL calling Windows `ssh.exe` with a test SSH configuration. Testing the default configuration is **blocked** on a disposable second Windows account. The Windows elevation check needs a console observer. Windows `scp.exe` and `sftp.exe` with Linux local paths are unsupported. | M04-2 |
-| WSL2 Mode B | not-tested | **Verified** with Linux OpenSSH, Git, `scp` and `sftp` through the bridge to Heimdall's Windows signer. Tests across Windows accounts are **blocked** on a disposable second account. New logins while Windows is locked need an observed Windows idle, lock and unlock cycle. | M04-3, M04-7 |
-| Local Linux containers | not-tested | **Verified** with rootless Podman 4.9.3 and rootful Docker Engine 29.1.3 in a disposable WSL2 distribution, using OpenSSH in the container under the expected user ID. Native Linux container tests are **blocked** on a Linux desktop host and a native Linux arm64 host for their respective rows. Docker Desktop, devcontainers and WSL-nested containers remain untested. | M04-4, M04-8, M04-9 |
+| WSL2 Mode A | not-tested | **Blocked** at 1.0.0-rc.1 on the owner's Windows test window for fresh disposable WSL2 distributions. Testing the default configuration is also **blocked** on a disposable second Windows account. The Windows elevation check needs a console observer. Windows `scp.exe` and `sftp.exe` with Linux local paths are unsupported. | M04-2 |
+| WSL2 Mode B | not-tested | **Blocked** at 1.0.0-rc.1 on the owner's Windows test window for fresh disposable WSL2 distributions. Tests across Windows accounts are **blocked** on a disposable second account. New logins while Windows is locked need an observed Windows idle, lock and unlock cycle. | M04-3, M04-7 |
+| Local Linux containers | not-tested | **Blocked** at 1.0.0-rc.1 on the owner's Windows test window: the container tests run in a fresh disposable WSL2 distribution. Native Linux container tests are **blocked** on a Linux desktop host and a native Linux arm64 host for their respective rows. Docker Desktop, devcontainers and WSL-nested containers remain untested. | M04-4, M04-8, M04-9 |
 | Jump host via OpenSSH `ProxyJump` | not-tested | **Verified** with managed and existing access on macOS arm64 and Linux x86-64. Windows evidence covers the route rule only. The Windows test server lacked forwarding settings. | M04-5 |
-| Bash and Zsh on macOS arm64, Linux x86-64 and WSL2 | not-tested | **Verified** loading access for a trusted project and getting personal access ready for ordinary `ssh`. Linux arm64 coverage is **blocked** on a native Linux arm64 host. | M05-1, M05-2, M05-4, M05-5 |
+| Bash and Zsh on macOS arm64, Linux x86-64 and WSL2 | not-tested | **Verified** on macOS and Linux x86-64 loading access for a trusted project and getting personal access ready for ordinary `ssh`. WSL2 and Linux arm64 coverage is **blocked**: WSL2 on the owner's Windows test window for fresh disposable WSL2 distributions, Linux arm64 on a native Linux arm64 host. | M05-1, M05-2, M05-4, M05-5 |
 | Native Windows trusted-project access | not-tested | **Verified** through `heimdall run` and ordinary `ssh` in the matrix's Windows test. That test ran without a shell hook. Windows PowerShell 5.1 and PowerShell 7 have no hook evidence in the matrix yet. | M05-3 |
 
 Mode A uses the native Windows endpoint. The managed-certificate guarantees

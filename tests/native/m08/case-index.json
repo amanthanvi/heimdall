@@ -2019,6 +2019,14 @@
      "index": "tests/native/m06/case-index.json",
      "group": "A24"
     }
+   ],
+   "blocked_rows": [
+    {
+     "platform": "macOS controller->runner agent-forwarding step (e2e_environment_runner_m06 a_controller_reaches_a_real_runner_through_its_management_line, the M06-T04 runner's management line, skips its `agt` step on a host whose sshd places forwarded-agent sockets under ~/.ssh/agent)",
+     "status": "blocked",
+     "blocked_on": "B3: a disposable macOS standard user account (admin consent to create and delete it; m03-plan §7)",
+     "note": "W-RC1 (A36-06): the test passes on macOS with that step not run (observation `m06 observation: controller->runner agent-forwarding: blocked`); it ran unskipped on linux-x86_64. Disclosed as M04-A15's agent-forwarding row is."
+    }
    ]
   },
   "M06-A25": {
@@ -2026,6 +2034,14 @@
     {
      "index": "tests/native/m06/case-index.json",
      "group": "A25"
+    }
+   ],
+   "blocked_rows": [
+    {
+     "platform": "macOS A25 positive-control step (e2e_exit_m06 a25_roles_invitations_decisions: a line that also grants agent forwarding really forwards; skipped on a host whose sshd places forwarded-agent sockets under ~/.ssh/agent)",
+     "status": "blocked",
+     "blocked_on": "B3: a disposable macOS standard user account (admin consent to create and delete it; m03-plan §7)",
+     "note": "W-RC1 (A36-06): the test passes on macOS with that step not run (observation `m06 observation: a25 positive-control: blocked`); it ran unskipped on linux-x86_64. Disclosed as M04-A15's agent-forwarding row is."
     }
    ]
   },
@@ -2052,6 +2068,15 @@
      "group": "A07"
     }
    ]
+  },
+  "M07-A19": {
+   "reuse": [
+    {
+     "index": "tests/native/m07/case-index.json",
+     "group": "A19"
+    }
+   ],
+   "note": "W-RC1 (A36-03): M07's revision-7 A19 (structured operations) by reference, with its B3-blocked macOS foreign-owner endpoint row; M01-A19 stays for M01's own members."
   },
   "M07-A20": {
    "reuse": [
@@ -2160,6 +2185,7 @@
     "M06-A26",
     "M06-T06",
     "M06-A07",
+    "M07-A19",
     "M07-A20",
     "M07-A27-M07",
     "M07-A32",

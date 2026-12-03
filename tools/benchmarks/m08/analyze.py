@@ -52,7 +52,12 @@ BENCH_BUDGETS = {
     "idle_cpu": {"less_than_percent_of_one_core": 0.5, "min_windows": 3,
                  "min_window_seconds": 300, "min_settle_seconds": 600},
     "idle_memory": {"max_mib": 150},
-    "idle_polling": {"max_unrequested_attempts_per_provider": 0, "providers": ["sshd", "agent_proxy"]},
+    # Every adopted agent sits behind its own request-logging proxy (review M09 RC-02): the
+    # primary agent.sock (hmb000..hmb099, profile bench) and slow.sock (hmbslow, profile slow).
+    "idle_polling": {"max_unrequested_attempts_per_provider": 0,
+                     "providers": ["sshd", "agent_proxy_agent", "agent_proxy_slow"],
+                     "agent_proxies": {"agent_proxy_agent": "agent.sock", "agent_proxy_slow": "slow.sock"},
+                     "positive_control": "exit 0, delta > 0 and connections_delta > 0 for every provider"},
 }
 
 
@@ -117,14 +122,21 @@ def judge_benchmark(metrics):
         else:
             checks[name] = "pass" if all(v < bound or (inclusive and v == bound) for v in values) else "fail"
     polls = idle.get("unrequested_polls", {})
-    providers = BENCH_BUDGETS["idle_polling"]["providers"]
+    budget = BENCH_BUDGETS["idle_polling"]
+    # Every provider the budget names, and any further one the run monitored.
+    proxies = idle.get("agent_proxies") if isinstance(idle.get("agent_proxies"), dict) else {}
+    providers = budget["providers"] + sorted(set(proxies) - set(budget["providers"]))
     counts = [polls.get(provider) for provider in providers]
     # The positive control (ruled 2026-12-01): one requested event per counter after the windows.
-    # A counter that did not move on it may be blind, so its zero proves nothing: unmeasured.
+    # A counter that did not move on it may be blind, so its zero proves nothing: unmeasured. So
+    # is a control that failed (exit != 0) or whose connection counter did not move, and a run
+    # in which an adopted agent was not behind its proxy (review M09 RC-02).
     control = idle.get("positive_control", {})
-    deltas = [(control.get(provider) or {}).get("delta") for provider in providers]
+    controls = [control.get(provider) if isinstance(control.get(provider), dict) else {} for provider in providers]
     if (not enough or not all(type(count) is int and count >= 0 for count in counts)
-            or not all(type(delta) is int and delta > 0 for delta in deltas)):
+            or any(proxies.get(name) != sock for name, sock in budget["agent_proxies"].items())
+            or not all(type(c.get(key)) is int and c[key] > 0 for c in controls for key in ("delta", "connections_delta"))
+            or not all(type(c.get("exit")) is int and c["exit"] == 0 for c in controls)):
         checks["idle_polling"] = "unmeasured"
     else:
         checks["idle_polling"] = "pass" if not any(counts) else "fail"
@@ -145,7 +157,7 @@ def benchmark_evidence(out):
     if checks["key_to_frame"] == "unmeasured":
         limitations.append("Key latency under real slow provider work was not measured.")
     if checks["idle_polling"] == "unmeasured":
-        limitations.append("The fixture sshd and agent proxy did not both report idle polling counts, or a counter did not move on its positive control.")
+        limitations.append("The fixture sshd and every adopted agent's proxy did not all report idle polling counts, an adopted agent was not proxied, or a counter's positive control failed or did not move it.")
     if not checked_binary:
         limitations.append("The container did not report the recorded executable digest.")
     evidence = {
@@ -328,8 +340,11 @@ def benchmark_self_test():
     metrics["key_to_frame"]["slow_provider"] = True
     metrics["idle"] = {"settle_s": 600, "windows": [
         {"seconds": 300, "cpu_percent_of_one_core": 0.49, "rss_mib": 150} for _ in range(3)
-    ], "unrequested_polls": {"sshd": 0, "agent_proxy": 0},
-        "positive_control": {"sshd": {"delta": 1}, "agent_proxy": {"delta": 1}}}
+    ], "unrequested_polls": {"sshd": 0, "agent_proxy_agent": 0, "agent_proxy_slow": 0},
+        "agent_proxies": {"agent_proxy_agent": "agent.sock", "agent_proxy_slow": "slow.sock"},
+        "positive_control": {name: {"exit": 0, "delta": 1, "connections_delta": 1}
+                             for name in ("sshd", "agent_proxy_agent", "agent_proxy_slow")}}
+    idle_ok = json.loads(json.dumps(metrics["idle"]))
     stage_record = {"schema": "heimdall-build-record/1", "profile": "release",
                     "target": "aarch64-unknown-linux-gnu", "commit": "a" * 40,
                     "features": "--no-default-features", "tree_clean": True, "toolchain": {}}
@@ -353,6 +368,11 @@ def benchmark_self_test():
                 ("fast-work and missing polls", "fail", {"key_to_frame": "unmeasured", "idle_polling": "unmeasured"}),
                 ("a blind counter is unmeasured, never a pass", "fail", {"idle_polling": "unmeasured"}),
                 ("an unrequested poll fails", "fail", {"idle_polling": "fail"}),
+                ("an unrequested poll on agent.sock fails", "fail", {"idle_polling": "fail"}),
+                ("C3's world: agent.sock not proxied, only slow.sock monitored", "fail", {"idle_polling": "unmeasured"}),
+                ("agent.sock not declared as proxied", "fail", {"idle_polling": "unmeasured"}),
+                ("a positive control that exited non-zero", "fail", {"idle_polling": "unmeasured"}),
+                ("a positive control with connections_delta 0", "fail", {"idle_polling": "unmeasured"}),
                 ("digest mismatch", "fail", {}),
                 ("container failure without metrics", "fail", {"inspect_warm": "unmeasured"})):
             write_json(bench_path, metrics)
@@ -367,15 +387,33 @@ def benchmark_self_test():
                 metrics["idle"].pop("unrequested_polls")
                 write_json(bench_path, metrics)
                 metrics["key_to_frame"]["slow_provider"] = True
-                metrics["idle"]["unrequested_polls"] = {"sshd": 0, "agent_proxy": 0}
             if name == "a blind counter is unmeasured, never a pass":
-                metrics["idle"]["positive_control"]["agent_proxy"]["delta"] = 0
+                metrics["idle"]["positive_control"]["agent_proxy_slow"]["delta"] = 0
                 write_json(bench_path, metrics)
-                metrics["idle"]["positive_control"]["agent_proxy"]["delta"] = 1
             if name == "an unrequested poll fails":
                 metrics["idle"]["unrequested_polls"]["sshd"] = 1
                 write_json(bench_path, metrics)
                 metrics["idle"]["unrequested_polls"]["sshd"] = 0
+            if name == "an unrequested poll on agent.sock fails":
+                metrics["idle"]["unrequested_polls"]["agent_proxy_agent"] = 1
+                write_json(bench_path, metrics)
+            if name == "C3's world: agent.sock not proxied, only slow.sock monitored":
+                # bench.json as C3's collector wrote it: one proxy (slow.sock) named agent_proxy.
+                c3 = {key: value for key, value in metrics["idle"].items() if key != "agent_proxies"}
+                c3["unrequested_polls"] = {"sshd": 0, "agent_proxy": 0}
+                c3["positive_control"] = {"sshd": {"exit": 0, "delta": 1},
+                                          "agent_proxy": {"exit": 0, "delta": 2, "connections_delta": 1}}
+                write_json(bench_path, {**metrics, "idle": c3})
+            if name == "agent.sock not declared as proxied":
+                metrics["idle"]["agent_proxies"] = {"agent_proxy_slow": "slow.sock"}
+                write_json(bench_path, metrics)
+            if name == "a positive control that exited non-zero":
+                metrics["idle"]["positive_control"]["agent_proxy_agent"]["exit"] = 255
+                write_json(bench_path, metrics)
+            if name == "a positive control with connections_delta 0":
+                metrics["idle"]["positive_control"]["agent_proxy_agent"]["connections_delta"] = 0
+                write_json(bench_path, metrics)
+            metrics["idle"] = json.loads(json.dumps(idle_ok))
             if name == "digest mismatch":
                 write_json(out / "run.json", {"binary_sha256": "b" * 64, "arch": "aarch64"})
             if name == "container failure without metrics":
@@ -391,7 +429,7 @@ def benchmark_self_test():
                     or any(result["checks"][row] != value for row, value in checks.items())):
                 bad += 1
                 print(f"self-test FAILED: benchmark {name}")
-    return 7, bad
+    return 12, bad
 
 
 def self_test():

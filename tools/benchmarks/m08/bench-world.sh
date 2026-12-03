@@ -4,9 +4,9 @@
 #
 # Usage: bench-world.sh HEIMDALL OUT DESTINATIONS SAMPLES SETTLE_S IDLE_WINDOW_S IDLE_WINDOWS
 #
-# It builds, from nothing: one fixture key, a provider agent holding it and an empty decoy
-# agent; one loopback fixture sshd; the identity adopted from the agent; DESTINATIONS managed
-# destinations (hmb000, hmb001, ...), all pointing at that sshd; the projection applied; one
+# It builds, from nothing: fixture keys, provider agents holding them (each adopted agent behind a
+# request-logging proxy) and an empty decoy agent; one loopback fixture sshd; identities adopted
+# from the agents; DESTINATIONS destinations (hmb000, ...), all at that sshd; the projection; one
 # profile holding the first destination; the runtime started; and one owner-approved grant
 # for that profile, so later ensures are already authorized. Then bench.py measures.
 # Nothing leaves the container (--network none); every key is generated here and discarded.
@@ -56,11 +56,14 @@ on_pty() { local o=$1; shift; python3 -I "$lib/pty-answer.py" "$o" yes 120 -- "$
 
 ssh-keygen -q -t ed25519 -N '' -C hm-m08-bench-k0 -f "$S/k0" </dev/null >/dev/null 2>&1 || fail keygen
 mkdir -m 700 "$S/agent-home" "$S/decoy-home"
-HOME="$S/agent-home" ssh-agent -D -a "$S/agent.sock" </dev/null >/dev/null 2>&1 &
+# The provider agent itself listens on agent0.sock; the identity is adopted from agent.sock, a
+# 0 ms request-logging proxy in front of it (started below), so every adopted agent is monitored
+# for unrequested polls (review M09 RC-02), not only the slow one.
+HOME="$S/agent-home" ssh-agent -D -a "$S/agent0.sock" </dev/null >/dev/null 2>&1 &
 echo $! >"$S/agent.pid"
 HOME="$S/decoy-home" ssh-agent -D -a "$S/decoy.sock" </dev/null >/dev/null 2>&1 &
-i=0; while [ $i -lt 100 ] && { [ ! -S "$S/agent.sock" ] || [ ! -S "$S/decoy.sock" ]; }; do sleep 0.1; i=$((i + 1)); done
-SSH_AUTH_SOCK="$S/agent.sock" ssh-add -q "$S/k0" </dev/null >/dev/null 2>&1 || fail ssh-add
+i=0; while [ $i -lt 100 ] && { [ ! -S "$S/agent0.sock" ] || [ ! -S "$S/decoy.sock" ]; }; do sleep 0.1; i=$((i + 1)); done
+SSH_AUTH_SOCK="$S/agent0.sock" ssh-add -q "$S/k0" </dev/null >/dev/null 2>&1 || fail ssh-add
 # The slow provider for the background work: a second key in a second agent, reached only through
 # a proxy that holds every request BG_DELAY_MS before forwarding it (agent-delay.py).
 ssh-keygen -q -t ed25519 -N '' -C hm-m08-bench-k1 -f "$S/k1" </dev/null >/dev/null 2>&1 || fail keygen1
@@ -68,17 +71,21 @@ mkdir -m 700 "$S/agent1-home"
 HOME="$S/agent1-home" ssh-agent -D -a "$S/agent1.sock" </dev/null >/dev/null 2>&1 &
 i=0; while [ $i -lt 100 ] && [ ! -S "$S/agent1.sock" ]; do sleep 0.1; i=$((i + 1)); done
 SSH_AUTH_SOCK="$S/agent1.sock" ssh-add -q "$S/k1" </dev/null >/dev/null 2>&1 || fail ssh-add1
+# proxy NAME UPSTREAM KEY DELAY_MS: start agent-delay.py on $S/NAME.sock in front of UPSTREAM.
 # The proxy relays only to this run's own fixture agent (review M08-W2-R06): the agent at the
-# upstream must hold exactly the key generated above, and the proxy itself refuses an upstream
-# that is not a socket of this account inside the run's scratch directory.
-upstream="$S/agent1.sock"
-[ "$(SSH_AUTH_SOCK="$upstream" ssh-add -l 2>/dev/null | awk '{print $2}')" = "$(ssh-keygen -lf "$S/k1.pub" | awk '{print $2}')" ] \
-    || fail "the delaying proxy's upstream is not the agent this run started"
-# Its request log is the idle-polling counter for the agent side (spec section 15.1): one line per
+# upstream must hold exactly the key generated for it, and the proxy itself refuses an upstream
+# that is not a socket of this account inside the run's scratch directory. Its request log,
+# $S/NAME.requests, is that agent's idle-polling counter (spec section 15.1): one line per
 # connection and per request it relays.
-python3 -I /src/tools/benchmarks/m08/agent-delay.py "$S/slow.sock" "$upstream" "${BG_DELAY_MS:-500}" "$S" "$S/agent-delay.requests" </dev/null >"$S/agent-delay.err" 2>&1 &
-i=0; while [ $i -lt 100 ] && [ ! -S "$S/slow.sock" ]; do sleep 0.1; i=$((i + 1)); done
-[ -S "$S/slow.sock" ] || fail "the delaying proxy did not start"
+proxy() {
+    [ "$(SSH_AUTH_SOCK="$2" ssh-add -l 2>/dev/null | awk '{print $2}')" = "$(ssh-keygen -lf "$3" | awk '{print $2}')" ] \
+        || fail "the $1 proxy's upstream is not the agent this run started"
+    python3 -I /src/tools/benchmarks/m08/agent-delay.py "$S/$1.sock" "$2" "$4" "$S" "$S/$1.requests" </dev/null >"$S/$1-proxy.err" 2>&1 &
+    i=0; while [ $i -lt 100 ] && [ ! -S "$S/$1.sock" ]; do sleep 0.1; i=$((i + 1)); done
+    [ -S "$S/$1.sock" ] || fail "the $1 proxy did not start"
+}
+proxy agent "$S/agent0.sock" "$S/k0.pub" 0
+proxy slow "$S/agent1.sock" "$S/k1.pub" "${BG_DELAY_MS:-500}"
 { printf 'restrict '; cat "$S/k0.pub"; printf 'restrict '; cat "$S/k1.pub"; } >"$S/authorized_keys"
 hm2_sshd_start "$S/sshd" "$S/authorized_keys" "$S/sshd.log" || fail "sshd: $HM2_SSHD_WHY"
 port=$HM2_SSHD_PORT
@@ -175,5 +182,6 @@ printf '{"phase":"world","state":"READY","destinations":%s}\n' "$dests" >"$out/s
 exec python3 -I /src/tools/benchmarks/m08/bench.py --heimdall "$HM" --control "$control" --environment "$environment" \
     --profile bench --work-id bench-work --request-id bench-r0 --project "$proj" --slow-profile slow --bg-delay-ms "${BG_DELAY_MS:-500}" ${BENCH_CAPTURE:+--capture} --out "$out" --samples "$samples" --destinations "$dests" \
     --settle "$settle" --idle-window "$window" --idle-windows "$windows" \
-    --sshd-log "$S/sshd.log" --agent-log "$S/agent-delay.requests" \
-    --control-ssh-sock "$S/decoy.sock" --control-sign-sock "$S/slow.sock" --control-sign-key "$S/k1.pub"
+    --sshd-log "$S/sshd.log" --control-ssh-sock "$S/decoy.sock" \
+    --agent-proxy agent "$S/agent.sock" "$S/agent.requests" "$S/k0.pub" \
+    --agent-proxy slow "$S/slow.sock" "$S/slow.requests" "$S/k1.pub"

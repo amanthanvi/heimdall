@@ -341,6 +341,18 @@ def self_test():
             ("a row without its platform", {k: v for k, v in base.items() if k != "platform"},
              "needs the row's platform"),
         )
+        # ⟨W-RC1, RC-06⟩ The support cases run here, before journey.json is overwritten for the
+        # gate cases below: a candidate row (candidate commit `sha`, the fixture's build).
+        records = Records(root)
+        for name, row, error in support:
+            try:
+                evidence_fields(row, records, limits, sha)
+            except ValueError as exc:
+                if not error or error not in str(exc):
+                    raise ValueError(f"self-test {name}: {exc}") from exc
+            else:
+                if error:
+                    raise ValueError(f"self-test {name}: unexpected acceptance")
         # ⟨M08 W4-RF4; ruling on W4B-10⟩ The gate overrides: draft rows (no candidate commit).
         draft = {k: v for k, v in base.items() if k not in ("candidate", "candidate_label")}
         draft["draft"] = [{"record": "valid.json"}]

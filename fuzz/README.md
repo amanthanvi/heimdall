@@ -23,10 +23,35 @@ bound or invariant, so a violation is a crash the campaign reports (ADR-0014 §2
 
 - **Not part of the workspace.** `fuzz/Cargo.toml` has its own empty `[workspace]` table and
   its own `Cargo.lock`. The product's toolchain pin and lock file are untouched.
-- **Built and run only in a container** (`run-campaign.sh`): `debian:13-slim`, the pinned
-  nightly, cargo-fuzz 0.13.2, libfuzzer-sys 0.4.13. The repository is mounted read-only; the
-  nightly, the crates, the build directory and the corpus live in the Docker volume
-  `hm-m08-fuzz`, removed with `run-campaign.sh clean`. `setup` uses the network; `run` has none.
+- **Built and run only in a container** (`run-campaign.sh`): the image `image/Dockerfile`
+  builds (the pinned `debian:13-slim` digest plus `ca-certificates`, `curl`, `build-essential`
+  and `lld`), the pinned nightly, cargo-fuzz 0.13.2, libfuzzer-sys 0.4.13. The repository is
+  mounted read-only; the nightly, the crates, the build directory and the corpus live in the
+  Docker volume `hm-m08-fuzz`, removed with the image by `run-campaign.sh clean`. `setup` uses
+  the network; `run` and `campaign` have none.
+- **`Cargo.lock` follows the root lock.** Every crate it shares with the workspace's
+  `Cargo.lock` must have the same version, source and checksum; `check-lock.sh` checks it and
+  `run-campaign.sh` runs it before `setup`, `run` and `campaign` and after setup's build, and
+  refuses on a difference. After a change to the root lock, regenerate this one from it: copy
+  the root `Cargo.lock` here, let the pinned nightly resolve (`cargo +nightly-2026-11-15 tree
+  --manifest-path fuzz/Cargo.toml`, online, which drops the crates the fuzz crate does not use
+  and adds libfuzzer-sys and its own dependencies), and keep the fuzz-only crates at their
+  versions (`cargo update -p <crate> --precise <version>`).
+- **remote_join runs with no ASan quarantine** (`ASAN_BY_TARGET` in `run-campaign.sh`,
+  `quarantine_size_mb=0`; every other target keeps ASan's defaults; `-rss_limit_mb=1024` stays
+  for every target). At C3, remote_join's closing run stopped at the 1024 MB limit while
+  loading its corpus (25,568 files, 104 MB): live heap 42 MB, quarantine 260 MB, and every
+  allocation site in libFuzzer's own corpus load, none in the target or product code; with
+  the quarantine off the same load peaked at 115 MB
+  (`tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt`). Measured at W-RC1 on a
+  synthetic corpus of C3's shape (fixed-seed random bytes plus the seeds), replayed with
+  `-runs=0` at the harness's flags: ASan's default 519 MB; `quarantine_size_mb=64` 378 MB, `=32`
+  with `allocator_release_to_os_interval_ms=500` 335 MB, `=16` 312 MB; `=0` 68 MB. A bounded
+  quarantine removes only part of the growth, so no bound is shown to keep the real corpus's
+  load under the limit; only none is (115 MB at C3). It is set for remote_join only, the target
+  with that evidence, so the other targets' sanitizer settings and their C3 records stay
+  comparable. The cost is that ASan's use-after-free check on remote_join no longer delays
+  reuse of freed memory; the code it reaches is safe Rust (the workspace denies `unsafe_code`).
 - **A finding is not evidence until it is reproduced on the pinned stable toolchain** as a
   regression test under `tests/adversarial/`. Crash inputs are hostile bytes: copy them out
   with `run-campaign.sh crashes <dir>` into a directory of their own.
@@ -35,9 +60,18 @@ bound or invariant, so a violation is a crash the campaign reports (ADR-0014 §2
   - **"No new coverage" means no new edge** (libFuzzer's `cov`), ruled by the orchestrator on
     2026-11-23 (review M08-W1-R08(b)): the plan's coverage counter. Features (`ft`) and corpus
     entries are recorded beside it and may still grow.
-  - **CPU-hours are wall-clock seconds of one target.** Two targets run at a time in a
-    container capped at 2 CPUs, so a target's second of `-max_total_time` is about one
-    CPU-second (R08(e)).
+  - **CPU-hours are wall-clock seconds of one target.** Three single-process targets run at a
+    time in a container capped at 3 CPUs (two in 2 CPUs before W-RC1), so a target's second of
+    `-max_total_time` is about one CPU-second (R08(e)).
+  - **`run-campaign.sh campaign` drives the rule per target** (W-RC1): a first run of 7200 s
+    (less any time already counted on the build), then 1800 s runs until one gains no edge, or
+    until the counted total reaches 28,800 s (the ceiling; the last run is shortened to end
+    there). The first run never closes the rule by itself. A finding, or a run that exits
+    non-zero, stops that target; it is reported and not continued, and the others go on. Each
+    decision is a line in the volume's `out/campaign.txt`, each run's log is kept under
+    `out/history/`, and the report afterwards has the format the C3 records parsed. Rerun, it
+    resumes from `results.txt`. It counts the current build's runs only (not
+    `accounting.txt`'s declared earlier runs).
   - **Time counts per build** (R08(a)). Setup records a build identity: a SHA-256 over every
     file of the workspace crates the fuzz crate links, its manifest, lock file and targets,
     and (since W2.1, review M08-W2-R03) the workspace's root `Cargo.toml` and `Cargo.lock`, the

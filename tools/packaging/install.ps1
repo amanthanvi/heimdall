@@ -333,8 +333,114 @@ function Settle-InterruptedRollback {
     Say "finished an interrupted rollback: the pair it replaced is kept under the .previous names"
 }
 
+# T03C-01-BEGIN
+# The prefix must be protected from other accounts before this script runs anything in it
+# (the runtime query starts the installed executable) or writes there (review M09-T03C-01).
+# Checked, before anything else touches the prefix:
+#   - the prefix, and each directory above it up to (not including) your profile directory
+#     or the drive root, both as given and with its junctions and links resolved: owned by
+#     you, SYSTEM, Administrators or TrustedInstaller, and no access rule that applies to it
+#     lets any other account write, delete, or change its permissions or owner;
+#   - the prefix itself is not a junction, link or other reparse point (Assert-Names);
+#   - an installed executable (heimdall.exe, heimdall.previous.exe): owned by you, SYSTEM,
+#     Administrators or TrustedInstaller, and no other account may write it.
+# Deny rules are not counted in your favour. A run under PowerShell 7 on macOS or Linux
+# checks the owner and the mode bits instead (the self-test's rehearsal there).
+$script:onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
+if ($script:onWindows) {
+    $script:meSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    # SYSTEM, Administrators, TrustedInstaller.
+    $script:systemSids = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+    # WriteData/CreateFiles, AppendData/CreateDirectories, DeleteSubdirectoriesAndFiles,
+    # Delete, ChangePermissions, TakeOwnership, GENERIC_ALL, GENERIC_WRITE.
+    $script:writeMask = [int64]0x500D0046
+} else {
+    $script:meName = [System.Environment]::UserName
+}
+$script:createdPrefix = $false
+function Refuse-Unsafe([string]$m) {
+    # A prefix this run created and that turned out unsafe (an inherited rule) is removed
+    # again, empty as it was made.
+    if ($script:createdPrefix) { try { [System.IO.Directory]::Delete($Prefix, $false) } catch { } }
+    Die "$m This script runs and replaces the executable there, so it installs only into a directory that you own and that no other account can write, below directories that are the same (the default prefix is). Choose another -Prefix, or remove the other accounts' access. Nothing was changed."
+}
+# Check one entry. Role: prefix, ancestor or executable.
+function Test-Entry([string]$p, [string]$role) {
+    $k = Kind $p
+    if ($k -eq 'absent') { return }
+    if ($k -eq 'link' -and $role -ne 'ancestor') { Refuse-Unsafe "$p is a junction, link or other reparse point." }
+    if ($script:onWindows) {
+        try {
+            $sections = [System.Security.AccessControl.AccessControlSections]'Owner, Access'
+            $fsi = if ($k -eq 'file') { [System.IO.FileInfo]::new($p) } else { [System.IO.DirectoryInfo]::new($p) }
+            $acl = if ($PSVersionTable.PSEdition -eq 'Desktop') { $fsi.GetAccessControl($sections) } else { [System.IO.FileSystemAclExtensions]::GetAccessControl($fsi, $sections) }
+            $owner = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+            $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+        } catch { Die "cannot read the owner and permissions of $p ($($_.Exception.GetType().Name)). Nothing was changed." }
+        $ownerOk = ($owner -eq $script:meSid) -or ($script:systemSids -contains $owner)
+        if (-not $ownerOk) { Refuse-Unsafe "$p is owned by another account ($owner)." }
+        foreach ($r in $rules) {
+            if ($r.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
+            if ($r.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+            $sid = $r.IdentityReference.Value
+            # OWNER RIGHTS (S-1-3-4) is the owner, checked above.
+            if ($sid -eq $script:meSid -or $sid -eq 'S-1-3-4' -or ($script:systemSids -contains $sid)) { continue }
+            if (([int64]$r.FileSystemRights -band $script:writeMask) -ne 0) { Refuse-Unsafe "$p can be written by another account ($sid)." }
+        }
+    } else {
+        try { $item = Get-Item -LiteralPath $p -Force; $mode = [string]$item.UnixMode; $user = [string]$item.User }
+        catch { Die "cannot inspect $p ($($_.Exception.GetType().Name)). Nothing was changed." }
+        $ownerOk = ($user -ceq $script:meName) -or ($user -ceq 'root')
+        if (-not $ownerOk) { Refuse-Unsafe "$p is owned by another account ($user)." }
+        if ($k -eq 'link') { return }
+        if ($mode.Length -lt 10) { Die "cannot inspect $p (mode '$mode'). Nothing was changed." }
+        if ($mode[5] -eq 'w' -or $mode[8] -eq 'w') {
+            # A root-owned sticky directory above the prefix (as /tmp): others can add names, not replace ours.
+            if (-not ($role -eq 'ancestor' -and $user -ceq 'root' -and $mode[0] -eq 'd' -and ($mode[9] -eq 't' -or $mode[9] -eq 'T'))) { Refuse-Unsafe "$p can be written by other accounts (mode $mode)." }
+        }
+    }
+}
+# Said when a write in the prefix is refused: an earlier install from an elevated prompt
+# leaves files owned by SYSTEM or Administrators.
+function Permission-Hint($err) {
+    $e = $err.Exception; while ($e -and -not ($e -is [System.UnauthorizedAccessException])) { $e = $e.InnerException }
+    if ($e) { return " If $Prefix or the files in it belong to SYSTEM or Administrators (an earlier install from an elevated prompt), run this script again from an elevated prompt, or remove those files yourself and run it again." }
+    return ""
+}
+function Same-Path([string]$a, [string]$b) {
+    if (-not $a -or -not $b) { return $false }
+    $a = $a.TrimEnd('\', '/'); $b = $b.TrimEnd('\', '/')
+    if ($script:onWindows) { return $a -ieq $b } else { return $a -ceq $b }
+}
+# p (as role), then each directory above it, until the profile directory or the root.
+function Walk-Up([string]$p, [string]$role) {
+    $profileDir = if ($script:onWindows) { $env:USERPROFILE } else { $env:HOME }
+    $d = [System.IO.DirectoryInfo]::new($p)
+    while ($null -ne $d) {
+        if ($role -ne 'prefix' -and ($null -eq $d.Parent -or (Same-Path $d.FullName $profileDir))) { return }
+        Test-Entry $d.FullName $role
+        $role = 'ancestor'; $d = $d.Parent
+    }
+}
+function Assert-SafePrefix {
+    $full = [System.IO.Path]::GetFullPath($Prefix)
+    Walk-Up $full 'prefix'
+    # The same directories with their links resolved.
+    $real = Resolve-Final $full
+    if (-not (Same-Path $real $full)) { Walk-Up $real 'prefix' }
+}
+# T03C-01-END
+
 Assert-Names
-if ((Kind $Prefix) -eq 'absent') { [void][System.IO.Directory]::CreateDirectory($Prefix) }
+Assert-SafePrefix
+if ((Kind $Prefix) -eq 'absent') { [void][System.IO.Directory]::CreateDirectory($Prefix); $script:createdPrefix = $true }
+# T03C-01-AFTER-BEGIN
+# Once it exists (it may have been created just now, with inherited rules), again, with an
+# installed executable.
+Assert-SafePrefix
+foreach ($p in $cur, $prev) { if ((Kind $p) -eq 'file') { Test-Entry $p 'executable' } }
+$script:createdPrefix = $false
+# T03C-01-AFTER-END
 
 if ($Rollback) {
     Settle-InterruptedRollback
@@ -378,9 +484,9 @@ if ($Rollback) {
         if ((Kind $swap) -ne 'absent') { Move-Recorded $swap $prev "rc1" }
         if ((Kind $swapH) -ne 'absent') { Move-Recorded $swapH $prevH "rc2" }
     } catch {
-        $why = $_.Exception.Message
+        $why = $_.Exception.Message; $hint = Permission-Hint $_
         Undo-Recorded
-        Die "the rollback failed and every step of it was undone, executable and helper together: $why"
+        Die "the rollback failed and every step of it was undone, executable and helper together: $why$hint"
     }
     Say "the previous pair is back at $cur; the pair it replaced is now under the .previous names"
     Say "if it reports that the state is newer than it understands, see docs\operations\recovery.md"
@@ -534,13 +640,13 @@ try {
     if ($stageHelper) { Move-Recorded $newH $curH "4b" }
     if ((Kind $mark) -eq 'file') { [System.IO.File]::Delete($mark) }
 } catch {
-    $why = $_.Exception.Message
+    $why = $_.Exception.Message; $hint = Permission-Hint $_
     Undo-Recorded
     if ((Kind $mark) -eq 'file') { [System.IO.File]::Delete($mark) }
     if ((Kind $new) -eq 'file') { [System.IO.File]::Delete($new) }
     Remove-OwnedHelper $newH
-    if (-not $update) { Die "the helper repair failed: $why. The executable is unchanged; the helper may now be missing. Run this script again to repair it." }
-    Die "the update failed and was undone, executable and helper together (an older .previous pair, if there was one, had already been discarded): $why"
+    if (-not $update) { Die "the helper repair failed: $why. The executable is unchanged; the helper may now be missing. Run this script again to repair it.$hint" }
+    Die "the update failed and was undone, executable and helper together (an older .previous pair, if there was one, had already been discarded): $why$hint"
 }
 
 Say "installed $cur"

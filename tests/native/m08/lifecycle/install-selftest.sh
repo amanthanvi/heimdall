@@ -12,7 +12,9 @@
 set -u
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)
 T=$(mktemp -d "${TMPDIR:-/tmp}/hm-install-selftest.XXXXXX")
-trap 'rm -rf -- "$T"' EXIT
+# A second directory directly under /tmp, for the root-owned sticky directory case (T03C-01).
+ST=$(mktemp -d /tmp/hm-install-sticky.XXXXXX)
+trap 'rm -rf -- "$T" "$ST"' EXIT
 bad=0
 ok() { echo "ok   $1"; }
 no() { echo "FAIL $1"; bad=1; }
@@ -167,7 +169,8 @@ check "a rollback interrupted before its replace: the rerun keeps v2 current and
 # the installed executable is alive (the product says that for an unreachable endpoint too).
 A=$T/prefix-alive
 sh "$T/a1/install.sh" --prefix "$A" >/dev/null 2>&1
-printf '#!/bin/sh\n# fake heimdall 1.0.0 that also stays alive\ncase "$*" in *"service status"*) echo %s ;; *stay*) sleep 30 ;; *) echo "heimdall 1.0.0" ;; esac\n' "'$NONE'" >"$A/heimdall"
+printf '#!/bin/sh\n# fake heimdall 1.0.0 that also stays alive\ncase "$*" in *"service status"*) echo %s ;; *stay*) sleep 600 ;; *) echo "heimdall 1.0.0" ;; esac\n' "'$NONE'" >"$A/heimdall"
+# (It stays alive until it is stopped below: the cases between take longer on a loaded host.)
 "$A/heimdall" stay &
 alive=$!
 sleep 1
@@ -179,10 +182,11 @@ check "--assume-stopped does not override a live process" '[ "$rc" = 1 ] && grep
 # prefix that is a symbolic link to the install directory.
 (cd "$T" && sh "$T/a2/install.sh" --prefix "prefix-alive" --assume-stopped) >"$T/oa3" 2>&1; rc=$?
 check "R06: a relative --prefix still finds the live process" '[ "$rc" = 1 ] && grep -q "a process started from" "$T/oa3" && [ ! -e "$A/heimdall.previous" ]'
-ln -s "$A" "$T/prefix-alive-link"
-sh "$T/a2/install.sh" --prefix "$T/prefix-alive-link" --assume-stopped >"$T/oa4" 2>&1; rc=$?
+# (A link above the prefix: a prefix that is itself a link is refused, review M09-T03C-01.)
+ln -s "$T" "$T/up-link"
+sh "$T/a2/install.sh" --prefix "$T/up-link/prefix-alive" --assume-stopped >"$T/oa4" 2>&1; rc=$?
 check "R06: a --prefix through a symbolic link still finds the live process" '[ "$rc" = 1 ] && grep -q "a process started from" "$T/oa4" && [ ! -e "$A/heimdall.previous" ]'
-rm -f "$T/prefix-alive-link"
+rm -f "$T/up-link"
 # Review M08-W2-R04: the installed file moved away (or deleted) while the process it started
 # still runs. `-ef` has nothing to compare; the path the process shows still matches.
 mv "$A/heimdall" "$A/heimdall.moved"
@@ -191,7 +195,7 @@ check "W2-R04: with the installed file moved away, its live process still refuse
 (cd "$T" && sh "$T/a2/install.sh" --prefix "prefix-alive" --assume-stopped) >"$T/oa6" 2>&1; rc=$?
 check "W2-R04: and so does a relative --prefix to the same directory" '[ "$rc" = 1 ] && grep -q "a process started from" "$T/oa6" && [ ! -e "$A/heimdall" ]'
 mv "$A/heimdall.moved" "$A/heimdall"
-kill "$alive" 2>/dev/null; wait "$alive" 2>/dev/null
+pkill -P "$alive" 2>/dev/null; kill "$alive" 2>/dev/null; wait "$alive" 2>/dev/null
 sh "$T/a2/install.sh" --prefix "$A" >/dev/null 2>&1; rc=$?
 check "once that process has ended, the update proceeds" '[ "$rc" = 0 ] && [ "$("$A/heimdall")" = "heimdall 2.0.0" ]'
 
@@ -207,6 +211,59 @@ done
 # --- R10: a prefix that looks like an option.
 (cd "$T" && mkdir dash && cd dash && sh "$T/a1/install.sh" --prefix -x >"$T/od" 2>&1); rc=$?
 check "R10: a prefix beginning with a dash is a directory, not an option" '[ "$rc" = 0 ] && [ "$("$T/dash/-x/heimdall")" = "heimdall 1.0.0" ]'
+
+# --- M09-T03C-01: a prefix that another account could write is refused before anything in it
+# runs or is written. This host has no second account, so "another account" is the mode bits
+# (group or others may write); ownership by another account is not exercised here.
+# The installed "executable" records that it was run.
+unsafe_case() { # unsafe_case NAME PREFIX [ARGS]: install a2 into PREFIX, whose heimdall records a run
+    local name=$1 pfx=$2; shift 2
+    printf '#!/bin/sh\ntouch "%s"\necho %s\n' "$T/ran-$name" "'$NONE'" >"$pfx/heimdall"; chmod 0755 "$pfx/heimdall"
+    before=$(cd "$pfx" && ls -A | sort | tr '\n' ' ')
+    sh "$T/a2/install.sh" --prefix "$pfx" "$@" >"$T/ou-$name" 2>&1; rc=$?
+    after=$(cd "$pfx" && ls -A | sort | tr '\n' ' ')
+}
+S1=$T/prefix-o+w; mkdir -p "$S1"; chmod 0757 "$S1"
+unsafe_case ow "$S1"
+check "T03C-01: a prefix writable by others is refused; its executable never runs and nothing is written" '[ "$rc" = 1 ] && grep -q "can be written by other accounts" "$T/ou-ow" && [ ! -e "$T/ran-ow" ] && [ "$before" = "$after" ]'
+S2=$T/shared-g+w; mkdir -p "$S2/prefix"; chmod 0775 "$S2"
+unsafe_case gw "$S2/prefix"
+check "T03C-01: a directory above the prefix that the group may write is refused the same way" '[ "$rc" = 1 ] && grep -q "shared-g+w can be written by its group" "$T/ou-gw" && grep -q "chmod g-w"  "$T/ou-gw" && [ ! -e "$T/ran-gw" ] && [ "$before" = "$after" ]'
+S3=$T/prefix-exe-o+w; mkdir -p "$S3"
+printf '#!/bin/sh\ntouch "%s"\necho %s\n' "$T/ran-exe" "'$NONE'" >"$S3/heimdall"; chmod 0757 "$S3/heimdall"
+sh "$T/a2/install.sh" --prefix "$S3" >"$T/ou-exe" 2>&1; rc=$?
+check "T03C-01: an installed executable writable by others is refused before it is run" '[ "$rc" = 1 ] && grep -q "heimdall can be written by other accounts" "$T/ou-exe" && [ ! -e "$T/ran-exe" ] && [ ! -e "$S3/.heimdall.new" ] && [ ! -e "$S3/heimdall.previous" ]'
+S4=$T/prefix-o+w-rb; mkdir -p "$S4"; echo old >"$S4/heimdall.previous"; chmod 0757 "$S4"
+unsafe_case rb "$S4" --rollback
+check "T03C-01: a rollback into such a prefix is refused too, and runs nothing" '[ "$rc" = 1 ] && grep -q "can be written by other accounts" "$T/ou-rb" && [ ! -e "$T/ran-rb" ] && [ "$before" = "$after" ]'
+ln -s "$T/prefix" "$T/prefix-is-link"
+sh "$T/a2/install.sh" --prefix "$T/prefix-is-link" >"$T/ou-ln" 2>&1; rc=$?
+check "T03C-01: a prefix that is itself a symbolic link is refused" '[ "$rc" = 1 ] && grep -q "prefix-is-link is a symbolic link" "$T/ou-ln"'
+rm -f "$T/prefix-is-link"
+sh "$T/a1/install.sh" --prefix "$ST/p" >"$T/ou-st" 2>&1; rc=$?
+check "T03C-01: the root-owned sticky /tmp above the prefix is accepted (through its link on macOS)" '[ "$rc" = 0 ] && [ "$("$ST/p/heimdall")" = "heimdall 1.0.0" ]'
+S5=$T/sticky; mkdir -p "$S5"; chmod 1777 "$S5"
+sh "$T/a1/install.sh" --prefix "$S5/p" >"$T/ou-st2" 2>&1; rc=$?
+check "T03C-01: a sticky directory writable by all that is NOT root's is refused" '[ "$rc" = 1 ] && grep -q "sticky can be written by other accounts" "$T/ou-st2" && [ ! -e "$S5/p" ]'
+# Group-writable directories on Linux: accepted only when the group's one member is this user
+# (OpenSSH's user-group-modes rule; ruling Q1). The script finds uname and getent on PATH, so
+# shims stand in for Linux and its account database: uname -s says Linux, and getent prints
+# the group and passwd lines the case writes. Other uname calls go to the real one.
+GS=$T/gshim; mkdir -p "$GS"
+printf '#!/bin/sh\ncase "$1" in -s) echo Linux ;; *) exec /usr/bin/uname "$@" ;; esac\n' >"$GS/uname"
+printf '#!/bin/sh\ncase "$1" in group) cat "%s/group" ;; passwd) cat "%s/passwd" ;; *) exit 2 ;; esac\n' "$GS" "$GS" >"$GS/getent"
+chmod 0755 "$GS/uname" "$GS/getent"
+G1=$T/grp-ok; mkdir -p "$G1"; chmod 0775 "$G1"; ggid=$(ls -ldn "$G1" | awk '{ print $4 }')
+printf 'mygroup:*:%s:\n' "$ggid" >"$GS/group"
+printf '%s:*:%s:%s::/nonexistent:/bin/sh\nroot:*:0:0::/root:/bin/sh\n' "$(id -un)" "$(id -u)" "$ggid" >"$GS/passwd"
+PATH="$GS:$PATH" sh "$T/a1/install.sh" --prefix "$G1/p" >"$T/ou-g1" 2>&1; rc=$?
+check "T03C-01 (Linux rule): a group-writable directory whose group has you as its one member is accepted" '[ "$rc" = 0 ] && [ "$("$G1/p/heimdall")" = "heimdall 1.0.0" ]'
+G2=$T/grp-two; mkdir -p "$G2"; chmod 0775 "$G2"; ggid=$(ls -ldn "$G2" | awk '{ print $4 }')
+printf 'mygroup:*:%s:%s,another\n' "$ggid" "$(id -un)" >"$GS/group"
+PATH="$GS:$PATH" sh "$T/a1/install.sh" --prefix "$G2/p" >"$T/ou-g2" 2>&1; rc=$?
+check "T03C-01 (Linux rule): the same with a second member is refused, naming chmod g-w" '[ "$rc" = 1 ] && grep -q "chmod g-w" "$T/ou-g2" && [ ! -e "$G2/p" ]'
+S6=$T/umask; (umask 002 && sh "$T/a1/install.sh" --prefix "$S6/a/b") >"$T/ou-um" 2>&1; rc=$?
+check "T03C-01: directories it creates are not group-writable under umask 002, and the install succeeds" '[ "$rc" = 0 ] && [ "$(ls -ld "$S6/a" | cut -c6)" = - ] && [ "$("$S6/a/b/heimdall")" = "heimdall 1.0.0" ]'
 
 echo "install-selftest: $([ $bad = 0 ] && echo PASS || echo FAIL)"
 exit $bad

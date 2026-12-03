@@ -52,12 +52,14 @@ What it measures, each with at least SAMPLES samples (a floor) and P50/P95:
                      runtime's CPU time as a share of one core, and its resident set size.
                      Over the same windows, the unrequested polls (spec section 15.1 "no
                      unrequested active credential/network probe"): the connections the
-                     fixture sshd accepted ("Connection from" in its LogLevel VERBOSE log) and
-                     the requests the agent proxy relayed (its request log), as
-                     idle.unrequested_polls = {"sshd": n, "agent_proxy": m}. Then the positive
-                     control: one requested ssh login (sshd) and one requested signature
-                     through the proxy (agent_proxy), each counter's delta recorded, so a
-                     counter that cannot see an event never reads as a pass.
+                     fixture sshd accepted ("Connection from" in its LogLevel VERBOSE log) and,
+                     for EVERY adopted agent (each behind its own agent-delay.py proxy, review
+                     M09 RC-02), the connections and requests its proxy relayed (its request
+                     log), as idle.unrequested_polls = {"sshd": n, "agent_proxy_<name>": m, ...}.
+                     Then the positive control: one requested ssh login (sshd) and one requested
+                     signature through each proxy, each counter's exit, delta and
+                     connections_delta recorded, so a counter that cannot see an event never
+                     reads as a pass.
 The output is OUT/bench.json. A sample that errors is counted as an error, never dropped
 silently.
 """
@@ -457,8 +459,8 @@ class Bench:
 
     # ---- idle polling (spec section 15.1)
     def poll_counts(self):
-        """(sshd connections accepted, agent proxy connections, agent proxy requests) so far;
-        a counter that cannot be read is None."""
+        """{"sshd": (connections accepted, same), "agent_proxy_<name>": (connections, requests)}
+        so far, one entry per proxied agent; a counter that cannot be read is (None, None)."""
         def lines(path):
             try:
                 with open(path, encoding="utf-8", errors="replace") as fh:
@@ -466,40 +468,53 @@ class Bench:
             except OSError:
                 return None
         sshd = lines(self.a.sshd_log)
-        agent = lines(self.a.agent_log) if os.path.exists(self.a.agent_log) else []
-        return (None if sshd is None else sum("Connection from" in line for line in sshd),
-                None if agent is None else sum(line.endswith(" conn") for line in agent),
-                None if agent is None else sum(" req " in line for line in agent))
+        n = None if sshd is None else sum("Connection from" in line for line in sshd)
+        counts = {"sshd": (n, n)}
+        for name, _sock, log, _key in self.a.agent_proxy:
+            agent = lines(log) if os.path.exists(log) else []
+            counts[f"agent_proxy_{name}"] = (None, None) if agent is None else (
+                sum(line.endswith(" conn") for line in agent), sum(" req " in line for line in agent))
+        return counts
+
+    @staticmethod
+    def delta(before, after, i):
+        return None if None in (before[i], after[i]) else after[i] - before[i]
 
     def positive_control(self):
         """One requested event per counter, after the idle windows: an ordinary ssh login to the
-        first destination (the fixture sshd accepts a connection) and one signature through the
-        proxy (ssh-keygen -Y sign with the agent's key). Each counter's delta is recorded."""
+        first destination (the fixture sshd accepts a connection) and one signature through each
+        agent proxy (ssh-keygen -Y sign with that agent's key). Each counter's exit, request delta
+        and connection delta are recorded."""
         out = {}
         before = self.poll_counts()
         env = dict(os.environ, SSH_AUTH_SOCK=self.a.control_ssh_sock)
         p = subprocess.run(["ssh", "-o", "BatchMode=yes", "hmb000", "true"], env=env,
                            stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
         time.sleep(1)
-        mid = self.poll_counts()
-        out["sshd"] = {"operation": "ssh -o BatchMode=yes hmb000 true (requested)", "exit": p.returncode,
-                       "delta": None if None in (before[0], mid[0]) else mid[0] - before[0]}
-        msg = os.path.join(self.a.out, "control-message")
-        with open(msg, "w", encoding="utf-8") as fh:
-            fh.write("hm-m08 bench positive control\n")
-        env = dict(os.environ, SSH_AUTH_SOCK=self.a.control_sign_sock)
-        p = subprocess.run(["ssh-keygen", "-Y", "sign", "-n", "hm-m08-bench", "-f", self.a.control_sign_key, msg],
-                           env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
-        time.sleep(1)
         after = self.poll_counts()
-        for path in (msg, msg + ".sig"):
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
-        out["agent_proxy"] = {"operation": "ssh-keygen -Y sign through the proxy (requested)", "exit": p.returncode,
-                              "delta": None if None in (mid[2], after[2]) else after[2] - mid[2],
-                              "connections_delta": None if None in (mid[1], after[1]) else after[1] - mid[1]}
+        out["sshd"] = {"operation": "ssh -o BatchMode=yes hmb000 true (requested)", "exit": p.returncode,
+                       "delta": self.delta(before["sshd"], after["sshd"], 0),
+                       "connections_delta": self.delta(before["sshd"], after["sshd"], 0)}
+        msg = os.path.join(self.a.out, "control-message")
+        for name, sock, _log, key in self.a.agent_proxy:
+            provider = f"agent_proxy_{name}"
+            before = after
+            with open(msg, "w", encoding="utf-8") as fh:
+                fh.write("hm-m08 bench positive control\n")
+            env = dict(os.environ, SSH_AUTH_SOCK=sock)
+            p = subprocess.run(["ssh-keygen", "-Y", "sign", "-n", "hm-m08-bench", "-f", key, msg],
+                               env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+            time.sleep(1)
+            after = self.poll_counts()
+            for path in (msg, msg + ".sig"):
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+            out[provider] = {"operation": f"ssh-keygen -Y sign through the {name} agent's proxy (requested)",
+                             "socket": os.path.basename(sock), "exit": p.returncode,
+                             "delta": self.delta(before[provider], after[provider], 1),
+                             "connections_delta": self.delta(before[provider], after[provider], 0)}
         return out
 
     def idle(self):
@@ -519,29 +534,39 @@ class Bench:
             c1, rss, threads = self.proc(pid)
             secs = time.monotonic() - t0
             w1 = self.poll_counts()
-            windows.append({"unrequested": {"sshd": None if None in (w0[0], w1[0]) else w1[0] - w0[0],
-                                            "agent_proxy": None if None in (w0[2], w1[2]) else w1[2] - w0[2],
-                                            "agent_proxy_connections": None if None in (w0[1], w1[1]) else w1[1] - w0[1]},
+            unrequested = {"sshd": self.delta(w0["sshd"], w1["sshd"], 0)}
+            for provider in w0:
+                if provider != "sshd":
+                    unrequested[provider] = self.delta(w0[provider], w1[provider], 1)
+                    unrequested[provider + "_connections"] = self.delta(w0[provider], w1[provider], 0)
+            windows.append({"unrequested": unrequested,
                             "cpu_percent_of_one_core": round((c1 - c0) / hz / secs * 100, 3),
                             "rss_mib": round(rss / 1024, 1) if rss else None, "threads": threads,
                             "seconds": round(secs, 1),
                             "children_not_measured": self.children(pid)})
         polls1 = self.poll_counts()
-        polls = {"sshd": None if None in (polls0[0], polls1[0]) else polls1[0] - polls0[0],
-                 "agent_proxy": None if None in (polls0[2], polls1[2]) else polls1[2] - polls0[2]}
-        proxy_connections = None if None in (polls0[1], polls1[1]) else polls1[1] - polls0[1]
-        # A connection to the proxy with no request in it is still a probe of the provider.
-        if polls["agent_proxy"] is not None and proxy_connections:
-            polls["agent_proxy"] += proxy_connections
+        polls = {"sshd": self.delta(polls0["sshd"], polls1["sshd"], 0)}
+        detail = {}
+        for provider in polls0:
+            if provider == "sshd":
+                continue
+            requests = self.delta(polls0[provider], polls1[provider], 1)
+            connections = self.delta(polls0[provider], polls1[provider], 0)
+            detail[provider + "_connections"] = connections
+            # A connection to a proxy with no request in it is still a probe of the provider.
+            polls[provider] = None if None in (requests, connections) else requests + connections
         control = self.positive_control()
         self.result["idle"] = {"settle_s": self.a.settle, "windows": windows,
                                "unrequested_polls": polls,
-                               "unrequested_polls_detail": {"agent_proxy_connections": proxy_connections},
+                               "unrequested_polls_detail": detail,
                                "positive_control": control,
+                               "agent_proxies": {f"agent_proxy_{name}": os.path.basename(sock)
+                                                 for name, sock, _log, _key in self.a.agent_proxy},
                                "polling_method": "over the idle windows only (after the settle): connections the fixture sshd "
-                                                 "accepted ('Connection from' lines in its LogLevel VERBOSE log) and the requests "
-                                                 "and connections the agent proxy relayed (its request log); then one requested "
-                                                 "event per counter, whose delta must be positive for the row to be measured",
+                                                 "accepted ('Connection from' lines in its LogLevel VERBOSE log) and, for every "
+                                                 "adopted agent, the requests and connections its proxy relayed (its request "
+                                                 "log); then one requested event per counter, whose exit must be 0 and whose "
+                                                 "request and connection deltas must be positive for the row to be measured",
                                "scope": "the runtime process alone (spec section 15.1 'Idle runtime CPU' and 'Idle runtime memory'); "
                                         "its children at each window's end are named, not measured",
                                "memory_method": "VmRSS of the runtime process (/proc/<pid>/status)",
@@ -615,8 +640,11 @@ def main():
     p.add_argument("--settle", type=int, default=600)
     p.add_argument("--idle-window", type=int, default=300)
     p.add_argument("--idle-windows", type=int, default=3)
-    for name in ("--sshd-log", "--agent-log", "--control-ssh-sock", "--control-sign-sock", "--control-sign-key"):
+    for name in ("--sshd-log", "--control-ssh-sock"):
         p.add_argument(name, required=True)
+    # One per adopted agent (review M09 RC-02): its name, the proxy socket the identity was adopted
+    # from, the proxy's request log and the public key it holds (for the positive control).
+    p.add_argument("--agent-proxy", nargs=4, action="append", required=True, metavar=("NAME", "SOCK", "LOG", "KEY"))
     a = p.parse_args()
     if a.samples < 200:
         p.error("--samples is at least 200 (ADR-0014 section 6.1)")

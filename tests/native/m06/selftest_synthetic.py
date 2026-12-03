@@ -1325,15 +1325,15 @@ class FillRunFactsRunCommit(ScratchRepoFill, unittest.TestCase):
 
 class FillRunFactsTestedCommit(ScratchRepoFill, unittest.TestCase):
     """⟨M08 C4⟩ fill-run-facts.py --tested-commit, against a scratch git repository: build_commit is
-    the tested commit only when it is an ancestor of HEAD, the tree is clean and nothing under
-    crates (but crates/testkit), Cargo.toml or Cargo.lock changed since it."""
+    the tested commit only when it is an ancestor of HEAD, the tree is clean and nothing on check
+    A's executable-input list (crates/testkit included, casefolded; W-RC1 RC-05) changed since it."""
 
     def setUp(self):
         super().setUp()
-        # The records head: tests, testkit and evidence only since `tested`.
+        # The records head: tests, evidence and policy files only since `tested`.
         self.tested = self.commit({"Cargo.toml": "[workspace]\n", "Cargo.lock": "lock\n"}, "tested")
-        self.head = self.commit({"crates/testkit/src/lib.rs": "t3\n", "tests/x.rs": "x4\n",
-                                 "tests/evidence/r.json": "{}\n"}, "records")
+        self.head = self.commit({"tests/x.rs": "x4\n", "tests/evidence/r.json": "{}\n",
+                                 ".cargo/audit.toml": "a\n", "deny.toml": "d\n"}, "records")
         self.names(self.tested)
 
     def fill(self):
@@ -1351,7 +1351,9 @@ class FillRunFactsTestedCommit(ScratchRepoFill, unittest.TestCase):
         self.assertEqual(m06.identity_problems(new), [])
 
     def test_tested_commit_with_drift_is_refused(self):
-        for rel in ("crates/app/src/lib.rs", "Cargo.lock", "Cargo.toml"):
+        for rel in ("crates/app/src/lib.rs", "Cargo.lock", "Cargo.toml", "crates/testkit/src/lib.rs",
+                    ".cargo/config.toml", "rust-toolchain.toml", "sub/.GitAttributes", "fuzz/Cargo.lock",
+                    "tools/packaging/build-release.sh"):
             with self.subTest(rel=rel):
                 self.head = self.commit({rel: "changed " + rel + "\n"}, "drift")
                 self.refused("product drift")

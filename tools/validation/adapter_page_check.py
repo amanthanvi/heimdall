@@ -23,8 +23,23 @@ a guarded word passes, and so does a removed sentence. The page says so in its o
 
 A self-check then mutates the page and its sources, and every mutant must be rejected.
 
-Usage: python3 -I -B tools/validation/adapter_page_check.py
-Exit: 0 clean, 1 a finding or a failed self-check.
+Which matrix (⟨W-RC1, A36-01; the orchestrator's ruling (a) on Q4⟩): the page's labels are
+compared with the evidence of the latest candidate whose records are committed, named by
+`--candidate <T>` (check.sh passes it; the records commit that binds the next candidate
+re-points it). The matrix is the packaging slot (tools/packaging/compatibility-matrix.md) when
+it is finalized for T, or else the candidate matrix rendered in memory by tools/release/matrix.py
+from matrix-rows.json's candidate bindings and the records in tests/evidence/ (each at build T,
+or refused). A finalized slot names its own candidate; one that names another build is refused.
+A placeholder slot with no `--candidate` is refused: the draft docs/compatibility/matrix.md is
+no longer read. Its rows, setup cells and labels come from the same matrix-rows.json rows as
+the candidate's, so the candidate comparison checks everything the draft one did; the draft's
+gate evidence is pre-candidate history and would require labels the candidate contradicts.
+Statuses are compared per setup (the union over its rows), and in a setup of several parts
+(SETUPS entries with more than one (words, rows) pair) a **Verified** sentence covers the parts
+whose words it names, or all of them when it names none: each covered part needs a verified row.
+
+Usage: python3 -I -B tools/validation/adapter_page_check.py --candidate <40-hex T>
+Exit: 0 clean, 1 a finding or a failed self-check, 2 usage.
 """
 
 import hashlib
@@ -36,6 +51,9 @@ from typing import NamedTuple
 
 
 ROOT = Path(__file__).resolve().parents[2]
+SLOT = ROOT / "tools/packaging/compatibility-matrix.md"
+PLACEHOLDER = "<!-- HEIMDALL-COMPATIBILITY-MATRIX-PLACEHOLDER -->"
+CANDIDATE_LINE = re.compile(r"(?m)^Candidate build: `([0-9a-f]{40})`\.$")
 TABLE = re.compile(r"(?m)(?:^\|[^\n]*\|[ \t]*(?:\n|$))+")
 SUPPORT = ("Setup", "Support label", "What was tested and what is still open", "Matrix rows")
 GUARANTEES = (
@@ -230,6 +248,20 @@ def check_support(setup, label, tested, cited, matrix):
             f"{setup}: status words ({', '.join(sorted({word.lower() for word in bold})) or 'none'}) differ from "
             f"the evidence of its matrix rows ({', '.join(sorted(statuses)) or 'none'})"
         )
+    # ⟨W-RC1, ruling (a) on Q4: Verified only where the evidence verifies the row⟩ In a setup of
+    # several parts, a **Verified** sentence covers the parts whose words it names, or every part
+    # when it names none; each part it covers needs a verified row.
+    parts = SETUPS[setup]
+    if len(parts) > 1:
+        for sentence in sentences(tested):
+            if not re.search(r"(?i)\*\*verified\*\*", sentence):
+                continue
+            named = [part for part in parts if part[0].lower() in sentence.lower()] or list(parts)
+            bad = [f"{words} ({rows})" for words, rows in named
+                   if not any("verified" in matrix[row].statuses for row in rows.split())]
+            if bad:
+                raise ValueError(f"{setup}: a **Verified** sentence covers {', '.join(bad)}, "
+                                 f"which its evidence does not verify")
 
 
 def check_page(page, matrix, claims, residuals):
@@ -248,8 +280,15 @@ def check_page(page, matrix, claims, residuals):
         raise ValueError("expected three support tables, one guarantee table and one known-limits table")
 
     support = [row for rows in sections[SUPPORT] for row in rows]
+    # Every support row's finding at once (⟨W-RC1⟩), not only the first.
+    found = []
     for row in support:
-        check_support(*row, matrix)
+        try:
+            check_support(*row, matrix)
+        except ValueError as exc:
+            found.append(str(exc))
+    if found:
+        raise ValueError("; ".join(found))
     if sorted(row[0] for row in support) != sorted(SETUPS):
         raise ValueError("the support tables must list each setup in SETUPS once")
 
@@ -326,12 +365,13 @@ def self_check(page, matrix, claims, residuals):
 
     wrong_label = "not-tested" if support[1] == "verified" else "verified"
     limit_marker = "<!-- " + limit[1].split("<!-- ", 1)[1]
-    # A row of another setup with the same label and the same statuses: only the fixed mapping tells them apart.
+    # Rows of another setup with the same label and, together, the same statuses: only the
+    # fixed mapping tells them apart. (⟨W-RC1⟩ A candidate's gate cell holds one status, so the
+    # stand-in takes one uncited row per status.)
     statuses = set().union(*(matrix[row].statuses for row in cited))
-    stand_in = next(
-        row for row, entry in sorted(matrix.items())
-        if row not in cited and entry.label == support[1] and entry.statuses == statuses
-    )
+    same = [row for row, entry in sorted(matrix.items()) if row not in cited and entry.label == support[1]]
+    stand_in = next((row for row in same if matrix[row].statuses == statuses), None) or ", ".join(
+        next(row for row in same if matrix[row].statuses == {status}) for status in sorted(statuses))
     reviewed = KNOWN_LIMITS[limit_marker[5:-4]][1]
     moved = {**matrix, cited[0]: matrix[cited[0]]._replace(setup="another setup")}
     edited = [{**entry, "description": entry["description"] + " More."} for entry in residuals]
@@ -373,20 +413,105 @@ def self_check(page, matrix, claims, residuals):
     print(f"adapter page: self-checks OK ({len(runs)} invalid pages or sources rejected)")
 
 
-def main():
+def matrix_source(candidate, slot, render):
+    """⟨W-RC1, A36-01⟩ (what was read, the matrix Markdown) for the page check: the candidate's
+    evidence (`candidate`, or a finalized `slot`); never the draft. `render(T)` runs only when
+    chosen."""
+    if not slot.startswith(PLACEHOLDER):
+        found = CANDIDATE_LINE.findall(slot)
+        if len(found) != 1:
+            raise ValueError("the packaged matrix is finalized but names no single candidate build")
+        if candidate is None or found[0] == candidate:
+            return f"the packaged candidate matrix for {found[0]}", slot
+        raise ValueError(f"the packaged matrix is for {found[0]}, not the candidate {candidate}")
+    if candidate is None:
+        raise ValueError("no candidate: pass --candidate <T>, the latest candidate whose records are "
+                         "committed (the packaging slot is a placeholder; the draft matrix is not read)")
+    return f"the candidate matrix for {candidate}, rendered from its records", render(candidate)
+
+
+def render_candidate(candidate):
+    """The candidate matrix tools/release/matrix.py would write for `candidate`, in memory."""
+    tool = runpy.run_path(str(ROOT / "tools/release/matrix.py"))
+    rows = tool["read_json"](tool["ROWS"])
+    if not any(row.get("candidate") for row in rows):
+        raise ValueError("matrix-rows.json binds no candidate records")
+    limits = tool["LIMITS"].read_text(encoding="utf-8")
+    try:
+        return tool["render"](rows, tool["Records"](tool["EVIDENCE"]), limits, candidate)
+    except (KeyError, TypeError, tool["VALIDATOR"]["SchemaUnsupported"]) as exc:
+        raise ValueError(f"the candidate matrix cannot be rendered: {exc}") from exc
+
+
+def source_self_check():
+    """The matrix choice: a finalized slot or a candidate, never the draft."""
+    sha, other = "c" * 40, "d" * 40
+    final = f"# Compatibility matrix\n\nCandidate build: `{sha}`.\n"
+
+    def no_render(_):
+        raise AssertionError("rendered although the slot is finalized")
+
+    cases = (
+        (lambda: matrix_source(None, final, no_render), final),
+        (lambda: matrix_source(sha, final, no_render), final),
+        (lambda: matrix_source(sha, PLACEHOLDER + "\n", lambda t: f"rendered {t}"), f"rendered {sha}"),
+        (lambda: matrix_source(None, PLACEHOLDER + "\n", no_render), "no candidate: pass --candidate"),
+        (lambda: matrix_source(other, final, no_render), "not the candidate"),
+        (lambda: matrix_source(None, "# Compatibility matrix\n", no_render), "names no single"),
+    )
+    for run, expected in cases:
+        try:
+            got = run()[1]
+        except ValueError as exc:
+            got = str(exc)
+        if expected not in got:
+            raise ValueError(f"matrix source self-check: expected {expected!r}, got {got!r}")
+    # A setup of several parts: a **Verified** sentence covers only the parts it names, or all.
+    setup = "Bash and Zsh on macOS arm64, Linux x86-64 and WSL2"
+    rows = {"M05-1": "verified", "M05-2": "verified", "M05-4": "blocked", "M05-5": "blocked"}
+    words = {"M05-1": "macOS", "M05-2": "Linux x86-64", "M05-4": "WSL2", "M05-5": "Linux arm64"}
+    matrix = {r: MatrixRow("not-tested", words[r], frozenset({st})) for r, st in rows.items()}
+    cited = ", ".join(rows)
+    parts = (
+        ("**Verified** on macOS and Linux x86-64. WSL2 and Linux arm64 are **blocked**.", None),
+        ("**Verified** loading access. Linux arm64 is **blocked**.", "covers WSL"),
+        ("**Verified** on macOS and WSL2. Linux arm64 is **blocked**.", "covers WSL"),
+    )
+    for tested, expected in parts:
+        try:
+            check_support(setup, "not-tested", tested, cited, matrix)
+            got = None
+        except ValueError as exc:
+            got = str(exc)
+        if (got is None) != (expected is None) or (expected and expected not in got):
+            raise ValueError(f"setup-part self-check: {tested!r}: {got!r}")
+    print(f"adapter page: matrix source self-checks OK ({len(cases) + len(parts)} cases)")
+
+
+def main(argv=None):
     # Isolated Python ignores PYTHONDONTWRITEBYTECODE, including for claims_table's imports.
     sys.dont_write_bytecode = True
+    argv = sys.argv[1:] if argv is None else argv
+    candidate = None
+    if argv:
+        if len(argv) != 2 or argv[0] != "--candidate" or not re.fullmatch(r"[0-9a-f]{40}", argv[1]):
+            print("usage: adapter_page_check.py [--candidate <40-hex commit>]", file=sys.stderr)
+            return 2
+        candidate = argv[1]
     parser = runpy.run_path(str(Path(__file__).with_name("claims_table.py")))
     try:
+        source_self_check()
         source = (ROOT / "crates/domain/src/claims.rs").read_text(encoding="utf-8")
         claims, _, _ = parser["parse_claims"](source)
         residuals = parser["parse_residuals"](source)
-        matrix = matrix_rows((ROOT / "docs/compatibility/matrix.md").read_text(encoding="utf-8"))
+        what, markdown = matrix_source(candidate, SLOT.read_text(encoding="utf-8"), render_candidate)
+        print(f"adapter page: checked against {what}")
+        matrix = matrix_rows(markdown)
         page = (ROOT / "docs/user/adapters.md").read_text(encoding="utf-8")
         check_page(page, matrix, claims, residuals)
         self_check(page, matrix, claims, residuals)
-    except (OSError, ValueError, parser["ParseError"]) as exc:
-        print(f"adapter page: FAIL: {exc}", file=sys.stderr)
+    except (OSError, ValueError, StopIteration, parser["ParseError"]) as exc:
+        print(f"adapter page: FAIL: {type(exc).__name__ if isinstance(exc, StopIteration) else ''}{exc}", file=sys.stderr)
         return 1
     print("adapter page: OK")
     return 0

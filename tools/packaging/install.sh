@@ -128,12 +128,98 @@ install: --assume-stopped. Nothing was changed." ;;
     esac
 }
 
+# T03C-01-BEGIN
+# The prefix must be protected from other accounts before this script runs anything in it
+# (the runtime query below starts the installed executable) or writes there (review
+# M09-T03C-01). Checked, before anything else touches the prefix:
+#   - the prefix, and each directory above it up to (not including) your home directory or
+#     /, both as given and with its links resolved: owned by you or root, and not writable
+#     by others. A root-owned sticky directory above the prefix (as /tmp) may be writable by
+#     all: others can add names there but not replace yours;
+#   - not writable by its group either, except on Linux when that group has exactly one
+#     member and it is you (Debian OpenSSH's "user-group-modes" rule): no supplementary
+#     member but you (getent group), and no account but you with it as its primary group
+#     (getent passwd, which must list your own account, so a directory service that does
+#     not enumerate is refused). Without getent, or on macOS, a group-writable one is refused;
+#   - the prefix itself is not a symbolic link; a link above it (as /tmp and /var on macOS)
+#     must be owned by you or root;
+#   - an installed executable (heimdall, heimdall.previous): owned by you or root, and not
+#     writable by others or (by the rule above) its group.
+# Not checked: ACLs on macOS and Linux (only the owner and mode bits are read).
+me=$(id -u)
+myname=$(id -un)
+unsafe() { die "$1. This script runs and replaces the executable there, so it installs only into a directory that you (or root) own and that no other account can write, below directories that are the same (the default prefix is). Choose another --prefix, or remove the other accounts' access. Nothing was changed."; }
+# Said when a write in the prefix fails: an earlier install as root leaves root-owned files.
+perm_hint="If $prefix or the files in it belong to root (an earlier install as root), run this again as root, or remove those files yourself and run it again."
+# group_only_me GID: true when that group's one member is you (see above).
+group_only_me() {
+    [ "$(uname -s 2>/dev/null)" = Linux ] || return 1
+    command -v getent >/dev/null 2>&1 || return 1
+    grp=$(getent group "$1" 2>/dev/null) && [ -n "$grp" ] || return 1
+    case ",${grp##*:}," in ,,|",$myname,") ;; *) return 1 ;; esac
+    getent passwd 2>/dev/null | awk -F: -v gid="$1" -v me="$me" '
+        $3 == me { seen = 1 } $4 == gid && $3 != me { other = 1 }
+        END { exit (seen && !other) ? 0 : 1 }'
+}
+# secure_entry PATH ROLE: ROLE is prefix, ancestor or executable. The entry itself is read
+# (ls -l does not follow a link).
+secure_entry() {
+    info=$(ls -ldn -- "$1" 2>/dev/null | awk 'NR == 1 { print $1 " " $3 " " $4 }')
+    [ -n "$info" ] || die "cannot inspect $1. Nothing was changed."
+    m=${info%% *}; u=${info#* }; gid=${u#* }; u=${u%% *}
+    case "$m" in
+        l*) [ "$2" = ancestor ] || unsafe "$1 is a symbolic link"
+            [ "$u" = "$me" ] || [ "$u" = 0 ] || unsafe "$1 is a symbolic link owned by another account (uid $u)"
+            return 0 ;;
+    esac
+    [ "$u" = "$me" ] || [ "$u" = 0 ] || unsafe "$1 is owned by another account (uid $u)"
+    case "$m" in
+        ????????w*)
+            if [ "$2" = ancestor ] && [ "$u" = 0 ]; then case "$m" in d????????[tT]*) return 0 ;; esac; fi
+            unsafe "$1 can be written by other accounts (mode $m; chmod o-w $1)" ;;
+    esac
+    case "$m" in
+        ?????w*) group_only_me "$gid" || unsafe "$1 can be written by its group (mode $m, gid $gid), which has members other than you or cannot be checked here: chmod g-w $1" ;;
+    esac
+    return 0
+}
+# walk_up PATH ROLE: PATH (as ROLE), then each directory above it, until your home or /.
+walk_up() {
+    d=$1; role=$2
+    while { [ "$d" != / ] && [ "$d" != "$homel" ] && [ "$d" != "$homep" ]; } || [ "$role" = prefix ]; do
+        if [ -e "$d" ] || [ -L "$d" ]; then secure_entry "$d" "$role"; fi
+        role=ancestor; d=${d%/*}; [ -n "$d" ] || d=/
+    done
+}
+check_prefix() {
+    abs=$prefix
+    case "$abs" in /*) ;; *) abs="$(pwd -P)/${prefix#./}" ;; esac
+    while :; do case "$abs" in ?*/) abs=${abs%/} ;; *) break ;; esac; done
+    homel=${HOME%/}; homep=$(cd -P -- "$HOME" 2>/dev/null && pwd -P) || homep=$homel
+    walk_up "$abs" prefix
+    # The same directories with their links resolved, from the nearest one that exists.
+    near=$abs
+    while [ ! -d "$near" ]; do near=${near%/*}; [ -n "$near" ] || near=/; done
+    real=$(cd -P -- "$near" 2>/dev/null && pwd -P) || die "cannot inspect $near. Nothing was changed."
+    if [ "$near" = "$abs" ]; then walk_up "$real" prefix; else walk_up "$real" ancestor; fi
+}
+check_prefix
+# T03C-01-END
+
 # The names this script writes must be ordinary files or absent. A symbolic link there
 # would be written through or installed as the executable; a directory would swallow the
 # file. Links at the staging names are removed (the link, never its target); anything else
 # unexpected is refused before any write.
 [ ! -e "$prefix" ] || [ -d "$prefix" ] || die "$prefix exists and is not a directory"
-mkdir -p -- "$prefix"
+# T03C-01-MKDIR-BEGIN
+# Directories it creates are writable by you alone, whatever the umask, and are checked again
+# once they exist, with an installed executable (a link there is refused just below).
+(umask 022 && mkdir -p -- "$prefix")
+check_prefix
+for p in "$cur" "$prev"; do
+    if [ -e "$p" ] && [ ! -L "$p" ] && [ ! -d "$p" ]; then secure_entry "$p" executable; fi
+done
+# T03C-01-MKDIR-END
 for p in "$new" "$swap" "$prev.tmp"; do
     if [ -L "$p" ]; then
         rm -f -- "$p"; say "removed a symbolic link found at a staging name ($(basename "$p"))"
@@ -183,12 +269,12 @@ if [ "$mode" = rollback ]; then
     require_stopped
     # Stage a copy of the previous executable, keep the current one under a spare name,
     # then replace in one rename: the install path is never empty.
-    cp -p -- "$prev" "$new" || { rm -f -- "$new"; die "could not stage the previous executable; nothing was changed"; }
+    cp -p -- "$prev" "$new" || { rm -f -- "$new"; die "could not stage the previous executable; nothing was changed. $perm_hint"; }
     if [ -f "$cur" ]; then
-        keep_as "$cur" "$swap" || { rm -f -- "$new"; die "could not keep the current executable; nothing was changed"; }
+        keep_as "$cur" "$swap" || { rm -f -- "$new"; die "could not keep the current executable; nothing was changed. $perm_hint"; }
     fi
     step_done r1
-    mv -f -- "$new" "$cur"
+    mv -f -- "$new" "$cur" || { rm -f -- "$new" "$swap"; die "could not put the previous executable in place; nothing was changed. $perm_hint"; }
     step_done r2
     if [ -f "$swap" ]; then mv -f -- "$swap" "$prev"; else rm -f -- "$prev"; fi
     say "the previous executable is back at $cur; the one it replaced is now $prev"
@@ -224,7 +310,7 @@ fi
 require_stopped
 
 # 1. Stage the new executable beside the old one.
-cp -- "$here/heimdall" "$new" || { rm -f -- "$new"; die "could not stage the new executable; nothing was changed"; }
+cp -- "$here/heimdall" "$new" || { rm -f -- "$new"; die "could not stage the new executable; nothing was changed. $perm_hint"; }
 chmod 0755 "$new"
 sync 2>/dev/null || true
 step_done 1
@@ -238,13 +324,13 @@ step_done 2
 if [ -f "$cur" ]; then
     keep_as "$cur" "$prev" || {
         rm -f -- "$new"
-        die "could not keep the current executable as $prev (is the disk full?). The update was not made: $cur is unchanged."
+        die "could not keep the current executable as $prev (is the disk full?). The update was not made: $cur is unchanged. $perm_hint"
     }
 fi
 step_done 3
 # 4. Replace in one rename. rename(2) replaces the target atomically, so the install path
 #    always holds a complete executable: the old one before this line, the new one after.
-mv -f -- "$new" "$cur"
+mv -f -- "$new" "$cur" || { rm -f -- "$new"; die "could not put the new executable in place. The update was not made: $cur is unchanged (and is also kept as $prev). $perm_hint"; }
 sync 2>/dev/null || true
 step_done 4
 

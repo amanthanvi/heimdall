@@ -260,6 +260,12 @@
           "platform": "the runner lifecycle rows (no linger, KillUserProcesses=yes, reboot)",
           "status": "blocked",
           "blocked_on": "a disposable Linux lifecycle environment where linger and logind settings can be changed and which can be rebooted (m06-plan §7)"
+        },
+        {
+          "platform": "macOS controller->runner agent-forwarding step (e2e_environment_runner_m06 a_controller_reaches_a_real_runner_through_its_management_line, the M06-T04 runner's management line, skips its `agt` step on a host whose sshd places forwarded-agent sockets under ~/.ssh/agent)",
+          "status": "blocked",
+          "blocked_on": "B3: a disposable macOS standard user account (admin consent to create and delete it; m03-plan §7)",
+          "note": "W-RC1 (A36-06): the test passes on macOS with that step not run (observation `m06 observation: controller->runner agent-forwarding: blocked`); it ran unskipped on linux-x86_64. Disclosed as M04-A15's agent-forwarding row is."
         }
       ]
     },
@@ -319,6 +325,12 @@
           "platform": "limited roles on a runner whose account default sshd policy fails a check",
           "status": "blocked",
           "blocked_on": "an operator-installed sshd drop-in on that host, which needs root: the owner's input for that host (m06-plan §7); without it that runner is owner-only"
+        },
+        {
+          "platform": "macOS A25 positive-control step (e2e_exit_m06 a25_roles_invitations_decisions: a line that also grants agent forwarding really forwards; skipped on a host whose sshd places forwarded-agent sockets under ~/.ssh/agent)",
+          "status": "blocked",
+          "blocked_on": "B3: a disposable macOS standard user account (admin consent to create and delete it; m03-plan §7)",
+          "note": "W-RC1 (A36-06): the test passes on macOS with that step not run (observation `m06 observation: a25 positive-control: blocked`); it ran unskipped on linux-x86_64. Disclosed as M04-A15's agent-forwarding row is."
         }
       ]
     },

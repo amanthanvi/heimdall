@@ -110,11 +110,20 @@ Under `--candidate` the verifier refuses the archive unless:
    refuses, and so does a record changed since the commit that added it, or added by a commit
    that does not descend from T (`git log X -- <path>` lists exactly one commit). Several such
    records must agree. With none, the archive is refused: "no tested build for <target>".
-4. every label other than `not-tested` cites records whose `build_commit` is T;
+   Only those records are held to the history rule: a record at such a path for another commit
+   or another target (an earlier candidate's) is read and skipped, never refused for its history.
+4. every label other than `not-tested` cites records whose `build_commit` is T, read from the
+   records committed at X (`tests/evidence/*.json` and X's `record.schema.json`), never the
+   working tree; and the archive's matrix is byte for byte the slot committed at X+1. With T = X
+   no record naming T can be committed at X;
 5. the build record names `commit` (X+1) and `tested_commit` (T); its schema is unchanged and
    it has no release-base field (X is X+1's first parent, checked in 1). When T is not X, the
    staged release notes end, apart from trailing whitespace, with exactly the "This build"
-   section naming the archive's commit, the release base and the tested commit.
+   section naming the archive's commit, the release base and the tested commit;
+6. the packaged release notes no longer hold the `v1-candidate.md` skeleton: any of its markers
+   ("(skeleton)", "Nothing here is a release claim.", "- Version, commit, date.", "- From the
+   packaged compatibility matrix.", "- Each row, with the machine or account it needed.")
+   refuses the archive. Rehearsal archives are not checked for them.
 
 Checks A and B refuse any path holding a control character (`\x00`–`\x1f`, `\x7f`) in the
 T..X diff or under `tests/evidence/artifacts/` at X, named escaped. They read Git's `-z`

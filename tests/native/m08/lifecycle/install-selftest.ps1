@@ -73,6 +73,18 @@ function Install([string]$archive, [string]$prefix, [string[]]$more = @(), [hash
     $script:last = $out
     return @{ Code = $code; Out = $out }
 }
+# Let other accounts write p (review M09-T03C-01): on Windows an access rule for Everyone
+# (this object only); elsewhere the others' write bit. This host's account stands in for
+# "another account": the ownership half is not exercised (no second account).
+function Grant-Others([string]$p) {
+    if ($IsWindows -or $env:OS -eq "Windows_NT") {
+        $fsi = if ([System.IO.Directory]::Exists($p)) { [System.IO.DirectoryInfo]::new($p) } else { [System.IO.FileInfo]::new($p) }
+        $acl = if ($PSVersionTable.PSEdition -eq 'Desktop') { $fsi.GetAccessControl() } else { [System.IO.FileSystemAclExtensions]::GetAccessControl($fsi) }
+        $everyone = New-Object System.Security.Principal.SecurityIdentifier 'S-1-1-0'
+        $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($everyone, [System.Security.AccessControl.FileSystemRights]::Write, [System.Security.AccessControl.AccessControlType]::Allow)))
+        if ($PSVersionTable.PSEdition -eq 'Desktop') { $fsi.SetAccessControl($acl) } else { [System.IO.FileSystemAclExtensions]::SetAccessControl($fsi, $acl) }
+    } else { & chmod o+w $p }
+}
 function Link([string]$at, [string]$target) {
     # A junction on Windows (no privilege needed); a symbolic link elsewhere.
     if ($IsWindows -or $env:OS -eq "Windows_NT") { [void](New-Item -ItemType Junction -Path $at -Target $target) }
@@ -341,6 +353,23 @@ try {
     $other = Join-Path (Join-Path $T "elsewhere") "heimdall.exe"
     $r = Install $a2 $L6 @("-AssumeStopped") @{ HM_INSTALL_TEST_PROCESS_PATHS = "4242=$other" }
     Check "W2-R06: a heimdall.exe elsewhere does not block the update" (($r.Code -eq 0) -and ((Pair $L6) -eq (V "2.0.0")))
+
+    # --- M09-T03C-01: a prefix, a directory above it, or an installed executable that another
+    # account may write is refused before anything there is run or written.
+    $S1 = Join-Path $T "prefix-others"; [void](Install $a1 $S1); Grant-Others $S1
+    $snap = Snapshot $S1
+    $r = Install $a2 $S1
+    Check "T03C-01: a prefix other accounts may write is refused and nothing in it changes" (($r.Code -eq 1) -and ($r.Out -match "can be written by another account|can be written by other accounts") -and ((Snapshot $S1) -eq $snap) -and -not (Test-Path -LiteralPath (Join-Path $S1 ".heimdall.new.exe")))
+    $r = Install $a2 $S1 @("-Rollback")
+    Check "T03C-01: a rollback in that prefix is refused the same way" (($r.Code -eq 1) -and ($r.Out -match "can be written by another account|can be written by other accounts") -and ((Snapshot $S1) -eq $snap))
+    $S2 = Join-Path $T "shared"; [void][System.IO.Directory]::CreateDirectory($S2); Grant-Others $S2
+    $S2p = Join-Path $S2 "prefix"
+    $r = Install $a1 $S2p
+    Check "T03C-01: a directory above the prefix that other accounts may write is refused before the prefix is made" (($r.Code -eq 1) -and ($r.Out -match "shared can be written by") -and -not (Test-Path -LiteralPath $S2p))
+    $S3 = Join-Path $T "prefix-exe-others"; [void](Install $a1 $S3); Grant-Others (Join-Path $S3 "heimdall.exe")
+    $snap = Snapshot $S3
+    $r = Install $a2 $S3
+    Check "T03C-01: an installed executable other accounts may write is refused before it is asked anything" (($r.Code -eq 1) -and ($r.Out -match "heimdall.exe can be written by") -and ((Snapshot $S3) -eq $snap))
 
     # Interrupted install after each step, then a rerun finishes it as a pair.
     foreach ($tag in "1", "2", "3a", "3b", "4a", "4b") {

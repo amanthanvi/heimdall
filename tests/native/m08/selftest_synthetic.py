@@ -56,6 +56,9 @@ What is pinned:
     every failure is a named FAILED test counts only against the rows that require one (the others
     list it as not counted); a crash or an unnamed libtest failure stays platform-wide, as it does
     without the key; a missing test is still blocked on its missing capability or incomplete.
+    ⟨W-RC1, RC-01⟩ A named failure no row of the platform requires, a FAILED libtest result
+    outside every section, and a failed command that is not a test runner (a scan) also stay
+    platform-wide.
 """
 
 import copy
@@ -737,6 +740,7 @@ class NamedFailures(unittest.TestCase):
         self.batches = {"b1": ("t_a", {"x": "FAILED"}, 101, None), "b2": ("t_b", {"y": "ok"}, 0, None)}
         self.key = True
         self.caps = None
+        self.cmds = {}  # batch -> the failed command's text (default CMD)
 
     def run_gen(self):
         d = self.dir
@@ -755,7 +759,7 @@ class NamedFailures(unittest.TestCase):
             lines.append(f"test result: {'FAILED' if code else 'ok'}. {len(res) - nf} passed; {nf if count is None else count} failed; 0 ignored")
             lines.append(f"### {target} exit={code}")
             (d / b / "tests.txt").write_text("\n".join(lines) + "\n")
-            (d / b / "commands.txt").write_text(f"exit 0: stage\nexit {101 if code else 0}: {self.CMD}\n")
+            (d / b / "commands.txt").write_text(f"exit 0: stage\nexit {101 if code else 0}: {self.cmds.get(b, self.CMD)}\n")
             logs.append(f"{b}/tests.txt")
             cmds.append(f"{b}/commands.txt")
         plat = {"label": PLATS["linux"]["label"], "logs": logs, "commands_logs": cmds, "facts": []}
@@ -821,6 +825,34 @@ class NamedFailures(unittest.TestCase):
         self.assertEqual(m08.named_failures("### t\ntest a ... FAILED\ntest result: FAILED. 0 passed; 1 failed;\n### t exit=101\n"), {("t", "a")})
         self.assertIsNone(m08.named_failures("test a ... FAILED\n"), "a FAILED line outside a section")
         self.assertIsNone(m08.named_failures("### t\ntest result: ok. 1 passed; 0 failed;\n"), "no trailer")
+        # ⟨W-RC1, RC-01⟩ a FAILED libtest result outside every section names no test
+        self.assertIsNone(m08.named_failures("test result: FAILED. 0 passed; 1 failed\n### t1\ntest a ... FAILED\n"
+                                             "test result: FAILED. 0 passed; 1 failed\n### t1 exit=101\n"),
+                          "a FAILED result outside a section")
+
+    def test_a_named_failure_no_row_requires_stays_platform_wide(self):
+        # ⟨W-RC1, RC-01⟩ t_a::w is in no section on linux: removing the command would count it
+        # against zero rows, so every row keeps it.
+        self.batches["b1"] = ("t_a", {"x": "ok", "w": "FAILED"}, 101, None)
+        rows = self.run_gen()
+        for gid in ("G1", "G2"):
+            self.assertEqual(rows[gid]["status"], "in_progress", rows[gid])
+            self.assertEqual(rows[gid]["failed_commands"], [self.CMD])
+            self.assertNotIn("failed_commands_not_counted", rows[gid])
+
+    def test_only_a_test_runner_command_is_attributed(self):
+        # ⟨W-RC1, RC-01⟩ a failed scan beside a log with a named FAILED test is not the test's
+        # failure: it stays platform-wide; a `cargo test` command is a runner, `--no-run` is not.
+        scan = "leak scan: saved files still naming the host, user or a home (1)"
+        self.cmds["b1"] = scan
+        rows = self.run_gen()
+        self.assertEqual(rows["G2"]["status"], "in_progress", rows["G2"])
+        self.assertEqual(rows["G2"]["failed_commands"], [scan])
+        self.assertNotIn("failed_commands_not_counted", rows["G2"])
+        self.assertTrue(m08._TEST_RUNNER.search("HM_DOCKER_TESTS=1 cargo test -p x --test y -- --ignored"))
+        self.assertTrue(m08._TEST_RUNNER.search("every test binary natively, each under its timeout"))
+        self.assertFalse(m08._TEST_RUNNER.search("cargo test --workspace --locked --no-run (native)"))
+        self.assertFalse(m08._TEST_RUNNER.search("canary-prefix scan over saved output (count = 1)"))
 
 
 class ClaimAuditChecks(unittest.TestCase):

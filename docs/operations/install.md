@@ -34,7 +34,16 @@ The script checks the unpacked files against `MANIFEST.sha256`, copies the execu
 per-user location, and prints the line you may add to your `PATH`. It does not edit your
 shell profile. On Windows it also places the Linux helper that WSL support uses. The location
 is `~/.local/bin` on macOS and Linux and `%LOCALAPPDATA%\Programs\Heimdall` on Windows;
-`--prefix <dir>` (`-Prefix <dir>` on Windows) chooses another. Keep using the same one: the
+`--prefix <dir>` (`-Prefix <dir>` on Windows) chooses another. That directory, and each one
+above it below your home (profile) directory or the system root, must be owned by you or the
+system (root; SYSTEM, Administrators or TrustedInstaller) and not writable by any other
+account, and the directory itself must not be a symbolic link or junction. A group-writable
+directory is accepted only on Linux, when that group's one member is you; a root-owned sticky
+directory such as `/tmp` may sit above it. An installed `heimdall` or `heimdall.previous`
+there must likewise belong to you or the system and be writable by no other account. The
+script checks this before it runs or writes anything there, and refuses otherwise. If files
+left by an earlier install as root (or from an elevated prompt) cannot be replaced, run the
+script the same way again, or remove them yourself. Keep using the same one: the
 login entry, the route helper and a remote runner's management lines start the executable
 from that path, and on Windows WSL support uses the helper beside it. If it moves,
 `heimdall doctor` names each entry left at the old path (`executable_moved`) with the command

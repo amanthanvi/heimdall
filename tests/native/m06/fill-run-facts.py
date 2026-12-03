@@ -26,9 +26,11 @@ Inputs, each read here:
     platform that ran and has no digest is refused;
   * ⟨M08 C4⟩ --tested-commit <sha>: the records are written at a descendant of the tested commit
     (records, documents and harnesses only). build_commit is then <sha>, accepted only when the
-    tracked tree is clean, <sha> is an ancestor of HEAD, and the drift
-    `git diff --name-only <sha> HEAD -- crates ':!crates/testkit' Cargo.toml Cargo.lock` is 0
-    files; any drift, a non-ancestor or a dirty tree is refused (nothing written). Every
+    tracked tree is clean, <sha> is an ancestor of HEAD, and the drift (⟨W-RC1, RC-05⟩ the
+    paths of `git diff --name-only --no-renames -z <sha> HEAD` on check A's executable-input
+    list, casefolded: crates/ with crates/testkit, Cargo.toml, Cargo.lock, rust-toolchain(.toml),
+    .cargo/ but .cargo/audit.toml, every .gitattributes, the build scripts, provenance.py and
+    fuzz/) is 0 files; any drift, a non-ancestor or a dirty tree is refused (nothing written). Every
     platform's run commit is <sha> (a platform's own run_commit is refused with it), and the
     configuration and its environment record records_commit (HEAD) and tested_commit_drift
     ({range, count, files});
@@ -190,7 +192,23 @@ def run_commit_facts(pname, p, head, repo):
     return rc, {"range": f"{rc}..{head}", "count": len(files), "files": files, "reason": reason.strip()}
 
 
-TESTED_DRIFT_PATHS = ("crates", ":!crates/testkit", "Cargo.toml", "Cargo.lock")
+# ⟨W-RC1, RC-05⟩ The tested-commit drift is check A's list (tools/packaging/release_payload.py's
+# `executable_input`: crates/ with crates/testkit, which a default debug `heimdall` and every
+# test build compile, Cargo.toml, Cargo.lock, rust-toolchain(.toml), .cargo/ but for
+# .cargo/audit.toml, every .gitattributes, the build scripts, provenance.py and fuzz/),
+# casefolded and read from `git diff -z`. Stricter than check A in one place: any Cargo.toml
+# change is drift (check A excuses a license-line-only change between T and X).
+PAYLOAD = load("release_payload", ROOT / "tools" / "packaging" / "release_payload.py")
+TESTED_DRIFT_PATHS = PAYLOAD.EXECUTABLE_INPUTS
+
+
+def tested_drift(tested, head, repo):
+    """The repository paths on check A's list (or holding a control character) that changed
+    from `tested` to `head`; raises Refused when the diff cannot be read."""
+    out = PAYLOAD.git("diff", "--name-only", "--no-renames", "-z", tested, head, cwd=repo, binary=True)
+    if out is None:
+        raise Refused(f"git diff {tested} {head} failed")
+    return sorted(p for p in PAYLOAD.paths(out) if PAYLOAD.CONTROL.search(p) or PAYLOAD.executable_input(p))
 
 
 def tested_commit_facts(tested, head, repo):
@@ -200,11 +218,11 @@ def tested_commit_facts(tested, head, repo):
         raise Refused("--tested-commit must be 40 lowercase hex digits")
     if not is_ancestor(tested, head, repo):
         raise Refused(f"--tested-commit {tested} is not an ancestor of HEAD {head}")
-    out = run("git", "diff", "--name-only", tested, head, "--", *TESTED_DRIFT_PATHS, cwd=repo)
-    files = sorted(f for f in (out or "").splitlines() if f)
+    files = tested_drift(tested, head, repo)
     if files:
         raise Refused(f"--tested-commit {tested}: {len(files)} file(s) of product drift to HEAD {head} "
-                      f"(crates except crates/testkit, Cargo.toml, Cargo.lock): {', '.join(files)}")
+                      f"(check A's executable inputs, crates/testkit included): "
+                      f"{', '.join(PAYLOAD.shown(f) for f in files)}")
     return {"commit": tested, "drift": {"range": f"{tested}..{head}", "count": 0, "files": []}}
 
 

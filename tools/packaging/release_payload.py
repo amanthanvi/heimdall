@@ -7,15 +7,16 @@ import re
 import runpy
 import shutil
 import subprocess
+import tempfile
 import tomllib
 
 REPO = Path(__file__).resolve().parents[2]
 MATRIX = "docs/compatibility/matrix.md"
 MATRIX_MARKER = b"HEIMDALL-COMPATIBILITY-MATRIX-PLACEHOLDER"
-# The packaging slot the staged matrix is copied from, the evidence its citations name, and
-# the release notes that name the build (the candidate flow, ruling on W4B-5).
+# The packaging slot the staged matrix is copied from and the release notes that name the
+# build (the candidate flow, ruling on W4B-5). The evidence its citations name is read from
+# Git at the release base (`committed_evidence`).
 SLOT = "tools/packaging/compatibility-matrix.md"
-EVIDENCE = REPO / "tests" / "evidence"
 NOTES = "docs/release-notes/v1-candidate.md"
 RECORD = "BUILD-RECORD.json"
 TESTED = re.compile(rb"(?m)^Candidate build: `([0-9a-f]{40})`\.$")
@@ -40,6 +41,9 @@ EXAMPLES = (
 )
 DOCS = (
     "docs/release-notes/v1-candidate.md",
+    # ⟨W-RC1, T03C-06⟩ The pages the packaged notes and matrix point users to.
+    "docs/release-notes/m03-macos-ca-key-access.md",
+    "docs/user/limitations.md",
     "docs/operations/install.md",
     "docs/operations/update-and-rollback.md",
     "docs/operations/recovery.md",
@@ -400,18 +404,21 @@ def check_b(git, record, tested, base):
         mode, kind, oid = (meta.split() + ["", "", ""])[:3]
         if mode != "100644" or kind != "blob":
             return [f"{shown(path)}: a tested build record that is not a regular file (mode {mode})"]
+        try:
+            data = json.loads(git("cat-file", "blob", oid, binary=True) or b"")
+        except ValueError:
+            return [f"{shown(path)}: a tested build record cannot be read"]
+        # ⟨W-RC1, RC-06⟩ Only T's record for this target is held to the history rule: another
+        # candidate's record (another commit, or another target) never refuses this one.
+        if not (isinstance(data, dict) and data.get("commit") == tested and data.get("target") == target):
+            continue
         # The exact path (as listed, byte for byte), as a literal pathspec: no glob, no magic.
         history = (git("--literal-pathspecs", "log", "--format=%H", "--no-renames", base, "--", path)
                    or "").split()
         if len(history) != 1 or git("merge-base", "--is-ancestor", tested, history[0]) is None:
             return [f"{shown(path)}: a tested build record changed after it was added, or added "
                     f"before the tested commit {tested}"]
-        try:
-            data = json.loads(git("cat-file", "blob", oid, binary=True) or b"")
-        except ValueError:
-            return [f"{shown(path)}: a tested build record cannot be read"]
-        if isinstance(data, dict) and data.get("commit") == tested and data.get("target") == target:
-            builds.append(output_set(data))
+        builds.append(output_set(data))
     if not builds:
         return [f"no tested build for {target}"]
     if None in builds or len({frozenset(b) for b in builds}) != 1:
@@ -422,7 +429,35 @@ def check_b(git, record, tested, base):
     return []
 
 
-def candidate_binding(root, record, git=git, evidence=EVIDENCE):
+EVIDENCE_DIR = "tests/evidence/"
+SCHEMA_NAME = "record.schema.json"
+RECORD_FILE = re.compile(r"[a-z0-9][a-z0-9-]*\.json")
+
+
+def committed_evidence(git, rev, dest):
+    """⟨W-RC1, RC-06⟩ Write the evidence records committed at `rev` (the regular files directly
+    under tests/evidence/ whose names are record IDs) into the directory `dest`, never the
+    working tree's. The committed record.schema.json (bytes), or None when it cannot be read."""
+    listing = git("ls-tree", "-z", "--full-tree", rev, "--", EVIDENCE_DIR, binary=True)
+    if listing is None:
+        return None
+    schema = None
+    for entry in paths(listing):
+        meta, _, path = entry.partition("\t")
+        mode, kind, oid = (meta.split() + ["", "", ""])[:3]
+        leaf = path[len(EVIDENCE_DIR):] if path.startswith(EVIDENCE_DIR) else ""
+        if mode != "100644" or kind != "blob" or not (RECORD_FILE.fullmatch(leaf) or leaf == SCHEMA_NAME):
+            continue
+        data = git("cat-file", "blob", oid, binary=True)
+        if data is None:
+            continue
+        (Path(dest) / leaf).write_bytes(data)
+        if leaf == SCHEMA_NAME:
+            schema = data
+    return schema
+
+
+def candidate_binding(root, record, git=git, evidence=None):
     """⟨M08 W4-RF4; ruling on W4B-5, amended: test at T, package at X+1⟩ The candidate flow:
     the evidence is recorded at a tested commit T; the release base X is T or a descendant of
     it that changes no executable input; the finalized matrix is committed as X's child X+1,
@@ -436,7 +471,11 @@ def candidate_binding(root, record, git=git, evidence=EVIDENCE):
     3. check B (T != X only): the record's executables equal T's build of the same target,
        from the records committed at X (`check_b`);
     4. every label other than `not-tested` cites records whose `build_commit` is T
-       (`tools/release/matrix.py`'s `matrix_rows_cite_existing_records`, over `evidence`);
+       (`tools/release/matrix.py`'s `matrix_rows_cite_existing_records`), read from X's
+       committed tests/evidence/ and its committed record.schema.json, never the working tree
+       (`evidence`, a directory, replaces them in the self-test's synthetic cases only);
+       ⟨W-RC1, RC-06⟩ and the archive's matrix is byte for byte the slot committed at the
+       build commit X+1;
     5. the build record names T (`tested_commit`), and the release notes end with the "This
        build" section `build_section` writes (T != X), or name the build commit and T (T == X).
     When T is X, this is the unamended flow: checks A and B have nothing to compare."""
@@ -464,12 +503,25 @@ def candidate_binding(root, record, git=git, evidence=EVIDENCE):
     if amended:
         failures += check_a(git, tested, parent)
         failures += check_b(git, record, tested, parent)
+    if git("show", f"{commit}:{SLOT}", binary=True) != matrix:
+        failures.append(f"compatibility matrix: it is not the slot ({SLOT}) committed at the "
+                        f"build commit {commit}")
     tool = runpy.run_path(str(REPO / "tools" / "release" / "matrix.py"))
-    try:
-        tool["matrix_rows_cite_existing_records"](matrix.decode("utf-8"), tool["Records"](evidence),
-                                                  tested)
-    except (ValueError, KeyError, TypeError, OSError, tool["VALIDATOR"]["SchemaUnsupported"]) as exc:
-        failures.append(f"compatibility matrix: {exc}")
+    with tempfile.TemporaryDirectory(prefix="heimdall-binding-") as scratch:
+        try:
+            if evidence is not None:
+                records = tool["Records"](Path(evidence))
+            elif parent is None:
+                raise ValueError("no release base to read the cited records from")
+            else:
+                schema = committed_evidence(git, parent, scratch)
+                if schema is None:
+                    raise ValueError(f"the evidence records at the release base {parent} cannot be read")
+                records = tool["Records"](Path(scratch))
+                records.schema = json.loads(schema)
+            tool["matrix_rows_cite_existing_records"](matrix.decode("utf-8"), records, tested)
+        except (ValueError, KeyError, TypeError, OSError, tool["VALIDATOR"]["SchemaUnsupported"]) as exc:
+            failures.append(f"compatibility matrix: {exc}")
     if record.get("tested_commit") != tested:
         failures.append(f"{RECORD}: it does not name the tested commit {tested}")
     notes = (root / NOTES).read_text(encoding="utf-8", errors="replace") if (root / NOTES).is_file() else ""
@@ -481,6 +533,22 @@ def candidate_binding(root, record, git=git, evidence=EVIDENCE):
     elif commit not in notes or tested not in notes:
         failures.append(f"{NOTES}: it does not name both the archive's commit and the tested commit")
     return failures
+
+
+# ⟨W-RC1, ruling on Q5⟩ The release notes' skeleton markers (docs/release-notes/v1-candidate.md as
+# drafted): a candidate archive whose notes still hold one is refused.
+NOTES_SKELETON = (
+    "(skeleton)",
+    "Nothing here is a release claim.",
+    "- Version, commit, date.",
+    "- From the packaged compatibility matrix.",
+    "- Each row, with the machine or account it needed.",
+)
+
+
+def notes_skeleton_markers(text):
+    """The skeleton markers `text` (the release notes) still holds."""
+    return [marker for marker in NOTES_SKELETON if marker in text]
 
 
 def installer_references_examples(data):
@@ -511,6 +579,10 @@ def check(root, files, target, candidate, fail):
         matrix = (root / MATRIX).read_bytes()
         if not matrix.strip() or (candidate and MATRIX_MARKER in matrix):
             fail("release payload: compatibility matrix is empty or still a placeholder")
+    if candidate and NOTES in names:
+        found = notes_skeleton_markers((root / NOTES).read_text(encoding="utf-8", errors="replace"))
+        if found:
+            fail(f"release payload: {NOTES} is still the skeleton ({'; '.join(repr(m) for m in found)})")
     if install in names and installer_references_examples((root / install).read_bytes()):
         fail(f"{install}: installer must leave the skill and examples inert")
 

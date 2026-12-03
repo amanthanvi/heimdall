@@ -14,7 +14,10 @@
 #   3. the Docker rows with HM_DOCKER_TESTS=1 (`#[ignore = "docker: …"]` tests:
 #      integration_testkit_m03 docker_* and shell_containers_*, integration_enroll_verify
 #      verify_on_account_without_log_access, integration_enroll_registry docker_*), each
-#      cargo run's real exit code recorded, output kept (docker.txt);
+#      cargo run's real exit code recorded, output kept (docker.txt); ⟨W-RC1, RC-07⟩ the
+#      build commit (`build-commit=`, `git rev-parse HEAD`, and `build-tree-clean=`) and, during
+#      the run, the sha256 of each test executable cargo ran (`<executable> sha256: <hex>`, from
+#      cargo's `Running … (<path>)` lines) go to docker-host.txt;
 #   4. tests/fixtures/ssh/down.sh, which must print CLEANUP CONFIRMED, then the lock is
 #      released; redaction, leak and canary scans over the Docker artifacts.
 #
@@ -112,6 +115,12 @@ if ! mkdir -- "$owner_lock" 2>/dev/null; then
 fi
 lock_held=1
 {
+    echo "build-commit=$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo unavailable)"
+    if [ -z "$(git -C "$repo" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+        echo "build-tree-clean=yes"
+    else
+        echo "build-tree-clean=no"
+    fi
     echo "docker-server=$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo unavailable)"
     echo "docker-client=$(docker version --format '{{.Client.Version}}' 2>/dev/null || echo unavailable)"
 } >"$scratch/docker-host.raw"
@@ -136,11 +145,23 @@ done >>"$scratch/docker-host.raw"
 run_docker() {
     local what=$1
     shift
+    local log="$scratch/run.raw" bin path
     set +e
-    (cd "$repo" && TMPDIR="$scratch" HM_DOCKER_TESTS=1 cargo test --locked --no-fail-fast "$@") >>"$scratch/docker.raw" 2>&1
+    (cd "$repo" && TMPDIR="$scratch" HM_DOCKER_TESTS=1 cargo test --locked --no-fail-fast "$@") >"$log" 2>&1
     local rc=$?
     set -e
+    cat "$log" >>"$scratch/docker.raw"
     m02_record "$commands" "HM_DOCKER_TESTS=1 cargo test $what" "$rc"
+    # ⟨W-RC1, RC-07⟩ The digest of each test executable this cargo run started, taken now.
+    sed -n 's/^[[:space:]]*Running .* (\(.*\))$/\1/p' "$log" | while IFS= read -r bin; do
+        case "$bin" in /*) path=$bin ;; *) path="$repo/$bin" ;; esac
+        if [ -f "$path" ]; then
+            echo "${bin##*/} sha256: $(shasum -a 256 "$path" | cut -d' ' -f1)"
+        else
+            echo "${bin##*/} sha256: unavailable"
+        fi
+    done >>"$scratch/docker-host.raw"
+    rm -f -- "$log"
 }
 : >"$scratch/docker.raw"
 run_docker "-p heimdall-testkit --features fixtures,managed --test integration_testkit_m03 -- --ignored docker_ shell_containers_ --show-output" \

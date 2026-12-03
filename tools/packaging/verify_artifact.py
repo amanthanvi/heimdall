@@ -426,8 +426,8 @@ def release_feature_set(label):
 def verify(src, target=None, forbid=(), index=None, allow_exact=(), candidate=False, inspected=None,
            binding=None):
     """Return the list of failures for `src` (empty when it passes). `binding`: the candidate
-    flow's check (`release_payload.candidate_binding` over this checkout's Git and evidence
-    unless given; the self-test gives its own)."""
+    flow's check (`release_payload.candidate_binding` over this checkout's Git, with the
+    evidence committed at the release base, unless given; the self-test gives its own)."""
     failures = []
     fail = failures.append
     if index is not None:
@@ -920,6 +920,15 @@ def self_test():
         for missing in sorted(set(full) - {"heimdall"}):
             release_case("missing required payload file",
                          {k: v for k, v in full.items() if k != missing}, f"{missing} is missing")
+        # ⟨W-RC1, ruling on Q5⟩ A candidate's release notes are not the skeleton; a rehearsal's may be.
+        skeleton = (PAYLOAD["REPO"] / PAYLOAD["NOTES"]).read_bytes()
+        for marker in PAYLOAD["NOTES_SKELETON"]:
+            release_case(f"candidate release notes with the skeleton marker {marker!r}",
+                         dict(full, **{PAYLOAD["NOTES"]: f"# Notes\n\n{marker}\n".encode()}), "is still the skeleton")
+        if PAYLOAD["notes_skeleton_markers"](skeleton.decode("utf-8")):
+            release_case("the committed skeleton notes in a candidate", dict(full, **{PAYLOAD["NOTES"]: skeleton}),
+                         "is still the skeleton")
+        release_case("the skeleton notes in a rehearsal", dict(full, **{PAYLOAD["NOTES"]: skeleton}), candidate=False)
         release_case("invalid reference config", dict(full, **{PAYLOAD["CONFIG"]: b"schema_version = -1\n"}),
                      "config.toml:")
         release_case("invalid example manifest", dict(full, **{PAYLOAD["MANIFEST"]: b"schema_version = 0\n"}),
@@ -968,12 +977,18 @@ def self_test():
                               f"Candidate build: `{sha}`.", "", tool["HEADER"], tool["SEPARATOR"], row,
                               "", tool["END"], ""]).encode()
 
-        def git(parent=tested, changed=(PAYLOAD["SLOT"],)):
-            def run(*args):
+        # The slot committed at the build commit: the case's archive matrix unless `slot` is
+        # given (⟨W-RC1, RC-06⟩ the archive's matrix must be X+1's committed slot).
+        committed_slot = [None]
+
+        def git(parent=tested, changed=(PAYLOAD["SLOT"],), slot=None):
+            def run(*args, binary=False):
                 if args[:3] == ("rev-parse", "--verify", "--quiet") and args[3] == f"{built}^1":
                     return f"{parent}\n" if parent else None
                 if args[:3] == ("diff", "--name-only", "--no-renames") and args[4] == built:
                     return "".join(f"{c}\n" for c in changed)
+                if args == ("show", f"{built}:{PAYLOAD['SLOT']}") and binary:
+                    return committed_slot[0] if slot is None else slot
                 return None
             return run
 
@@ -996,8 +1011,13 @@ def self_test():
             ("release notes without the archive's commit",
              dict(good, **{PAYLOAD["NOTES"]: PAYLOAD["build_section"]("a" * 40, tested).encode()}),
              record, git(), "does not name both"),
+            ("the archive's matrix is not X+1's committed slot (W-RC1, RC-06)", good, record,
+             git(slot=matrix("at-x") + b"\n"), "is not the slot"),
+            ("no slot committed at the build commit (W-RC1, RC-06)", good, record,
+             git(slot=b""), "is not the slot"),
         ):
             checks += 1
+            committed_slot[0] = files.get(PAYLOAD["MATRIX"])
             root = Path(_tree(tmp, f"binding-{checks}", files))
             got = PAYLOAD["candidate_binding"](root, rec, git=run, evidence=evidence)
             if (not got) != (expected is None) or (expected and not any(expected in g for g in got)):
@@ -1023,13 +1043,21 @@ def self_test():
             "crates/x/Cargo.toml": b"[package]\nname = \"x\"\n", "crates/x/src/lib.rs": b"// x\n",
             "crates/x/migrations/0001.sql": b"-- sql\n", "fuzz/Cargo.toml": b"[package]\n",
             "tools/packaging/build-release.sh": b"#!/bin/sh\n", "tools/packaging/build-release.ps1": b"# ps\n",
-            "tools/packaging/provenance.py": prov, "docs/readme.md": b"docs\n", slot: b"placeholder\n"}
+            "tools/packaging/provenance.py": prov, "docs/readme.md": b"docs\n", slot: b"placeholder\n",
+            "tests/evidence/record.schema.json": (PAYLOAD["REPO"] / "tests" / "evidence" / "record.schema.json").read_bytes(),
+            # ⟨W-RC1, RC-06⟩ An earlier candidate's build record for the same target, added
+            # before T: check B never reads its history (every bound case below has it).
+            f"tests/evidence/artifacts/m08-archives-c0/{WSL_TARGET}.BUILD-RECORD.json": json.dumps(
+                {"commit": "0" * 40, "target": WSL_TARGET, "outputs": [{"path": "heimdall", "sha256": "0" * 64}]}).encode()}
         root_commit = commit(None, base_tree)
         T = commit(root_commit, {"docs/readme.md": b"docs at T\n"})
         target, exe = WSL_TARGET, "e" * 64
+        # ⟨W-RC1, RC-06⟩ The cited record is read from X's committed tests/evidence/ (good_x
+        # commits it), never from a directory: the working-tree copy below is a decoy.
+        at_t = json.dumps(dict(fixture, build_commit=T)).encode()
         flow_evidence = Path(tmp) / "flow-evidence"
         flow_evidence.mkdir()
-        (flow_evidence / "at-t.json").write_text(json.dumps(dict(fixture, build_commit=T)), encoding="utf-8")
+        (flow_evidence / "at-t.json").write_bytes(at_t)
         tested_build = json.dumps({"commit": T, "target": target,
                                    "outputs": [{"path": "heimdall", "sha256": exe, "size": 1}]}).encode()
         t_record = f"tests/evidence/artifacts/m08-archives-fixture/{target}.BUILD-RECORD.json"
@@ -1046,10 +1074,10 @@ def self_test():
         # commits T's build records; the second adds the licence and security files and an
         # evidence file, changes the license line and cargo-audit's policy.
         good_x = dict(licensed, **{".cargo/audit.toml": b"[advisories]\nignore = []\n",
-                                   "tests/evidence/x.json": b"{}\n"})
+                                   "tests/evidence/x.json": b"{}\n", "tests/evidence/at-t.json": at_t})
 
         def flow_case(label, expected, x=None, x_parent=None, x1_extra=None, record=None, notes=None,
-                      same=False, mid=None, after=None):
+                      same=False, mid=None, after=None, slot_bytes=None):
             """X: `x` committed on a commit that adds `mid` (T's build records by default) to
             `x_parent` (T by default), or T itself when `same`; X+1: the slot (and `x1_extra`)
             on X. `after(X1)` runs before the binding is checked."""
@@ -1061,16 +1089,17 @@ def self_test():
                 between = commit(x_parent or T, dict(records if mid is None else mid,
                                                      **{"docs/between.md": f"{checks}\n".encode()}))
                 X = commit(between, good_x if x is None else x)
-            X1 = commit(X, dict({slot: f"finalized {checks}\n".encode()}, **(x1_extra or {})))
+            archive_matrix = matrix("at-t", sha=T)
+            X1 = commit(X, dict({slot: archive_matrix if slot_bytes is None else slot_bytes}, **(x1_extra or {})))
             rec = {"commit": X1, "tested_commit": T, "target": target,
                    "outputs": [{"path": "heimdall", "sha256": exe, "size": 1}]}
             rec = record(rec) if record else rec
             text = (notes or PAYLOAD["build_section"])(X1, T, X)
-            files = {PAYLOAD["MATRIX"]: matrix("at-t", sha=T), PAYLOAD["NOTES"]: text.encode()}
+            files = {PAYLOAD["MATRIX"]: archive_matrix, PAYLOAD["NOTES"]: text.encode()}
             root = Path(_tree(tmp, f"flow-{checks}", files))
             cleanup = after(X1) if after else None
             try:
-                got = PAYLOAD["candidate_binding"](root, rec, git=flow_git, evidence=flow_evidence)
+                got = PAYLOAD["candidate_binding"](root, rec, git=flow_git)
             finally:
                 if cleanup:
                     cleanup()
@@ -1078,10 +1107,21 @@ def self_test():
                 bad += 1
                 print(f"self-test FAILED: candidate flow: {label}: {got}")
 
-        flow_case("bound with T == X", None, same=True)
-        flow_case("bound with T == X, a record with a stray release_base (ignored)", None, same=True,
+        # ⟨W-RC1, RC-06⟩ With T == X no record naming T can be committed at X, so a matrix that
+        # cites one is refused (the tooling directory's copy is not read).
+        flow_case("T == X with a cited record (none can be committed at X)", "at-t.json: missing evidence record",
+                  same=True)
+        flow_case("T == X, a record with a stray release_base", "at-t.json: missing evidence record", same=True,
                   record=lambda r: dict(r, release_base="0" * 40))
         flow_case("bound with T an ancestor of X", None)
+        flow_case("the archive's matrix is not X+1's committed slot (W-RC1, RC-06)", "is not the slot",
+                  slot_bytes=b"finalized otherwise\n")
+        flow_case("a cited record only in the working tree, not committed at X (W-RC1, RC-06)",
+                  "at-t.json: missing evidence record", x=dict(good_x, **{"tests/evidence/at-t.json": None}))
+        flow_case("a cited record committed at X with another build_commit (W-RC1, RC-06)", "build_commit differs",
+                  x=dict(good_x, **{"tests/evidence/at-t.json": json.dumps(dict(fixture, build_commit="e" * 40)).encode()}))
+        flow_case("no record.schema.json committed at X (W-RC1, RC-06)", "cannot be read",
+                  x=dict(good_x, **{"tests/evidence/record.schema.json": None}))
         flow_case("bound with a licence choice the allow list accepts (OR)", None,
                   x=dict(good_x, **{"Cargo.toml": cargo.replace(b'"UNLICENSED"', b'"MIT OR GPL-3.0-only"'),
                                     "LICENSE": b"SPDX-License-Identifier: MIT OR GPL-3.0-only\n"}))
@@ -1158,6 +1198,9 @@ def self_test():
                   mid=dict(records, **{t_record: ("gitlink", T)}))
         flow_case("a T record rewritten after it was added", "changed after it was added",
                   x=dict(good_x, **{t_record: tested_build + b"\n"}))
+        other_record = f"tests/evidence/artifacts/m08-archives-other/{target}.BUILD-RECORD.json"
+        flow_case("another commit's record for the target, changed after it was added (W-RC1, RC-06)", None,
+                  x=dict(good_x, **{other_record: records[other_record] + b"\n"}))
         flow_case("a T record added in X+1 only (not at X)", "no tested build for",
                   mid={}, x1_extra={t_record: tested_build})
 

@@ -109,9 +109,13 @@ M08 additions:
     test: each `### <target>` section closes with its `### <target> exit=N` trailer and has one
     libtest result line, an exit 0 section reads `ok` with 0 failed and no FAILED test, and a
     nonzero section exits 101 with `FAILED` and exactly as many failed as named `test <name> ...
-    FAILED` lines (at least one); no FAILED line stands outside a section. Any other failure
-    (a build failure, a crash, a timeout, a cargo log, no named failure, two nonzero commands in
-    one log) keeps today's platform-wide effect. A row holding a named failure keeps the command
+    FAILED` lines (at least one); no FAILED line or FAILED libtest result stands outside a
+    section. ⟨W-RC1, RC-01⟩ Only a test-runner command (the runners' "every test binary ...", a
+    `cargo test` that is not `--no-run`) is attributed, and only when every test it named is one
+    some row of that platform requires. Any other failure (a build failure, a crash, a timeout,
+    a cargo log, no named failure, two nonzero commands in one log, a failed scan, leak, cleanup
+    or metadata command, a failed test no row of the platform requires) keeps today's
+    platform-wide effect. A row holding a named failure keeps the command
     in `failed_commands`; a row that does not lists it in `failed_commands_not_counted` with the
     tests it named. A test missing from the logs is untouched (incomplete, or a missing
     capability). The key is refused beside a `failures_by_construction` declaration.
@@ -940,7 +944,11 @@ def named_failures(text):
             sections[cur]["failed"].add(m.group(1))
             continue
         m = _RESULT.match(line)
-        if m and cur is not None:
+        if m and cur is None:
+            if m.group(1) == "FAILED":
+                return None  # a failure outside every `### <target>` section names no test (RC-01)
+            continue
+        if m:
             sections[cur]["results"].append((m.group(1), int(m.group(2))))
     if not sections:
         return None
@@ -958,9 +966,18 @@ def named_failures(text):
     return out
 
 
-def attributed_commands(cfg, pconf):
+# The commands that run test binaries (the remote and native runners' "every test binary ...", a
+# `cargo test` that is not `--no-run`). Only they can be excused by a named failure: a scan, leak,
+# cleanup or metadata command that failed is never attributed to a test (RC-01).
+_TEST_RUNNER = re.compile(r"^(?:remote: )?every test binary\b|^(?:[A-Za-z_][A-Za-z0-9_]*=\S* )*cargo test\b(?!.*--no-run\b)")
+
+
+def attributed_commands(cfg, pconf, known=None):
     """{command: sorted qualified tests} for a platform's failed commands whose every failure is a
-    named test (module docstring); a command that failed any other way is left out."""
+    named test (module docstring); a command that failed any other way is left out, and so is a
+    command that is not a test runner, or one that named a test outside `known` (the tests some
+    row of this platform requires, when given): such a failure matches no row, so it stays
+    platform-wide (RC-01)."""
     base = Path(cfg.get("artifacts_root", "."))
     logs = [Path(rel) for rel in pconf.get("logs", [])]
     found, other = {}, set()
@@ -975,8 +992,10 @@ def attributed_commands(cfg, pconf):
             # beside the run it repeats): its own tests.txt is read to attribute it, never as results.
             beside = [Path(rel).parent / "tests.txt"]
         tests = None
-        if len(bad) == 1 and len(beside) == 1:
+        if len(bad) == 1 and len(beside) == 1 and _TEST_RUNNER.search(bad[0]):
             tests = named_failures((base / beside[0]).read_text(encoding="utf-8", errors="replace"))
+        if tests and known is not None and any(f"{t}::{n}" not in known for t, n in tests):
+            tests = None
         if not tests:
             other.update(bad)
             continue
@@ -1000,11 +1019,23 @@ def install_named_failures():
         load, failures, row_for = saved
         held = {}
 
+        def known_tests(pname):
+            # Every test some row of this platform requires: the sections rows_for() reads (a
+            # procedure platform only in the sections that declare it, or declare none).
+            proc = (index.get("platforms", {}).get(pname, {}).get("runs") == "procedure")
+            out = set()
+            for kind, sid, _, sec in ev.sections(index):
+                declared = sec.get("declared_platforms", [])
+                if proc and declared and pname not in declared:
+                    continue
+                out |= {f"{t}::{n}" for t, n in ev.required(index, inv, kind, sid, pname)}
+            return out
+
         def load_platforms(c):
             plats = load(c)
             for pname, (p, _) in plats.items():
                 if not p.get("unavailable"):
-                    att = attributed_commands(c, p)
+                    att = attributed_commands(c, p, known_tests(pname))
                     if att:
                         held[id(p)] = (p, att)
             return plats
