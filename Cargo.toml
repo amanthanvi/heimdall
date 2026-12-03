@@ -47,7 +47,7 @@ edition = "2024"
 rust-version = "1.99.1"
 # The project license is an explicit release decision (spec §15.3, ADR-0001 §8).
 # "UNLICENSED" is a placeholder, not a choice.
-license = "UNLICENSED"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]

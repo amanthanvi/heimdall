@@ -4,7 +4,8 @@ This is the input to the owner's naming and licensing decision (B17). It doesn't
 
 **Status at the release candidate** (C3 `e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39`, `1.0.0-rc.1`):
 - The licence table and the identifier list are complete for the three archives built at C3.
-- The registry lookups are **pending the owner**.
+- **The owner decided B17 on 2026-12-03** (§5): the licence is `MIT OR Apache-2.0`; the name "Heimdall" and the macOS
+  label prefix stay. The registry lookups were **dropped**: none was made.
 
 ## 1. Scope
 
@@ -13,17 +14,17 @@ m08-plan §2 (U4a) asks for three things:
 2. **A licence table:** the dependency licences checked against the candidate project licences (§3).
 3. **An identifier list:** the product identifiers that embed the repository owner's account name, and those that embed the project name, which a rename would touch (§4).
 
-This page uses only material in the repository and the C3 build outputs. The owner's choices themselves aren't decided here:
+This page uses only material in the repository and the C3 build outputs. The owner's choices weren't decided here; §5 records them (2026-12-03):
 - the project licence (`Cargo.toml` `license = "UNLICENSED"` today);
 - `LICENSE`;
 - `SECURITY.md` (B18);
 - the name.
 
-## 2. Registry lookups: pending the owner
+## 2. Registry lookups: dropped
 
-The lookups send the project name to outside services. They wait for the owner's approval, which is part of the B17 question. None has been made.
+The lookups send the project name to outside services. They waited for the owner's approval, which was part of the B17 question. On 2026-12-03 the owner confirmed the name "Heimdall" and the lookups were dropped: **none was made**, and this release publishes nothing to any of the registries below.
 
-**The proposed lookups:** unauthenticated, read-only requests for the name `heimdall`. Each one's HTTP status and any match would be recorded here, with the date. The registries:
+**The lookups that were proposed:** unauthenticated, read-only requests for the name `heimdall`. Each one's HTTP status and any match would be recorded here, with the date. The registries:
 - crates.io;
 - PyPI;
 - npm;
@@ -35,7 +36,7 @@ The lookups send the project name to outside services. They wait for the owner's
 
 **The source:** the CycloneDX SBOMs of the three C3 archives. Each was built by `tools/packaging/build-release.sh` from the package-, target- and feature-selected graph, and checked by `provenance.py`. Windows x86-64 has no C3 archive yet (its build is a PC job), so its column is open.
 
-**The 20 workspace crates** carry the placeholder `UNLICENSED` until B17 is decided. `deny.toml` sets `[licenses.private] ignore = true` for them.
+**The 20 workspace crates** carried the placeholder `UNLICENSED` at C3, so the C3 SBOMs below declare it. B17 (§5) sets `MIT OR Apache-2.0` at X; the candidate flow allows that one `Cargo.toml` line to change after T. `deny.toml` keeps `[licenses.private] ignore = true` for them: they are not published.
 
 ### 3.1 The licence expressions, by number of components
 
@@ -135,3 +136,20 @@ A different project name would touch these. Several are persisted on users' mach
   - the executable name `heimdall`;
   - the `HEIMDALL_*` environment variables;
   - the user-visible command text throughout the CLI and TUI.
+
+## 5. The owner's decisions (B17, 2026-12-03)
+
+- **Licence:** `MIT OR Apache-2.0`, the Rust ecosystem's convention, one of the candidates in §3.3. `LICENSE` names it
+  on its one `SPDX-License-Identifier:` line and carries both texts: the MIT licence ("Copyright (c) 2026 The Heimdall
+  contributors") and the Apache License 2.0, appended byte for byte from the dependency `zeroize` 1.9.2's
+  `LICENSE-APACHE` (sha256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`, the same file
+  `tinyvec` and `zeroize_derive` ship). The root `Cargo.toml` `license` line
+  carries the same expression. `fuzz/Cargo.toml` still says `UNLICENSED`: `fuzz/**` is an executable input under the
+  candidate flow's check A, and the fuzz crate is not shipped.
+- **A stale comment, kept on purpose:** the two comment lines above the root `Cargo.toml` `license` line still call
+  `UNLICENSED` a placeholder. Check A allows only the `license` line itself to differ from T, so the comment is
+  corrected after the release, with the fuzz manifest's licence.
+- **Name:** "Heimdall" stays, and so do the identifiers in §4.2.
+- **The macOS label prefix:** `io.github.amanthanvi.heimdall.` (§4.1) stays.
+- **Registry lookups:** dropped (§2).
+- **Reporting route (B18):** GitHub private vulnerability reporting, in `SECURITY.md`.

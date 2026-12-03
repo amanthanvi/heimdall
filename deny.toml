@@ -41,8 +41,9 @@ allow = [
 confidence-threshold = 0.9
 
 [licenses.private]
-# The workspace's own crates carry the placeholder `UNLICENSED` until the owner chooses the
-# project licence (ADR-0001 section 8; owner input B17). They are not published.
+# The workspace's own crates are not published and stay outside this policy. Their licence,
+# `MIT OR Apache-2.0` (owner input B17, decided 2026-12-03), is checked at packaging by the
+# candidate flow: the manifest's value against `LICENSE` and this allow list.
 ignore = true
 
 [sources]

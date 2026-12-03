@@ -680,8 +680,8 @@ One observation for the owner's list, not a question: the macOS login entry's la
 | **B13:** Apple Developer membership | A signed and notarized macOS build; without it the macOS update limitation stays in the release notes |
 | **B15 (new):** a clean Windows VM or Windows Sandbox, and a clean macOS VM | The clean-machine rows of A31 on Windows and macOS. Nothing else closes them |
 | **B16 (new):** a signing key (a checksum-signing key the owner uses; optionally a Windows code-signing certificate) | Any signature claim beyond the macOS ad-hoc one |
-| **B17 (new):** the project licence, and confirmation of the project name and of the product identifiers that embed the owner's account name | `LICENSE`, the manifest's licence field, the notices header; a release of any kind |
-| **B18 (new):** the vulnerability-reporting route (for example, private reporting enabled on the repository, or a contact address) | `SECURITY.md`'s content |
+| **B17 (new):** the project licence, and confirmation of the project name and of the product identifiers that embed the owner's account name. **Resolved 2026-12-03:** `MIT OR Apache-2.0`; the name and the macOS label prefix kept; the registry lookups dropped | `LICENSE`, the manifest's licence field, the notices header; a release of any kind |
+| **B18 (new):** the vulnerability-reporting route (for example, private reporting enabled on the repository, or a contact address). **Resolved 2026-12-03:** GitHub private vulnerability reporting, enabled on the repository | `SECURITY.md`'s content |
 | An idle window on the PC of about 8 hours | The Linux x86-64 and WSL clean-machine rows, benchmarks and the 6-hour cross-check. No consent needed, only time |
 
 **M09 needs these from M08** (plan §10.3's worksheet):

@@ -86,7 +86,9 @@ m08-plan §12. The worksheet carries the full list, with what each input unblock
 - **B15**, a clean Windows VM or Windows Sandbox, and a clean macOS VM: A31's clean-machine rows on Windows and macOS.
 - **B16**, a signing key: any signature claim beyond the macOS ad-hoc one.
 - **B17** (the project licence, and the name and identifier confirmations) and **B18** (the vulnerability-reporting
-  route): a release of any kind (`LICENSE`, `SECURITY.md`).
+  route): a release of any kind (`LICENSE`, `SECURITY.md`). **Resolved 2026-12-03:** `MIT OR Apache-2.0`; the name
+  "Heimdall" and the macOS label prefix kept, the registry lookups dropped; GitHub private vulnerability reporting
+  (candidate worksheet §15).
 - **The owner's idle window on the PC**, about 8 hours: the Linux x86-64 and WSL clean-machine rows (M08-LINUX-X64 and
   M08-WSL, the orchestrator's ruling of 2026-11-29), the Linux x86-64 benchmarks and the 6-hour cross-check, and the
   regression sections' WSL, Mode B and container rows.
@@ -270,7 +272,7 @@ run's README has the detail (`tests/evidence/artifacts/m08/exit-e2349a2c/README.
   campaign's setup (`tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/`).
 - **Written:** `m08-a34-benchmarks.json`, `implemented_unverified`: every measured row passes, and `key_to_frame` is
   "measured under fast concurrent operations; slow-provider case not measured".
-- **Also written:** `m08-release-artifacts.json`, `blocked` (B17 and B18: `LICENSE` and `SECURITY.md` are not packaged;
+- **Also written:** `m08-release-artifacts.json`, `blocked` (B17 and B18: `LICENSE` and `SECURITY.md` are not packaged; both inputs resolved 2026-12-03, packaged from X+1;
   B13 and B16 for signatures), from C3's archives, build records, SBOMs, notices and rebuild comparisons, with C4's
   checks on C3's files (the Windows zip's static scan, `codesign` on the macOS executable, the Windows notices, and in
   round 4 the SBOMs' CycloneDX 1.5 schema validation: 0 errors each).

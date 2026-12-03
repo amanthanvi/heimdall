@@ -430,7 +430,8 @@ Each run is the lead's. Each record is finalized as its run's output exists:
       M08-WIN (B15, a clean Windows VM or Windows Sandbox), M08-MAC-FRESH (B3, a disposable macOS standard account),
       M08-WIN-FRESH (B2, the disposable second Windows account), and M08-LINUX-X64 and M08-WSL (the owner's WSL window).
     - No `candidate_label` is set (`not-tested` until the review against spec §3.3).
-- **`tests/evidence/m08-release-artifacts.json`:** `blocked` (B17, B18; B13, B16 for signatures), accepted with the
+- **`tests/evidence/m08-release-artifacts.json`:** `blocked` (B17, B18 until X+1 packages `LICENSE` and `SECURITY.md`,
+  both resolved 2026-12-03; B13, B16 for signatures), accepted with the
   SHA256SUMS digest as `artifact_digest`. At C4: the Windows zip's static scan PASS; the macOS executable's ad-hoc
   signature verified by `codesign`; the Windows zip's notices present and in its manifest; the four SBOMs valid against
   CycloneDX 1.5 (round 4: tag 1.5 schemas, hash-pinned `jsonschema` 4.26.0, offline; 0 errors each).
@@ -512,9 +513,19 @@ in any round. Continued fuzzing is post-1.0 obligation 13.
 
 ## 15. Authorizations still missing
 
-- The owner inputs of m08-plan §12: B1, B2, B3, B9, B11, B12, B13, B15, B16, B17 (the licence, and the name and
-  identifier confirmations, without which no release of any kind ships) and B18 (the vulnerability-reporting route), the
-  idle PC window, and a lockable console. B8 is optional: it would allow a native x86-64 72-hour run.
+- The owner inputs of m08-plan §12: B1, B2, B3, B9, B11, B12, B13, B15, B16, the idle PC window, and a lockable
+  console. B8 is optional: it would allow a native x86-64 72-hour run.
+- **Resolved 2026-12-03 (the owner's decisions):**
+  - **B17:** the project licence is `MIT OR Apache-2.0` (`LICENSE`, with both texts, and the root `Cargo.toml`
+    `license` line). The name stays "Heimdall", and the macOS label prefix `io.github.amanthanvi.heimdall.` stays. The
+    registry lookups of `docs/release/name-and-licence-check.md` §2 were dropped with the owner's confirmation of the
+    name; none was made, and this release publishes nothing.
+  - **B18:** the reporting route is GitHub private vulnerability reporting, enabled on the repository on 2026-12-03
+    (the repository API reported `{"enabled":true}`). `SECURITY.md` names it, with what to include, the supported
+    versions (the latest release only), the disclosure (a new release, its notes and a GitHub security advisory) and
+    what is not promised.
+  - Both land at X. `LICENSE` and `SECURITY.md` are packaged from X+1; until then `m08-release-artifacts.json` stays
+    `blocked` for them.
 - The independent review: M09-T03.
 - The owner's release authorization: M09-T06. Publication is a separate authorized action (plan §10.3).
 
