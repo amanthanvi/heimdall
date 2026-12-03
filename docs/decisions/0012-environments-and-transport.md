@@ -1,6 +1,6 @@
 # ADR-0012: Environments, pairing, runners, routes and the Iroh transport (M06)
 
-**Status:** accepted, revision 3 · **Date:** 2026-11-20 · **Gates:** G06, G07 (both open; they close on the rows in m06-plan §3) · **Milestone:** M06 (T01–T06)
+**Status:** accepted, revision 3 · **Date:** 2026-11-20 · **Gates:** G06, G07 (both closed at the M06 exit, 2026-11-24, `docs/architecture/m06-exit.md`; G06 as a transport-specific preview, ADR-0015) · **Milestone:** M06 (T01–T06)
 **Decided by:** proposal of the M06 design unit. The orchestrator's rulings on the §12 questions (2026-11-19) are recorded as decided. The §2.7 option was ruled not adopted in V1 (2026-11-20). The independent review (FIX FIRST) and the scoped re-check (FIX FIRST) were applied in revisions 2 and 3; the orchestrator checked revision 3 against the re-check and accepted it on 2026-11-20 (ADR-0009 §2.1: no third independent review). The ADR-0006 revision 6 in §9 is applied by the implementing waves.
 **Revision 3 (2026-11-20):**
 - **Applies:** the scoped re-check (Codex, FIX FIRST) at `tests/evidence/artifacts/review-m06-design/round2-recheck-codex.md`: residuals of M06-D-R01…R06, R07, R08, R10 and R13, and new findings M06-RC-R01…R05. It also applies the orchestrator's rulings on them (2026-11-20).

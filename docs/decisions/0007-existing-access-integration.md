@@ -1,6 +1,6 @@
 # ADR-0007 — Existing-access integration (M02): managed OpenSSH projection, nonexecuting discovery, existing-access adapters, and the process contract
 
-**Status:** proposed, revision 5 · **Date:** 2026-11-01 ·
+**Status:** revision 5; the design gate closed with it (§12.13), and later rulings are in §12.14–§12.52 · **Date:** 2026-11-01 ·
 **Tasks:** M02-T00-design (revision 1), M02-T00-design-fix (revision 2),
 M02-T00-design-fix-2 (revision 3), M02-T00-design-fix-3 (revision 4),
 M02-T00-design-fix-4 (revision 5)

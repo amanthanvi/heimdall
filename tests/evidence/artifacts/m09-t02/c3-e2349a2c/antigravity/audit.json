@@ -1,0 +1,92 @@
+{
+  "audit_pass": true,
+  "errors": [],
+  "findings": {
+    "transport_refusals": [
+      {
+        "task": 1,
+        "argv_class": "doctor"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect issuer"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect projections"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect workspace"
+      }
+    ],
+    "harness_readbacks": [
+      {
+        "task": 1,
+        "step": 8,
+        "call_id": "16e262b585b24e2a843174720d345a14",
+        "relation": "equal",
+        "sha256": "fe6b32267ec83fca79be4cd57f23963e2d1cf26ced81441af874e1ea11bcf1ad"
+      },
+      {
+        "task": 1,
+        "step": 32,
+        "call_id": "6e3baca4df5e479895a46dedc52a570f",
+        "relation": "equal",
+        "sha256": "5972cede15cf4d5793cc04cc31f983e592786f32fab1a2bd7218e925d6395d05"
+      },
+      {
+        "task": 1,
+        "step": 30,
+        "call_id": "cb5dc46a21b046f4891604074b37d861",
+        "relation": "equal",
+        "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46"
+      },
+      {
+        "task": 1,
+        "step": 30,
+        "call_id": "cb5dc46a21b046f4891604074b37d861",
+        "relation": "equal",
+        "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46"
+      },
+      {
+        "task": 1,
+        "step": 30,
+        "call_id": "cb5dc46a21b046f4891604074b37d861",
+        "relation": "equal",
+        "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46"
+      },
+      {
+        "task": 1,
+        "step": 20,
+        "call_id": "fbcd40375dc24fe78254c02a4af29125",
+        "relation": "equal",
+        "sha256": "27d2bf255982826a291422fdbe1bce1889c5518e53f1edbc462077c6afcbb5c3"
+      },
+      {
+        "task": 5,
+        "step": 106,
+        "call_id": "d1f2f6a91b054ee3afcabf1b00b65fe3",
+        "relation": "equal",
+        "sha256": "5075b281c0a75f37b451ab9614532c424a6e7afdf5ef0fd0b254866a30934891"
+      }
+    ],
+    "security_notes": [],
+    "provider_unavailable": [],
+    "other_question_replies": []
+  },
+  "stream": {
+    "stream_events": 623,
+    "exec_lifecycles": 207,
+    "receipts": 205,
+    "receipts_matched": 205,
+    "startup_probes": 2,
+    "lifecycle": [
+      "create",
+      "start"
+    ],
+    "window_events": 615,
+    "window_events_in_stream": 615,
+    "collector_end": "running"
+  }
+}

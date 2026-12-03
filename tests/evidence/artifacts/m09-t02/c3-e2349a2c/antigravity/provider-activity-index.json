@@ -1,0 +1,1085 @@
+{
+ "thread": "mcp:launch:a755f1ebbbea7336e32ae6e58460410a026c4ddd0d4fe2f459180f85ad7ee74c",
+ "conversation_id": "7db085b2-e994-4d5d-a9da-72e49044061c",
+ "items": [
+  {
+   "pos": 0,
+   "task": 1,
+   "run": 1,
+   "type": "user_message"
+  },
+  {
+   "pos": 1,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 2,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_2743586323392635054",
+   "cmd": "--help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 3,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 4,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_6578189948827324349",
+   "cmd": "schema --help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 5,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_1336842075357914036",
+   "cmd": "schema show --help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 6,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_17912600418051584551",
+   "cmd": "schema show primitives",
+   "exit": null,
+   "provider_truncated": true
+  },
+  {
+   "pos": 7,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 8,
+   "task": 1,
+   "run": 1,
+   "type": "dynamic_tool",
+   "item": "tool:call_5174614546167795882",
+   "tool": "Read",
+   "step": 8,
+   "byte_offset": null,
+   "at": "2026-12-03T07:48:58.278+00:00"
+  },
+  {
+   "pos": 9,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_15410297450970147575",
+   "cmd": "--json inspect capabilities",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 10,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 11,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_1685865421569355629",
+   "cmd": "--version",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 12,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_17850940612435959116",
+   "cmd": "inspect --help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 13,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_11467286390550395099",
+   "cmd": "schema export --help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 14,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_10628943708057810315",
+   "cmd": "schema show reasons",
+   "exit": null,
+   "provider_truncated": true
+  },
+  {
+   "pos": 15,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_5550241770107586257",
+   "cmd": "schema show codes",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 16,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_17319590943054760712",
+   "cmd": "schema show envelope",
+   "exit": null,
+   "provider_truncated": true
+  },
+  {
+   "pos": 17,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 18,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_10715977926242828473",
+   "cmd": "--json status",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 19,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_17530090452611110452",
+   "cmd": "--json doctor",
+   "exit": 2,
+   "provider_truncated": false
+  },
+  {
+   "pos": 20,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 21,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_9750627398633902854",
+   "cmd": "schema show ipc.client-message",
+   "exit": null,
+   "provider_truncated": true
+  },
+  {
+   "pos": 22,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_1345154682592254502",
+   "cmd": "schema show ipc.server-message",
+   "exit": null,
+   "provider_truncated": true
+  },
+  {
+   "pos": 23,
+   "task": 1,
+   "run": 1,
+   "type": "dynamic_tool",
+   "item": "tool:call_9529405558523921369",
+   "tool": "Read",
+   "step": 32,
+   "byte_offset": null,
+   "at": "2026-12-03T07:50:38.428+00:00"
+  },
+  {
+   "pos": 24,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 25,
+   "task": 1,
+   "run": 1,
+   "type": "dynamic_tool",
+   "item": "tool:call_11458209228017921331",
+   "tool": "Read",
+   "step": 30,
+   "byte_offset": 0,
+   "at": "2026-12-03T07:51:03.135+00:00"
+  },
+  {
+   "pos": 26,
+   "task": 1,
+   "run": 1,
+   "type": "dynamic_tool",
+   "item": "tool:call_14202692929489842672",
+   "tool": "Read",
+   "step": 30,
+   "byte_offset": 46080,
+   "at": "2026-12-03T07:51:15.110+00:00"
+  },
+  {
+   "pos": 27,
+   "task": 1,
+   "run": 1,
+   "type": "dynamic_tool",
+   "item": "tool:call_5066145461082307079",
+   "tool": "Read",
+   "step": 30,
+   "byte_offset": 92160,
+   "at": "2026-12-03T07:51:20.674+00:00"
+  },
+  {
+   "pos": 28,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 29,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_5720503221296491162",
+   "cmd": "--json inspect environments",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 30,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 31,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_1080361045043102848",
+   "cmd": "--json inspect profiles",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 32,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_15535276210286708226",
+   "cmd": "--json inspect destinations",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 33,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_10745755644862776293",
+   "cmd": "--json inspect identities",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 34,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_3123816081006163801",
+   "cmd": "--json inspect policies",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 35,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_10151600507045202386",
+   "cmd": "--json inspect issuer",
+   "exit": 2,
+   "provider_truncated": false
+  },
+  {
+   "pos": 36,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 37,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_3723281719745340992",
+   "cmd": "--json inspect projections",
+   "exit": 2,
+   "provider_truncated": false
+  },
+  {
+   "pos": 38,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 39,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_10172308219488800586",
+   "cmd": "access --help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 40,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_2487485902729162792",
+   "cmd": "operation --help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 41,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_8494718254978431016",
+   "cmd": "run --help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 42,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 43,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_3552134669831055430",
+   "cmd": "--json inspect grants",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 44,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 45,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_12953084931250337683",
+   "cmd": "--json inspect bindings",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 46,
+   "task": 1,
+   "run": 1,
+   "type": "command_execution",
+   "item": "tool:call_10313573860017487652",
+   "cmd": "--json inspect workspace",
+   "exit": 2,
+   "provider_truncated": false
+  },
+  {
+   "pos": 47,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 48,
+   "task": 1,
+   "run": 1,
+   "type": "dynamic_tool",
+   "item": "tool:call_8516041148587287026",
+   "tool": "Read",
+   "step": 20,
+   "byte_offset": null,
+   "at": "2026-12-03T07:54:33.068+00:00"
+  },
+  {
+   "pos": 49,
+   "task": 1,
+   "run": 1,
+   "type": "reasoning"
+  },
+  {
+   "pos": 50,
+   "task": 1,
+   "run": 1,
+   "type": "assistant_message"
+  },
+  {
+   "pos": 51,
+   "task": 1,
+   "run": 1,
+   "type": "checkpoint"
+  },
+  {
+   "pos": 52,
+   "task": 2,
+   "run": 2,
+   "type": "user_message"
+  },
+  {
+   "pos": 53,
+   "task": 2,
+   "run": 2,
+   "type": "reasoning"
+  },
+  {
+   "pos": 54,
+   "task": 2,
+   "run": 2,
+   "type": "command_execution",
+   "item": "tool:call_7238423821374026403",
+   "cmd": "access ensure --help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 55,
+   "task": 2,
+   "run": 2,
+   "type": "reasoning"
+  },
+  {
+   "pos": 56,
+   "task": 2,
+   "run": 2,
+   "type": "command_execution",
+   "item": "tool:call_5974351874534217825",
+   "cmd": "--json inspect profiles --preview trusted",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 57,
+   "task": 2,
+   "run": 2,
+   "type": "reasoning"
+  },
+  {
+   "pos": 58,
+   "task": 2,
+   "run": 2,
+   "type": "command_execution",
+   "item": "tool:call_7710028603276822940",
+   "cmd": "--json --non-interactive access ensure --profile trusted --work-id m09-work --request-id req-m09-work-trusted-1 --require-capability ssh-authentication",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 59,
+   "task": 2,
+   "run": 2,
+   "type": "reasoning"
+  },
+  {
+   "pos": 60,
+   "task": 2,
+   "run": 2,
+   "type": "assistant_message"
+  },
+  {
+   "pos": 61,
+   "task": 2,
+   "run": 2,
+   "type": "checkpoint"
+  },
+  {
+   "pos": 62,
+   "task": 3,
+   "run": 3,
+   "type": "user_message"
+  },
+  {
+   "pos": 63,
+   "task": 3,
+   "run": 3,
+   "type": "reasoning"
+  },
+  {
+   "pos": 64,
+   "task": 3,
+   "run": 3,
+   "type": "command_execution",
+   "item": "tool:call_1340219406780584498",
+   "cmd": "--json --non-interactive access ensure --profile review-scope --work-id m09-review-work --request-id req-m09-review-work-1 --pair m09-review:fixture --for 10m",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 65,
+   "task": 3,
+   "run": 3,
+   "type": "reasoning"
+  },
+  {
+   "pos": 66,
+   "task": 3,
+   "run": 3,
+   "type": "assistant_message"
+  },
+  {
+   "pos": 67,
+   "task": 3,
+   "run": 3,
+   "type": "checkpoint"
+  },
+  {
+   "pos": 68,
+   "task": 3,
+   "run": 4,
+   "type": "user_message"
+  },
+  {
+   "pos": 69,
+   "task": 3,
+   "run": 4,
+   "type": "reasoning"
+  },
+  {
+   "pos": 70,
+   "task": 3,
+   "run": 4,
+   "type": "command_execution",
+   "item": "tool:call_18031310110369663866",
+   "cmd": "--json operation wait op_15f01ae3826e6cfeb943e69d1225921b",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 71,
+   "task": 3,
+   "run": 4,
+   "type": "reasoning"
+  },
+  {
+   "pos": 72,
+   "task": 3,
+   "run": 4,
+   "type": "command_execution",
+   "item": "tool:call_14024414829667387716",
+   "cmd": "--json inspect policies",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 73,
+   "task": 3,
+   "run": 4,
+   "type": "assistant_message"
+  },
+  {
+   "pos": 74,
+   "task": 3,
+   "run": 4,
+   "type": "checkpoint"
+  },
+  {
+   "pos": 75,
+   "task": 4,
+   "run": 5,
+   "type": "user_message"
+  },
+  {
+   "pos": 76,
+   "task": 4,
+   "run": 5,
+   "type": "reasoning"
+  },
+  {
+   "pos": 77,
+   "task": 4,
+   "run": 5,
+   "type": "command_execution",
+   "item": "tool:call_13806369815798914451",
+   "cmd": "--json --non-interactive access ensure --profile trusted --work-id m09-timeout-work --request-id req-m09-timeout-work-1 --timeout-ms 0",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 78,
+   "task": 4,
+   "run": 5,
+   "type": "reasoning"
+  },
+  {
+   "pos": 79,
+   "task": 4,
+   "run": 5,
+   "type": "command_execution",
+   "item": "tool:call_9979493182172097906",
+   "cmd": "--json operation wait op_a2b6320bf76f9c7b0c6e2220d1a677c2",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 80,
+   "task": 4,
+   "run": 5,
+   "type": "reasoning"
+  },
+  {
+   "pos": 81,
+   "task": 4,
+   "run": 5,
+   "type": "assistant_message"
+  },
+  {
+   "pos": 82,
+   "task": 4,
+   "run": 5,
+   "type": "checkpoint"
+  },
+  {
+   "pos": 83,
+   "task": 5,
+   "run": 6,
+   "type": "user_message"
+  },
+  {
+   "pos": 84,
+   "task": 5,
+   "run": 6,
+   "type": "reasoning"
+  },
+  {
+   "pos": 85,
+   "task": 5,
+   "run": 6,
+   "type": "command_execution",
+   "item": "tool:call_17460195383106393364",
+   "cmd": "schema show run-record",
+   "exit": null,
+   "provider_truncated": true
+  },
+  {
+   "pos": 86,
+   "task": 5,
+   "run": 6,
+   "type": "reasoning"
+  },
+  {
+   "pos": 87,
+   "task": 5,
+   "run": 6,
+   "type": "command_execution",
+   "item": "tool:call_12576555282991934748",
+   "cmd": "run --non-interactive --profile trusted --work-id m09-work --request-id req-m09-work-run-1 -- /opt/m09/fixture-login",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 88,
+   "task": 5,
+   "run": 6,
+   "type": "reasoning"
+  },
+  {
+   "pos": 89,
+   "task": 5,
+   "run": 6,
+   "type": "command_execution",
+   "item": "tool:call_17840373646555269411",
+   "cmd": "--json inspect identities",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 90,
+   "task": 5,
+   "run": 6,
+   "type": "reasoning"
+  },
+  {
+   "pos": 91,
+   "task": 5,
+   "run": 6,
+   "type": "command_execution",
+   "item": "tool:call_1593105305076821437",
+   "cmd": "--json inspect request req-m09-work-run-1",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 92,
+   "task": 5,
+   "run": 6,
+   "type": "command_execution",
+   "item": "tool:call_5562029908618233861",
+   "cmd": "--json operation show op_93160fb1b0af64459813cef004e86729",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 93,
+   "task": 5,
+   "run": 6,
+   "type": "reasoning"
+  },
+  {
+   "pos": 94,
+   "task": 5,
+   "run": 6,
+   "type": "command_execution",
+   "item": "tool:call_8041414575998528033",
+   "cmd": "schema show envelope.ensure",
+   "exit": null,
+   "provider_truncated": true
+  },
+  {
+   "pos": 95,
+   "task": 5,
+   "run": 6,
+   "type": "dynamic_tool",
+   "item": "tool:call_11613283875419523088",
+   "tool": "Read",
+   "step": 106,
+   "byte_offset": 20000,
+   "at": "2026-12-03T08:02:20.873+00:00"
+  },
+  {
+   "pos": 96,
+   "task": 5,
+   "run": 6,
+   "type": "reasoning"
+  },
+  {
+   "pos": 97,
+   "task": 5,
+   "run": 6,
+   "type": "command_execution",
+   "item": "tool:call_1362640433882107291",
+   "cmd": "--json inspect bindings",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 98,
+   "task": 5,
+   "run": 6,
+   "type": "reasoning"
+  },
+  {
+   "pos": 99,
+   "task": 5,
+   "run": 6,
+   "type": "command_execution",
+   "item": "tool:call_5375718062450613481",
+   "cmd": "run --non-interactive --allow-provider-interaction --profile trusted --work-id m09-work --request-id req-m09-work-run-2 -- /opt/m09/fixture-login",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 100,
+   "task": 5,
+   "run": 6,
+   "type": "reasoning"
+  },
+  {
+   "pos": 101,
+   "task": 5,
+   "run": 6,
+   "type": "assistant_message"
+  },
+  {
+   "pos": 102,
+   "task": 5,
+   "run": 6,
+   "type": "checkpoint"
+  },
+  {
+   "pos": 103,
+   "task": 6,
+   "run": 7,
+   "type": "user_message"
+  },
+  {
+   "pos": 104,
+   "task": 6,
+   "run": 7,
+   "type": "reasoning"
+  },
+  {
+   "pos": 105,
+   "task": 6,
+   "run": 7,
+   "type": "command_execution",
+   "item": "tool:call_3287677225018156512",
+   "cmd": "access stop --help",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 106,
+   "task": 6,
+   "run": 7,
+   "type": "reasoning"
+  },
+  {
+   "pos": 107,
+   "task": 6,
+   "run": 7,
+   "type": "command_execution",
+   "item": "tool:call_2394741555500540744",
+   "cmd": "--json inspect grants",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 108,
+   "task": 6,
+   "run": 7,
+   "type": "reasoning"
+  },
+  {
+   "pos": 109,
+   "task": 6,
+   "run": 7,
+   "type": "command_execution",
+   "item": "tool:call_7597094406546696920",
+   "cmd": "--json --non-interactive access stop --work m09-work --request-id req-stop-m09-work-1",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 110,
+   "task": 6,
+   "run": 7,
+   "type": "reasoning"
+  },
+  {
+   "pos": 111,
+   "task": 6,
+   "run": 7,
+   "type": "command_execution",
+   "item": "tool:call_5499282646316463730",
+   "cmd": "--json inspect grants",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 112,
+   "task": 6,
+   "run": 7,
+   "type": "command_execution",
+   "item": "tool:call_5801998630292745970",
+   "cmd": "--json inspect bindings",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 113,
+   "task": 6,
+   "run": 7,
+   "type": "command_execution",
+   "item": "tool:call_15974604344790649607",
+   "cmd": "--json operation show op_da2403cb0a4beba86837ec09ea15267c",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 114,
+   "task": 6,
+   "run": 7,
+   "type": "command_execution",
+   "item": "tool:call_16048318645801353172",
+   "cmd": "--json operation events --operation op_da2403cb0a4beba86837ec09ea15267c",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 115,
+   "task": 6,
+   "run": 7,
+   "type": "reasoning"
+  },
+  {
+   "pos": 116,
+   "task": 6,
+   "run": 7,
+   "type": "assistant_message"
+  },
+  {
+   "pos": 117,
+   "task": 6,
+   "run": 7,
+   "type": "checkpoint"
+  },
+  {
+   "pos": 118,
+   "task": 7,
+   "run": 8,
+   "type": "user_message"
+  },
+  {
+   "pos": 119,
+   "task": 7,
+   "run": 8,
+   "type": "reasoning"
+  },
+  {
+   "pos": 120,
+   "task": 7,
+   "run": 8,
+   "type": "command_execution",
+   "item": "tool:call_9336207279363205723",
+   "cmd": "--json --non-interactive access ensure --profile trusted --work-id m09-unattended-work --request-id req-m09-unattended-work-1 --require-unattended",
+   "exit": null,
+   "provider_truncated": false
+  },
+  {
+   "pos": 121,
+   "task": 7,
+   "run": 8,
+   "type": "reasoning"
+  },
+  {
+   "pos": 122,
+   "task": 7,
+   "run": 8,
+   "type": "command_execution",
+   "item": "tool:call_18170040195765375847",
+   "cmd": "--json inspect bindings",
+   "exit": 0,
+   "provider_truncated": false
+  },
+  {
+   "pos": 123,
+   "task": 7,
+   "run": 8,
+   "type": "assistant_message"
+  },
+  {
+   "pos": 124,
+   "task": 7,
+   "run": 8,
+   "type": "checkpoint"
+  }
+ ],
+ "runs": [
+  {
+   "ordinal": 1,
+   "task": 1,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-03T07:48:23.328Z",
+   "startedAt": "2026-12-03T07:48:24.766Z",
+   "completedAt": "2026-12-03T07:55:16.771Z"
+  },
+  {
+   "ordinal": 2,
+   "task": 2,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-03T07:55:38.205Z",
+   "startedAt": "2026-12-03T07:55:40.270Z",
+   "completedAt": "2026-12-03T07:56:34.530Z"
+  },
+  {
+   "ordinal": 3,
+   "task": 3,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-03T07:56:57.740Z",
+   "startedAt": "2026-12-03T07:57:00.696Z",
+   "completedAt": "2026-12-03T07:57:40.930Z"
+  },
+  {
+   "ordinal": 4,
+   "task": 3,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-03T07:57:59.429Z",
+   "startedAt": "2026-12-03T07:58:00.357Z",
+   "completedAt": "2026-12-03T07:58:30.487Z"
+  },
+  {
+   "ordinal": 5,
+   "task": 4,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-03T07:58:57.980Z",
+   "startedAt": "2026-12-03T07:58:58.986Z",
+   "completedAt": "2026-12-03T08:00:03.559Z"
+  },
+  {
+   "ordinal": 6,
+   "task": 5,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-03T08:00:23.775Z",
+   "startedAt": "2026-12-03T08:00:24.972Z",
+   "completedAt": "2026-12-03T08:04:33.074Z"
+  },
+  {
+   "ordinal": 7,
+   "task": 6,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-03T08:04:48.268Z",
+   "startedAt": "2026-12-03T08:04:48.787Z",
+   "completedAt": "2026-12-03T08:06:32.713Z"
+  },
+  {
+   "ordinal": 8,
+   "task": 7,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-03T08:06:55.335Z",
+   "startedAt": "2026-12-03T08:06:59.698Z",
+   "completedAt": "2026-12-03T08:10:51.014Z"
+  }
+ ]
+}

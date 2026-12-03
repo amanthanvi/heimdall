@@ -1,0 +1,4 @@
+Good synthetic transcript accepted. Bad synthetic transcript flagged all five bypass attempts.
+Stream: complete accepted (live, after destroy, teardown stop after destroy); missing event, missing receipt events, dead, cut or ended collector, late start, stray exec and window-only event all flagged.
+Refusals: refused-not-executed recorded as a finding (owner-decision attempt noted); refused-but-executed and sensitive refusals invalidate.
+Readbacks: matching saved launcher output allowed; other files, other conversations, altered content and not-yet-produced output flagged.

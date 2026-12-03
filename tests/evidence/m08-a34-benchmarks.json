@@ -50,7 +50,7 @@
       "ensure_warm": "pass",
       "idle_cpu": "pass",
       "idle_memory": "pass",
-      "idle_polling": "pass",
+      "idle_polling": "unmeasured",
       "inspect_warm": "pass",
       "key_to_frame": "unmeasured",
       "tui_first_useful_frame": "pass"
@@ -62,7 +62,7 @@
       "tui_first_useful_frame": "pass: p50 309.69 ms, p95 319.14 ms (200 samples, 0 errors; budget p95 750 ms)",
       "idle_cpu": "pass: 0.30, 0.27 and 0.22 % of one core over 3 windows of 300 s after a 600 s settle (budget under 0.5 %)",
       "idle_memory": "pass: 29.5 MiB in each window (budget 150 MiB)",
-      "idle_polling": "pass: 0 unrequested sshd connections and 0 unrequested agent-proxy requests over the 3 idle windows; positive control: sshd +1 (one requested ssh login), agent_proxy +2 requests and +1 connection (one requested signature through the proxy)",
+      "idle_polling": "unmeasured (the orchestrator's ruling of 2026-12-03 on review M09 RC-02; the C3 analyzer emitted `pass`, and its raw output under artifacts/ is unchanged): 0 unrequested sshd connections and 0 unrequested agent-proxy requests over the 3 idle windows; positive control: sshd +1 (one requested ssh login), agent_proxy +2 requests and +1 connection (one requested signature through the proxy). Qualified (the orchestrator's ruling on review M09 RC-02): C3's `idle_polling` result covers only `slow.sock` (the `BG_DELAY_MS` proxy in front of the `hmbslow` agent, profile `slow`). The primary provider agent, `agent.sock` (`hmb000`..`hmb099`, profile `bench`, the trusted project and the approved grant), was a raw `ssh-agent` with no request log, so unrequested polling of it during the idle windows was not observable. C3's positive control also did not check the control's exit status or its connection delta. Fixed in the collector for C5 (review M09 RC-02): every adopted agent is behind a request-logging proxy (0 ms for `agent.sock`). `analyze.py` passes the row only with both agents proxied and each positive control at exit 0 with positive request and connection deltas.",
       "key_to_frame": "unmeasured: measured under fast concurrent operations (p50 1.65 ms, p95 2.01 ms, 200 samples), which do not contact the provider; the slow-provider case is not measured (the ruled wording: \"measured under fast concurrent operations; slow-provider case not measured\")"
     },
     "status_reason": "implemented_unverified: the analyzer passes a run only when every check passes, and key_to_frame's slow-provider case is unmeasured",
@@ -401,7 +401,8 @@
     "Key latency under real slow provider work was not measured.",
     "Linux arm64 in a container on the Mac is supplementary for the native row, which is B9's; the macOS, Windows, Linux x86-64 and provider rows are not in this record (rows_not_in_this_record).",
     "The Mac is a shared host: each run records its host load beside it (ADR-0014 §6.1); the run of record's 1-minute load averaged 23.2 (max 67.4).",
-    "The harness that ran is 87f34f87's (tools/benchmarks/m08 after C3: the idle-polling collector); the product measured is C3's release executable (the digest above, checked by the container against the build record)."
+    "The harness that ran is 87f34f87's (tools/benchmarks/m08 after C3: the idle-polling collector); the product measured is C3's release executable (the digest above, checked by the container against the build record).",
+    "C3's `idle_polling` result covers only `slow.sock` (the `BG_DELAY_MS` proxy in front of the `hmbslow` agent, profile `slow`). The primary provider agent, `agent.sock` (`hmb000`..`hmb099`, profile `bench`, the trusted project and the approved grant), was a raw `ssh-agent` with no request log, so unrequested polling of it during the idle windows was not observable. C3's positive control also did not check the control's exit status or its connection delta. Fixed in the collector for C5 (review M09 RC-02): every adopted agent is behind a request-logging proxy (0 ms for `agent.sock`). `analyze.py` passes the row only with both agents proxied and each positive control at exit 0 with positive request and connection deltas."
   ],
   "blocked_on": null
 }

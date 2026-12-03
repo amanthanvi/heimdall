@@ -5,18 +5,27 @@ the candidate, C3 `e2349a2c`. Phase A was on `main` `872921c2`. C3 is C2 plus th
 tests, the adapter page's mirror of the bounds and the adapter test's expected record names (`m08-rc-order` §1; §8 Q1
 and Q13).
 
-**Not an exit decision.** No run at the candidate is recorded yet. So every M08 record except the C2 claims record is a
-`not_started` skeleton, and the exit rule's verdict is pending. The records are written from the candidate's own runs
-at C4 and later, the claim audit runs at the candidate build, and the gate ledger has been re-read at C1 (§3). **M08 does not decide `go`, `preview-only` or `no-go`** (m08-plan §7.6); M09 does (M09-T05), from
-the populated worksheet (`docs/release/candidate-worksheet.md`).
+**Not an exit decision.** At phase B no run at the candidate was recorded, and every M08 record except the C2 claims
+record was a `not_started` skeleton. C4 then wrote the records from C3's own runs (§9), the claim audit ran at the
+candidate build, and the gate ledger was re-read at C1 and again on 2026-12-03 (§3). **M08 does not decide `go`,
+`preview-only` or `no-go`** (m08-plan §7.6); M09 does (M09-T05), from the populated worksheet
+(`docs/release/candidate-worksheet.md`).
+
+**Reconciled 2026-12-03** (the orchestrator's W-RC1 ruled list, RC-04 and A36-07): M09 ruled that C3 does not become
+1.0.0-rc.1. Six product findings and one installer finding from M09-T03 block, and the fix wave W-RC1 produces a new
+candidate, C5. The statuses below are C3's committed records. None is a C5 result.
 
 ## 1. The exit rule and its verdict
 
 **The rule** (m08-plan §7.6, the M01–M07 rule): M08 exits when every record is `verified`, except rows blocked solely
 on named owner inputs (m08-plan §12) and rows deferred by decision. The candidate then goes to M09 with its record.
 
-**The verdict:** pending, decided from the records in §2 once the candidate's runs exist. One thing is already known:
-the rows in §4 stay blocked on owner inputs whatever the candidate's runs show. A33's defaults audit and update-artifact
+**The verdict at C3's records:** not met. The exit record `m08-exit-claims.json` is `blocked` (308 rows: 184
+`verified`, 108 `blocked`, 9 `deferred_with_decision`, 5 `in_progress`, 1 `not_started`, 1 `implemented_unverified`).
+Besides the owner-input rows (§4), it holds rows that no owner input explains: the fuzz campaign (`in_progress`), the
+soak (`not_started`; the C3 soak is still running), the benchmarks (`implemented_unverified`), the devbox Linux A29 row,
+and the claim audit's unmapped rows (§5), which keep the record below `verified` on their own. The exit is decided at
+C5. A33's defaults audit and update-artifact
 scan are no longer rows without a harness. A33H built them (Q2, Q3), and they run at the candidate as section A33's
 release-container row.
 
@@ -36,17 +45,20 @@ the generated record (phase B, `m08-evidence.py`). They add no row.
 
 **The exception:** the claims record, `m08-claims-a07-a23.json`, is C2's. It holds the C1 runs.
 
-| Record | Case | At phase B | Filled at the candidate from | Rows blocked on owner inputs |
-|---|---|---|---|---|
-| `tests/evidence/m08-a29-hostile-input.json` | A29 | `not_started` | section A29 (its reused groups with rows false) on macOS, the devbox and Windows; the fuzz record (linked) | the cross-user rows (B2); arm64 native (B9) |
-| `tests/evidence/m08-fuzz-campaign.json` | A29's fuzz row | `not_started` | `fuzz/run-campaign.sh` in the Mac's Linux arm64 container on an Apple M5 Max: all 24 targets from zero on C3's build, one container (Docker's figures), stop line min(25 GiB, VM free − 10 GB) (ADR-0014 §2.3) | none |
-| `tests/evidence/m08-a31-lifecycle.json` | A31 | `not_started` | section A31: the cargo rows, the release-container lifecycle journeys, the clean-machine journeys, the packaging self-tests; the release-artifacts record (linked). Supplementary: A33R's journeys on `af88b1a4` | clean machines (B15); fresh accounts (B2, B3); the macOS K_ca row across an update (B3); arm64 native (B9); login after logout (B12); the Linux x86-64 clean machine (the owner's PC window) |
-| `tests/evidence/m08-release-artifacts.json` | A31's provenance row | `not_started` | U3b's archives; U4b's build records, SBOMs and notices; the rebuild pair | signatures beyond macOS ad-hoc (B13, B16) |
-| `tests/evidence/m08-a33-secrets.json` | A33 | `not_started` | section A33: M03's canary rows, the support bundle, and A33H's defaults audit and artifact scan in the release container (the observer's capability set in its `environment`); the archive scan (linked). Supplementary: A33R's scan and audit on `af88b1a4` | the cross-user rows (B2) |
-| `tests/evidence/m08-a34-benchmarks.json` | A34, the table | `not_started` | `tools/benchmarks/m08` on the candidate's archives | macOS (B3); Windows and the handle cross-check (B2); arm64 native (B9); the provider row (B1); Linux x86-64 (the PC window) |
-| `tests/evidence/m08-a34-soak.json` | A34, the soak | `not_started` | `run-soak.sh`, 72 hours on the candidate's archive after its preconditions (lane L from `3716ae1f`'s archive, sha256 `09336a4a…36e3df`); the freeze check before it starts; it lands last | the 6-hour cross-check (the PC window); the release-managed row (B3 or B11); lane R (M06's containers) |
-| `tests/evidence/m08-claims-a07-a23.json` | the claims table's record | C2: from the C1 runs | section CLAIMS-A07-A23 (M03's A07 and A23 groups) on the three claim platforms, at C1 (Q1); the C4 confirmation reruns them on C3's build | none |
-| `tests/evidence/m08-exit-claims.json` | the exit claims | `not_started` | every section's rows, labelled `<platform> · <section>`; the claim audit; the gate ledger | all of the above |
+The "At phase B" column is phase B's; the "At C3" column is the committed record's status (C4's records batch and the
+2026-12-02 fuzz and Docker updates, worksheet §13).
+
+| Record | Case | At phase B | At C3 | Filled at the candidate from | Rows blocked on owner inputs |
+|---|---|---|---|---|---|
+| `tests/evidence/m08-a29-hostile-input.json` | A29 | `not_started` | `blocked` (6 rows: 1 `verified`, 3 `in_progress`, 2 `blocked`) | section A29 (its reused groups with rows false) on macOS, the devbox and Windows; the fuzz record (linked) | the cross-user rows (B2); arm64 native (B9) |
+| `tests/evidence/m08-fuzz-campaign.json` | A29's fuzz row | `not_started` | `in_progress` (24 rows: 11 `verified`, 13 `in_progress`) | `fuzz/run-campaign.sh` in the Mac's Linux arm64 container on an Apple M5 Max: all 24 targets from zero on C3's build, one container (Docker's figures), stop line min(25 GiB, VM free − 10 GB) (ADR-0014 §2.3) | none |
+| `tests/evidence/m08-a31-lifecycle.json` | A31 | `not_started` | `blocked` (13 rows: 3 `verified`, 1 `in_progress`, 9 `blocked`) | section A31: the cargo rows, the release-container lifecycle journeys, the clean-machine journeys, the packaging self-tests; the release-artifacts record (linked). Supplementary: A33R's journeys on `af88b1a4` | clean machines (B15); fresh accounts (B2, B3); the macOS K_ca row across an update (B3); arm64 native (B9); login after logout (B12); the Linux x86-64 clean machine (the owner's PC window) |
+| `tests/evidence/m08-release-artifacts.json` | A31's provenance row | `not_started` | `blocked` (B13, B16; B17 and B18, resolved 2026-12-03, until X+1 packages `LICENSE` and `SECURITY.md`) | U3b's archives; U4b's build records, SBOMs and notices; the rebuild pair | signatures beyond macOS ad-hoc (B13, B16) |
+| `tests/evidence/m08-a33-secrets.json` | A33 | `not_started` | `blocked` (6 rows: 4 `verified`, 2 `blocked`) | section A33: M03's canary rows, the support bundle, and A33H's defaults audit and artifact scan in the release container (the observer's capability set in its `environment`); the archive scan (linked). Supplementary: A33R's scan and audit on `af88b1a4` | the cross-user rows (B2) |
+| `tests/evidence/m08-a34-benchmarks.json` | A34, the table | `not_started` | `implemented_unverified` (`key_to_frame` unmeasured; `idle_polling` unmeasured: it covered only `slow.sock`, worksheet §11) | `tools/benchmarks/m08` on the candidate's archives | macOS (B3); Windows and the handle cross-check (B2); arm64 native (B9); the provider row (B1); Linux x86-64 (the PC window) |
+| `tests/evidence/m08-a34-soak.json` | A34, the soak | `not_started` | `not_started` (the C3 soak is running; it ends about 2026-12-04T02:40Z) | `run-soak.sh`, 72 hours on the candidate's archive after its preconditions (lane L from `3716ae1f`'s archive, sha256 `09336a4a…36e3df`); the freeze check before it starts; it lands last | the 6-hour cross-check (the PC window); the release-managed row (B3 or B11); lane R (M06's containers) |
+| `tests/evidence/m08-claims-a07-a23.json` | the claims table's record | C2: from the C1 runs | `verified` (3 rows) | section CLAIMS-A07-A23 (M03's A07 and A23 groups) on the three claim platforms, at C1 (Q1); the C4 confirmation reruns them on C3's build | none |
+| `tests/evidence/m08-exit-claims.json` | the exit claims | `not_started` | `blocked` (308 rows, §1) | every section's rows, labelled `<platform> · <section>`; the claim audit; the gate ledger | all of the above |
 
 The exit record stays below `verified` while any claim-audit row is not `mapped` or `removed`, or while the audit's
 check reports a problem (`m08-evidence.py`, `claim_audit_gate`).
@@ -55,7 +67,10 @@ check reports a problem (`m08-evidence.py`, `claim_audit_gate`).
 
 m08-plan §1.5. The table is generated from `tests/native/m08/claim-audit.json` (`claim_audit.py --ledger-md`), and
 `claim_audit.py --check` fails when the two differ. Its sources at C1 `8ea666d7` are each ADR's status line and
-`progress.md`. No ADR's status changed since phase A; G08's progress note and G09's wording are re-read.
+`progress.md`. No ADR's status changed between phase A and C1; G08's progress note and G09's wording were re-read then.
+On 2026-12-03 G08's entry was updated: G08 was ratified on 2026-12-01 (ADR-0013's status line; `m07-exit.md` §7), and
+M07 exited (`3db02525`, merged into `m08/rc` at `efce813a`). The generator's column heading still says "phase B".
+The same day, the G06/G07 entry's stale note on ADR-0012's header and G04's "ADR-0008 (proposed)" were corrected.
 
 <!-- BEGIN GATE LEDGER (tests/native/m08/claim_audit.py --ledger-md) -->
 | Gate | Recorded in | Status at phase B | Open |
@@ -63,16 +78,17 @@ m08-plan §1.5. The table is generated from `tests/native/m08/claim-audit.json` 
 | G01 | ADR-0001 (proposed); ADR-0004 §4 (provisional floors) | open | The floors' clean-machine confirmation (U3b): the Linux x86-64 and WSL clean-machine rows wait on the owner's PC window; the Windows and macOS clean-machine rows on B15. The baseline worksheet (B7, M09) |
 | G02 | ADR-0002 (accepted) | recorded; Q-D open | Q-D, practical distribution and signing: closed by U3 and U4's records at the rc (m08-release-artifacts.json), or the release is preview-only; a signature beyond macOS ad-hoc needs B13 or B16 |
 | G03 | ADR-0010 (accepted, with the §9 rulings); the G03 records | recorded; rows blocked | Rows blocked on B2, B4, B5 |
-| G04 | ADR-0005 (accepted); ADR-0008 (proposed, revision 6) | open | The M04 exit is decided (2026-11-25, 50dbc86b). Still open: the A03 Mode B lock row (an owner's physical input); B3, B11, B12, B13; M04-F4 (no lock_continuity claim entry while open; the claims table has none) |
+| G04 | ADR-0005 (accepted); ADR-0008 (revision 6; the M03 design gate closed with it on 2026-11-06, its header) | open | The M04 exit is decided (2026-11-25, 50dbc86b). Still open: the A03 Mode B lock row (an owner's physical input); B3, B11, B12, B13; M04-F4 (no lock_continuity claim entry while open; the claims table has none) |
 | G05 | ADR-0011 (accepted, with the §10 rulings) | recorded | None |
-| G06, G07 | ADR-0012 (accepted, revision 3); docs/architecture/m06-exit.md | closed at M06's exit (2026-11-24) | None for M08. ADR-0012's header still reads "both open"; the header is not U8's to edit (progress.md's M06-T00 row records the close) |
-| G08 | ADR-0006 (proposed, baseline); ADR-0013 (proposed, revision 3) | open | Ratification after M07's U9 (progress.md: M07-T00 in_progress; M07 W10 in_progress, merged into main at af88b1a4; M07's exit is not recorded) |
+| G06, G07 | ADR-0012 (accepted, revision 3); docs/architecture/m06-exit.md | closed at M06's exit (2026-11-24) | None for M08. ADR-0012's header records both closed at M06's exit (2026-11-24) |
+| G08 | ADR-0013 (accepted, revision 7 final); ADR-0006 (the baseline, frozen with it); docs/architecture/m07-exit.md §7 | ratified 2026-12-01 | None. M07 exited (3db02525, merged into m08/rc at efce813a). ADR-0013 §1.2's two excusals added at the M07 exit (A32's Windows wrapper journey over the named pipe; A32's wrapper skew run against the M06 exit build) are listed in the go/no-go record (candidate worksheet §4) |
 | G09 | Ruled (Q7): ADR-0008's effect table, ADR-0010 §5 and M03's A23 record (with A05, A07, A08) together are the record; ADR-0014's header states it | recorded (ruled) | A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase B |
 <!-- END GATE LEDGER -->
 
 ## 4. Blocked on owner inputs
 
-m08-plan §12. The worksheet carries the full list, with what each input unblocks.
+m08-plan §12. The worksheet carries the full list, with what each input unblocks (§14 there also lists the earlier
+milestones' inputs that still block regression rows at C3: B4, B5, B6, B7, B8, B14 and M06's runner-host inputs).
 
 - **B1**, a disposable 1Password account: A34's provider row.
 - **B2**, the disposable second Windows account: A31's Windows fresh-account rows, A34's Windows release rows and the
@@ -141,7 +157,14 @@ no problem. **Rebased onto C3, with the claims rows re-pointed:** 221 `intended`
 **The 19 claims-table entries** (open at C1): each cited M03's records at `9176fc5e57f9` with signer `0.1.0-m01`, which
 cannot hold at `1.0.0-rc.1`. C3's `claims.rs` re-points each one at `tests/evidence/m08-claims-a07-a23.json` as C2
 `4b1cf159` committed it, with C2 as `record_commit`, its bounds from that record's host facts and its signer
-`1.0.0-rc.1` (Q1). The rows follow C3: each is `intended`, and the C4 confirmation maps it.
+`1.0.0-rc.1` (Q1). The rows follow C3: each is `intended`. The C4 confirmation reran A07 and A23 on C3's build, but
+mapped no row.
+
+**State on 2026-12-03** (finding A36-04): `claim_audit.py --check` and `--check --build e2349a2c…` each report "235
+sentences, 19 claims-table entries, 14 residuals (intended 252, mapped 13, template 3); 0 problem(s)", exit 0. The
+committed exit record's `claim_audit_gate` (C3's build) has 224 rows not mapped (221 `intended`, 3 `template`). Those
+rows are mapped as M08's exit closes them at C5; until then the exit record stays below `verified`. The release notes'
+`template` rows are filled at X+1 of the candidate flow.
 
 **Still `template`** (the release notes):
 - the version, commit and date;

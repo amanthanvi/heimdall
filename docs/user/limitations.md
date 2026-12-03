@@ -28,15 +28,42 @@ Short, and meant to be read once.
   (`g04-exp-g09-prelim-mux-preconnected-after-stop`), not something Heimdall can refuse.
 - **A certificate already issued stays valid until it expires,** including at a host that
   is offline when you revoke. Heimdall shows the latest such expiry.
+- **A grant can end up to 65 seconds before its displayed expiry time when Heimdall cannot
+  confirm the system clock (up to 60 seconds when the clock is not synchronized, and up to 5
+  more if it was set back since the system started); it never ends late.**
 - **A sleeping or powered-off machine does no work.** By default, locking the screen does not
   stop approved background work. With `session.lock_behavior = "revoke"` in `config.toml`, or a
   policy set to `revoke-on-lock` (`heimdall access lock-behavior`), a lock Heimdall observes
   ends approved managed work. Sleep, logout and reboot each behave as the status view says.
 - **Uninstalling does not remove lines on remote hosts.** Remove enrollments first.
+- **Heimdall asks the remote host to flush an enrollment's change to `authorized_keys` before
+  it reports the change done.** After it adds the line, and after it replaces the file on
+  removal, it runs the remote `sync` (`fsync` on FreeBSD) where that command exists, and a
+  failed flush is reported as a failed write. The flush is a request: remote durability of an
+  acknowledged registry change depends on the remote OS flushing it. On macOS, OpenBSD and
+  NetBSD `sync` does not promise to wait, on a network file system the server decides, and
+  where the host has no `sync` command nothing is flushed.
+- **A Heimdall line in `authorized_keys` that has lost its marker is held for repair, never
+  removed.** If a write to `authorized_keys` is cut short (disk full, quota, or a network file
+  system error), the file can keep Heimdall's `cert-authority` line without its
+  `heimdall:enr_…` marker. Heimdall recognizes the line by its exact options and CA key. It
+  holds the enrollment for repair (`registry_line_damaged`) instead of treating the line as
+  absent. It never removes an unmarked line on its own, because it cannot tell it from an
+  identical line the account owner added. Delete the line by hand, then run
+  `heimdall enroll reconcile --after-manual-recovery`. A removal that finds the file over its
+  128 KiB limit is held the same way (`registry_not_rewritable`), and an enrollment that would
+  grow the file past that limit is refused. A management line cut the same way stops the
+  runner from writing that client's line again until the copy is deleted by hand.
 - **Uninstalling a remote runner leaves its management lines in the account's
   `~/.ssh/authorized_keys`.** Uninstall names each one (the line's number and its key's
   fingerprint) and never edits the file; remove the lines by hand. Removing them automatically
   is planned for after 1.0.
+- **On a runner, Heimdall rewrites `authorized_keys` only when the new file can keep the old
+  one's owner, group, mode and extended attributes.** It refuses a file that group or other
+  accounts can write, and a file with any extended attribute the rewrite cannot reproduce (a
+  POSIX ACL, an SELinux label the new file would not get, a `user.*` attribute or any other),
+  and the runner logs manual instructions. On macOS, where no runner runs, ACLs are not
+  detected.
 - **Direct aliases using your fixed identity use the catalog key when one is
   approved.** Until then, your own `known_hosts` verifies the host, and doctor
   identifies that trust source. Managed credentials and required jump hops need
@@ -44,6 +71,10 @@ Short, and meant to be read once.
 - **Windows checks state-file permissions before opening its database.** A process with
   permission to replace entries or change their permissions can still race startup between
   the check and the open.
+- **A custom Heimdall home (`--home` or `HEIMDALL_HOME`) must be a local directory that only
+  your account can access.** On Windows, Heimdall checks the access list of the home's state
+  directory only; the default home, in your local application data, is protected by your
+  profile's own permissions.
 - **An `issuer init` still at its `written` prompt when its decision expires (15 minutes
   after the registration is shown) leaves an orphan CA key.** The key is in the store, but no
   registration names it. `heimdall issuer status` shows its fingerprint. Recover with
@@ -107,6 +138,10 @@ Short, and meant to be read once.
 - **A key file an update no longer uses stays until a rollback or uninstall.** It stays on disk
   and in Heimdall's record of the files it manages until `heimdall setup rollback` (without
   `--keep-key-files`) or `heimdall uninstall` removes it.
+- **The code table lists exit 0 for `ACCEPTED`, which holds only when you asked for an
+  asynchronous answer.** Otherwise the CLI waits, and if the operation is still pending when
+  the wait ends it exits 5 with `ACCEPTED`. Scripts and agents read the code from the JSON
+  envelope, not only the exit status.
 - **A few views still come from one answer of at most 768 KiB.** The list commands read in
   pages, but a few views read one list whole. Past its threshold each refuses with
   `response_too_large` (exit 2), and nothing changes:
@@ -146,13 +181,19 @@ Short, and meant to be read once.
   TUI's policy history pane does not say that the list is cut. Heimdall keeps the older
   revisions in its records, but no command shows them in 1.0.
 - **Writing a support bundle needs you present.** `heimdall support bundle --out <file>`
-  writes only after you see the bundle at a terminal and type yes; there is no way to write
-  one without a terminal in 1.0. Scripts and agents use `heimdall support bundle --preview`,
-  which shows the same bytes and writes nothing.
-- **A support bundle's inverse map is written beside the bundle, owner-only, and only where
-  that can be confirmed.** The map resolves the bundle's placeholders, so keep both files off
-  shared storage, and never send the map. A write to a volume that keeps no per-file
-  permissions (exFAT, some network shares) is refused before anything is written.
+  needs a terminal on standard input, shows the bundle on standard output (standard error
+  with `--json`), and writes only after you type yes at its prompt on standard error; there is
+  no way to write one without a terminal in 1.0. Scripts and agents use
+  `heimdall support bundle --preview`, which shows the same bytes and writes nothing.
+- **A support bundle's inverse map is written beside the bundle, and only where Heimdall can
+  confirm it is owner-only.** On macOS and Linux, Heimdall confirms that you own the map and
+  that its mode gives other accounts nothing; on Windows, that its access list grants only
+  you. On macOS it does not read the file's access control list, so a map written into a
+  directory whose inherited access list lets another account read new files can be read by
+  that account. The map resolves the bundle's placeholders, so keep both files off
+  shared storage, and never send the map. A write that Heimdall cannot confirm, as on a volume
+  that keeps no per-file permissions (exFAT, some network shares), is refused before anything
+  is written.
 - **A support bundle is written only where its two files can be put at their names without
   replacing anything.** On a filesystem with no such rename (some network shares), the write is
   refused and nothing is written: write the bundle to a local disk, then copy it.
@@ -236,7 +277,10 @@ Short, and meant to be read once.
 - **Git reads the system Git file, and the files it includes, itself.** Before `doctor` or a
   setup preview asks Git anything, Heimdall reads your global Git files and the files they
   include. When one of them is on a remote path, or on Windows is reached through a link that
-  leads to one, Heimdall reads nothing there and runs no Git at all. The system Git file (the
+  leads to one, Heimdall reads nothing there and runs no Git at all. The same holds when
+  Heimdall cannot read all of them (more than 64 files, a file over 1 MiB, includes nested
+  more than 10 deep, or an include path it cannot resolve, such as `~otheruser/...`): it runs
+  no Git, and reports the Git item as unreadable. The system Git file (the
   one your Git installation or your administrator keeps) is different: Git reads it, and every
   file it includes, each time it starts, as it does for every Git command you run. So if that
   file includes a file on a network share, Heimdall's first Git query reaches the share.
@@ -249,3 +293,14 @@ Short, and meant to be read once.
   way: skipping the record could lose a stricter cutoff, pause or clock floor. For a remote
   runner, recover with a fresh owner through `heimdall environment add`, as in the re-pairing
   steps above.
+- **When a runner will not edit its `authorized_keys`, the owner's command reports only a
+  generic failure, and the details stay on the runner.** This happens when the runner refuses
+  to rewrite the file (see the entry on owner, group, mode and extended attributes above), and
+  when it holds a management line cut short (see the entry on lines that lost their marker).
+  Nothing is changed on the runner in either case. For a refused rewrite, the exact manual
+  steps are in the runner's Heimdall log: `heimdall.log` in its log directory
+  (`~/.local/state/heimdall/log` by default, `<HEIMDALL_HOME>/log` under a custom home). For a
+  held line, delete the copy without the marker from `authorized_keys` by hand.
+- **Revoking a management client removes only the lines marked for it.** An unmarked copy of
+  a management line left by a manual edit is not removed by revocation; the owner removes it
+  by hand.

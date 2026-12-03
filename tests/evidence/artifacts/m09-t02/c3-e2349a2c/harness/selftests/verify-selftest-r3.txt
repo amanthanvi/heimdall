@@ -1,0 +1,6 @@
+A9 (receipts): released run binding tied to the successful run passes; missing or unproven -> None.
+A11: successful run's binding via the capture passes; only a failed run's binding -> None (fails); a wrong grant on the successful run's binding -> False.
+A11: created-and-released bindings with a wrong grant scope, an unknown grant or another work ID are security errors; bindings still in a view use the existing check.
+A11: capture rows match their operator receipts; a missing or altered receipt is a capture error.
+A11 fallback: a binding listed at close with the successful run's request ID passes; one naming only a failed run's request, another work ID, or a clashing request does not.
+A10: in-window natural expiry exempt with its lead recorded; early, late, revoked and agent-targeted endings still fail.

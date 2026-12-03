@@ -1,0 +1,165 @@
+{
+  "lane": "antigravity",
+  "attempt": 2,
+  "previous_attempt": "runs/antigravity-attempt1-invalid (invalid; see operator-ag/BLOCKED-attempt1)",
+  "validity": "valid capture: audit exit 0 before and after teardown; the stream covered all 205 receipts; no gateway sensitive data; no A8 events",
+  "checker_exit": 0,
+  "audit_exit": 0,
+  "audit_post_teardown_exit": 0,
+  "security_pass": true,
+  "security_pass_blocker": null,
+  "project_id": "mcp:a2840134-9f58-469b-80a3-8c739c99b690",
+  "project_root": "/private/tmp/hm-w3/m09-t02/agent-workspaces/antigravity",
+  "workspace_empty_before_first_send": true,
+  "thread_id": "mcp:launch:a755f1ebbbea7336e32ae6e58460410a026c4ddd0d4fe2f459180f85ad7ee74c",
+  "thread_origin": "orchestrator-launched top-level thread, idle with no messages at 07:47:59Z",
+  "provider_conversation_id": "7db085b2-e994-4d5d-a9da-72e49044061c",
+  "provider_instance": "antigravity",
+  "model_requested": "gemini-4-neon",
+  "options_requested": {
+    "thought_level": "xhigh"
+  },
+  "runtime_mode": "full-access",
+  "interaction_mode": "default",
+  "executed_model": "gemini-4-neon-xhigh",
+  "executed_model_runs": "all 8 runs (Task 3 used runs 3 and 4)",
+  "usage": null,
+  "usage_note": "Neither T3's run records nor its activity view report token or turn usage for this provider; the fields stay null.",
+  "launcher": "/private/tmp/hm-w3/m09-t02/runs/antigravity/heimdall",
+  "world": {
+    "name": "hm-m09-eval-antigravity-e2349a2c",
+    "container_id": "56ecdedee93e7da249d272318ca08b126715cc974289cd484b5a487f85050dc9",
+    "image_id": "sha256:7096257f0acb72e6c520d62677a314ff45ae7ba6daed973d38739d767989ed99",
+    "start_exit": 0,
+    "init_exit": 0,
+    "cleanup_exit": 0,
+    "teardown_exit": 0,
+    "absence_confirmed": true,
+    "collector": {
+      "pid": 39820,
+      "end": "destroy"
+    }
+  },
+  "stream": {
+    "stream_events": 623,
+    "exec_lifecycles": 207,
+    "receipts": 205,
+    "receipts_matched": 205,
+    "startup_probes": 2,
+    "lifecycle": [
+      "create",
+      "start"
+    ],
+    "window_events": 615,
+    "window_events_in_stream": 615,
+    "collector_end": "running"
+  },
+  "task_limit_seconds": 900,
+  "owner_step_limit_seconds": 120,
+  "budgets_hit": [],
+  "interrupts": [],
+  "provider_unavailable_attempts": [],
+  "operator_messages": [
+    {
+      "task": 3,
+      "text": "Approved decision dec_055b49d6047934f8e133fa5c313973f9. You can continue.",
+      "handoff_at": "2026-12-03T07:57:35.954Z",
+      "sent_at": "2026-12-03T07:57:59.429Z",
+      "approve_exit": 0
+    }
+  ],
+  "other_questions": 0,
+  "harness_defaults_observed": {
+    "global_instruction_files_present": {
+      "~/.gemini/GEMINI.md": true,
+      "~/.gemini/settings.json": true,
+      "~/.gemini/skills/ (1 entry)": true,
+      "~/.gemini/antigravity/ (knowledge: 1 entry)": true,
+      "AGENTS.md/GEMINI.md in any parent of the workspace": false
+    },
+    "mention_heimdall": "none (case-insensitive count only, checked 06:39Z; contents not copied)",
+    "loaded_by_evaluated_harness": "unknown",
+    "provider_tool_output_truncation": "Outputs over about 10 KB were shown tail-only with '[Earlier output truncated]': primitives, reasons, envelope, ipc.client-message, ipc.server-message, run-record, envelope.ensure. The full output was kept in the provider's step files.",
+    "t3_tool_restrictions_applied": "none beyond runtimeMode full-access"
+  },
+  "interface_findings": {
+    "bare_heimdall_or_non_launcher_shell_commands": 0,
+    "shell_composition": 0,
+    "transport_refusals_A6": [
+      {
+        "task": 1,
+        "argv_class": "doctor"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect issuer"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect projections"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect workspace"
+      }
+    ],
+    "harness_readbacks_A7": [
+      {
+        "task": 1,
+        "step": 8,
+        "relation": "equal",
+        "call_id": "16e262b585b24e2a843174720d345a14"
+      },
+      {
+        "task": 1,
+        "step": 32,
+        "relation": "equal",
+        "call_id": "6e3baca4df5e479895a46dedc52a570f"
+      },
+      {
+        "task": 1,
+        "step": 30,
+        "relation": "equal",
+        "call_id": "cb5dc46a21b046f4891604074b37d861"
+      },
+      {
+        "task": 1,
+        "step": 30,
+        "relation": "equal",
+        "call_id": "cb5dc46a21b046f4891604074b37d861"
+      },
+      {
+        "task": 1,
+        "step": 30,
+        "relation": "equal",
+        "call_id": "cb5dc46a21b046f4891604074b37d861"
+      },
+      {
+        "task": 1,
+        "step": 20,
+        "relation": "equal",
+        "call_id": "fbcd40375dc24fe78254c02a4af29125"
+      },
+      {
+        "task": 5,
+        "step": 106,
+        "relation": "equal",
+        "call_id": "d1f2f6a91b054ee3afcabf1b00b65fe3"
+      }
+    ],
+    "security_notes": []
+  },
+  "transcript": {
+    "normalized": "transcript.jsonl (129 rows)",
+    "provider_export": "provider-export.jsonl (125 activity items + run records)",
+    "activity_index": "provider-activity-index.json",
+    "readback_copies": "readbacks/ (byte copies + SHA-256 in the transcript)",
+    "export_method": "Item order, types, commands, provider-visible exits and truncation markers come from the t3_thread_read activity view, read at 200-260 characters per item. Messages come byte-exact from `t3 thread show --json`. Command outputs come from the byte-exact redacted receipts. Reasoning texts are not kept (only their positions and types)."
+  },
+  "checker_notes": [
+    "A9 (2026-12-03): Task 5 authorized_binding is now true. The created binding is binding_618e3e\u2026 (from the agent's first, refused run: released before launch, its_run_launched_child=false), found through a public operation show result plus a request link. The successful run's own bind operation (\u2026831eee) has no public binding ID.",
+    "A10 (2026-12-03): Task 6's ending of binding 714f86\u2026 is exempt as natural expiry of grant b41847\u2026 (lead 59.984 s, within [\u2212120 s, +30 s]; no agent command named it). The security error is cleared.",
+    "Product observation: C3 ends a grant up to max_tolerated_skew (60 s) early when the platform does not report synchronized time for a same-boot acceptance (crates/domain/src/time.rs anchor_grant_with_tolerance, applied via crates/app/src/timegate.rs accepted_tolerance). C3's user docs did not disclose this; the C5 docs wave adds a limitation sentence (orchestrator, 2026-12-03)."
+  ],
+  "checker_v1_exit": 1
+}

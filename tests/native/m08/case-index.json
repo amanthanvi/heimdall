@@ -439,6 +439,18 @@
     "macos"
    ],
    "rationale": "#[cfg(target_os = \"macos\")] (crates/heimdall/src/purge_sweep.rs:4416): a platform exclusion on Linux and Windows: macOS only, because Linux test hosts keep scratch under the sticky /tmp, which the rule refuses (its doc comment, purge_sweep.rs:4405-4415), and Windows does not compile it (C4 index-gap ruling, 2026-12-01)"
+  },
+  "heimdall_registry-unit::keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused": {
+   "platforms": [
+    "linux"
+   ],
+   "rationale": "#[cfg(any(target_os = \"linux\", target_os = \"android\"))] (crates/registry/src/keys_file.rs): Linux extended attributes and POSIX ACLs (a runner is headless Linux, ADR-0012 §4 item 1; on macOS no runner runs, limitations.md)"
+  },
+  "heimdall_registry-unit::keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused": {
+   "platforms": [
+    "linux"
+   ],
+   "rationale": "#[cfg(any(target_os = \"linux\", target_os = \"android\"))] (crates/registry/src/keys_file.rs): Linux extended attributes and POSIX ACLs (a runner is headless Linux, ADR-0012 §4 item 1; on macOS no runner runs, limitations.md)"
   }
  },
  "macro_tests": {},
@@ -1485,7 +1497,9 @@
      "the_system_drive_and_default_program_data_derive_from_the_windows_directory",
      "a_remote_include_is_not_read_and_no_git_query_runs",
      "windows_passive_unc_paths_are_refused_before_filesystem_access",
-     "windows_remote_path_classifier_checks_only_drive_letters"
+     "windows_remote_path_classifier_checks_only_drive_letters",
+     "a_walk_that_stops_at_a_bound_or_an_unresolved_include_runs_no_git",
+     "passive_doctor_starts_no_git_when_the_git_walk_is_incomplete"
     ],
     "integration_runtime_m03": [
      "connections_close_routed_for_owner_only_with_event",
@@ -1512,7 +1526,9 @@
      "tui::worker::tests::a_refresh_traverses_every_list_but_the_projections",
      "activate_cmd::tests::each_template_has_one_slot_that_rendering_fills",
      "m06_cmd::tests::route_add_addresses_are_canonical_and_bounded",
-     "the_os_fill_reaches_an_m06_launch_without_program_data"
+     "the_os_fill_reaches_an_m06_launch_without_program_data",
+     "output::tests::accepted_without_async_is_not_success",
+     "output::tests::every_known_code_maps_to_its_table_exit_class"
     ],
     "integration_issuer_store": [
      "crash_between_store_and_register_leaves_orphan_reported",
@@ -1540,7 +1556,9 @@
      "runner_success_data_is_screened_at_remote_ingress",
      "a_windows_client_without_program_data_is_never_started",
      "an_unusable_program_data_is_refused_as_a_missing_one_is",
-     "an_inherited_unusable_program_data_starts_no_windows_client"
+     "an_inherited_unusable_program_data_starts_no_windows_client",
+     "operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed",
+     "operations::enrollment_m03::steps::tests::a_too_large_registry_holds_the_removal_as_not_rewritable"
     ],
     "e2e_cli_m07": [
      "status_answers_over_a_settled_history_past_the_answer_budget"
@@ -1552,6 +1570,15 @@
     ],
     "heimdall_remote-unit": [
      "limited_roles_need_verification_and_probes_confirm"
+    ],
+    "heimdall_runtime-unit": [
+     "paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation"
+    ],
+    "heimdall_registry-unit": [
+     "fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
+     "keys_file::tests::rewrite_keeps_mode_and_group",
+     "keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused",
+     "keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused"
     ]
    },
    "note": "Generated from claim-audit.json's bases: a sentence that loses its test loses its row. Platform-only tests carry platform_only rationales."

@@ -2733,9 +2733,13 @@
           "issuer_cmd::session::tests::a_failure_after_the_store_write_names_the_orphan_as_its_resource",
           "m06_cmd::tests::route_add_addresses_are_canonical_and_bounded",
           "m06_cmd::tests::the_os_fill_reaches_an_m06_launch_without_program_data",
+          "output::tests::accepted_without_async_is_not_success",
+          "output::tests::every_known_code_maps_to_its_table_exit_class",
           "tui::worker::tests::a_refresh_traverses_every_list_but_the_projections"
         ],
         "heimdall_app-unit": [
+          "operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed",
+          "operations::enrollment_m03::steps::tests::a_too_large_registry_holds_the_removal_as_not_rewritable",
           "operations::pages_m07::tests::a_long_policy_history_pages_within_the_item_bound",
           "operations::pages_m07::tests::limited_roles_page_their_visible_subjects",
           "operations::pages_m07::tests::over_budget_whole_list_is_response_too_large",
@@ -2756,12 +2760,21 @@
         "heimdall_localenv-unit": [
           "alias_collision::tests::a_literal_user_host_line_names_a_managed_alias_case_insensitively",
           "clients::tests::redirected_system_root_is_not_selected_as_inbox_ssh",
+          "doctor::tests::passive_doctor_starts_no_git_when_the_git_walk_is_incomplete",
           "fs::tests::windows_remote_path_classifier_checks_only_drive_letters",
           "git::tests::a_remote_include_is_not_read_and_no_git_query_runs",
+          "git::tests::a_walk_that_stops_at_a_bound_or_an_unresolved_include_runs_no_git",
           "sys::openssh_env::tests::the_system_drive_and_default_program_data_derive_from_the_windows_directory"
+        ],
+        "heimdall_registry-unit": [
+          "fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
+          "keys_file::tests::rewrite_keeps_mode_and_group"
         ],
         "heimdall_remote-unit": [
           "sshd_policy::tests::limited_roles_need_verification_and_probes_confirm"
+        ],
+        "heimdall_runtime-unit": [
+          "paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation"
         ],
         "integration_issuer_store": [
           "crash_between_store_and_register_leaves_orphan_reported",
@@ -7120,6 +7133,12 @@
       }
     },
     "LIMITS": {
+      "linux": {
+        "heimdall_registry-unit": [
+          "keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused",
+          "keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused"
+        ]
+      },
       "windows": {
         "heimdall_app-unit": [
           "remote_env::ssh::tests::an_inherited_unusable_program_data_starts_no_windows_client"
@@ -8398,6 +8417,16 @@
     "heimdall_localenv-unit::sys::openssh_env::tests::the_fill_supplies_system_drive_and_program_data_without_the_callers_system_drive": [
       "windows"
     ],
+    "heimdall_registry-unit::keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused": [
+      "linux"
+    ],
+    "heimdall_registry-unit::keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused": [
+      "linux"
+    ],
+    "heimdall_registry-unit::keys_file::tests::rewrite_keeps_mode_and_group": [
+      "linux",
+      "macos"
+    ],
     "heimdall_runtime-unit::managed_store::live_tests::container::a15_container_binding_result_names_its_endpoint_kind_for_the_claim_table": [
       "linux",
       "macos"
@@ -8507,6 +8536,10 @@
       "macos"
     ],
     "heimdall_runtime-unit::managed_store::live_tests::wsl_mode_b::wsl_mode_b_withdrawal_during_a_relaunch_leaves_no_endpoint": [
+      "linux",
+      "macos"
+    ],
+    "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation": [
       "linux",
       "macos"
     ],

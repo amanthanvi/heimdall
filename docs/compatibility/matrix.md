@@ -188,7 +188,7 @@ Records are in `tests/evidence/`; the observation ids (W, L, M) refer to the tab
      clause that fails, in both runs). Unlocked row `verified`; blocked on an owner-driven screen lock/unlock cycle,
      and on the owner confirming that D4 covers further real-store runs.
 
-   The recipe is not selected (G04 B1 pending).
+   The recipe is B1 (ADR-0005, accepted 2026-10-31).
 4. **Evidence:** none on a native Linux host. **Blocked on:** native Linux x86-64 and arm64 desktop/user-session and
    headless hosts (ADR-0001 §5). WSL2 Ubuntu (rows 10, 11) and the Docker Desktop linux/arm64 VM (fixtures, G02
    linux-arm64) are not Linux hosts for this row.
@@ -217,7 +217,8 @@ Records are in `tests/evidence/`; the observation ids (W, L, M) refer to the tab
    **Blocked on:** `g04-windows-desktop-lock-probe.json` and `g04-windows-signout-reboot-probe.json`, both `blocked`.
    Their `blocked_on` names two inputs: an owner at the console of the native Windows 11 host to lock, or to sign out
    and reboot, and the probe harness, which is not yet implemented (g04 §8.2, P-W1 and P-W2:
-   `docs/research/g04-managed-credentials.md`). The owner cannot unblock the row alone. The recipe is not selected.
+   `docs/research/g04-managed-credentials.md`). The owner cannot unblock the row alone. The recipe is B1 (ADR-0005,
+   accepted 2026-10-31).
 10. **Evidence:** WSL run of 2026-10-06 (L1–L7). `verified`: L1–L6. `in_progress`: L7. **Blocked on:**
     - an operator watching the Windows console for the UAC-prompt attestation of P-A06 (L7; progress.md lists
       "P-A06 UAC" among the inputs that need an operator at the console);

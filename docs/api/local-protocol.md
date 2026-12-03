@@ -252,6 +252,11 @@ convention. IPC sends envelopes.
 | 126 | `LAUNCH_FAILED` with `data.error.reason` equal to `not_executable` |
 | 127 | Other `LAUNCH_FAILED` results |
 
+The code table (`heimdall schema show codes`) lists one exit per code. For `ACCEPTED` it lists
+0, which is the asynchronous case. Without an asynchronous choice, the CLI waits, and when the
+wait budget elapses with the operation still pending it exits 5 with `ACCEPTED` and the
+operation to observe.
+
 **Planned (ADR-0013, provisional).** Response overflow is
 `USAGE_ERROR` / `response_too_large`. A refused read has effect `none` and
 next `narrow_request`. After dispatch the error will preserve the actual

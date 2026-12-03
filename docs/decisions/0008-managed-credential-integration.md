@@ -1,6 +1,6 @@
 # ADR-0008 — Managed credential integration (M03): the B1 signer and issuer, scoped enrollment, deadline and connection control, lock behaviour
 
-**Status:** proposed, revision 6 · **Date:** 2026-11-06 · **Tasks:** M03-T00-design (revision 1),
+**Status:** revision 6; the M03 design gate closed with it on 2026-11-06 (§17.14 item 3), and later rulings are in §17.15–§17.43 · **Date:** 2026-11-06 · **Tasks:** M03-T00-design (revision 1),
 M03-T00-design-fix (revisions 2–6)
 **Revision 6**, the last design fix, applies the round-5 final check
 (`tests/evidence/artifacts/review-m03-design/round5-final-codex.md`, findings M03-R5-01 and R5-02)

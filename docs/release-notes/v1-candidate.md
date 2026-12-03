@@ -1,6 +1,6 @@
 # Heimdall 1.0.0 release candidate: notes (skeleton)
 
-> **Draft (M08 U7a, 2026-11-22), provisional.** Written on today's command names; M06 and M07 will rename some, and `tools/validation/docs_commands_check.py` fails this file until it follows. Commands in blocks marked `planned` do not exist yet (ADR-0014 §7 names their contract delta). Nothing here is a release claim.
+> **Draft (M08 U7a, 2026-11-22), provisional.** `tools/validation/docs_commands_check.py` checks its commands against the current command names. Commands in blocks marked `planned` do not exist yet (ADR-0014 §7 names their contract delta). Nothing here is a release claim.
 
 **Every section below is filled from records at the candidate build. A sentence with no
 record behind it is removed (m08-plan U8, the claim audit).**

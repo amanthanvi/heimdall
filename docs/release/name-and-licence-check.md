@@ -3,7 +3,10 @@
 This is the input to the owner's naming and licensing decision (B17). It doesn't make that decision.
 
 **Status at the release candidate** (C3 `e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39`, `1.0.0-rc.1`):
-- The licence table and the identifier list are complete for the three archives built at C3.
+- The licence table and the identifier list are complete for the three archives built on the Mac at C3.
+- **The Windows x86-64 column is open** (§3). The Windows archive exists: PC job 81 built it at C3, with its SBOM
+  (`m08-release-artifacts.json`). Its SBOM is not in the repository, so its per-crate licences are not tabulated here.
+- **The Apache-2.0 `NOTICE` check is open** for all four archives (§3.3).
 - **The owner decided B17 on 2026-12-03** (§5): the licence is `MIT OR Apache-2.0`; the name "Heimdall" and the macOS
   label prefix stay. The registry lookups were **dropped**: none was made.
 
@@ -34,7 +37,19 @@ The lookups send the project name to outside services. They waited for the owner
 
 ## 3. The dependency licences
 
-**The source:** the CycloneDX SBOMs of the three C3 archives. Each was built by `tools/packaging/build-release.sh` from the package-, target- and feature-selected graph, and checked by `provenance.py`. Windows x86-64 has no C3 archive yet (its build is a PC job), so its column is open.
+**The source:** the CycloneDX SBOMs of the three C3 archives built on the Mac. Each was built by `tools/packaging/build-release.sh` from the package-, target- and feature-selected graph, and checked by `provenance.py`.
+
+**Windows x86-64 (open).** The C3 Windows archive exists: `heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.zip`, built by
+`build-release.ps1` in PC job 81 (sha256 `e1745ce0…`). What is recorded about its SBOM and notices
+(`tests/evidence/m08-release-artifacts.json`; `tests/evidence/artifacts/m08-archives-c3/c4-checks/checks.txt`):
+- the SBOM `heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.cdx.json`, sha256 `47c97954…`, 210 components, valid
+  CycloneDX 1.5 (0 errors at C4 round 4);
+- `THIRD-PARTY-NOTICES.txt` in the zip, 404,492 bytes, sha256 `900bcde4…`, listed in its `MANIFEST.sha256` with a
+  matching digest.
+
+The SBOM file itself was checked from job 81's outputs outside the repository (`<job 81 c1>` in `checks.txt`) and is
+not committed, so this page can't tabulate it. The Windows column of §3.1 and the Windows-only crates (`windows-sys`, `windows-targets` and their kin) are
+open until the SBOM is read from the archive (or its committed copy) and tabulated here.
 
 **The 20 workspace crates** carried the placeholder `UNLICENSED` at C3, so the C3 SBOMs below declare it. B17 (§5) sets `MIT OR Apache-2.0` at X; the candidate flow allows that one `Cargo.toml` line to change after T. `deny.toml` keeps `[licenses.private] ignore = true` for them: they are not published.
 
@@ -97,7 +112,7 @@ Under each, the dependencies' conditions are met by shipping `THIRD-PARTY-NOTICE
 - **Unicode-3.0:** it requires its notice, which is in the notices file.
 - **The SQLite blessing:** it imposes no conditions.
 - **Missing licence texts:** `provenance.py` fails a build when a crate's licence text is missing.
-- **Apache-2.0 `NOTICE` files:** whether any dependency ships one that would have to be redistributed hasn't been checked yet. That check is open for the final packaging commit.
+- **Apache-2.0 `NOTICE` files:** whether any dependency ships one that would have to be redistributed hasn't been checked yet, for any of the four archives. That check is open, for the archives packaged at X+1.
 
 **How the choice is checked at packaging** (`tools/packaging/README.md`, the candidate flow):
 - The `Cargo.toml` `license` value must be a valid SPDX expression accepted by `deny.toml`'s allow-list.

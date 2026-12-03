@@ -11,10 +11,10 @@ After a default install, setup and first use:
 | Listening network ports | None. Local control uses a per-user socket or named pipe |
 | Recording of commands, output or keystrokes | None |
 | Reachability through a relay or peer-to-peer transport | Off until you enable it |
-| Plug-ins, helpers or skills installed or loaded automatically | None |
+| Plug-ins, helpers or skills installed or loaded automatically | Heimdall does not fetch or install extensions or skills. The Windows archive includes and installs the WSL helper |
 | Update checks and self-update | None |
 | Local history | Kept on this machine. Retention depends on the record type |
-| Support bundles | Made only when you run the command, shown to you first, kept as local files: the bundle, and beside it the map that resolves its placeholders, which you never send |
+| Support bundles | Made only when you run the command, shown to you first, kept as local files: the bundle, and beside it the map that resolves its placeholders, which you never send. The bundle pseudonymizes identifiers by default. Identifier inclusion can reveal values that look like ordinary names or paths. Review the preview before sharing and keep the inverse map private |
 
 ## Local retention
 

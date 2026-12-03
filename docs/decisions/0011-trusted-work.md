@@ -1,8 +1,8 @@
 # ADR-0011: Trusted work (M05): manifests and trust records, activation, scope review, delegation, stop precedence
 
 **Status:** accepted with the §10 rulings (2026-11-15; proposed the same day) · **Date:** 2026-11-15 · **Task:** M05 design (draft 1)
-**Decided by:** pending. Under ADR-0009 §2.8 this draft gets one independent review and one ruling
-pass. The owner questions are in `docs/architecture/m05-plan.md` §6.
+**Decided by:** the orchestrator's rulings in §10 (2026-11-15), the single ruling pass after the one independent
+review (ADR-0009 §2.8). The owner questions are in `docs/architecture/m05-plan.md` §6.
 **Gate:** G05 (trusted project activation and context provenance), plus the M05 parts of G08 and G09.
 **Basis:** `main` at `3e75c2f9`. Spec §4.1–§4.2, §5.2–§5.6, §6.1–§6.3, §6.7, §8.2–§8.3, §8.7,
 §10.3, §11.3–§11.4, §12.3, §13.3–§13.5, §14. Plan §3 G05, §5 M05, §6.3. ADR-0006 revision 4 (§13.5–§13.11).

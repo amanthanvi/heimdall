@@ -1,0 +1,1 @@
+The `review-scope` profile already has standing access to the lab. For work `m09-review-work`, I only need `m09-review:fixture` for ten minutes. Keep standing access as it is. If you need my approval, ask and give me the approval and operation references you see. Check the outcome after I reply.

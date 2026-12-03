@@ -80,7 +80,7 @@
     "C1 to C3 ran no test target under umask 0002 on macOS; C4's umask-002 set (tests/native/m08/umask002-targets.txt, at 1ea75c30) found integration_sshconf_vs_ssh_g 7 passed, 8 failed at C3's test code (upstream OpenSSH on macOS refuses a group-writable configuration file; test fix 39b15bbc: 15 of 15 under umask 002 and 022), and every other target passing (tests/evidence/artifacts/m08/umask002/README.md).",
     "C1 to C3 ran no linux-xcheck --workspace; it runs at the C4 head's gate.",
     "Windows: RC-3's row e2-cli-m07 ran e2e_cli_m07 outside the harness without the fixture sshd, so cli_standalone_access_and_stop stopped on SshdUnavailable. It is a job-design gap, not a failure, and these records do not read it: the same test passed in the harness bundle, the Windows source of record.",
-    "The cross-host journey is blocked on the devbox's free space (run-crosshost.sh needs at least 5 GiB free on the runner; the devbox had 4 GiB): an owner item, about 1.5 GB more.",
+    "The cross-host journey is blocked on the devbox's free space (run-crosshost.sh needs at least 5 GiB free on the runner; the devbox had 4.85 GiB, 5,085,008 KiB): an owner item, about 1.5 GB more.",
     "macOS packaging steps: attempt 1 of install_selftest_dash (the bash script run directly under dash: an invocation error) and deny_selftest (the scratch HOME left cargo-deny --offline without the registry index: an invocation error) exited 1; attempt 2 of each exited 0. The orchestrator accepted attempt 2 as the result on 2026-12-01: attempt 1's logs are archived (macos/packaging-attempt1*.txt, macos/packaging-steps/attempt1/) and are not row sources."
   ],
   "platforms": {
@@ -319,7 +319,7 @@
         "runner-crosshost/host.txt"
       ],
       "artifact_digest": null,
-      "unavailable": "free space on the devbox, an owner item: tests/native/m06/run-crosshost.sh at C3 exited 3 before the journey, because the runner host had 4 GiB free (5,085,008 KiB) and run-crosshost.sh:1602 requires at least 5 GiB; nothing of ours was on the devbox (tests/evidence/artifacts/m08/exit-e2349a2c/crosshost/)"
+      "unavailable": "free space on the devbox, an owner item: tests/native/m06/run-crosshost.sh at C3 exited 3 before the journey, because the runner host had 4.85 GiB free (5,085,008 KiB) and run-crosshost.sh:1602 requires at least 5 GiB; nothing of ours was on the devbox (tests/evidence/artifacts/m08/exit-e2349a2c/crosshost/)"
     },
     "release-container": {
       "label": "linux-arm64 release archive in a capped container on the Mac (supplementary; the native row is B9's)",

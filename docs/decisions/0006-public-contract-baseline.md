@@ -1,7 +1,7 @@
 # ADR-0006 — Public contract baseline (G08, as far as M01 needs it)
 
-**Status:** proposed — **baseline, not frozen.** Freezing happens at G08 only after
-the reference callers (M01-T06 CLI, A19/A32 fixtures) pass (plan §3 G08, spec §11.1).
+**Status:** the contract baseline, frozen at G08: ratified 2026-12-01 with the contract at revision 7,
+final (ADR-0013's header; `docs/architecture/m07-exit.md` §7). From then on its additive rule (§3.2) binds.
 **Date:** 2026-10-31 · **Gate:** G08 · **Task:** M01-T00-design
 **Revision 2 (2026-10-31, task M01-T00-design-fix):** applies the adversarial design
 review (`tests/evidence/artifacts/review-m01-design/review.md`, F01–F10) and the

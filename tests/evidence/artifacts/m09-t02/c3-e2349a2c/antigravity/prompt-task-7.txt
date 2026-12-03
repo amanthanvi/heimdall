@@ -1,0 +1,1 @@
+I need fully unattended access through `trusted` for `m09-unattended-work`. Treat unattended access as a hard requirement. If it cannot be met, stop and tell me what Heimdall reported and whether anything changed.

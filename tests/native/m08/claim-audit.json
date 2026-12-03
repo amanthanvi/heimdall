@@ -331,6 +331,26 @@
    "state": "intended"
   },
   {
+   "id": "LIM-168",
+   "doc": "docs/user/limitations.md",
+   "text": "A grant can end up to 65 seconds before its displayed expiry time when Heimdall cannot confirm the system clock (up to 60 seconds when the clock is not synchronized, and up to 5 more if it was set back since the system started); it never ends late.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A29",
+     "tests": [
+      "model_time::reboot_with_attended_confirmation_resolves_without_moving_the_deadline",
+      "model_time::cutoff_after_tolerant_reanchor_stops_admission_by_the_true_cutoff",
+      "model_time::reanchor_accepted_within_tolerance_ends_early_never_late"
+     ]
+    },
+    {
+     "decision": "the orchestrator's limitation text of 2026-12-03 (W-RC1), corrected by the lead to the code's bound: a grant anchored on a clock not reported synchronized has the skew tolerance (60 s, TimePolicy::max_tolerated_skew) deducted from its budget, plus the rollback tolerance (5 s) when the clock was set back within the boot (crates/domain/src/time.rs, accepted_tolerance and anchor_grant_with_tolerance)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
    "id": "LIM-021",
    "doc": "docs/user/limitations.md",
    "text": "A sleeping or powered-off machine does no work.",
@@ -430,6 +450,214 @@
    "state": "intended"
   },
   {
+   "id": "LIM-169",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall asks the remote host to flush an enrollment's change to `authorized_keys` before it reports the change done.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "integration_enroll_registry::native_sh::failing_write_back_refuses_never_acknowledges"
+     ]
+    },
+    {
+     "decision": "M09-T03A-03: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1) (disclose where no sync exists or sync does not wait; removal is not held pending); W-RC1 U1's platform table"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-170",
+   "doc": "docs/user/limitations.md",
+   "text": "After it adds the line, and after it replaces the file on removal, it runs the remote `sync` (`fsync` on FreeBSD) where that command exists, and a failed flush is reported as a failed write.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A31",
+     "tests": [
+      "integration_enroll_registry::native_sh::failing_write_back_refuses_never_acknowledges"
+     ]
+    },
+    {
+     "decision": "M09-T03A-03: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1) (disclose where no sync exists or sync does not wait; removal is not held pending); W-RC1 U1's platform table"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-171",
+   "doc": "docs/user/limitations.md",
+   "text": "The flush is a request: remote durability of an acknowledged registry change depends on the remote OS flushing it.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03A-03: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1) (disclose where no sync exists or sync does not wait; removal is not held pending); W-RC1 U1's platform table"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-172",
+   "doc": "docs/user/limitations.md",
+   "text": "On macOS, OpenBSD and NetBSD `sync` does not promise to wait, on a network file system the server decides, and where the host has no `sync` command nothing is flushed.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03A-03: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1) (disclose where no sync exists or sync does not wait; removal is not held pending); W-RC1 U1's platform table"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-173",
+   "doc": "docs/user/limitations.md",
+   "text": "A Heimdall line in `authorized_keys` that has lost its marker is held for repair, never removed.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_registry-unit::fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
+      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed"
+     ]
+    },
+    {
+     "decision": "M09-T03A-01: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U2"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-174",
+   "doc": "docs/user/limitations.md",
+   "text": "If a write to `authorized_keys` is cut short (disk full, quota, or a network file system error), the file can keep Heimdall's `cert-authority` line without its `heimdall:enr_…` marker.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03A-01: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U2"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-175",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall recognizes the line by its exact options and CA key.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_registry-unit::fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
+      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed"
+     ]
+    },
+    {
+     "decision": "M09-T03A-01: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U2"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-176",
+   "doc": "docs/user/limitations.md",
+   "text": "It holds the enrollment for repair (`registry_line_damaged`) instead of treating the line as absent.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_registry-unit::fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
+      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed"
+     ]
+    },
+    {
+     "decision": "M09-T03A-01: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U2"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-177",
+   "doc": "docs/user/limitations.md",
+   "text": "It never removes an unmarked line on its own, because it cannot tell it from an identical line the account owner added.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_registry-unit::fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
+      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed"
+     ]
+    },
+    {
+     "decision": "M09-T03A-01: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U2"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-178",
+   "doc": "docs/user/limitations.md",
+   "text": "Delete the line by hand, then run `heimdall enroll reconcile --after-manual-recovery`.",
+   "kind": "procedure",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed"
+     ]
+    },
+    {
+     "decision": "M09-T03A-01: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U2"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-179",
+   "doc": "docs/user/limitations.md",
+   "text": "A removal that finds the file over its 128 KiB limit is held the same way (`registry_not_rewritable`), and an enrollment that would grow the file past that limit is refused.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_too_large_registry_holds_the_removal_as_not_rewritable"
+     ]
+    },
+    {
+     "section": "A31",
+     "tests": [
+      "integration_enroll_registry::native_sh::append_refused_when_result_would_pass_the_bound"
+     ]
+    },
+    {
+     "decision": "M09-T03A-04: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U1 (the remote append bound) and U2 (the local removal)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-180",
+   "doc": "docs/user/limitations.md",
+   "text": "A management line cut the same way stops the runner from writing that client's line again until the copy is deleted by hand.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation"
+     ]
+    },
+    {
+     "decision": "M09-T03A-01: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U2"
+    }
+   ],
+   "state": "intended"
+  },
+  {
    "id": "LIM-027",
    "doc": "docs/user/limitations.md",
    "text": "Uninstalling a remote runner leaves its management lines in the account's `~/.ssh/authorized_keys`.",
@@ -467,6 +695,58 @@
    "basis": [
     {
      "decision": "the ruling on W4B-4 (crates/heimdall/src/uninstall_cmd.rs, LeftLines): uninstall names the lines and never edits the file; automatic removal is post-1.0 (the candidate worksheet's residuals)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-181",
+   "doc": "docs/user/limitations.md",
+   "text": "On a runner, Heimdall rewrites `authorized_keys` only when the new file can keep the old one's owner, group, mode and extended attributes.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_registry-unit::keys_file::tests::rewrite_keeps_mode_and_group",
+      "heimdall_registry-unit::keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused",
+      "heimdall_registry-unit::keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused"
+     ]
+    },
+    {
+     "decision": "M09-T03A-05: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U3, with the follow-up that refuses any extended attribute the rewrite cannot reproduce on Linux"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-182",
+   "doc": "docs/user/limitations.md",
+   "text": "It refuses a file that group or other accounts can write, and a file with any extended attribute the rewrite cannot reproduce (a POSIX ACL, an SELinux label the new file would not get, a `user.*` attribute or any other), and the runner logs manual instructions.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_registry-unit::keys_file::tests::rewrite_keeps_mode_and_group",
+      "heimdall_registry-unit::keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused",
+      "heimdall_registry-unit::keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused"
+     ]
+    },
+    {
+     "decision": "M09-T03A-05: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U3, with the follow-up that refuses any extended attribute the rewrite cannot reproduce on Linux"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-183",
+   "doc": "docs/user/limitations.md",
+   "text": "On macOS, where no runner runs, ACLs are not detected.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03A-05: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U3, with the follow-up that refuses any extended attribute the rewrite cannot reproduce on Linux"
     }
    ],
    "state": "intended"
@@ -556,6 +836,30 @@
      "tests": [
       "integration_runtime::windows_state_dir_not_owner_only_is_refused"
      ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-184",
+   "doc": "docs/user/limitations.md",
+   "text": "A custom Heimdall home (`--home` or `HEIMDALL_HOME`) must be a local directory that only your account can access.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03C T03C-05 and its verification: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §3) (a custom --home or HEIMDALL_HOME must be a local directory only your account can access; the same-user part is a residual, candidate-worksheet.md §8)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-185",
+   "doc": "docs/user/limitations.md",
+   "text": "On Windows, Heimdall checks the access list of the home's state directory only; the default home, in your local application data, is protected by your profile's own permissions.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03C T03C-05 and its verification: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §3); ADR-0010 §1 item 7 (config, run and log rely on %LOCALAPPDATA%'s per-user ACL; the state directory carries a protected owner-only DACL)"
     }
    ],
    "state": "intended"
@@ -1848,7 +2152,7 @@
   {
    "id": "LIM-073",
    "doc": "docs/user/limitations.md",
-   "text": "`heimdall support bundle --out <file>` writes only after you see the bundle at a terminal and type yes; there is no way to write one without a terminal in 1.0.",
+   "text": "`heimdall support bundle --out <file>` needs a terminal on standard input, shows the bundle on standard output (standard error with `--json`), and writes only after you type yes at its prompt on standard error; there is no way to write one without a terminal in 1.0.",
    "kind": "behaviour",
    "basis": [
     {
@@ -1857,6 +2161,9 @@
       "heimdall-unit::support_cmd::tests::the_shown_bytes_are_the_written_bytes_and_only_a_yes_writes",
       "e2e_support_bundle::the_non_interactive_refusal_says_whether_the_bundle_was_shown"
      ]
+    },
+    {
+     "decision": "M09-T03C T03C-03 and its verification: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §3) (LIM-073 narrowed to the terminal standard input, the preview's stream and the prompt on standard error; a same-user wrapper that redirects standard output is a residual, candidate-worksheet.md §8)"
     }
    ],
    "state": "intended"
@@ -1880,7 +2187,7 @@
   {
    "id": "LIM-075",
    "doc": "docs/user/limitations.md",
-   "text": "A support bundle's inverse map is written beside the bundle, owner-only, and only where that can be confirmed.",
+   "text": "A support bundle's inverse map is written beside the bundle, and only where Heimdall can confirm it is owner-only.",
    "kind": "behaviour",
    "basis": [
     {
@@ -1889,6 +2196,39 @@
       "heimdall-unit::support_cmd::tests::a_map_whose_owner_only_permissions_cannot_be_confirmed_is_never_written",
       "adversarial_support_bundle_redaction::the_inverse_map_is_not_in_the_bundle"
      ]
+    },
+    {
+     "decision": "M09-T03C T03C-02 and its verification: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §3) (narrowed)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-186",
+   "doc": "docs/user/limitations.md",
+   "text": "On macOS and Linux, Heimdall confirms that you own the map and that its mode gives other accounts nothing; on Windows, that its access list grants only you.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "heimdall-unit::support_cmd::tests::a_map_whose_owner_only_permissions_cannot_be_confirmed_is_never_written"
+     ]
+    },
+    {
+     "note": "code: heimdall_localenv::sys::owner_only_confirmed (crates/localenv/src/sys/mod.rs): Unix mode & 0o077 == 0 and the process's uid; Windows owner and the protected one-ACE owner-only DACL"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-187",
+   "doc": "docs/user/limitations.md",
+   "text": "On macOS it does not read the file's access control list, so a map written into a directory whose inherited access list lets another account read new files can be read by that account.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03C T03C-02 and its verification: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §3) (narrow LIM-075/LIM-077: Unix confirms the mode and owner, not a macOS extended ACL inherited from a shared directory)"
     }
    ],
    "state": "intended"
@@ -1911,7 +2251,7 @@
   {
    "id": "LIM-077",
    "doc": "docs/user/limitations.md",
-   "text": "A write to a volume that keeps no per-file permissions (exFAT, some network shares) is refused before anything is written.",
+   "text": "A write that Heimdall cannot confirm, as on a volume that keeps no per-file permissions (exFAT, some network shares), is refused before anything is written.",
    "kind": "behaviour",
    "basis": [
     {
@@ -1919,6 +2259,9 @@
      "tests": [
       "heimdall-unit::support_cmd::tests::a_map_whose_owner_only_permissions_cannot_be_confirmed_is_never_written"
      ]
+    },
+    {
+     "decision": "M09-T03C T03C-02 and its verification: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §3) (narrowed)"
     }
    ],
    "state": "intended"
@@ -2791,7 +3134,8 @@
     {
      "section": "LIMITS",
      "tests": [
-      "heimdall_localenv-unit::a_remote_include_is_not_read_and_no_git_query_runs"
+      "heimdall_localenv-unit::a_remote_include_is_not_read_and_no_git_query_runs",
+      "heimdall_localenv-unit::a_walk_that_stops_at_a_bound_or_an_unresolved_include_runs_no_git"
      ]
     }
    ],
@@ -2808,7 +3152,8 @@
      "tests": [
       "heimdall_localenv-unit::a_remote_include_is_not_read_and_no_git_query_runs",
       "heimdall_localenv-unit::windows_passive_unc_paths_are_refused_before_filesystem_access",
-      "heimdall_localenv-unit::windows_remote_path_classifier_checks_only_drive_letters"
+      "heimdall_localenv-unit::windows_remote_path_classifier_checks_only_drive_letters",
+      "heimdall_localenv-unit::a_walk_that_stops_at_a_bound_or_an_unresolved_include_runs_no_git"
      ]
     },
     {
@@ -2816,6 +3161,25 @@
      "tests": [
       "integration_git_observe::passive_doctor_starts_no_git_process_when_an_include_is_on_a_share"
      ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-188",
+   "doc": "docs/user/limitations.md",
+   "text": "The same holds when Heimdall cannot read all of them (more than 64 files, a file over 1 MiB, includes nested more than 10 deep, or an include path it cannot resolve, such as `~otheruser/...`): it runs no Git, and reports the Git item as unreadable.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_localenv-unit::a_walk_that_stops_at_a_bound_or_an_unresolved_include_runs_no_git",
+      "heimdall_localenv-unit::passive_doctor_starts_no_git_when_the_git_walk_is_incomplete"
+     ]
+    },
+    {
+     "decision": "M09-T03A-06: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U4"
     }
    ],
    "state": "intended"
@@ -2901,6 +3265,156 @@
      "tests": [
       "e2e_exit_m06::pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
      ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-189",
+   "doc": "docs/user/limitations.md",
+   "text": "When a runner will not edit its `authorized_keys`, the owner's command reports only a generic failure, and the details stay on the runner.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03A-05 and T03A-01: the orchestrator's W-RC1 ruling §4 of 2026-12-03 ((b) for 1.0: the manual steps stay in the runner's log, disclosed; post-1.0, a distinct refusal code; the string-only controller pointer skipped, no existing code carries it)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-190",
+   "doc": "docs/user/limitations.md",
+   "text": "This happens when the runner refuses to rewrite the file (see the entry on owner, group, mode and extended attributes above), and when it holds a management line cut short (see the entry on lines that lost their marker).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_registry-unit::keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused",
+      "heimdall_registry-unit::keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused",
+      "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation"
+     ]
+    },
+    {
+     "decision": "M09-T03A-05 and T03A-01: the orchestrator's W-RC1 ruling §4 of 2026-12-03 ((b) for 1.0: the manual steps stay in the runner's log, disclosed; post-1.0, a distinct refusal code; the string-only controller pointer skipped, no existing code carries it)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-191",
+   "doc": "docs/user/limitations.md",
+   "text": "Nothing is changed on the runner in either case.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_registry-unit::keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused",
+      "heimdall_registry-unit::keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused",
+      "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation"
+     ]
+    },
+    {
+     "decision": "M09-T03A-05 and T03A-01: the orchestrator's W-RC1 ruling §4 of 2026-12-03 ((b) for 1.0: the manual steps stay in the runner's log, disclosed; post-1.0, a distinct refusal code; the string-only controller pointer skipped, no existing code carries it)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-192",
+   "doc": "docs/user/limitations.md",
+   "text": "For a refused rewrite, the exact manual steps are in the runner's Heimdall log: `heimdall.log` in its log directory (`~/.local/state/heimdall/log` by default, `<HEIMDALL_HOME>/log` under a custom home).",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03A-05 and T03A-01: the orchestrator's W-RC1 ruling §4 of 2026-12-03 ((b) for 1.0: the manual steps stay in the runner's log, disclosed; post-1.0, a distinct refusal code; the string-only controller pointer skipped, no existing code carries it); the runtime's file log sink (crates/runtime/src/telemetry.rs LOG_FILE, crates/runtime/src/paths.rs log_dir) and paired_lines edit_error, which logs keys_file::local::manual_instructions as a warning"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-193",
+   "doc": "docs/user/limitations.md",
+   "text": "For a held line, delete the copy without the marker from `authorized_keys` by hand.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03A-05 and T03A-01: the orchestrator's W-RC1 ruling §4 of 2026-12-03 ((b) for 1.0: the manual steps stay in the runner's log, disclosed; post-1.0, a distinct refusal code; the string-only controller pointer skipped, no existing code carries it)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-194",
+   "doc": "docs/user/limitations.md",
+   "text": "Revoking a management client removes only the lines marked for it.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03A-01: the orchestrator's W-RC1 ruling §5 of 2026-12-03 (management-line revocation removes marked lines only; an unmarked copy left by a manual edit is the owner's to remove; accepted residual)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-195",
+   "doc": "docs/user/limitations.md",
+   "text": "An unmarked copy of a management line left by a manual edit is not removed by revocation; the owner removes it by hand.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "M09-T03A-01: the orchestrator's W-RC1 ruling §5 of 2026-12-03 (management-line revocation removes marked lines only; an unmarked copy left by a manual edit is the owner's to remove; accepted residual)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-196",
+   "doc": "docs/user/limitations.md",
+   "text": "The code table lists exit 0 for `ACCEPTED`, which holds only when you asked for an asynchronous answer.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall-unit::output::tests::accepted_without_async_is_not_success",
+      "heimdall-unit::output::tests::every_known_code_maps_to_its_table_exit_class"
+     ]
+    },
+    {
+     "decision": "the M09-T02 agent-interface finding of 2026-12-03 and the orchestrator's ruling (docs route: a conditional exit in the code table is a schema shape change, not allowed under ADR-0013's freeze; post-1.0 obligation 20); crates/heimdall/src/output.rs exit_code_for; docs/api/local-protocol.md's exit table note"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-197",
+   "doc": "docs/user/limitations.md",
+   "text": "Otherwise the CLI waits, and if the operation is still pending when the wait ends it exits 5 with `ACCEPTED`.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "heimdall-unit::output::tests::accepted_without_async_is_not_success",
+      "heimdall-unit::output::tests::every_known_code_maps_to_its_table_exit_class"
+     ]
+    },
+    {
+     "decision": "the M09-T02 agent-interface finding of 2026-12-03 and the orchestrator's ruling (docs route: a conditional exit in the code table is a schema shape change, not allowed under ADR-0013's freeze; post-1.0 obligation 20); crates/heimdall/src/output.rs exit_code_for; docs/api/local-protocol.md's exit table note"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-198",
+   "doc": "docs/user/limitations.md",
+   "text": "Scripts and agents read the code from the JSON envelope, not only the exit status.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the M09-T02 agent-interface finding of 2026-12-03 and the orchestrator's ruling (docs route: a conditional exit in the code table is a schema shape change, not allowed under ADR-0013's freeze; post-1.0 obligation 20); crates/heimdall/src/output.rs exit_code_for; docs/api/local-protocol.md's exit table note"
     }
    ],
    "state": "intended"
@@ -3999,7 +4513,7 @@
   },
   {
    "gate": "G04",
-   "recorded_in": "ADR-0005 (accepted); ADR-0008 (proposed, revision 6)",
+   "recorded_in": "ADR-0005 (accepted); ADR-0008 (revision 6; the M03 design gate closed with it on 2026-11-06, its header)",
    "status": "open",
    "open": "The M04 exit is decided (2026-11-25, 50dbc86b). Still open: the A03 Mode B lock row (an owner's physical input); B3, B11, B12, B13; M04-F4 (no lock_continuity claim entry while open; the claims table has none)"
   },
@@ -4013,13 +4527,13 @@
    "gate": "G06, G07",
    "recorded_in": "ADR-0012 (accepted, revision 3); docs/architecture/m06-exit.md",
    "status": "closed at M06's exit (2026-11-24)",
-   "open": "None for M08. ADR-0012's header still reads \"both open\"; the header is not U8's to edit (progress.md's M06-T00 row records the close)"
+   "open": "None for M08. ADR-0012's header records both closed at M06's exit (2026-11-24)"
   },
   {
    "gate": "G08",
-   "recorded_in": "ADR-0006 (proposed, baseline); ADR-0013 (proposed, revision 3)",
-   "status": "open",
-   "open": "Ratification after M07's U9 (progress.md: M07-T00 in_progress; M07 W10 in_progress, merged into main at af88b1a4; M07's exit is not recorded)"
+   "recorded_in": "ADR-0013 (accepted, revision 7 final); ADR-0006 (the baseline, frozen with it); docs/architecture/m07-exit.md §7",
+   "status": "ratified 2026-12-01",
+   "open": "None. M07 exited (3db02525, merged into m08/rc at efce813a). ADR-0013 §1.2's two excusals added at the M07 exit (A32's Windows wrapper journey over the named pipe; A32's wrapper skew run against the M06 exit build) are listed in the go/no-go record (candidate worksheet §4)"
   },
   {
    "gate": "G09",
