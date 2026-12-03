@@ -21,7 +21,7 @@ use heimdall_registry::classify::{
 };
 use heimdall_registry::fence::{
     FenceReading, FenceView, LockView, Observation, OurLock, ReconcileClass, ReconcileExpected,
-    ReconcilePurpose, UnresolvedReason, classify_reconcile,
+    ReconcilePurpose, UnresolvedReason, classify_reconcile_after_append,
 };
 use heimdall_registry::hm1;
 use heimdall_registry::step::{self, StageInput, StepEnv, StepTarget};
@@ -394,28 +394,16 @@ fn next_of(
             let Some(i) = fresh.and_then(parsed) else {
                 return inspect;
             };
-            // `i` holds only our marker lines: enough to decide absent or damaged.
-            let (Some(ours), Some(line)) = (i.preimage(), line_of(ctx)) else {
-                return Next::RemovalDamaged;
-            };
-            if i.marker_lines == 0 {
-                return Next::AlreadyRemoved;
-            }
-            if heimdall_registry::post_image::post_image_without(ours, &line).is_err() {
-                return Next::RemovalDamaged;
-            }
-            // The post-image needs the full bytes: from memory, or inspect again.
-            let Some(pre) = full else {
-                return inspect;
-            };
-            match heimdall_registry::post_image::post_image_without(pre, &line) {
-                Ok(post) => Next::Issue {
+            match removal_step(&i, line_of(ctx).as_deref(), full) {
+                RemovalStep::Inspect => inspect,
+                RemovalStep::AlreadyRemoved => Next::AlreadyRemoved,
+                RemovalStep::Damaged => Next::RemovalDamaged,
+                RemovalStep::Remove { pre, post } => Next::Issue {
                     stage: RemoteStage::Remove,
                     purpose,
                     terminate: false,
-                    removal: Some((pre.to_vec(), post)),
+                    removal: Some((pre, post)),
                 },
-                Err(_) => Next::RemovalDamaged,
             }
         }
         S::AppliedUnverified
@@ -427,6 +415,94 @@ fn next_of(
         }
         _ => Next::Nothing,
     }
+}
+
+/// What a removal or rollback does with its fresh reading.
+#[derive(Debug, PartialEq, Eq)]
+enum RemovalStep {
+    /// Read again (the full bytes are not in this runtime's memory).
+    Inspect,
+    /// Nothing of ours is left.
+    AlreadyRemoved,
+    /// A damaged line: `held`.
+    Damaged,
+    /// Rename this post-image over this preimage.
+    Remove { pre: Vec<u8>, post: Vec<u8> },
+}
+
+/// The removal's decision (pure; D5 §6.8): `i` is the stored reading (only our marker
+/// lines), `line` the record's exact line and `full` this runtime's memory of the same
+/// reading's bytes (digest-checked).
+///
+/// ⟨M09 T03A-01⟩ No marker line is not enough for "already removed": a short append can
+/// leave the line's options and CA key with its marker cut or missing, which the stored
+/// reading does not keep. So every outcome but "damaged" rests on the full bytes
+/// ([`heimdall_registry::post_image::post_image_without`] refuses an unmarked copy of the
+/// line, `held` for targeted repair).
+fn removal_step(i: &Inspection, line: Option<&str>, full: Option<&[u8]>) -> RemovalStep {
+    use heimdall_registry::post_image::post_image_without;
+    let (Some(ours), Some(line)) = (i.preimage(), line) else {
+        return RemovalStep::Damaged;
+    };
+    // `ours` holds only our marker lines: enough to decide damaged.
+    if post_image_without(ours, line).is_err() {
+        return RemovalStep::Damaged;
+    }
+    // Absence and the post-image need the full bytes: from memory, or inspect again.
+    let Some(pre) = full else {
+        return RemovalStep::Inspect;
+    };
+    match post_image_without(pre, line) {
+        Ok(_) if i.marker_lines == 0 => RemovalStep::AlreadyRemoved,
+        Ok(post) => RemovalStep::Remove {
+            pre: pre.to_vec(),
+            post,
+        },
+        Err(_) => RemovalStep::Damaged,
+    }
+}
+
+/// ⟨M09 T03A-04⟩ Whether a removal or rollback's step result leaves the registry for the
+/// owner to edit by hand (`held`, `registry_not_rewritable`): the script refused the
+/// rewrite, or the registry is over the size bound that both `inspect` and `remove`
+/// refuse (`registry_too_large`), which no retry can change.
+fn removal_not_rewritable(stage: RemoteStage, class: StepClass) -> bool {
+    matches!(
+        (stage, class),
+        (
+            RemoteStage::Remove,
+            StepClass::NotApplied(NotAppliedReason::Refused) | StepClass::Held,
+        ) | (
+            RemoteStage::Inspect | RemoteStage::Remove,
+            StepClass::NotApplied(NotAppliedReason::TooLarge),
+        )
+    )
+}
+
+/// The removal's `registry_not_rewritable` hold (manual deletion instructions).
+fn not_rewritable_error() -> OpError {
+    held_error(
+        reason::REGISTRY_NOT_REWRITABLE,
+        "the registry cannot be rewritten safely: delete the line by hand, then reconcile",
+    )
+}
+
+/// ⟨M09 T03A-01⟩ The digest of the preimage the append `token` rested on: the inspection
+/// in the journal its issue wrote (receipts are append-only, so it outlives the
+/// reconcile's own readings). `None` when no such journal is found.
+fn append_preimage(
+    receipts: &[heimdall_domain::operation::StageReceipt],
+    token: &str,
+) -> Option<heimdall_registry::post_image::ImageDigest> {
+    receipts.iter().find_map(|r| match (&r.stage, &r.effect) {
+        (s, EffectReceipt::Confirmed { credential_ref, .. }) if s == super::JOURNAL_STAGE => {
+            let j: Journal = serde_json::from_str(credential_ref).ok()?;
+            let issued = j.outstanding?;
+            (issued.stage == RemoteStage::Append && issued.token == token)
+                .then_some(j.inspection?.registry?.image())
+        }
+        _ => None,
+    })
 }
 
 /// The step's target: a removal of a held host-key change uses the freshly
@@ -1139,7 +1215,7 @@ impl Operations {
                     HoldReason::RegistryLineDamaged,
                     held_error(
                         reason::REGISTRY_LINE_DAMAGED,
-                        "the registry holds a damaged or repeated marker line; check it by hand",
+                        "the registry holds a damaged, repeated or unmarked copy of Heimdall's line; check it by hand",
                     ),
                     now,
                     retention,
@@ -1338,6 +1414,21 @@ fn record_result(
                     put_journal(tx, &ctx.op.id, &ctx.journal, now)?;
                     if ctx.record.state == EnrollmentState::Applying {
                         unwritten(tx, emit, ctx, unwritten_error(c), now, r.retention)?;
+                    } else if matches!(
+                        ctx.record.state,
+                        EnrollmentState::RollbackPending | EnrollmentState::Removing
+                    ) && removal_not_rewritable(RemoteStage::Inspect, c)
+                    {
+                        hold(
+                            tx,
+                            emit,
+                            ctx,
+                            EnrollmentEventKind::RemovalHeld,
+                            HoldReason::RegistryNotRewritable,
+                            not_rewritable_error(),
+                            now,
+                            r.retention,
+                        )?;
                     }
                     Ok(false)
                 }
@@ -1549,7 +1640,7 @@ fn record_result(
                     }
                     Ok(false)
                 }
-                StepClass::NotApplied(NotAppliedReason::Refused) | StepClass::Held => {
+                c if removal_not_rewritable(RemoteStage::Remove, c) => {
                     put_journal(tx, &ctx.op.id, &ctx.journal, now)?;
                     hold(
                         tx,
@@ -1557,10 +1648,7 @@ fn record_result(
                         ctx,
                         EnrollmentEventKind::RemovalHeld,
                         HoldReason::RegistryNotRewritable,
-                        held_error(
-                            reason::REGISTRY_NOT_REWRITABLE,
-                            "the registry cannot be rewritten safely: delete the line by hand, then reconcile",
-                        ),
+                        not_rewritable_error(),
                         now,
                         r.retention,
                     )?;
@@ -1843,6 +1931,9 @@ fn record_reconcile(
         return Err(store_conflict("the registry line"));
     };
     let mut fence = rec_fact.fence;
+    // ⟨M09 T03A-01⟩ This step's full reading, when it is an inspect: the stored reading
+    // keeps only our marker lines, and an unmarked copy of the line must be seen.
+    let mut fresh_full: Option<Inspection> = None;
     match r.issued.stage {
         RemoteStage::Inspect => {
             tx.append_stage_receipt(
@@ -1860,9 +1951,10 @@ fn record_reconcile(
                         .and_then(|rec| Inspection::from_record(&rec, &marker).ok())
                 })
                 .flatten();
-            if let Some(reading) = &reading {
+            if let Some(reading) = reading {
                 ctx.journal.inspection =
-                    Some(inspect_fact(reading, &marker, line_of(ctx).as_deref(), r));
+                    Some(inspect_fact(&reading, &marker, line_of(ctx).as_deref(), r));
+                fresh_full = Some(reading);
             }
         }
         RemoteStage::Fence => {
@@ -1908,12 +2000,21 @@ fn record_reconcile(
         }
         _ => {}
     }
-    let observation = match ctx.journal.inspection.as_ref().filter(|i| !i.consumed) {
-        Some(i) => match parsed(i) {
+    let stored = ctx.journal.inspection.as_ref().filter(|i| !i.consumed);
+    let observation = match (stored, fresh_full) {
+        (Some(_), Some(full)) => Observation::Inspected(Box::new(full)),
+        (Some(i), None) => match parsed(i) {
             Some(p) => Observation::Inspected(Box::new(p)),
             None => Observation::Unavailable,
         },
-        None => Observation::Unavailable,
+        (None, _) => Observation::Unavailable,
+    };
+    // ⟨M09 T03A-01⟩ An uncertain append's own preimage tells the owner's copy of the
+    // line (already there) from a short write of ours (after it).
+    let preimage = if u.stage == RemoteStage::Append {
+        append_preimage(&tx.stage_receipts(&ctx.op.id)?, &u.token)
+    } else {
+        None
     };
     let expected = ReconcileExpected {
         purpose: reconcile_purpose(&u),
@@ -1929,7 +2030,7 @@ fn record_reconcile(
         lock: lock_view(fence),
         attempts: ctx.journal.fence_attempts,
     };
-    let class = classify_reconcile(&observation, &expected, view);
+    let class = classify_reconcile_after_append(&observation, &expected, view, preimage.as_ref());
     if class.counts_attempt() {
         ctx.journal.fence_attempts = ctx.journal.fence_attempts.saturating_add(1);
     }
@@ -2028,7 +2129,7 @@ fn record_reconcile(
                 HoldReason::RegistryLineDamaged,
                 held_error(
                     reason::REGISTRY_LINE_DAMAGED,
-                    "the registry holds a damaged or repeated marker line; check its exact bytes by hand",
+                    "the registry holds a damaged, repeated or unmarked copy of Heimdall's line; check its exact bytes by hand",
                 ),
                 now,
                 r.retention,
@@ -2190,5 +2291,218 @@ fn unresolved_error(why: UnresolvedReason) -> OpError {
             Code::OutcomeUnknown,
             "the step stays uncertain; reconcile again later",
         ),
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use crate::enrollment::StoredReading;
+    use heimdall_registry::post_image::ImageDigest;
+
+    const CA: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOv0";
+    const MARKER: &str = "heimdall:enr_00112233445566778899aabbccddeeff";
+
+    fn line() -> String {
+        heimdall_registry::line::expected_line(CA, "hm:dst_1:deploy", MARKER).unwrap()
+    }
+
+    /// A full `inspect` reading of `content` (no lock).
+    fn full(content: &[u8]) -> Inspection {
+        let hex = hm1::encode_hex;
+        let raw = format!(
+            "HM1 ready\nHM1 v=1\nHM1 path_hex={}\nHM1 remote_now=200\nHM1 lock=none\n\
+             HM1 dir=present\nHM1 dir_mode=drwx------\nHM1 dir_owner_self=yes\n\
+             HM1 file=regular\nHM1 links=1\nHM1 mode=-rw-------\nHM1 owner_self=yes\n\
+             HM1 size={}\nHM1 last_byte_newline={}\nHM1 marker_lines={}\n\
+             HM1 content_hex={}\nHM1 status=ok\n",
+            hex(b"/home/u/.ssh/authorized_keys"),
+            content.len(),
+            if content.ends_with(b"\n") {
+                "yes"
+            } else {
+                "no"
+            },
+            heimdall_registry::line::marker_lines(content, MARKER),
+            hex(content),
+        );
+        Inspection::from_record(&hm1::parse(raw.as_bytes()).unwrap(), MARKER).unwrap()
+    }
+
+    /// The stored (minimized) form of the same reading, as the journal keeps it.
+    fn stored(content: &[u8]) -> Inspection {
+        StoredReading::of(&full(content), MARKER, Some(&line()))
+            .inspection(200)
+            .unwrap()
+    }
+
+    /// ⟨M09 T03A-01⟩ A removal whose stored reading shows no marker line is not "already
+    /// removed" on that alone: the stored reading drops an unmarked copy of the line (a
+    /// short append write), so the decision waits for the full bytes, and a copy there
+    /// holds the removal (damaged) instead of confirming it or removing only the marked
+    /// line. The reconcile classifies its own inspect on the full reading for the same
+    /// reason: the stored one would read the copy as absent.
+    #[test]
+    fn a_removal_never_reads_an_unmarked_copy_as_removed() {
+        let line = line();
+        let auth = heimdall_registry::post_image::authorization_part(&line).unwrap();
+        let pre = "# owner\n";
+        let short = format!("{pre}{auth} heimdall:enr_0011\n");
+        assert_eq!(
+            removal_step(&stored(short.as_bytes()), Some(&line), None),
+            RemovalStep::Inspect
+        );
+        assert_eq!(
+            removal_step(
+                &stored(short.as_bytes()),
+                Some(&line),
+                Some(short.as_bytes())
+            ),
+            RemovalStep::Damaged
+        );
+        let retried = format!("{short}{line}\n");
+        assert_eq!(
+            removal_step(
+                &stored(retried.as_bytes()),
+                Some(&line),
+                Some(retried.as_bytes())
+            ),
+            RemovalStep::Damaged
+        );
+        // Nothing of ours: removed. Our exact line: removed by a post-image.
+        assert_eq!(
+            removal_step(&stored(pre.as_bytes()), Some(&line), Some(pre.as_bytes())),
+            RemovalStep::AlreadyRemoved
+        );
+        let ours = format!("{pre}{line}\n");
+        assert_eq!(
+            removal_step(&stored(ours.as_bytes()), Some(&line), Some(ours.as_bytes())),
+            RemovalStep::Remove {
+                pre: ours.clone().into_bytes(),
+                post: pre.as_bytes().to_vec(),
+            }
+        );
+        // The stored form loses the copy; the full one keeps it.
+        let expected = ReconcileExpected {
+            purpose: ReconcilePurpose::Append,
+            line: &line,
+            step_token: "0123456789abcdef0123456789abcdef",
+            not_after_remote: Some(100),
+            approval_valid: true,
+            attended: true,
+            route_unchanged: true,
+            after_manual_recovery: false,
+        };
+        let view = FenceView {
+            lock: LockView::Ours(OurLock::Gone),
+            attempts: 0,
+        };
+        let classify = |i: Inspection| {
+            classify_reconcile_after_append(
+                &Observation::Inspected(Box::new(i)),
+                &expected,
+                view,
+                None,
+            )
+        };
+        assert_eq!(
+            classify(stored(short.as_bytes())),
+            ReconcileClass::Redispatch
+        );
+        assert_eq!(classify(full(short.as_bytes())), ReconcileClass::Damaged);
+    }
+
+    /// ⟨M09 T03A-01⟩ The append's preimage is found in the journal its issue wrote, by the
+    /// append's token, whatever later journals (the reconcile's readings) hold.
+    #[test]
+    fn the_append_preimage_comes_from_its_issue_journal() {
+        let now: Timestamp = "2026-12-01T00:00:00Z".parse().unwrap();
+        let pre = b"# owner\n";
+        let fact = |content: &[u8]| InspectFact {
+            registry: Some(crate::enrollment::RegistryDigest::of(content)),
+            reading: StoredReading::of(&full(content), MARKER, Some(&line())),
+            exit_status: 0,
+            read_continuous_ms: 1,
+            read_wall: now,
+            boot_id: "b".into(),
+            remote_now: 200,
+            consumed: false,
+        };
+        let issued = |stage: RemoteStage, token: &str| IssuedStep {
+            stage,
+            token: token.into(),
+            purpose: StepPurpose::Append,
+            issued_continuous_ms: 2,
+            issued_wall: now,
+            boot_id: "b".into(),
+            timeout_ms: 1,
+            hard_deadline_ms: 3,
+            hard_deadline_wall: now,
+            not_after_remote: Some(300),
+            terminate: false,
+            preimage: None,
+            post_image: None,
+        };
+        let journal = |j: &Journal| {
+            receipt(
+                super::super::JOURNAL_STAGE,
+                now,
+                EffectReceipt::Confirmed {
+                    adapter: adapter("journal"),
+                    credential_ref: serde_json::to_string(j).unwrap(),
+                },
+            )
+        };
+        let mut j = Journal {
+            inspection: Some(fact(pre)),
+            ..Journal::default()
+        };
+        let mut receipts = vec![journal(&j)];
+        j.outstanding = Some(issued(RemoteStage::Inspect, "aa"));
+        receipts.push(journal(&j));
+        j.outstanding = Some(issued(RemoteStage::Append, "bb"));
+        receipts.push(journal(&j));
+        receipts.push(receipt(
+            enrollment_stage::APPEND,
+            now,
+            EffectReceipt::NotAttempted,
+        ));
+        // The reconcile's reading replaces the journal's inspection.
+        j.outstanding = Some(issued(RemoteStage::Inspect, "cc"));
+        j.inspection = Some(fact(b"# owner\ncert-authority"));
+        receipts.push(journal(&j));
+        assert_eq!(append_preimage(&receipts, "bb"), Some(ImageDigest::of(pre)));
+        assert_eq!(append_preimage(&receipts, "aa"), None);
+        assert_eq!(append_preimage(&receipts, "dd"), None);
+    }
+
+    /// ⟨M09 T03A-04⟩ A removal or rollback that meets a registry over the size bound
+    /// (`inspect` or `remove` exit 31) is held for deletion by hand, as a refused rewrite
+    /// is; other results leave the removal to retry.
+    #[test]
+    fn a_too_large_registry_holds_the_removal_as_not_rewritable() {
+        let too_large = StepClass::NotApplied(NotAppliedReason::TooLarge);
+        assert!(removal_not_rewritable(RemoteStage::Inspect, too_large));
+        assert!(removal_not_rewritable(RemoteStage::Remove, too_large));
+        assert!(removal_not_rewritable(
+            RemoteStage::Remove,
+            StepClass::NotApplied(NotAppliedReason::Refused)
+        ));
+        assert!(removal_not_rewritable(RemoteStage::Remove, StepClass::Held));
+        assert!(!removal_not_rewritable(
+            RemoteStage::Inspect,
+            StepClass::NotApplied(NotAppliedReason::Refused)
+        ));
+        assert!(!removal_not_rewritable(
+            RemoteStage::Remove,
+            StepClass::NotApplied(NotAppliedReason::Busy)
+        ));
+        assert!(!removal_not_rewritable(
+            RemoteStage::Remove,
+            StepClass::Uncertain
+        ));
+        let err = not_rewritable_error();
+        assert_eq!(err.reason.as_deref(), Some(reason::REGISTRY_NOT_REWRITABLE));
     }
 }

@@ -465,13 +465,15 @@ impl Walk<'_> {
         conditional: bool,
         chain: &mut Vec<PathBuf>,
     ) {
+        // ⟨T03A-06⟩ A remote path is classified before the bounds, so an include past them
+        // is still refused as remote.
+        if !(self.allows)(path) {
+            return self.refuse_remote(path, "on a remote path");
+        }
         if depth > GIT_WALK_DEPTH || self.files >= GIT_WALK_FILES {
             let d = self.display(path);
             self.unreadable.push(d);
             return;
-        }
-        if !(self.allows)(path) {
-            return self.refuse_remote(path, "on a remote path");
         }
         let read = match crate::fs::read_passive(path, GIT_WALK_FILE_BYTES) {
             Ok(r) => r,
@@ -966,7 +968,11 @@ fn observe_with(
         walk.file(root, GitScope::Global, 0, false, &mut Vec::new());
     }
     let global = std::mem::take(&mut walk.found);
-    let ask = if walk.remote {
+    // ⟨T03A-06⟩ A walk that met a remote path, or left a file or include unread (a bound,
+    // an include it could not resolve, a file it could not read), has not shown that no
+    // include Git would open is on a remote path: Git is asked nothing.
+    let unscanned = |walk: &Walk<'_>| walk.remote || !walk.unreadable.is_empty();
+    let ask = if unscanned(&walk) {
         LocalQueries::Disabled
     } else {
         queries
@@ -977,7 +983,7 @@ fn observe_with(
         Err(why) => walk.unreadable.push(why),
     }
     let remote_path = walk.remote;
-    let ask = if remote_path {
+    let ask = if unscanned(&walk) {
         LocalQueries::Disabled
     } else {
         queries
@@ -1522,5 +1528,89 @@ mod tests {
             "{:?}",
             obs.unreadable
         );
+    }
+
+    /// ⟨T03A-06⟩ Doctor passivity past the walk's bounds: Git applies none of Heimdall's
+    /// walk bounds, so a walk that stops at one, or leaves an include unresolved, has not
+    /// ruled out an include on a remote path that Git would open as any query starts. In
+    /// each case below the scan leaves something unread, no Git process starts, and the
+    /// observation is `git_config_unreadable`. A remote include past the file budget is
+    /// still classified as remote.
+    #[test]
+    fn a_walk_that_stops_at_a_bound_or_an_unresolved_include_runs_no_git() {
+        let remote = |p: &Path| p.file_name() != Some(std::ffi::OsStr::new("remote.conf"));
+        let locals = |home: &Path, n: usize| {
+            let mut cfg = String::from("[include]\n");
+            for i in 0..n {
+                let name = format!("local-{i}.conf");
+                std::fs::write(home.join(&name), "# local\n").unwrap();
+                cfg.push_str(&format!("\tpath = {name}\n"));
+            }
+            cfg
+        };
+        let check = |what: &str, h: &TracedHome, obs: &GitGlobalObservation, names: &str| {
+            assert!(!h.git_ran(), "{what}: a Git query ran");
+            assert_eq!(
+                obs.not_applicable_reason(),
+                Some("git_config_unreadable"),
+                "{what}"
+            );
+            assert!(
+                obs.unreadable.iter().any(|u| u.contains(names)),
+                "{what}: {:?}",
+                obs.unreadable
+            );
+        };
+
+        // The file budget is spent (`.gitconfig` and 63 includes) before the remote include.
+        let h = TracedHome::new();
+        let home = h.dir.path().join("home");
+        let mut cfg = locals(&home, GIT_WALK_FILES - 1);
+        cfg.push_str("\tpath = remote.conf\n");
+        std::fs::write(home.join(".gitconfig"), cfg).unwrap();
+        let obs = h.observe(&remote);
+        check(
+            "remote include past the file budget",
+            &h,
+            &obs,
+            "remote.conf",
+        );
+        assert!(obs.remote_path, "the include past the budget is remote");
+
+        // The budget is spent before a local include that would lead to the remote one.
+        let h = TracedHome::new();
+        let home = h.dir.path().join("home");
+        let mut cfg = locals(&home, GIT_WALK_FILES - 1);
+        cfg.push_str("\tpath = next.conf\n");
+        std::fs::write(home.join(".gitconfig"), cfg).unwrap();
+        std::fs::write(home.join("next.conf"), "[include]\n\tpath = remote.conf\n").unwrap();
+        let obs = h.observe(&remote);
+        check("file budget", &h, &obs, "next.conf");
+        assert!(!obs.remote_path);
+
+        // An included file over the byte bound, which includes the remote one.
+        let h = TracedHome::new();
+        let home = h.dir.path().join("home");
+        let mut big = String::from("[include]\n\tpath = remote.conf\n");
+        while big.len() <= GIT_WALK_FILE_BYTES {
+            big.push_str("# padding padding padding padding padding padding padding\n");
+        }
+        std::fs::write(home.join("big.conf"), big).unwrap();
+        std::fs::write(home.join(".gitconfig"), "[include]\n\tpath = big.conf\n").unwrap();
+        let obs = h.observe(&remote);
+        check("byte bound", &h, &obs, "big.conf");
+        assert!(!obs.remote_path);
+
+        // An include the walk cannot resolve (`~user`).
+        let h = TracedHome::new();
+        let home = h.dir.path().join("home");
+        std::fs::write(
+            home.join(".gitconfig"),
+            "[include]\n\tpath = ~heimdall-absent-user/remote.conf\n",
+        )
+        .unwrap();
+        let obs = h.observe(&remote);
+        check("unresolved include", &h, &obs, ".gitconfig:");
+        assert!(!obs.remote_path);
     }
 }

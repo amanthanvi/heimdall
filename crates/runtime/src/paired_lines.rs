@@ -35,9 +35,18 @@
 //! * A line marked for the client in a file Heimdall does not write is never touched; the
 //!   edit fails closed (`Io`), and the join's line fingerprint already identifies nobody then.
 //!
+//! ⟨W-RC1 U3; T03A-05, T03A-02⟩ **Permissions** (ADR-0005 §3.3: "a registry that ... carries
+//! ACLs or labels Heimdall cannot reproduce is not rewritten; the owner gets exact manual
+//! instructions instead"): a rewrite gives the replacement file the registry's owner, group
+//! and mode and verifies them before the rename. A registry that group or others can write,
+//! or one with an ACL, a security label the replacement would not carry, or a group or mode
+//! that cannot be set, is not rewritten: the edit is `Io` and the module's
+//! `keys_file::local::manual_instructions` text is logged as a warning (the port's
+//! `LineIoError` carries no text). Every ancestor of the directory is checked as sshd's
+//! `StrictModes` does, and every step is relative to the verified directory.
+//!
 //! **Disclosed limit** (as ADR-0005 §3.3): an administrator write landing between the final
-//! check and the rename is lost; the window is two system calls. ACLs and security labels
-//! are not reproduced by a rewrite (the rewritten file is a plain 0600 file).
+//! check and the rename is lost; the window is two system calls.
 //!
 //! Unix only: elsewhere the port answers `Unavailable` (a runner is headless Linux, ADR-0012
 //! §4 item 1).
@@ -47,9 +56,9 @@ use std::path::{Path, PathBuf};
 use heimdall_contract::ids::ClientId;
 #[cfg(unix)]
 use heimdall_registry::keys_file::{self, local};
-#[cfg(unix)]
-use heimdall_remote::line::parse_key_line;
 use heimdall_remote::line::{KeysFile, LineIoError, ManagementLines};
+#[cfg(unix)]
+use heimdall_remote::line::{parse_key_line, unmarked_copies};
 
 /// The account's authorized_keys files (module docs).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,13 +110,26 @@ fn marked(raw: &[u8], client: &ClientId) -> bool {
 
 /// The shared module's outcome as the port's: a concurrent change is `Changed`; a file
 /// the module refuses (a link, a non-regular or oversized file, a directory writable by
-/// others) and every other failure is `Io`.
+/// others or under an unsafe ancestor, a registry whose permissions a rewrite cannot keep)
+/// and every other failure is `Io`.
 #[cfg(unix)]
 fn port_error(e: local::LocalError) -> LineIoError {
     match e {
         local::LocalError::Changed => LineIoError::Changed,
         local::LocalError::Refused(_) | local::LocalError::Io(_) => LineIoError::Io,
     }
+}
+
+/// [`port_error`] for an edit of `path`. ⟨T03A-05⟩ A refusal that has manual instructions
+/// (`keys_file::local::manual_instructions`) logs them as a warning first.
+#[cfg(unix)]
+fn edit_error(path: &Path, e: local::LocalError) -> LineIoError {
+    if let local::LocalError::Refused(why) = e
+        && let Some(text) = local::manual_instructions(why, path)
+    {
+        tracing::warn!("{text}");
+    }
+    port_error(e)
 }
 
 impl AuthorizedKeysFiles {
@@ -177,6 +199,13 @@ impl ManagementLines for AuthorizedKeysFiles {
     #[cfg(unix)]
     fn put(&self, client: &ClientId, line: &str) -> Result<(), LineIoError> {
         self.others_unmarked(client)?;
+        // ⟨M09 T03A-01⟩ An unmarked copy of the line (its options and key, the marker
+        // cut or missing: a short append) is never read as "no line": writing the line
+        // again would leave the copy's access behind. The edit holds (`Io`) for a
+        // targeted repair by hand; nothing is written.
+        if unmarked_copies(&self.read_all()?, client, line) > 0 {
+            return Err(LineIoError::Io);
+        }
         local::put(
             self.written(),
             heimdall_localenv::sys::current_uid(),
@@ -184,7 +213,7 @@ impl ManagementLines for AuthorizedKeysFiles {
             line.as_bytes(),
         )
         .map(|_| ())
-        .map_err(port_error)
+        .map_err(|e| edit_error(self.written(), e))
     }
 
     #[cfg(unix)]
@@ -193,7 +222,7 @@ impl ManagementLines for AuthorizedKeysFiles {
             marked(l, client)
         })
         .map(|_| ())
-        .map_err(port_error)
+        .map_err(|e| edit_error(self.written(), e))
     }
 
     #[cfg(not(unix))]
@@ -346,6 +375,52 @@ mod tests {
             format!("{user}\n{active}\n"),
             "the symlink's target is untouched"
         );
+    }
+
+    /// ⟨M09 T03A-01⟩ A short append that kept the management line's options and key but
+    /// lost or cut its marker leaves a line sshd accepts. Creating the line again does not
+    /// append a second line over it (which left the copy's access behind and made the key
+    /// "already authorized"): the edit holds (`Io`) and writes nothing. A line with other
+    /// options (another client's command) or another key is not a copy.
+    #[test]
+    fn an_unmarked_copy_of_the_line_holds_its_creation() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = files(dir.path());
+        let a = ClientId::from_random_bytes([0xa1; 16]);
+        let pending = line(&a, 1, Some("2026-11-21T09:15:00Z"));
+        let marker = heimdall_remote::line::marker(&a);
+        let auth = pending.strip_suffix(&format!(" {marker}")).unwrap();
+        for short in [
+            format!("{auth} heimdall-mg"),
+            format!("{auth} "),
+            auth.to_owned(),
+        ] {
+            let text = format!("# mine\n{short}");
+            std::fs::write(f.written(), &text).unwrap();
+            assert_eq!(f.put(&a, &pending), Err(LineIoError::Io), "{short:?}");
+            assert_eq!(
+                std::fs::read_to_string(f.written()).unwrap(),
+                text,
+                "nothing written over {short:?}"
+            );
+        }
+        // Not a copy: another client's line with the same key, or the same command over
+        // another key; the creation goes ahead.
+        let b = ClientId::from_random_bytes([0xb2; 16]);
+        let other_client = line(&b, 1, Some("2026-11-21T09:15:00Z"));
+        let other_key = line(&a, 2, Some("2026-11-21T09:15:00Z"));
+        for other in [
+            other_client.strip_suffix(&format!(" {}", heimdall_remote::line::marker(&b))),
+            other_key.strip_suffix(&format!(" {marker}")),
+        ] {
+            let text = format!("# mine\n{}\n", other.unwrap());
+            std::fs::write(f.written(), &text).unwrap();
+            f.put(&a, &pending).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(f.written()).unwrap(),
+                format!("{text}{pending}\n")
+            );
+        }
     }
 
     /// The compare step: a change landing between the read and the rename abandons the

@@ -759,7 +759,8 @@ impl Operations {
 // reading** (the HM1 record's `remote_now`, epoch seconds on the destination) is
 // strictly past the residual's `not_after_remote` (also destination-clock seconds,
 // from `heimdall_registry::fence::not_after_remote`) shows no marker line and no lock
-// with the residual's token. That is exactly `heimdall_registry::fence::late_write_cleared`;
+// with the residual's token. That is exactly `heimdall_registry::fence::late_write_cleared`
+// (⟨M09 T03A-01⟩ through `late_write_cleared_for_line`: nor an unmarked copy of the line);
 // no local or safe wall time, and no drift allowance (`RESIDUAL_DRIFT_PPM` belongs to
 // the revocation residual), enters it. The runtime Verifier's certificate check sees
 // neither the lock nor the marker line, so it is not used here.
@@ -823,7 +824,13 @@ fn late_write_present_next(id: &str) -> String {
 
 /// Why `reading` does not clear `residual` (the first unmet condition of
 /// `late_write_cleared`, in its order).
-fn kept_because(reading: &Inspection, residual: &LateWrite, marker: &str, id: &str) -> OpError {
+fn kept_because(
+    reading: &Inspection,
+    residual: &LateWrite,
+    marker: &str,
+    line: Option<&str>,
+    id: &str,
+) -> OpError {
     use heimdall_registry::classify::{FileKind, LockReading};
     if reading.remote_now <= residual.not_after_remote {
         return kept(format!(
@@ -853,6 +860,14 @@ fn kept_because(reading: &Inspection, residual: &LateWrite, marker: &str, id: &s
             .is_none_or(|c| heimdall_registry::line::marker_lines(c, marker) > 0);
     if present {
         return late_write_present(id);
+    }
+    // ⟨M09 T03A-01⟩ A copy of the line without its marker (a late write cut short).
+    if let (Some(l), Some(c)) = (line, reading.preimage())
+        && heimdall_registry::post_image::unmarked_copies(c, l) > 0
+    {
+        return kept(
+            "the registry holds a copy of this enrollment's line without its marker (a write cut short): trust of ours may remain; the late_write residual is kept: delete that line by hand, then run the check again".to_owned(),
+        );
     }
     kept("the inspection did not establish absence; the late_write residual is kept".to_owned())
 }
@@ -952,8 +967,13 @@ pub(super) fn record_late_write_check(
             .map_err(|_| store_conflict("result"))?;
         return settle_ok(tx, emit, &mut ctx.op, data, now, retention);
     };
-    if !heimdall_registry::fence::late_write_cleared(&reading, &residual, &marker) {
-        let err = kept_because(&reading, &residual, &marker, &id);
+    // ⟨M09 T03A-01⟩ Against the expected line: an unmarked copy of it is not absence.
+    let line = super::steps::line_of(ctx);
+    let cleared = line.as_deref().is_some_and(|l| {
+        heimdall_registry::fence::late_write_cleared_for_line(&reading, &residual, l)
+    });
+    if !cleared {
+        let err = kept_because(&reading, &residual, &marker, line.as_deref(), &id);
         return settle_open(tx, emit, &mut ctx.op, &err, now, retention);
     }
     let Some(cleared) =

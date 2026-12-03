@@ -25,6 +25,11 @@ serde_json = { workspace = true }
 # lock; only the edge is new. No unsafe code: the flags are constants.
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }
+# ⟨W-RC1 U3; T03A-02, T03A-05⟩ The pinned parent directory (`openat`, `renameat`,
+# `unlinkat`, `fstatat`, `readlinkat`), the staged file's group and mode (`fchown`,
+# `fchmod`) and the ACL and label check (`fgetxattr`), through rustix's safe wrappers
+# (workspace-pinned; no new unsafe code). Already in the lock; only the edge is new.
+rustix = { workspace = true }
 
 [dev-dependencies]
 # M03 wave 1 (m03-plan U5 "Tests"): fixed-seed properties (>= 256 cases) and the

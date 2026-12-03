@@ -447,6 +447,29 @@ pub fn marked_lines(files: &[KeysFile], client: &ClientId) -> Vec<String> {
         .collect()
 }
 
+/// ⟨M09 T03A-01⟩ How many lines, in every file, are an **unmarked copy** of the
+/// management `line` for `client`: the same options field, key type and key as `line`, but
+/// not marked for the client (the comment cut short, missing or replaced). `line` puts its
+/// complete authorization (the forced command naming the client, and the key) before the
+/// marker comment, so a short append can leave such a line, and sshd accepts it. Ownership
+/// comes from the expected line, not the marker alone: such a copy is never read as "no
+/// line", and creating the line again over it would leave the copy behind (the writer
+/// holds instead; `heimdall_runtime::paired_lines`). `0` when `line` does not parse.
+#[must_use]
+pub fn unmarked_copies(files: &[KeysFile], client: &ClientId, line: &str) -> usize {
+    let Some(want) = parse_key_line(line) else {
+        return 0;
+    };
+    lines_of(files)
+        .filter(|l| {
+            l.options == want.options
+                && l.key_type == want.key_type
+                && l.blob == want.blob
+                && !l.is_marked_for(client)
+        })
+        .count()
+}
+
 /// Why the port failed. Fixed messages, never a path or content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]

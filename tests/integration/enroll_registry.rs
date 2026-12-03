@@ -2432,6 +2432,157 @@ mod rows {
         assert_eq!(r.inspect(&m).expect(0, "ok").content().len(), 131_072);
     }
 
+    /// M09 T03A-02: an explicit registry path whose ancestor another account could
+    /// replace (group- or other-writable, and not a root-owned sticky directory) is
+    /// refused by every script before anything is written; a link to such an ancestor
+    /// is refused after `cd -P` (the physical chain); and a mutating script works in
+    /// the directory it checked and pinned, whatever the path names later.
+    pub fn registry_under_replaceable_ancestor_refused(t: &Target) {
+        let m = marker();
+        let l = line(&m);
+        // An account-owned sticky directory is not root's `/tmp`: refused too.
+        for mode in ["770", "703", "1777"] {
+            let anc = t.path(&format!("anc{mode}"));
+            t.mkdir(&anc, "700");
+            let leaf = format!("{anc}/d");
+            t.mkdir(&leaf, "700");
+            t.mkdir(&format!("{anc}/b"), "700");
+            let r = Reg::at(t, &leaf);
+            r.seed(b"# keep\n");
+            t.chmod(mode, &anc);
+            let o = r.inspect(&m);
+            o.refused("ancestor_unsafe");
+            assert_eq!(
+                o.content(),
+                b"# keep\n",
+                "inspect still reports the content"
+            );
+            r.append(&m, &l, far()).refused("ancestor_unsafe");
+            r.remove(&m, far(), b"# keep\n", b"")
+                .refused("ancestor_unsafe");
+            Reg::at(t, &format!("{anc}/b/.ssh"))
+                .bootstrap()
+                .refused("ancestor_unsafe");
+            assert_eq!(r.bytes().unwrap(), b"# keep\n");
+            clean(&r);
+            assert_eq!(t.names(&anc), ["b", "d"], "nothing written beside them");
+            assert_eq!(t.names(&format!("{anc}/b")), Vec::<String>::new());
+            // The control: the same registry under the ancestor made private.
+            t.chmod("700", &anc);
+            r.append(&m, &l, far()).expect(0, "written");
+        }
+        // A link (the account's own) to a replaceable directory: the path as written
+        // passes, the physical chain after `cd -P` does not.
+        let anc = t.path("anclink");
+        t.mkdir(&anc, "700");
+        t.mkdir(&format!("{anc}/d"), "700");
+        t.chmod("770", &anc);
+        let via = t.path("via");
+        t.sh_ok("ln -s \"$1\" \"$2\"", &[&anc, &via]);
+        let r = Reg::at(t, &format!("{via}/d"));
+        r.append(&m, &l, far()).refused("ancestor_unsafe");
+        assert!(r.bytes().is_none(), "nothing written through the link");
+        assert_eq!(t.names(&format!("{anc}/d")), Vec::<String>::new());
+        t.chmod("700", &anc);
+        // Pinned: the directory is renamed (by the account) after the checks and the
+        // lock; the write lands in the directory that was checked, never in the new
+        // directory that now has the path.
+        let r = t.reg();
+        r.seed(b"# pinned\n");
+        let p = Pauses::new(t);
+        let mut g = p.arm("after_lock");
+        let run = t.spawn(&p.form(&r.append_script(&m, &l, &token(), far())));
+        g.wait();
+        let moved = format!("{}.moved", r.dir);
+        t.sh_ok("mv \"$1\" \"$2\"", &[&r.dir, &moved]);
+        t.mkdir(&r.dir, "700");
+        r.seed(b"# other\n");
+        g.release();
+        run.wait().expect(0, "written");
+        assert_eq!(
+            r.bytes().unwrap(),
+            b"# other\n",
+            "the path's new file is untouched"
+        );
+        clean(&r);
+        assert_eq!(
+            t.get(&format!("{moved}/authorized_keys")).unwrap(),
+            [b"# pinned\n", &nl(&l)[..]].concat()
+        );
+        assert_eq!(
+            t.names(&moved),
+            ["authorized_keys"],
+            "the lock was released there"
+        );
+    }
+
+    /// M09 T03A-03: a write-back that fails after the append, or after the rename, is
+    /// `write_failed` (classified uncertain), never the acknowledgement. The shim fails
+    /// `sync` (and FreeBSD's `fsync`) once `remove`'s post-image has been renamed, and
+    /// always in `append`, which has no post-image.
+    pub fn failing_write_back_refuses_never_acknowledges(t: &Target) {
+        const SHIM_SYNC_FAILS_AFTER_RENAME: &str =
+            "sync() {\n  [ -e \"$HM_POST\" ]\n}\nfsync() {\n  [ -e \"$HM_POST\" ]\n}\n";
+        let m = marker();
+        let l = line(&m);
+        let r = t.reg();
+        r.seed(b"# base\n");
+        let s = r.append_script(&m, &l, &token(), far());
+        let o = t.run(&format!("{SHIM_SYNC_FAILS_AFTER_RENAME}{}", s.text()));
+        o.refused("write_failed");
+        let written = [b"# base\n", &nl(&l)[..]].concat();
+        assert_eq!(o.content(), written, "the write happened, unacknowledged");
+        assert_eq!(r.bytes().unwrap(), written);
+        clean(&r);
+        let s = r.remove_script(&m, &token(), far(), &written, b"# base\n");
+        let o = t.run(&format!("{SHIM_SYNC_FAILS_AFTER_RENAME}{}", s.text()));
+        o.refused("write_failed");
+        assert_eq!(
+            o.content(),
+            b"# base\n",
+            "the rename happened, unacknowledged"
+        );
+        assert_eq!(r.bytes().unwrap(), b"# base\n");
+        clean(&r);
+        // The control: the same steps acknowledge with the target's own `sync`.
+        r.append(&m, &l, far()).expect(0, "written");
+        r.remove(&m, far(), &written, b"# base\n")
+            .expect(0, "renamed");
+        clean(&r);
+    }
+
+    /// M09 T03A-04: under the lock, `append` refuses (31) when the registry plus the
+    /// exact appended bytes (the line, its newline, and the separating newline when the
+    /// last byte is not one) would pass the 128 KiB bound; the exact fit is written and
+    /// stays inspectable.
+    pub fn append_refused_when_result_would_pass_the_bound(t: &Target) {
+        let m = marker();
+        let l = line(&m);
+        // (the last byte, the bytes appended)
+        for (last, added) in [(b'\n', l.as_str().len() + 1), (b'#', l.as_str().len() + 2)] {
+            let fit = 131_072 - added;
+            let r = t.reg();
+            // One byte over the exact fit.
+            let mut seed = vec![b'#'; fit + 1];
+            *seed.last_mut().unwrap() = last;
+            r.seed(&seed);
+            let o = r.append(&m, &l, far());
+            o.expect(31, "too_large");
+            assert_eq!(o.get("size"), Some((fit + 1).to_string().as_str()), "{o}");
+            assert_eq!(r.bytes().unwrap(), seed, "unchanged");
+            clean(&r);
+            // The exact fit.
+            let r = t.reg();
+            let mut seed = vec![b'#'; fit];
+            *seed.last_mut().unwrap() = last;
+            r.seed(&seed);
+            r.append(&m, &l, far()).expect(0, "written");
+            assert_eq!(r.bytes().unwrap().len(), 131_072);
+            assert_eq!(r.inspect(&m).expect(0, "ok").content().len(), 131_072);
+            clean(&r);
+        }
+    }
+
     /// The script part: every script's first output line is `HM1 v=1`, so anything
     /// printed before it (a noisy login) is not the script's, and a non-POSIX shell
     /// prints no `HM1 v=1` and writes nothing. That no script is sent before `HM1
@@ -4029,6 +4180,9 @@ macro_rules! protocol_rows {
             hardlinked_registry_refused,
             group_writable_dir_refused,
             registry_too_large_refused,
+            registry_under_replaceable_ancestor_refused,
+            failing_write_back_refuses_never_acknowledges,
+            append_refused_when_result_would_pass_the_bound,
             non_posix_or_noisy_login_refused_as_registry_unsupported,
         );
     };

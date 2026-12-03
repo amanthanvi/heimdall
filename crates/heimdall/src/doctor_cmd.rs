@@ -607,19 +607,28 @@ fn quiet(state_dir: &std::path::Path) -> Quiet {
 /// and never across a prompt: while it holds the instance lock, a runtime start is refused
 /// (`service_cmd`'s refusal says so). Every other reader opens [`open_store_read_only`].
 ///
-/// * **a runtime holds the instance lock** (it serves the store, whose log and index exist):
-///   the normal read-only open ([`Store::open_read_only`]);
+/// ⟨W-RC1, the orchestrator's ruling 9⟩ **The normal read-only open
+/// ([`Store::open_read_only`]) is used only when the family's log and index (`<db>-wal` and
+/// `<db>-shm`) both exist already**, as a serving runtime leaves them; that open then creates
+/// no file. In every other case the read is the quiescent open
+/// ([`Store::open_read_only_quiescent`]: with no write-ahead log, an immutable open that creates
+/// no file of the family), and its error is the read's. The instance lock alone does not decide
+/// it: a process that is not a runtime can hold the lock over a stopped home (another `doctor`
+/// or bundle read, or a child that inherited the lock's descriptor), and the normal read-only
+/// open there created the log and its index.
+///
+/// * **another process holds the instance lock** (a runtime, which serves the store): the
+///   normal read-only open when the log and its index exist, the quiescent open otherwise;
 /// * **no runtime holds it:** this open takes it without blocking, for as long as the
 ///   returned store lives, so no runtime starts under the read, and opens the store
-///   quiescent ([`Store::open_read_only_quiescent`]: with no write-ahead log, an immutable
-///   open that creates no file of the family). A verdict of that open (damaged, newer or
-///   older, a fenced family) is the store's own and is returned as it is; any other failure
-///   (a family the no-write open cannot read, such as a log left without its index) falls
-///   back to the read-only open, still under the lock;
+///   quiescent. A verdict of that open (damaged, newer or older, a fenced family) is the
+///   store's own and is returned as it is; any other failure falls back to the read-only open,
+///   still under the lock, only when the log and its index both exist;
 /// * **no runtime has ever started here** (no lock file) or the lock cannot be tried: the
-///   quiescent open without the lock. A lost race with a runtime starting meanwhile fails
-///   safe: any failure falls back to the read-only open (which may create the log and its
-///   index), never to a report of damage that is not there.
+///   quiescent open without the lock, with the same fallback under the same condition.
+///
+/// Residual (accepted): a runtime that holds the lock but has not yet opened its store is read
+/// immutably, and its store may be reported as damaged; the read never writes.
 ///
 /// # Errors
 /// The store's.
@@ -631,7 +640,10 @@ pub(crate) fn open_db_holding_instance_lock(
     let faults = || std::sync::Arc::new(heimdall_store::NoFaults);
     let unlocked = |store| ReadOnlyStore { store, _lock: None };
     match quiet(state_dir) {
-        Quiet::Running => Store::open_read_only(db, faults()).map(unlocked),
+        Quiet::Running if log_and_index_exist(db) => {
+            Store::open_read_only(db, faults()).map(unlocked)
+        }
+        Quiet::Running => Store::open_read_only_quiescent(db, faults()).map(unlocked),
         Quiet::Held(lock) => match Store::open_read_only_quiescent(db, faults()) {
             Ok(store) => Ok(ReadOnlyStore {
                 store,
@@ -643,15 +655,35 @@ pub(crate) fn open_db_holding_instance_lock(
                 | StoreError::OlderSchema { .. }
                 | StoreError::AdoptionFenced),
             ) => Err(e),
-            Err(_) => Store::open_read_only(db, faults()).map(|store| ReadOnlyStore {
-                store,
-                _lock: Some(lock),
-            }),
+            Err(_) if log_and_index_exist(db) => {
+                Store::open_read_only(db, faults()).map(|store| ReadOnlyStore {
+                    store,
+                    _lock: Some(lock),
+                })
+            }
+            Err(e) => Err(e),
         },
         Quiet::Unknown => Store::open_read_only_quiescent(db, faults())
-            .or_else(|_| Store::open_read_only(db, faults()))
+            .or_else(|e| {
+                if log_and_index_exist(db) {
+                    Store::open_read_only(db, faults())
+                } else {
+                    Err(e)
+                }
+            })
             .map(unlocked),
     }
+}
+
+/// ⟨W-RC1, ruling 9⟩ Whether `db`'s write-ahead log and its index (`<db>-wal`, `<db>-shm`)
+/// both exist, as a serving runtime leaves them: only then does the normal read-only open
+/// create no file of the family.
+fn log_and_index_exist(db: &std::path::Path) -> bool {
+    ["-wal", "-shm"].iter().all(|suffix| {
+        let mut side = db.as_os_str().to_owned();
+        side.push(suffix);
+        std::fs::symlink_metadata(std::path::PathBuf::from(side)).is_ok()
+    })
 }
 
 /// ⟨M08 W4-RF1, W4U-07⟩ Run `read` while no runtime can start in `state_dir`: under the

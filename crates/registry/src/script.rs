@@ -453,7 +453,7 @@ pub fn inspect(params: &InspectParams) -> RemoteScript {
     render(
         RemoteStage::Inspect,
         &literals,
-        &[COMMON, FILE_HELPERS, INSPECT_BODY],
+        &[COMMON, PIN_HELPERS, FILE_HELPERS, INSPECT_BODY],
         None,
     )
 }
@@ -466,13 +466,15 @@ pub fn bootstrap(params: &BootstrapParams) -> RemoteScript {
     render(
         RemoteStage::Bootstrap,
         &literals,
-        &[COMMON, BOOTSTRAP_BODY],
+        &[COMMON, PIN_HELPERS, BOOTSTRAP_BODY],
         None,
     )
 }
 
 /// The `append` script: under the holder-recording lock, appends the line unless a
-/// line already contains the marker (exit 0, 10, 30, 31, 32, 33, 40, 41, 42).
+/// line already contains the marker (exit 0, 10, 30, 31, 32, 33, 40, 41, 42). It
+/// refuses 31 when the registry plus the exact appended bytes would pass 128 KiB, and
+/// flushes the write before acknowledging it ([`SYNC_HELPERS`]; M09 T03A-03, T03A-04).
 #[must_use]
 pub fn append(params: &AppendParams) -> RemoteScript {
     let literals = [
@@ -490,9 +492,11 @@ pub fn append(params: &AppendParams) -> RemoteScript {
         &literals,
         &[
             COMMON,
+            PIN_HELPERS,
             FILE_HELPERS,
             IDENTITY_HELPERS,
             LOCK_HELPERS,
+            SYNC_HELPERS,
             APPEND_BODY,
         ],
         None,
@@ -500,7 +504,9 @@ pub fn append(params: &AppendParams) -> RemoteScript {
 }
 
 /// The `remove` script: under the holder-recording lock, `cmp` against the preimage,
-/// then `mv -f` of the post-image (exit 0, 20, 30, 31, 32, 33, 40, 41, 42).
+/// then `mv -f` of the post-image (exit 0, 20, 30, 31, 32, 33, 40, 41, 42). The
+/// post-image is flushed before the rename and the registry and its directory after
+/// it, before the acknowledgement ([`SYNC_HELPERS`]; M09 T03A-03).
 #[must_use]
 pub fn remove(params: &RemoveParams) -> RemoteScript {
     let literals = [
@@ -521,9 +527,11 @@ pub fn remove(params: &RemoveParams) -> RemoteScript {
         &literals,
         &[
             COMMON,
+            PIN_HELPERS,
             FILE_HELPERS,
             IDENTITY_HELPERS,
             LOCK_HELPERS,
+            SYNC_HELPERS,
             REMOVE_BODY,
         ],
         Some(payloads),
@@ -794,6 +802,105 @@ const COMMON: &str = r#"  HM_LOCKED=no
   }
 "#;
 
+/// The ancestor rule and the pinned directory (`inspect`, `bootstrap`, `append`,
+/// `remove`; M09 T03A-02). For an explicit registry path, every ancestor of the
+/// directory the script writes in is checked as sshd's `StrictModes` does: a directory
+/// owned by root or the account and writable by neither its group nor others, unless
+/// it is a root-owned sticky directory (`/tmp`); a symbolic link (macOS `/tmp`, `/var`)
+/// owned by root or the account. The ancestors are checked twice: as written (`ls -ldn`
+/// of each prefix, top down, so no other account can have replaced a checked prefix)
+/// and, after `cd -P` into the directory, along `pwd -P` (what the links resolved to).
+/// The script then works on `./<name>` in that pinned directory, so no later path
+/// lookup crosses an ancestor again. A shell that cannot `cd -P` refuses. The remote
+/// home (`$HOME/.ssh`) is pinned but its ancestors are not checked (the ruled scope is
+/// the explicit path).
+const PIN_HELPERS: &str = r#"  hm_anc_ok() {
+    if ! hm_ls "$1"; then
+      return 1
+    fi
+    case "$HM_MODE10" in
+      l*)
+        [ "$HM_LS_UID" = 0 ] || [ "$HM_LS_UID" = "$HM_UID" ]
+        return
+        ;;
+      d*) ;;
+      *) return 1 ;;
+    esac
+    if [ "$HM_LS_UID" != 0 ] && [ "$HM_LS_UID" != "$HM_UID" ]; then
+      return 1
+    fi
+    case "$HM_MODE10" in
+      ?????w????|????????w?) ;;
+      *) return 0 ;;
+    esac
+    case "$HM_LS_UID:$HM_MODE10" in
+      0:?????????[tT]) return 0 ;;
+    esac
+    return 1
+  }
+  hm_ancestors() {
+    if [ "$1" = / ]; then
+      return 0
+    fi
+    hm_anc_ok / || return 1
+    HM_A_REST=${1#/}
+    HM_A_PATH=
+    while :; do
+      case "$HM_A_REST" in
+        */*) ;;
+        *) return 0 ;;
+      esac
+      HM_A_PATH="$HM_A_PATH/${HM_A_REST%%/*}"
+      HM_A_REST=${HM_A_REST#*/}
+      hm_anc_ok "$HM_A_PATH" || return 1
+    done
+  }
+  hm_pin() {
+    cd -P "$1" > /dev/null 2>&1 || return 1
+    HM_PHYS=$(pwd -P 2>/dev/null) || return 1
+    case "$HM_PHYS" in
+      /*) ;;
+      *) return 1 ;;
+    esac
+  }
+"#;
+
+/// The write-back (`append`, `remove`; M09 T03A-03): after the write, and before the
+/// acknowledgement, the scripts flush where the remote has a command that waits.
+/// Linux: `sync <file> .` (GNU coreutils `fsync`s each operand; BusyBox where its
+/// `sync` takes operands), probed with `sync .` before the write, else `sync` with no
+/// operand; FreeBSD: `fsync <file> .` (probed the same way), else `sync`; elsewhere
+/// (macOS, NetBSD, OpenBSD) `sync`, which does not promise to wait; no `sync` at all:
+/// nothing. A flush that fails is `write_failed` (the write happened, its durability
+/// is unknown), never an acknowledgement. Where no command waits, the acknowledgement
+/// relies on the remote OS writing the change back (disclosed in limitations.md).
+const SYNC_HELPERS: &str = r#"  hm_sync_mode() {
+    HM_SYNC=none
+    if command -v sync > /dev/null 2>&1; then
+      HM_SYNC=all
+    fi
+    case "$HM_OS" in
+      Linux)
+        if [ "$HM_SYNC" = all ] && sync . > /dev/null 2>&1; then
+          HM_SYNC=files
+        fi
+        ;;
+      FreeBSD)
+        if command -v fsync > /dev/null 2>&1 && fsync . > /dev/null 2>&1; then
+          HM_SYNC=fsync
+        fi
+        ;;
+    esac
+  }
+  hm_sync() {
+    case "$HM_SYNC" in
+      files) sync "$1" . > /dev/null 2>&1 ;;
+      fsync) fsync "$1" . > /dev/null 2>&1 ;;
+      all) sync > /dev/null 2>&1 ;;
+    esac
+  }
+"#;
+
 /// The directory, file and content reports and checks (`inspect`, `append`,
 /// `remove`). `hm_refuse` ends a mutating script; `inspect` keeps the first reason.
 const FILE_HELPERS: &str = r#"  hm_check_dir() {
@@ -810,6 +917,9 @@ const FILE_HELPERS: &str = r#"  hm_check_dir() {
       hm_refuse dir_unreadable
       return 0
     fi
+    hm_dir_rules
+  }
+  hm_dir_rules() {
     case "$HM_MODE10" in
       d*) ;;
       *) hm_refuse dir_not_directory ;;
@@ -823,6 +933,29 @@ const FILE_HELPERS: &str = r#"  hm_check_dir() {
     if [ "$HM_MODE_IND" = + ]; then
       hm_refuse dir_acl
     fi
+  }
+  hm_pin_dir() {
+    if [ -n "$HM_REG_ARG" ] && ! hm_ancestors "$HM_DIR"; then
+      hm_refuse ancestor_unsafe
+      return 0
+    fi
+    if ! hm_pin "$HM_DIR"; then
+      hm_refuse dir_not_pinned
+      return 0
+    fi
+    if [ -n "$HM_REG_ARG" ] && ! hm_ancestors "$HM_PHYS"; then
+      hm_refuse ancestor_unsafe
+      return 0
+    fi
+    if ! hm_ls .; then
+      hm_refuse dir_unreadable
+      return 0
+    fi
+    hm_dir_rules
+    HM_REG="./$HM_NAME"
+    HM_LOCK="./.hm-lock.$HM_NAME"
+    HM_PRE="./.hm-pre.${HM_TOKEN-}"
+    HM_POST="./.hm-post.${HM_TOKEN-}"
   }
   hm_check_file() {
     HM_SIZE=0
@@ -1014,6 +1147,7 @@ const LOCK_HELPERS: &str = r#"  hm_take_lock() {
       hm_end 41 not_after_passed ''
     fi
     hm_check_dir
+    hm_pin_dir
   }
 "#;
 
@@ -1030,6 +1164,7 @@ const INSPECT_BODY: &str = r#"  printf 'HM1 v=1\n'
   if [ -L "$HM_DIR" ] || [ -e "$HM_DIR" ]; then
     hm_lock_report
     hm_check_dir
+    hm_pin_dir
     hm_check_file
     if [ "$HM_FILE" = regular ]; then
       if [ "$HM_SIZE" -gt 131072 ]; then
@@ -1073,6 +1208,18 @@ const BOOTSTRAP_BODY: &str = r#"  hm_dir_private() {
       return 1
     fi
   }
+  hm_parent_rules() {
+    case "$HM_MODE10" in
+      d*) ;;
+      *) hm_end 30 refused parent_not_directory ;;
+    esac
+    if [ "$HM_LS_UID" != "$HM_UID" ] && [ "$HM_LS_UID" != 0 ]; then
+      hm_end 30 refused parent_owner_foreign
+    fi
+    case "$HM_MODE10" in
+      ?????w????|????????w?) hm_end 30 refused parent_writable_by_others ;;
+    esac
+  }
   printf 'HM1 v=1\n'
   hm_resolve
   hm_clock
@@ -1098,16 +1245,21 @@ const BOOTSTRAP_BODY: &str = r#"  hm_dir_private() {
   if [ ! -d "$HM_PARENT" ] || ! hm_ls "$HM_PARENT"; then
     hm_end 30 refused parent_not_directory
   fi
-  case "$HM_MODE10" in
-    d*) ;;
-    *) hm_end 30 refused parent_not_directory ;;
-  esac
-  if [ "$HM_LS_UID" != "$HM_UID" ] && [ "$HM_LS_UID" != 0 ]; then
-    hm_end 30 refused parent_owner_foreign
+  hm_parent_rules
+  if [ -n "$HM_REG_ARG" ] && ! hm_ancestors "$HM_PARENT"; then
+    hm_end 30 refused ancestor_unsafe
   fi
-  case "$HM_MODE10" in
-    ?????w????|????????w?) hm_end 30 refused parent_writable_by_others ;;
-  esac
+  if ! hm_pin "$HM_PARENT"; then
+    hm_end 30 refused parent_not_pinned
+  fi
+  if [ -n "$HM_REG_ARG" ] && ! hm_ancestors "$HM_PHYS"; then
+    hm_end 30 refused ancestor_unsafe
+  fi
+  if ! hm_ls .; then
+    hm_end 30 refused parent_not_directory
+  fi
+  hm_parent_rules
+  HM_DIR="./${HM_DIR##*/}"
   @@PAUSE before_mkdir@@
   if mkdir -m 0700 "$HM_DIR" 2>/dev/null; then
     HM_CREATED=yes
@@ -1151,14 +1303,20 @@ const APPEND_BODY: &str = r#"  trap 'hm_cleanup' EXIT
       hm_end 10 already_present ''
     fi
   fi
-  hm_recheck
   HM_NL=no
+  HM_ADD=$((${#HM_LINE} + 1))
   if [ "$HM_FILE" = regular ]; then
     HM_LAST=$(tail -c 1 "$HM_REG" 2>/dev/null | hm_hex)
     if [ -n "$HM_LAST" ] && [ "$HM_LAST" != 0a ]; then
       HM_NL=yes
+      HM_ADD=$((HM_ADD + 1))
+    fi
+    if [ $((HM_SIZE + HM_ADD)) -gt 131072 ]; then
+      hm_end 31 too_large ''
     fi
   fi
+  hm_sync_mode
+  hm_recheck
   @@PAUSE before_write@@
   if [ "$HM_FILE" = absent ]; then
     set -C
@@ -1179,6 +1337,10 @@ const APPEND_BODY: &str = r#"  trap 'hm_cleanup' EXIT
       hm_content keep
       hm_end 30 refused write_failed
     fi
+  fi
+  if ! hm_sync "$HM_REG"; then
+    hm_content keep
+    hm_end 30 refused write_failed
   fi
   hm_content keep
   hm_end 0 written ''
@@ -1247,6 +1409,10 @@ HM_HEX_POST
   if ! chmod "$HM_PERM" "$HM_POST"; then
     hm_end 30 refused write_failed
   fi
+  hm_sync_mode
+  if ! hm_sync "$HM_POST"; then
+    hm_end 30 refused write_failed
+  fi
   if ! cmp -s "$HM_REG" "$HM_PRE"; then
     hm_end 20 changed_since_read ''
   fi
@@ -1259,6 +1425,10 @@ HM_HEX_POST
   fi
   rm -f "$HM_PRE"
   HM_PRE_MADE=no
+  if ! hm_sync "$HM_REG"; then
+    hm_content keep
+    hm_end 30 refused write_failed
+  fi
   hm_content keep
   hm_end 0 renamed ''
 "#;
@@ -1428,20 +1598,24 @@ pub fn pause_points(stage: RemoteStage) -> &'static [&'static str] {
 #[cfg(debug_assertions)]
 fn fragments(stage: RemoteStage) -> &'static [&'static str] {
     match stage {
-        RemoteStage::Inspect => &[COMMON, FILE_HELPERS, INSPECT_BODY],
-        RemoteStage::Bootstrap => &[COMMON, BOOTSTRAP_BODY],
+        RemoteStage::Inspect => &[COMMON, PIN_HELPERS, FILE_HELPERS, INSPECT_BODY],
+        RemoteStage::Bootstrap => &[COMMON, PIN_HELPERS, BOOTSTRAP_BODY],
         RemoteStage::Append => &[
             COMMON,
+            PIN_HELPERS,
             FILE_HELPERS,
             IDENTITY_HELPERS,
             LOCK_HELPERS,
+            SYNC_HELPERS,
             APPEND_BODY,
         ],
         RemoteStage::Remove => &[
             COMMON,
+            PIN_HELPERS,
             FILE_HELPERS,
             IDENTITY_HELPERS,
             LOCK_HELPERS,
+            SYNC_HELPERS,
             REMOVE_BODY,
         ],
         RemoteStage::Fence => &[COMMON, IDENTITY_HELPERS, FENCE_HELPERS, FENCE_BODY],

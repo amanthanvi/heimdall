@@ -21,6 +21,18 @@
 //! A line **containing the marker** but not equal to our line makes
 //! [`post_image_without`] refuse: the removal never rewrites a line it did not write
 //! (`held`, `registry_line_damaged`; D5 §6.8 step 2).
+//!
+//! ⟨M09 T03A-01⟩ **An unmarked copy of our line.** Our line puts the complete
+//! authorization (`cert-authority,principals="…"` and the CA key) before the comment that
+//! carries the marker, so a short write can leave a line sshd accepts with the marker cut
+//! or missing. A line whose authorization part is exactly ours and that does not carry
+//! the intact marker ([`is_unmarked_copy`]) is never read as "absent": the removal refuses
+//! it as damaged too (`held` for targeted repair), and so does the reconcile
+//! (`crate::fence`). Ownership comes from the expected line, never from the marker alone;
+//! a removal cannot tell such a line from the owner's own identical line, so it removes
+//! neither and holds. Only an append's reconcile, which has the inspected preimage's
+//! digest, can tell them apart ([`unmarked_copies_after`]): a copy already in the
+//! preimage is the owner's and stays theirs.
 
 use heimdall_domain::enrollment::HoldReason;
 
@@ -72,6 +84,91 @@ pub enum PostImageError {
         /// The 1-based line numbers.
         line_numbers: Vec<usize>,
     },
+    /// ⟨M09 T03A-01⟩ These lines (1-based) carry our line's exact authorization part
+    /// without its intact marker ([`is_unmarked_copy`]).
+    #[error("registry lines {line_numbers:?} carry the line's authorization without its marker")]
+    UnmarkedCopy {
+        /// The 1-based line numbers.
+        line_numbers: Vec<usize>,
+    },
+}
+
+/// ⟨M09 T03A-01⟩ The authorization part of an expected line: everything before the space
+/// that precedes its marker (the options and the CA key). `None` when `line` carries no
+/// valid marker.
+#[must_use]
+pub fn authorization_part(line: &str) -> Option<&str> {
+    let marker = marker_of(line)?;
+    line.strip_suffix(marker)?.strip_suffix(' ')
+}
+
+/// ⟨M09 T03A-01⟩ Whether one registry line (`body`, without its `\n`) is an **unmarked
+/// copy** of `line`: it does not contain `line`'s marker, and after any leading blanks it
+/// is `line`'s exact authorization part followed by nothing or by a blank (a comment cut
+/// short, missing or replaced). Such a line grants exactly what our line grants. A line
+/// that is exactly the authorization part, one space and another enrollment's valid marker
+/// is that enrollment's own intact line (two enrollments of the pair under one CA write
+/// the same authorization part), never a copy of ours. A marker that is a proper prefix of
+/// ours is ours cut short, not another enrollment's. `false` when `line` carries no valid
+/// marker.
+#[must_use]
+pub fn is_unmarked_copy(body: &[u8], line: &str) -> bool {
+    let (Some(marker), Some(auth)) = (marker_of(line), authorization_part(line)) else {
+        return false;
+    };
+    if contains(body, marker.as_bytes()) {
+        return false;
+    }
+    let start = body
+        .iter()
+        .position(|b| !matches!(b, b' ' | b'\t'))
+        .unwrap_or(body.len());
+    let Some(rest) = body[start..].strip_prefix(auth.as_bytes()) else {
+        return false;
+    };
+    if !rest
+        .first()
+        .is_none_or(|b| matches!(b, b' ' | b'\t' | b'\r'))
+    {
+        return false;
+    }
+    let other_enrollments_line = start == 0
+        && rest
+            .strip_prefix(b" ")
+            .and_then(|m| std::str::from_utf8(m).ok())
+            .is_some_and(|m| crate::line::marker_ok(m) && !marker.starts_with(m));
+    !other_enrollments_line
+}
+
+/// ⟨M09 T03A-01⟩ How many lines of `content` are unmarked copies of `line`
+/// ([`is_unmarked_copy`]).
+#[must_use]
+pub fn unmarked_copies(content: &[u8], line: &str) -> usize {
+    unmarked_copies_after(content, line, None)
+}
+
+/// ⟨M09 T03A-01⟩ [`unmarked_copies`], not counting the copies an append's inspected
+/// preimage already held: when `preimage` is given and `content` starts with it
+/// ([`ImageDigest::is_prefix_of`]), a line that ends within the first `preimage.len`
+/// bytes was there before the append and is the owner's. A line that runs past that
+/// boundary, or any line when the preimage is not a prefix (or not given), counts.
+#[must_use]
+pub fn unmarked_copies_after(content: &[u8], line: &str, preimage: Option<&ImageDigest>) -> usize {
+    let boundary = preimage
+        .filter(|p| p.is_prefix_of(content))
+        .and_then(|p| usize::try_from(p.len).ok())
+        .unwrap_or(0);
+    let mut start = 0usize;
+    let mut count = 0usize;
+    for piece in content.split_inclusive(|b| *b == b'\n') {
+        let body = piece.strip_suffix(b"\n").unwrap_or(piece);
+        let end = start.saturating_add(body.len());
+        if end > boundary && is_unmarked_copy(body, line) {
+            count = count.saturating_add(1);
+        }
+        start = start.saturating_add(piece.len());
+    }
+    count
 }
 
 /// Why a post-write check failed (the record goes `held`; D5 §6.3).
@@ -122,7 +219,9 @@ impl PostWriteError {
 ///
 /// # Errors
 /// [`PostImageError::MarkerLineDiffers`] when a line contains the marker but is not
-/// `line`; [`PostImageError::InvalidLine`] when `line` has no valid marker.
+/// `line`; ⟨M09 T03A-01⟩ [`PostImageError::UnmarkedCopy`] when a line is an unmarked copy
+/// of `line` (module docs); [`PostImageError::InvalidLine`] when `line` has no valid
+/// marker.
 pub fn post_image_without(preimage: &[u8], line: &str) -> Result<Vec<u8>, PostImageError> {
     let marker = marker_of(line).ok_or(PostImageError::InvalidLine)?;
     let differing: Vec<usize> = crate::line::lines(preimage)
@@ -130,13 +229,22 @@ pub fn post_image_without(preimage: &[u8], line: &str) -> Result<Vec<u8>, PostIm
         .filter(|(_, body)| *body != line.as_bytes() && contains(body, marker.as_bytes()))
         .map(|(index, _)| index + 1)
         .collect();
-    if differing.is_empty() {
-        Ok(keys_file::without(preimage, |body| body == line.as_bytes()))
-    } else {
-        Err(PostImageError::MarkerLineDiffers {
+    if !differing.is_empty() {
+        return Err(PostImageError::MarkerLineDiffers {
             line_numbers: differing,
-        })
+        });
     }
+    let unmarked: Vec<usize> = crate::line::lines(preimage)
+        .enumerate()
+        .filter(|(_, body)| is_unmarked_copy(body, line))
+        .map(|(index, _)| index + 1)
+        .collect();
+    if !unmarked.is_empty() {
+        return Err(PostImageError::UnmarkedCopy {
+            line_numbers: unmarked,
+        });
+    }
+    Ok(keys_file::without(preimage, |body| body == line.as_bytes()))
 }
 
 /// The post-write check after `append`, from its reported content `post` (D5 §6.3):
@@ -245,6 +353,35 @@ mod tests {
         );
         let pre = format!("A\n{LINE}");
         assert_eq!(post_image_without(pre.as_bytes(), LINE).unwrap(), b"A\n");
+    }
+
+    /// ⟨M09 T03A-01⟩ Another enrollment's intact line under the same CA (same
+    /// authorization part, its own valid marker) is not an unmarked copy of ours: the
+    /// removal removes exactly our line and keeps it. Our marker cut short (still a valid
+    /// marker by syntax), a missing or replaced comment, or a changed line still is.
+    #[test]
+    fn another_enrollments_line_under_the_same_ca_is_not_an_unmarked_copy() {
+        let ours = "cert-authority,principals=\"hm:d:a\" ssh-ed25519 AAAA \
+                    heimdall:enr_00112233445566778899aabbccddeeff";
+        let other = ours.replace("enr_0011", "enr_ff11");
+        assert!(crate::line::marker_ok(marker_of(&other).unwrap()));
+        assert!(!is_unmarked_copy(other.as_bytes(), ours));
+        let pre = format!("A\n{ours}\n{other}\nB\n");
+        assert_eq!(
+            post_image_without(pre.as_bytes(), ours).unwrap(),
+            format!("A\n{other}\nB\n").into_bytes()
+        );
+        let auth = authorization_part(ours).unwrap();
+        for copy in [
+            auth.to_owned(),
+            format!("{auth} heimdall:enr_0011"),
+            format!("{auth} heimdall:enr_"),
+            format!("{auth} owner comment"),
+            format!(" {other}"),
+            format!("{other} extra"),
+        ] {
+            assert!(is_unmarked_copy(copy.as_bytes(), ours), "{copy:?}");
+        }
     }
 
     #[test]

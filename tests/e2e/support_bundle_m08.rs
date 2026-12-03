@@ -1365,6 +1365,54 @@ fn doctor_and_the_bundle_preview_write_nothing_into_a_stopped_home() {
     no_runtime_was_started(&w);
 }
 
+/// ⟨W-RC1, the orchestrator's ruling 9⟩ "Writes nothing" holds when a process that is not a
+/// runtime holds the instance lock over a stopped home (another `doctor` or bundle read, or a
+/// child that inherited the lock's descriptor; here this test process). The reads see the lock
+/// taken, and with no log and index they read the store quiescent: `doctor` and
+/// `support bundle --preview` leave the home byte-identical, removals included. (Before the
+/// fix, the normal read-only open created `state.db-wal` and `state.db-shm`.)
+#[test]
+fn a_foreign_lock_holder_does_not_make_doctor_or_the_preview_write() {
+    let w = World::new();
+    // The lock the store was made under, kept (`store_held`): taking it again could fail
+    // while a sibling test's child shares the released one (W4-RF4b item 9).
+    let (store, _db, lock) = w.store_held(|_| Ok(()));
+    drop(store);
+    let before = w.snapshot();
+    let runs: [(Vec<&str>, Option<i32>); 4] = [
+        (
+            vec!["--non-interactive", "support", "bundle", "--preview"],
+            Some(0),
+        ),
+        (
+            vec![
+                "--json",
+                "--non-interactive",
+                "support",
+                "bundle",
+                "--preview",
+            ],
+            Some(0),
+        ),
+        (vec!["--json", "--non-interactive", "doctor"], None),
+        (vec!["--non-interactive", "doctor"], None),
+    ];
+    for (args, exit) in runs {
+        let run = w.heimdall(&args);
+        assert!(run.status.code().is_some(), "{args:?} did not end");
+        if let Some(exit) = exit {
+            assert_eq!(run.status.code(), Some(exit), "{args:?}");
+        }
+        assert_eq!(
+            w.changed(&before),
+            Vec::<String>::new(),
+            "{args:?} wrote into the stopped home while another process held its lock"
+        );
+    }
+    drop(lock);
+    no_runtime_was_started(&w);
+}
+
 /// ⟨M08 W4-RF1, U6b ruling 3⟩ `support bundle --json`'s data validates against its declared
 /// schema (`schemas/public-api/declared/support-bundle.schema.json`), for a preview.
 #[test]

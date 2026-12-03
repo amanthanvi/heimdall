@@ -172,6 +172,55 @@ hm_main() {
       fi
     fi
   }
+  hm_anc_ok() {
+    if ! hm_ls "$1"; then
+      return 1
+    fi
+    case "$HM_MODE10" in
+      l*)
+        [ "$HM_LS_UID" = 0 ] || [ "$HM_LS_UID" = "$HM_UID" ]
+        return
+        ;;
+      d*) ;;
+      *) return 1 ;;
+    esac
+    if [ "$HM_LS_UID" != 0 ] && [ "$HM_LS_UID" != "$HM_UID" ]; then
+      return 1
+    fi
+    case "$HM_MODE10" in
+      ?????w????|????????w?) ;;
+      *) return 0 ;;
+    esac
+    case "$HM_LS_UID:$HM_MODE10" in
+      0:?????????[tT]) return 0 ;;
+    esac
+    return 1
+  }
+  hm_ancestors() {
+    if [ "$1" = / ]; then
+      return 0
+    fi
+    hm_anc_ok / || return 1
+    HM_A_REST=${1#/}
+    HM_A_PATH=
+    while :; do
+      case "$HM_A_REST" in
+        */*) ;;
+        *) return 0 ;;
+      esac
+      HM_A_PATH="$HM_A_PATH/${HM_A_REST%%/*}"
+      HM_A_REST=${HM_A_REST#*/}
+      hm_anc_ok "$HM_A_PATH" || return 1
+    done
+  }
+  hm_pin() {
+    cd -P "$1" > /dev/null 2>&1 || return 1
+    HM_PHYS=$(pwd -P 2>/dev/null) || return 1
+    case "$HM_PHYS" in
+      /*) ;;
+      *) return 1 ;;
+    esac
+  }
   hm_check_dir() {
     if hm_ls "$HM_DIR"; then
       hm_out dir present
@@ -186,6 +235,9 @@ hm_main() {
       hm_refuse dir_unreadable
       return 0
     fi
+    hm_dir_rules
+  }
+  hm_dir_rules() {
     case "$HM_MODE10" in
       d*) ;;
       *) hm_refuse dir_not_directory ;;
@@ -199,6 +251,29 @@ hm_main() {
     if [ "$HM_MODE_IND" = + ]; then
       hm_refuse dir_acl
     fi
+  }
+  hm_pin_dir() {
+    if [ -n "$HM_REG_ARG" ] && ! hm_ancestors "$HM_DIR"; then
+      hm_refuse ancestor_unsafe
+      return 0
+    fi
+    if ! hm_pin "$HM_DIR"; then
+      hm_refuse dir_not_pinned
+      return 0
+    fi
+    if [ -n "$HM_REG_ARG" ] && ! hm_ancestors "$HM_PHYS"; then
+      hm_refuse ancestor_unsafe
+      return 0
+    fi
+    if ! hm_ls .; then
+      hm_refuse dir_unreadable
+      return 0
+    fi
+    hm_dir_rules
+    HM_REG="./$HM_NAME"
+    HM_LOCK="./.hm-lock.$HM_NAME"
+    HM_PRE="./.hm-pre.${HM_TOKEN-}"
+    HM_POST="./.hm-post.${HM_TOKEN-}"
   }
   hm_check_file() {
     HM_SIZE=0
@@ -383,6 +458,32 @@ hm_main() {
       hm_end 41 not_after_passed ''
     fi
     hm_check_dir
+    hm_pin_dir
+  }
+  hm_sync_mode() {
+    HM_SYNC=none
+    if command -v sync > /dev/null 2>&1; then
+      HM_SYNC=all
+    fi
+    case "$HM_OS" in
+      Linux)
+        if [ "$HM_SYNC" = all ] && sync . > /dev/null 2>&1; then
+          HM_SYNC=files
+        fi
+        ;;
+      FreeBSD)
+        if command -v fsync > /dev/null 2>&1 && fsync . > /dev/null 2>&1; then
+          HM_SYNC=fsync
+        fi
+        ;;
+    esac
+  }
+  hm_sync() {
+    case "$HM_SYNC" in
+      files) sync "$1" . > /dev/null 2>&1 ;;
+      fsync) fsync "$1" . > /dev/null 2>&1 ;;
+      all) sync > /dev/null 2>&1 ;;
+    esac
   }
   trap 'hm_cleanup' EXIT
   trap 'exit 129' HUP
@@ -408,14 +509,20 @@ hm_main() {
       hm_end 10 already_present ''
     fi
   fi
-  hm_recheck
   HM_NL=no
+  HM_ADD=$((${#HM_LINE} + 1))
   if [ "$HM_FILE" = regular ]; then
     HM_LAST=$(tail -c 1 "$HM_REG" 2>/dev/null | hm_hex)
     if [ -n "$HM_LAST" ] && [ "$HM_LAST" != 0a ]; then
       HM_NL=yes
+      HM_ADD=$((HM_ADD + 1))
+    fi
+    if [ $((HM_SIZE + HM_ADD)) -gt 131072 ]; then
+      hm_end 31 too_large ''
     fi
   fi
+  hm_sync_mode
+  hm_recheck
   if [ "$HM_FILE" = absent ]; then
     set -C
     if printf '%s\n' "$HM_LINE" > "$HM_REG"; then
@@ -435,6 +542,10 @@ hm_main() {
       hm_content keep
       hm_end 30 refused write_failed
     fi
+  fi
+  if ! hm_sync "$HM_REG"; then
+    hm_content keep
+    hm_end 30 refused write_failed
   fi
   hm_content keep
   hm_end 0 written ''

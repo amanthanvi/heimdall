@@ -1766,7 +1766,9 @@ impl Doctor<'_> {
         };
         // ⟨W4A-2⟩ The scan met a file on a remote path: Git is asked nothing more, since any
         // query would open that file as it starts (passive doctor reaches no share).
-        let q = if obs.remote_path {
+        // ⟨T03A-06⟩ So too when the scan left a file or include unread (a bound, an include
+        // it could not resolve): one of them, or a file it includes, may be on a share.
+        let q = if obs.remote_path || !obs.unreadable.is_empty() {
             LocalQueries::Disabled
         } else {
             q
@@ -1833,7 +1835,7 @@ impl Doctor<'_> {
                     )
                 } else {
                     format!(
-                        "{} Git configuration file(s) or include(s) could not be read within the bounds",
+                        "{} Git configuration file(s) or include(s) could not be read within the bounds, so Heimdall asked Git nothing more about this configuration",
                         obs.unreadable.len()
                     )
                 },
@@ -2470,5 +2472,104 @@ mod tests {
         };
         redisplay(&mut kept, &link);
         assert_eq!(kept.path_display, "~/x");
+    }
+
+    /// ⟨T03A-06⟩ Passive doctor starts no Git process when the global Git walk stops at a
+    /// bound (the file budget, the byte bound) or leaves an include unresolved: Git applies
+    /// none of those bounds and would open what the walk did not read, a share included.
+    /// The Git item reports the unread files instead. The control shows that the trace Git
+    /// writes for every process it runs sees the doctor's queries when the walk is complete.
+    #[test]
+    fn passive_doctor_starts_no_git_when_the_git_walk_is_incomplete() {
+        let git = heimdall_testkit::home::find_program("git").expect("git on PATH");
+        let doctor = |write: &dyn Fn(&Path)| {
+            let dir = tempfile::tempdir().unwrap();
+            let home = dir.path().join("home");
+            std::fs::create_dir_all(&home).unwrap();
+            write(&home);
+            let trace = dir.path().join("trace");
+            let mut path = vec![git.parent().unwrap().to_path_buf()];
+            if cfg!(unix) {
+                path.extend([PathBuf::from("/usr/bin"), PathBuf::from("/bin")]);
+            }
+            let mut vars: Vec<(OsString, OsString)> = vec![
+                ("PATH".into(), std::env::join_paths(path).unwrap()),
+                ("HOME".into(), home.clone().into_os_string()),
+                (
+                    "XDG_CONFIG_HOME".into(),
+                    home.join(".config").into_os_string(),
+                ),
+                ("GIT_CONFIG_NOSYSTEM".into(), "1".into()),
+                ("GIT_TRACE".into(), trace.clone().into_os_string()),
+            ];
+            // Windows programs need `SystemRoot` (a machine-wide value).
+            if cfg!(windows)
+                && let Some(root) = std::env::var_os("SystemRoot")
+            {
+                vars.push(("SystemRoot".into(), root));
+            }
+            let ctx = LocalContext::new(
+                SshPaths::with_test_override(home.clone(), dir.path().join("etc-ssh")),
+                Env::from_vars(vars),
+                Platform::current(),
+                ClientsConfig::default(),
+                Limits::default(),
+            );
+            let mut request = DoctorRequest::passive();
+            request.local_queries = LocalQueries::Enabled;
+            request.aliases = Some(Vec::new());
+            let report = run(&ctx, &request);
+            let ran = std::fs::read(&trace).is_ok_and(|t| !t.is_empty());
+            let unreadable = report
+                .findings
+                .iter()
+                .any(|f| f.code == finding::GIT_CONFIG_UNREADABLE);
+            (ran, unreadable)
+        };
+        let locals = |home: &Path| {
+            let mut cfg = String::from("[include]\n");
+            for i in 0..crate::git::GIT_WALK_FILES - 1 {
+                let name = format!("local-{i}.conf");
+                std::fs::write(home.join(&name), "# local\n").unwrap();
+                cfg.push_str(&format!("\tpath = {name}\n"));
+            }
+            cfg
+        };
+
+        let control = doctor(&|home| {
+            std::fs::write(home.join(".gitconfig"), "[user]\n\tname = fixture\n").unwrap();
+        });
+        assert_eq!(
+            control,
+            (true, false),
+            "the control: Git's queries are traced"
+        );
+
+        let file_budget = doctor(&|home| {
+            let mut cfg = locals(home);
+            cfg.push_str("\tpath = next.conf\n");
+            std::fs::write(home.join(".gitconfig"), cfg).unwrap();
+            std::fs::write(home.join("next.conf"), "# past the budget\n").unwrap();
+        });
+        assert_eq!(file_budget, (false, true), "the file budget");
+
+        let byte_bound = doctor(&|home| {
+            let mut big = String::new();
+            while big.len() <= crate::git::GIT_WALK_FILE_BYTES {
+                big.push_str("# padding padding padding padding padding padding padding\n");
+            }
+            std::fs::write(home.join("big.conf"), big).unwrap();
+            std::fs::write(home.join(".gitconfig"), "[include]\n\tpath = big.conf\n").unwrap();
+        });
+        assert_eq!(byte_bound, (false, true), "the byte bound");
+
+        let unresolved = doctor(&|home| {
+            std::fs::write(
+                home.join(".gitconfig"),
+                "[include]\n\tpath = ~heimdall-absent-user/x.conf\n",
+            )
+            .unwrap();
+        });
+        assert_eq!(unresolved, (false, true), "an unresolved include");
     }
 }

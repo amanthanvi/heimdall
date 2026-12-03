@@ -168,6 +168,55 @@ hm_main() {
       fi
     fi
   }
+  hm_anc_ok() {
+    if ! hm_ls "$1"; then
+      return 1
+    fi
+    case "$HM_MODE10" in
+      l*)
+        [ "$HM_LS_UID" = 0 ] || [ "$HM_LS_UID" = "$HM_UID" ]
+        return
+        ;;
+      d*) ;;
+      *) return 1 ;;
+    esac
+    if [ "$HM_LS_UID" != 0 ] && [ "$HM_LS_UID" != "$HM_UID" ]; then
+      return 1
+    fi
+    case "$HM_MODE10" in
+      ?????w????|????????w?) ;;
+      *) return 0 ;;
+    esac
+    case "$HM_LS_UID:$HM_MODE10" in
+      0:?????????[tT]) return 0 ;;
+    esac
+    return 1
+  }
+  hm_ancestors() {
+    if [ "$1" = / ]; then
+      return 0
+    fi
+    hm_anc_ok / || return 1
+    HM_A_REST=${1#/}
+    HM_A_PATH=
+    while :; do
+      case "$HM_A_REST" in
+        */*) ;;
+        *) return 0 ;;
+      esac
+      HM_A_PATH="$HM_A_PATH/${HM_A_REST%%/*}"
+      HM_A_REST=${HM_A_REST#*/}
+      hm_anc_ok "$HM_A_PATH" || return 1
+    done
+  }
+  hm_pin() {
+    cd -P "$1" > /dev/null 2>&1 || return 1
+    HM_PHYS=$(pwd -P 2>/dev/null) || return 1
+    case "$HM_PHYS" in
+      /*) ;;
+      *) return 1 ;;
+    esac
+  }
   hm_dir_private() {
     if [ -L "$HM_DIR" ]; then
       hm_out dir present
@@ -192,6 +241,18 @@ hm_main() {
       HM_WHY=dir_not_private
       return 1
     fi
+  }
+  hm_parent_rules() {
+    case "$HM_MODE10" in
+      d*) ;;
+      *) hm_end 30 refused parent_not_directory ;;
+    esac
+    if [ "$HM_LS_UID" != "$HM_UID" ] && [ "$HM_LS_UID" != 0 ]; then
+      hm_end 30 refused parent_owner_foreign
+    fi
+    case "$HM_MODE10" in
+      ?????w????|????????w?) hm_end 30 refused parent_writable_by_others ;;
+    esac
   }
   printf 'HM1 v=1\n'
   hm_resolve
@@ -218,16 +279,21 @@ hm_main() {
   if [ ! -d "$HM_PARENT" ] || ! hm_ls "$HM_PARENT"; then
     hm_end 30 refused parent_not_directory
   fi
-  case "$HM_MODE10" in
-    d*) ;;
-    *) hm_end 30 refused parent_not_directory ;;
-  esac
-  if [ "$HM_LS_UID" != "$HM_UID" ] && [ "$HM_LS_UID" != 0 ]; then
-    hm_end 30 refused parent_owner_foreign
+  hm_parent_rules
+  if [ -n "$HM_REG_ARG" ] && ! hm_ancestors "$HM_PARENT"; then
+    hm_end 30 refused ancestor_unsafe
   fi
-  case "$HM_MODE10" in
-    ?????w????|????????w?) hm_end 30 refused parent_writable_by_others ;;
-  esac
+  if ! hm_pin "$HM_PARENT"; then
+    hm_end 30 refused parent_not_pinned
+  fi
+  if [ -n "$HM_REG_ARG" ] && ! hm_ancestors "$HM_PHYS"; then
+    hm_end 30 refused ancestor_unsafe
+  fi
+  if ! hm_ls .; then
+    hm_end 30 refused parent_not_directory
+  fi
+  hm_parent_rules
+  HM_DIR="./${HM_DIR##*/}"
   if mkdir -m 0700 "$HM_DIR" 2>/dev/null; then
     HM_CREATED=yes
   else

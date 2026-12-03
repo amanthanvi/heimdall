@@ -23,6 +23,7 @@
 //! | exactly one marker line, equal to the line | `Applied` | redispatch when proven gone |
 //! | no marker line | redispatch only when proven gone, approval valid, attended, route unchanged; `ApprovalLapsed` when the approval lapsed | `Applied` |
 //! | a marker line differs, or more than one | `Damaged` | `Damaged` |
+//! | ⟨M09 T03A-01⟩ an unmarked copy of the line (its exact options and key, the marker cut or missing) | `Damaged` | `Damaged` |
 //! | no usable reading | `Unresolved` | `Unresolved` |
 //!
 //! **Proven gone** means: `fence` removed this step's lock, or the latest inspect
@@ -30,6 +31,14 @@
 //! not-after (the script can no longer pass its own checks). An absence read alone
 //! never authorizes a redispatch. `--after-manual-recovery` classifies only (one exact
 //! line, or none), never fences and never redispatches.
+//!
+//! ⟨M09 T03A-01⟩ **Unmarked copies.** A short write can keep our line's options and CA key
+//! and lose the marker comment after them (`crate::post_image::is_unmarked_copy`). Such a
+//! line is never "no marker line": it is `Damaged` (held for targeted repair), so it is
+//! never redispatched over, nor read as removed. Ownership comes from the expected line;
+//! only [`classify_reconcile_after_append`], given the append's inspected preimage
+//! digest, leaves out a copy the preimage already held (the owner's own line stays
+//! theirs). Without that evidence every copy counts, failing closed.
 
 use std::time::Duration;
 
@@ -39,6 +48,7 @@ use heimdall_domain::enrollment::LateWrite;
 use crate::classify::{FileKind, HolderRecord, Inspection, LockReading, ReadingError, token_ok};
 use crate::hm1::{ExitCode, Hm1Key, Hm1Record};
 use crate::line::{lines, marker_lines, marker_of};
+use crate::post_image::{ImageDigest, unmarked_copies_after};
 
 /// Reconciles that try to prove a holder gone before the record is `held`
 /// (`holder_termination_attempts`; m03-plan §5 item 17).
@@ -386,7 +396,7 @@ enum LineState {
     Unreadable,
 }
 
-fn line_state(inspection: &Inspection, line: &str) -> LineState {
+fn line_state(inspection: &Inspection, line: &str, preimage: Option<&ImageDigest>) -> LineState {
     let Some(marker) = marker_of(line) else {
         return LineState::Unreadable;
     };
@@ -396,6 +406,10 @@ fn line_state(inspection: &Inspection, line: &str) -> LineState {
     let count = marker_lines(content, marker);
     if u64::try_from(count).ok() != Some(inspection.marker_lines) {
         return LineState::Unreadable;
+    }
+    // ⟨M09 T03A-01⟩ An unmarked copy of our line (module docs) is damage, never absence.
+    if unmarked_copies_after(content, line, preimage) > 0 {
+        return LineState::Damaged;
     }
     let exact = lines(content).filter(|l| *l == line.as_bytes()).count();
     match (count, exact) {
@@ -413,13 +427,29 @@ fn failed_attempt(view: FenceView, reason: UnresolvedReason) -> ReconcileClass {
     }
 }
 
-/// Classify a reconcile (module docs: fencing first, then the D5 §6.7 table).
+/// Classify a reconcile (module docs: fencing first, then the D5 §6.7 table). Every
+/// unmarked copy of the line counts as damage (module docs).
 #[must_use]
 pub fn classify_reconcile(
     observation: &Observation,
     expected: &ReconcileExpected<'_>,
     fence: FenceView,
 ) -> ReconcileClass {
+    classify_reconcile_after_append(observation, expected, fence, None)
+}
+
+/// ⟨M09 T03A-01⟩ [`classify_reconcile`] with the digest of the preimage the uncertain
+/// append rested on (`None`: not an append, or not known). An unmarked copy of the line
+/// that the preimage already held is the owner's and is not counted (module docs); any
+/// other copy is damage.
+#[must_use]
+pub fn classify_reconcile_after_append(
+    observation: &Observation,
+    expected: &ReconcileExpected<'_>,
+    fence: FenceView,
+    append_preimage: Option<&ImageDigest>,
+) -> ReconcileClass {
+    let append_preimage = append_preimage.filter(|_| expected.purpose == ReconcilePurpose::Append);
     use ReconcileClass as C;
     use UnresolvedReason as U;
     let Observation::Inspected(inspection) = observation else {
@@ -435,7 +465,10 @@ pub fn classify_reconcile(
         if ours_shown {
             return C::Unresolved(U::LockStillHeld);
         }
-        return match (expected.purpose, line_state(inspection, expected.line)) {
+        return match (
+            expected.purpose,
+            line_state(inspection, expected.line, append_preimage),
+        ) {
             (ReconcilePurpose::Bootstrap, _) => C::Unresolved(U::Inconsistent),
             (_, LineState::Exact) => C::ManualRecoveryLinePresent,
             (_, LineState::Absent) => C::ManualRecoveryLineAbsent,
@@ -496,7 +529,7 @@ pub fn classify_reconcile(
         };
     }
 
-    let state = line_state(inspection, expected.line);
+    let state = line_state(inspection, expected.line, append_preimage);
     match (expected.purpose, state) {
         (_, LineState::Unreadable) => C::Unresolved(U::Unreadable),
         (_, LineState::Damaged) => C::Damaged,
@@ -647,6 +680,22 @@ pub fn late_write_cleared(inspect: &Inspection, residual: &LateWrite, marker: &s
     lock_clear && readable && absent
 }
 
+/// ⟨M09 T03A-01⟩ [`late_write_cleared`] for the residual's expected `line`: also no
+/// unmarked copy of the line (its exact options and CA key with the marker cut or
+/// missing, `crate::post_image::is_unmarked_copy`) is left. A late write that was cut
+/// short is trust of ours without the marker, never absence. `false` when `line` carries
+/// no valid marker or the reading has no content.
+#[must_use]
+pub fn late_write_cleared_for_line(inspect: &Inspection, residual: &LateWrite, line: &str) -> bool {
+    let Some(marker) = marker_of(line) else {
+        return false;
+    };
+    late_write_cleared(inspect, residual, marker)
+        && inspect
+            .preimage()
+            .is_some_and(|c| unmarked_copies_after(c, line, None) == 0)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -685,5 +734,233 @@ mod tests {
             step_hard_deadline(Duration::from_secs(10), Duration::from_secs(120)),
             Some(Duration::from_secs(220))
         );
+    }
+
+    const CA: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOv0";
+    const MARKER: &str = "heimdall:enr_00112233445566778899aabbccddeeff";
+    const TOKEN: &str = "0123456789abcdef0123456789abcdef";
+
+    /// An `inspect` reading of `content` (no lock, past every not-after).
+    fn reading(content: &[u8]) -> Observation {
+        let hex = crate::hm1::encode_hex;
+        let raw = format!(
+            "HM1 ready\nHM1 v=1\nHM1 path_hex={}\nHM1 remote_now=200\nHM1 lock=none\n\
+             HM1 dir=present\nHM1 dir_mode=drwx------\nHM1 dir_owner_self=yes\n\
+             HM1 file=regular\nHM1 links=1\nHM1 mode=-rw-------\nHM1 owner_self=yes\n\
+             HM1 size={}\nHM1 last_byte_newline={}\nHM1 marker_lines={}\n\
+             HM1 content_hex={}\nHM1 status=ok\n",
+            hex(b"/home/u/.ssh/authorized_keys"),
+            content.len(),
+            if content.ends_with(b"\n") {
+                "yes"
+            } else {
+                "no"
+            },
+            marker_lines(content, MARKER),
+            hex(content),
+        );
+        let rec = crate::hm1::parse(raw.as_bytes()).unwrap();
+        Observation::Inspected(Box::new(Inspection::from_record(&rec, MARKER).unwrap()))
+    }
+
+    fn classify(
+        content: &[u8],
+        purpose: ReconcilePurpose,
+        line: &str,
+        pre: Option<&ImageDigest>,
+    ) -> ReconcileClass {
+        classify_reconcile_after_append(
+            &reading(content),
+            &ReconcileExpected {
+                purpose,
+                line,
+                step_token: TOKEN,
+                not_after_remote: Some(100),
+                approval_valid: true,
+                attended: true,
+                route_unchanged: true,
+                after_manual_recovery: false,
+            },
+            FenceView {
+                lock: LockView::Ours(OurLock::Gone),
+                attempts: 0,
+            },
+            pre,
+        )
+    }
+
+    /// ⟨M09 T03A-01⟩ The `late_write` residual's absence check: a late write that kept
+    /// the line's options and CA key but lost its marker is not absence, so it does not
+    /// clear the residual; with no copy left it clears as before.
+    #[test]
+    fn an_unmarked_copy_does_not_clear_the_late_write_residual() {
+        let line = crate::line::expected_line(CA, "hm:dst_1:deploy", MARKER).unwrap();
+        let auth = crate::post_image::authorization_part(&line).unwrap();
+        let residual = LateWrite {
+            step_token: TOKEN.into(),
+            not_after_remote: 100,
+        };
+        let inspection = |content: &[u8]| match reading(content) {
+            Observation::Inspected(i) => *i,
+            _ => unreachable!(),
+        };
+        let clean = inspection(b"# owner\n");
+        assert!(late_write_cleared_for_line(&clean, &residual, &line));
+        for short in [format!("{auth} heimdall:enr_00"), auth.to_owned()] {
+            let i = inspection(format!("# owner\n{short}\n").as_bytes());
+            assert!(
+                late_write_cleared(&i, &residual, MARKER),
+                "marker-only reads it absent"
+            );
+            assert!(
+                !late_write_cleared_for_line(&i, &residual, &line),
+                "{short:?}"
+            );
+        }
+        assert!(!late_write_cleared_for_line(&clean, &residual, "no marker"));
+    }
+
+    /// ⟨M09 T03A-01⟩ A short append write that keeps the line's options and CA key but
+    /// cuts or loses the marker comment leaves CA trust sshd accepts. Reconcile holds it
+    /// (`Damaged`, targeted repair) instead of reading "no marker line" as absent (which
+    /// redispatched an append, or confirmed a removal), and a removal's post-image refuses
+    /// it instead of removing only the marked line. A copy the append's preimage already
+    /// held is the owner's: the reconcile given that preimage leaves it out (redispatch,
+    /// the owner's line kept); without that evidence every copy counts.
+    #[test]
+    fn an_unmarked_copy_of_the_line_is_damaged_never_absent() {
+        use crate::post_image::{PostImageError, post_image_without};
+        let line = crate::line::expected_line(CA, "hm:dst_1:deploy", MARKER).unwrap();
+        let auth = format!("cert-authority,principals=\"hm:dst_1:deploy\" {CA}");
+        let pre = "# owner\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOwn user@laptop\n";
+        let pre_digest = ImageDigest::of(pre.as_bytes());
+        for short in [
+            format!("{auth} heimdall:enr_0011"), // cut inside the marker
+            format!("{auth} "),                  // cut before the marker
+            auth.clone(),                        // cut at the end of the key
+        ] {
+            let after_write = format!("{pre}{short}");
+            for purpose in [
+                ReconcilePurpose::Append,
+                ReconcilePurpose::Removal,
+                ReconcilePurpose::Rollback,
+            ] {
+                assert_eq!(
+                    classify(after_write.as_bytes(), purpose, &line, None),
+                    ReconcileClass::Damaged,
+                    "{purpose:?} {short:?}"
+                );
+            }
+            // The append's own preimage does not hold it: still ours, still damaged.
+            assert_eq!(
+                classify(
+                    after_write.as_bytes(),
+                    ReconcilePurpose::Append,
+                    &line,
+                    Some(&pre_digest)
+                ),
+                ReconcileClass::Damaged,
+                "{short:?}"
+            );
+            // A retry that wrote the full line after it: the removal selects the unmarked
+            // copy and refuses (held), never leaving it behind as removed.
+            let after_retry = format!("{after_write}\n{line}\n");
+            assert!(
+                matches!(
+                    post_image_without(after_retry.as_bytes(), &line),
+                    Err(PostImageError::UnmarkedCopy { line_numbers }) if line_numbers == [3]
+                ),
+                "{short:?}"
+            );
+            assert_eq!(
+                classify(
+                    after_retry.as_bytes(),
+                    ReconcilePurpose::Removal,
+                    &line,
+                    None
+                ),
+                ReconcileClass::Damaged
+            );
+        }
+        // A copy with another comment, or after leading blanks, is a copy too.
+        let renamed = format!("{pre}  {auth} someone-else\n");
+        assert_eq!(
+            classify(renamed.as_bytes(), ReconcilePurpose::Append, &line, None),
+            ReconcileClass::Damaged
+        );
+        // Not a copy: other options, another principal, or a key that is cut short.
+        for other in [
+            format!("cert-authority {CA}\n"),
+            format!("cert-authority,principals=\"hm:dst_1:other\" {CA}\n"),
+            format!("{}\n", &auth[..auth.len() - 2]),
+            format!("{auth}x\n"),
+        ] {
+            assert_eq!(
+                classify(
+                    format!("{pre}{other}").as_bytes(),
+                    ReconcilePurpose::Append,
+                    &line,
+                    None
+                ),
+                ReconcileClass::Redispatch,
+                "{other:?}"
+            );
+        }
+        // The owner's own identical line, in the preimage before Heimdall's append: it
+        // stays theirs. Given the preimage, the reconcile redispatches (the line written
+        // after it carries the marker); a removal of that marked line, which cannot tell
+        // the copy's origin, holds rather than remove it or report it removed.
+        let owners = format!("{pre}{auth}\n");
+        let owners_digest = ImageDigest::of(owners.as_bytes());
+        assert_eq!(
+            classify(
+                owners.as_bytes(),
+                ReconcilePurpose::Append,
+                &line,
+                Some(&owners_digest)
+            ),
+            ReconcileClass::Redispatch
+        );
+        // Without the newline the append writes first, the boundary still holds.
+        let unterminated = format!("{pre}{auth}");
+        assert_eq!(
+            classify(
+                format!("{unterminated}\n{line}\n").as_bytes(),
+                ReconcilePurpose::Append,
+                &line,
+                Some(&ImageDigest::of(unterminated.as_bytes()))
+            ),
+            ReconcileClass::Applied
+        );
+        assert_eq!(
+            classify(owners.as_bytes(), ReconcilePurpose::Append, &line, None),
+            ReconcileClass::Damaged,
+            "without the preimage evidence, every copy counts"
+        );
+        assert_eq!(
+            classify(
+                owners.as_bytes(),
+                ReconcilePurpose::Removal,
+                &line,
+                Some(&owners_digest)
+            ),
+            ReconcileClass::Damaged,
+            "the preimage evidence is an append's only"
+        );
+        let changed = ImageDigest::of(b"# another preimage\n");
+        assert_eq!(
+            classify(
+                owners.as_bytes(),
+                ReconcilePurpose::Append,
+                &line,
+                Some(&changed)
+            ),
+            ReconcileClass::Damaged,
+            "a preimage that is not a prefix proves nothing"
+        );
+        assert!(matches!(
+            post_image_without(format!("{owners}{line}\n").as_bytes(), &line),
+            Err(PostImageError::UnmarkedCopy { .. })
+        ));
     }
 }
