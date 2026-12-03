@@ -620,15 +620,15 @@
         "platform": "fuzz campaign of record (libFuzzer in a Linux arm64 container on the Mac; m08-plan U1a, W3-5)",
         "linked_record": "tests/evidence/m08-fuzz-campaign.json",
         "linked_build_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
-        "status": "verified"
+        "status": "in_progress"
       }
     ],
     "row_statuses": {
-      "verified": 2,
-      "in_progress": 2,
+      "verified": 1,
+      "in_progress": 3,
       "blocked": 2
     },
-    "summary": "Hostile input and authorization forgery at the exit build: every indexed adversarial and property test, every spec §14.3 item's tests and the skill's lint pass; every fuzz target met the stopping rule with no open finding; no test shows an unauthorized mutation or authority, an unbounded parser, a silent denial, or request content treated as consent (R-SE-05, R-SE-01, R-SE-02, R-SE-03, R-SE-06, R-RT-03, R-AP-08).",
+    "summary": "Hostile input and authorization forgery at the exit build: every indexed adversarial and property test, every spec §14.3 item's tests and the skill's lint pass; the fuzz row is the linked campaign record's own status: at C3 it is in_progress, with 11 of 24 targets meeting ADR-0014 §2.3's stopping rule, 12 stopped below its 8 CPU-hour ceiling (continued at C5) and remote_join's finding closed as a harness RSS/ASan artifact (rerun after the harness fix); no test shows an unauthorized mutation or authority, an unbounded parser, a silent denial, or request content treated as consent (R-SE-05, R-SE-01, R-SE-02, R-SE-03, R-SE-06, R-RT-03, R-AP-08).",
     "supplementary_pre_candidate": [
       {
         "what": "U1b's pass over the spec §14.3 table at m08/w3 3a7ed285 (every cited test file and test present; the three partly covered rows given tests, passing on macOS)",

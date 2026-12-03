@@ -301,8 +301,10 @@ run's README has the detail (`tests/evidence/artifacts/m08/exit-e2349a2c/README.
   With its outputs in the macOS logs, `--write` (exit 0) moved the macOS rows of A29, A31, M03-A09 and M03-A10 from
   `in_progress` to `verified` (the exit run's README, "The Docker lane at C3").
 - **The fuzz campaign at C3** (2026-12-01 03:20:49Z to 2026-12-02 16:58:02Z; `tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/`):
-  all 24 targets from zero on C3's build, five rounds. By the orchestrator's rulings of 2026-12-02: 11 targets met the
-  stopping rule; 12 did not (rounds exhausted after r5, 0 findings); remote_join did not (its r5 run hit the harness's
-  1024 MB RSS limit at corpus load; `remote_join-c3-closure.txt`). The 12 and remote_join are a disclosed limitation on
-  the go/no-go fuzz scope line, with post-1.0 work (worksheet §14 and post-1.0 obligation 13). `m08-fuzz-campaign.json`
-  is drafted `verified` at C3, with those 13 rows `deferred_with_decision`; its status is the orchestrator's to confirm.
+  all 24 targets from zero on C3's build, five rounds. 11 targets met the stopping rule; 12 did not (stopped after r5 at
+  12,600 s, below ADR-0014 §2.3's 8 CPU-hour ceiling, still gaining cov, 0 findings; continued at C5); remote_join did
+  not (its r5 run hit the harness's 1024 MB RSS limit at corpus load, a finding closed as a harness RSS/ASan artifact,
+  `remote_join-c3-closure.txt`; rerun after the harness fix). `m08-fuzz-campaign.json` is `in_progress` at C3, with the
+  11 rows `verified` and those 13 `in_progress` (the orchestrator's ruling RC-03 / A36-02, which withdraws the
+  2026-12-02 rulings that stopped the campaign after r5 and set the record `verified`; the ceiling is not a waiver).
+  Fuzzing beyond the ceiling, where a target still gains coverage there, is worksheet post-1.0 obligation 13.

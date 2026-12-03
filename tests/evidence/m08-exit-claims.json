@@ -636,7 +636,7 @@
         "platform": "fuzz campaign of record (libFuzzer in a Linux arm64 container on the Mac; m08-plan U1a, W3-5) · A29",
         "linked_record": "tests/evidence/m08-fuzz-campaign.json",
         "linked_build_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
-        "status": "verified"
+        "status": "in_progress"
       },
       {
         "platform": "macos-arm64 (build host) · A31",
@@ -16012,8 +16012,8 @@
     "row_statuses": {
       "implemented_unverified": 1,
       "not_started": 1,
-      "verified": 185,
-      "in_progress": 4,
+      "verified": 184,
+      "in_progress": 5,
       "blocked": 108,
       "deferred_with_decision": 9
     },

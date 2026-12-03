@@ -245,10 +245,8 @@ reviewed in M09-T03, ADR-0009 §3). Their probes run in the exit suite's RESIDUA
     is refused with `response_too_large`, and `heimdall setup rollback` is the way out.
 12. **The `response_too_large` refusal of `connect`, `run`, `delegate`, `setup status` and `uninstall` names
     `heimdall setup rollback` as its next step,** not `narrow_request`, which an owner can't act on there.
-13. **Fuzzing past the C3 campaign** (the orchestrator's ruling of 2026-12-02; `tests/evidence/m08-fuzz-campaign.json`):
-    continued fuzzing of the 12 targets whose rounds were exhausted after r5 (gitedit_scan, agent_reply, control_frame,
-    userauth_request, project_manifest, runtime_config, sshconf_eval, issuer_protocol, issuer_backup, remote_bridge,
-    sshd_policy, route_ssh_g); for remote_join, `cargo fuzz cmin`, a rerun, and the r5 input
+13. **Fuzzing past the candidate's campaign** (the orchestrator's ruling RC-03 / A36-02; `tests/evidence/m08-fuzz-campaign.json`):
+    continued fuzzing beyond ADR-0014's ceiling, if a target still gains coverage there; and remote_join's r5 input
     (`oom-a234859c4a10a344f9972d9519d91235f1f8e0f4`) promoted to the regression corpus, as F1's (`f1-closure.txt` §4).
 
 Items 10 to 12 are the orchestrator's ruling of 2026-11-30 on U8's finding that `uninstall` is refused past the limit.
@@ -312,16 +310,19 @@ They are `intended` until the C4 confirmation maps them. The audit runs at the c
     byte-identical (`tests/evidence/artifacts/m08/a33r-af88b1a4/README.md`).
   - **Lanes M and R:** lane M is a debug build on the scratch store; lane R is not run (blocked: M06's containers).
   - **Supplementary, pre-candidate:** the six-hour rehearsal (`tests/evidence/artifacts/m08/soak-rehearsal-6h/README.md`).
-- **`tests/evidence/m08-fuzz-campaign.json`:** drafted `verified` at C3 (the records batch F+D, 2026-12-02; the status is
-  the orchestrator's to confirm). All 24 targets ran from zero on C3's build (fuzz build `6ecb0473ed8eca49`), from the
+- **`tests/evidence/m08-fuzz-campaign.json`:** `in_progress` at C3 (the orchestrator's ruling RC-03 / A36-02, which
+  withdraws the 2026-12-02 rulings that stopped the campaign after r5 with no extension and set the record `verified`:
+  ADR-0014 §2.3's 8 CPU-hour ceiling, and "the ceiling is not a waiver"). All 24 targets ran from zero on C3's build (fuzz build `6ecb0473ed8eca49`), from the
   smoke run at 2026-12-01T03:20:49Z and round r1 at 04:54:14Z to r5's end at 2026-12-02T16:58:02Z, through the ruled
   scratch harness copy (`tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/`).
   - **One container,** because MemTotal is under 12 GiB and the VM has under 35 GB free.
   - **It stops at** min(25 GiB, the VM's free disk − 10 GB) of fuzz volume, about 23.5 GB at the figures below.
-  - **The result** (the orchestrator's rulings of 2026-12-02): 11 targets met the stopping rule (`verified` rows); 12
-    did not, rounds exhausted after r5 with 0 findings, and remote_join did not (a finding at r5 corpus load: OOM at the
-    harness's 1024 MB RSS limit). Those 13 rows are `deferred_with_decision`: the fuzz scope line in §14 and post-1.0
-    obligation 13. Findings: 0 for every other target in every round. The guard's MemAvailable minimum was 7,372,984 KiB.
+  - **The result:** 11 targets met the stopping rule (`verified` rows). 12 did not: the driver stopped them after r5 at
+    12,600 s counted, below the 8 CPU-hour ceiling, still gaining cov, with 0 findings; their rows are `in_progress`,
+    "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5". remote_join did not (a
+    finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit); its row is `in_progress`, "finding closed as a
+    harness RSS/ASan artifact, see remote_join-c3-closure.txt; rerun after the harness fix". Findings: 0 for every other
+    target in every round. The guard's MemAvailable minimum was 7,372,984 KiB.
 - **Docker's figures** (2026-11-30, by A33R; Docker Desktop's settings not changed): NCPU 8; MemTotal
   10,379,169,792 bytes; the VM's disk 61,202,244 KiB in total, with 32,738,204 KiB free.
 
@@ -391,18 +392,20 @@ Each run is the lead's. Each record is finalized as its run's output exists:
 
   | Record | Status | Rows |
   |---|---|---|
-  | `m08-a29-hostile-input.json` | `blocked` | 6: 2 `verified` (macOS, the fuzz campaign), 2 `in_progress`, 2 `blocked` |
+  | `m08-a29-hostile-input.json` | `blocked` | 6: 1 `verified` (macOS), 3 `in_progress` (the fuzz campaign among them), 2 `blocked` |
   | `m08-a31-lifecycle.json` | `blocked` | 13: 3 `verified`, 1 `in_progress`, 9 `blocked` |
   | `m08-a33-secrets.json` | `blocked` | 6: 4 `verified`, 2 `blocked` |
   | `m08-claims-a07-a23.json` | `verified` | 3: 3 `verified` |
-  | `m08-exit-claims.json` | `blocked` | 308: 185 `verified`, 108 `blocked`, 9 `deferred_with_decision`, 4 `in_progress`, 1 `not_started`, 1 `implemented_unverified` |
-  | `m08-fuzz-campaign.json` | `verified` (draft) | 24: 11 `verified`, 13 `deferred_with_decision` |
+  | `m08-exit-claims.json` | `blocked` | 308: 184 `verified`, 108 `blocked`, 9 `deferred_with_decision`, 5 `in_progress`, 1 `not_started`, 1 `implemented_unverified` |
+  | `m08-fuzz-campaign.json` | `in_progress` | 24: 11 `verified`, 13 `in_progress` |
 
   The counts are after the records batch F+D (2026-12-02: the Docker lane's outputs and the fuzz record, then
   `m08-evidence.py --write`, exit 0). At round 6 they were: A29 3 `in_progress`, 2 `blocked`, 1 `not_started` (the fuzz
   campaign); A31 2 `verified`, 2 `in_progress`, 9 `blocked`; the exit record 180 `verified`, 8 `in_progress`,
   2 `not_started`. The rows that changed: A29's macOS row and its fuzz row, A31's macOS row, and in the exit record the
-  same three plus M03-A09's and M03-A10's macOS rows, all to `verified`.
+  same three plus M03-A09's and M03-A10's macOS rows, all to `verified`. Under the orchestrator's ruling RC-03 / A36-02
+  (W-RC1) the fuzz record is `in_progress`, so its linked row in A29 and in the exit record went back from `verified` to
+  `in_progress` (`--write`, exit 0); the counts above include that.
 - **The records' `build_commit` is C3,** filled by `tests/native/m06/fill-run-facts.py --tested-commit` (ruling (A) of
   2026-12-01): `records_commit` is the records head, and the drift over `crates` (except `crates/testkit`),
   `Cargo.toml` and `Cargo.lock` must be 0 files.
@@ -499,17 +502,19 @@ Each of these rows stays blocked, or not started, without the input named.
 | The soak's runner lane (lane R) | `m08-a34-soak.json` | M06's containers (`m08-rc-order` §3) |
 | The cross-host journey (Mac controller, devbox runner); the devbox rerun of the two test fixes | `m08-exit-claims.json` (`runner-crosshost`); the Linux rows | free space on the devbox (the owner's: about 1.5 GB more) |
 
-**The fuzz scope (a disclosed limitation, not a waived row; the orchestrator's ruling of 2026-12-02):** the C3 campaign
+**The fuzz scope (the orchestrator's ruling RC-03 / A36-02; the record is `in_progress`, not a waiver):** the C3 campaign
 fuzzed all 24 targets from zero on C3's build. 11 met the stopping rule (at least 7,200 s counted, a last run of at least
 1,800 s with no cov gained, no finding): registry_hm1, frame_codec, registry_line, known_hosts_match, registry_script,
-route_preident, signing_request, runtime_instance, page_select, sshconf_parse and iroh_policy. 12 did not, rounds
-exhausted after r5 (12,600 s each, still gaining cov, 0 findings): gitedit_scan, agent_reply, control_frame,
+route_preident, signing_request, runtime_instance, page_select, sshconf_parse and iroh_policy. 12 did not: stopped after r5
+at 12,600 s each, below ADR-0014 §2.3's ceiling of 8 CPU-hours, still gaining cov, with 0 findings; continued at C5: gitedit_scan, agent_reply, control_frame,
 userauth_request, project_manifest, runtime_config, sshconf_eval, issuer_protocol, issuer_backup, remote_bridge,
 sshd_policy and route_ssh_g. remote_join did not: a finding at r5 corpus load, OOM at the harness's 1024 MB RSS limit;
 the input alone runs in 2 ms at 56 MB, exit 0; the whole-corpus replay at the same limit OOMs at 24,892 units (live heap
 42.3 MB, quarantine 240 MB, every symbolised site in libFuzzer), and with quarantine off and `-malloc_limit_mb=64` it
-completes (25,569 runs, peak 115 MB, exit 0); per-input transient peaks were not measured one by one. No other finding
-in any round. Continued fuzzing is post-1.0 obligation 13.
+completes (25,569 runs, peak 115 MB, exit 0); per-input transient peaks were not measured one by one. The finding is
+closed as a harness RSS/ASan artifact (`remote_join-c3-closure.txt`), and remote_join is rerun after the harness fix. No
+other finding in any round. Fuzzing beyond the ceiling, where a target still gains coverage there, is post-1.0
+obligation 13.
 
 ## 15. Authorizations still missing
 

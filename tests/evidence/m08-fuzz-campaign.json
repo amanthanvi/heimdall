@@ -1,6 +1,6 @@
 {
   "case_id": "A29",
-  "status": "verified",
+  "status": "in_progress",
   "requirement_ids": [
     "R-SE-05",
     "R-SE-06"
@@ -41,7 +41,7 @@
     "remote_join's finding: the closure checks in tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt (the input alone; the whole-corpus replay at the harness limit; the replay with ASan quarantine off and -malloc_limit_mb=64), each in a --network none --cpus 2 --memory 4g container with the volume read-only."
   ],
   "observed_result": {
-    "summary": "All 24 targets ran from zero on C3's build (fuzz build 6ecb0473ed8eca49), 2026-12-01T03:20:49Z (the smoke run) and 04:54:14Z (r1) to 2026-12-02T16:58:02Z (r5's end), in five rounds. By the orchestrator's rulings of 2026-12-02: 11 targets met the stopping rule; 12 did not, rounds exhausted after r5, with 0 findings; remote_join did not (its r5 run hit the harness's RSS limit at corpus load). Findings: 1 (remote_join, r5); 0 for every other target in every round. The 12 and remote_join are deferred by that decision (a disclosed limitation on the go/no-go fuzz scope line, post-1.0 work), and the 11 are verified.",
+    "summary": "All 24 targets ran from zero on C3's build (fuzz build 6ecb0473ed8eca49), 2026-12-01T03:20:49Z (the smoke run) and 04:54:14Z (r1) to 2026-12-02T16:58:02Z (r5's end), in five rounds. 11 targets met the stopping rule (verified rows). 12 did not: the driver stopped them after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours per target, still gaining cov, with 0 findings; they are continued at C5. remote_join did not: its r5 run hit the harness's 1024 MB RSS limit at corpus load, a finding closed as a harness RSS/ASan artifact (remote_join-c3-closure.txt); it is rerun after the harness fix. Findings: 1 (remote_join, r5); 0 for every other target in every round. The record is in_progress until those 13 targets meet the stopping rule or reach the ceiling (the orchestrator's ruling RC-03 / A36-02 (W-RC1), which withdraws the 2026-12-02 rulings that stopped the campaign after r5 with no extension and set this record verified (ADR-0014 §2.3: the 8 CPU-hour ceiling; 'the ceiling is not a waiver')).",
     "targets": [
       "sshconf_parse",
       "gitedit_scan",
@@ -69,10 +69,10 @@
       "route_ssh_g"
     ],
     "target_count": 24,
-    "stopping_rule": "as documented in run-campaign.sh (ruling 1): at least 7,200 s counted, a last run of at least 1,800 s with no cov gained, and no finding; judged on cov only; frame_codec's 60 s smoke run counts. ADR-0014 §2.3 is the rule's source.",
+    "stopping_rule": "ADR-0014 §2.3: at least 2 CPU-hours, then stop when there is no new coverage in the last 30 minutes and no open finding; the ceiling is 8 CPU-hours per target per candidate, where a target still finding coverage stops anyway and its curve is a residual; the ceiling is not a waiver. As run-campaign.sh documents and judges it (ruling 1): at least 7,200 s counted, a last run of at least 1,800 s with no cov gained, and no finding; judged on cov only; frame_codec's 60 s smoke run counts.",
     "result_counts": {
       "stopping rule: met": 11,
-      "stopping rule: not met (rounds exhausted after r5)": 12,
+      "stopping rule: not met (stopped after r5 below the 8 CPU-hour ceiling)": 12,
       "stopping rule: not met (finding at r5 corpus load)": 1
     },
     "rounds": [
@@ -167,10 +167,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/gitedit_scan.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/gitedit_scan.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target agent_reply",
@@ -198,10 +198,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/agent_reply.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/agent_reply.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target control_frame",
@@ -229,10 +229,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/control_frame.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/control_frame.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target signing_request",
@@ -284,10 +284,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/userauth_request.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/userauth_request.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target registry_hm1",
@@ -336,10 +336,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/project_manifest.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/project_manifest.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target runtime_config",
@@ -367,10 +367,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/runtime_config.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/runtime_config.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target sshconf_eval",
@@ -398,10 +398,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshconf_eval.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshconf_eval.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target frame_codec",
@@ -473,10 +473,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_protocol.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_protocol.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target issuer_backup",
@@ -504,10 +504,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_backup.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_backup.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target known_hosts_match",
@@ -601,10 +601,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/remote_bridge.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/remote_bridge.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target remote_join",
@@ -633,13 +633,13 @@
           "r5": 1
         },
         "result": "stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (ruling 4): stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0); residual: per-input transient peaks were not measured one by one; post-1.0: cargo fuzz cmin, a remote_join rerun, and the input promoted to the regression corpus (as F1, f1-closure.txt §4) (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
+        "status": "in_progress",
         "evidence": [
           "tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt",
           "tests/evidence/artifacts/m08-fuzz/oom-a234859c4a10a344f9972d9519d91235f1f8e0f4"
         ],
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/remote_join.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/remote_join.closing-extract.txt",
+        "note": "finding closed as a harness RSS/ASan artifact, see remote_join-c3-closure.txt; rerun after the harness fix"
       },
       {
         "platform": "fuzz target sshd_policy",
@@ -667,10 +667,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshd_policy.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshd_policy.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       },
       {
         "platform": "fuzz target route_preident",
@@ -773,10 +773,10 @@
           "r4": 0,
           "r5": 0
         },
-        "result": "stopping rule: not met (rounds exhausted after r5)",
-        "status": "deferred_with_decision",
-        "decision": "the orchestrator's ruling of 2026-12-02 (rulings 1 and 3): the stopping rule not met, rounds exhausted after r5; a disclosed limitation on the go/no-go fuzz scope line, not a blocker; continued fuzzing of the target is a post-1.0 item (docs/release/candidate-worksheet.md, post-1.0 obligation 13)",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/route_ssh_g.closing-extract.txt"
+        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
+        "status": "in_progress",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/route_ssh_g.closing-extract.txt",
+        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
       }
     ],
     "remote_join_finding": {
@@ -789,7 +789,8 @@
       "second_replay_unit": "oom-a05a51f90ea753ccca59f03b58a2d4761ebc70d7 (its sha1, libFuzzer's name), discarded with the container, not archived",
       "input_byte_scan": "count-only, before it was placed: 0 hits",
       "residual": "per-input transient peaks were not measured one by one",
-      "post_1_0": "cargo fuzz cmin, a remote_join rerun, and the input promoted to the regression corpus (as F1, f1-closure.txt §4)"
+      "disposition": "finding closed as a harness RSS/ASan artifact, see remote_join-c3-closure.txt; rerun after the harness fix",
+      "after_c3": "rerun after the harness fix, which sets the RSS/ASan parameters so that corpus load cannot trip on quarantine (the C5 fuzz plan); the input promoted to the regression corpus, as F1's (f1-closure.txt §4; worksheet post-1.0 obligation 13)"
     },
     "findings_elsewhere": "0 for every other target, in every round (round-r1.log to round-r5.log)",
     "guard": "4,251 samples, 2026-12-01T04:53:52Z to 2026-12-02T16:57:32Z; MemAvailable min 7,372,984 KiB at 2026-12-01T12:22:16Z; the 1 GiB stop line never reached (guard-summary.txt)",
@@ -800,7 +801,8 @@
         "artifacts": "tests/evidence/artifacts/m08-fuzz/README.md",
         "standing": "supplementary, pre-candidate: sets no status of this record"
       }
-    ]
+    ],
+    "status_basis": "the orchestrator's ruling RC-03 / A36-02 (W-RC1), which withdraws the 2026-12-02 rulings that stopped the campaign after r5 with no extension and set this record verified (ADR-0014 §2.3: the 8 CPU-hour ceiling; 'the ceiling is not a waiver')"
   },
   "evidence_paths": [
     "fuzz/Cargo.toml",
@@ -821,8 +823,8 @@
     "tests/evidence/artifacts/m08/a33r-af88b1a4/README.md"
   ],
   "limitations": [
-    "12 targets did not meet the stopping rule (rounds exhausted after r5; 12,600 s counted each, 0 findings): gitedit_scan, agent_reply, control_frame, userauth_request, project_manifest, runtime_config, sshconf_eval, issuer_protocol, issuer_backup, remote_bridge, sshd_policy and route_ssh_g; each row gives its execs, cov and ft per round and its last run's cov gain. A disclosed limitation on the go/no-go fuzz scope line, not a blocker (the orchestrator's ruling of 2026-12-02); continued fuzzing of them is a post-1.0 item. m08-plan §7.1's passing condition (every target met the stopping rule with no open finding) holds for 11 of the 24 targets.",
-    "remote_join: stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0). Residual: per-input transient peaks were not measured one by one. Post-1.0: cargo fuzz cmin, a remote_join rerun, and the input promoted to the regression corpus (as F1 §4). The second replay unit was discarded with the container, not archived.",
+    "12 targets did not meet the stopping rule: gitedit_scan, agent_reply, control_frame, userauth_request, project_manifest, runtime_config, sshconf_eval, issuer_protocol, issuer_backup, remote_bridge, sshd_policy and route_ssh_g. The driver stopped them after r5 at 12,600 s counted (3.5 CPU-hours), below ADR-0014 §2.3's ceiling of 8 CPU-hours, still gaining cov, with 0 findings; each row gives its execs, cov and ft per round and its last run's cov gain. That stop followed the orchestrator's 2026-12-02 ruling, since withdrawn (the orchestrator's ruling RC-03 / A36-02 (W-RC1), which withdraws the 2026-12-02 rulings that stopped the campaign after r5 with no extension and set this record verified (ADR-0014 §2.3: the 8 CPU-hour ceiling; 'the ceiling is not a waiver')); they are continued at C5, and their rows and this record stay in_progress until then. m08-plan §7.1's passing condition (every target met the stopping rule with no open finding) holds for 11 of the 24 targets.",
+    "remote_join: stopping rule not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0). The finding is closed as a harness RSS/ASan artifact (remote_join-c3-closure.txt); the target is rerun after the harness fix. Residual: per-input transient peaks were not measured one by one. The second replay unit was discarded with the container, not archived.",
     "The harness is the ruled scratch copy (ruling (b)), not the committed fuzz/run-campaign.sh: C3's harness plus the package provisioning, with C3's fuzz lock plus the stategen entries and 32 pins (f370fe20). The committed harness's two defects are fixed after X, under fuzz/** (setup-c3-e2349a2c/README.md).",
     "The campaign's host is the Mac's Linux arm64 container on an Apple M5 Max (aarch64): curve25519-dalek 4.1.3's AVX-512 backend is not compiled there (ADR-0014 §2.3; hand-off 8, RUSTSEC-2026-0620).",
     "One container, not two: MemTotal 10,379,169,792 bytes is under 12 GiB and the VM's 32,738,204 KiB free is under 35 GB (Docker's figures, environment.docker).",

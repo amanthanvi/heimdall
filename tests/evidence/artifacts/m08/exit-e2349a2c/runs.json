@@ -367,7 +367,7 @@
         "R-RT-03",
         "R-AP-08"
       ],
-      "summary": "Hostile input and authorization forgery at the exit build: every indexed adversarial and property test, every spec §14.3 item's tests and the skill's lint pass; every fuzz target met the stopping rule with no open finding; no test shows an unauthorized mutation or authority, an unbounded parser, a silent denial, or request content treated as consent (R-SE-05, R-SE-01, R-SE-02, R-SE-03, R-SE-06, R-RT-03, R-AP-08).",
+      "summary": "Hostile input and authorization forgery at the exit build: every indexed adversarial and property test, every spec §14.3 item's tests and the skill's lint pass; the fuzz row is the linked campaign record's own status: at C3 it is in_progress, with 11 of 24 targets meeting ADR-0014 §2.3's stopping rule, 12 stopped below its 8 CPU-hour ceiling (continued at C5) and remote_join's finding closed as a harness RSS/ASan artifact (rerun after the harness fix); no test shows an unauthorized mutation or authority, an unbounded parser, a silent denial, or request content treated as consent (R-SE-05, R-SE-01, R-SE-02, R-SE-03, R-SE-06, R-RT-03, R-AP-08).",
       "limitations": [
         "The fuzz row is the fuzz campaign's own record, at this build or not counted (linked).",
         "Stated residual for 1.0: a certificate request reserved just before a runtime restart can be signed again within 60 s of the restart, never published and still counted (docs/user/limitations.md; adversarial_issuer_reservation_replay pins its bounds).",
