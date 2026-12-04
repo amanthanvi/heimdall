@@ -53,7 +53,10 @@
 //! has taken the resize and drawn); and `HEIMDALL_TEST_TUI_READ=one_key` (TUI-01, ruling 25:
 //! each read returns one key and keeps the rest of what arrived for the next reads, as the
 //! Windows console reader does, so a key acts and draws before the keys written with it are
-//! read).
+//! read); and `HEIMDALL_TEST_TUI_DRAIN_AWAIT=<keys>:<records>` (Windows only; TUI-01, ruling 26
+//! N1: once `<keys>` keys have been taken from input, the drain after each later invalidating
+//! flush first waits until the console input holds at least `<records>` records, so every
+//! record a test wrote with the key that drew the frame is queued before the drain reads).
 //!
 //! **Input written before a frame** (TUI-01, rulings 23 F1 and 25): a flush is
 //! *invalidating* when, since the previous flush, (a) a resize was taken, (b) a continue was
@@ -125,6 +128,19 @@ pub(crate) const HOLD_RESIZE_ENV: &str = "HEIMDALL_TEST_TUI_HOLD_RESIZE";
 /// `yes` is still pending.
 pub(crate) const READ_ENV: &str = "HEIMDALL_TEST_TUI_READ";
 
+/// Debug builds only, Windows only (TUI-01, ruling 26 N1): `<keys>:<records>`. Once `<keys>`
+/// keys have been taken from input (read, in order, stale batches included), the drain after
+/// each later invalidating flush first waits, up to [`DRAIN_AWAIT_LIMIT`], until the console
+/// input buffer holds at least `<records>` input records, and panics when it does not. A
+/// pseudoconsole injects the records of written bytes on its own thread: a test that writes a
+/// scroll key and a `yes` together then knows every record of the `yes` (and the scroll key's
+/// release before it) is queued when the drain after the scroll key's page reads. The count
+/// of keys keeps the earlier pages' drains, where only a release is queued, from waiting.
+pub(crate) const DRAIN_AWAIT_ENV: &str = "HEIMDALL_TEST_TUI_DRAIN_AWAIT";
+
+/// How long the drain hold ([`DRAIN_AWAIT_ENV`]) waits for the records.
+const DRAIN_AWAIT_LIMIT: Duration = Duration::from_secs(10);
+
 /// How often the listings (and an open operation's events) are re-read.
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 
@@ -171,7 +187,7 @@ fn usage(ctx: &Ctx, message: &str) -> ExitCode {
 }
 
 /// The TUI's own test hooks ([`PANIC_ENV`], [`SCREEN_ENV`], [`HOLD_RESIZE_ENV`],
-/// [`READ_ENV`]).
+/// [`READ_ENV`], [`DRAIN_AWAIT_ENV`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct TestHooks {
     panic_after_first_frame: bool,
@@ -179,6 +195,14 @@ struct TestHooks {
     hold_resize: bool,
     idle_gap: bool,
     one_key_per_read: bool,
+    drain_await: Option<DrainAwait>,
+}
+
+/// [`DRAIN_AWAIT_ENV`]: after `keys` keys, wait for `records` console input records.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DrainAwait {
+    keys: u64,
+    records: u32,
 }
 
 /// Parse the TUI's own test hooks: parsed in debug builds, refused in release (as
@@ -188,7 +212,8 @@ fn test_hooks(env: &dyn Fn(&str) -> Option<OsString>) -> Result<TestHooks, Strin
     let screen = env(SCREEN_ENV);
     let hold = env(HOLD_RESIZE_ENV);
     let read = env(READ_ENV);
-    if panic.is_none() && screen.is_none() && hold.is_none() && read.is_none() {
+    let drain = env(DRAIN_AWAIT_ENV);
+    if panic.is_none() && screen.is_none() && hold.is_none() && read.is_none() && drain.is_none() {
         return Ok(TestHooks::default());
     }
     if let Some(msg) = testcfg::refusal(testcfg::AVAILABLE, true) {
@@ -220,13 +245,69 @@ fn test_hooks(env: &dyn Fn(&str) -> Option<OsString>) -> Result<TestHooks, Strin
         Some(v) if v == "one_key" => true,
         Some(_) => return Err(format!("{READ_ENV}: expected one_key")),
     };
+    let drain_await = match drain {
+        None => None,
+        Some(v) => Some(drain_await(&v, cfg!(windows))?),
+    };
     Ok(TestHooks {
         panic_after_first_frame,
         screen,
         hold_resize,
         idle_gap,
         one_key_per_read,
+        drain_await,
     })
+}
+
+/// Parse [`DRAIN_AWAIT_ENV`]'s value: `<keys>:<records>`, both decimal, `<records>` at least
+/// 1; refused off Windows (`windows`), where no console input buffer exists.
+fn drain_await(value: &std::ffi::OsStr, windows: bool) -> Result<DrainAwait, String> {
+    if !windows {
+        return Err(format!("{DRAIN_AWAIT_ENV}: Windows only"));
+    }
+    let parsed = value
+        .to_str()
+        .and_then(|v| v.split_once(':'))
+        .and_then(|(k, r)| {
+            let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+            if !digits(k) || !digits(r) {
+                return None;
+            }
+            Some(DrainAwait {
+                keys: k.parse().ok()?,
+                records: r.parse().ok().filter(|&r| r >= 1)?,
+            })
+        });
+    parsed.ok_or_else(|| format!("{DRAIN_AWAIT_ENV}: expected <keys>:<records>"))
+}
+
+/// [`DRAIN_AWAIT_ENV`]'s wait off Windows: never called, as the hook is refused when parsed
+/// ([`drain_await`]).
+#[cfg(not(windows))]
+#[allow(clippy::unnecessary_wraps)]
+fn await_console_records(records: u32) -> std::io::Result<()> {
+    let _ = (records, DRAIN_AWAIT_LIMIT);
+    Ok(())
+}
+
+/// ⟨TUI-01, ruling 26 N1⟩ [`DRAIN_AWAIT_ENV`]'s wait (debug builds, Windows): until the console
+/// input buffer holds at least `records` records. A panic when it does not within
+/// [`DRAIN_AWAIT_LIMIT`] (the terminal is restored first) fails the test loudly.
+#[cfg(windows)]
+fn await_console_records(records: u32) -> std::io::Result<()> {
+    let deadline = Instant::now() + DRAIN_AWAIT_LIMIT;
+    loop {
+        let queued =
+            heimdall_localenv::sys::console_input_records().map_err(std::io::Error::other)?;
+        if queued >= records {
+            return Ok(());
+        }
+        assert!(
+            Instant::now() < deadline,
+            "{DRAIN_AWAIT_ENV}: the console input held {queued} of {records} records after {DRAIN_AWAIT_LIMIT:?}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// Write the frame's text to `path` (test configuration only), replacing it whole.
@@ -405,6 +486,8 @@ fn event_loop(
     // ⟨TUI-01, rulings 23 F1 and 25⟩ Keys that were readable once an invalidating frame was
     // flushed: written before that frame, so they act as a stale batch (below).
     let mut written_before_frame: Vec<keys::Key> = Vec::new();
+    // ⟨TUI-01, ruling 26 N1⟩ Keys taken from input so far (`DRAIN_AWAIT_ENV` only).
+    let mut keys_taken: u64 = 0;
     loop {
         // Worker events first, so a key acts on the latest state.
         let mut effects = Vec::new();
@@ -495,6 +578,12 @@ fn event_loop(
             // frame types after it.)
             let invalidating_flush = taken || model::coverage_growths() != growths;
             if invalidating_flush
+                && let Some(hold) = test.drain_await
+                && keys_taken >= hold.keys
+            {
+                await_console_records(hold.records)?;
+            }
+            if invalidating_flush
                 && let Some(exit) =
                     drain(&mut reader, resizes, &mut dirty, &mut written_before_frame)?
             {
@@ -535,6 +624,7 @@ fn event_loop(
             }
             term::Input::Hangup => return Ok(Exit::Hangup),
             term::Input::Keys(keys) => {
+                keys_taken += u64::try_from(keys.len()).unwrap_or(u64::MAX);
                 // ⟨TUI-01, ruling 23 F2⟩ Not the foreground job of the controlling terminal
                 // (moved to the background since the start check): a resize may not have
                 // reached this process, so no key of the batch acts.
@@ -845,6 +935,67 @@ mod tests {
         } else {
             assert!(one.is_err(), "a release build refuses the test hooks");
         }
+    }
+
+    /// ⟨TUI-01, ruling 26 N1⟩ `HEIMDALL_TEST_TUI_DRAIN_AWAIT` takes exactly `<keys>:<records>`
+    /// (decimal, at least one record) on Windows in a debug build; any value is refused off
+    /// Windows and in a release build.
+    #[test]
+    fn the_drain_await_hook_takes_only_keys_and_records() {
+        let set =
+            |k: &'static str, v: &'static str| move |n: &str| (n == k).then(|| OsString::from(v));
+        let hooks = test_hooks(&set(DRAIN_AWAIT_ENV, "7:9"));
+        if !testcfg::AVAILABLE {
+            assert!(hooks.is_err(), "a release build refuses the test hooks");
+            return;
+        }
+        if cfg!(windows) {
+            let hooks = hooks.unwrap();
+            assert_eq!(
+                hooks.drain_await,
+                Some(DrainAwait {
+                    keys: 7,
+                    records: 9
+                })
+            );
+            assert!(!hooks.one_key_per_read && !hooks.hold_resize && !hooks.idle_gap);
+        } else {
+            assert_eq!(hooks, Err(format!("{DRAIN_AWAIT_ENV}: Windows only")));
+        }
+        // The parser itself, as on Windows.
+        let ok = |v: &str| drain_await(std::ffi::OsStr::new(v), true);
+        assert_eq!(
+            ok("0:1"),
+            Ok(DrainAwait {
+                keys: 0,
+                records: 1
+            })
+        );
+        for bad in [
+            "",
+            "9",
+            ":",
+            "7:",
+            ":9",
+            "7:0",
+            "7:9 ",
+            " 7:9",
+            "-1:9",
+            "7:+9",
+            "7:9:1",
+            "a:9",
+            "7:99999999999",
+        ] {
+            assert_eq!(
+                ok(bad),
+                Err(format!("{DRAIN_AWAIT_ENV}: expected <keys>:<records>")),
+                "{bad:?}"
+            );
+        }
+        assert_eq!(
+            drain_await(std::ffi::OsStr::new("7:9"), false),
+            Err(format!("{DRAIN_AWAIT_ENV}: Windows only"))
+        );
     }
 
     #[test]

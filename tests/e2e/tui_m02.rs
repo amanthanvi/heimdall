@@ -83,6 +83,85 @@ fn tui_refuses_json_non_interactive_and_a_non_terminal_before_touching_anything(
     }
 }
 
+/// The pending `DeclareInteraction` decision both terminals' cases use (the pty's and the
+/// Windows pseudoconsole's), over each one's in-process runtime.
+mod decisions {
+    use heimdall_app::OpError;
+    use heimdall_contract::catalog::{
+        CatalogRequest, DeclaredInteraction, IdentitySourceSpec, IdentitySpec,
+    };
+    use heimdall_contract::ids::{IdentityId, RequestId};
+    use heimdall_contract::provider::{EndpointKind, EndpointRef};
+    use heimdall_contract::request::InspectSubject;
+    use heimdall_testkit::agent::FixtureKey;
+    use serde_json::Value;
+
+    /// A runtime serving a scratch home, as the attended owner sees it.
+    pub(crate) trait Runtime {
+        /// A `catalog` request.
+        fn catalog(&self, req: CatalogRequest) -> Result<Value, OpError>;
+        /// An `inspect` of `subject` (it succeeds).
+        fn inspect(&self, subject: InspectSubject) -> Value;
+        /// A fresh request ID.
+        fn next_id(&self, what: &str) -> RequestId;
+        /// The decoy agent's locator (a socket path, or a pipe name).
+        fn agent_locator(&self) -> String;
+    }
+
+    /// An adopted native-agent identity (a fixture public key at the decoy agent).
+    pub(crate) fn adopt_identity(w: &impl Runtime) -> IdentityId {
+        let key = FixtureKey::generate();
+        let identity = w
+            .catalog(CatalogRequest::AdoptIdentity {
+                identity: IdentitySpec {
+                    source: IdentitySourceSpec::NativeAgent {
+                        endpoint: EndpointRef {
+                            kind: if cfg!(windows) {
+                                EndpointKind::NamedPipe
+                            } else {
+                                EndpointKind::UnixSocket
+                            },
+                            locator: w.agent_locator(),
+                        },
+                    },
+                    public_key: key.public_line_without_comment(),
+                    label: None,
+                },
+                request_id: w.next_id("adopt"),
+            })
+            .unwrap();
+        IdentityId::parse(identity["identity_id"].as_str().unwrap()).unwrap()
+    }
+
+    /// An adopted native-agent identity whose `DeclareInteraction` the runtime answers
+    /// with a pending decision record: the decision's ID and the identity.
+    pub(crate) fn pending_declaration(w: &impl Runtime) -> (String, IdentityId) {
+        let identity = adopt_identity(w);
+        let refused = w
+            .catalog(CatalogRequest::DeclareInteraction {
+                identity: identity.clone(),
+                interaction: DeclaredInteraction::None,
+                request_id: w.next_id("declare"),
+            })
+            .unwrap_err();
+        let decision = refused
+            .next
+            .decision_ref
+            .clone()
+            .expect("a decision record");
+        (decision, identity)
+    }
+
+    /// Whether the runtime still lists `decision` as pending.
+    pub(crate) fn decision_pending(w: &impl Runtime, decision: &str) -> bool {
+        w.inspect(InspectSubject::Decisions)["decisions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["decision_id"] == decision)
+    }
+}
+
 #[cfg(unix)]
 mod pty {
     use std::ffi::{OsStr, OsString};
@@ -96,12 +175,8 @@ mod pty {
     use std::time::{Duration, Instant};
 
     use heimdall_app::{Attendance, Caller, OpError, Operations};
-    use heimdall_contract::catalog::{
-        CatalogRequest, DeclaredInteraction, DestinationDefinitionSpec, DestinationSpec,
-        IdentitySourceSpec, IdentitySpec,
-    };
+    use heimdall_contract::catalog::{CatalogRequest, DestinationDefinitionSpec, DestinationSpec};
     use heimdall_contract::ids::{DestinationId, IdentityId, RequestId};
-    use heimdall_contract::provider::{EndpointKind, EndpointRef};
     use heimdall_contract::request::{InspectRequest, InspectSubject, InteractionMode};
     use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
     use heimdall_localenv::env::{Env, Platform};
@@ -109,7 +184,6 @@ mod pty {
     use heimdall_localenv::projection::ProjectionConfig;
     use heimdall_runtime::config::{Config, Paths};
     use heimdall_runtime::service::{ProjectionWiring, Service, ServiceOptions};
-    use heimdall_testkit::agent::FixtureKey;
     use heimdall_testkit::assert_no_canary;
     use heimdall_testkit::home::ScratchHome;
     use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
@@ -118,6 +192,7 @@ mod pty {
     use tokio_util::sync::CancellationToken;
 
     use super::bin;
+    use super::decisions::{Runtime, adopt_identity, decision_pending, pending_declaration};
 
     const SLAVE: &str = "HM_U10_PTY_SLAVE";
     const ARGV: &str = "HM_U10_PTY_ARGV";
@@ -1148,50 +1223,24 @@ mod pty {
         );
     }
 
-    /// An adopted native-agent identity (a fixture public key at the decoy agent).
-    fn adopt_identity(w: &World) -> IdentityId {
-        let key = FixtureKey::generate();
-        let identity = w
-            .catalog(CatalogRequest::AdoptIdentity {
-                identity: IdentitySpec {
-                    source: IdentitySourceSpec::NativeAgent {
-                        endpoint: EndpointRef {
-                            kind: EndpointKind::UnixSocket,
-                            locator: w
-                                .home
-                                .decoy_agent()
-                                .endpoint()
-                                .locator()
-                                .to_string_lossy()
-                                .into_owned(),
-                        },
-                    },
-                    public_key: key.public_line_without_comment(),
-                    label: None,
-                },
-                request_id: w.next_id("adopt"),
-            })
-            .unwrap();
-        IdentityId::parse(identity["identity_id"].as_str().unwrap()).unwrap()
-    }
-
-    /// An adopted native-agent identity whose `DeclareInteraction` the runtime answers
-    /// with a pending decision record: the decision's ID and the identity.
-    fn pending_declaration(w: &World) -> (String, IdentityId) {
-        let identity = adopt_identity(w);
-        let refused = w
-            .catalog(CatalogRequest::DeclareInteraction {
-                identity: identity.clone(),
-                interaction: DeclaredInteraction::None,
-                request_id: w.next_id("declare"),
-            })
-            .unwrap_err();
-        let decision = refused
-            .next
-            .decision_ref
-            .clone()
-            .expect("a decision record");
-        (decision, identity)
+    impl Runtime for World {
+        fn catalog(&self, req: CatalogRequest) -> Result<Value, OpError> {
+            World::catalog(self, req)
+        }
+        fn inspect(&self, subject: InspectSubject) -> Value {
+            World::inspect(self, subject)
+        }
+        fn next_id(&self, what: &str) -> RequestId {
+            World::next_id(self, what)
+        }
+        fn agent_locator(&self) -> String {
+            self.home
+                .decoy_agent()
+                .endpoint()
+                .locator()
+                .to_string_lossy()
+                .into_owned()
+        }
     }
 
     /// Whether `identity` has a declared interaction basis.
@@ -1203,15 +1252,6 @@ mod pty {
             .any(|i| {
                 i["identity_id"] == identity.to_string() && i["interaction_basis"] == "declared"
             })
-    }
-
-    /// Whether the runtime still lists `decision` as pending.
-    fn decision_pending(w: &World, decision: &str) -> bool {
-        w.inspect(InspectSubject::Decisions)["decisions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|d| d["decision_id"] == decision)
     }
 
     /// m02-plan U10 `decision_modal_requires_typed_yes_default_no`, end to end: a pending
@@ -2484,7 +2524,7 @@ mod console {
     use heimdall_app::{Attendance, Caller, OpError, Operations};
     use heimdall_contract::catalog::{CatalogRequest, DestinationDefinitionSpec, DestinationSpec};
     use heimdall_contract::ids::{DestinationId, RequestId};
-    use heimdall_contract::request::InteractionMode;
+    use heimdall_contract::request::{InspectRequest, InspectSubject, InteractionMode};
     use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
     use heimdall_localenv::env::{Env, Platform};
     use heimdall_localenv::paths::SshPaths;
@@ -2499,6 +2539,7 @@ mod console {
     use tokio_util::sync::CancellationToken;
 
     use super::bin;
+    use super::decisions::{Runtime, decision_pending, pending_declaration};
 
     const LONG: Duration = Duration::from_secs(60);
 
@@ -2633,9 +2674,32 @@ mod console {
             rx.recv().expect("the runtime task finished")
         }
 
+        fn next_id(&self, what: &str) -> RequestId {
+            let n = self.n.fetch_add(1, Ordering::SeqCst);
+            RequestId::parse(&format!("r-{what}-{n}")).unwrap()
+        }
+
+        fn inspect(&self, subject: InspectSubject) -> Value {
+            let caller = self.attended();
+            let ops = self.ops.clone();
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.handle.spawn(async move {
+                let req = InspectRequest {
+                    subject,
+                    preview: None,
+                    cwd: None,
+                    redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
+                };
+                let _ = tx.send(ops.inspect(&caller, req).await.map(|c| c.data));
+            });
+            rx.recv().expect("the runtime task finished").unwrap()
+        }
+
         /// An observed catalog destination `alias`.
         fn observed(&self, alias: &str) {
-            let n = self.n.fetch_add(1, Ordering::SeqCst);
             self.catalog(CatalogRequest::UpsertDestination {
                 destination: DestinationSpec {
                     id: DestinationId::parse(&format!("dst-{alias}")).unwrap(),
@@ -2643,7 +2707,7 @@ mod console {
                     definition: DestinationDefinitionSpec::Observed,
                     label: None,
                 },
-                request_id: RequestId::parse(&format!("r-dest-{n}")).unwrap(),
+                request_id: self.next_id("dest"),
             })
             .unwrap();
         }
@@ -2758,17 +2822,27 @@ mod console {
         /// `heimdall tui` on a new 120×40 pseudoconsole; returns once the runtime's listing
         /// and the finished static pass are on the screen.
         fn tui(&self) -> Terminal {
+            self.tui_with(120, 40, &[])
+        }
+
+        /// [`World::tui`] on a `cols`×`rows` pseudoconsole, with `extra` added to the
+        /// environment. The tab titles shorten on a narrow screen ("1 Over"), so the first
+        /// frame is recognised by their common start.
+        fn tui_with(&self, cols: u16, rows: u16, extra: &[(&str, &str)]) -> Terminal {
             let mut cmd = TerminalCommand::new(bin())
                 .arg("tui")
                 .current_dir(&self.home.root)
-                .size(120, 40);
+                .size(cols, rows);
             for (k, v) in self.env() {
+                cmd = cmd.env(k, v);
+            }
+            for (k, v) in extra {
                 cmd = cmd.env(k, v);
             }
             let mut t = cmd
                 .spawn()
                 .unwrap_or_else(|e| panic!("the pseudoconsole did not start: {e}"));
-            self.wait_screen(&mut t, "the first frame", |s| s.contains("Overview"));
+            self.wait_screen(&mut t, "the first frame", |s| s.contains("1 Over"));
             self.wait_screen(&mut t, "the runtime's listing", |s| {
                 s.contains("Runtime: connected")
             });
@@ -2809,6 +2883,26 @@ mod console {
             if let Some(t) = self.thread.take() {
                 let _ = t.join();
             }
+        }
+    }
+
+    impl Runtime for World {
+        fn catalog(&self, req: CatalogRequest) -> Result<Value, OpError> {
+            World::catalog(self, req)
+        }
+        fn inspect(&self, subject: InspectSubject) -> Value {
+            World::inspect(self, subject)
+        }
+        fn next_id(&self, what: &str) -> RequestId {
+            World::next_id(self, what)
+        }
+        fn agent_locator(&self) -> String {
+            self.home
+                .decoy_agent()
+                .endpoint()
+                .locator()
+                .to_string_lossy()
+                .into_owned()
         }
     }
 
@@ -2900,6 +2994,127 @@ mod console {
             0,
             "a probe evaluated the configuration (its Match exec ran)"
         );
+        assert_no_canary(&text);
+    }
+
+    const PAGE_DOWN: &[u8] = b"\x1b[6~";
+
+    /// Show the pending decision (Activity, `4`) and open its modal: its first page.
+    fn open_decision(w: &World, t: &mut Terminal) {
+        send(t, b"4");
+        w.wait_screen(t, "the decision", |s| s.contains("[!!] dec_"));
+        send(t, b"\r");
+        w.wait_screen(t, "the modal", |s| {
+            s.contains("[y/N]") && s.contains("more rows below")
+        });
+    }
+
+    /// One PgDn, then wait for its frame.
+    fn page_down(w: &World, t: &mut Terminal) {
+        let before = w.screen();
+        send(t, PAGE_DOWN);
+        w.wait_screen(t, "the next page", |s| s != before);
+    }
+
+    /// ⟨TUI-01, ruling 26 N1⟩ `pty::decision_yes_pending_when_its_last_page_is_flushed_is_refused`
+    /// on a Windows pseudoconsole, where the console reader returns one key per read without
+    /// a test hook. At 40×12 the `DeclareInteraction` decision takes several pages. A first
+    /// TUI counts them. A second TUI (a fresh reading) pages to one short of the end, and then
+    /// PgDn and `yes\r` are written in one send. The decision must stay pending, with the
+    /// refusal in its open prompt; a `yes` typed after that frame completes it.
+    ///
+    /// **Why a key release sits in the queue.** The pseudoconsole turns each written key into
+    /// a key-down and a key-up input record, in order, so the console input holds: PgDn down,
+    /// PgDn up, `y` down, `y` up, … Enter up. The TUI reads PgDn down, acts and flushes the
+    /// last page: an invalidating flush (new rows of the prompt). The drain after it then
+    /// reads PgDn up first. Before the reader fix, `term::Reader::next` returned `Idle` for any
+    /// event that is not a key press or a resize, so that release ended the drain at once with
+    /// nothing read; `yes\r` was then read as typed on the last page and the decision
+    /// completed. Reverting the fix fails this test at its "TUI-01 R1" assertion. With the
+    /// fix, `Idle` means nothing is readable: the drain skips the release, takes `yes\r` as a
+    /// stale batch, and every guarded key in it refuses.
+    ///
+    /// **Determinism.** The pseudoconsole injects the records of written bytes on its own
+    /// thread, so nothing guarantees `yes\r` is queued by the time the last page is flushed;
+    /// if it were not, it would be read after the frame and accepted whatever the reader did.
+    /// The second TUI therefore runs with `HEIMDALL_TEST_TUI_DRAIN_AWAIT=<keys>:9` (debug
+    /// builds, Windows only): once it has taken `<keys>` keys (`4`, Enter, the PgDns, the last
+    /// one included), the drain after an invalidating flush first waits until the console
+    /// input holds 9 records (PgDn up and `yes\r`'s 8), and panics after 10 s otherwise. The
+    /// earlier pages' drains, where only a PgDn up is queued, do not wait.
+    #[test]
+    fn decision_yes_queued_behind_a_page_down_release_is_refused() {
+        let w = World::new();
+        let (decision, _identity) = pending_declaration(&w);
+        let pending = |w: &World| decision_pending(w, &decision);
+        let at_end = |s: &str| s.contains("end of the content");
+        // The PgDn presses from the first page to the end.
+        let mut t = w.tui_with(40, 12, &[]);
+        open_decision(&w, &mut t);
+        let mut pages: u64 = 0;
+        while !at_end(&w.screen()) {
+            assert!(pages < 40, "never reached the end: {}", w.screen());
+            page_down(&w, &mut t);
+            pages += 1;
+        }
+        assert!(pages >= 1, "the decision takes more than one page");
+        send(&mut t, b"\x1b");
+        w.wait_screen(&mut t, "the modal closed", |s| !s.contains("[y/N]"));
+        std::thread::sleep(Duration::from_millis(300));
+        send(&mut t, b"q");
+        let code = t.wait(LONG);
+        let text = t.text();
+        assert_eq!(code, Some(0), "{text}");
+        assert_no_canary(&text);
+        assert!(pending(&w), "reading sends nothing");
+        // A second TUI, so its frames are the only ones in the screen file.
+        std::fs::remove_file(w.screen_file()).unwrap();
+        // `4`, Enter, then `pages` PgDns: the last one is the hold's key.
+        let hold = format!("{}:9", pages + 2);
+        let mut t = w.tui_with(40, 12, &[("HEIMDALL_TEST_TUI_DRAIN_AWAIT", &hold)]);
+        open_decision(&w, &mut t);
+        for _ in 1..pages {
+            page_down(&w, &mut t);
+        }
+        assert!(
+            !at_end(&w.screen()),
+            "one page short of the end: {}",
+            w.screen()
+        );
+        let mut batch = PAGE_DOWN.to_vec();
+        batch.extend_from_slice(b"yes\r");
+        send(&mut t, &batch);
+        w.wait_screen(&mut t, "the refusal", |s| {
+            s.contains("yes refused") || !pending(&w)
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            pending(&w),
+            "TUI-01 R1: a yes queued behind the PgDn release completed decision {decision}"
+        );
+        let refused = w.screen();
+        assert!(
+            refused.contains("[y/N]") && refused.contains("it was not on screen"),
+            "the refusal shows in the open decision prompt: {refused}"
+        );
+        assert!(
+            flat(&refused).contains("could imitate it"),
+            "the last page is on the screen: {refused}"
+        );
+        send(&mut t, b"yes\r");
+        let deadline = Instant::now() + LONG;
+        while pending(&w) {
+            assert!(
+                Instant::now() < deadline,
+                "timed out waiting for the decision to complete; the last frame:\n{}",
+                w.screen()
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        send(&mut t, b"q");
+        let code = t.wait(LONG);
+        let text = t.text();
+        assert_eq!(code, Some(0), "{text}");
         assert_no_canary(&text);
     }
 

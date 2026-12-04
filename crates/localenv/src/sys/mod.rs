@@ -31,6 +31,7 @@
 //! | ⟨M03⟩ [`ProcessPin`], [`VerifiedProcess`] | macOS | `kill(pid, 0)` and `kill(pid, SIGTERM \| SIGKILL)` (rustix, safe), `proc_pidpath` | `proc_pidpath` writes at most the buffer's `PROC_PIDPATHINFO_MAXSIZE` bytes and its returned length is checked before any read; a signal is sent only after the caller's start-token match and the image match; the small reuse window between that check and `kill` is disclosed (D8 item 2); never PID 0, 1 or this process (U7) |
 //! | ⟨M03⟩ [`ProcessPin`], [`VerifiedProcess`] | Windows | `OpenProcess(PROCESS_TERMINATE \| PROCESS_QUERY_LIMITED_INFORMATION)`, `GetProcessTimes`, `GetExitCodeProcess`, `QueryFullProcessImageNameW(PROCESS_NAME_WIN32)`, `TerminateProcess` | the creation time and image are read on the same handle `TerminateProcess` uses, which pins the process; the handle is owned by one `OwnedHandle` and closed exactly once; the image buffer is 32 768 units and the returned length is checked before use (U7) |
 //! | ⟨M04⟩ [`spawn::spawn_with_handle_list`], [`spawn::spawn_listed`], [`spawn::ListedChild`] | Windows | `CreatePipe` (no security attributes), `SetHandleInformation(HANDLE_FLAG_INHERIT)` on the child's end only, `CreateFileW("NUL")` with an inheritable `SECURITY_ATTRIBUTES`, `InitializeProcThreadAttributeList`, `UpdateProcThreadAttribute(PROC_THREAD_ATTRIBUTE_HANDLE_LIST)`, `CreateProcessW(bInheritHandles = TRUE, EXTENDED_STARTUPINFO_PRESENT \| CREATE_UNICODE_ENVIRONMENT)` with a `STARTUPINFOEXW`, `DeleteProcThreadAttributeList`, `WaitForSingleObject`, `GetExitCodeProcess`, `TerminateProcess` | the list holds exactly the three child-side stream handles and the standard handles of the `STARTUPINFOEXW` are the same three, so no other inheritable handle of this process reaches the child (ADR-0010 §1 item 6, closing ADR-0006 §13.9); the parent's pipe end is never inheritable, the child's end is marked inheritable only under the spawn lock and is closed when `CreateProcessW` returns; every string, the environment block and the handle array are buffers alive for the call; the attribute list lives in a pointer-aligned buffer and is deleted once; the process and thread handles are owned by `OwnedHandle`s and closed exactly once; `TerminateProcess` runs on the child's own handle, never by PID |
+//! | ⟨TUI-01, ruling 26 N1⟩ [`console_input_records`] | Windows | `GetStdHandle(STD_INPUT_HANDLE)`, `GetNumberOfConsoleInputEvents` | the standard input handle is borrowed, never closed; the count's out-pointer is a local; a null or invalid handle, or a failed count, is an error. Called only by the TUI's debug test hold (`HEIMDALL_TEST_TUI_DRAIN_AWAIT`), which a release build refuses |
 //! | [`replace_file`] | Windows | `ReplaceFileW` with a backup name | the backup keeps the displaced file's identity (`windows_replace_retains_displaced_identity_without_race`); W2-U4a |
 //! | [`handle_identity`] | Windows | `GetFileInformationByHandleEx(FileIdInfo)` | volume serial and 128-bit file ID of an open handle; W2-U4a |
 //! | `quarantine::fsentry::euid` | Unix | `geteuid()` | no preconditions; cannot fail; W2-U4a |
@@ -129,6 +130,33 @@ pub(crate) fn windows_drive_is_remote(letter: u8) -> bool {
     let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
     // SAFETY: the local buffer is a terminated drive root and outlives the call.
     (unsafe { GetDriveTypeW(root.as_ptr()) }) == DRIVE_REMOTE
+}
+
+/// ⟨TUI-01, ruling 26 N1⟩ How many input records this process's console input buffer holds
+/// now (unread key presses and releases, resizes, focus and mouse records). Only the TUI's
+/// debug test hold `HEIMDALL_TEST_TUI_DRAIN_AWAIT` calls it.
+///
+/// # Errors
+/// Standard input is not a console input buffer, or a call fails.
+#[cfg(windows)]
+pub fn console_input_records() -> Result<u32, SysError> {
+    use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+    use windows_sys::Win32::System::Console::{
+        GetNumberOfConsoleInputEvents, GetStdHandle, STD_INPUT_HANDLE,
+    };
+
+    // SAFETY: no precondition. The handle is borrowed from the process, never closed here.
+    let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+    if handle.is_null() || handle == INVALID_HANDLE_VALUE {
+        return Err(SysError::last_os("GetStdHandle"));
+    }
+    let mut records = 0u32;
+    // SAFETY: `handle` is this process's standard input, open for the call and not closed
+    // here; the out-pointer is a local that outlives the call.
+    if unsafe { GetNumberOfConsoleInputEvents(handle, &mut records) } == 0 {
+        return Err(SysError::last_os("GetNumberOfConsoleInputEvents"));
+    }
+    Ok(records)
 }
 // ⟨M04⟩ U3 (ADR-0010 §2): the read-only Lxss registry read; Windows only.
 #[cfg(windows)]

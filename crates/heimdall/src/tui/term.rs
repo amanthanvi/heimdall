@@ -398,44 +398,48 @@ impl Reader {
         Self
     }
 
-    /// Wait up to `timeout` for input.
+    /// Wait up to `timeout` for input. ⟨TUI-01, ruling 26 N1⟩ `Idle` means nothing is
+    /// readable now: an event the TUI ignores (a key release, focus, mouse, paste, anything
+    /// that is neither a key press nor a resize) is skipped and the next one read without
+    /// waiting, so a key release queued between two keys never ends a drain early.
     ///
     /// # Errors
     /// The console cannot be read.
     pub(crate) fn next(&mut self, timeout: Duration) -> io::Result<Input> {
         use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
-        if !event::poll(timeout)? {
-            return Ok(Input::Idle);
-        }
-        Ok(match event::read()? {
-            Event::Key(k) if k.kind == KeyEventKind::Press => {
-                let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-                let key = match k.code {
-                    KeyCode::Char('c') if ctrl => Key::CtrlC,
-                    KeyCode::Char(_) if ctrl || k.modifiers.contains(KeyModifiers::ALT) => {
-                        Key::Other
-                    }
-                    KeyCode::Char(c) => Key::Char(c),
-                    KeyCode::Enter => Key::Enter,
-                    KeyCode::Esc => Key::Esc,
-                    KeyCode::Backspace => Key::Backspace,
-                    KeyCode::Tab => Key::Tab,
-                    KeyCode::BackTab => Key::BackTab,
-                    KeyCode::Up => Key::Up,
-                    KeyCode::Down => Key::Down,
-                    KeyCode::Left => Key::Left,
-                    KeyCode::Right => Key::Right,
-                    KeyCode::Home => Key::Home,
-                    KeyCode::End => Key::End,
-                    KeyCode::PageUp => Key::PageUp,
-                    KeyCode::PageDown => Key::PageDown,
-                    KeyCode::Delete => Key::Delete,
-                    _ => Key::Other,
-                };
-                Input::Keys(vec![key])
+        let mut wait = timeout;
+        loop {
+            if !event::poll(wait)? {
+                return Ok(Input::Idle);
             }
-            Event::Resize(_, _) => Input::Resize,
-            _ => Input::Idle,
-        })
+            wait = Duration::ZERO;
+            let k = match event::read()? {
+                Event::Key(k) if k.kind == KeyEventKind::Press => k,
+                Event::Resize(_, _) => return Ok(Input::Resize),
+                _ => continue,
+            };
+            let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+            let key = match k.code {
+                KeyCode::Char('c') if ctrl => Key::CtrlC,
+                KeyCode::Char(_) if ctrl || k.modifiers.contains(KeyModifiers::ALT) => Key::Other,
+                KeyCode::Char(c) => Key::Char(c),
+                KeyCode::Enter => Key::Enter,
+                KeyCode::Esc => Key::Esc,
+                KeyCode::Backspace => Key::Backspace,
+                KeyCode::Tab => Key::Tab,
+                KeyCode::BackTab => Key::BackTab,
+                KeyCode::Up => Key::Up,
+                KeyCode::Down => Key::Down,
+                KeyCode::Left => Key::Left,
+                KeyCode::Right => Key::Right,
+                KeyCode::Home => Key::Home,
+                KeyCode::End => Key::End,
+                KeyCode::PageUp => Key::PageUp,
+                KeyCode::PageDown => Key::PageDown,
+                KeyCode::Delete => Key::Delete,
+                _ => Key::Other,
+            };
+            return Ok(Input::Keys(vec![key]));
+        }
     }
 }
