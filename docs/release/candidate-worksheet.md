@@ -290,6 +290,22 @@ as the same user, or input from the user's own environment, and gains it nothing
   `windows_issuer_init_and_retire_on_the_dpapi_store` passed natively at C3; link substitution is unconfirmed
   natively. The fix is post-1.0 obligation 18.
 
+**Residuals from the W-RC1 reviews** (the orchestrator's rulings 25 and 26 of 2026-12-04 on the final re-check and the
+narrow check). None has a consent effect:
+- **R4, a Linux PTY master passes the TUI's foreground check.** `TIOCGPGRP` on a master returns the paired slave's
+  foreground group, and the slave's resizes still signal that group (ADR-0007 §8; `docs/user/limitations.md`).
+- **R5, a drive root chosen as the Windows install prefix is refused.** It usually carries an inheritable grant to
+  other accounts, so `install.ps1` refuses it before any change (`docs/operations/install.md`).
+- **N2, an echo can count as new coverage after a refused stale batch.** Handling a stale batch starts a frame that is
+  not drawn, so the next real frame, which may only echo typing, is counted as showing more of the prompt, and a fresh
+  `yes` drained at that flush is refused. Over-refusal only: the owner types the answer again.
+- **N3, Linux: a stop signal between `sigpending` and `sigwait` can discard the pending continue**, and `sigwait` then
+  blocks the TUI until the next continue. It needs an ignored stop signal generated in a sub-microsecond window;
+  availability only, and another continue or closing the terminal recovers.
+- **N4, the signal mask is set after argument parsing**, not at the literal start of `main`. Ruling 18's wording is
+  amended: the mask and handlers are installed before any thread is spawned and before the first frame. A signal
+  during argument parsing takes its default action (SIGWINCH ignored, SIGCONT continues) with no frame on screen.
+
 **Post-1.0 obligations:**
 1. **Rollback across a state format change** (hand-off 11, the orchestrator's ruling of 2026-11-30). No test covers going
    back across a state format change. The older build refuses a newer store, and that refusal is tested (M07's RF4
@@ -361,6 +377,16 @@ as the same user, or input from the user's own environment, and gains it nothing
     budget elapses (`crates/heimdall/src/output.rs`, `exit_code_for`). In 1.0 `docs/api/local-protocol.md` says so
     (the docs route: a code-table field for a conditional exit is a schema shape change, which ADR-0013's freeze does
     not allow). Fix: a code-table field for conditional exits, in a schema version.
+21. **The TUI after an external stop and `fg`** (the W-RC1 final re-check's observation, the orchestrator's ruling of
+    2026-12-04). A continue is taken like a resize (TUI-01), but the TUI does not re-enter raw mode on it, so after a
+    shell's `fg` the terminal may stay in the shell's mode and the screen may need a key or a resize to redraw. Keys
+    still pass the confirmation guard, so no consent effect. Fix: on a continue, re-enter raw mode and redraw in full.
+22. **The test kit's owner-only directories on Windows** (the orchestrator's ruling 29 of 2026-12-05, PC job 83). The
+    test kit's `set_owner_only_dir` and `write_owner_only` do nothing on Windows, so a scratch home inherits TEMP's
+    access list. Where another tool widened TEMP (PC job 83: a sandbox's user group), the runtime correctly refuses
+    the scratch state directory (`StateDirUnsafe`), and Windows PC jobs redirect TMP and TEMP to a protected directory
+    under their root. Fix: apply a protected owner-only access list there (`testkit::win::set_owner_only`) with the
+    next executable change.
 
 Items 10 to 12 are the orchestrator's ruling of 2026-11-30 on U8's finding that `uninstall` is refused past the limit.
 They don't block 1.0.

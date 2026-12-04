@@ -3691,6 +3691,9 @@
     },
     {
      "note": "exercised by e2e_tui_m02 pty::decision_yes_pending_when_its_last_page_is_flushed_is_refused (a new page), pty::decision_modal_yes_after_a_stop_a_resize_under_the_shell_and_fg_is_refused (a stop and fg) and pty::decision_modal_yes_queued_with_a_resize_while_the_loop_is_idle (a resize)"
+    },
+    {
+     "note": "the PTY-master exception (ruling 26 N5; ADR-0007 §8, review R4): on Linux, a TUI started on a PTY master passes the foreground check because TIOCGPGRP on a master returns the paired slave's foreground group; that slave's resizes still signal the group, so the pending-input rule is unaffected; disclosed in docs/user/limitations.md (LIM-253)"
     }
    ],
    "state": "intended"
@@ -3706,6 +3709,69 @@
     },
     {
      "note": "exercised by e2e_tui_m02 pty::decision_yes_pending_when_its_last_page_is_flushed_is_refused (a new page), pty::decision_modal_yes_after_a_stop_a_resize_under_the_shell_and_fg_is_refused (a stop and fg) and pty::decision_modal_yes_queued_with_a_resize_while_the_loop_is_idle (a resize)"
+    },
+    {
+     "note": "the PTY-master exception (ruling 26 N5; ADR-0007 §8, review R4): on Linux, a TUI started on a PTY master passes the foreground check because TIOCGPGRP on a master returns the paired slave's foreground group; that slave's resizes still signal the group, so the pending-input rule is unaffected; disclosed in docs/user/limitations.md (LIM-253)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-252",
+   "doc": "docs/user/limitations.md",
+   "text": "After the TUI is stopped from outside and brought back with `fg`, it may need a key or a resize before it redraws.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling of 2026-12-04 on the (f''') worker's observation: the TUI does not re-enter raw mode on a continue, so after a shell's fg the terminal may stay in the shell's mode; consent-neutral (keys still pass the guard); the fix is post-1.0 obligation 21 in docs/release/candidate-worksheet.md"
+    },
+    {
+     "note": "observed while writing e2e_tui_m02 pty::decision_modal_yes_after_a_stop_a_resize_under_the_shell_and_fg_is_refused; no test asserts the redraw"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-253",
+   "doc": "docs/user/limitations.md",
+   "text": "One exception, on Linux: started on the controlling side (the master) of a pseudo-terminal, it is not refused, because Linux reports the foreground job of the paired terminal there; that terminal's resizes still reach that job.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 rulings 25 (review R4: a residual, ADR-0007 §8) and 26 (narrow check N5: disclose it in the limitations and the claim-audit rows) of 2026-12-04; crates/heimdall/src/tui/term.rs foreground"
+    },
+    {
+     "note": "no test drives a TUI on a PTY master; the ADR-0007 §8 bullet records why the paired slave's resizes reach the group"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-254",
+   "doc": "docs/user/limitations.md",
+   "text": "Its configuration, runtime and log directories inherit those permissions, so a tool that widens your local application data's access list (a sandbox's user group, for example) widens theirs too.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 29 of 2026-12-05 (PC job 83: a sandbox group's grant on the profile's local application data); crates/runtime/src/paths.rs module docs (config, runtime and log directories under %LOCALAPPDATA% inherit the per-user ACL; the state directory is created by platform::state_dir_acl::create_protected_dir with D:P(A;OICI;GA;;;<user>))"
+    },
+    {
+     "note": "code citation only; no test widens the profile's access list"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-255",
+   "doc": "docs/user/limitations.md",
+   "text": "The state directory is created with an owner-only access list of its own; an existing one with a wider list is refused, except the list older builds gave it, which is narrowed once.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 29 of 2026-12-05 (PC job 83: a sandbox group's grant on the profile's local application data); crates/runtime/src/paths.rs module docs (config, runtime and log directories under %LOCALAPPDATA% inherit the per-user ACL; the state directory is created by platform::state_dir_acl::create_protected_dir with D:P(A;OICI;GA;;;<user>))"
+    },
+    {
+     "note": "the refusal of a wider existing state directory is the StateDirUnsafe check (crates/runtime/src/paths.rs), observed natively in PC job 83 run 2 on a scratch state directory that inherited TEMP's widened list"
     }
    ],
    "state": "intended"

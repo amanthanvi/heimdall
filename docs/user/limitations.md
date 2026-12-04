@@ -96,6 +96,11 @@ Short, and meant to be read once.
   your account can access.** On Windows, Heimdall checks the access list of the home's state
   directory only; the default home, in your local application data, is protected by your
   profile's own permissions.
+  Its configuration, runtime and log directories inherit those permissions, so a tool that
+  widens your local application data's access list (a sandbox's user group, for example)
+  widens theirs too. The state directory is created with an owner-only access list of its
+  own; an existing one with a wider list is refused, except the list older builds gave it,
+  which is narrowed once.
 - **An `issuer init` still at its `written` prompt when its decision expires (15 minutes
   after the registration is shown) leaves an orphan CA key.** The key is in the store, but no
   registration names it. `heimdall issuer status` shows its fingerprint. Recover with
@@ -241,11 +246,16 @@ Short, and meant to be read once.
 - **The TUI runs only as the foreground job of its terminal.** On Linux and macOS, `heimdall
   tui` (and a bare `heimdall` on a terminal) refuses to start, with a usage error (exit 2), when
   that terminal is not the controlling terminal of its session or when it is started in the
-  background. It does not use keys read while it is not the foreground job. Only the foreground
+  background. One exception, on Linux: started on the controlling side (the master) of a
+  pseudo-terminal, it is not refused, because Linux reports the foreground job of the paired
+  terminal there; that terminal's resizes still reach that job. It does not use keys read while
+  it is not the foreground job. Only the foreground
   job is told about a resize, and the TUI must see every resize to know what is on the screen.
   Keys still waiting to be read when the TUI draws a new page of a confirmation, or its first
   frame after a resize or after it was stopped and continued, count as typed before that frame.
   A confirmation answer among them is refused, and the prompt asks you to answer again.
+  After the TUI is stopped from outside and brought back with `fg`, it may need a key or a resize
+  before it redraws.
 - **An Iroh endpoint cannot bind a zoned IPv6 address.** An interface bind address takes no
   zone (`%…`), so `fe80::1%2` is refused when you set it. A route's direct addresses can still
   name a link-local address with a numeric zone.
