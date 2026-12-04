@@ -35,7 +35,9 @@
 //!
 //! **Refusals before the terminal is touched** (usage, exit 2): `--json` (the TUI has
 //! no machine output), `--non-interactive` (the TUI is interactive), a stdin or stdout
-//! that is not a terminal, and a `HEIMDALL_TEST_*` variable in a release build.
+//! that is not a terminal, on Unix a terminal that is not the controlling terminal or a
+//! process group that is not its foreground job (ruling 23 F2), and a `HEIMDALL_TEST_*`
+//! variable in a release build.
 //!
 //! **Test configuration** (debug builds only; a release build refuses `tui` when one is
 //! set): `HEIMDALL_TEST_SSH_HOME` (scratch account home for the static pass and the
@@ -43,7 +45,30 @@
 //! `HEIMDALL_TEST_TUI_PANIC=after_first_frame` (panic once the first frame is drawn,
 //! for `panic_restores_terminal`); and `HEIMDALL_TEST_TUI_SCREEN=<absolute path>`
 //! (each drawn frame's text is written there, so the end-to-end suite reads the
-//! screen without parsing the terminal stream).
+//! screen without parsing the terminal stream); and
+//! `HEIMDALL_TEST_TUI_HOLD_RESIZE=until_next_batch` (TUI-01: the main loop skips its idle
+//! pass's take of pending resizes, so only a key batch's own take counts a resize) or
+//! `=idle_gap` (TUI-01, ruling 23 F1: the main loop polls input without waiting and sleeps
+//! between passes instead, so input written while it sleeps is read only after the next pass
+//! has taken the resize and drawn); and `HEIMDALL_TEST_TUI_READ=one_key` (TUI-01, ruling 25:
+//! each read returns one key and keeps the rest of what arrived for the next reads, as the
+//! Windows console reader does, so a key acts and draws before the keys written with it are
+//! read).
+//!
+//! **Input written before a frame** (TUI-01, rulings 23 F1 and 25): a flush is
+//! *invalidating* when, since the previous flush, (a) a resize was taken, (b) a continue was
+//! taken (SIGCONT: while the TUI was stopped another job may have owned the terminal and
+//! received its resizes; [`winch`]), or (c) the frame showed more of a guarded prompt than
+//! the frame before ([`model::coverage_growths`]: a confirmation newly drawn, rows of its
+//! content never drawn before, a probe level newly drawn). Every key byte readable once
+//! such a frame is flushed was written before it; those bytes act as a batch judged stale
+//! (every guarded confirmation or key in it refuses with the usual notice, navigation acts),
+//! never as answers to that frame. A redraw that only echoes typing or updates a status is
+//! not invalidating, so a `yes` typed at any speed after the frame works.
+//!
+//! **Foreground only** (Unix; TUI-01, ruling 23 F2): the TUI starts only as the foreground
+//! job of its controlling terminal (usage, exit 2), and drops a key batch with a notice when
+//! it is not, so every resize reaches it as SIGWINCH.
 
 mod data;
 mod keys;
@@ -53,6 +78,8 @@ mod m07;
 mod model;
 mod term;
 mod view;
+// ⟨TUI-01, ruling 18⟩ SIGWINCH, blocked in every thread and taken by the main loop.
+pub(crate) mod winch;
 mod worker;
 
 use std::ffi::OsString;
@@ -82,15 +109,27 @@ pub(crate) const PANIC_ENV: &str = "HEIMDALL_TEST_TUI_PANIC";
 /// parsing the terminal stream.
 pub(crate) const SCREEN_ENV: &str = "HEIMDALL_TEST_TUI_SCREEN";
 
+/// Debug builds only (TUI-01, rulings 16 and 18): `until_next_batch` makes the main loop skip
+/// the [`winch::Resizes::take`] of its idle pass, so a resize is counted only by the take a
+/// key batch makes right before it acts: the guard alone must refuse a typed confirmation
+/// on a frame a resize cut. Resizes are then redrawn only after the next key batch.
+/// `idle_gap` (ruling 23 F1) keeps the idle take but polls input without waiting and sleeps
+/// [`INPUT_WAIT`] after an idle poll, so input written during the sleep is read only after
+/// the next pass has taken the resize and drawn: the drain after that frame must refuse it.
+pub(crate) const HOLD_RESIZE_ENV: &str = "HEIMDALL_TEST_TUI_HOLD_RESIZE";
+
+/// Debug builds only (TUI-01, ruling 25 (c)): `one_key` makes each read return one key and
+/// keep the rest of the bytes that arrived with it for the next reads (and for the read
+/// after an invalidating flush), as the Windows console reader returns one key per read. A
+/// test then writes a scroll key and a `yes` together and the scroll acts and draws while the
+/// `yes` is still pending.
+pub(crate) const READ_ENV: &str = "HEIMDALL_TEST_TUI_READ";
+
 /// How often the listings (and an open operation's events) are re-read.
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 
 /// How long the main loop waits for a key before it looks at the worker again.
 const INPUT_WAIT: Duration = Duration::from_millis(100);
-
-/// ⟨M07; review M07-W2-R01⟩ How long a key batch waits for the worker's runtime to count
-/// a resize already delivered ([`worker::Worker::settle`]).
-const SETTLE_BOUND: Duration = Duration::from_millis(25);
 
 /// After a connect handoff, a SIGINT is the child's Ctrl-C, never a request to quit.
 const INTERRUPT_GRACE: Duration = Duration::from_millis(500);
@@ -131,11 +170,15 @@ fn usage(ctx: &Ctx, message: &str) -> ExitCode {
     output::exit_code_for(env.code, false)
 }
 
-/// The TUI's own test hooks ([`PANIC_ENV`], [`SCREEN_ENV`]).
+/// The TUI's own test hooks ([`PANIC_ENV`], [`SCREEN_ENV`], [`HOLD_RESIZE_ENV`],
+/// [`READ_ENV`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct TestHooks {
     panic_after_first_frame: bool,
     screen: Option<std::path::PathBuf>,
+    hold_resize: bool,
+    idle_gap: bool,
+    one_key_per_read: bool,
 }
 
 /// Parse the TUI's own test hooks: parsed in debug builds, refused in release (as
@@ -143,7 +186,9 @@ struct TestHooks {
 fn test_hooks(env: &dyn Fn(&str) -> Option<OsString>) -> Result<TestHooks, String> {
     let panic = env(PANIC_ENV);
     let screen = env(SCREEN_ENV);
-    if panic.is_none() && screen.is_none() {
+    let hold = env(HOLD_RESIZE_ENV);
+    let read = env(READ_ENV);
+    if panic.is_none() && screen.is_none() && hold.is_none() && read.is_none() {
         return Ok(TestHooks::default());
     }
     if let Some(msg) = testcfg::refusal(testcfg::AVAILABLE, true) {
@@ -160,9 +205,27 @@ fn test_hooks(env: &dyn Fn(&str) -> Option<OsString>) -> Result<TestHooks, Strin
         }
         other => other,
     };
+    let (hold_resize, idle_gap) = match hold {
+        None => (false, false),
+        Some(v) if v == "until_next_batch" => (true, false),
+        Some(v) if v == "idle_gap" => (false, true),
+        Some(_) => {
+            return Err(format!(
+                "{HOLD_RESIZE_ENV}: expected until_next_batch or idle_gap"
+            ));
+        }
+    };
+    let one_key_per_read = match read {
+        None => false,
+        Some(v) if v == "one_key" => true,
+        Some(_) => return Err(format!("{READ_ENV}: expected one_key")),
+    };
     Ok(TestHooks {
         panic_after_first_frame,
         screen,
+        hold_resize,
+        idle_gap,
+        one_key_per_read,
     })
 }
 
@@ -228,6 +291,13 @@ pub(crate) fn run(config: TuiConfig) -> ExitCode {
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         return usage(ctx, "the TUI needs a terminal on stdin and stdout");
     }
+    // ⟨TUI-01, ruling 23 F2⟩ Only the foreground job of a controlling terminal is sent every
+    // resize (SIGWINCH), so only there can a key batch be judged against the frame on the
+    // screen. Checked again before each key batch acts (`event_loop`).
+    #[cfg(unix)]
+    if let Err(m) = term::foreground() {
+        return usage(ctx, m);
+    }
     // ⟨M08 W4-RF4; J74-1⟩ The worker's probes carry the scratch `-F` only under
     // `HEIMDALL_TEST_SSH_HOME` (Windows debug builds: `testcfg::inbox_client_guard`).
     if let Err(m) = crate::testcfg::inbox_client_guard(
@@ -261,6 +331,17 @@ pub(crate) fn run(config: TuiConfig) -> ExitCode {
             return ExitCode::Internal;
         }
     };
+    // ⟨TUI-01⟩ Counting starts before the first frame (macOS: the kqueue filter).
+    let mut resizes = match winch::Resizes::new() {
+        Ok(r) => r,
+        Err(e) => {
+            output::diagnostic(&format!(
+                "heimdall: the TUI could not watch for terminal resizes ({:?})",
+                e.kind()
+            ));
+            return ExitCode::Internal;
+        }
+    };
     worker.send(model::Command::Refresh { doctor: true });
     term::install_panic_hook();
     if let Err(e) = term::enter() {
@@ -277,6 +358,7 @@ pub(crate) fn run(config: TuiConfig) -> ExitCode {
             &mut terminal,
             &mut app,
             &worker,
+            &mut resizes,
             &test,
             hooks.pinned_client.as_deref(),
         )
@@ -303,10 +385,11 @@ fn event_loop(
     terminal: &mut Term,
     app: &mut App,
     worker: &Worker,
+    resizes: &mut winch::Resizes,
     test: &TestHooks,
     pinned_client: Option<&std::path::Path>,
 ) -> std::io::Result<Exit> {
-    let mut reader = term::Reader::new();
+    let mut reader = term::Reader::new(test.one_key_per_read);
     let mut dirty = true;
     // ⟨M07⟩ The size the last frame was drawn for (review M07-W1-R01).
     let mut drawn_size: Option<(u16, u16)> = None;
@@ -319,6 +402,9 @@ fn event_loop(
     let mut last_poll = Instant::now();
     let mut worker_gone = false;
     let mut ignore_interrupts_until: Option<Instant> = None;
+    // ⟨TUI-01, rulings 23 F1 and 25⟩ Keys that were readable once an invalidating frame was
+    // flushed: written before that frame, so they act as a stale batch (below).
+    let mut written_before_frame: Vec<keys::Key> = Vec::new();
     loop {
         // Worker events first, so a key acts on the latest state.
         let mut effects = Vec::new();
@@ -329,7 +415,6 @@ fn event_loop(
                     // ⟨M07⟩ Only an update that changed what the screen shows draws.
                     dirty |= app.take_changed();
                 }
-                Ok(Event::Resize) => dirty = true,
                 Ok(Event::Signal(2))
                     if ignore_interrupts_until.is_some_and(|t| Instant::now() < t) => {}
                 Ok(Event::Signal(n)) => return Ok(Exit::Signal(n)),
@@ -350,6 +435,7 @@ fn event_loop(
             terminal,
             app,
             worker,
+            resizes,
             effects,
             &mut ignore_interrupts_until,
             pinned_client,
@@ -367,26 +453,56 @@ fn event_loop(
         // ⟨M07⟩ The clock draws only when the displayed minute changes or a pending
         // decision expires.
         dirty |= app.set_now(Timestamp::now());
+        // ⟨TUI-01, rulings 18 and 25⟩ Resizes and continues posted since the last pass
+        // redraw (in full) on this pass: SIGWINCH and SIGCONT do not wake the loop, so one is
+        // drawn within one `INPUT_WAIT`. The hold (`HOLD_RESIZE_ENV`) leaves them to the key
+        // batch's take.
+        if !test.hold_resize && resizes.take() {
+            dirty = true;
+        }
         if dirty {
             // ⟨M07; review M07-W2-R01⟩ After any resize the terminal may have dropped cells
             // of the last frame even when the size is the same again, and a frame drawn as
             // a diff would leave them missing while counting as current. So the first
-            // frame after a resize (and after a refused stale batch) is drawn in full.
-            let resizes = worker.resize_generation();
-            if redraw_in_full || drawn_resizes.is_some_and(|g| g != resizes) {
+            // frame after a resize or a continue (and after a refused stale batch) is drawn
+            // in full.
+            let generation = resizes.generation();
+            // (a) and (b): a resize or a continue taken since the last flush.
+            let taken = drawn_resizes.is_some_and(|g| g != generation);
+            let full = redraw_in_full || taken;
+            if full {
                 // A full repaint without any terminal query (`Terminal::clear` would ask
                 // for the cursor position, which the backend refuses).
                 let area = term::size()?;
                 terminal.resize(ratatui::layout::Rect::new(0, 0, area.width, area.height))?;
                 redraw_in_full = false;
             }
-            drawn_resizes = Some(resizes);
+            drawn_resizes = Some(generation);
+            let growths = model::coverage_growths();
+            // `draw` flushes the frame to the terminal before it returns.
             let frame = terminal.draw(|f| view::render(f, app))?;
             drawn_size = Some((frame.area.width, frame.area.height));
-            if let Some(path) = &test.screen {
-                dump_screen(frame.buffer, path);
-            }
+            let screen = test.screen.as_ref().map(|_| frame.buffer.clone());
             dirty = false;
+            // ⟨TUI-01, rulings 23 F1 and 25⟩ The one predicate: this flush is invalidating
+            // when (a) a resize or (b) a continue was taken since the last flush, or (c) this
+            // frame showed more of a guarded prompt than the last one (module docs). Keys
+            // can have been written on the last frame after the last read: every byte
+            // readable now, after the flush, was written before this frame, so none of it
+            // may answer it. It is read now, without waiting, and acts below as a stale
+            // batch. Only bytes read after this point are judged against this frame. (The
+            // test screen is written after this read, so a test that types on seeing the
+            // frame types after it.)
+            let invalidating_flush = taken || model::coverage_growths() != growths;
+            if invalidating_flush
+                && let Some(exit) =
+                    drain(&mut reader, resizes, &mut dirty, &mut written_before_frame)?
+            {
+                return Ok(exit);
+            }
+            if let (Some(path), Some(buffer)) = (&test.screen, screen) {
+                dump_screen(&buffer, path);
+            }
             if first_frame {
                 first_frame = false;
                 if test.panic_after_first_frame {
@@ -396,16 +512,40 @@ fn event_loop(
                 }
             }
         }
-        match reader.next(INPUT_WAIT)? {
-            term::Input::Idle => {}
+        let (input, before_frame) = if written_before_frame.is_empty() {
+            let wait = if test.idle_gap {
+                Duration::ZERO
+            } else {
+                INPUT_WAIT
+            };
+            (reader.next(wait)?, false)
+        } else {
+            let keys = std::mem::take(&mut written_before_frame);
+            (term::Input::Keys(keys), true)
+        };
+        match input {
+            term::Input::Idle => {
+                if test.idle_gap {
+                    std::thread::sleep(INPUT_WAIT);
+                }
+            }
             term::Input::Resize => {
-                worker.note_resize();
+                resizes.note();
                 dirty = true;
             }
             term::Input::Hangup => return Ok(Exit::Hangup),
             term::Input::Keys(keys) => {
-                // ⟨M07; review M07-W1-R01⟩ A resize reaches this loop asynchronously (the
-                // worker forwards SIGWINCH), so keys can arrive while the terminal already
+                // ⟨TUI-01, ruling 23 F2⟩ Not the foreground job of the controlling terminal
+                // (moved to the background since the start check): a resize may not have
+                // reached this process, so no key of the batch acts.
+                #[cfg(unix)]
+                if let Err(why) = term::foreground() {
+                    app.status = Some(format!("keys not used: {why}"));
+                    dirty = true;
+                    continue;
+                }
+                // ⟨M07; review M07-W1-R01⟩ A resize reaches this loop asynchronously (a
+                // SIGWINCH is taken between passes), so keys can arrive while the terminal already
                 // has another geometry than the last frame was drawn for: what that frame
                 // showed is no longer what is on the screen. Before any key of this batch
                 // acts, compare the terminal's size now with the drawn frame's; when they
@@ -415,16 +555,22 @@ fn event_loop(
                 // ⟨review M07-W2-R01⟩ The size alone misses a resize that went away and came
                 // back (a tmux zoom toggle, a tiling window manager): the frame on the
                 // screen was cut and never redrawn, yet the size equals the drawn one. So
-                // the resize generation is compared too. The worker counts a SIGWINCH in a
-                // task of its runtime, which may not have run when keys wake this loop:
-                // `settle` gives it one bounded turn first. A worker that does not answer
-                // in time cannot rule a resize out, so that counts as changed too.
-                let settled = worker.settle(SETTLE_BOUND);
-                if stale_geometry(terminal, drawn_size)
-                    || drawn_resizes != Some(worker.resize_generation())
-                    || !settled
-                {
+                // the resize generation is compared too. ⟨TUI-01, ruling 18⟩ SIGWINCH is
+                // blocked in every thread, so every one posted before these keys were read is
+                // still pending (or, on macOS, recorded by the kqueue): this take counts it
+                // before any key acts. (Windows: console resizes arrive in the input queue,
+                // in order with the keys, and were noted above.)
+                // ⟨TUI-01, rulings 23 F1 and 25⟩ A batch written before the frame on the screen
+                // (`before_frame`, read right after an invalidating flush of that frame)
+                // refuses the same way: every guarded key of it, not only the first. The
+                // frame needs no new full repaint for it.
+                resizes.take();
+                let stale = stale_geometry(terminal, drawn_size)
+                    || drawn_resizes != Some(resizes.generation());
+                if stale || before_frame {
                     app.begin_frame();
+                }
+                if stale {
                     redraw_in_full = true;
                 }
                 for key in keys {
@@ -434,6 +580,7 @@ fn event_loop(
                         terminal,
                         app,
                         worker,
+                        resizes,
                         effects,
                         &mut ignore_interrupts_until,
                         pinned_client,
@@ -442,6 +589,28 @@ fn event_loop(
                     }
                 }
             }
+        }
+    }
+}
+
+/// ⟨TUI-01, rulings 23 F1 and 25⟩ Read every key readable now, without waiting, into
+/// `keys`; a console resize among them (Windows) is counted and drawn (`dirty`; review R3).
+/// `Some` ends the loop (a hang-up).
+fn drain(
+    reader: &mut term::Reader,
+    resizes: &mut winch::Resizes,
+    dirty: &mut bool,
+    keys: &mut Vec<keys::Key>,
+) -> std::io::Result<Option<Exit>> {
+    loop {
+        match reader.next(Duration::ZERO)? {
+            term::Input::Idle => return Ok(None),
+            term::Input::Hangup => return Ok(Some(Exit::Hangup)),
+            term::Input::Resize => {
+                resizes.note();
+                *dirty = true;
+            }
+            term::Input::Keys(k) => keys.extend(k),
         }
     }
 }
@@ -461,6 +630,7 @@ fn perform(
     terminal: &mut Term,
     app: &mut App,
     worker: &Worker,
+    resizes: &mut winch::Resizes,
     effects: Vec<Effect>,
     ignore_interrupts_until: &mut Option<Instant>,
     pinned_client: Option<&std::path::Path>,
@@ -476,6 +646,10 @@ fn perform(
             }
             Effect::Connect(alias) => {
                 let text = connect(terminal, &alias, pinned_client)?;
+                // ⟨TUI-01⟩ The terminal was left and re-entered, and a resize during the
+                // handoff reached the no-op handler uncounted (`winch::unblocked_for_child`):
+                // the next frame is a new one.
+                resizes.note();
                 *ignore_interrupts_until = Some(Instant::now() + INTERRUPT_GRACE);
                 queue.extend(app.handoff_ended(text));
             }
@@ -541,7 +715,12 @@ fn connect(
         "heimdall: ssh {alias} through the verified client {} (sha256 {digest}); the TUI resumes when it exits",
         program.path.display()
     ));
-    let outcome = run_foreground(&program, &[OsString::from(alias)], &EnvDelta::default());
+    // ⟨TUI-01⟩ The child inherits this thread's signal mask: SIGWINCH unblocked for it, so
+    // `ssh` follows the terminal's size (`winch` module docs).
+    let outcome = {
+        let _unblocked = winch::unblocked_for_child();
+        run_foreground(&program, &[OsString::from(alias)], &EnvDelta::default())
+    };
     term::enter()?;
     // A full repaint without any terminal query (Terminal::clear would ask for the
     // cursor position).
@@ -604,6 +783,67 @@ mod tests {
         } else {
             assert!(panic.is_err(), "a release build refuses the test hooks");
             assert!(screen.is_err(), "a release build refuses the test hooks");
+        }
+    }
+
+    /// ⟨TUI-01⟩ `HEIMDALL_TEST_TUI_HOLD_RESIZE` takes exactly `until_next_batch` or
+    /// `idle_gap` in a debug build, and any value is refused in a release build.
+    #[test]
+    fn the_hold_resize_hook_takes_only_until_next_batch() {
+        let set =
+            |k: &'static str, v: &'static str| move |n: &str| (n == k).then(|| OsString::from(v));
+        let held = test_hooks(&set(HOLD_RESIZE_ENV, "until_next_batch"));
+        if testcfg::AVAILABLE {
+            let held = held.unwrap();
+            assert!(held.hold_resize);
+            assert!(!held.idle_gap);
+            assert!(!held.panic_after_first_frame);
+            assert_eq!(held.screen, None);
+            let gap = test_hooks(&set(HOLD_RESIZE_ENV, "idle_gap")).unwrap();
+            assert!(gap.idle_gap && !gap.hold_resize);
+            for bad in [
+                "",
+                "1",
+                "true",
+                "until_next_batch ",
+                "UNTIL_NEXT_BATCH",
+                "idle_gap ",
+            ] {
+                let r = test_hooks(&set(HOLD_RESIZE_ENV, bad));
+                assert_eq!(
+                    r,
+                    Err(format!(
+                        "{HOLD_RESIZE_ENV}: expected until_next_batch or idle_gap"
+                    )),
+                    "{bad:?}"
+                );
+            }
+            let none = test_hooks(&|_: &str| None).unwrap();
+            assert!(!none.hold_resize && !none.idle_gap && !none.one_key_per_read);
+        } else {
+            assert!(held.is_err(), "a release build refuses the test hooks");
+        }
+    }
+
+    /// ⟨TUI-01, ruling 25⟩ `HEIMDALL_TEST_TUI_READ` takes exactly `one_key` in a debug
+    /// build, and any value is refused in a release build.
+    #[test]
+    fn the_read_hook_takes_only_one_key() {
+        let set =
+            |k: &'static str, v: &'static str| move |n: &str| (n == k).then(|| OsString::from(v));
+        let one = test_hooks(&set(READ_ENV, "one_key"));
+        if testcfg::AVAILABLE {
+            let one = one.unwrap();
+            assert!(one.one_key_per_read && !one.hold_resize && !one.idle_gap);
+            for bad in ["", "1", "one_key ", "ONE_KEY"] {
+                assert_eq!(
+                    test_hooks(&set(READ_ENV, bad)),
+                    Err(format!("{READ_ENV}: expected one_key")),
+                    "{bad:?}"
+                );
+            }
+        } else {
+            assert!(one.is_err(), "a release build refuses the test hooks");
         }
     }
 

@@ -236,6 +236,14 @@ Short, and meant to be read once.
 - **A bare `heimdall` in your shell's startup line is found through `PATH` once, when the shell
   starts.** Use the line `heimdall shell init --help` prints: it names `heimdall` by its full
   path.
+- **The TUI runs only as the foreground job of its terminal.** On Linux and macOS, `heimdall
+  tui` (and a bare `heimdall` on a terminal) refuses to start, with a usage error (exit 2), when
+  that terminal is not the controlling terminal of its session or when it is started in the
+  background. It does not use keys read while it is not the foreground job. Only the foreground
+  job is told about a resize, and the TUI must see every resize to know what is on the screen.
+  Keys still waiting to be read when the TUI draws a new page of a confirmation, or its first
+  frame after a resize or after it was stopped and continued, count as typed before that frame.
+  A confirmation answer among them is refused, and the prompt asks you to answer again.
 - **An Iroh endpoint cannot bind a zoned IPv6 address.** An interface bind address takes no
   zone (`%…`), so `fe80::1%2` is refused when you set it. A route's direct addresses can still
   name a link-local address with a numeric zone.

@@ -520,6 +520,20 @@ existing `crates/localenv/src/sys/mod.rs` also gains U7's contained launch
    |---|---|
    | `CommandExt::pre_exec` with one closure that calls rustix's `set_parent_process_death_signal(Some(Signal::KILL))` (`prctl(PR_SET_PDEATHSIG, SIGKILL)`), then `getppid()` | The closure runs in the forked child before `execve`, where only async-signal-safe calls are allowed: it makes exactly these two system calls through rustix's safe wrappers, captures one `Pid` (`Copy`) and allocates nothing (an error is `io::Error::from_raw_os_error`). The death signal follows the spawning **thread**, so `SshStepRunner::run` spawns the step's `ssh` and then waits on that same thread until the step has ended and its group is killed. The `getppid()` check closes the race in which the CLI dies between `fork` and the `prctl`: the spawn then fails (`ESRCH`) and nothing runs unparented. `execve` keeps the signal (the step's client is not set-ID). macOS has no equivalent; there the ready handshake ties ssh to the CLI |
 
+8. ⟨TUI-01, rulings 18 and 25⟩ `crates/heimdall/src/tui/winch.rs` (`#![allow(unsafe_code)]`,
+   Unix; the TUI's terminal resizes and continues). Each block is one libc call on locals,
+   wrapped in a safe function: `sigaction` for SIGWINCH and for SIGCONT, each with a caught
+   `extern "C"` handler that does nothing
+   (never `SIG_IGN`, which `execve` would keep) and `pthread_sigmask` (`SIG_BLOCK` for the
+   TUI, `SIG_UNBLOCK` for every other command), both in `main` before any thread exists, so
+   every thread inherits the mask; `pthread_sigmask(SIG_UNBLOCK)` on the main loop's thread
+   only for the life of the connect handoff's child (std keeps the spawning thread's mask
+   in a child) and `SIG_BLOCK` after; on Linux and other non-Apple Unix `sigpending` and,
+   for each of SIGWINCH and SIGCONT that is pending, `sigwait` on it alone (which then returns
+   at once); on macOS `kqueue` (owned at once by an `OwnedFd`) and `kevent` with an
+   `EVFILT_SIGNAL` filter for each of the two (add, then zero-timeout reads). Every mask call
+   covers both signals. A failed read counts as a resize.
+
 **Test-only modules** (`heimdall-testkit`, a dev-dependency only; never in a release build;
 ADR-0007 §12.48 item 2):
 

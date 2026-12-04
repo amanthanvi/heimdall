@@ -1982,6 +1982,24 @@ Disclosed residuals:
   dying after writing `launching`, a successful exec, and an exec failure whose
   `prelaunch_failed` write also failed all look the same to a reader. They are classified
   `indeterminate` (below), never as "launched".
+* ⟨W-RC1b, TUI-01; the orchestrator's rulings 18, 20 and 23 of 2026-12-04⟩ The TUI blocks
+  SIGWINCH in every thread from the start of `main` (its main loop takes pending resizes
+  itself before a key batch acts), and Rust std passes the spawning thread's signal mask to
+  a child. The TUI's connect handoff child is therefore started with SIGWINCH unblocked
+  on the main loop's thread and gets the default disposition. The children the TUI's worker
+  thread starts (`ssh -G`, `git` and the explicit probes) inherit SIGWINCH blocked. They
+  stay in the TUI's session, but each runs in its own background process group with its
+  streams redirected (stdin from the null device, its output captured), so none of them is
+  the terminal's foreground job or uses it interactively, and the kernel sends none of them
+  a resize; this is a disclosed residual, not a defect. Any future child attached to a terminal must be spawned with SIGWINCH unblocked,
+  as the handoff's is. ⟨ruling 25⟩ SIGCONT is blocked, caught by a no-op handler and taken
+  the same way (its continue action still happens), counted with the resizes, and unblocked
+  for the handoff's child in the same places; the worker's children inherit it blocked, which
+  changes only whether a handler of theirs would run on a continue.
+* ⟨W-RC1b, TUI-01; ruling 25, review R4⟩ On Linux, a PTY master on stdin and stdout passes
+  the TUI's foreground check, because `TIOCGPGRP` on a master returns the foreground group
+  of its paired slave. The paired slave's resize still signals that group, so there is no
+  consent effect.
 
 **Windows `run` spawns the child and waits.** Windows has no `exec`. The child inherits
 the console and the stdio handles directly: Heimdall relays no bytes, so the streams are

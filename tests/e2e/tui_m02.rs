@@ -121,6 +121,13 @@ mod pty {
 
     const SLAVE: &str = "HM_U10_PTY_SLAVE";
     const ARGV: &str = "HM_U10_PTY_ARGV";
+    /// ⟨TUI-01, ruling 23 F2⟩ How [`pty_child`] sets up the terminal: unset, the pty is the
+    /// session's controlling terminal and the program its foreground job; `no_ctty`, a new
+    /// session with no controlling terminal (the pty opened with `O_NOCTTY`, never
+    /// `TIOCSCTTY`), the pty only as stdin, stdout and stderr; `background`, the pty is the
+    /// controlling terminal but the program runs in a process group of its own, which is
+    /// not the foreground one (the entry waits for it and exits with its status).
+    const MODE: &str = "HM_U10_PTY_MODE";
     const LONG: Duration = Duration::from_secs(60);
 
     /// Child-mode entry of the pty cases: a new session on the pty as its controlling
@@ -132,13 +139,17 @@ mod pty {
         let (Some(slave), Some(argv)) = (std::env::var_os(SLAVE), std::env::var(ARGV).ok()) else {
             return;
         };
+        let mode = std::env::var(MODE).unwrap_or_default();
         rustix::process::setsid().unwrap();
-        let tty = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(slave)
-            .unwrap();
-        rustix::process::ioctl_tiocsctty(&tty).unwrap();
+        let tty = rustix::fs::open(
+            &slave,
+            rustix::fs::OFlags::RDWR | rustix::fs::OFlags::NOCTTY,
+            rustix::fs::Mode::empty(),
+        )
+        .unwrap();
+        if mode != "no_ctty" {
+            rustix::process::ioctl_tiocsctty(&tty).unwrap();
+        }
         rustix::stdio::dup2_stdin(&tty).unwrap();
         rustix::stdio::dup2_stdout(&tty).unwrap();
         rustix::stdio::dup2_stderr(&tty).unwrap();
@@ -147,7 +158,13 @@ mod pty {
         // The session starts with the default terminal signals, whatever the test runner
         // ignored (ADR-0007 §12.32 item 9; `heimdall_testkit::term`).
         heimdall_testkit::term::default_terminal_signals_for_exec().unwrap();
-        let err = Command::new(&argv[0]).args(&argv[1..]).exec();
+        let mut cmd = Command::new(&argv[0]);
+        cmd.args(&argv[1..]).env_remove(MODE);
+        if mode == "background" {
+            let status = cmd.process_group(0).status().unwrap();
+            std::process::exit(status.code().unwrap_or(125));
+        }
+        let err = cmd.exec();
         panic!("exec failed: {err}");
     }
 
@@ -1243,6 +1260,438 @@ mod pty {
         assert_no_canary(&pty.transcript());
     }
 
+    /// ⟨TUI-01, ruling 16⟩ The decision modal's typed `yes`, written while the TUI is
+    /// stopped across a resize that goes away and comes back (`120x40 → 40x5 → 120x40`,
+    /// review M07-W2-R01's probe), must send nothing: the frame on the screen was cut and
+    /// never redrawn. The hold (`HEIMDALL_TEST_TUI_HOLD_RESIZE`, debug builds; rulings 16
+    /// and 18) makes the main loop skip its idle take of pending resizes, so only the key
+    /// batch's own take, right before it acts, can count the round trip; the decision must
+    /// still be pending after the batch.
+    #[test]
+    fn decision_modal_yes_with_the_resize_count_held_past_the_settle() {
+        use rustix::process::{Pid, Signal, WaitOptions, kill_process, waitpid};
+        let w = World::new();
+        w.stub_ssh("exit 0");
+        let (decision, _identity) = pending_declaration(&w);
+        let pending = |w: &World| decision_pending(w, &decision);
+        assert!(pending(&w));
+        let pty = Pty::open(40, 120);
+        let tui = started(
+            &w,
+            &pty,
+            &[("HEIMDALL_TEST_TUI_HOLD_RESIZE", "until_next_batch")],
+        );
+        pty.write(b"4");
+        w.wait_screen("the decision", LONG, |s| s.contains(&decision));
+        pty.write(b"\r");
+        w.wait_screen("the modal", LONG, |s| {
+            flat(s).contains("Heimdall will treat this key as needing no confirmation")
+                && s.contains("[y/N]")
+        });
+        // Stop the TUI, resize there and back, type, continue (the same PID throughout).
+        let pid = Pid::from_raw(i32::try_from(tui.pid()).unwrap()).unwrap();
+        kill_process(pid, Signal::STOP).unwrap();
+        let (_, status) = rustix::io::retry_on_intr(|| waitpid(Some(pid), WaitOptions::UNTRACED))
+            .unwrap()
+            .unwrap();
+        assert!(status.stopped(), "the TUI must be stopped, not gone");
+        pty.resize(5, 40);
+        std::thread::sleep(Duration::from_millis(5));
+        pty.resize(40, 120);
+        pty.write(b"yes\r");
+        kill_process(pid, Signal::CONT).unwrap();
+        w.wait_screen("the refusal", LONG, |s| {
+            s.contains("screen changed: not sent") || !pending(&w)
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            pending(&w),
+            "TUI-01: a typed yes on a frame cut by a resize round trip completed decision {decision}"
+        );
+        drop(tui); // stopped by its Drop (the modal may still be open)
+        assert_no_canary(&pty.transcript());
+    }
+
+    /// ⟨TUI-01, ruling 18⟩ The configuration-commands authorization's typed `yes`, written
+    /// while the TUI is stopped across a resize round trip (`120x40 → 40x5 → 120x40`), must
+    /// run nothing: the frame on the screen was cut and never redrawn. The hold
+    /// (`HEIMDALL_TEST_TUI_HOLD_RESIZE`) leaves the resize to the key batch's own take, so
+    /// only the guard can refuse it.
+    #[test]
+    fn config_commands_authorization_yes_with_the_resize_count_held() {
+        use rustix::process::{Pid, Signal, WaitOptions, kill_process, waitpid};
+        let w = World::new();
+        w.home
+            .write_user_config("Host alpha\n  HostName 127.0.0.1\n  ProxyCommand /bin/false\n")
+            .unwrap();
+        w.observed("alpha");
+        w.stub_ssh("exit 0");
+        let pty = Pty::open(40, 120);
+        let tui = started(
+            &w,
+            &pty,
+            &[("HEIMDALL_TEST_TUI_HOLD_RESIZE", "until_next_batch")],
+        );
+        let ran_g = |w: &World| {
+            w.read_mark("invocations")
+                .lines()
+                .filter(|l| l.split_whitespace().any(|a| a == "-G"))
+                .count()
+        };
+        pty.write(b"2");
+        w.wait_screen("alpha", LONG, |s| s.contains("alpha"));
+        pty.write(b"p");
+        w.wait_screen("the probe menu", LONG, |s| s.contains("evaluate"));
+        pty.write(b"\x1b[B\r");
+        w.wait_screen("the authorization", LONG, |s| {
+            flat(s).contains("runs your configuration's commands with whatever effects they have")
+                && s.contains("[y/N]")
+        });
+        // Stop the TUI, resize there and back, type, continue (the same PID throughout).
+        let pid = Pid::from_raw(i32::try_from(tui.pid()).unwrap()).unwrap();
+        kill_process(pid, Signal::STOP).unwrap();
+        let (_, status) = rustix::io::retry_on_intr(|| waitpid(Some(pid), WaitOptions::UNTRACED))
+            .unwrap()
+            .unwrap();
+        assert!(status.stopped(), "the TUI must be stopped, not gone");
+        pty.resize(5, 40);
+        std::thread::sleep(Duration::from_millis(5));
+        pty.resize(40, 120);
+        pty.write(b"yes\r");
+        kill_process(pid, Signal::CONT).unwrap();
+        w.wait_screen("the refusal", LONG, |s| {
+            s.contains("screen changed: not sent") || ran_g(&w) > 0
+        });
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(
+            ran_g(&w),
+            0,
+            "TUI-01: a typed yes on a frame cut by a resize round trip ran the evaluation: {}",
+            w.read_mark("invocations")
+        );
+        drop(tui); // stopped by its Drop (the authorization may still be open)
+        assert_no_canary(&pty.transcript());
+    }
+
+    /// ⟨TUI-01, ruling 23 F1⟩ The decision modal's typed `yes`, written on the cut frame
+    /// while the main loop is between an idle input poll and its next pass, must send
+    /// nothing. The hook value `idle_gap` (`HEIMDALL_TEST_TUI_HOLD_RESIZE`, debug builds)
+    /// keeps the per-pass take of pending resizes but polls input without waiting and sleeps
+    /// between passes, so the TUI is stopped (almost always) in that sleep, right after an
+    /// idle poll. The resize round trip and the keys are both queued while it is stopped. On
+    /// continuing, the next pass takes the resize and draws the modal again, stamped with the
+    /// new generation, before it reads the keys: without the drain after that frame the batch
+    /// matched the generation and the decision completed. The keys were written before that
+    /// frame, so they must be refused.
+    #[test]
+    fn decision_modal_yes_queued_with_a_resize_while_the_loop_is_idle() {
+        use rustix::process::{Pid, Signal, WaitOptions, kill_process, waitpid};
+        let w = World::new();
+        w.stub_ssh("exit 0");
+        let (decision, _identity) = pending_declaration(&w);
+        let pending = |w: &World| decision_pending(w, &decision);
+        assert!(pending(&w));
+        let pty = Pty::open(40, 120);
+        let tui = started(&w, &pty, &[("HEIMDALL_TEST_TUI_HOLD_RESIZE", "idle_gap")]);
+        pty.write(b"4");
+        w.wait_screen("the decision", LONG, |s| s.contains(&decision));
+        pty.write(b"\r");
+        w.wait_screen("the modal", LONG, |s| {
+            flat(s).contains("Heimdall will treat this key as needing no confirmation")
+                && s.contains("[y/N]")
+        });
+        // Let the loop settle into its idle passes (a poll that finds nothing, then a sleep).
+        std::thread::sleep(Duration::from_millis(350));
+        let pid = Pid::from_raw(i32::try_from(tui.pid()).unwrap()).unwrap();
+        kill_process(pid, Signal::STOP).unwrap();
+        let (_, status) = rustix::io::retry_on_intr(|| waitpid(Some(pid), WaitOptions::UNTRACED))
+            .unwrap()
+            .unwrap();
+        assert!(status.stopped(), "the TUI must be stopped, not gone");
+        pty.resize(5, 40);
+        std::thread::sleep(Duration::from_millis(5));
+        pty.resize(40, 120);
+        // ⟨ruling 24⟩ Two answers in the pending batch: every guarded key in it is refused,
+        // not only the first, and the refusal shows in the open decision prompt.
+        pty.write(b"yes\ryes\r");
+        kill_process(pid, Signal::CONT).unwrap();
+        w.wait_screen("the refusal in the decision prompt", LONG, |s| {
+            s.contains("screen changed: not sent") && s.contains(&decision)
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            pending(&w),
+            "TUI-01 F1: a typed yes queued with a resize while the loop was idle completed decision {decision}"
+        );
+        // Typed after the refusal was drawn, the same answer is accepted: only bytes written
+        // before the frame were refused.
+        pty.write(b"yes\r");
+        wait_for("the decision completed", LONG, || !pending(&w));
+        pty.write(b"q");
+        assert_eq!(tui.wait(LONG).code(), Some(0), "{}", tail(&pty));
+        assert_no_canary(&pty.transcript());
+    }
+
+    /// ⟨TUI-01, ruling 25 (b); review R2⟩ A stop, a resize made while the shell owns the
+    /// terminal, and `fg`: the kernel sends that resize to the shell's process group, never
+    /// to the stopped TUI, and the size is the same again when the TUI continues, so neither
+    /// the generation nor the geometry shows it. Only the continue does. Constructed with a
+    /// real job-control shell (`/bin/sh -i`, as `tui_handoff_ctrl_z_stops_and_fg_resumes_as_one_job`):
+    /// the TUI runs as its foreground job; the test stops it (SIGSTOP), and the shell takes
+    /// the terminal back (checked: the terminal's foreground group is no longer the TUI's);
+    /// the test resizes there and back; `fg` gives the terminal back to the TUI and continues
+    /// it (checked: running, foreground). The `yes` is written only then. The hold
+    /// (`HEIMDALL_TEST_TUI_HOLD_RESIZE=until_next_batch`) leaves the continue to the key
+    /// batch's own take, so the frame cannot be redrawn first: the batch must be refused.
+    #[test]
+    fn decision_modal_yes_after_a_stop_a_resize_under_the_shell_and_fg_is_refused() {
+        use rustix::process::{Pid, Signal, kill_process};
+        let w = World::new();
+        w.stub_ssh("exit 0");
+        let (decision, _identity) = pending_declaration(&w);
+        let pending = |w: &World| decision_pending(w, &decision);
+        assert!(pending(&w));
+        let pty = Pty::open(40, 120);
+        let mut env = w.env();
+        env.push(("PS1".into(), "HMSH$ ".into()));
+        env.push(("ENV".into(), "/dev/null".into()));
+        env.push((
+            "HEIMDALL_TEST_TUI_HOLD_RESIZE".into(),
+            "until_next_batch".into(),
+        ));
+        let shell = pty.start(&env, &w.home.root, &os(&["/bin/sh", "-i"]));
+        wait_for("the shell prompt", LONG, || {
+            pty.transcript().contains("HMSH$")
+        });
+        // One simple command, a foreground job whose process becomes the TUI (same PID).
+        let pid_file = w.mark("tui-pid");
+        pty.write(
+            format!(
+                "sh -c 'echo $$ > \"{}\"; exec \"{}\" tui'\n",
+                pid_file.display(),
+                bin()
+            )
+            .as_bytes(),
+        );
+        w.wait_screen("the runtime's listing", LONG, |s| {
+            s.contains("Runtime: connected")
+        });
+        w.wait_screen("the static pass", LONG, |s| {
+            s.contains("Static pass:") && !s.contains("Static pass: running")
+        });
+        let tui: u32 = w.read_mark("tui-pid").trim().parse().unwrap();
+        assert_eq!(
+            ps("pgid", tui),
+            tui.to_string(),
+            "the job's leader is the TUI"
+        );
+        let foreground = || ps("tpgid", tui) == tui.to_string();
+        assert!(foreground(), "the TUI is the foreground job");
+        pty.write(b"4");
+        w.wait_screen("the decision", LONG, |s| s.contains(&decision));
+        pty.write(b"\r");
+        w.wait_screen("the modal", LONG, |s| {
+            flat(s).contains("Heimdall will treat this key as needing no confirmation")
+                && s.contains("[y/N]")
+        });
+        let prompts = pty.count("HMSH$");
+        let pid = Pid::from_raw(i32::try_from(tui).unwrap()).unwrap();
+        kill_process(pid, Signal::STOP).unwrap();
+        wait_for("the TUI stopped", LONG, || stopped(tui));
+        wait_for("the shell's prompt", LONG, || pty.count("HMSH$") > prompts);
+        wait_for("the shell owns the terminal", LONG, || !foreground());
+        // The resize goes to the shell's process group.
+        pty.resize(5, 40);
+        std::thread::sleep(Duration::from_millis(5));
+        pty.resize(40, 120);
+        pty.write(b"fg\n");
+        wait_for("the TUI continued in the foreground", LONG, || {
+            !stopped(tui) && foreground()
+        });
+        // After `fg` the shell may have left the terminal in its own (cooked) mode: a line
+        // then reaches the TUI at its end (`\r` read as a line feed, Enter to the TUI).
+        pty.write(b"yes\r");
+        w.wait_screen("the refusal", LONG, |s| {
+            s.contains("screen changed: not sent") || !pending(&w)
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            pending(&w),
+            "TUI-01 R2: a typed yes after a stop, a resize under the shell and fg completed decision {decision}"
+        );
+        assert!(
+            w.screen().contains(&decision),
+            "the refusal shows in the open decision prompt: {}",
+            w.screen()
+        );
+        // Typed after the refusal was drawn, the same answer is accepted.
+        pty.write(b"yes\r");
+        wait_for("the decision completed", LONG, || !pending(&w));
+        let prompts = pty.count("HMSH$");
+        pty.write(b"q\r");
+        wait_for("the shell prompt after the TUI", LONG, || {
+            pty.count("HMSH$") > prompts
+        });
+        pty.write(b"echo TUI-EXIT=$?\n");
+        wait_for("the TUI's exit status", LONG, || {
+            pty.transcript().contains("TUI-EXIT=")
+        });
+        assert!(pty.transcript().contains("TUI-EXIT=0"), "{:?}", tail(&pty));
+        pty.write(b"exit\n");
+        assert_eq!(shell.wait(LONG).code(), Some(0), "{}", tail(&pty));
+        assert_no_canary(&pty.transcript());
+    }
+
+    /// ⟨TUI-01, ruling 23 F2⟩ The TUI starts only as the foreground job of its controlling
+    /// terminal; a resize reaches no other process as SIGWINCH. On a pty that is stdin,
+    /// stdout and stderr but not the session's controlling terminal (a new session that never
+    /// took it), and on its controlling terminal from a process group that is not the
+    /// foreground one, `heimdall tui` refuses with a usage error (exit 2) that says why,
+    /// before it touches the terminal.
+    #[test]
+    fn tui_refuses_a_terminal_it_does_not_control_or_a_background_start() {
+        let w = World::new();
+        for (mode, needle) in [
+            ("no_ctty", "controlling terminal"),
+            ("background", "foreground job"),
+        ] {
+            let pty = Pty::open(40, 120);
+            let tui = w.tui(&pty, &[("HM_U10_PTY_MODE", mode)]);
+            let status = tui.wait(LONG);
+            // The drain thread may still be reading the last bytes.
+            wait_for("the refusal on the terminal", LONG, || {
+                pty.transcript().contains(needle)
+            });
+            let transcript = pty.transcript();
+            assert_eq!(status.code(), Some(2), "{mode}: {transcript}");
+            assert!(
+                !transcript.contains("\u{1b}[?1049h"),
+                "{mode}: the terminal was not touched: {transcript}"
+            );
+            assert!(!w.screen_file().exists(), "{mode}: no frame was drawn");
+            assert_no_canary(&transcript);
+        }
+    }
+
+    /// ⟨TUI-01, ruling 18⟩ The TUI blocks SIGWINCH in every thread and catches it with a
+    /// no-op handler, and `std::process` keeps the spawning thread's mask in a child. The
+    /// connect handoff's child must still start with SIGWINCH unblocked and at its default
+    /// disposition, and receive a resize: the stub `ssh` records its mask and disposition
+    /// (`perl`, signal 28 being SIGWINCH on Linux and macOS; Linux also `/proc/$$/status`),
+    /// traps WINCH, and exits 0 only once one
+    /// arrived after the test resized the terminal. ⟨ruling 25 (b)⟩ SIGCONT, blocked and
+    /// caught by the TUI the same way, must reach the child unblocked and not ignored too
+    /// (`POSIX::SIGCONT`; Linux bit 17).
+    #[test]
+    fn connect_handoff_child_receives_sigwinch() {
+        let w = World::new();
+        w.home
+            .write_user_config("Host alpha\n  HostName 127.0.0.1\n")
+            .unwrap();
+        w.observed("alpha");
+        w.stub_ssh(
+            r#"if [ -r /proc/$$/status ]; then grep -E '^Sig(Blk|Ign)' /proc/$$/status > "$dir/proc-status"; fi
+perl -MPOSIX -e 'my $o = POSIX::SigSet->new; sigprocmask(SIG_BLOCK, POSIX::SigSet->new, $o); my $i = (defined $SIG{WINCH} && $SIG{WINCH} eq "IGNORE") ? 1 : 0; my $ci = (defined $SIG{CONT} && $SIG{CONT} eq "IGNORE") ? 1 : 0; print "blocked=", ($o->ismember(28) ? 1 : 0), " ignored=$i cont_blocked=", ($o->ismember(SIGCONT) ? 1 : 0), " cont_ignored=$ci\n"' > "$dir/mask" 2>&1
+trap 'echo winch >> "$dir/winch"' WINCH
+echo ready > "$dir/ready"
+i=0
+while [ ! -e "$dir/winch" ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done
+if [ -e "$dir/winch" ]; then exit 0; else exit 3; fi"#,
+        );
+        let pty = Pty::open(40, 120);
+        let tui = started(&w, &pty, &[]);
+        pty.write(b"2");
+        w.wait_screen("alpha", LONG, |s| s.contains("alpha"));
+        pty.write(b"c");
+        let deadline = Instant::now() + LONG;
+        while w.read_mark("ready").is_empty() {
+            assert!(Instant::now() < deadline, "the stub ssh never started");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        pty.resize(30, 100);
+        w.wait_screen("the handoff's end", LONG, |s| {
+            s.contains("ssh alpha exited with status")
+        });
+        let screen = w.screen();
+        assert_eq!(
+            w.read_mark("mask").trim(),
+            "blocked=0 ignored=0 cont_blocked=0 cont_ignored=0",
+            "the child's SIGWINCH and SIGCONT mask and disposition"
+        );
+        if cfg!(target_os = "linux") {
+            let status = w.read_mark("proc-status");
+            for field in ["SigBlk:", "SigIgn:"] {
+                let hex = status
+                    .lines()
+                    .find_map(|l| l.strip_prefix(field))
+                    .unwrap_or_else(|| panic!("{field} in {status}"))
+                    .trim();
+                let bits = u64::from_str_radix(hex, 16).unwrap();
+                assert_eq!(bits & (1 << 27), 0, "{field} holds SIGWINCH: {status}");
+                // SIGCONT is 18 on Linux (bit 17).
+                assert_eq!(bits & (1 << 17), 0, "{field} holds SIGCONT: {status}");
+            }
+        }
+        assert!(
+            screen.contains("ssh alpha exited with status 0"),
+            "the child received the resize's SIGWINCH: {screen}"
+        );
+        pty.write(b"q");
+        assert_eq!(tui.wait(LONG).code(), Some(0), "{}", pty.transcript());
+        assert_no_canary(&pty.transcript());
+    }
+
+    /// ⟨TUI-01, ruling 18⟩ Linux: while the TUI runs, every one of its threads has SIGWINCH
+    /// (signal 28, bit 27 of the mask: `0x8000000`) blocked, and the process catches it (a
+    /// no-op handler) rather than ignoring it; ⟨ruling 25 (b)⟩ and SIGCONT the same way.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn every_tui_thread_blocks_sigwinch() {
+        let w = World::new();
+        let pty = Pty::open(40, 120);
+        let tui = started(&w, &pty, &[]);
+        let field = |status: &str, name: &str| -> u64 {
+            let hex = status
+                .lines()
+                .find_map(|l| l.strip_prefix(name))
+                .unwrap_or_else(|| panic!("{name} in {status}"))
+                .trim()
+                .to_owned();
+            u64::from_str_radix(&hex, 16).unwrap()
+        };
+        let winch: u64 = 0x800_0000;
+        // ⟨ruling 25 (b)⟩ SIGCONT (signal 18, bit 17) is blocked and caught the same way.
+        let cont: u64 = 0x2_0000;
+        let mut threads = 0;
+        for entry in std::fs::read_dir(format!("/proc/{}/task", tui.pid())).unwrap() {
+            let path = entry.unwrap().path().join("status");
+            let Ok(status) = std::fs::read_to_string(&path) else {
+                continue; // a thread that has just ended
+            };
+            threads += 1;
+            assert_ne!(
+                field(&status, "SigBlk:") & winch,
+                0,
+                "{}: SIGWINCH not blocked:\n{status}",
+                path.display()
+            );
+            assert_eq!(field(&status, "SigIgn:") & winch, 0, "{status}");
+            assert_ne!(field(&status, "SigCgt:") & winch, 0, "{status}");
+            assert_ne!(
+                field(&status, "SigBlk:") & cont,
+                0,
+                "{}: SIGCONT not blocked:\n{status}",
+                path.display()
+            );
+            assert_eq!(field(&status, "SigIgn:") & cont, 0, "{status}");
+            assert_ne!(field(&status, "SigCgt:") & cont, 0, "{status}");
+        }
+        assert!(threads >= 2, "the main loop's thread and the worker's");
+        pty.write(b"q");
+        assert_eq!(tui.wait(LONG).code(), Some(0), "{}", pty.transcript());
+        assert_no_canary(&pty.transcript());
+    }
+
     /// m02-plan U10 ⟨r2⟩/⟨r3⟩ `config_commands_authorization_requires_typed_yes`, end to
     /// end: the `evaluate` level shows the authorization text with the line the static
     /// pass found; a typed `no` runs nothing (the stub client is never asked for
@@ -1339,7 +1788,12 @@ mod pty {
     /// [`started`] for any width: the tab titles shorten on a narrow screen ("1 Over"),
     /// so the first frame is recognised by their common start.
     fn started_at_any_width(w: &World, pty: &Pty) -> Proc {
-        let p = w.tui(pty, &[]);
+        started_at_any_width_with(w, pty, &[])
+    }
+
+    /// [`started_at_any_width`] with `extra` added to the environment.
+    fn started_at_any_width_with(w: &World, pty: &Pty, extra: &[(&str, &str)]) -> Proc {
+        let p = w.tui(pty, extra);
         w.wait_screen("the first frame", LONG, |s| s.contains("1 Over"));
         w.wait_screen("the runtime's listing", LONG, |s| {
             s.contains("Runtime: connected")
@@ -1552,6 +2006,80 @@ mod pty {
         });
         pty.write(b"q");
         assert_eq!(tui.wait(LONG).code(), Some(0));
+        assert_no_canary(&pty.transcript());
+    }
+
+    /// ⟨TUI-01, ruling 25 (c); review R1⟩ An answer written with the PgDn that first shows
+    /// a decision's last rows, and still pending when that page is flushed, was typed
+    /// before that page and must send nothing. At 40×12 the `DeclareInteraction` decision
+    /// takes several pages. The test counts them once, reopens the modal (a fresh reading)
+    /// and pages to one short of the end; then PgDn and `yes\r` are written together. The
+    /// hook `HEIMDALL_TEST_TUI_READ=one_key` (debug builds) makes each read return one key
+    /// (as the Windows console reader does), so the PgDn acts and its page is drawn and
+    /// flushed while `yes\r` is pending: no resize, no continue, only the page's new rows.
+    /// The decision stays pending and the refusal shows in its prompt; a `yes` typed after
+    /// that frame completes it (one key per read, so its echoes are drawn between its keys).
+    #[test]
+    fn decision_yes_pending_when_its_last_page_is_flushed_is_refused() {
+        let w = World::new();
+        w.stub_ssh("exit 0");
+        let (decision, _identity) = pending_declaration(&w);
+        let pending = |w: &World| decision_pending(w, &decision);
+        let pty = sized_pty(12, 40);
+        let tui = started_at_any_width_with(&w, &pty, &[("HEIMDALL_TEST_TUI_READ", "one_key")]);
+        pty.write(b"4");
+        w.wait_screen("the decision", LONG, |s| s.contains("[!!] dec_"));
+        let open = |w: &World| {
+            pty.write(b"\r");
+            w.wait_screen("the modal", LONG, |s| {
+                s.contains("[y/N]") && s.contains("more rows below")
+            });
+        };
+        open(&w);
+        assert_screen_size(&w, 12, 40);
+        let at_end = |s: &str| s.contains("end of the content");
+        let mut pages = 0;
+        page_down_until(&w, &pty, "the end of the content", |_| pages += 1, at_end);
+        let pages = pages - 1; // PgDn presses to the end
+        assert!(pages >= 1, "the decision takes more than one page");
+        // A fresh reading of the same decision.
+        pty.write(b"\x1b");
+        w.wait_screen("the modal closed", LONG, |s| !s.contains("[y/N]"));
+        open(&w);
+        for _ in 1..pages {
+            let before = w.screen();
+            pty.write(PAGE_DOWN);
+            w.wait_screen("the next page", LONG, |s| s != before);
+        }
+        assert!(
+            !at_end(&w.screen()),
+            "one page short of the end: {}",
+            w.screen()
+        );
+        let mut batch = PAGE_DOWN.to_vec();
+        batch.extend_from_slice(b"yes\r");
+        pty.write(&batch);
+        w.wait_screen("the refusal", LONG, |s| {
+            s.contains("yes refused") || !pending(&w)
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            pending(&w),
+            "TUI-01 R1: a yes pending when the last page was flushed completed decision {decision}"
+        );
+        let refused = w.screen();
+        assert!(
+            refused.contains("[y/N]") && refused.contains("it was not on screen"),
+            "the refusal shows in the open decision prompt: {refused}"
+        );
+        assert!(
+            flat(&refused).contains("could imitate it"),
+            "the last page is on the screen: {refused}"
+        );
+        pty.write(b"yes\r");
+        wait_for("the decision completed", LONG, || !pending(&w));
+        pty.write(b"q");
+        assert_eq!(tui.wait(LONG).code(), Some(0), "{}", tail(&pty));
         assert_no_canary(&pty.transcript());
     }
 

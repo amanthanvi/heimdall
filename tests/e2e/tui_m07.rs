@@ -743,13 +743,19 @@ mod pty {
             }
         }
 
-        /// `heimdall tui` on `pty`, with only the frame dump added to the environment.
-        fn tui(&self, pty: &Pty) -> Proc {
+        /// `heimdall tui` on `pty`, with the frame dump and `extra` (a TUI test hook) added
+        /// to the environment.
+        fn tui_with(&self, pty: &Pty, extra: &[(&str, &str)]) -> Proc {
             let mut env = self.env();
             env.push((
                 "HEIMDALL_TEST_TUI_SCREEN".into(),
                 self.screen_file().into_os_string(),
             ));
+            env.extend(
+                extra
+                    .iter()
+                    .map(|(k, v)| (OsString::from(k), OsString::from(v))),
+            );
             pty.start(&env, &self.home, &[OsString::from(bin()), "tui".into()])
         }
 
@@ -769,7 +775,12 @@ mod pty {
         /// Start the TUI and wait until the listing of `n` destinations and the
         /// static pass are on the screen.
         fn started(&self, pty: &Pty, n: usize) -> Proc {
-            let p = self.tui(pty);
+            self.started_with(pty, n, &[])
+        }
+
+        /// As [`World::started`], with `extra` added to the TUI's environment.
+        fn started_with(&self, pty: &Pty, n: usize, extra: &[(&str, &str)]) -> Proc {
+            let p = self.tui_with(pty, extra);
             self.wait_screen("the first frame", LONG, |s| s.contains("Overview"));
             self.wait_screen("the runtime's listing", LONG, |s| {
                 s.contains("Runtime: connected")
@@ -2038,6 +2049,18 @@ mod pty {
         /// `access ensure` for it is refused, `work_stopped`).
         #[test]
         fn stop_menu_yes() {
+            stop_menu_case(&[]);
+        }
+
+        /// ⟨TUI-01, rulings 16 and 18⟩ The same case with the main loop's idle take of
+        /// pending resizes skipped (`HEIMDALL_TEST_TUI_HOLD_RESIZE`, debug builds): only the
+        /// key batch's own take, right before it acts, can count the round trip.
+        #[test]
+        fn stop_menu_yes_with_the_resize_count_held_past_the_settle() {
+            stop_menu_case(&[("HEIMDALL_TEST_TUI_HOLD_RESIZE", "until_next_batch")]);
+        }
+
+        fn stop_menu_case(extra: &[(&str, &str)]) {
             const NAME: &str = "the stop menu's yes";
             const WORK: &str = "m07-roundtrip";
             const ACTION: &str = "Stop work m07-roundtrip: access only it uses ends now";
@@ -2067,7 +2090,7 @@ mod pty {
                 w.cli_diagnostics(&baseline)
             );
             let pty = Pty::open(40, 120);
-            let mut tui = w.started(&pty, w.destination_count());
+            let mut tui = w.started_with(&pty, w.destination_count(), extra);
             let open = format!("s2\r{WORK}\r");
             pty.write(open.as_bytes());
             for attempt in 1..=ATTEMPTS {

@@ -3609,6 +3609,96 @@
    "state": "intended"
   },
   {
+   "id": "LIM-240",
+   "doc": "docs/user/limitations.md",
+   "text": "The TUI runs only as the foreground job of its terminal.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "TUI-01 F2: the orchestrator's W-RC1 ruling 23 of 2026-12-04 on the independent review of W-RC1b (f) (the TUI acts only as the foreground process group of its controlling terminal, tcgetpgrp(fd) == getpgrp(), checked at start and before each key batch; Windows unchanged); crates/heimdall/src/tui/term.rs foreground, crates/heimdall/src/tui/mod.rs run and event_loop"
+    },
+    {
+     "note": "the start refusal is exercised by e2e_tui_m02 pty::tui_refuses_a_terminal_it_does_not_control_or_a_background_start (no controlling terminal; a background process group); the per-batch check has no end-to-end test"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-241",
+   "doc": "docs/user/limitations.md",
+   "text": "On Linux and macOS, `heimdall tui` (and a bare `heimdall` on a terminal) refuses to start, with a usage error (exit 2), when that terminal is not the controlling terminal of its session or when it is started in the background.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "TUI-01 F2: the orchestrator's W-RC1 ruling 23 of 2026-12-04 on the independent review of W-RC1b (f) (the TUI acts only as the foreground process group of its controlling terminal, tcgetpgrp(fd) == getpgrp(), checked at start and before each key batch; Windows unchanged); crates/heimdall/src/tui/term.rs foreground, crates/heimdall/src/tui/mod.rs run and event_loop"
+    },
+    {
+     "note": "the start refusal is exercised by e2e_tui_m02 pty::tui_refuses_a_terminal_it_does_not_control_or_a_background_start (no controlling terminal; a background process group); the per-batch check has no end-to-end test"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-242",
+   "doc": "docs/user/limitations.md",
+   "text": "It does not use keys read while it is not the foreground job.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "TUI-01 F2: the orchestrator's W-RC1 ruling 23 of 2026-12-04 on the independent review of W-RC1b (f) (the TUI acts only as the foreground process group of its controlling terminal, tcgetpgrp(fd) == getpgrp(), checked at start and before each key batch; Windows unchanged); crates/heimdall/src/tui/term.rs foreground, crates/heimdall/src/tui/mod.rs run and event_loop"
+    },
+    {
+     "note": "the start refusal is exercised by e2e_tui_m02 pty::tui_refuses_a_terminal_it_does_not_control_or_a_background_start (no controlling terminal; a background process group); the per-batch check has no end-to-end test"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-243",
+   "doc": "docs/user/limitations.md",
+   "text": "Only the foreground job is told about a resize, and the TUI must see every resize to know what is on the screen.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "TUI-01 F2: the orchestrator's W-RC1 ruling 23 of 2026-12-04 on the independent review of W-RC1b (f) (the TUI acts only as the foreground process group of its controlling terminal, tcgetpgrp(fd) == getpgrp(), checked at start and before each key batch; Windows unchanged); crates/heimdall/src/tui/term.rs foreground, crates/heimdall/src/tui/mod.rs run and event_loop"
+    },
+    {
+     "note": "the start refusal is exercised by e2e_tui_m02 pty::tui_refuses_a_terminal_it_does_not_control_or_a_background_start (no controlling terminal; a background process group); the per-batch check has no end-to-end test"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-250",
+   "doc": "docs/user/limitations.md",
+   "text": "Keys still waiting to be read when the TUI draws a new page of a confirmation, or its first frame after a resize or after it was stopped and continued, count as typed before that frame.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "TUI-01 (b) and (c): the orchestrator's W-RC1 ruling 25 of 2026-12-04 on the final scoped re-check's R1 and R2 (one predicate, invalidating_flush: a flush is invalidating when a resize or a continue (SIGCONT, blocked and taken like SIGWINCH) was taken since the previous flush, or the frame showed more of a guarded prompt; every guarded key pending at such a flush is refused with the existing notice); crates/heimdall/src/tui/mod.rs event_loop, crates/heimdall/src/tui/winch.rs, crates/heimdall/src/tui/model.rs coverage_growths"
+    },
+    {
+     "note": "exercised by e2e_tui_m02 pty::decision_yes_pending_when_its_last_page_is_flushed_is_refused (a new page), pty::decision_modal_yes_after_a_stop_a_resize_under_the_shell_and_fg_is_refused (a stop and fg) and pty::decision_modal_yes_queued_with_a_resize_while_the_loop_is_idle (a resize)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-251",
+   "doc": "docs/user/limitations.md",
+   "text": "A confirmation answer among them is refused, and the prompt asks you to answer again.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "TUI-01 (b) and (c): the orchestrator's W-RC1 ruling 25 of 2026-12-04 on the final scoped re-check's R1 and R2 (one predicate, invalidating_flush: a flush is invalidating when a resize or a continue (SIGCONT, blocked and taken like SIGWINCH) was taken since the previous flush, or the frame showed more of a guarded prompt; every guarded key pending at such a flush is refused with the existing notice); crates/heimdall/src/tui/mod.rs event_loop, crates/heimdall/src/tui/winch.rs, crates/heimdall/src/tui/model.rs coverage_growths"
+    },
+    {
+     "note": "exercised by e2e_tui_m02 pty::decision_yes_pending_when_its_last_page_is_flushed_is_refused (a new page), pty::decision_modal_yes_after_a_stop_a_resize_under_the_shell_and_fg_is_refused (a stop and fg) and pty::decision_modal_yes_queued_with_a_resize_while_the_loop_is_idle (a resize)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
    "id": "RN-001",
    "doc": "docs/release-notes/v1-candidate.md",
    "text": "Every section below is filled from records at the candidate build.",

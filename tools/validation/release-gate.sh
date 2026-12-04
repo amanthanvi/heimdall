@@ -293,8 +293,9 @@ done
 # ⟨M07 W9; M07-W9-R04⟩ The TUI's own test hooks (tui/mod.rs `test_hooks`: the screen dump and
 # the panic after the first frame) are read with the launch variables, before the terminal
 # check, but are in neither LAUNCH_ENV nor ALL_ENV: probe each through the no-terminal `tui`,
-# and check the screen file was never written.
-for v in HEIMDALL_TEST_TUI_SCREEN HEIMDALL_TEST_TUI_PANIC; do
+# and check the screen file was never written. ⟨TUI-01, ruling 25⟩ The resize hold and the
+# one-key read (any value: a release build refuses it before parsing it) the same way.
+for v in HEIMDALL_TEST_TUI_SCREEN HEIMDALL_TEST_TUI_PANIC HEIMDALL_TEST_TUI_HOLD_RESIZE HEIMDALL_TEST_TUI_READ; do
     grep -q "\"${v}\"" crates/heimdall/src/tui/mod.rs || {
         echo "release-gate: ${v} is not a constant of crates/heimdall/src/tui/mod.rs"
         status=1

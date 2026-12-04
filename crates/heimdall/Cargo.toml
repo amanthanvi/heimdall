@@ -94,6 +94,10 @@ iroh = ["heimdall-runtime/iroh"]
 # through rustix's safe wrappers (workspace-pinned), never through crossterm's event
 # source or `terminal::size()` (prototypes/rust/REPORT.md §5, §9 K16).
 rustix = { workspace = true, features = ["event", "termios"] }
+# ⟨TUI-01, ruling 18⟩ `tui::winch`: SIGWINCH's mask and no-op handler, `sigpending`/`sigwait`
+# (Linux) and the `EVFILT_SIGNAL` kqueue (macOS), which rustix wraps only as unsafe runtime
+# calls. The workspace pin, already in the lock through tokio.
+libc = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

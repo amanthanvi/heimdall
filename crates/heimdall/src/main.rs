@@ -71,6 +71,11 @@ fn main() -> std::process::ExitCode {
             return cli::parse_failure(&e, cli::json_requested(&argv)).into();
         }
     };
+    // ⟨TUI-01, rulings 18 and 25⟩ SIGWINCH's and SIGCONT's mask and disposition
+    // (`tui::winch`), before any thread
+    // exists: the command thread below and every thread after it (the TUI's worker, a
+    // runtime's, a log writer's) inherit the mask from this one. Parsing creates no thread.
+    tui::winch::prepare_process(cli::opens_tui(&args));
     // ⟨M07 W10, job 77⟩ The command runs on a thread of its own with an explicit stack
     // (`MAIN_STACK_BYTES`), never on the process main thread: Windows gives that thread 1 MiB,
     // and `service run` polls the whole runtime (every session and request) on the thread that

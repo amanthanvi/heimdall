@@ -458,6 +458,29 @@ pub(crate) fn runs_real_tree(level: ProbeLevel) -> bool {
     )
 }
 
+thread_local! {
+    /// ⟨TUI-01, ruling 25 (c)⟩ How many times a frame has shown a guarded prompt more than
+    /// the frame before ([`coverage_growths`]). One per thread: the draw path and the model
+    /// share the main loop's thread, and each unit test has its own.
+    static COVERAGE_GROWTHS: Cell<u64> = const { Cell::new(0) };
+}
+
+/// ⟨TUI-01, ruling 25 (c)⟩ A count that advances whenever a frame increases what is shown
+/// of a guarded prompt ([`Seen`], [`Sight`]): a frame that first draws one (after a frame
+/// that did not), first draws more of its content's rows ([`Reading::record`]), or first
+/// draws another probe level in full. Keys that were already written when such a frame was
+/// flushed were typed before it, so the main loop compares this count around each draw
+/// (`tui::event_loop`, `invalidating_flush`). A redraw that only echoes typing or updates
+/// a status shows nothing more of any prompt and leaves it unchanged.
+#[must_use]
+pub(crate) fn coverage_growths() -> u64 {
+    COVERAGE_GROWTHS.with(Cell::get)
+}
+
+fn coverage_grew() {
+    COVERAGE_GROWTHS.with(|c| c.set(c.get().wrapping_add(1)));
+}
+
 /// What a frame showed of a confirmation's content (written by the view).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Drawn {
@@ -512,15 +535,19 @@ impl Reading {
         }
         // ⟨M07⟩ Rows count as read only from the top down: a frame that starts below the
         // rows read so far (a jump to the end) adds nothing.
-        let read = match self.covered.get() {
+        let before = match self.covered.get() {
             Some((c, t, rows)) if c == content && t == total => rows,
             _ => 0,
         };
-        let read = if viewport > 0 && scroll <= read {
-            read.max(scroll.saturating_add(viewport).min(total))
+        let read = if viewport > 0 && scroll <= before {
+            before.max(scroll.saturating_add(viewport).min(total))
         } else {
-            read
+            before
         };
+        // ⟨ruling 25 (c)⟩ This frame shows rows of the content no frame had shown.
+        if read > before {
+            coverage_grew();
+        }
         self.covered.set(Some((content, total, read)));
     }
 
@@ -637,8 +664,15 @@ pub(crate) struct Seen {
 }
 
 impl Seen {
-    /// The view's report of frame `frame`.
+    /// The view's report of frame `frame`. ⟨ruling 25 (c)⟩ A frame that draws the
+    /// confirmation when the frame before it (or an earlier report of the same frame) did
+    /// not shows more of it ([`coverage_growths`]).
     pub(crate) fn report(&self, frame: u64, shown: Shown) {
+        let (at, was) = self.last.get();
+        let continued = was == Shown::Drawn && (at == frame || at.saturating_add(1) == frame);
+        if shown == Shown::Drawn && !continued {
+            coverage_grew();
+        }
         self.last.set((frame, shown));
     }
 
@@ -753,8 +787,12 @@ impl Sight {
         levels: impl IntoIterator<Item = usize>,
     ) {
         if let Some(seen) = self.seen_of(alias) {
-            self.levels
-                .set(levels.into_iter().fold(0, |bits, i| bits | level_bit(i)));
+            let bits = levels.into_iter().fold(0, |bits, i| bits | level_bit(i));
+            // ⟨ruling 25 (c)⟩ A level drawn in full that the last report did not draw.
+            if shown == Shown::Drawn && bits & !self.levels.get() != 0 {
+                coverage_grew();
+            }
+            self.levels.set(bits);
             seen.report(frame, shown);
         }
     }

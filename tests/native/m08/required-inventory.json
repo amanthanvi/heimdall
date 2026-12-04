@@ -6925,7 +6925,8 @@
           "pty::roundtrip_resize_before_redraw_triggers_nothing::network_probe_enter",
           "pty::roundtrip_resize_before_redraw_triggers_nothing::operation_cancel_x",
           "pty::roundtrip_resize_before_redraw_triggers_nothing::settings_pause_yes",
-          "pty::roundtrip_resize_before_redraw_triggers_nothing::stop_menu_yes"
+          "pty::roundtrip_resize_before_redraw_triggers_nothing::stop_menu_yes",
+          "pty::roundtrip_resize_before_redraw_triggers_nothing::stop_menu_yes_with_the_resize_count_held_past_the_settle"
         ]
       }
     },
@@ -8101,6 +8102,10 @@
       "macos"
     ],
     "e2e_tui_m07::pty::roundtrip_resize_before_redraw_triggers_nothing::stop_menu_yes": [
+      "linux",
+      "macos"
+    ],
+    "e2e_tui_m07::pty::roundtrip_resize_before_redraw_triggers_nothing::stop_menu_yes_with_the_resize_count_held_past_the_settle": [
       "linux",
       "macos"
     ],
@@ -10388,5 +10393,5 @@
     "linux",
     "windows"
   ],
-  "sources_sha256": "8c1c77cfb8b4f01f1bf8259550fb537203aa2ee693d875957eeef43d916f3bda"
+  "sources_sha256": "7b3e4cb2183329f9f0d051e6b197e2d2e503d86b8dbc053768a7c4737d217b7b"
 }

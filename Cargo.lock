@@ -1481,6 +1481,7 @@ dependencies = [
  "heimdall-support",
  "heimdall-testkit",
  "heimdall-wsl",
+ "libc",
  "proptest",
  "ratatui",
  "rusqlite",

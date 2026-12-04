@@ -171,6 +171,40 @@ pub(crate) fn size() -> io::Result<Size> {
     }
 }
 
+/// ⟨TUI-01, ruling 23 F2⟩ Why the TUI's terminal does not let it act: stdin or stdout is not
+/// its controlling terminal (or it has none).
+#[cfg(unix)]
+pub(crate) const NOT_CONTROLLING: &str = "the TUI needs its terminal to be the controlling terminal of its session (a terminal passed without one does not report resizes to it)";
+/// ⟨TUI-01, ruling 23 F2⟩ Why the TUI does not act: it is not the foreground job of its
+/// controlling terminal.
+#[cfg(unix)]
+pub(crate) const NOT_FOREGROUND: &str = "the TUI needs to be the foreground job of its terminal (run it without '&', or bring it back with 'fg')";
+
+/// ⟨TUI-01, ruling 23 F2⟩ Whether the TUI's process group is the foreground process group of
+/// the controlling terminal on both stdin and stdout (`tcgetpgrp(fd) == getpgrp()`). The
+/// kernel sends SIGWINCH only to a controlling terminal's foreground group, so only then is
+/// every resize counted ([`super::winch`]). `Err` says why not: `ENOTTY` is a terminal that
+/// is not the session's controlling terminal (or no controlling terminal at all); any other
+/// answer (another group, no foreground group) is not the foreground job.
+///
+/// # Errors
+/// The reason, [`NOT_CONTROLLING`] or [`NOT_FOREGROUND`].
+#[cfg(unix)]
+pub(crate) fn foreground() -> Result<(), &'static str> {
+    let me = rustix::process::getpgrp();
+    for group in [
+        rustix::termios::tcgetpgrp(io::stdin()),
+        rustix::termios::tcgetpgrp(io::stdout()),
+    ] {
+        match group {
+            Ok(g) if g == me => {}
+            Err(rustix::io::Errno::NOTTY) => return Err(NOT_CONTROLLING),
+            _ => return Err(NOT_FOREGROUND),
+        }
+    }
+    Ok(())
+}
+
 /// Whether `e` means the terminal is gone (a hang-up seen as `EIO`, `ENXIO`, a broken
 /// pipe or end of file).
 #[must_use]
@@ -275,15 +309,22 @@ pub(crate) enum Input {
 #[cfg(unix)]
 pub(crate) struct Reader {
     decoder: super::keys::Decoder,
+    /// ⟨TUI-01, ruling 25⟩ The test hook `HEIMDALL_TEST_TUI_READ=one_key` (debug builds):
+    /// one key per read, the rest kept in `queued` for the next reads.
+    one_key: bool,
+    queued: std::collections::VecDeque<Key>,
 }
 
 #[cfg(unix)]
 impl Reader {
-    /// A reader of stdin.
+    /// A reader of stdin; `one_key` returns one key per read (a test hook, module docs of
+    /// `tui`).
     #[must_use]
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(one_key: bool) -> Self {
         Self {
             decoder: super::keys::Decoder::new(),
+            one_key,
+            queued: std::collections::VecDeque::new(),
         }
     }
 
@@ -292,6 +333,19 @@ impl Reader {
     /// # Errors
     /// `poll` or `read` fails other than by a hang-up or an interruption.
     pub(crate) fn next(&mut self, timeout: Duration) -> io::Result<Input> {
+        if let Some(key) = self.queued.pop_front() {
+            return Ok(Input::Keys(vec![key]));
+        }
+        Ok(match self.read(timeout)? {
+            Input::Keys(mut keys) if self.one_key && keys.len() > 1 => {
+                self.queued.extend(keys.drain(1..));
+                Input::Keys(keys)
+            }
+            other => other,
+        })
+    }
+
+    fn read(&mut self, timeout: Duration) -> io::Result<Input> {
         use rustix::event::{PollFd, PollFlags, Timespec, poll};
         use rustix::io::Errno;
         let wait = if self.decoder.has_pending() {
@@ -337,9 +391,10 @@ pub(crate) struct Reader;
 
 #[cfg(windows)]
 impl Reader {
-    /// A reader of the console.
+    /// A reader of the console (one key per read already: `one_key` changes nothing).
     #[must_use]
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(one_key: bool) -> Self {
+        let _ = one_key;
         Self
     }
 
