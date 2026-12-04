@@ -687,7 +687,7 @@
   {
    "id": "LIM-207",
    "doc": "docs/user/limitations.md",
-   "text": "A removal holds (`registry_line_damaged`) only when Heimdall's marked line is missing and an unmarked copy is there, because Heimdall cannot tell its own cut line from yours.",
+   "text": "A removal holds (`registry_line_damaged`) when Heimdall's marked line is missing and an unmarked copy is there, because Heimdall cannot tell its own cut line from yours.",
    "kind": "behaviour",
    "basis": [
     {
@@ -699,6 +699,18 @@
     },
     {
      "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 (re-check of B8, findings 4 and 5: an explicit removal removes only Heimdall's marked line and names every identical unmarked line it leaves; no marked line and an unmarked copy holds; a removal reconcile reads the marked line absent as removed) and ruling 19 (the same contract and code path for a rollback); ADR-0008 D5 §6.8"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-233",
+   "doc": "docs/user/limitations.md",
+   "text": "It also holds, and leaves the line as it is, when a line still carries Heimdall's marker but was edited, for example its options.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 23 of 2026-12-04, finding E4 (crates/registry/src/post_image.rs post_image_without: a line that contains the marker but is not Heimdall's line is MarkerLineDiffers, held registry_line_damaged)"
     }
    ],
    "state": "intended"

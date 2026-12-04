@@ -65,8 +65,10 @@ Short, and meant to be read once.
   line by file and line number; delete it by hand if it is not yours. The doctor's finding is
   what the removal saw on that date: `heimdall doctor` does not check the server for the line
   again. A removal holds
-  (`registry_line_damaged`) only when Heimdall's marked line is missing and an unmarked copy is
-  there, because Heimdall cannot tell its own cut line from yours. If the copy is a cut copy of
+  (`registry_line_damaged`) when Heimdall's marked line is missing and an unmarked copy is
+  there, because Heimdall cannot tell its own cut line from yours. It also holds, and leaves the
+  line as it is, when a line still carries Heimdall's marker but was edited, for example its
+  options. If the copy is a cut copy of
   Heimdall's line, delete it and run `heimdall enroll remove <enrollment>`; if it is your own
   line, keep it and run `heimdall enroll abandon <enrollment>`. A removal that finds the file
   over its 128 KiB limit is held the same way (`registry_not_rewritable`), and an enrollment

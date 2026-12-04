@@ -253,7 +253,10 @@ GS=$T/gshim; mkdir -p "$GS"
 printf '#!/bin/sh\ncase "$1" in -s) echo Linux ;; *) exec /usr/bin/uname "$@" ;; esac\n' >"$GS/uname"
 printf '#!/bin/sh\ncase "$1" in group) cat "%s/group" ;; passwd) cat "%s/passwd" ;; *) exit 2 ;; esac\n' "$GS" "$GS" >"$GS/getent"
 chmod 0755 "$GS/uname" "$GS/getent"
-G1=$T/grp-ok; mkdir -p "$G1"; chmod 0775 "$G1"; ggid=$(ls -ldn "$G1" | awk '{ print $4 }')
+# The directory's group is set to this user's primary group explicitly: under /tmp on macOS a
+# new directory takes its parent's group (wheel, gid 0), which the passwd shim also gives root
+# (ruling 22: the case then saw a second member and failed under TMPDIR=/tmp).
+G1=$T/grp-ok; mkdir -p "$G1"; chgrp "$(id -g)" "$G1"; chmod 0775 "$G1"; ggid=$(ls -ldn "$G1" | awk '{ print $4 }')
 printf 'mygroup:*:%s:\n' "$ggid" >"$GS/group"
 printf '%s:*:%s:%s::/nonexistent:/bin/sh\nroot:*:0:0::/root:/bin/sh\n' "$(id -un)" "$(id -u)" "$ggid" >"$GS/passwd"
 PATH="$GS:$PATH" sh "$T/a1/install.sh" --prefix "$G1/p" >"$T/ou-g1" 2>&1; rc=$?
@@ -385,6 +388,36 @@ HM_INSTALL_TEST_STOP_AFTER=r2 sh "$T/a2/install.sh" --prefix "$B8" --rollback >/
 chmod 0757 "$B8/.heimdall.swap"; ln -s "$T/victim3" "$B8/heimdall.previous.tmp"
 sh "$T/a1/install.sh" --prefix "$B8" >"$T/ou-b7o" 2>&1; rc=$?
 check "B7 ordering: the spare refusal leaves a staging link in place too" '[ "$rc" = 1 ] && grep -q "heimdall.swap can be written by other accounts" "$T/ou-b7o" && [ -L "$B8/heimdall.previous.tmp" ] && ! grep -q "removed a symbolic link" "$T/ou-b7o"'
+
+# --- W-RC1 E2: the spare copy is always checked, even when it equals the installed
+# executable, and it is hashed once: that one value decides discard or promotion.
+# (a) The spare is a separate copy equal to heimdall (a rollback stopped before its replace,
+# its hard link replaced by a copy) and others may write it: refused before anything moves.
+E2=$T/prefix-e2
+sh "$T/a1/install.sh" --prefix "$E2" >/dev/null 2>&1
+sh "$T/a2/install.sh" --prefix "$E2" >/dev/null 2>&1
+HM_INSTALL_TEST_STOP_AFTER=r1 sh "$T/a2/install.sh" --prefix "$E2" --rollback >/dev/null 2>&1
+rm -f "$E2/.heimdall.swap"; cp -p "$E2/heimdall" "$E2/.heimdall.swap"; chmod 0757 "$E2/.heimdall.swap"
+# shellcheck disable=SC2034  # read inside check's eval
+e2before=$(cd "$E2" && for f in $(ls -A | sort); do printf '%s=%s ' "$f" "$(sha "$f")"; done)
+sh "$T/a2/install.sh" --prefix "$E2" >"$T/ou-e2" 2>&1; rc=$?
+# shellcheck disable=SC2034  # read inside check's eval
+e2after=$(cd "$E2" && for f in $(ls -A | sort); do printf '%s=%s ' "$f" "$(sha "$f")"; done)
+check "W-RC1 E2: a spare equal to heimdall that others may write is refused; nothing moves" '[ "$rc" = 1 ] && grep -q "heimdall.swap can be written by other accounts" "$T/ou-e2" && [ "$e2before" = "$e2after" ] && [ -e "$E2/.heimdall.swap" ]'
+# (b) A sha256sum shim answers the real digest for the spare's first read and a different one
+# for any later read. With one hash, the equal spare is discarded and heimdall.previous keeps
+# v1; a second read would promote the spare over it.
+E2S=$T/e2shim; mkdir -p "$E2S"
+if command -v sha256sum >/dev/null 2>&1; then e2real=$(command -v sha256sum); else e2real="$(command -v shasum) -a 256"; fi
+printf '#!/bin/sh\nfor f in "$@"; do :; done\ncase "$f" in */.heimdall.swap) if [ -e "%s/seen" ]; then echo "%s  $f"; exit 0; fi; : >"%s/seen" ;; esac\nexec %s "$f"\n' \
+    "$E2S" "$(printf '0%.0s' $(seq 64))" "$E2S" "$e2real" >"$E2S/sha256sum"
+chmod 0755 "$E2S/sha256sum"
+E2B=$T/prefix-e2b
+sh "$T/a1/install.sh" --prefix "$E2B" >/dev/null 2>&1
+sh "$T/a2/install.sh" --prefix "$E2B" >/dev/null 2>&1
+HM_INSTALL_TEST_STOP_AFTER=r1 sh "$T/a2/install.sh" --prefix "$E2B" --rollback >/dev/null 2>&1
+PATH="$E2S:$PATH" sh "$T/a2/install.sh" --prefix "$E2B" >"$T/ou-e2b" 2>&1; rc=$?
+check "W-RC1 E2: one digest of the spare drives both decisions (a later read cannot turn discard into promotion)" '[ "$rc" = 0 ] && [ "$("$E2B/heimdall")" = "heimdall 2.0.0" ] && [ "$("$E2B/heimdall.previous")" = "heimdall 1.0.0" ] && [ ! -e "$E2B/.heimdall.swap" ] && grep -q "had not replaced anything yet" "$T/ou-e2b"'
 
 echo "install-selftest: $([ $bad = 0 ] && echo PASS || echo FAIL)"
 exit $bad

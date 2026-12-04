@@ -195,12 +195,24 @@ RUN_LIB='
     # - build=unknown (a manual run with no recorded identity): the target runs on a scratch
     #   corpus, work/corpus-unstamped/<target>, made afresh from the seeds (origin seed); the
     #   saved corpus and its stamp are not touched, and no build is stamped.
+    # Every step of a reset is checked on its own (review W-RC1 E3; errexit does not cover the
+    # left side of && or ||): a step that fails ends the job with exit 2 before the target
+    # runs, with no new stamp. ⟨ruling 24⟩ It appends one results line,
+    # "<target> corpus-reset-failed <time> build=<id>", which no count reads as a run and which
+    # the report shows as not run, never converged.
+    reset_fail() {
+        echo "run-campaign: $name: could not $1; the target is not run" >&2
+        echo "$name corpus-reset-failed $(date -u +%Y-%m-%dT%H:%M:%SZ) build=$build" >>$out/results.txt ||
+            { echo "run-campaign: $name: could not record the failed reset in results.txt either; the target is not run" >&2; exit 2; }
+        exit 2
+    }
     # prepare_corpus NAME sets cdir (the corpus directory) and origin.
     prepare_corpus() {
         local name=$1 meta=$V/work/corpus-meta line sb= so=
         if [ "$build" = unknown ]; then
             cdir=$V/work/corpus-unstamped/$name; origin=seed
-            rm -rf "$cdir" && mkdir -p "$cdir"
+            rm -rf "$cdir" || reset_fail "remove the scratch corpus"
+            mkdir -p "$cdir" || reset_fail "make the scratch corpus"
             echo "run-campaign: $name: build=unknown: a scratch corpus from the seeds; the saved corpus and its stamp are not touched"
         else
             cdir=$V/work/corpus/$name
@@ -213,19 +225,26 @@ RUN_LIB='
                 origin=$so
             elif [ -n "$sb" ] && [ -d "$cdir" ] && [ "${HM_FUZZ_KEEP_CORPUS:-}" = "$name" ]; then
                 origin=kept-from:$sb
-                printf "build=%s origin=%s\n" "$build" "$origin" >"$meta/.$name.tmp" && mv -f "$meta/.$name.tmp" "$meta/$name"
+                printf "build=%s origin=%s\n" "$build" "$origin" >"$meta/.$name.tmp" || reset_fail "write the stamp"
+                mv -f "$meta/.$name.tmp" "$meta/$name" || reset_fail "write the stamp"
                 echo "run-campaign: $name: HM_FUZZ_KEEP_CORPUS=$name: build $build keeps the corpus of build $sb (item-4 restart only)"
             else
                 [ "${HM_FUZZ_KEEP_CORPUS:-}" != "$name" ] || echo "run-campaign: $name: HM_FUZZ_KEEP_CORPUS=$name: no stamped corpus to keep"
-                rm -f "$meta/$name" && rm -rf "$cdir" && mkdir -p "$cdir" "$meta"
+                rm -f "$meta/$name" || reset_fail "remove the stamp"
+                rm -rf "$cdir" || reset_fail "remove the old corpus"
+                mkdir -p "$cdir" "$meta" || reset_fail "make the corpus directory"
                 origin=seed
-                printf "build=%s origin=%s\n" "$build" "$origin" >"$meta/.$name.tmp" && mv -f "$meta/.$name.tmp" "$meta/$name"
+                printf "build=%s origin=%s\n" "$build" "$origin" >"$meta/.$name.tmp" || reset_fail "write the stamp"
+                mv -f "$meta/.$name.tmp" "$meta/$name" || reset_fail "write the stamp"
                 echo "run-campaign: $name: build $build: no corpus of this build; it starts from the seeds"
             fi
-            mkdir -p "$cdir"
+            mkdir -p "$cdir" || reset_fail "make the corpus directory"
         fi
-        # New seeds join a kept corpus too (cp never replaces a file).
-        [ ! -d "$S/fuzz/seeds/$name" ] || find "$S/fuzz/seeds/$name" -maxdepth 1 -type f -exec cp --update=none -t "$cdir/" {} +
+        # New seeds join a kept corpus too. ⟨ruling 25, R7⟩ A file with a seed name is overwritten, so a
+        # retry replaces a partial copy, and a failed copy is a failed reset.
+        if [ -d "$S/fuzz/seeds/$name" ]; then
+            find "$S/fuzz/seeds/$name" -maxdepth 1 -type f -exec cp -f -t "$cdir/" {} + || reset_fail "copy the seeds"
+        fi
         echo "run-campaign: $name: corpus origin: $origin"
     }
     # run_one TARGET:MAX_LEN SECONDS (the self-test'"'"'s HM_FUZZ_TEST_STOP_AFTER=corpus stops it
@@ -449,6 +468,10 @@ report)
         for t in $TARGETS; do
             name=${t%%:*}
             if grep -q "^$name:" /vol/work/out/build-failures.txt 2>/dev/null; then echo "$name: NOT BUILT on this tree (its last result below is from an earlier tree)"; bad=1; fi
+            # ⟨ruling 24⟩ The latest line for the target is a failed corpus reset: not run.
+            case "$(grep "^$name " /vol/work/out/results.txt 2>/dev/null | tail -1)" in
+                "$name corpus-reset-failed "*) echo "$name: NOT RUN: its corpus reset failed (results.txt corpus-reset-failed); not converged"; bad=1; continue ;;
+            esac
             [ -f "/vol/work/out/$name.log" ] || { echo "$name: not run"; continue; }
             last=$(grep "^$name exit" /vol/work/out/results.txt | tail -1 || true)
             cov=$(grep -E "^#[0-9]+.*cov: " "/vol/work/out/$name.log" | tail -1 | sed -E "s/.*(cov: [0-9]+ ft: [0-9]+ corp: [^ ]+).*/\1/" || true)

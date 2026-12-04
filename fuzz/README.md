@@ -99,6 +99,10 @@ bound or invariant, so a violation is a crash the campaign reports (ADR-0014 §2
     `results.txt` line carries it as `corpus=<origin>` before `build=`. The fuzz record states
     it per run; a kept corpus is valid only for an item-4 restart. The volume-wide
     `work/corpus-build` and `work/corpus-origin` of the first W-RC1 fix are no longer read.
+    A corpus reset that fails (a step that cannot remove or write) ends that target with exit
+    2, writes no new stamp and appends `<target> corpus-reset-failed <time> build=<id>` to
+    `results.txt`; no count reads it as a run, and `report` shows the target as not run, never
+    converged (W-RC1 rulings 23 and 24).
     `fuzz/run-campaign-selftest.sh` checks the refusals, the per-target corpus rule, the keep
     option and the stamp format with no container (its `HM_FUZZ_TEST_STOP_AFTER=corpus` runs
     `run_one` up to the fuzzer).

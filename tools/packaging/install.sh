@@ -284,11 +284,19 @@ for p in "$cur" "$prev"; do
     fi
 done
 # W-RC1-B7-BEGIN
-# A spare copy an interrupted rollback left (see below) becomes an executable name unless it
-# is the same as the installed executable, so it is checked as one first (review M09-W-RC1
-# B7): another account may still be able to write it. Refused, it is left where it is.
-if [ -f "$swap" ] && [ ! -L "$swap" ] && ! { [ -f "$cur" ] && [ "$(sha "$cur")" = "$(sha "$swap")" ]; }; then
+# A spare copy an interrupted rollback left (see below) may become an executable name, so it
+# is always checked as one first (reviews M09-W-RC1 B7 and E2): another account may still be
+# able to write it. Refused, it is left where it is. Only then is it hashed, once: that one
+# value decides below whether it is discarded or promoted.
+swap_same=
+if [ -f "$swap" ] && [ ! -L "$swap" ]; then
     secure_entry "$swap" executable
+    swap_sum=$(sha "$swap"); [ -n "$swap_sum" ] || die "cannot read $swap. Nothing was changed."
+    swap_same=no
+    if [ -f "$cur" ]; then
+        cur_sum=$(sha "$cur"); [ -n "$cur_sum" ] || die "cannot read $cur. Nothing was changed."
+        [ "$cur_sum" != "$swap_sum" ] || swap_same=yes
+    fi
 fi
 # W-RC1-B7-END
 for p in "$new" "$swap" "$prev.tmp"; do
@@ -304,12 +312,12 @@ done
 # happened yet: the previous executable is still in place under its own name, and the spare
 # copy is just removed. Otherwise the replace happened, and the spare copy becomes the
 # previous executable.
-if [ -f "$swap" ]; then
-    if [ -f "$cur" ] && [ "$(sha "$cur")" = "$(sha "$swap")" ]; then
+if [ -n "$swap_same" ]; then
+    if [ "$swap_same" = yes ]; then
         rm -f -- "$swap"
         say "undid an interrupted rollback that had not replaced anything yet: $cur and $prev are as they were"
     else
-        # (Checked as an executable above, before anything was removed.)
+        # (Checked as an executable and hashed above, before anything was removed.)
         mv -f -- "$swap" "$prev"
         say "finished an interrupted rollback: the executable it replaced is kept as $prev"
     fi

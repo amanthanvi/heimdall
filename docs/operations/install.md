@@ -48,7 +48,9 @@ write access that the mode bits do not show (`chmod -N <path>` on macOS or `setf
 on Linux removes it). A path with a newline or another control character in it is refused.
 The script checks this before it runs or writes anything there, and refuses otherwise; on
 Windows it checks the newly unpacked executable and helper the same way before it puts them in
-place. Do not reach the prefix through a symbolic link that sits in a directory
+place. On Windows a directory whose access rules let another account write into new items
+created under it is refused too; a drive root chosen as the prefix usually has such a rule
+(`C:\` grants it to Authenticated Users), so choose a directory below it. Do not reach the prefix through a symbolic link that sits in a directory
 another account can write: the script checks the path as you give it and as it resolves, but
 not the directory of every link on the way. If files
 left by an earlier install as root (or from an elevated prompt) cannot be replaced, run the

@@ -420,6 +420,36 @@ try {
     $SF2 = Join-Path $T "prefix-r17-fresh2"; $r = Install $a1 $SF2
     Check "R17 R3: without the seam a fresh install succeeds" (($r.Code -eq 0) -and ((Pair $SF2) -eq (V "1.0.0")))
 
+    # W-RC1 E1: who may write a staged item is checked before its bytes are read. With both
+    # seams the open helper file is refused before the tamper step can run; with the digest
+    # first, the tamper would be reported as a manifest mismatch instead.
+    $SO = Join-Path $T "prefix-e1-order"; [void](Install $a1 $SO)
+    $snap = Snapshot $SO
+    $r = Install $a2 $SO @() @{ HM_INSTALL_TEST_OPEN_STAGED = "helperfile"; HM_INSTALL_TEST_TAMPER_STAGED = "1" }
+    Check "W-RC1 E1: a staged item's permissions are checked before its digest" (($r.Code -eq 1) -and ($r.Out -match "linux-x86_64\.new\S* can be written by") -and ($r.Out -notmatch "does not match the manifest") -and ((Snapshot $SO) -eq $snap) -and ((Pair $SO) -eq (V "1.0.0")))
+    # W-RC1 E1: the access-rule judgement itself, on synthetic rules (HM_INSTALL_TEST_ACE),
+    # since a rehearsal off Windows has no real ACL to read. Records: sid,rights(hex),inherit
+    # (CI 1, OI 2),propagation (InheritOnly 2),type. Off Windows the installing user is
+    # S-1-5-21-0-0-0-1000; on Windows it is this token's own SID (W-RC1 ruling 25, R6: the
+    # installer compares against the real token there).
+    $me = if ($IsWindows -or $env:OS -eq "Windows_NT") { [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value } else { "S-1-5-21-0-0-0-1000" }
+    $aces = [ordered]@{
+        "S-1-5-21-0-0-0-2000,40000000,3,2,Allow" = "refused"   # inherit-only GENERIC_WRITE for another account
+        "S-1-5-21-0-0-0-2000,2,2,2,Allow"        = "refused"   # inherit-only WriteData, files only
+        "S-1-5-21-0-0-0-2000,40000,1,0,Allow"    = "refused"   # WRITE_DAC, effective and inheritable
+        "S-1-3-0,40000000,3,2,Allow"             = "accepted"  # the same for CREATOR OWNER
+        "S-1-3-1,40000000,3,2,Allow"             = "refused"   # CREATOR GROUP: your primary group
+        "$me,1F01FF,3,0,Allow"                   = "accepted"  # you
+        "S-1-5-21-0-0-0-2000,120089,0,0,Allow"   = "accepted"  # read, not inheritable
+        "S-1-5-21-0-0-0-2000,120089,3,2,Allow"   = "accepted"  # read, inheritable
+        "S-1-5-21-0-0-0-2000,40000000,3,2,Deny"  = "accepted"  # a deny rule
+    }
+    $r = Install $a1 (Join-Path $T "prefix-e1-ace") @() @{ HM_INSTALL_TEST_ACE = ($aces.Keys -join ";") }
+    foreach ($k in $aces.Keys) {
+        Check "W-RC1 E1: the rule $k is $($aces[$k])" (($r.Code -eq 0) -and ($r.Out -match ("ace " + [regex]::Escape($k) + ": " + $aces[$k])))
+    }
+    Check "W-RC1 E1: the rule seam touches nothing" (-not (Test-Path -LiteralPath (Join-Path $T "prefix-e1-ace")))
+
     # Interrupted install after each step, then a rerun finishes it as a pair.
     foreach ($tag in "1", "2", "3a", "3b", "4a", "4b") {
         # ($IP, not $R: PowerShell variable names are case-insensitive, and $r is the result.)

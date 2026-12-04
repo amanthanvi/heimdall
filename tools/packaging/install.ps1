@@ -354,6 +354,11 @@ function Settle-InterruptedRollback {
 #     or the drive root, both as given and with its junctions and links resolved: owned by
 #     you, SYSTEM, Administrators or TrustedInstaller, and no access rule that applies to it
 #     lets any other account write, delete, or change its permissions or owner;
+#   - in every entry checked here, no inheritable access rule (inherit-only or not) would let
+#     another account do so on a file or directory created in it (W-RC1 E1): such a rule is
+#     copied onto what this script stages. CREATOR OWNER becomes you on the new item and is
+#     allowed; CREATOR GROUP becomes your primary group, which can have other members, and is
+#     not;
 #   - the prefix itself is not a junction, link or other reparse point (Assert-Names);
 #   - an installed executable (heimdall.exe, heimdall.previous.exe), and a spare one an
 #     interrupted rollback left before it takes one of those names: owned by you, SYSTEM,
@@ -369,13 +374,13 @@ function Settle-InterruptedRollback {
 # Deny rules are not counted in your favour. A run under PowerShell 7 on macOS or Linux
 # checks the owner and the mode bits instead (the self-test's rehearsal there).
 $script:onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
+# SYSTEM, Administrators, TrustedInstaller.
+$script:systemSids = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+# WriteData/CreateFiles, AppendData/CreateDirectories, DeleteSubdirectoriesAndFiles,
+# Delete, ChangePermissions, TakeOwnership, GENERIC_ALL, GENERIC_WRITE.
+$script:writeMask = [int64]0x500D0046
 if ($script:onWindows) {
     $script:meSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    # SYSTEM, Administrators, TrustedInstaller.
-    $script:systemSids = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
-    # WriteData/CreateFiles, AppendData/CreateDirectories, DeleteSubdirectoriesAndFiles,
-    # Delete, ChangePermissions, TakeOwnership, GENERIC_ALL, GENERIC_WRITE.
-    $script:writeMask = [int64]0x500D0046
 } else {
     $script:meName = [System.Environment]::UserName
 }
@@ -397,6 +402,19 @@ function Assert-NoControl([string]$p) {
         }
     }
 }
+# W-RC1-E1-BEGIN (the self-test's revert proof removes the inheritable-rule branch)
+# One access rule, as plain values: what is wrong with it, or $null. Rights: the access mask;
+# inherit: ContainerInherit 1, ObjectInherit 2; propagation: InheritOnly 2; type: Allow or Deny.
+function Get-AceRefusal([string]$sid, [int64]$rights, [int]$inherit, [int]$propagation, [string]$type) {
+    if ($type -ne 'Allow' -or ($rights -band $script:writeMask) -eq 0) { return $null }
+    # You, OWNER RIGHTS (S-1-3-4: the owner, checked separately), CREATOR OWNER (S-1-3-0:
+    # grants nothing itself and becomes you on a new item), SYSTEM and the like.
+    if ($sid -eq $script:meSid -or $sid -eq 'S-1-3-4' -or $sid -eq 'S-1-3-0' -or ($script:systemSids -contains $sid)) { return $null }
+    if (($propagation -band 2) -eq 0) { return "can be written by another account ($sid)." }
+    if (($inherit -band 3) -ne 0) { return "passes write access to another account ($sid) on to every file or directory created in it (an inheritable rule)." }
+    return $null
+}
+# W-RC1-E1-END
 # Check one entry. Role: prefix, ancestor or executable.
 function Test-Entry([string]$p, [string]$role) {
     Assert-NoControl $p
@@ -414,12 +432,8 @@ function Test-Entry([string]$p, [string]$role) {
         $ownerOk = ($owner -eq $script:meSid) -or ($script:systemSids -contains $owner)
         if (-not $ownerOk) { Refuse-Unsafe "$p is owned by another account ($owner)." }
         foreach ($r in $rules) {
-            if ($r.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
-            if ($r.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
-            $sid = $r.IdentityReference.Value
-            # OWNER RIGHTS (S-1-3-4) is the owner, checked above.
-            if ($sid -eq $script:meSid -or $sid -eq 'S-1-3-4' -or ($script:systemSids -contains $sid)) { continue }
-            if (([int64]$r.FileSystemRights -band $script:writeMask) -ne 0) { Refuse-Unsafe "$p can be written by another account ($sid)." }
+            $why = Get-AceRefusal $r.IdentityReference.Value ([int64]$r.FileSystemRights) ([int]$r.InheritanceFlags) ([int]$r.PropagationFlags) ([string]$r.AccessControlType)
+            if ($why) { Refuse-Unsafe "$p $why" }
         }
     } else {
         try { $item = Get-Item -LiteralPath $p -Force; $mode = [string]$item.UnixMode; $user = [string]$item.User }
@@ -509,6 +523,20 @@ function Open-StagedForTest([string]$what) {
     } else { & chmod o+w $p }
 }
 # T03C-01-END
+
+# The self-test's seam for the rule above, which the rehearsal on macOS or Linux cannot reach
+# through a real ACL: HM_INSTALL_TEST_ACE holds records "sid,rights,inherit,propagation,type"
+# separated by ';'. Each is judged by Get-AceRefusal (you are S-1-5-21-0-0-0-1000 off
+# Windows) and the script exits without touching anything.
+if ($env:HM_INSTALL_TEST_ACE) {
+    if (-not $script:onWindows) { $script:meSid = 'S-1-5-21-0-0-0-1000' }
+    foreach ($rec in $env:HM_INSTALL_TEST_ACE.Split(';')) {
+        $f = $rec.Split(',')
+        $why = Get-AceRefusal $f[0] ([Convert]::ToInt64($f[1], 16)) ([int]$f[2]) ([int]$f[3]) $f[4]
+        if ($why) { Say "ace $rec`: refused: $why" } else { Say "ace $rec`: accepted" }
+    }
+    exit 0
+}
 
 Assert-Names
 Assert-SafePrefix
@@ -683,7 +711,23 @@ try {
         }
     }
     if ($env:HM_INSTALL_TEST_STOP_AFTER -eq "1") { Say "stopped after 1 (test)"; exit 1 }
-    # 2. Check the staged copies.
+    # W-RC1-R17-BEGIN (the self-test's revert proof removes the checks below)
+    # 2. Check the staged copies: first who may write them, then their bytes (W-RC1 E1), so
+    #    the digest is read from items no other account can write.
+    # The staged executable and the staged helper tree, each with every entry below it, are
+    # checked as executables before anything else is touched, and so before either is renamed
+    # into a live name (W-RC1 ruling 17): a fresh item can take an inherited rule from the
+    # prefix that lets another account write it, which the checks above, made before it
+    # existed, could not see (the prefix check also refuses an inheritable rule for another
+    # account, so this one should find none). From here to the renames that promote them
+    # (4a, 4b) this script only removes and renames its own names. Refused, what this run
+    # staged is removed (Die) and nothing else is touched.
+    if ($env:HM_INSTALL_TEST_OPEN_STAGED) { Open-StagedForTest $env:HM_INSTALL_TEST_OPEN_STAGED }
+    $script:removeStaged = $true
+    if ($stageExe) { Test-Entry $new 'executable' }
+    if ($stageHelper) { Test-HelperTree $newH }
+    $script:removeStaged = $false
+    # W-RC1-R17-END
     if ($stageExe -and (Sha $new) -ne $wantExe) { throw "the staged executable does not match the manifest" }
     # The staged helper files too (ADR-0014 section 4.3 step 2; review M08-W1-R07).
     if ($env:HM_INSTALL_TEST_TAMPER_STAGED -and $stageHelper) { [System.IO.File]::AppendAllText((Join-Path $newH "heimdall"), "x") }
@@ -695,20 +739,6 @@ try {
         }
     }
     # W2-R07-END
-    # W-RC1-R17-BEGIN (the self-test's revert proof removes the checks below)
-    # The staged executable and the staged helper tree, each with every entry below it, are
-    # checked as executables before anything else is touched, and so before either is renamed
-    # into a live name (W-RC1 ruling 17): a fresh item can take an inherited rule from the
-    # prefix that lets another account write it, which the checks above, made before it
-    # existed, could not see. From here to the renames that promote them (4a, 4b) this script
-    # only removes and renames its own names. Refused, what this run staged is removed (Die)
-    # and nothing else is touched.
-    if ($env:HM_INSTALL_TEST_OPEN_STAGED) { Open-StagedForTest $env:HM_INSTALL_TEST_OPEN_STAGED }
-    $script:removeStaged = $true
-    if ($stageExe) { Test-Entry $new 'executable' }
-    if ($stageHelper) { Test-HelperTree $newH }
-    $script:removeStaged = $false
-    # W-RC1-R17-END
     if ($env:HM_INSTALL_TEST_STOP_AFTER -eq "2") { Say "stopped after 2 (test)"; exit 1 }
     # 3. Move the current pair aside, as one unit (a running image can be renamed, not
     #    overwritten). The older .previous pair is discarded first, helper then executable:

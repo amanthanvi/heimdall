@@ -57,13 +57,14 @@ case "$1" in
 esac
 EOF
 printf '#!/bin/sh\necho "rustc 1.0.0-nightly (shim)"\n' >"$L/vol/cargo/bin/rustc"
-# cp shim: the container's GNU `cp --update=none -t DIR FILE...` (the seed copy) on a host whose
-# cp may be BSD's; any other use goes to the host's cp.
+# cp shim: the container's GNU `cp -f -t DIR FILE...` (the seed copy) on a host whose cp may
+# be BSD's; SHIM_CP=fail makes that copy fail. Any other use goes to the host's cp.
 cat >"$L/vol/cargo/bin/cp" <<'EOF'
 #!/usr/bin/env bash
-if [ "${1:-}" = --update=none ] && [ "${2:-}" = -t ]; then
+if [ "${1:-}" = -f ] && [ "${2:-}" = -t ]; then
+    [ "${SHIM_CP:-}" != fail ] || { echo "cp: shim copy failure" >&2; exit 1; }
     d=$3; shift 3
-    for f in "$@"; do [ -e "$d/${f##*/}" ] || /bin/cp "$f" "$d/"; done
+    for f in "$@"; do /bin/cp -f "$f" "$d/" || exit 1; done
     exit 0
 fi
 exec /bin/cp "$@"
@@ -182,6 +183,43 @@ camp setup >/dev/null 2>&1
 echo kept >"$corpus/$A/kept"; echo kept >"$corpus/$B/kept"
 cor "$A" "$B" >"$T/o11b" 2>&1; rc=$?
 check "back on the first build, each target starts from the seeds" '[ "$rc" = 0 ] && [ ! -e "$corpus/$A/kept" ] && [ ! -e "$corpus/$B/kept" ] && [ "$(cat "$meta/$A")" = "build=$id1 origin=seed" ] && [ "$(cat "$meta/$B")" = "build=$id1 origin=seed" ]'
+
+# 12. A reset that cannot finish fails closed (review W-RC1 E3): exit 2, the target is not run,
+# no results line and no new stamp. Each step is checked on its own.
+results() { cat "$out/results.txt" 2>/dev/null || true; }
+r0=$(results)
+# (a) The stamp cannot be removed (its directory is read-only): the old stamp and the old
+# corpus are left exactly as they were.
+echo "build=0000000000000000 origin=seed" >"$meta/$A"; echo old >"$corpus/$A/old"
+chmod a-w "$meta"
+cor "$A" >"$T/o12a" 2>&1; rc=$?
+chmod u+w "$meta"
+check "E3: a stamp that cannot be removed ends the target with exit 2; stamp and corpus unchanged; one corpus-reset-failed results line" '[ "$rc" = 2 ] && grep -q "$A: could not remove the stamp; the target is not run" "$T/o12a" && ! grep -q "corpus origin" "$T/o12a" && [ "$(cat "$meta/$A")" = "build=0000000000000000 origin=seed" ] && [ -e "$corpus/$A/old" ] && [ "$(results | sed "\$d")" = "$r0" ] && results | tail -1 | grep -Eq "^$A corpus-reset-failed [0-9TZ:-]+ build=$id1\$"'
+r0=$(results)
+# (b) The old corpus cannot be removed (its parent is read-only): exit 2, no new stamp is
+# written, and nothing runs on what is left.
+echo "build=0000000000000000 origin=seed" >"$meta/$A"
+chmod a-w "$corpus"
+cor "$A" >"$T/o12b" 2>&1; rc=$?
+chmod u+w "$corpus"
+check "E3: an old corpus that cannot be removed ends the target with exit 2; no new stamp; one corpus-reset-failed results line" '[ "$rc" = 2 ] && grep -q "$A: could not remove the old corpus; the target is not run" "$T/o12b" && ! grep -q "corpus origin" "$T/o12b" && ! grep -qs "build=$id1" "$meta/$A" && [ -d "$corpus/$A" ] && [ "$(results | sed "\$d")" = "$r0" ] && results | tail -1 | grep -Eq "^$A corpus-reset-failed [0-9TZ:-]+ build=$id1\$"'
+cor "$A" >"$T/o12c" 2>&1; rc=$?
+check "E3: once writable again, the next run starts from the seeds" '[ "$rc" = 0 ] && [ ! -e "$corpus/$A/old" ] && [ -e "$corpus/$A/s1" ] && [ "$(cat "$meta/$A")" = "build=$id1 origin=seed" ]'
+# 13. W-RC1 ruling 25 (R7): the seed copy is part of the reset. (a) A partial seed file left by
+# an earlier copy is overwritten on the next run of the same build.
+echo partial >"$corpus/$A/s1"
+cor "$A" >"$T/o13a" 2>&1; rc=$?
+check "R7: a retry overwrites a partial seed file" '[ "$rc" = 0 ] && cmp -s "$corpus/$A/s1" "$R/fuzz/seeds/$A/s1"'
+# (b) A seed copy that fails is a failed reset: exit 2 and one corpus-reset-failed line.
+r0=$(results)
+SHIM_CP=fail cor "$A" >"$T/o13b" 2>&1; rc=$?
+check "R7: a failed seed copy ends the target with exit 2 and one corpus-reset-failed results line" '[ "$rc" = 2 ] && grep -q "$A: could not copy the seeds; the target is not run" "$T/o13b" && [ "$(results | sed "\$d")" = "$r0" ] && results | tail -1 | grep -Eq "^$A corpus-reset-failed [0-9TZ:-]+ build=$id1\$"'
+# (c) A failed reset whose marker cannot be appended (results.txt read-only) still exits 2, and
+# says the marker is missing.
+r0=$(results); chmod a-w "$out/results.txt"
+SHIM_CP=fail cor "$A" >"$T/o13c" 2>&1; rc=$?
+chmod u+w "$out/results.txt"
+check "R7: a failed reset whose marker cannot be written still exits 2 and says so" '[ "$rc" = 2 ] && grep -q "could not record the failed reset in results.txt either" "$T/o13c" && [ "$(results)" = "$r0" ]'
 
 if [ "$fails" = 0 ]; then echo "run-campaign-selftest: PASS ($n checks)"; exit 0; fi
 echo "run-campaign-selftest: FAIL ($fails of $n)"; exit 1
