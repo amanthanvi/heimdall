@@ -1888,6 +1888,7 @@ async fn connection_projection_and_enrollment_pages_read_only_limit_plus_one_row
                         hold: None,
                         removal_origin: None,
                         late_write: None,
+                        unmarked_lines: Vec::new(),
                         state: heimdall_contract::enrollment::EnrollmentState::Planned,
                         verified_at: None,
                         evidence: None,

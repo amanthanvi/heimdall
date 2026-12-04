@@ -149,21 +149,44 @@ install: --assume-stopped. Nothing was changed." ;;
 #   - none of the above (links excepted) carries an access control list (ACL): one can let
 #     another account write whatever the mode bits say, and is refused whatever it grants
 #     (review M09-W-RC1 B2). macOS: the entries `ls -le` lists (its mode column shows @ in
-#     place of + when there are extended attributes too, and @ alone is not refused). Linux:
-#     `getfacl --skip-base`, or the + after the mode bits without getfacl.
+#     place of + when there are extended attributes too, and @ alone is not refused). Other
+#     systems (Linux): the + after the mode bits, which is authoritative; getfacl, when
+#     present, only names the entries in the refusal (an NFSv4 ACL shows + and no POSIX
+#     entries, W-RC1 ruling 17);
+#   - no path checked here (the prefix and the directories above it, as given and resolved,
+#     and so the executables in it) contains a newline or another control character
+#     (bytes 1-31 and 127): refused before any of it is inspected (W-RC1 ruling 17), so a
+#     name can never shift the lines of the listings read above.
 me=$(id -u)
 myname=$(id -un)
 os=$(uname -s 2>/dev/null) || os=unknown
 case "$os" in Darwin) acl_fix="chmod -N" ;; *) acl_fix="setfacl -b" ;; esac
+nl='
+'
+# no_ctrl PATH: refuse PATH if it holds a control character (shown with each one as ?).
+no_ctrl() {
+    case "$1" in
+        *[[:cntrl:]]*) die "$(printf '%s' "$1" | tr '\001-\037\177' '?') contains a newline or another control character, which this script does not check or install into. Choose another --prefix. Nothing was changed." ;;
+    esac
+}
+# phys DIR: DIR with its links resolved, into $phys, a trailing newline in a name kept
+# (command substitution drops trailing newlines; the "." after them keeps them).
+phys() { phys=$(cd -P -- "$1" 2>/dev/null && pwd -P && echo .) || return 1; phys=${phys%.}; phys=${phys%"$nl"}; }
 # has_acl PATH MODE: true when PATH (not a link; MODE is its ls -l mode column) has an ACL.
+# (PATH holds no control character: no_ctrl ran first, so line 2 of the listing is an ACL's.)
 has_acl() {
     case "$os" in
         Darwin) [ -z "$(ls -lden -- "$1" 2>/dev/null | sed -n 2p)" ] || return 0 ;;
-        Linux) if command -v getfacl >/dev/null 2>&1 && acl=$(getfacl -cpP --skip-base -- "$1" 2>/dev/null); then
-                   [ -n "$acl" ]; return; fi ;;
     esac
     case "$2" in ??????????+*) return 0 ;; esac
     return 1
+}
+# acl_detail PATH: the named entries getfacl lists, for the refusal message only (empty when
+# getfacl is absent or lists none, as for an NFSv4 ACL). It never decides anything.
+acl_detail() {
+    [ "$os" != Darwin ] && command -v getfacl >/dev/null 2>&1 || return 0
+    e=$(getfacl -cpP --skip-base -- "$1" 2>/dev/null | tr -d '\000-\011\013-\037\177' | grep -v '^$' | tr '\n' ' ') || true
+    [ -z "$e" ] || printf '; entries: %s' "${e% }"
 }
 unsafe() { die "$1. This script runs and replaces the executable there, so it installs only into a directory that you (or root) own and that no other account can write, below directories that are the same (the default prefix is). Choose another --prefix, or remove the other accounts' access. Nothing was changed."; }
 # Said when a write in the prefix fails: an earlier install as root leaves root-owned files.
@@ -181,6 +204,7 @@ group_only_me() {
 # secure_entry PATH ROLE: ROLE is prefix, ancestor or executable. The entry itself is read
 # (ls -l does not follow a link).
 secure_entry() {
+    no_ctrl "$1"
     info=$(ls -ldn -- "$1" 2>/dev/null | awk 'NR == 1 { print $1 " " $3 " " $4 }')
     [ -n "$info" ] || die "cannot inspect $1. Nothing was changed."
     m=${info%% *}; u=${info#* }; gid=${u#* }; u=${u%% *}
@@ -191,7 +215,7 @@ secure_entry() {
     esac
     [ "$u" = "$me" ] || [ "$u" = 0 ] || unsafe "$1 is owned by another account (uid $u)"
     # T03C-01-ACL-BEGIN
-    ! has_acl "$1" "$m" || unsafe "$1 has an access control list, which can let other accounts write it whatever its mode bits say ($acl_fix $1 removes it)"
+    ! has_acl "$1" "$m" || unsafe "$1 has an access control list, which can let other accounts write it whatever its mode bits say ($acl_fix $1 removes it$(acl_detail "$1"))"
     # T03C-01-ACL-END
     case "$m" in
         ????????w*)
@@ -212,15 +236,20 @@ walk_up() {
     done
 }
 check_prefix() {
+    no_ctrl "$prefix"
     abs=$prefix
-    case "$abs" in /*) ;; *) abs="$(pwd -P)/${prefix#./}" ;; esac
+    case "$abs" in /*) ;; *) phys . || die "cannot inspect the current directory. Nothing was changed."; abs="$phys/${prefix#./}" ;; esac
     while :; do case "$abs" in ?*/) abs=${abs%/} ;; *) break ;; esac; done
-    homel=${HOME%/}; homep=$(cd -P -- "$HOME" 2>/dev/null && pwd -P) || homep=$homel
-    walk_up "$abs" prefix
+    homel=${HOME%/}; if phys "$HOME"; then homep=$phys; else homep=$homel; fi
     # The same directories with their links resolved, from the nearest one that exists.
     near=$abs
     while [ ! -d "$near" ]; do near=${near%/*}; [ -n "$near" ] || near=/; done
-    real=$(cd -P -- "$near" 2>/dev/null && pwd -P) || die "cannot inspect $near. Nothing was changed."
+    phys "$near" || die "cannot inspect $near. Nothing was changed."
+    real=$phys
+    # Both paths are refused with a control character before either walk (each directory
+    # walked is a leading part of one of them).
+    no_ctrl "$abs"; no_ctrl "$real"
+    walk_up "$abs" prefix
     if [ "$near" = "$abs" ]; then walk_up "$real" prefix; else walk_up "$real" ancestor; fi
 }
 check_prefix
@@ -240,10 +269,10 @@ for p in "$cur" "$prev"; do
     if [ -e "$p" ] && [ ! -L "$p" ] && [ ! -d "$p" ]; then secure_entry "$p" executable; fi
 done
 # T03C-01-MKDIR-END
+# Every refusal comes before the first removal, so "Nothing was changed." stays true (review
+# M09-W-RC1 B7).
 for p in "$new" "$swap" "$prev.tmp"; do
-    if [ -L "$p" ]; then
-        rm -f -- "$p"; say "removed a symbolic link found at a staging name ($(basename "$p"))"
-    elif [ -d "$p" ]; then
+    if [ ! -L "$p" ] && [ -d "$p" ]; then
         die "$p is a directory; remove it and run this again. Nothing was changed."
     fi
 done
@@ -252,6 +281,19 @@ for p in "$cur" "$prev"; do
         die "$p is a symbolic link. This script replaces files, not links; remove the link and run this again. Nothing was changed."
     elif [ -d "$p" ]; then
         die "$p is a directory; remove it and run this again. Nothing was changed."
+    fi
+done
+# W-RC1-B7-BEGIN
+# A spare copy an interrupted rollback left (see below) becomes an executable name unless it
+# is the same as the installed executable, so it is checked as one first (review M09-W-RC1
+# B7): another account may still be able to write it. Refused, it is left where it is.
+if [ -f "$swap" ] && [ ! -L "$swap" ] && ! { [ -f "$cur" ] && [ "$(sha "$cur")" = "$(sha "$swap")" ]; }; then
+    secure_entry "$swap" executable
+fi
+# W-RC1-B7-END
+for p in "$new" "$swap" "$prev.tmp"; do
+    if [ -L "$p" ]; then
+        rm -f -- "$p"; say "removed a symbolic link found at a staging name ($(basename "$p"))"
     fi
 done
 # An interrupted rollback leaves the executable it had replaced under the spare name, and
@@ -267,11 +309,7 @@ if [ -f "$swap" ]; then
         rm -f -- "$swap"
         say "undid an interrupted rollback that had not replaced anything yet: $cur and $prev are as they were"
     else
-        # W-RC1-B7-BEGIN
-        # It becomes an executable name, so it is checked as one first (review M09-W-RC1 B7):
-        # another account may still be able to write it. Refused, it is left where it is.
-        secure_entry "$swap" executable
-        # W-RC1-B7-END
+        # (Checked as an executable above, before anything was removed.)
         mv -f -- "$swap" "$prev"
         say "finished an interrupted rollback: the executable it replaced is kept as $prev"
     fi

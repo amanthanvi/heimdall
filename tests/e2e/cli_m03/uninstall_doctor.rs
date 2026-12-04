@@ -1297,6 +1297,95 @@ fn doctor_reports_enrollment_evidence_stale() {
     );
 }
 
+/// ⟨W-RC1, the orchestrator's ruling 17⟩ `doctor_reports_enrollment_unmarked_line_remains`:
+/// an enrollment whose removal (or rollback) took out Heimdall's marked line and left an
+/// identical line without the marker is reported with its registry and line numbers, never
+/// the line; one without such lines is not. Read from the store read-only; `--redact`
+/// replaces the registry path.
+#[test]
+fn doctor_reports_enrollment_unmarked_line_remains() {
+    let scratch = tempfile::tempdir().unwrap();
+    let account = account(scratch.path());
+    let home = scratch.path().join("home");
+    let mut removed = enrollment(1, EnrollmentState::Removed);
+    removed.unmarked_lines = vec![3, 7];
+    let mut rolled_back = enrollment(2, EnrollmentState::VerificationFailed);
+    rolled_back.unmarked_lines = vec![2];
+    let clean = enrollment(3, EnrollmentState::Removed);
+    let db = seed_verified(
+        &home,
+        &[removed.clone(), rolled_back.clone(), clean.clone()],
+    );
+    let before = std::fs::read(&db).unwrap();
+    let (out, found) = doctor_findings(&home, &account, "enrollment_unmarked_line_remains");
+    let ids: Vec<&str> = found
+        .iter()
+        .map(|f| f["subject"]["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        vec![removed.id.as_str(), rolled_back.id.as_str()],
+        "{out:?}"
+    );
+    let first = found[0]["message"].as_str().unwrap();
+    assert_eq!(found[0]["severity"], "warning");
+    assert_eq!(found[0]["subject"]["kind"], "enrollment");
+    // ⟨ruling 21⟩ A dated observation from the removal, never re-checked.
+    let observed = format!("at the removal of enrollment {} ", removed.id.as_str());
+    let dated = format!(" on {}, ", removed.updated_at);
+    for part in [
+        removed.marker.as_str(),
+        observed.as_str(),
+        dated.as_str(),
+        "an identical line without Heimdall's marker remained (~/.ssh/authorized_keys, lines 3, 7)",
+        "Heimdall did not write it and did not remove it",
+        "This is not re-checked",
+    ] {
+        assert!(first.contains(part), "{part}: {first}");
+    }
+    assert!(
+        found[1]["message"]
+            .as_str()
+            .unwrap()
+            .contains("at the rollback of enrollment"),
+        "{out:?}"
+    );
+    assert!(
+        found[1]["message"]
+            .as_str()
+            .unwrap()
+            .contains("(~/.ssh/authorized_keys, line 2)"),
+        "{out:?}"
+    );
+    assert!(!first.contains("cert-authority"), "{first}");
+    let ssh_home = account.to_string_lossy().into_owned();
+    let red = run(
+        &home,
+        &account,
+        &[
+            "--json",
+            "--non-interactive",
+            "doctor",
+            "--no-local-exec",
+            "--redact",
+        ],
+        &[("HEIMDALL_TEST_SSH_HOME", &ssh_home)],
+    );
+    assert_eq!(red.code, 0, "{red:?}");
+    let red = findings(&red, "enrollment_unmarked_line_remains");
+    let shown = red[0]["message"].as_str().unwrap();
+    assert!(
+        shown.contains("(<redacted>, lines 3, 7)") && !shown.contains("authorized_keys"),
+        "{shown}"
+    );
+    no_runtime(&home, &out);
+    assert_eq!(
+        std::fs::read(&db).unwrap(),
+        before,
+        "the doctor wrote nothing"
+    );
+}
+
 /// Append one enrollment event (`state`, by `operation`) for `r`.
 fn event(
     tx: &mut heimdall_store::Txn<'_>,

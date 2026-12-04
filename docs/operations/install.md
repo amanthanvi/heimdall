@@ -45,8 +45,10 @@ the WSL helper directories (`linux-x86_64`, `linux-x86_64.previous` and the scri
 copies) and every file in them. On macOS
 and Linux, any access control list on them is refused, since one can grant another account
 write access that the mode bits do not show (`chmod -N <path>` on macOS or `setfacl -b <path>`
-on Linux removes it). The script checks this before it runs or writes anything there, and
-refuses otherwise. Do not reach the prefix through a symbolic link that sits in a directory
+on Linux removes it). A path with a newline or another control character in it is refused.
+The script checks this before it runs or writes anything there, and refuses otherwise; on
+Windows it checks the newly unpacked executable and helper the same way before it puts them in
+place. Do not reach the prefix through a symbolic link that sits in a directory
 another account can write: the script checks the path as you give it and as it resolves, but
 not the directory of every link on the way. If files
 left by an earlier install as root (or from an elevated prompt) cannot be replaced, run the

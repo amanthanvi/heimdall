@@ -1482,6 +1482,7 @@ mod tests {
             terminate: false,
             preimage: None,
             post_image: None,
+            unmarked_lines: Vec::new(),
         };
         let uncertain = UncertainStep {
             stage: RemoteStage::Append,

@@ -101,6 +101,7 @@ fn enrollment(n: u8, state: EnrollmentState, host: &str, port: u16) -> Enrollmen
             step_token: "st-fixture".into(),
             not_after_remote: 1_800_000_000,
         }),
+        unmarked_lines: Vec::new(),
         state,
         verified_at: None,
         evidence: None,

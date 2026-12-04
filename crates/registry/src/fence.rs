@@ -23,7 +23,7 @@
 //! | exactly one marker line, equal to the line | `Applied` | redispatch when proven gone |
 //! | no marker line | redispatch only when proven gone, approval valid, attended, route unchanged; `ApprovalLapsed` when the approval lapsed | `Applied` |
 //! | a marker line differs, or more than one | `Damaged` | `Damaged` |
-//! | ⟨M09 T03A-01⟩ an unmarked copy of the line (its exact options and key, the marker cut or missing) | `Damaged` | `Damaged` |
+//! | ⟨M09 T03A-01⟩ an unmarked copy of the line (its exact options and key, the marker cut or missing) | `Damaged` | ⟨W-RC1, ruling 17⟩ not counted: the marker lines decide, and the caller names the copy |
 //! | no usable reading | `Unresolved` | `Unresolved` |
 //!
 //! **Proven gone** means: `fence` removed this step's lock, or the latest inspect
@@ -33,12 +33,17 @@
 //! line, or none), never fences and never redispatches.
 //!
 //! ⟨M09 T03A-01⟩ **Unmarked copies.** A short write can keep our line's options and CA key
-//! and lose the marker comment after them (`crate::post_image::is_unmarked_copy`). Such a
-//! line is never "no marker line": it is `Damaged` (held for targeted repair), so it is
-//! never redispatched over, nor read as removed. Ownership comes from the expected line;
-//! only [`classify_reconcile_after_append`], given the append's inspected preimage
-//! digest, leaves out a copy the preimage already held (the owner's own line stays
-//! theirs). Without that evidence every copy counts, failing closed.
+//! and lose the marker comment after them (`crate::post_image::is_unmarked_copy`). After an
+//! append such a line is never "no marker line": it is `Damaged` (held for targeted
+//! repair), so it is never redispatched over. Ownership comes from the expected line; only
+//! [`classify_reconcile_after_append`], given the append's inspected preimage digest,
+//! leaves out a copy the preimage already held (the owner's own line stays theirs).
+//! Without that evidence every copy counts, failing closed.
+//!
+//! ⟨W-RC1, the orchestrator's ruling 17⟩ A removal's or rollback's reconcile does not count
+//! unmarked copies: its step was issued only on a reading that held our marked line, and
+//! it removes only that line by an atomic rename, so "marker absent" is "removed" and any
+//! unmarked copy left is reported by the caller (never damage, never removed).
 
 use std::time::Duration;
 
@@ -396,7 +401,12 @@ enum LineState {
     Unreadable,
 }
 
-fn line_state(inspection: &Inspection, line: &str, preimage: Option<&ImageDigest>) -> LineState {
+fn line_state(
+    inspection: &Inspection,
+    line: &str,
+    purpose: ReconcilePurpose,
+    preimage: Option<&ImageDigest>,
+) -> LineState {
     let Some(marker) = marker_of(line) else {
         return LineState::Unreadable;
     };
@@ -407,8 +417,11 @@ fn line_state(inspection: &Inspection, line: &str, preimage: Option<&ImageDigest
     if u64::try_from(count).ok() != Some(inspection.marker_lines) {
         return LineState::Unreadable;
     }
-    // ⟨M09 T03A-01⟩ An unmarked copy of our line (module docs) is damage, never absence.
-    if unmarked_copies_after(content, line, preimage) > 0 {
+    // ⟨M09 T03A-01⟩ After an append, an unmarked copy of our line (module docs) is damage,
+    // never absence. ⟨W-RC1, ruling 17⟩ A removal's or rollback's step was issued only on a
+    // reading with our marked line: its marker absent means removed, and an unmarked copy
+    // it kept is reported, never damage.
+    if purpose == ReconcilePurpose::Append && unmarked_copies_after(content, line, preimage) > 0 {
         return LineState::Damaged;
     }
     let exact = lines(content).filter(|l| *l == line.as_bytes()).count();
@@ -467,7 +480,7 @@ pub fn classify_reconcile_after_append(
         }
         return match (
             expected.purpose,
-            line_state(inspection, expected.line, append_preimage),
+            line_state(inspection, expected.line, expected.purpose, append_preimage),
         ) {
             (ReconcilePurpose::Bootstrap, _) => C::Unresolved(U::Inconsistent),
             (_, LineState::Exact) => C::ManualRecoveryLinePresent,
@@ -529,7 +542,7 @@ pub fn classify_reconcile_after_append(
         };
     }
 
-    let state = line_state(inspection, expected.line, append_preimage);
+    let state = line_state(inspection, expected.line, expected.purpose, append_preimage);
     match (expected.purpose, state) {
         (_, LineState::Unreadable) => C::Unresolved(U::Unreadable),
         (_, LineState::Damaged) => C::Damaged,
@@ -821,12 +834,13 @@ mod tests {
     }
 
     /// ⟨M09 T03A-01⟩ A short append write that keeps the line's options and CA key but
-    /// cuts or loses the marker comment leaves CA trust sshd accepts. Reconcile holds it
-    /// (`Damaged`, targeted repair) instead of reading "no marker line" as absent (which
-    /// redispatched an append, or confirmed a removal), and a removal's post-image refuses
-    /// it instead of removing only the marked line. A copy the append's preimage already
-    /// held is the owner's: the reconcile given that preimage leaves it out (redispatch,
-    /// the owner's line kept); without that evidence every copy counts.
+    /// cuts or loses the marker comment leaves CA trust sshd accepts. An append's reconcile
+    /// holds it (`Damaged`, targeted repair) instead of reading "no marker line" as absent
+    /// (which redispatched the append). A copy the append's preimage already held is the
+    /// owner's: the reconcile given that preimage leaves it out (redispatch, the owner's
+    /// line kept); without that evidence every copy counts. ⟨W-RC1, ruling 17⟩ A removal's
+    /// or rollback's reconcile is decided by the marked line alone (absent: removed;
+    /// present: redispatch), and its post-image keeps and names every unmarked copy.
     #[test]
     fn an_unmarked_copy_of_the_line_is_damaged_never_absent() {
         use crate::post_image::{PostImageError, post_image_without};
@@ -840,14 +854,23 @@ mod tests {
             auth.clone(),                        // cut at the end of the key
         ] {
             let after_write = format!("{pre}{short}");
-            for purpose in [
-                ReconcilePurpose::Append,
-                ReconcilePurpose::Removal,
-                ReconcilePurpose::Rollback,
-            ] {
+            assert_eq!(
+                classify(
+                    after_write.as_bytes(),
+                    ReconcilePurpose::Append,
+                    &line,
+                    None
+                ),
+                ReconcileClass::Damaged,
+                "{short:?}"
+            );
+            // ⟨W-RC1, ruling 17⟩ A removal's or rollback's reconcile (its step issued on a
+            // reading with our marked line): the marker absent is removed, never damage;
+            // the copy is the caller's to name.
+            for purpose in [ReconcilePurpose::Removal, ReconcilePurpose::Rollback] {
                 assert_eq!(
                     classify(after_write.as_bytes(), purpose, &line, None),
-                    ReconcileClass::Damaged,
+                    ReconcileClass::Applied,
                     "{purpose:?} {short:?}"
                 );
             }
@@ -862,8 +885,10 @@ mod tests {
                 ReconcileClass::Damaged,
                 "{short:?}"
             );
-            // A retry that wrote the full line after it: the removal selects the unmarked
-            // copy and refuses (held), never leaving it behind as removed.
+            // A retry that wrote the full line after it: the strict post-image selects the
+            // unmarked copy and refuses. ⟨W-RC1, ruling 17⟩ A removal's or rollback's
+            // reconcile reads our marked line still there: redispatch (the removal takes
+            // out only that line and names the copy).
             let after_retry = format!("{after_write}\n{line}\n");
             assert!(
                 matches!(
@@ -872,15 +897,13 @@ mod tests {
                 ),
                 "{short:?}"
             );
-            assert_eq!(
-                classify(
-                    after_retry.as_bytes(),
-                    ReconcilePurpose::Removal,
-                    &line,
-                    None
-                ),
-                ReconcileClass::Damaged
-            );
+            for purpose in [ReconcilePurpose::Removal, ReconcilePurpose::Rollback] {
+                assert_eq!(
+                    classify(after_retry.as_bytes(), purpose, &line, None),
+                    ReconcileClass::Redispatch,
+                    "{purpose:?} {short:?}"
+                );
+            }
         }
         // A copy with another comment, or after leading blanks, is a copy too.
         let renamed = format!("{pre}  {auth} someone-else\n");
@@ -908,8 +931,8 @@ mod tests {
         }
         // The owner's own identical line, in the preimage before Heimdall's append: it
         // stays theirs. Given the preimage, the reconcile redispatches (the line written
-        // after it carries the marker); a removal of that marked line, which cannot tell
-        // the copy's origin, holds rather than remove it or report it removed.
+        // after it carries the marker). ⟨W-RC1, ruling 17⟩ A removal's reconcile counts no
+        // unmarked copy, with or without that evidence.
         let owners = format!("{pre}{auth}\n");
         let owners_digest = ImageDigest::of(owners.as_bytes());
         assert_eq!(
@@ -937,16 +960,22 @@ mod tests {
             ReconcileClass::Damaged,
             "without the preimage evidence, every copy counts"
         );
-        assert_eq!(
-            classify(
-                owners.as_bytes(),
-                ReconcilePurpose::Removal,
-                &line,
-                Some(&owners_digest)
-            ),
-            ReconcileClass::Damaged,
-            "the preimage evidence is an append's only"
-        );
+        for pre in [None, Some(&owners_digest)] {
+            assert_eq!(
+                classify(owners.as_bytes(), ReconcilePurpose::Removal, &line, pre),
+                ReconcileClass::Applied,
+                "the marked line gone is removed; the owner's line is not damage"
+            );
+            assert_eq!(
+                classify(
+                    format!("{owners}{line}\n").as_bytes(),
+                    ReconcilePurpose::Removal,
+                    &line,
+                    pre
+                ),
+                ReconcileClass::Redispatch
+            );
+        }
         let changed = ImageDigest::of(b"# another preimage\n");
         assert_eq!(
             classify(
@@ -962,5 +991,14 @@ mod tests {
             post_image_without(format!("{owners}{line}\n").as_bytes(), &line),
             Err(PostImageError::UnmarkedCopy { .. })
         ));
+        // ⟨W-RC1, ruling 17⟩ The removal's post-image takes out only the marked line and
+        // keeps the owner's, which it names by line number.
+        let removed = crate::post_image::post_image_without_marked(
+            format!("{owners}{line}\n").as_bytes(),
+            &line,
+        )
+        .unwrap();
+        assert_eq!(removed, owners.as_bytes());
+        assert_eq!(crate::post_image::unmarked_copy_lines(&removed, &line), [3]);
     }
 }

@@ -1033,6 +1033,8 @@ pub(super) fn result_for(
             command: alias
                 .filter(|a| !a.is_empty())
                 .map(heimdall_domain::managed::slot_free_command),
+            registry: None,
+            lines: Vec::new(),
         });
     }
     if record.late_write.is_some() {
@@ -1041,6 +1043,18 @@ pub(super) fn result_for(
             // ⟨ADR-0008 §17.28 item 3⟩ only an attended absence check after the not-after
             // clears the residual.
             command: Some(format!("heimdall enroll verify {} --absence", record.id)),
+            registry: None,
+            lines: Vec::new(),
+        });
+    }
+    // ⟨W-RC1, ruling 17⟩ The removal or rollback took out only Heimdall's marked line: an
+    // identical line without the marker that it left is named, never removed.
+    if !record.unmarked_lines.is_empty() {
+        notes.push(EnrollmentNote {
+            kind: EnrollmentNoteKind::UnmarkedCopyRemains,
+            command: None,
+            registry: Some(record.registry.path_display.clone()),
+            lines: record.unmarked_lines.clone(),
         });
     }
     EnrollmentResult {
@@ -1598,6 +1612,7 @@ mod tests {
             }),
             removal_origin: None,
             late_write: None,
+            unmarked_lines: Vec::new(),
             state,
             verified_at: None,
             evidence: None,

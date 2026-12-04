@@ -2236,6 +2236,7 @@ mod fx {
                 hold,
                 removal_origin: None,
                 late_write: None,
+                unmarked_lines: Vec::new(),
                 state,
                 verified_at: None,
                 evidence: None,
@@ -5983,25 +5984,86 @@ async fn removing_old_enrollment_keeps_ca_while_a_newer_verified_one_trusts_it()
     removal_keeps_ca_for_newer(&w, &old, &newer, "kca").await;
 }
 
-/// ⟨W-RC1, the orchestrator's ruling 12 (review B8); T03A-01⟩ "A pre-existing identical line
-/// with no Heimdall intent stays the user's": the owner's own unmarked line with exactly the
-/// enrollment's authorization (options and CA key) was in the registry before the
-/// enrollment's append. The enrollment verifies, and its removal, driven through its real
-/// steps, removes only Heimdall's marked line: it does not hold on the owner's line, and
-/// the owner's line stays byte for byte.
+/// ⟨W-RC1, ruling 17⟩ The authorization part of the world's enrollment line under its first
+/// CA (its exact options and CA key, without the marker): an identical line without
+/// Heimdall's marker.
 #[cfg(any(unix, windows))]
-#[tokio::test]
-async fn removal_keeps_the_owners_identical_line_from_before_the_enrollment() {
-    let w = World::new().await;
-    let auth = format!(
+fn unmarked_copy(w: &World) -> String {
+    format!(
         "cert-authority,principals=\"hm:{}:{}\" {}",
         w.destination.as_str(),
         w.account.as_str(),
         w.issuer.ca.public_line()
-    );
+    )
+}
+
+/// ⟨W-RC1, ruling 17⟩ Write the owner's own identical unmarked line at the end of the
+/// registry; returns the registry text and that line's 1-based number.
+#[cfg(any(unix, windows))]
+fn add_owner_copy(w: &World) -> (String, u64) {
     let mut text = w.registry_text();
-    text.push_str(&format!("{auth}\n"));
+    text.push_str(&format!("{}\n", unmarked_copy(w)));
     std::fs::write(&w.registry, &text).unwrap();
+    (text.clone(), text.lines().count() as u64)
+}
+
+/// ⟨W-RC1, ruling 17⟩ The result's `unmarked_copy_remains` note names the registry and
+/// exactly `lines`, and the record keeps them for the doctor
+/// (`enrollment_unmarked_line_remains`).
+#[cfg(any(unix, windows))]
+fn assert_unmarked_named(
+    w: &World,
+    res: &EnrollmentResult,
+    id: &heimdall_contract::ids::EnrollmentId,
+    lines: &[u64],
+) {
+    use heimdall_contract::enrollment::EnrollmentNoteKind;
+    let notes: Vec<_> = res
+        .notes
+        .iter()
+        .filter(|n| n.kind == EnrollmentNoteKind::UnmarkedCopyRemains)
+        .collect();
+    assert_eq!(notes.len(), 1, "{res:?}");
+    assert_eq!(notes[0].lines, lines, "{res:?}");
+    let record = w.record(id);
+    assert_eq!(
+        notes[0].registry.as_deref(),
+        Some(record.registry.path_display.as_str())
+    );
+    assert_eq!(record.unmarked_lines, lines, "{record:?}");
+    let wire = serde_json::to_string(res).unwrap();
+    assert!(
+        !wire.contains(w.issuer.ca.public_line().split_whitespace().nth(1).unwrap()),
+        "the note never carries the line or its key: {wire}"
+    );
+}
+
+/// Request `id`'s removal, approve it and drive it to its result.
+#[cfg(any(unix, windows))]
+async fn remove_driven(
+    w: &World,
+    id: &heimdall_contract::ids::EnrollmentId,
+    rid: &str,
+) -> (OperationId, Result<EnrollmentResult, OpError>) {
+    let e = w.remove(id, rid).await.unwrap_err();
+    assert_eq!(e.code, Code::ApprovalRequired, "{e:?}");
+    let rm = e.operation_id.clone().unwrap();
+    w.decide(&e, Verdict::Approve).await.unwrap();
+    let res = w.drive(&rm).await;
+    (rm, res)
+}
+
+/// ⟨W-RC1, the orchestrator's ruling 17 (review B8); T03A-01⟩ "A pre-existing identical line
+/// with no Heimdall intent stays the user's": the owner's own unmarked line with exactly the
+/// enrollment's authorization (options and CA key) was in the registry before the
+/// enrollment's append. The enrollment verifies, and its removal, driven through its real
+/// steps, removes only Heimdall's marked line and completes: the owner's line stays byte for
+/// byte, and the result (and the record the doctor reads) names it by line number.
+#[cfg(any(unix, windows))]
+#[tokio::test]
+async fn removal_keeps_the_owners_identical_line_from_before_the_enrollment() {
+    let w = World::new().await;
+    let (text, n) = add_owner_copy(&w);
     let op = w.approved(&w.spec(), "req_b8_own").await;
     let r = w
         .drive(&op)
@@ -6010,21 +6072,143 @@ async fn removal_keeps_the_owners_identical_line_from_before_the_enrollment() {
     assert_eq!(r.state, EnrollmentState::Verified);
     let id = w.records().pop().unwrap().id;
     assert_eq!(w.marker_lines(), 1);
-    remove_to_removed(&w, &id, "req_b8_own_rm").await;
+    let (_, res) = remove_driven(&w, &id, "req_b8_own_rm").await;
+    let res = res.unwrap_or_else(|e| panic!("removal: {e:?}"));
+    assert_eq!(res.state, EnrollmentState::Removed);
     assert_eq!(w.marker_lines(), 0);
     assert_eq!(
         w.registry_text(),
         text,
         "the owner's line and file are as before"
     );
+    assert_unmarked_named(&w, &res, &id, &[n]);
 }
 
-/// ⟨W-RC1, ruling 12 (review B8)⟩ The control: an unmarked copy that appears after the
-/// enrollment's append (not in its journalled pre-append inspection) is not the owner's by
-/// that evidence, so the removal still holds (`registry_line_damaged`) and removes nothing.
+/// ⟨W-RC1, ruling 17; re-check finding 4⟩ A later successful `enroll verify` (whose
+/// evidence names the verify operation, which never appended) changes nothing: the
+/// removal still removes only the marked line, completes and names the owner's line.
 #[cfg(any(unix, windows))]
 #[tokio::test]
-async fn removal_holds_on_an_unmarked_copy_that_appeared_after_the_append() {
+async fn removal_after_a_reverification_keeps_and_names_the_owners_identical_line() {
+    let w = World::new().await;
+    let (text, n) = add_owner_copy(&w);
+    let op = w.approved(&w.spec(), "req_b8_rv").await;
+    let r = w
+        .drive(&op)
+        .await
+        .unwrap_or_else(|e| panic!("enrollment: {e:?}"));
+    assert_eq!(r.state, EnrollmentState::Verified);
+    let id = w.records().pop().unwrap().id;
+    let c = w
+        .verify(&id, "req_b8_rv_v", VerifyMode::Presence)
+        .await
+        .unwrap_or_else(|e| panic!("re-verification: {e:?}"));
+    let v: EnrollmentResult = serde_json::from_value(c.data).unwrap();
+    assert_eq!(v.state, EnrollmentState::Verified);
+    let record = w.record(&id);
+    assert_ne!(
+        record.evidence.as_ref().map(|e| &e.operation),
+        Some(&op),
+        "the evidence is the re-verification's"
+    );
+    let (_, res) = remove_driven(&w, &id, "req_b8_rv_rm").await;
+    let res = res.unwrap_or_else(|e| panic!("removal: {e:?}"));
+    assert_eq!(res.state, EnrollmentState::Removed);
+    assert_eq!(w.marker_lines(), 0);
+    assert_eq!(w.registry_text(), text, "only the marked line went");
+    assert_unmarked_named(&w, &res, &id, &[n]);
+}
+
+/// ⟨W-RC1, ruling 17; re-check finding 5⟩ A removal whose rename completed but whose
+/// acknowledgement was lost (`remove_unknown`): its reconcile reads the marked line gone,
+/// which is removed (`applied`), never damage; the owner's line stays and is named.
+#[cfg(any(unix, windows))]
+#[tokio::test]
+async fn a_lost_removal_acknowledgement_reconciles_removed_and_names_the_owners_line() {
+    let w = World::new().await;
+    let (text, n) = add_owner_copy(&w);
+    let op = w.approved(&w.spec(), "req_b8_lost").await;
+    let r = w
+        .drive(&op)
+        .await
+        .unwrap_or_else(|e| panic!("enrollment: {e:?}"));
+    assert_eq!(r.state, EnrollmentState::Verified);
+    let id = w.records().pop().unwrap().id;
+    let e = w.remove(&id, "req_b8_lost_rm").await.unwrap_err();
+    let rm = e.operation_id.clone().unwrap();
+    w.decide(&e, Verdict::Approve).await.unwrap();
+    let StepAnswer::Step { step } = w.step_answer(&rm).await else {
+        panic!("inspect");
+    };
+    w.run_and_report(&rm, &step).await;
+    let StepAnswer::Step { step } = w.step_answer(&rm).await else {
+        panic!("remove");
+    };
+    assert_eq!(step.stage, RemoteStage::Remove);
+    let _ = run_step(&w.home, &step).await; // the rename really happened
+    assert_eq!(w.marker_lines(), 0);
+    w.result(
+        &rm,
+        &step.step_token,
+        heimdall_enroll::remote::KILLED_EXIT_STATUS,
+        "HM1 ready\n",
+        "",
+    )
+    .await
+    .unwrap();
+    assert_eq!(w.record(&id).state, EnrollmentState::RemoveUnknown);
+    w.reconcile(&attended(), &rm, false).await.unwrap();
+    let res = w
+        .drive(&rm)
+        .await
+        .unwrap_or_else(|e| panic!("reconcile: {e:?}"));
+    assert_eq!(res.state, EnrollmentState::Removed, "{res:?}");
+    let record = w.record(&id);
+    assert_eq!(record.state, EnrollmentState::Removed);
+    assert!(record.hold.is_none(), "{record:?}");
+    assert_eq!(w.registry_text(), text, "the owner's line stays");
+    assert_unmarked_named(&w, &res, &id, &[n]);
+}
+
+/// ⟨W-RC1, ruling 17 item 2; T03A-01⟩ No marked line and an unmarked copy of it (a cut
+/// append of ours, or the owner's line): the removal holds (`registry_line_damaged`) and
+/// changes nothing.
+#[cfg(any(unix, windows))]
+#[tokio::test]
+async fn removal_holds_on_an_unmarked_copy_without_the_marked_line() {
+    let w = World::new().await;
+    let op = w.approved(&w.spec(), "req_b8_cut").await;
+    let r = w
+        .drive(&op)
+        .await
+        .unwrap_or_else(|e| panic!("enrollment: {e:?}"));
+    assert_eq!(r.state, EnrollmentState::Verified);
+    let record = w.records().pop().unwrap();
+    let line = w.line_of(&record);
+    let text = w
+        .registry_text()
+        .replace(&format!("{line}\n"), &format!("{}\n", unmarked_copy(&w)));
+    std::fs::write(&w.registry, &text).unwrap();
+    assert_eq!(w.marker_lines(), 0);
+    let (_, res) = remove_driven(&w, &record.id, "req_b8_cut_rm").await;
+    assert!(res.is_err(), "{res:?}");
+    let held = w.record(&record.id);
+    assert_eq!(held.state, EnrollmentState::Held, "{held:?}");
+    assert_eq!(
+        held.hold.unwrap().reason,
+        heimdall_domain::enrollment::HoldReason::RegistryLineDamaged
+    );
+    assert!(held.unmarked_lines.is_empty());
+    assert_eq!(w.registry_text(), text, "nothing removed");
+}
+
+/// ⟨W-RC1, ruling 17⟩ An unmarked copy that appears after the enrollment's append, beside
+/// its verified marked line, is not this enrollment's write (the apply-side holds stop a
+/// cut copy before activation): the removal takes out only the marked line, completes, and
+/// names the copy.
+#[cfg(any(unix, windows))]
+#[tokio::test]
+async fn removal_keeps_and_names_an_unmarked_copy_that_appeared_after_the_append() {
     let w = World::new().await;
     let op = w.approved(&w.spec(), "req_b8_late").await;
     let r = w
@@ -6034,22 +6218,66 @@ async fn removal_holds_on_an_unmarked_copy_that_appeared_after_the_append() {
     assert_eq!(r.state, EnrollmentState::Verified);
     let record = w.records().pop().unwrap();
     let line = w.line_of(&record);
-    let auth = line.strip_suffix(&format!(" {}", record.marker)).unwrap();
-    let mut text = w.registry_text();
-    text.push_str(&format!("{auth}\n"));
-    std::fs::write(&w.registry, &text).unwrap();
-    let e = w.remove(&record.id, "req_b8_late_rm").await.unwrap_err();
-    assert_eq!(e.code, Code::ApprovalRequired, "{e:?}");
-    let rm = e.operation_id.clone().unwrap();
-    w.decide(&e, Verdict::Approve).await.unwrap();
-    let _ = w.drive(&rm).await;
-    let held = w.record(&record.id);
-    assert_eq!(held.state, EnrollmentState::Held, "{held:?}");
+    let (with_copy, _) = add_owner_copy(&w);
+    let (_, res) = remove_driven(&w, &record.id, "req_b8_late_rm").await;
+    let res = res.unwrap_or_else(|e| panic!("removal: {e:?}"));
+    assert_eq!(res.state, EnrollmentState::Removed);
+    let after = with_copy.replace(&format!("{line}\n"), "");
+    assert_eq!(w.registry_text(), after, "only the marked line went");
+    let n = after.lines().count() as u64;
+    assert_unmarked_named(&w, &res, &record.id, &[n]);
+}
+
+/// ⟨W-RC1, the orchestrator's ruling 19⟩ The rollback takes the removal's one path: a failed
+/// initial verification (the explicit registry is not the one the server reads, so the
+/// positive login is refused) rolls back only Heimdall's marked line, keeps the owner's
+/// identical unmarked line there, and names it in the error and on the record (the
+/// doctor's `enrollment_unmarked_line_remains`).
+// Unix only: the explicit registry is a scratch file beside the server's; the Windows harness serves its one registry.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_rollback_keeps_and_names_the_owners_identical_line() {
+    let w = World::new().await;
+    let other = w.registry.with_file_name("not_the_servers_keys");
+    let text = format!("# owner\n{}\n", unmarked_copy(&w));
+    std::fs::write(&other, &text).unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let spec = EnrollmentSpec {
+        registry_path: Some(other.display().to_string()),
+        ..w.spec()
+    };
+    let op = w.approved(&spec, "req_b8_rb").await;
+    let e = w.drive(&op).await.unwrap_err();
+    assert_eq!(e.reason.as_deref(), Some("verification_failed"), "{e:?}");
+    let record = w.records().pop().unwrap();
     assert_eq!(
-        held.hold.unwrap().reason,
-        heimdall_domain::enrollment::HoldReason::RegistryLineDamaged
+        record.state,
+        EnrollmentState::VerificationFailed,
+        "{record:?}"
     );
-    assert_eq!(w.registry_text(), text, "nothing removed");
+    assert!(
+        w.receipts(&op)
+            .iter()
+            .any(|x| x.stage == enrollment_stage::ROLLBACK
+                && matches!(x.effect, EffectReceipt::Confirmed { .. })),
+        "the real rollback step ran"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&other).unwrap(),
+        text,
+        "only the marked line was rolled back"
+    );
+    assert_eq!(record.unmarked_lines, [2], "{record:?}");
+    assert!(
+        e.message
+            .contains("an identical line without Heimdall's marker remains")
+            && e.message
+                .contains(&format!("{}, line 2)", record.registry.path_display)),
+        "{e:?}"
+    );
 }
 
 /// ⟨§17.29 items 2 and 9⟩ The same with an old `withdrawn` record carrying the
@@ -6450,6 +6678,7 @@ async fn verification_authority_apply_initial_needs_its_own_approval_and_stage()
         terminate: false,
         preimage: None,
         post_image: None,
+        unmarked_lines: Vec::new(),
     });
     w.put_journal(&b, &out);
     assert_eq!(w.reserve(&b, &y.id).await, Err(R::OperationNotVerifying));

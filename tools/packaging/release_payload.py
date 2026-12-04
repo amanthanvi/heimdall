@@ -102,21 +102,26 @@ def tested_commit(matrix):
 def build_section(commit, tested, base=None):
     """The staged release notes' last section. When the release base `base` (the archive
     commit's first parent) is the tested commit, or unknown, it is the unamended flow's
-    two-bullet section, byte for byte; otherwise it names the archive's commit, the release
-    base and the tested commit (the amended flow)."""
+    section (the archive's commit and the tested commit); otherwise it names the archive's
+    commit, the release base and the tested commit (the amended flow). ⟨W-RC1 ruling 13,
+    re-check N3⟩ Both end with the files that carry the digests, `BUILD-RECORD.json` and
+    `SHA256SUMS`, named, not quoted: the notes travel inside the archive those files cover."""
     head = ("\n## This build\n\n"
             f"- Archive commit: `{commit}`, the commit this archive was built from.")
+    files = (f"- Digests: `{RECORD}` in this archive records the build and the SHA-256 of each "
+             f"executable; the release's external index `SHA256SUMS`, kept beside the archives "
+             f"and never inside one, lists the SHA-256 of each archive and of its build record.\n")
     if base is None or base == tested:
         return (f"{head}\n"
                 f"- Tested commit: `{tested}`, the build the compatibility matrix's evidence was "
                 f"recorded at. The archive's commit is its child, and changes only the matrix "
-                f"(`{SLOT}`).\n")
+                f"(`{SLOT}`).\n{files}")
     return (f"{head} It changes only the compatibility matrix (`{SLOT}`).\n"
             f"- Release base: `{base}`, its parent: the tested commit plus records, documents and "
             f"the licence and security files; no executable input changed (check A).\n"
             f"- Tested commit: `{tested}`, the build the compatibility matrix's evidence was "
             f"recorded at. Each executable in this archive is byte-identical to the tested "
-            f"commit's build of it (check B).\n")
+            f"commit's build of it (check B).\n{files}")
 
 
 def git(*args, cwd=REPO, binary=False):

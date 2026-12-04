@@ -401,6 +401,25 @@ try {
     $snap = Snapshot $H4; $r = Install $a2 $H4 @("-Rollback")
     Check "W-RC1 R14: after rb1, a spare helper other accounts may write is refused and nothing moves" ($spOk -and ($r.Code -eq 1) -and ($r.Out -match "heimdall can be written by") -and ((Snapshot $H4) -eq $snap))
 
+    # W-RC1 ruling 17 (R3): what this run staged is checked right before it is put in place. A
+    # staged item can come out writable by another account (an inherited rule on the prefix,
+    # which the checks before staging cannot see); the seam HM_INSTALL_TEST_OPEN_STAGED makes
+    # it so right after staging. Refused: exit 1, the live pair unchanged, the staged items gone.
+    foreach ($what in "exe", "helper", "helperfile") {
+        $SG = Join-Path $T "prefix-r17-$what"; [void](Install $a1 $SG)
+        $snap = Snapshot $SG
+        $r = Install $a2 $SG @() @{ HM_INSTALL_TEST_OPEN_STAGED = $what }
+        $gone = -not (Test-Path -LiteralPath (Join-Path $SG ".heimdall.new.exe")) -and -not (Test-Path -LiteralPath (Join-Path $SG ".linux-x86_64.new"))
+        Check "R17 R3: a staged $what other accounts may write is refused before it is put in place; the live pair is unchanged and the staged items are removed" (($r.Code -eq 1) -and ($r.Out -match "\.(heimdall\.new\.exe|linux-x86_64\.new)\S* can be written by") -and ($r.Out -match "Nothing was changed") -and ((Snapshot $SG) -eq $snap) -and ((Pair $SG) -eq (V "1.0.0")) -and $gone)
+    }
+    # A fresh install (the re-check's case: no helper directory existed to check before staging).
+    $SF = Join-Path $T "prefix-r17-fresh"
+    $r = Install $a1 $SF @() @{ HM_INSTALL_TEST_OPEN_STAGED = "helper" }
+    Check "R17 R3: on a fresh install, a staged helper directory other accounts may write is never promoted" (($r.Code -eq 1) -and ($r.Out -match "linux-x86_64\.new can be written by") -and -not (Test-Path -LiteralPath (Join-Path $SF "heimdall.exe")) -and -not (Test-Path -LiteralPath (Join-Path $SF "linux-x86_64")) -and -not (Test-Path -LiteralPath (Join-Path $SF ".heimdall.new.exe")) -and -not (Test-Path -LiteralPath (Join-Path $SF ".linux-x86_64.new")))
+    # And the control: a fresh install without the seam succeeds.
+    $SF2 = Join-Path $T "prefix-r17-fresh2"; $r = Install $a1 $SF2
+    Check "R17 R3: without the seam a fresh install succeeds" (($r.Code -eq 0) -and ((Pair $SF2) -eq (V "1.0.0")))
+
     # Interrupted install after each step, then a rerun finishes it as a pair.
     foreach ($tag in "1", "2", "3a", "3b", "4a", "4b") {
         # ($IP, not $R: PowerShell variable names are case-insensitive, and $r is the result.)

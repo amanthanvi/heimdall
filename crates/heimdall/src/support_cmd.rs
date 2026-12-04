@@ -1897,6 +1897,8 @@ pub(crate) static FINDING_CODES: Enumeration = built!("finding_code", || {
     v.extend_from_slice(finding::M04);
     v.extend_from_slice(&[
         heimdall_contract::lifecycle::EXECUTABLE_MOVED,
+        // ⟨W-RC1, ruling 17⟩ A removal's or rollback's unmarked line.
+        finding::ENROLLMENT_UNMARKED_LINE_REMAINS,
         crate::doctor_cmd::STATE_UNAVAILABLE_FINDING,
         crate::doctor_cmd::TRANSPORT_SERVE_PORT_UNBINDABLE,
         crate::doctor_cmd::CUTOFF_FIRED_UNDER_UNCERTAIN_TIME,

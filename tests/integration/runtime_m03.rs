@@ -4740,6 +4740,7 @@ mod round2 {
             hold: None,
             removal_origin: None,
             late_write: None,
+            unmarked_lines: Vec::new(),
             state: EnrollmentState::Verified,
             verified_at: Some(t0()),
             evidence: None,
@@ -5130,6 +5131,7 @@ mod issuer_crash {
                     hold: None,
                     removal_origin: None,
                     late_write: None,
+                    unmarked_lines: Vec::new(),
                     state: EnrollmentState::Verified,
                     verified_at: Some(t0()),
                     evidence: Some(EnrollmentEvidence {

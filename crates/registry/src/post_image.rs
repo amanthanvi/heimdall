@@ -26,13 +26,17 @@
 //! authorization (`cert-authority,principals="…"` and the CA key) before the comment that
 //! carries the marker, so a short write can leave a line sshd accepts with the marker cut
 //! or missing. A line whose authorization part is exactly ours and that does not carry
-//! the intact marker ([`is_unmarked_copy`]) is never read as "absent": the removal refuses
-//! it as damaged too (`held` for targeted repair), and so does the reconcile
-//! (`crate::fence`). Ownership comes from the expected line, never from the marker alone;
-//! a removal cannot tell such a line from the owner's own identical line, so it removes
-//! neither and holds. Only an append's reconcile, which has the inspected preimage's
-//! digest, can tell them apart ([`unmarked_copies_after`]): a copy already in the
-//! preimage is the owner's and stays theirs.
+//! the intact marker ([`is_unmarked_copy`]) is never read as "absent": the strict
+//! [`post_image_without`] refuses it as damaged (`held` for targeted repair), and so does
+//! an append's reconcile (`crate::fence`), which tells the owner's own copy (already in
+//! the append's inspected preimage) from a short write of ours ([`unmarked_copies_after`]).
+//!
+//! ⟨W-RC1, the orchestrator's ruling 17⟩ **Removal and rollback** take out only Heimdall's
+//! marked line ([`post_image_without_marked`]) and keep every unmarked copy, which the
+//! caller names ([`unmarked_copy_lines`]): an apply-side hold stops a cut copy of ours
+//! before activation, and the removal is an atomic rename, so an unmarked copy beside our
+//! verified marked line is not this enrollment's write. With no marked line, an unmarked
+//! copy still holds (it may be our cut append).
 
 use heimdall_domain::enrollment::HoldReason;
 
@@ -223,24 +227,27 @@ impl PostWriteError {
 /// of `line` (module docs); [`PostImageError::InvalidLine`] when `line` has no valid
 /// marker.
 pub fn post_image_without(preimage: &[u8], line: &str) -> Result<Vec<u8>, PostImageError> {
-    post_image_without_owned(preimage, line, None)
+    let post = post_image_without_marked(preimage, line)?;
+    let unmarked = unmarked_copy_lines(preimage, line);
+    if !unmarked.is_empty() {
+        return Err(PostImageError::UnmarkedCopy {
+            line_numbers: unmarked,
+        });
+    }
+    Ok(post)
 }
 
-/// ⟨W-RC1, the orchestrator's ruling 12 (review B8)⟩ [`post_image_without`], leaving the
-/// owner's own identical lines alone: `owner` is the enrollment's journalled pre-append
-/// inspection, and when `preimage` starts with it ([`ImageDigest::is_prefix_of`]) an
-/// unmarked copy that ends within its first `owner.len` bytes was in the registry before
-/// Heimdall's append. It is the owner's ("a pre-existing identical line with no Heimdall
-/// intent stays the user's", T03A-01): kept, and no reason to hold. Every other unmarked
-/// copy still refuses, as does every copy when `owner` is `None` or not a prefix.
+/// ⟨W-RC1, the orchestrator's ruling 17⟩ The removal's and the rollback's post-image:
+/// `preimage` minus exactly the lines equal to `line`, refusing only a line that contains
+/// the marker and differs ([`PostImageError::MarkerLineDiffers`]). An unmarked copy of
+/// `line` ([`is_unmarked_copy`]) is kept byte for byte: it is not Heimdall's marked line,
+/// so the removal leaves it and names it ([`unmarked_copy_lines`] of the post-image). The
+/// caller decides that a reading with no marked line and an unmarked copy holds.
 ///
 /// # Errors
-/// As [`post_image_without`].
-pub fn post_image_without_owned(
-    preimage: &[u8],
-    line: &str,
-    owner: Option<&ImageDigest>,
-) -> Result<Vec<u8>, PostImageError> {
+/// [`PostImageError::MarkerLineDiffers`]; [`PostImageError::InvalidLine`] when `line`
+/// has no valid marker.
+pub fn post_image_without_marked(preimage: &[u8], line: &str) -> Result<Vec<u8>, PostImageError> {
     let marker = marker_of(line).ok_or(PostImageError::InvalidLine)?;
     let differing: Vec<usize> = crate::line::lines(preimage)
         .enumerate()
@@ -252,26 +259,18 @@ pub fn post_image_without_owned(
             line_numbers: differing,
         });
     }
-    let boundary = owner
-        .filter(|p| p.is_prefix_of(preimage))
-        .and_then(|p| usize::try_from(p.len).ok())
-        .unwrap_or(0);
-    let mut unmarked = Vec::new();
-    let mut start = 0usize;
-    for (index, piece) in preimage.split_inclusive(|b| *b == b'\n').enumerate() {
-        let body = piece.strip_suffix(b"\n").unwrap_or(piece);
-        let end = start.saturating_add(body.len());
-        if end > boundary && is_unmarked_copy(body, line) {
-            unmarked.push(index + 1);
-        }
-        start = start.saturating_add(piece.len());
-    }
-    if !unmarked.is_empty() {
-        return Err(PostImageError::UnmarkedCopy {
-            line_numbers: unmarked,
-        });
-    }
     Ok(keys_file::without(preimage, |body| body == line.as_bytes()))
+}
+
+/// ⟨W-RC1, ruling 17⟩ The 1-based numbers of the lines of `content` that are unmarked
+/// copies of `line` ([`is_unmarked_copy`]); empty when `line` carries no valid marker.
+#[must_use]
+pub fn unmarked_copy_lines(content: &[u8], line: &str) -> Vec<usize> {
+    crate::line::lines(content)
+        .enumerate()
+        .filter(|(_, body)| is_unmarked_copy(body, line))
+        .map(|(index, _)| index + 1)
+        .collect()
 }
 
 /// The post-write check after `append`, from its reported content `post` (D5 §6.3):
@@ -409,6 +408,34 @@ mod tests {
         ] {
             assert!(is_unmarked_copy(copy.as_bytes(), ours), "{copy:?}");
         }
+    }
+
+    /// ⟨W-RC1, ruling 17⟩ The removal's post-image takes out only the marked line: an
+    /// unmarked copy (the owner's identical line, or one cut short) stays byte for byte and
+    /// is named by its line in the post-image; a marked line that differs still refuses.
+    /// The strict form still refuses the copy (an append's checks).
+    #[test]
+    fn the_removal_post_image_keeps_and_names_unmarked_copies() {
+        let auth = authorization_part(LINE).unwrap();
+        let pre = format!("A\n{auth}\n{LINE}\n  {auth} owner\nB\n");
+        let post = post_image_without_marked(pre.as_bytes(), LINE).unwrap();
+        assert_eq!(post, format!("A\n{auth}\n  {auth} owner\nB\n").into_bytes());
+        assert_eq!(unmarked_copy_lines(&post, LINE), [2, 3]);
+        assert_eq!(unmarked_copy_lines(pre.as_bytes(), LINE), [2, 4]);
+        assert!(matches!(
+            post_image_without(pre.as_bytes(), LINE),
+            Err(PostImageError::UnmarkedCopy { line_numbers }) if line_numbers == [2, 4]
+        ));
+        let differs = format!("{pre}{LINE} x\n");
+        assert!(matches!(
+            post_image_without_marked(differs.as_bytes(), LINE),
+            Err(PostImageError::MarkerLineDiffers { line_numbers }) if line_numbers == [6]
+        ));
+        assert_eq!(
+            post_image_without_marked(b"A\n", "no marker"),
+            Err(PostImageError::InvalidLine)
+        );
+        assert!(unmarked_copy_lines(pre.as_bytes(), "no marker").is_empty());
     }
 
     #[test]

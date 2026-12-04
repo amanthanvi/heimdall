@@ -249,6 +249,32 @@ pub struct ManagedFacts {
     /// ⟨§17.25 item 13⟩ The `verified` enrollments whose last re-verification ended
     /// inconclusive, so they kept their earlier evidence (`reverification_inconclusive`).
     pub inconclusive_reverifications: Vec<EnrollmentFact>,
+    /// ⟨W-RC1, ruling 17⟩ The enrollments whose removal or rollback left an identical line
+    /// without Heimdall's marker (`enrollment_unmarked_line_remains`).
+    pub unmarked_lines: Vec<UnmarkedLineFact>,
+}
+
+/// ⟨W-RC1, the orchestrator's ruling 17⟩ An enrollment whose removal or rollback took out
+/// Heimdall's marked line and left an identical line without the marker, which grants the
+/// same access. Read from the store read-only: identifiers, the registry's display path
+/// (replaced under `--redact`) and line numbers, never the line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnmarkedLineFact {
+    /// The enrollment.
+    pub enrollment: heimdall_contract::ids::EnrollmentId,
+    /// Its marker (`heimdall:<enrollment-id>`).
+    pub marker: String,
+    /// Its destination.
+    pub destination: heimdall_contract::ids::DestinationId,
+    /// Its state (`removed` or `verification_failed`).
+    pub state: heimdall_contract::enrollment::EnrollmentState,
+    /// The registry (display form).
+    pub registry: String,
+    /// The registry's lines (1-based) that are identical to the line without its marker.
+    pub lines: Vec<u64>,
+    /// ⟨W-RC1, ruling 21⟩ When the removal or rollback observed them (the record's last
+    /// update): the finding is a dated observation, never re-checked on the server.
+    pub observed_at: heimdall_contract::Timestamp,
 }
 
 /// ⟨M03⟩ One enrollment a doctor finding names (ADR-0008 §17.25 item 13), read from the
@@ -2238,6 +2264,34 @@ impl Doctor<'_> {
                     f.marker,
                     f.destination,
                     reverify_command(&f.enrollment)
+                ),
+                "none",
+                None,
+            );
+        }
+        // ⟨W-RC1, ruling 17⟩ `enrollment_unmarked_line_remains`: named, never removed.
+        for f in self.ctx.managed.unmarked_lines.clone() {
+            let registry = if self.request.redact {
+                "<redacted>".to_owned()
+            } else {
+                f.registry.clone()
+            };
+            let lines: Vec<String> = f.lines.iter().map(u64::to_string).collect();
+            let noun = if lines.len() == 1 { "line" } else { "lines" };
+            self.add(
+                finding::ENROLLMENT_UNMARKED_LINE_REMAINS,
+                FindingSeverity::Warning,
+                subject("enrollment", Some(f.enrollment.as_str())),
+                ProbeLevel::Static,
+                None,
+                format!(
+                    "at the {} of enrollment {} ({}, destination {}) on {}, an identical line without Heimdall's marker remained ({registry}, {noun} {}) and granted the same access; Heimdall did not write it and did not remove it. This is not re-checked: if the line is not yours and is still there, delete it by hand",
+                    if f.state.as_str() == "removed" { "removal" } else { "rollback" },
+                    f.enrollment,
+                    f.marker,
+                    f.destination,
+                    f.observed_at,
+                    lines.join(", ")
                 ),
                 "none",
                 None,

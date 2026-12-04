@@ -1475,6 +1475,8 @@
         "e2e_enroll_m03": [
           "a10_narrow_certificate_refused_on_other_host_account_form",
           "a10_narrow_certificate_refused_on_other_host_system_form",
+          "a_lost_removal_acknowledgement_reconciles_removed_and_names_the_owners_line",
+          "a_rollback_keeps_and_names_the_owners_identical_line",
           "abandon_from_outcome_unknown_remove_unknown_and_rollback_pending",
           "abandoned_with_late_write_removed_after_not_after_clears_residual",
           "abandoned_with_late_write_removed_before_not_after_keeps_residual",
@@ -1550,8 +1552,10 @@
           "reconcile_redispatch_requires_attended_session",
           "reconcile_terminates_stale_holder_then_redispatches",
           "reenroll_after_abandoned_uses_new_marker_old_residual_listed",
+          "removal_after_a_reverification_keeps_and_names_the_owners_identical_line",
           "removal_finding_the_line_gone_is_finished_once_by_two_steps",
-          "removal_holds_on_an_unmarked_copy_that_appeared_after_the_append",
+          "removal_holds_on_an_unmarked_copy_without_the_marked_line",
+          "removal_keeps_and_names_an_unmarked_copy_that_appeared_after_the_append",
           "removal_keeps_the_owners_identical_line_from_before_the_enrollment",
           "removing_old_enrollment_keeps_ca_while_a_newer_verified_one_trusts_it",
           "removing_the_last_enrollment_under_a_ca_drops_it_from_the_issuing_set",
@@ -2711,7 +2715,8 @@
         "e2e_cli_m03": [
           "access::access_ensure_strict_reports_strict_disconnect",
           "issuer::issuer_init_replace_orphan_recovers_a_fresh_installation_from_its_orphan",
-          "issuer::replace_orphan_cli_warns_and_cross_checks_bundle"
+          "issuer::replace_orphan_cli_warns_and_cross_checks_bundle",
+          "uninstall_doctor::doctor_reports_enrollment_unmarked_line_remains"
         ],
         "e2e_cli_m05": [
           "a_posix_hook_whose_heimdall_is_gone_does_nothing",
@@ -2722,7 +2727,11 @@
           "status_answers_over_a_settled_history_past_the_answer_budget"
         ],
         "e2e_enroll_m03": [
-          "removal_holds_on_an_unmarked_copy_that_appeared_after_the_append",
+          "a_lost_removal_acknowledgement_reconciles_removed_and_names_the_owners_line",
+          "a_rollback_keeps_and_names_the_owners_identical_line",
+          "removal_after_a_reverification_keeps_and_names_the_owners_identical_line",
+          "removal_holds_on_an_unmarked_copy_without_the_marked_line",
+          "removal_keeps_and_names_an_unmarked_copy_that_appeared_after_the_append",
           "removal_keeps_the_owners_identical_line_from_before_the_enrollment"
         ],
         "e2e_exit_m06": [
@@ -2740,6 +2749,7 @@
         "heimdall-unit": [
           "activate_cmd::tests::each_template_has_one_slot_that_rendering_fills",
           "client::resolution_tests::no_internal_resolution_traverses",
+          "enroll_cmd::render::tests::the_unmarked_copy_note_names_the_registry_and_lines",
           "issuer_cmd::session::tests::a_failure_after_the_store_write_names_the_orphan_as_its_resource",
           "m06_cmd::tests::route_add_addresses_are_canonical_and_bounded",
           "m06_cmd::tests::the_os_fill_reaches_an_m06_launch_without_program_data",
@@ -2778,7 +2788,8 @@
         ],
         "heimdall_registry-unit": [
           "fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
-          "keys_file::tests::rewrite_keeps_mode_and_group"
+          "keys_file::tests::rewrite_keeps_mode_and_group",
+          "post_image::tests::the_removal_post_image_keeps_and_names_unmarked_copies"
         ],
         "heimdall_remote-unit": [
           "sshd_policy::tests::limited_roles_need_verification_and_probes_confirm"
@@ -4754,6 +4765,8 @@
         "e2e_enroll_m03": [
           "a10_narrow_certificate_refused_on_other_host_account_form",
           "a10_narrow_certificate_refused_on_other_host_system_form",
+          "a_lost_removal_acknowledgement_reconciles_removed_and_names_the_owners_line",
+          "a_rollback_keeps_and_names_the_owners_identical_line",
           "abandon_from_outcome_unknown_remove_unknown_and_rollback_pending",
           "abandoned_with_late_write_removed_after_not_after_clears_residual",
           "abandoned_with_late_write_removed_before_not_after_keeps_residual",
@@ -4829,8 +4842,10 @@
           "reconcile_redispatch_requires_attended_session",
           "reconcile_terminates_stale_holder_then_redispatches",
           "reenroll_after_abandoned_uses_new_marker_old_residual_listed",
+          "removal_after_a_reverification_keeps_and_names_the_owners_identical_line",
           "removal_finding_the_line_gone_is_finished_once_by_two_steps",
-          "removal_holds_on_an_unmarked_copy_that_appeared_after_the_append",
+          "removal_holds_on_an_unmarked_copy_without_the_marked_line",
+          "removal_keeps_and_names_an_unmarked_copy_that_appeared_after_the_append",
           "removal_keeps_the_owners_identical_line_from_before_the_enrollment",
           "removing_old_enrollment_keeps_ca_while_a_newer_verified_one_trusts_it",
           "removing_the_last_enrollment_under_a_ca_drops_it_from_the_issuing_set",
@@ -7643,6 +7658,10 @@
       "linux",
       "macos"
     ],
+    "e2e_enroll_m03::a_rollback_keeps_and_names_the_owners_identical_line": [
+      "linux",
+      "macos"
+    ],
     "e2e_enroll_m03::client_change_triggers_prompt_reverification": [
       "linux",
       "macos"
@@ -10369,5 +10388,5 @@
     "linux",
     "windows"
   ],
-  "sources_sha256": "9686f22b24558d66e53b2bde624af2162971209773ece1a2fc76eade39420758"
+  "sources_sha256": "8c1c77cfb8b4f01f1bf8259550fb537203aa2ee693d875957eeef43d916f3bda"
 }

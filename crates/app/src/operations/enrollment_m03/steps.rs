@@ -53,11 +53,6 @@ pub(super) struct Ctx {
     /// bundle's marker, line digest, registry and form; the local alias's existing
     /// access; the freshly evaluated target), never stored as an enrollment.
     pub(super) foreign: Option<heimdall_domain::enrollment::ForeignRemovalRecord>,
-    /// ⟨W-RC1, ruling 12 (review B8)⟩ The enrollment's journalled pre-append inspection
-    /// ([`owner_preimage`]): unmarked identical lines already in it are the owner's, so a
-    /// removal keeps them and does not hold. `None` (no such evidence): every unmarked copy
-    /// holds.
-    pub(super) owner_preimage: Option<heimdall_registry::post_image::ImageDigest>,
 }
 
 /// The in-memory enrollment image of a foreign removal (module docs of [`Ctx`]).
@@ -132,6 +127,7 @@ fn foreign_image(
         hold: None,
         removal_origin: f.removal_origin.clone(),
         late_write: None,
+        unmarked_lines: Vec::new(),
         state: f.state,
         verified_at: None,
         evidence: None,
@@ -162,6 +158,10 @@ pub(super) fn move_ctx(
             .map_err(|e| store_conflict(&e.to_string()))?;
         ctx.record.state = moved.state;
         ctx.record.removal_origin = moved.removal_origin.clone();
+        // ⟨W-RC1, ruling 17⟩ The result's note (the foreign record does not keep it).
+        ctx.record
+            .unmarked_lines
+            .clone_from(&updated.unmarked_lines);
         ctx.foreign = Some(moved);
         return Ok(());
     }
@@ -200,7 +200,6 @@ pub(super) fn load_ctx(
             identity_public,
             record,
             foreign: Some(f),
-            owner_preimage: None,
         }));
     }
     let Some(eid) = journal.enrollment.clone() else {
@@ -222,7 +221,6 @@ pub(super) fn load_ctx(
         .map_or("native_agent", |i| i.source.mechanism())
         .to_owned();
     let identity_public = identity.map(|i| i.public_key);
-    let owner_preimage = owner_preimage(tx, &op.id, &record)?;
     Ok(Ok(Ctx {
         op,
         journal,
@@ -232,7 +230,6 @@ pub(super) fn load_ctx(
         mechanism,
         identity_public,
         foreign: None,
-        owner_preimage,
     }))
 }
 
@@ -298,7 +295,22 @@ fn inspect_fact(
         boot_id: r.boot.to_owned(),
         remote_now: reading.remote_now,
         consumed: false,
+        // ⟨W-RC1, ruling 17⟩ Named by a removal's or rollback's reconcile.
+        unmarked_lines: match (reading.preimage(), line) {
+            (Some(content), Some(line)) => lines_u64(
+                heimdall_registry::post_image::unmarked_copy_lines(content, line),
+            ),
+            _ => Vec::new(),
+        },
     }
+}
+
+/// Line numbers as the journal and the record keep them.
+fn lines_u64(lines: Vec<usize>) -> Vec<u64> {
+    lines
+        .into_iter()
+        .map(|n| u64::try_from(n).unwrap_or(u64::MAX))
+        .collect()
 }
 
 /// The exact line of a record (rebuilt from the CA key; digest-checked).
@@ -402,12 +414,7 @@ fn next_of(
             let Some(i) = fresh.and_then(parsed) else {
                 return inspect;
             };
-            match removal_step(
-                &i,
-                line_of(ctx).as_deref(),
-                full,
-                ctx.owner_preimage.as_ref(),
-            ) {
+            match removal_step(&i, line_of(ctx).as_deref(), full) {
                 RemovalStep::Inspect => inspect,
                 RemovalStep::AlreadyRemoved => Next::AlreadyRemoved,
                 RemovalStep::Damaged => Next::RemovalDamaged,
@@ -430,51 +437,6 @@ fn next_of(
     }
 }
 
-/// ⟨W-RC1, ruling 12 (review B8)⟩ The registry image the enrollment's first `append` rested
-/// on, from the journal its issue wrote: in this operation (a rollback of the apply), or in
-/// the operation that verified the record (`evidence.operation`, the `enrollment.apply` of
-/// a fresh enrollment), as the removal's origin or the record keeps it. `None` when no such
-/// journal remains (a later re-verification, or the operation was purged): then every
-/// unmarked copy holds, as before. The first `append` is taken, never a retry's: a retry's
-/// preimage can already hold a short write of ours.
-fn owner_preimage(
-    tx: &mut Txn<'_>,
-    current: &OperationId,
-    record: &EnrollmentRecord,
-) -> heimdall_store::Result<Option<heimdall_registry::post_image::ImageDigest>> {
-    let mut ops = vec![current.clone()];
-    for e in [
-        record
-            .removal_origin
-            .as_ref()
-            .and_then(|o| o.evidence.as_ref()),
-        record.evidence.as_ref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        if !ops.contains(&e.operation) {
-            ops.push(e.operation.clone());
-        }
-    }
-    for op in ops {
-        let receipts = tx.stage_receipts(&op)?;
-        let first = receipts.iter().find_map(|r| match (&r.stage, &r.effect) {
-            (s, EffectReceipt::Confirmed { credential_ref, .. }) if s == super::JOURNAL_STAGE => {
-                let j: Journal = serde_json::from_str(credential_ref).ok()?;
-                let issued = j.outstanding?;
-                (issued.stage == RemoteStage::Append)
-                    .then(|| j.inspection.and_then(|i| i.registry).map(|d| d.image()))
-            }
-            _ => None,
-        });
-        if let Some(image) = first {
-            return Ok(image);
-        }
-    }
-    Ok(None)
-}
-
 /// What a removal or rollback does with its fresh reading.
 #[derive(Debug, PartialEq, Eq)]
 enum RemovalStep {
@@ -488,22 +450,27 @@ enum RemovalStep {
     Remove { pre: Vec<u8>, post: Vec<u8> },
 }
 
-/// The removal's decision (pure; D5 §6.8): `i` is the stored reading (only our marker
-/// lines), `line` the record's exact line and `full` this runtime's memory of the same
-/// reading's bytes (digest-checked).
+/// The removal's decision (pure; D5 §6.8), one path for an explicit removal and a
+/// rollback: `i` is the stored reading (only our marker lines), `line` the record's exact
+/// line and `full` this runtime's memory of the same reading's bytes (digest-checked).
 ///
 /// ⟨M09 T03A-01⟩ No marker line is not enough for "already removed": a short append can
 /// leave the line's options and CA key with its marker cut or missing, which the stored
-/// reading does not keep. So every outcome but "damaged" rests on the full bytes
-/// ([`heimdall_registry::post_image::post_image_without`] refuses an unmarked copy of the
-/// line, `held` for targeted repair).
-fn removal_step(
-    i: &Inspection,
-    line: Option<&str>,
-    full: Option<&[u8]>,
-    owner: Option<&heimdall_registry::post_image::ImageDigest>,
-) -> RemovalStep {
-    use heimdall_registry::post_image::{post_image_without, post_image_without_owned};
+/// reading does not keep. So every outcome but "damaged" rests on the full bytes, and a
+/// reading with no marker line but an unmarked copy of the line is damaged (`held` for
+/// targeted repair).
+///
+/// ⟨W-RC1, the orchestrator's rulings 17 and 19⟩ With our marked line there, the
+/// post-image takes out only that line
+/// ([`heimdall_registry::post_image::post_image_without_marked`]) and keeps every unmarked
+/// copy, which the confirmed removal names (`EnrollmentRecord::unmarked_lines`): the
+/// apply-side holds stop a cut copy of ours before activation, and the removal is an
+/// atomic rename, so a copy beside our verified marked line is not this enrollment's
+/// write.
+fn removal_step(i: &Inspection, line: Option<&str>, full: Option<&[u8]>) -> RemovalStep {
+    use heimdall_registry::post_image::{
+        post_image_without, post_image_without_marked, unmarked_copy_lines,
+    };
     let (Some(ours), Some(line)) = (i.preimage(), line) else {
         return RemovalStep::Damaged;
     };
@@ -515,10 +482,12 @@ fn removal_step(
     let Some(pre) = full else {
         return RemovalStep::Inspect;
     };
-    // ⟨W-RC1, ruling 12 (review B8)⟩ An unmarked identical line the enrollment's own
-    // pre-append inspection already held is the owner's: kept, not a reason to hold.
-    match post_image_without_owned(pre, line, owner) {
-        Ok(_) if i.marker_lines == 0 => RemovalStep::AlreadyRemoved,
+    match post_image_without_marked(pre, line) {
+        Ok(_) if i.marker_lines == 0 && unmarked_copy_lines(pre, line).is_empty() => {
+            RemovalStep::AlreadyRemoved
+        }
+        // No marked line, but an unmarked copy: possibly our cut append. Held.
+        Ok(_) if i.marker_lines == 0 => RemovalStep::Damaged,
         Ok(post) => RemovalStep::Remove {
             pre: pre.to_vec(),
             post,
@@ -1012,6 +981,13 @@ impl Operations {
             post_image: removal
                 .as_ref()
                 .map(|(_, p)| crate::enrollment::RegistryDigest::of(p)),
+            // ⟨W-RC1, ruling 17⟩ The unmarked copies the post-image keeps.
+            unmarked_lines: match (&removal, line_of(ctx)) {
+                (Some((_, post)), Some(line)) => lines_u64(
+                    heimdall_registry::post_image::unmarked_copy_lines(post, &line),
+                ),
+                _ => Vec::new(),
+            },
         };
         let (oid, expected_state, marker, eid) = (
             ctx.op.id.clone(),
@@ -1270,7 +1246,8 @@ impl Operations {
                 return Ok(());
             }
             if absent {
-                removal_confirmed(tx, emit, &mut ctx, now, retention)
+                // Nothing of ours and no unmarked copy (`RemovalStep::AlreadyRemoved`).
+                removal_confirmed(tx, emit, &mut ctx, Vec::new(), now, retention)
             } else {
                 hold(
                     tx,
@@ -1678,7 +1655,8 @@ fn record_result(
                         ),
                     )?;
                     put_journal(tx, &ctx.op.id, &ctx.journal, now)?;
-                    removal_confirmed(tx, emit, ctx, now, r.retention)?;
+                    let kept = r.issued.unmarked_lines.clone();
+                    removal_confirmed(tx, emit, ctx, kept, now, r.retention)?;
                     Ok(false)
                 }
                 StepClass::Uncertain => {
@@ -1844,10 +1822,15 @@ fn hold(
 
 /// A removal or rollback removed the line: `removed` / `verification_failed`, the
 /// CA leaves the pair's issuing set, and the operation settles.
+///
+/// ⟨W-RC1, rulings 17 and 19⟩ `unmarked`: the lines of the registry, as the removal left
+/// it, that are identical to the line without its marker. The record keeps them for the
+/// result's note and the doctor; a rollback's error names them too.
 fn removal_confirmed(
     tx: &mut Txn<'_>,
     emit: &mut Emit,
     ctx: &mut Ctx,
+    unmarked: Vec<u64>,
     now: Timestamp,
     retention: std::time::Duration,
 ) -> heimdall_store::Result<()> {
@@ -1862,20 +1845,47 @@ fn removal_confirmed(
     let mut updated = ctx.record.clone();
     updated.updated_at = now;
     updated.hold = None;
+    updated.unmarked_lines = unmarked;
     finish_removal(tx, emit, ctx, event, updated, now)?;
     if rollback {
-        let err = OpError::new(
-            Code::CapabilityUnavailable,
-            "the verification failed and the line was rolled back: the registry is probably not the server's authoritative one, or certificates are unsupported",
-        )
-        .with_reason(reason::VERIFICATION_FAILED)
-        .with_effect(EffectStatus::Applied);
+        let mut message = "the verification failed and the line was rolled back: the registry is probably not the server's authoritative one, or certificates are unsupported".to_owned();
+        if let Some(text) = unmarked_copy_sentence(&ctx.record) {
+            message.push_str("; ");
+            message.push_str(&text);
+        }
+        let err = OpError::new(Code::CapabilityUnavailable, message)
+            .with_reason(reason::VERIFICATION_FAILED)
+            .with_effect(EffectStatus::Applied);
         settle_open(tx, emit, &mut ctx.op, &err, now, retention)
     } else {
         let data = serde_json::to_value(result_for(&ctx.record, Some(&ctx.alias), None))
             .map_err(|_| store_conflict("result"))?;
         settle_ok(tx, emit, &mut ctx.op, data, now, retention)
     }
+}
+
+/// ⟨W-RC1, ruling 17⟩ The unmarked copies the reconcile's latest full reading holds.
+fn reconcile_unmarked(journal: &Journal) -> Vec<u64> {
+    journal
+        .inspection
+        .as_ref()
+        .map(|i| i.unmarked_lines.clone())
+        .unwrap_or_default()
+}
+
+/// ⟨W-RC1, ruling 19⟩ The sentence a rollback's error adds when it left an identical line
+/// without the marker: the registry and the line numbers, never the line.
+fn unmarked_copy_sentence(record: &EnrollmentRecord) -> Option<String> {
+    if record.unmarked_lines.is_empty() {
+        return None;
+    }
+    let lines: Vec<String> = record.unmarked_lines.iter().map(u64::to_string).collect();
+    let noun = if lines.len() == 1 { "line" } else { "lines" };
+    Some(format!(
+        "an identical line without Heimdall's marker remains ({}, {noun} {}) and grants the same access; Heimdall did not write it and did not remove it",
+        record.registry.path_display,
+        lines.join(", ")
+    ))
 }
 
 /// ⟨ADR-0008 §17.31 item 3; W5-C03⟩ The one post-removal finalization every route to a
@@ -2164,7 +2174,10 @@ fn record_reconcile(
                     Ok(false)
                 }
                 _ => {
-                    removal_confirmed(tx, emit, ctx, now, r.retention)?;
+                    // ⟨W-RC1, ruling 17⟩ The marked line is gone: removed. Any unmarked
+                    // copy in this reading is named, never damage.
+                    let kept = reconcile_unmarked(&ctx.journal);
+                    removal_confirmed(tx, emit, ctx, kept, now, r.retention)?;
                     Ok(false)
                 }
             }
@@ -2279,6 +2292,8 @@ fn record_reconcile(
             if !present && purpose != RecoveryPurpose::Append {
                 // ⟨§17.31 item 3⟩ The line of a removal or rollback is absent: the
                 // shared post-removal finalization, with manual recovery's own event.
+                // ⟨W-RC1, ruling 17⟩ Any unmarked copy left is named.
+                updated.unmarked_lines = reconcile_unmarked(&ctx.journal);
                 finish_removal(tx, emit, ctx, event, updated, now)?;
             } else {
                 move_ctx(tx, emit, ctx, event, &updated)?;
@@ -2404,10 +2419,12 @@ mod tests {
 
     /// ⟨M09 T03A-01⟩ A removal whose stored reading shows no marker line is not "already
     /// removed" on that alone: the stored reading drops an unmarked copy of the line (a
-    /// short append write), so the decision waits for the full bytes, and a copy there
-    /// holds the removal (damaged) instead of confirming it or removing only the marked
-    /// line. The reconcile classifies its own inspect on the full reading for the same
-    /// reason: the stored one would read the copy as absent.
+    /// short append write), so the decision waits for the full bytes, and a copy there with
+    /// no marked line holds the removal (damaged) instead of confirming it. ⟨W-RC1, rulings
+    /// 17 and 19⟩ With our marked line there, the removal (and the rollback, the same path)
+    /// takes out only that line and keeps the copy. The reconcile classifies its own
+    /// inspect on the full reading for the same reason: the stored one would read the copy
+    /// as absent.
     #[test]
     fn a_removal_never_reads_an_unmarked_copy_as_removed() {
         let line = line();
@@ -2415,46 +2432,51 @@ mod tests {
         let pre = "# owner\n";
         let short = format!("{pre}{auth} heimdall:enr_0011\n");
         assert_eq!(
-            removal_step(&stored(short.as_bytes()), Some(&line), None, None),
+            removal_step(&stored(short.as_bytes()), Some(&line), None),
             RemovalStep::Inspect
         );
         assert_eq!(
             removal_step(
                 &stored(short.as_bytes()),
                 Some(&line),
-                Some(short.as_bytes()),
-                None
+                Some(short.as_bytes())
             ),
             RemovalStep::Damaged
         );
-        let retried = format!("{short}{line}\n");
+        let owners = format!("{pre}{auth}\n");
         assert_eq!(
             removal_step(
-                &stored(retried.as_bytes()),
+                &stored(owners.as_bytes()),
                 Some(&line),
-                Some(retried.as_bytes()),
-                None
+                Some(owners.as_bytes())
             ),
-            RemovalStep::Damaged
+            RemovalStep::Damaged,
+            "no marked line and an unmarked copy: held"
         );
+        // ⟨W-RC1, ruling 17⟩ Our marked line beside an unmarked copy (the owner's, or one
+        // that is not this enrollment's write): only the marked line goes.
+        for kept in [&short, &owners] {
+            let with_ours = format!("{kept}{line}\n");
+            assert_eq!(
+                removal_step(
+                    &stored(with_ours.as_bytes()),
+                    Some(&line),
+                    Some(with_ours.as_bytes())
+                ),
+                RemovalStep::Remove {
+                    pre: with_ours.clone().into_bytes(),
+                    post: kept.as_bytes().to_vec(),
+                }
+            );
+        }
         // Nothing of ours: removed. Our exact line: removed by a post-image.
         assert_eq!(
-            removal_step(
-                &stored(pre.as_bytes()),
-                Some(&line),
-                Some(pre.as_bytes()),
-                None
-            ),
+            removal_step(&stored(pre.as_bytes()), Some(&line), Some(pre.as_bytes())),
             RemovalStep::AlreadyRemoved
         );
         let ours = format!("{pre}{line}\n");
         assert_eq!(
-            removal_step(
-                &stored(ours.as_bytes()),
-                Some(&line),
-                Some(ours.as_bytes()),
-                None
-            ),
+            removal_step(&stored(ours.as_bytes()), Some(&line), Some(ours.as_bytes())),
             RemovalStep::Remove {
                 pre: ours.clone().into_bytes(),
                 post: pre.as_bytes().to_vec(),
@@ -2505,6 +2527,7 @@ mod tests {
             boot_id: "b".into(),
             remote_now: 200,
             consumed: false,
+            unmarked_lines: Vec::new(),
         };
         let issued = |stage: RemoteStage, token: &str| IssuedStep {
             stage,
@@ -2520,6 +2543,7 @@ mod tests {
             terminate: false,
             preimage: None,
             post_image: None,
+            unmarked_lines: Vec::new(),
         };
         let journal = |j: &Journal| {
             receipt(

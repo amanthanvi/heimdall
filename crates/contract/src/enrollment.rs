@@ -708,6 +708,11 @@ pub enum EnrollmentNoteKind {
     OrdinarySshNeedsHeldSlot,
     /// An uncertain append may still land (the `late_write` residual).
     PossibleLateWrite,
+    /// ⟨W-RC1, ruling 17⟩ A removal or rollback took out Heimdall's marked line and left an
+    /// identical line without the marker (the same options and CA key): it grants the same
+    /// access, and Heimdall did not write it and did not remove it. The note names the
+    /// registry and the line numbers, never the line.
+    UnmarkedCopyRemains,
 }
 
 /// A note in an enrollment result, with the command it names, if any.
@@ -718,6 +723,14 @@ pub struct EnrollmentNote {
     /// The command that addresses it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<String>,
+    /// ⟨W-RC1, ruling 17⟩ The registry the note's lines are in (display form), for
+    /// `unmarked_copy_remains`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registry: Option<String>,
+    /// ⟨W-RC1, ruling 17⟩ The registry's lines (1-based) the note names, for
+    /// `unmarked_copy_remains`. Line numbers only, never a line's bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<u64>,
 }
 
 /// The `apply`, `verify` and `remove` operation result (§5 item 3).

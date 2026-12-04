@@ -241,6 +241,7 @@ fn enrollment(ca: &CaFingerprint, p: &AccessPair) -> EnrollmentRecord {
         hold: None,
         removal_origin: None,
         late_write: None,
+        unmarked_lines: Vec::new(),
         state: EnrollmentState::Verified,
         verified_at: Some(t0()),
         evidence: None,

@@ -1286,21 +1286,26 @@ def self_test():
                 else:
                     os.environ[k] = v
         # The notes' "This build" section names the three commits (the design's section 5);
-        # when X is T it is the unamended flow's two bullets, byte for byte.
+        # when X is T it is the unamended flow's archive and tested commits. Both name
+        # BUILD-RECORD.json and SHA256SUMS (W-RC1 ruling 13, re-check N3).
         checks += 1
         section = PAYLOAD["build_section"]("1" * 40, "3" * 40, "2" * 40)
         old_section = ("\n## This build\n\n"
                        f"- Archive commit: `{'1' * 40}`, the commit this archive was built from.\n"
                        f"- Tested commit: `{'3' * 40}`, the build the compatibility matrix's evidence was "
                        f"recorded at. The archive's commit is its child, and changes only the matrix "
-                       f"(`{slot}`).\n")
+                       f"(`{slot}`).\n"
+                       "- Digests: `BUILD-RECORD.json` in this archive records the build and the SHA-256 of each "
+                       "executable; the release's external index `SHA256SUMS`, kept beside the archives "
+                       "and never inside one, lists the SHA-256 of each archive and of its build record.\n")
         if not all(f"{word}: `{sha * 40}`" in section for word, sha in
                    (("Archive commit", "1"), ("Release base", "2"), ("Tested commit", "3"))) \
                 or "check A" not in section or "check B" not in section \
+                or not section.endswith(old_section[old_section.index("- Digests: "):]) \
                 or PAYLOAD["build_section"]("1" * 40, "3" * 40, "3" * 40) != old_section \
                 or PAYLOAD["build_section"]("1" * 40, "3" * 40) != old_section:
             bad += 1
-            print("self-test FAILED: the notes' section (three commits; the old two bullets when X is T)")
+            print("self-test FAILED: the notes' section (three commits, or two when X is T; the digest files named)")
         # The SPDX parser on its own.
         for text, valid in (("MIT", True), ("MIT OR Apache-2.0", True), ("(MIT OR Apache-2.0) AND Unicode-3.0", True),
                             ("Apache-2.0 WITH LLVM-exception", True), ("MPL-2.0+", True),

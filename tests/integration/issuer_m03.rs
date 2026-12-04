@@ -217,6 +217,7 @@ fn enrollment(n: u8, ca: u8, p: &AccessPair, state: EnrollmentState) -> Enrollme
         hold: None,
         removal_origin: None,
         late_write: None,
+        unmarked_lines: Vec::new(),
         state,
         verified_at: (state == EnrollmentState::Verified).then(t0),
         evidence: None,

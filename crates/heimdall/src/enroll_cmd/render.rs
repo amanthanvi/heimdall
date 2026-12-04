@@ -476,6 +476,8 @@ pub(super) fn result(r: &EnrollmentResult, form: Option<EnrollmentForm>) -> Stri
                  may still land until its not-after passes; it is listed until an inspect shows \
                  it absent"
                 .to_owned(),
+            // ⟨W-RC1, ruling 17⟩ The registry and the line numbers, never the line.
+            EnrollmentNoteKind::UnmarkedCopyRemains => unmarked_copy_text(n),
             _ => wire(&n.kind),
         };
         match &n.command {
@@ -484,6 +486,23 @@ pub(super) fn result(r: &EnrollmentResult, form: Option<EnrollmentForm>) -> Stri
         }
     }
     out
+}
+
+/// ⟨W-RC1, ruling 17⟩ The `unmarked_copy_remains` note's sentence, with the registry and
+/// the line numbers it names (never the line's bytes or key).
+fn unmarked_copy_text(n: &heimdall_contract::enrollment::EnrollmentNote) -> String {
+    let lines: Vec<String> = n.lines.iter().map(u64::to_string).collect();
+    let at = match (n.registry.as_deref(), lines.len()) {
+        (_, 0) => String::new(),
+        (Some(r), 1) => format!(" ({r}, line {})", lines[0]),
+        (Some(r), _) => format!(" ({r}, lines {})", lines.join(", ")),
+        (None, 1) => format!(" (line {})", lines[0]),
+        (None, _) => format!(" (lines {})", lines.join(", ")),
+    };
+    format!(
+        "an identical line without Heimdall's marker remains{at} and grants the same access; \
+         Heimdall did not write it and did not remove it"
+    )
 }
 
 /// The owner's next step for a held record's reason (ADR-0008 D5 §6.2 `held` row).
@@ -682,6 +701,49 @@ mod tests {
         assert!(
             disclosure_text(DisclosureKind::OrdinarySshNeedsHeldSlot, "lab", None)
                 .contains(&slot_free_command("lab"))
+        );
+    }
+
+    /// ⟨W-RC1, ruling 17⟩ The `unmarked_copy_remains` note prints the sentence with the
+    /// registry and the line numbers, never a line.
+    #[test]
+    fn the_unmarked_copy_note_names_the_registry_and_lines() {
+        let note = |lines: Vec<u64>| heimdall_contract::enrollment::EnrollmentNote {
+            kind: EnrollmentNoteKind::UnmarkedCopyRemains,
+            command: None,
+            registry: Some("$HOME/.ssh/authorized_keys".to_owned()),
+            lines,
+        };
+        let r: EnrollmentResult = serde_json::from_value(serde_json::json!({
+            "enrollment_id": "enr_00112233445566778899aabbccddeeff",
+            "state": "removed",
+        }))
+        .unwrap();
+        let text = result(
+            &EnrollmentResult {
+                notes: vec![note(vec![3])],
+                ..r.clone()
+            },
+            None,
+        );
+        assert!(
+            text.contains(
+                "note: an identical line without Heimdall's marker remains \
+                 ($HOME/.ssh/authorized_keys, line 3) and grants the same access; Heimdall \
+                 did not write it and did not remove it"
+            ),
+            "{text}"
+        );
+        let text = result(
+            &EnrollmentResult {
+                notes: vec![note(vec![3, 9])],
+                ..r
+            },
+            None,
+        );
+        assert!(
+            text.contains("($HOME/.ssh/authorized_keys, lines 3, 9)"),
+            "{text}"
         );
     }
 

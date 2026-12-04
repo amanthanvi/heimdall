@@ -44,24 +44,33 @@ Short, and meant to be read once.
   NetBSD `sync` does not promise to wait, on a network file system the server decides, and
   where the host has no `sync` command nothing is flushed. An I/O error while Heimdall checks
   which form of `sync` the host supports is taken as no support: Heimdall then runs the
-  whole-system `sync`, whose errors are not reported.
+  whole-system `sync`, hides its messages, and still fails the change (`write_failed`) when it
+  fails. On FreeBSD, when that check of `fsync` fails and the host has no `sync`, nothing is
+  flushed.
 - **A remote registry path, or an install prefix, reached through a symbolic link inside a
-  directory another account can write is not protected.** Heimdall checks the path as written
-  and as resolved, not the directory of every link on the way. Its check of a remote
-  registry's directories reads their owner and mode, not their access control lists, as sshd's
-  `StrictModes` does.
+  directory another account can write is not protected.** For a registry path you name
+  (`--registry-path`) and for an install prefix, Heimdall checks the directories above it as
+  written and as resolved, not the directory of every link on the way. For the default registry
+  (`~/.ssh/authorized_keys`), it checks the `.ssh` directory itself and not the directories
+  above it. Heimdall refuses a registry directory that shows an access control list; the
+  directories above it are checked by owner and mode only, as sshd's `StrictModes` does.
 - **A Heimdall line in `authorized_keys` that has lost its marker is held for repair, never
   removed.** If a write to `authorized_keys` is cut short (disk full, quota, or a network file
   system error), the file can keep Heimdall's `cert-authority` line without its
   `heimdall:enr_…` marker. Heimdall recognizes the line by its exact options and CA key. It
   holds the enrollment for repair (`registry_line_damaged`) instead of treating the line as
-  absent. An identical line that was already in the file before Heimdall added its own is
-  yours, and a removal keeps it. Heimdall never removes any other unmarked copy on its own,
-  because it cannot tell it from a line the account owner added later. Delete only a cut copy
-  of Heimdall's line, never a line you added yourself, then run
-  `heimdall enroll remove <enrollment>`. A removal that finds the file over its
-  128 KiB limit is held the same way (`registry_not_rewritable`), and an enrollment that would
-  grow the file past that limit is refused. A management line cut the same way stops the
+  absent. A removal or a rollback removes only Heimdall's marked line and keeps every
+  identical line without the marker, which still grants the same access. The removal's result,
+  a rollback's error and `heimdall doctor` (`enrollment_unmarked_line_remains`) name each such
+  line by file and line number; delete it by hand if it is not yours. The doctor's finding is
+  what the removal saw on that date: `heimdall doctor` does not check the server for the line
+  again. A removal holds
+  (`registry_line_damaged`) only when Heimdall's marked line is missing and an unmarked copy is
+  there, because Heimdall cannot tell its own cut line from yours. If the copy is a cut copy of
+  Heimdall's line, delete it and run `heimdall enroll remove <enrollment>`; if it is your own
+  line, keep it and run `heimdall enroll abandon <enrollment>`. A removal that finds the file
+  over its 128 KiB limit is held the same way (`registry_not_rewritable`), and an enrollment
+  that would grow the file past that limit is refused. A management line cut the same way stops the
   runner from writing that client's line again until the copy is deleted by hand.
 - **Uninstalling a remote runner leaves its management lines in the account's
   `~/.ssh/authorized_keys`.** Uninstall names each one (the line's number and its key's
@@ -196,7 +205,8 @@ Short, and meant to be read once.
   no way to write one without a terminal in 1.0. Scripts and agents use
   `heimdall support bundle --preview`, which shows the same bytes. A preview writes no bundle
   and changes nothing in the store. A preview that races a runtime's clean stop can leave the
-  store's empty `-wal` and `-shm` files, which hold no data and are removed at the next start.
+  store's `-wal` and `-shm` files, which can hold an initialized write-ahead-log index but no
+  application data; SQLite removes them on a later clean close.
 - **A support bundle's inverse map is written beside the bundle, and only where Heimdall can
   confirm it is owner-only.** On macOS and Linux, Heimdall confirms that you own the map and
   that its mode gives other accounts nothing; on Windows, that its access list grants only

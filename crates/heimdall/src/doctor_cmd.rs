@@ -922,7 +922,45 @@ pub(crate) fn managed_facts(ctx: &Ctx, open: OpenStore) -> ManagedFacts {
     let (stale, inconclusive) = enrollment_facts(ctx, Timestamp::now(), open);
     facts.stale_evidence = stale;
     facts.inconclusive_reverifications = inconclusive;
+    facts.unmarked_lines = unmarked_line_facts(ctx, open);
     facts
+}
+
+/// ⟨W-RC1, the orchestrator's ruling 17⟩ The enrollments whose removal or rollback took out
+/// Heimdall's marked line and left an identical line without the marker
+/// (`EnrollmentRecord::unmarked_lines`; `enrollment_unmarked_line_remains`), read from the
+/// store read-only. ⟨ruling 21⟩ A dated observation (the record's last update, at the
+/// removal or rollback), never re-checked on the server; it lasts as long as the record
+/// does. Empty when the store cannot be read.
+fn unmarked_line_facts(
+    ctx: &Ctx,
+    open: OpenStore,
+) -> Vec<heimdall_localenv::doctor::UnmarkedLineFact> {
+    let Ok(store) = open(ctx) else {
+        return Vec::new();
+    };
+    store
+        .transaction(|tx| {
+            let mut out = Vec::new();
+            for issuer in tx.issuers()? {
+                for r in tx.enrollments_for_ca(&issuer.ca_fingerprint)? {
+                    if r.unmarked_lines.is_empty() {
+                        continue;
+                    }
+                    out.push(heimdall_localenv::doctor::UnmarkedLineFact {
+                        enrollment: r.id.clone(),
+                        marker: r.marker.clone(),
+                        destination: r.destination.clone(),
+                        state: r.state,
+                        registry: r.registry.path_display.clone(),
+                        lines: r.unmarked_lines.clone(),
+                        observed_at: r.updated_at,
+                    });
+                }
+            }
+            Ok(out)
+        })
+        .unwrap_or_default()
 }
 
 /// The error reasons a re-verification that ended inconclusive settles with

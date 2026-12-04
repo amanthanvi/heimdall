@@ -1050,6 +1050,7 @@ pub(super) mod world {
                 }),
                 removal_origin: None,
                 late_write,
+                unmarked_lines: Vec::new(),
                 state,
                 verified_at: (state == EnrollmentState::Verified).then_some(now),
                 evidence: None,

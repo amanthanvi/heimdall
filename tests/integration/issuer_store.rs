@@ -1961,6 +1961,7 @@ fn enrollment_record(n: u8, ca: &CaFingerprint, state: EnrollmentState) -> Enrol
             step_token: "tok".into(),
             not_after_remote: 1_800_000_000,
         }),
+        unmarked_lines: Vec::new(),
         state,
         verified_at: None,
         evidence: None,

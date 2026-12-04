@@ -1905,6 +1905,32 @@ Degraded grants get `pair_unenrolled`. They are not revoked locally; the owner m
 after a failed verification (E5′) is the same procedure, under the original decision, with the
 `rollback_*` states.
 
+⟨2026-12-04, W-RC1 ruling 17; ruling 19 for rollback⟩ **An identical line without Heimdall's marker.**
+An *unmarked copy* is a registry line with exactly our line's options and CA key, but without its
+intact marker. It grants the same access. M09 T03A-01 made every unmarked copy a reason to hold. This
+paragraph replaces that rule, and the 2026-12-04 W-RC1 ruling 12 exception that read the journalled
+pre-append inspection, for an explicit removal (own or foreign) and for a rollback. Both use one code
+path and the same contract:
+1. **Our marked line is present.** Step 2's post-image removes only the lines equal to our line.
+   Every unmarked copy stays byte for byte, and the removal (or rollback) completes. The result names
+   the registry and the line numbers of each copy left: "an identical line without Heimdall's marker
+   remains and grants the same access; Heimdall did not write it and did not remove it". A rollback
+   ends with `verification_failed`, so its error message carries that sentence instead of a note.
+   The record keeps the line numbers (`unmarked_lines`), and the doctor's
+   `enrollment_unmarked_line_remains` finding names them as well. The note and the finding never
+   include the line or its key.
+2. **No marked line, and an unmarked copy is present.** The step holds `registry_line_damaged`, as
+   before. This can be our own cut append.
+3. **The reconcile of an uncertain `remove`** (a lost acknowledgement, including a rollback's) reads
+   "marker absent" as removed (`applied`). It never reads that as damage, and any unmarked copy left
+   is named as in (1). A marked line still present redispatches the removal.
+
+Why. The apply-side holds stop a cut copy of ours before activation: the post-write check, and an
+uncertain append's reconcile with its preimage. Those holds are unchanged. A removal or a rollback is
+issued only after our marked line was seen, and it is one atomic rename. So an unmarked copy beside
+our marked line is not this enrollment's write. Naming it is not silent, and removing it could take
+away the owner's own access. No journal lookup is involved.
+
 ### 6.9 The system form
 
 ⟨r2⟩ The system form (`TrustedUserCAKeys` plus `AuthorizedPrincipalsFile`) has **its own path and

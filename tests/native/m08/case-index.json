@@ -451,6 +451,13 @@
     "linux"
    ],
    "rationale": "#[cfg(any(target_os = \"linux\", target_os = \"android\"))] (crates/registry/src/keys_file.rs): Linux extended attributes and POSIX ACLs (a runner is headless Linux, ADR-0012 §4 item 1; on macOS no runner runs, limitations.md)"
+  },
+  "e2e_enroll_m03::a_rollback_keeps_and_names_the_owners_identical_line": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (tests/e2e/enroll_m03.rs): the failed verification needs an explicit registry beside the fixture sshd's own (a scratch file the server does not read); the Windows harness serves its one WSL registry. The rollback shares the removal's code path (W-RC1 ruling 19), which the cross-platform removal tests run"
   }
  },
  "macro_tests": {},
@@ -1508,7 +1515,8 @@
     "e2e_cli_m03": [
      "access::access_ensure_strict_reports_strict_disconnect",
      "issuer::issuer_init_replace_orphan_recovers_a_fresh_installation_from_its_orphan",
-     "issuer::replace_orphan_cli_warns_and_cross_checks_bundle"
+     "issuer::replace_orphan_cli_warns_and_cross_checks_bundle",
+     "uninstall_doctor::doctor_reports_enrollment_unmarked_line_remains"
     ],
     "integration_projection_managed": [
      "an_unapproved_key_blocks_managed_credentials_but_leaves_fixed_identity_ready",
@@ -1528,7 +1536,8 @@
      "m06_cmd::tests::route_add_addresses_are_canonical_and_bounded",
      "the_os_fill_reaches_an_m06_launch_without_program_data",
      "output::tests::accepted_without_async_is_not_success",
-     "output::tests::every_known_code_maps_to_its_table_exit_class"
+     "output::tests::every_known_code_maps_to_its_table_exit_class",
+     "enroll_cmd::render::tests::the_unmarked_copy_note_names_the_registry_and_lines"
     ],
     "integration_issuer_store": [
      "crash_between_store_and_register_leaves_orphan_reported",
@@ -1579,11 +1588,16 @@
      "fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
      "keys_file::tests::rewrite_keeps_mode_and_group",
      "keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused",
-     "keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused"
+     "keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused",
+     "post_image::tests::the_removal_post_image_keeps_and_names_unmarked_copies"
     ],
     "e2e_enroll_m03": [
      "removal_keeps_the_owners_identical_line_from_before_the_enrollment",
-     "removal_holds_on_an_unmarked_copy_that_appeared_after_the_append"
+     "removal_after_a_reverification_keeps_and_names_the_owners_identical_line",
+     "a_lost_removal_acknowledgement_reconciles_removed_and_names_the_owners_line",
+     "removal_holds_on_an_unmarked_copy_without_the_marked_line",
+     "removal_keeps_and_names_an_unmarked_copy_that_appeared_after_the_append",
+     "a_rollback_keeps_and_names_the_owners_identical_line"
     ],
     "e2e_support_bundle": [
      "a_foreign_lock_holder_does_not_make_doctor_or_the_preview_write"

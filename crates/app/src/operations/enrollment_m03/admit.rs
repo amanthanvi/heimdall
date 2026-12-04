@@ -310,6 +310,7 @@ impl Operations {
                     hold: None,
                     removal_origin: None,
                     late_write: None,
+                    unmarked_lines: Vec::new(),
                     state: EnrollmentState::Planned,
                     verified_at: None,
                     evidence: None,

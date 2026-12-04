@@ -73,19 +73,35 @@ bound or invariant, so a violation is a crash the campaign reports (ADR-0014 §2
     resumes from `results.txt`. It counts the current build's runs only (not
     `accounting.txt`'s declared earlier runs). With no recorded build identity
     (`build=unknown`) it refuses with exit 2 and runs nothing (review W-RC1 N1).
-  - **A changed build starts from the seeds** (ADR-0014 §2.3 item 1; review W-RC1 N1). The
-    volume's `work/corpus-build` names the build the corpus was grown on. When `run` or
-    `campaign` starts on another build, or the file is missing, the corpus is removed, and each
-    target starts from its committed `seeds/<target>/`. A run with `build=unknown` deletes the
-    file, so the next identified build starts from the seeds too. `HM_FUZZ_KEEP_CORPUS=1` keeps
-    the corpus, only for §2.3 item 4: after a finding's fix, the target restarts from its saved
-    corpus (W-RC1 ruling 13: a new candidate, a changed target and an unknown or different
-    build start from the seeds). Every run states its corpus origin: `work/corpus-origin` holds
-    `seed` or `kept-from:<build>`, the run prints it, `campaign.txt`'s start line names it, and
-    each `results.txt` line carries it as `corpus=<origin>` before `build=`. The fuzz record
-    states it per run; a kept corpus is valid only for an item-4 restart.
-    `fuzz/run-campaign-selftest.sh` checks the refusal, the corpus rule and the origin with no
-    container.
+  - **A changed build starts from the seeds, per target** (ADR-0014 §2.3 item 1; review W-RC1
+    N1, rulings 13 and 17). Each target's corpus `work/corpus/<target>` has a stamp,
+    `work/corpus-meta/<target>`: one line `build=<id> origin=<origin>`, where the origin is
+    `seed` or `kept-from:<build>`. The stamp is written whole to a temporary file in the same
+    directory and renamed over the old one, so its build and origin never disagree. Stamps and
+    corpora are read and written only in the per-target run path (`run_one`), after every
+    refusal: a refused `run` or `campaign` (exit 2) touches none. When a target runs on a build
+    its stamp names, its corpus is kept with the stamped origin. Otherwise (another build, no
+    stamp, an unreadable stamp) the stamp is removed first, then the corpus, then
+    `build=<id> origin=seed` is written and the target starts from its committed
+    `seeds/<target>/`; an interruption before the rename leaves no stamp, so the next run
+    seeds again. `HM_FUZZ_KEEP_CORPUS=<target>` keeps that one target's stamped corpus on a
+    changed build, only for §2.3 item 4 (after a finding's fix, the target restarts from its
+    saved corpus); its stamp becomes `build=<new> origin=kept-from:<old>`. It names exactly
+    one target: `1`, or a name that is not a target, refuses with exit 2 before anything runs.
+    Every other target on that run starts from the seeds as usual (a new candidate, a changed
+    target and an unknown or different build start from the seeds). A run with no recorded
+    identity (`build=unknown`, a manual `run` only: `campaign` refuses) uses no saved corpus:
+    the target runs on a scratch corpus `work/corpus-unstamped/<target>`, made afresh from the
+    seeds (`corpus=seed`), and no stamp or saved corpus is touched. A setup that stopped before
+    it copied the sources leaves no build either: `run` and `campaign` refuse with exit 2 and
+    the missing-identity message. Every run states its corpus origin: the run prints it per
+    target, `campaign.txt`'s `run ended` lines name it (`corpus=<origin>`), and each
+    `results.txt` line carries it as `corpus=<origin>` before `build=`. The fuzz record states
+    it per run; a kept corpus is valid only for an item-4 restart. The volume-wide
+    `work/corpus-build` and `work/corpus-origin` of the first W-RC1 fix are no longer read.
+    `fuzz/run-campaign-selftest.sh` checks the refusals, the per-target corpus rule, the keep
+    option and the stamp format with no container (its `HM_FUZZ_TEST_STOP_AFTER=corpus` runs
+    `run_one` up to the fuzzer).
   - **Time counts per build** (R08(a)). Setup records a build identity: a SHA-256 over every
     file of the workspace crates the fuzz crate links, its manifest, lock file and targets,
     and (since W2.1, review M08-W2-R03) the workspace's root `Cargo.toml` and `Cargo.lock`, the

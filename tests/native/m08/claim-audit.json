@@ -512,11 +512,26 @@
   {
    "id": "LIM-199",
    "doc": "docs/user/limitations.md",
-   "text": "An I/O error while Heimdall checks which form of `sync` the host supports is taken as no support: Heimdall then runs the whole-system `sync`, whose errors are not reported.",
+   "text": "An I/O error while Heimdall checks which form of `sync` the host supports is taken as no support: Heimdall then runs the whole-system `sync`, hides its messages, and still fails the change (`write_failed`) when it fails.",
    "kind": "limit",
    "basis": [
     {
      "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B3, accepted as a disclosed residual)"
+    },
+    {
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 on the scoped re-check (B3: crates/registry/src/script.rs hm_sync: a failed flush ends write_failed; its diagnostics are suppressed)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-230",
+   "doc": "docs/user/limitations.md",
+   "text": "On FreeBSD, when that check of `fsync` fails and the host has no `sync`, nothing is flushed.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 on the scoped re-check (B3: SYNC_HELPERS, no fallback command on FreeBSD without sync)"
     }
    ],
    "state": "intended"
@@ -536,11 +551,26 @@
   {
    "id": "LIM-201",
    "doc": "docs/user/limitations.md",
-   "text": "Heimdall checks the path as written and as resolved, not the directory of every link on the way.",
+   "text": "For a registry path you name (`--registry-path`) and for an install prefix, Heimdall checks the directories above it as written and as resolved, not the directory of every link on the way.",
    "kind": "limit",
    "basis": [
     {
      "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B1)"
+    },
+    {
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 on the scoped re-check (B1: the ancestor walks run for an explicit registry path only, crates/registry/src/script.rs hm_pin_dir)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-231",
+   "doc": "docs/user/limitations.md",
+   "text": "For the default registry (`~/.ssh/authorized_keys`), it checks the `.ssh` directory itself and not the directories above it.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 on the scoped re-check (B1: the default registry pins its directory without the ancestor walks, crates/registry/src/script.rs PIN_HELPERS)"
     }
    ],
    "state": "intended"
@@ -548,11 +578,14 @@
   {
    "id": "LIM-202",
    "doc": "docs/user/limitations.md",
-   "text": "Its check of a remote registry's directories reads their owner and mode, not their access control lists, as sshd's `StrictModes` does.",
+   "text": "Heimdall refuses a registry directory that shows an access control list; the directories above it are checked by owner and mode only, as sshd's `StrictModes` does.",
    "kind": "limit",
    "basis": [
     {
      "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B2, the registry-ancestor part: sshd's StrictModes ignores ACLs too)"
+    },
+    {
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 on the scoped re-check (B2 registry: hm_dir_rules refuses dir_acl on the final directory; ancestors by owner and mode)"
     }
    ],
    "state": "intended"
@@ -629,17 +662,43 @@
   {
    "id": "LIM-203",
    "doc": "docs/user/limitations.md",
-   "text": "An identical line that was already in the file before Heimdall added its own is yours, and a removal keeps it.",
+   "text": "A removal or a rollback removes only Heimdall's marked line and keeps every identical line without the marker, which still grants the same access.",
    "kind": "behaviour",
    "basis": [
     {
      "section": "LIMITS",
      "tests": [
-      "e2e_enroll_m03::removal_keeps_the_owners_identical_line_from_before_the_enrollment"
+      "e2e_enroll_m03::removal_keeps_the_owners_identical_line_from_before_the_enrollment",
+      "e2e_enroll_m03::removal_after_a_reverification_keeps_and_names_the_owners_identical_line",
+      "e2e_enroll_m03::a_lost_removal_acknowledgement_reconciles_removed_and_names_the_owners_line",
+      "e2e_enroll_m03::removal_keeps_and_names_an_unmarked_copy_that_appeared_after_the_append",
+      "e2e_enroll_m03::a_rollback_keeps_and_names_the_owners_identical_line",
+      "heimdall_registry-unit::post_image::tests::the_removal_post_image_keeps_and_names_unmarked_copies",
+      "heimdall_registry-unit::fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
+      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed"
      ]
     },
     {
-     "decision": "M09-T03A-01 ('a pre-existing identical line with no Heimdall intent stays the user's'); the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B8: the enrollment's journalled pre-append inspection decides it; without that evidence the removal holds)"
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 (re-check of B8, findings 4 and 5: an explicit removal removes only Heimdall's marked line and names every identical unmarked line it leaves; no marked line and an unmarked copy holds; a removal reconcile reads the marked line absent as removed) and ruling 19 (the same contract and code path for a rollback); ADR-0008 D5 §6.8"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-207",
+   "doc": "docs/user/limitations.md",
+   "text": "A removal holds (`registry_line_damaged`) only when Heimdall's marked line is missing and an unmarked copy is there, because Heimdall cannot tell its own cut line from yours.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_enroll_m03::removal_holds_on_an_unmarked_copy_without_the_marked_line",
+      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed"
+     ]
+    },
+    {
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 (re-check of B8, findings 4 and 5: an explicit removal removes only Heimdall's marked line and names every identical unmarked line it leaves; no marked line and an unmarked copy holds; a removal reconcile reads the marked line absent as removed) and ruling 19 (the same contract and code path for a rollback); ADR-0008 D5 §6.8"
     }
    ],
    "state": "intended"
@@ -647,19 +706,32 @@
   {
    "id": "LIM-177",
    "doc": "docs/user/limitations.md",
-   "text": "Heimdall never removes any other unmarked copy on its own, because it cannot tell it from a line the account owner added later.",
+   "text": "The removal's result, a rollback's error and `heimdall doctor` (`enrollment_unmarked_line_remains`) name each such line by file and line number; delete it by hand if it is not yours.",
    "kind": "behaviour",
    "basis": [
     {
      "section": "LIMITS",
      "tests": [
-      "heimdall_registry-unit::fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
-      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed",
-      "e2e_enroll_m03::removal_holds_on_an_unmarked_copy_that_appeared_after_the_append"
+      "e2e_enroll_m03::removal_keeps_the_owners_identical_line_from_before_the_enrollment",
+      "e2e_enroll_m03::a_rollback_keeps_and_names_the_owners_identical_line",
+      "e2e_cli_m03::uninstall_doctor::doctor_reports_enrollment_unmarked_line_remains",
+      "heimdall-unit::enroll_cmd::render::tests::the_unmarked_copy_note_names_the_registry_and_lines"
      ]
     },
     {
-     "decision": "M09-T03A-01: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U2"
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 (re-check of B8, findings 4 and 5: an explicit removal removes only Heimdall's marked line and names every identical unmarked line it leaves; no marked line and an unmarked copy holds; a removal reconcile reads the marked line absent as removed) and ruling 19 (the same contract and code path for a rollback); ADR-0008 D5 §6.8"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-232",
+   "doc": "docs/user/limitations.md",
+   "text": "The doctor's finding is what the removal saw on that date: `heimdall doctor` does not check the server for the line again.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 21 of 2026-12-04 (the finding is a dated observation from the record's last update; no re-check, no clearing mechanism; crates/localenv/src/doctor.rs enrollment_unmarked_line_remains)"
     }
    ],
    "state": "intended"
@@ -667,11 +739,11 @@
   {
    "id": "LIM-178",
    "doc": "docs/user/limitations.md",
-   "text": "Delete only a cut copy of Heimdall's line, never a line you added yourself, then run `heimdall enroll remove <enrollment>`.",
+   "text": "If the copy is a cut copy of Heimdall's line, delete it and run `heimdall enroll remove <enrollment>`; if it is your own line, keep it and run `heimdall enroll abandon <enrollment>`.",
    "kind": "procedure",
    "basis": [
     {
-     "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B8: for registry_line_damaged the CLI's next steps are `enroll remove <id>` and `enroll abandon <id>`; the domain allows held → removing; `enroll reconcile --after-manual-recovery` refuses this hold)"
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 (what the owner does after the hold); for registry_line_damaged the CLI's next steps are `enroll remove <id>` and `enroll abandon <id>` (enroll_cmd::render::held_next); the domain allows held → removing and held → abandoned"
     }
    ],
    "state": "intended"
@@ -2282,11 +2354,14 @@
   {
    "id": "LIM-206",
    "doc": "docs/user/limitations.md",
-   "text": "A preview that races a runtime's clean stop can leave the store's empty `-wal` and `-shm` files, which hold no data and are removed at the next start.",
+   "text": "A preview that races a runtime's clean stop can leave the store's `-wal` and `-shm` files, which can hold an initialized write-ahead-log index but no application data; SQLite removes them on a later clean close.",
    "kind": "limit",
    "basis": [
     {
      "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B6: ruling 9's design is not patched again; the residual is disclosed)"
+    },
+    {
+     "decision": "the orchestrator's W-RC1 ruling 17 of 2026-12-04 on the scoped re-check (B6: SQLite unlinks the sidecars on a later close that checkpoints under the exclusive lock)"
     }
    ],
    "state": "intended"

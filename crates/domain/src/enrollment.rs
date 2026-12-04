@@ -204,6 +204,14 @@ pub struct EnrollmentRecord {
     /// The `late_write` residual.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub late_write: Option<LateWrite>,
+    /// ⟨W-RC1, ruling 17⟩ The lines (1-based) of the registry, as the removal or rollback
+    /// that took out Heimdall's marked line left it, that are identical to that line without
+    /// its marker (its exact options and CA key). Heimdall did not write them and did not
+    /// remove them; they grant the same access. Line numbers only, never the line. Empty
+    /// for every other record. Read by the result's `unmarked_copy_remains` note and the
+    /// doctor's `enrollment_unmarked_line_remains`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmarked_lines: Vec<u64>,
     /// State.
     pub state: EnrollmentState,
     /// When verified.

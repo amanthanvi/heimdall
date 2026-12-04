@@ -217,6 +217,10 @@ pub struct IssuedStep {
     /// The post-image a `remove` renames over the registry, by its digest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub post_image: Option<RegistryDigest>,
+    /// ⟨W-RC1, ruling 17⟩ The lines (1-based) of that post-image that are unmarked copies
+    /// of the line, which the removal keeps and its confirmation names. Line numbers only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmarked_lines: Vec<u64>,
 }
 
 /// A registry image by its length and SHA-256 (ADR-0008 §17.21 item 4: the
@@ -447,6 +451,11 @@ pub struct InspectFact {
     /// A mutation ran after it (a later mutation needs a fresh inspect).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub consumed: bool,
+    /// ⟨W-RC1, ruling 17⟩ The lines (1-based) of the full reading that are unmarked copies
+    /// of the record's line (the stored reading drops them): what a removal's or rollback's
+    /// reconcile names when it finds the marked line gone. Line numbers only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmarked_lines: Vec<u64>,
 }
 
 impl InspectFact {

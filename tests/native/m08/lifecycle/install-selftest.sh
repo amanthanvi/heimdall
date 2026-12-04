@@ -323,5 +323,68 @@ if [ "$acl_kind" != none ]; then
     check "W-RC1 B7: the same with an ACL on the spare copy" '[ "$rc" = 1 ] && grep -q "heimdall.swap has an access control list" "$T/ou-b7a" && [ "$b7before" = "$b7after" ]'
 fi
 
+# --- W-RC1 ruling 17 (R1): a path with a newline or another control character is refused
+# before anything in it is inspected, run or written. A trailing newline once shifted the
+# macOS ACL listing so that an ACL went unseen (re-check finding 1).
+NL='
+'
+for c in nl ctl del; do
+    case $c in nl) ch=$NL ;; ctl) ch=$(printf '\001') ;; del) ch=$(printf '\177') ;; esac
+    sh "$T/a1/install.sh" --prefix "$T/cc-$c${ch}x/p" >"$T/ou-cc-$c" 2>&1; rc=$?
+    check "R17 R1: a prefix path with a control character ($c) is refused and nothing is made" '[ "$rc" = 1 ] && grep -q "control character" "$T/ou-cc-$c" && grep -q "Nothing was changed" "$T/ou-cc-$c" && [ ! -e "$T/cc-$c${ch}x" ]'
+done
+# An existing prefix whose name ends in a newline, with an installed executable in it: refused
+# before the executable is run, nothing written.
+E1="$T/exe-nl$NL"; mkdir -p "$E1"
+unsafe_case exenl "$E1"
+check "R17 R1: an installed executable under a path ending in a newline is never run; nothing is written" '[ "$rc" = 1 ] && grep -q "control character" "$T/ou-exenl" && [ ! -e "$T/ran-exenl" ] && [ "$before" = "$after" ]'
+# The re-check's case: a directory above the prefix whose name ends in a newline, with an ACL
+# and an extended attribute (macOS then shows @, and the newline put an empty line before the
+# ACL entries).
+if [ "$acl_kind" != none ]; then
+    C5="$T/acl-nl$NL"; mkdir -p "$C5"; add_acl "$C5"
+    [ "$acl_kind" != darwin ] || xattr -w com.example.heimdall-selftest 1 "$C5"
+    sh "$T/a1/install.sh" --prefix "$C5/p" >"$T/ou-aclnl" 2>&1; rc=$?
+    check "R17 R1: a directory above the prefix named with a trailing newline (with an ACL) is refused before the prefix is made" '[ "$rc" = 1 ] && grep -q "control character" "$T/ou-aclnl" && [ ! -e "$C5/p" ]'
+else
+    skip "R17 R1: the trailing-newline ACL case ($acl_why)"
+fi
+# A prefix through a link whose target ends in a newline: the resolved path keeps it (command
+# substitution would drop it) and is refused.
+mkdir -p "$T/tgt-nl$NL"; ln -s "$T/tgt-nl$NL" "$T/lnk-nl"
+sh "$T/a1/install.sh" --prefix "$T/lnk-nl/p" >"$T/ou-lnknl" 2>&1; rc=$?
+check "R17 R1: a prefix whose resolved path ends in a newline is refused, nothing made" '[ "$rc" = 1 ] && grep -q "control character" "$T/ou-lnknl" && [ ! -e "$T/tgt-nl$NL/p" ] && [ ! -e "$T/tgt-nl/p" ]'
+rm -f "$T/lnk-nl"
+
+# --- W-RC1 ruling 17 (R2): on Linux the + after the mode bits is authoritative. An NFSv4 ACL
+# shows + while POSIX getfacl --skip-base lists nothing (re-check finding 2). Shims stand in
+# for Linux: uname -s says Linux, ls adds + to the mode of one marked directory, and getfacl
+# succeeds with no output (or, in the second case, lists one named entry).
+NS=$T/nshim; mkdir -p "$NS"
+printf '#!/bin/sh\ncase "$1" in -s) echo Linux ;; *) exec /usr/bin/uname "$@" ;; esac\n' >"$NS/uname"
+printf '#!/bin/sh\nout=$(/bin/ls "$@") || exit $?\nfor a; do last=$a; done\ncase "$last" in */nfs4-acl*) printf "%%s\\n" "$out" | awk '"'"'NR == 1 { $1 = $1 "+" } { print }'"'"' ;; *) printf "%%s\\n" "$out" ;; esac\n' >"$NS/ls"
+printf '#!/bin/sh\n[ -z "${HM_FAKE_GETFACL:-}" ] || echo "$HM_FAKE_GETFACL"\nexit 0\n' >"$NS/getfacl"
+chmod 0755 "$NS/uname" "$NS/ls" "$NS/getfacl"
+N1=$T/nfs4-acl; mkdir -p "$N1"
+PATH="$NS:$PATH" sh "$T/a1/install.sh" --prefix "$N1/p" >"$T/ou-nfs" 2>&1; rc=$?
+check "R17 R2 (Linux shims): a + in the mode with an empty getfacl is refused, naming setfacl -b; nothing made" '[ "$rc" = 1 ] && grep -q "nfs4-acl has an access control list" "$T/ou-nfs" && grep -q "setfacl -b" "$T/ou-nfs" && [ ! -e "$N1/p" ]'
+N2=$T/nfs4-acl-exe; mkdir -p "$N2"
+printf '#!/bin/sh\ntouch "%s"\necho %s\n' "$T/ran-nfs" "'$NONE'" >"$N2/heimdall"; chmod 0755 "$N2/heimdall"
+HM_FAKE_GETFACL="user:4242:rwx" PATH="$NS:$PATH" sh "$T/a2/install.sh" --prefix "$N2" >"$T/ou-nfs2" 2>&1; rc=$?
+check "R17 R2 (Linux shims): getfacl only adds the entries to the refusal" '[ "$rc" = 1 ] && grep -q "nfs4-acl-exe has an access control list" "$T/ou-nfs2" && grep -q "entries: user:4242:rwx" "$T/ou-nfs2" && [ ! -e "$T/ran-nfs" ] && [ ! -e "$N2/.heimdall.new" ]'
+N3=$T/plain-linux; mkdir -p "$N3"
+PATH="$NS:$PATH" sh "$T/a1/install.sh" --prefix "$N3/p" >"$T/ou-nfs3" 2>&1; rc=$?
+check "R17 R2 (Linux shims): without a + the same install proceeds" '[ "$rc" = 0 ] && [ "$("$N3/p/heimdall")" = "heimdall 1.0.0" ]'
+
+# --- B7 ordering: a spare refusal comes before any staging link is removed, so its "Nothing
+# was changed." is true.
+B8=$T/prefix-b7o
+sh "$T/a1/install.sh" --prefix "$B8" >/dev/null 2>&1
+sh "$T/a2/install.sh" --prefix "$B8" >/dev/null 2>&1
+HM_INSTALL_TEST_STOP_AFTER=r2 sh "$T/a2/install.sh" --prefix "$B8" --rollback >/dev/null 2>&1
+chmod 0757 "$B8/.heimdall.swap"; ln -s "$T/victim3" "$B8/heimdall.previous.tmp"
+sh "$T/a1/install.sh" --prefix "$B8" >"$T/ou-b7o" 2>&1; rc=$?
+check "B7 ordering: the spare refusal leaves a staging link in place too" '[ "$rc" = 1 ] && grep -q "heimdall.swap can be written by other accounts" "$T/ou-b7o" && [ -L "$B8/heimdall.previous.tmp" ] && ! grep -q "removed a symbolic link" "$T/ou-b7o"'
+
 echo "install-selftest: $([ $bad = 0 ] && echo PASS || echo FAIL)"
 exit $bad

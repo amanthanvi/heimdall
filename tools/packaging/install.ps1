@@ -73,7 +73,14 @@ if ($PSVersionTable.PSEdition -eq 'Desktop') {
 }
 $here = $PSScriptRoot
 function Say([string]$m) { Write-Host "install: $m" }
-function Die([string]$m) { Write-Host "install: $m"; exit 1 }
+# While $script:removeStaged is set (the check of the freshly staged pair, W-RC1 ruling 17), a
+# refusal also removes what this run staged, and nothing else.
+$script:removeStaged = $false
+function Die([string]$m) {
+    Write-Host "install: $m"
+    if ($script:removeStaged) { $script:removeStaged = $false; Remove-Staged }
+    exit 1
+}
 function Sha([string]$p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
 
 if (-not $Prefix) {
@@ -354,7 +361,11 @@ function Settle-InterruptedRollback {
 #   - the WSL helper directories that exist (linux-x86_64, linux-x86_64.previous,
 #     .linux-x86_64.new, .linux-x86_64.swap) and everything inside them, before any of them
 #     is used, kept or renamed (W-RC1 ruling 14: the runtime runs the helper from there inside
-#     WSL with no digest check): the same rule as an executable.
+#     WSL with no digest check): the same rule as an executable;
+#   - the executable and the helper directory this run stages, once staged and before either
+#     is renamed into place (W-RC1 ruling 17: a new item can take an inherited rule): the same
+#     rule; refused, what this run staged is removed;
+#   - no path checked here contains a newline or another control character (ruling 17).
 # Deny rules are not counted in your favour. A run under PowerShell 7 on macOS or Linux
 # checks the owner and the mode bits instead (the self-test's rehearsal there).
 $script:onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
@@ -375,8 +386,20 @@ function Refuse-Unsafe([string]$m) {
     if ($script:createdPrefix) { try { [System.IO.Directory]::Delete($Prefix, $false) } catch { } }
     Die "$m This script runs and replaces the executable there, so it installs only into a directory that you own and that no other account can write, below directories that are the same (the default prefix is). Choose another -Prefix, or remove the other accounts' access. Nothing was changed."
 }
+# A path with a control character (a newline included) is refused before it is inspected
+# (W-RC1 ruling 17): this script never checks or installs into such a name. The path is shown
+# with each control character replaced by '?'.
+function Assert-NoControl([string]$p) {
+    foreach ($c in $p.ToCharArray()) {
+        if ([int]$c -lt 32 -or [int]$c -eq 127) {
+            $shown = -join ($p.ToCharArray() | ForEach-Object { if ([int]$_ -lt 32 -or [int]$_ -eq 127) { '?' } else { $_ } })
+            Die "$shown contains a newline or another control character, which this script does not check or install into. Choose another -Prefix. Nothing was changed."
+        }
+    }
+}
 # Check one entry. Role: prefix, ancestor or executable.
 function Test-Entry([string]$p, [string]$role) {
+    Assert-NoControl $p
     $k = Kind $p
     if ($k -eq 'absent') { return }
     if ($k -eq 'link' -and $role -ne 'ancestor') { Refuse-Unsafe "$p is a junction, link or other reparse point." }
@@ -434,30 +457,57 @@ function Walk-Up([string]$p, [string]$role) {
     }
 }
 function Assert-SafePrefix {
+    Assert-NoControl $Prefix
     $full = [System.IO.Path]::GetFullPath($Prefix)
-    Walk-Up $full 'prefix'
     # The same directories with their links resolved.
     $real = Resolve-Final $full
+    # Both paths are checked for control characters before either walk (their ancestors are
+    # parts of them).
+    Assert-NoControl $full; Assert-NoControl $real
+    Walk-Up $full 'prefix'
     if (-not (Same-Path $real $full)) { Walk-Up $real 'prefix' }
 }
-# W-RC1-R14-BEGIN (the self-test's revert proof removes this function's body)
-# Each helper directory that exists, and every entry below it (a link there is refused, never
-# followed), is checked as an executable (W-RC1 ruling 14).
-function Assert-SafeHelpers {
-    foreach ($h in $curH, $prevH, $newH, $swapH) {
-        if ((Kind $h) -eq 'absent') { continue }
-        Test-Entry $h 'executable'
-        $todo = New-Object System.Collections.Queue; $todo.Enqueue($h)
-        while ($todo.Count -gt 0) {
-            foreach ($entry in [System.IO.Directory]::EnumerateFileSystemEntries($todo.Dequeue())) {
-                if ((Kind $entry) -eq 'link') { Die "$entry is a link inside a directory this script manages. It was left untouched; remove or move it yourself and run this again." }
-                Test-Entry $entry 'executable'
-                if ((Kind $entry) -eq 'dir') { $todo.Enqueue($entry) }
-            }
+# A helper directory, and every entry below it (a link there is refused, never followed),
+# checked as an executable (W-RC1 ruling 14).
+function Test-HelperTree([string]$h) {
+    if ((Kind $h) -eq 'absent') { return }
+    Test-Entry $h 'executable'
+    $todo = New-Object System.Collections.Queue; $todo.Enqueue($h)
+    while ($todo.Count -gt 0) {
+        foreach ($entry in [System.IO.Directory]::EnumerateFileSystemEntries($todo.Dequeue())) {
+            if ((Kind $entry) -eq 'link') { Die "$entry is a link inside a directory this script manages. It was left untouched; remove or move it yourself and run this again." }
+            Test-Entry $entry 'executable'
+            if ((Kind $entry) -eq 'dir') { $todo.Enqueue($entry) }
         }
     }
 }
+# W-RC1-R14-BEGIN (the self-test's revert proof removes this function's body)
+# Each helper directory that exists is checked before any of them is used, kept or renamed.
+function Assert-SafeHelpers {
+    foreach ($h in $curH, $prevH, $newH, $swapH) { Test-HelperTree $h }
+}
 # W-RC1-R14-END
+# What this run staged (.heimdall.new.exe, .linux-x86_64.new) is removed on a refusal of the
+# staged pair: the staged file, and from the staged helper directory only the files the
+# manifest names (Remove-OwnedHelper).
+function Remove-Staged {
+    if ((Kind $new) -eq 'file') { [System.IO.File]::Delete($new) }
+    Remove-OwnedHelper $newH
+}
+# The self-test's seam (HM_INSTALL_TEST_OPEN_STAGED=exe|helper|helperfile): let other
+# accounts write a staged item right after it is staged, as an inherited rule on the prefix
+# could (W-RC1 ruling 17). On Windows an access rule for Everyone; elsewhere the others'
+# write bit.
+function Open-StagedForTest([string]$what) {
+    $p = switch ($what) { 'exe' { $new } 'helper' { $newH } 'helperfile' { Join-Path $newH 'heimdall' } default { return } }
+    if ($script:onWindows) {
+        $fsi = if ((Kind $p) -eq 'dir') { [System.IO.DirectoryInfo]::new($p) } else { [System.IO.FileInfo]::new($p) }
+        $acl = if ($PSVersionTable.PSEdition -eq 'Desktop') { $fsi.GetAccessControl() } else { [System.IO.FileSystemAclExtensions]::GetAccessControl($fsi) }
+        $everyone = New-Object System.Security.Principal.SecurityIdentifier 'S-1-1-0'
+        $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($everyone, [System.Security.AccessControl.FileSystemRights]::Write, [System.Security.AccessControl.AccessControlType]::Allow)))
+        if ($PSVersionTable.PSEdition -eq 'Desktop') { $fsi.SetAccessControl($acl) } else { [System.IO.FileSystemAclExtensions]::SetAccessControl($fsi, $acl) }
+    } else { & chmod o+w $p }
+}
 # T03C-01-END
 
 Assert-Names
@@ -645,6 +695,20 @@ try {
         }
     }
     # W2-R07-END
+    # W-RC1-R17-BEGIN (the self-test's revert proof removes the checks below)
+    # The staged executable and the staged helper tree, each with every entry below it, are
+    # checked as executables before anything else is touched, and so before either is renamed
+    # into a live name (W-RC1 ruling 17): a fresh item can take an inherited rule from the
+    # prefix that lets another account write it, which the checks above, made before it
+    # existed, could not see. From here to the renames that promote them (4a, 4b) this script
+    # only removes and renames its own names. Refused, what this run staged is removed (Die)
+    # and nothing else is touched.
+    if ($env:HM_INSTALL_TEST_OPEN_STAGED) { Open-StagedForTest $env:HM_INSTALL_TEST_OPEN_STAGED }
+    $script:removeStaged = $true
+    if ($stageExe) { Test-Entry $new 'executable' }
+    if ($stageHelper) { Test-HelperTree $newH }
+    $script:removeStaged = $false
+    # W-RC1-R17-END
     if ($env:HM_INSTALL_TEST_STOP_AFTER -eq "2") { Say "stopped after 2 (test)"; exit 1 }
     # 3. Move the current pair aside, as one unit (a running image can be renamed, not
     #    overwritten). The older .previous pair is discarded first, helper then executable:

@@ -525,9 +525,19 @@ pub mod finding {
     /// (`crate::lifecycle::residue_kind::GIT_BLOCK_MOVED`).
     pub const GIT_BLOCK_MOVED: &str = crate::lifecycle::residue_kind::GIT_BLOCK_MOVED;
 
-    /// ⟨M08⟩ The findings M08 adds (ADR-0014 H5; ⟨W4-RF4⟩ U2b-4's moved Git block); [`ALL`]
-    /// stays M02's list.
-    pub const M08: &[&str] = &[EXECUTABLE_MOVED, GIT_BLOCK_MOVED];
+    /// ⟨M08 W-RC1, the orchestrator's ruling 17⟩ An enrollment's removal or rollback took
+    /// out Heimdall's marked line and left an identical line without the marker, which
+    /// grants the same access; Heimdall did not write it and did not remove it. Names the
+    /// registry and the line numbers, never the line. Read from the store, read-only.
+    pub const ENROLLMENT_UNMARKED_LINE_REMAINS: &str = "enrollment_unmarked_line_remains";
+
+    /// ⟨M08⟩ The findings M08 adds (ADR-0014 H5; ⟨W4-RF4⟩ U2b-4's moved Git block; ⟨W-RC1⟩
+    /// ruling 17's unmarked line); [`ALL`] stays M02's list.
+    pub const M08: &[&str] = &[
+        EXECUTABLE_MOVED,
+        GIT_BLOCK_MOVED,
+        ENROLLMENT_UNMARKED_LINE_REMAINS,
+    ];
 }
 
 /// How a probe level ended.
