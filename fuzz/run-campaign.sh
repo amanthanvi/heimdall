@@ -76,15 +76,17 @@ page_select:1052672 route_ssh_g:1052672"
 # setup and build-id run their in-container scripts on this host, with no container, the
 # volume at <scratch dir>/vol and the sources at this script's repository (the self-test's
 # scratch copy). The toolchain install is skipped; cargo and rustc are the self-test's shims.
-# run, report and crashes refuse in this mode. In the container, $V is /vol and $S is /src.
+# campaign runs only to the end of its preamble (HM_FUZZ_TEST_STOP_AFTER=preamble: the identity
+# refusal and the corpus check); run, report and crashes refuse in this mode. In the container, $V is /vol and $S is /src.
 local_root=${HM_FUZZ_LOCAL_ROOT:-}
 if [ -n "$local_root" ]; then
     [ -d "$local_root" ] && [ "$(cd "$local_root" && pwd -P)" != / ] || { echo "run-campaign: HM_FUZZ_LOCAL_ROOT must be an existing scratch directory" >&2; exit 2; }
-    case "${1:-}" in setup|build-id) ;; *) echo "run-campaign: HM_FUZZ_LOCAL_ROOT covers setup and build-id only" >&2; exit 2 ;; esac
+    case "${1:-}:${HM_FUZZ_TEST_STOP_AFTER:-}" in setup:*|build-id:*|campaign:preamble) ;; *) echo "run-campaign: HM_FUZZ_LOCAL_ROOT covers setup, build-id and campaign's preamble (HM_FUZZ_TEST_STOP_AFTER=preamble) only" >&2; exit 2 ;; esac
     in_container() { # NETWORK SCRIPT [ARGS...]: run locally (the self-test)
         local script=$2; shift 2
         env V="$local_root/vol" S="$repo" IMAGE="$IMAGE" FUZZ_IMAGE=local NIGHTLY="$NIGHTLY" CARGO_FUZZ="$CARGO_FUZZ" TARGETS="$TARGETS" \
             RUSTFLAGS="-Clink-arg=-fuse-ld=lld" HM_FUZZ_TEST_STOP_AFTER="${HM_FUZZ_TEST_STOP_AFTER:-}" \
+            HM_FUZZ_KEEP_CORPUS="${HM_FUZZ_KEEP_CORPUS:-0}" ASAN_BY_TARGET="$ASAN_BY_TARGET" SCHEDULE="$SCHEDULE" \
             bash -euo pipefail -c "$script" campaign "$@"
     }
     vol_cat() { cat "$local_root/vol/$1"; }
@@ -107,7 +109,7 @@ in_container() { # NETWORK SCRIPT [ARGS...]
         -v "$repo":/src:ro -v "$VOLUME":/vol -e V=/vol -e S=/src \
         -e CARGO_HOME=/vol/cargo -e RUSTUP_HOME=/vol/rustup -e CARGO_BUILD_JOBS="${HM_FUZZ_JOBS:-2}" \
         -e RUSTFLAGS="-Clink-arg=-fuse-ld=lld" -e RUSTUP_VERSION="$RUSTUP_VERSION" -e RUSTUP_SHA_AARCH64="$RUSTUP_SHA_AARCH64" -e RUSTUP_SHA_X86_64="$RUSTUP_SHA_X86_64" -e NIGHTLY="$NIGHTLY" -e CARGO_FUZZ="$CARGO_FUZZ" -e TARGETS="$TARGETS" -e IMAGE="$IMAGE" \
-        -e FUZZ_IMAGE="$FUZZ_IMAGE" -e ASAN_BY_TARGET="$ASAN_BY_TARGET" -e SCHEDULE="$SCHEDULE" \
+        -e FUZZ_IMAGE="$FUZZ_IMAGE" -e ASAN_BY_TARGET="$ASAN_BY_TARGET" -e SCHEDULE="$SCHEDULE" -e HM_FUZZ_KEEP_CORPUS="${HM_FUZZ_KEEP_CORPUS:-0}" \
         "$FUZZ_IMAGE" bash -euo pipefail -c "$script" campaign "$@"
 }
 fi
@@ -149,9 +151,9 @@ BUILD_ID_SCRIPT='
 # libFuzzer with the target's ASAN_OPTIONS (ASAN_BY_TARGET), appends its results line, keeps a copy of its log
 # under out/history/ and sets rc to its exit code.
 RUN_LIB='
-    export PATH=/vol/cargo/bin:$PATH
-    cd /vol/work/src/fuzz
-    out=/vol/work/out
+    export PATH=$V/cargo/bin:$PATH
+    cd $V/work/src/fuzz
+    out=$V/work/out
     # A build made before setup recorded its identity runs as "unknown", which the report
     # never counts; run-campaign.sh build-id records it.
     build=$(cut -d" " -f1 $out/build-id 2>/dev/null || true)
@@ -162,18 +164,46 @@ RUN_LIB='
         [ -z "$rec" ] || [ "$rec" = "fuzz-image=$FUZZ_IMAGE" ] || { echo "run-campaign: this image ($FUZZ_IMAGE) is not the one setup built with ($rec); run setup" >&2; exit 2; }
     fi
     mkdir -p $out/history
+    # The corpus belongs to one build (review W-RC1 N1; ADR-0014 section 2.3 item 1): work/corpus-build
+    # names it. On another build the corpus is removed, so its runs start from the seeds that
+    # run_one copies in. HM_FUZZ_KEEP_CORPUS=1 keeps it, for item 4 only (a finding fixed: the
+    # target restarts from its saved corpus). A run with no recorded identity clears the name,
+    # so the next identified build starts from the seeds too.
+    # Every run states its corpus origin (W-RC1 ruling 13): work/corpus-origin holds "seed" or
+    # "kept-from:<build>", and each results line carries it as corpus=<origin>. A kept corpus is
+    # valid only for an item-4 restart.
+    prev=$(cat $V/work/corpus-build 2>/dev/null || true)
+    if [ "$build" = unknown ]; then
+        rm -f $V/work/corpus-build
+        origin=kept-from:${prev:-unnamed}
+    elif [ "$prev" != "$build" ]; then
+        if [ "${HM_FUZZ_KEEP_CORPUS:-0}" = 1 ]; then
+            echo "run-campaign: HM_FUZZ_KEEP_CORPUS=1: build $build keeps the corpus of ${prev:-an unnamed build} (item-4 restart only)"
+            origin=kept-from:${prev:-unnamed}
+        else
+            rm -rf $V/work/corpus && mkdir -p $V/work/corpus
+            echo "run-campaign: build $build: the corpus of another build was removed; runs start from the seeds"
+            origin=seed
+        fi
+        echo "$build" >$V/work/corpus-build
+        echo "$origin" >$V/work/corpus-origin
+    else
+        origin=$(cat $V/work/corpus-origin 2>/dev/null || true)
+        [ -n "$origin" ] || origin=kept-from:unrecorded
+    fi
+    echo "run-campaign: corpus origin: $origin"
     run_one() {
         local name=${1%%:*} max=${1##*:} secs=$2 end asan= pair
         for pair in $ASAN_BY_TARGET; do [ "${pair%%=*}" != "$name" ] || asan=${pair#*=}; done
-        mkdir -p "/vol/work/corpus/$name" "/vol/work/artifacts/$name"
-        [ ! -d "/src/fuzz/seeds/$name" ] || find "/src/fuzz/seeds/$name" -maxdepth 1 -type f -exec cp --update=none -t "/vol/work/corpus/$name/" {} +
+        mkdir -p "$V/work/corpus/$name" "$V/work/artifacts/$name"
+        [ ! -d "$S/fuzz/seeds/$name" ] || find "$S/fuzz/seeds/$name" -maxdepth 1 -type f -exec cp --update=none -t "$V/work/corpus/$name/" {} +
         rc=0
-        ASAN_OPTIONS="$asan" cargo "+$NIGHTLY" fuzz run "$name" "/vol/work/corpus/$name" -- \
+        ASAN_OPTIONS="$asan" cargo "+$NIGHTLY" fuzz run "$name" "$V/work/corpus/$name" -- \
             -max_total_time="$secs" -timeout=10 -rss_limit_mb=1024 -max_len="$max" \
-            -artifact_prefix="/vol/work/artifacts/$name/" -print_final_stats=1 \
+            -artifact_prefix="$V/work/artifacts/$name/" -print_final_stats=1 \
             >"$out/$name.log" 2>&1 || rc=$?
         end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        echo "$name exit $rc $end secs=$secs build=$build" >>$out/results.txt
+        echo "$name exit $rc $end secs=$secs corpus=$origin build=$build" >>$out/results.txt
         cp "$out/$name.log" "$out/history/$name.$end.log"
     }
 '
@@ -299,16 +329,20 @@ campaign)
     in_container none "$RUN_LIB"'
         want="$*"
         first=${SCHEDULE%%:*}; rest=${SCHEDULE#*:}; next=${rest%%:*}; ceil=${rest#*:}
+        # No convergence without an identified build (review W-RC1 N1): with no recorded identity
+        # (a setup that failed or was killed part-way, or none yet) the campaign refuses.
+        [ "$build" != unknown ] || { echo "run-campaign: no recorded build identity (build=unknown); run setup to completion first" >&2; exit 2; }
+        [ "${HM_FUZZ_TEST_STOP_AFTER:-}" != preamble ] || { echo "run-campaign: stopped after the preamble (self-test)"; exit 0; }
         rm -rf $out/campaign && mkdir -p $out/campaign
         note() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee -a $out/campaign.txt; }
-        note "campaign start: build $build, schedule ${first}:${next}:${ceil} s, ASAN_OPTIONS by target: $ASAN_BY_TARGET, targets: ${want:-all}"
+        note "campaign start: build $build, corpus origin $origin, schedule ${first}:${next}:${ceil} s, ASAN_OPTIONS by target: $ASAN_BY_TARGET, targets: ${want:-all}"
         counted() { grep "^$1 exit 0 .* build=$build\$" $out/results.txt 2>/dev/null | sed -E "s/.*secs=([0-9]+).*/\\1/" | awk "{s+=\$1} END{print s+0}" || true; }
         cov_of() { grep -E "$2" "$out/$1.log" 2>/dev/null | tail -1 | sed -E "s/.*cov: ([0-9]+).*/\\1/" || true; }
         target_loop() { # TARGET:MAX_LEN, in its own background job
             local t=$1 name=${1%%:*} total nart last lastsecs ci ce secs
-            mkdir -p "/vol/work/artifacts/$name"
+            mkdir -p "$V/work/artifacts/$name"
             while :; do
-                nart=$(find "/vol/work/artifacts/$name" -type f | wc -l)
+                nart=$(find "$V/work/artifacts/$name" -type f | wc -l)
                 if [ "$nart" != 0 ]; then
                     note "$name: STOPPED: finding, $nart file(s) in its artifact directory; not continued"; echo finding >$out/campaign/$name; return 0
                 fi
@@ -354,6 +388,8 @@ campaign)
         note "campaign end: $(cd $out/campaign && for f in *; do printf "%s=%s " "$f" "$(cat "$f")"; done)"
         ! grep -qx -e finding -e stopped -e "not built" $out/campaign/*
     ' "$@" || code=$?
+    # A refusal (exit 2) has nothing to report; the local mode (self-test) has no report.
+    [ "$code" != 2 ] && [ -z "$local_root" ] || exit "$code"
     bash "${BASH_SOURCE[0]}" report || code=1
     exit "$code"
     ;;

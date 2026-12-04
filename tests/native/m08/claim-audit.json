@@ -510,6 +510,54 @@
    "state": "intended"
   },
   {
+   "id": "LIM-199",
+   "doc": "docs/user/limitations.md",
+   "text": "An I/O error while Heimdall checks which form of `sync` the host supports is taken as no support: Heimdall then runs the whole-system `sync`, whose errors are not reported.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B3, accepted as a disclosed residual)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-200",
+   "doc": "docs/user/limitations.md",
+   "text": "A remote registry path, or an install prefix, reached through a symbolic link inside a directory another account can write is not protected.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B1, accepted as a disclosed residual; docs/operations/install.md states the precondition)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-201",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall checks the path as written and as resolved, not the directory of every link on the way.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B1)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-202",
+   "doc": "docs/user/limitations.md",
+   "text": "Its check of a remote registry's directories reads their owner and mode, not their access control lists, as sshd's `StrictModes` does.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B2, the registry-ancestor part: sshd's StrictModes ignores ACLs too)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
    "id": "LIM-173",
    "doc": "docs/user/limitations.md",
    "text": "A Heimdall line in `authorized_keys` that has lost its marker is held for repair, never removed.",
@@ -579,16 +627,35 @@
    "state": "intended"
   },
   {
+   "id": "LIM-203",
+   "doc": "docs/user/limitations.md",
+   "text": "An identical line that was already in the file before Heimdall added its own is yours, and a removal keeps it.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_enroll_m03::removal_keeps_the_owners_identical_line_from_before_the_enrollment"
+     ]
+    },
+    {
+     "decision": "M09-T03A-01 ('a pre-existing identical line with no Heimdall intent stays the user's'); the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B8: the enrollment's journalled pre-append inspection decides it; without that evidence the removal holds)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
    "id": "LIM-177",
    "doc": "docs/user/limitations.md",
-   "text": "It never removes an unmarked line on its own, because it cannot tell it from an identical line the account owner added.",
+   "text": "Heimdall never removes any other unmarked copy on its own, because it cannot tell it from a line the account owner added later.",
    "kind": "behaviour",
    "basis": [
     {
      "section": "LIMITS",
      "tests": [
       "heimdall_registry-unit::fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
-      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed"
+      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed",
+      "e2e_enroll_m03::removal_holds_on_an_unmarked_copy_that_appeared_after_the_append"
      ]
     },
     {
@@ -600,17 +667,11 @@
   {
    "id": "LIM-178",
    "doc": "docs/user/limitations.md",
-   "text": "Delete the line by hand, then run `heimdall enroll reconcile --after-manual-recovery`.",
+   "text": "Delete only a cut copy of Heimdall's line, never a line you added yourself, then run `heimdall enroll remove <enrollment>`.",
    "kind": "procedure",
    "basis": [
     {
-     "section": "LIMITS",
-     "tests": [
-      "heimdall_app-unit::operations::enrollment_m03::steps::tests::a_removal_never_reads_an_unmarked_copy_as_removed"
-     ]
-    },
-    {
-     "decision": "M09-T03A-01: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U2"
+     "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B8: for registry_line_damaged the CLI's next steps are `enroll remove <id>` and `enroll abandon <id>`; the domain allows held → removing; `enroll reconcile --after-manual-recovery` refuses this hold)"
     }
    ],
    "state": "intended"
@@ -735,6 +796,18 @@
     },
     {
      "decision": "M09-T03A-05: the orchestrator's M09 rulings of 2026-12-03 (W-RC1, ruled list §1); W-RC1 U3, with the follow-up that refuses any extended attribute the rewrite cannot reproduce on Linux"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-204",
+   "doc": "docs/user/limitations.md",
+   "text": "Attributes in namespaces the runner's account cannot list (Linux `trusted.*`) are neither seen nor kept by a rewrite.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B5, accepted as a disclosed residual)"
     }
    ],
    "state": "intended"
@@ -2171,7 +2244,7 @@
   {
    "id": "LIM-074",
    "doc": "docs/user/limitations.md",
-   "text": "Scripts and agents use `heimdall support bundle --preview`, which shows the same bytes and writes nothing.",
+   "text": "Scripts and agents use `heimdall support bundle --preview`, which shows the same bytes.",
    "kind": "behaviour",
    "basis": [
     {
@@ -2180,6 +2253,40 @@
       "e2e_support_bundle::doctor_and_the_bundle_preview_write_nothing_into_a_stopped_home",
       "e2e_support_bundle::bundle_writes_nothing_without_the_command"
      ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-205",
+   "doc": "docs/user/limitations.md",
+   "text": "A preview writes no bundle and changes nothing in the store.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "A33",
+     "tests": [
+      "e2e_support_bundle::doctor_and_the_bundle_preview_write_nothing_into_a_stopped_home",
+      "e2e_support_bundle::bundle_writes_nothing_without_the_command"
+     ]
+    },
+    {
+     "section": "LIMITS",
+     "tests": [
+      "e2e_support_bundle::a_foreign_lock_holder_does_not_make_doctor_or_the_preview_write"
+     ]
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-206",
+   "doc": "docs/user/limitations.md",
+   "text": "A preview that races a runtime's clean stop can leave the store's empty `-wal` and `-shm` files, which hold no data and are removed at the next start.",
+   "kind": "limit",
+   "basis": [
+    {
+     "decision": "the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (B6: ruling 9's design is not patched again; the residual is disclosed)"
     }
    ],
    "state": "intended"
@@ -3324,11 +3431,11 @@
   {
    "id": "LIM-192",
    "doc": "docs/user/limitations.md",
-   "text": "For a refused rewrite, the exact manual steps are in the runner's Heimdall log: `heimdall.log` in its log directory (`~/.local/state/heimdall/log` by default, `<HEIMDALL_HOME>/log` under a custom home).",
+   "text": "For a refused rewrite, the exact manual steps are in the runner's Heimdall log: `heimdall.log` in its log directory (`~/.local/state/heimdall/log` by default, `<HEIMDALL_HOME>/log` under a custom home), or standard error when the runner runs in the foreground.",
    "kind": "limit",
    "basis": [
     {
-     "decision": "M09-T03A-05 and T03A-01: the orchestrator's W-RC1 ruling §4 of 2026-12-03 ((b) for 1.0: the manual steps stay in the runner's log, disclosed; post-1.0, a distinct refusal code; the string-only controller pointer skipped, no existing code carries it); the runtime's file log sink (crates/runtime/src/telemetry.rs LOG_FILE, crates/runtime/src/paths.rs log_dir) and paired_lines edit_error, which logs keys_file::local::manual_instructions as a warning"
+     "decision": "M09-T03A-05 and T03A-01: the orchestrator's W-RC1 ruling §4 of 2026-12-03 ((b) for 1.0: the manual steps stay in the runner's log, disclosed; post-1.0, a distinct refusal code; the string-only controller pointer skipped, no existing code carries it); the runtime's file log sink (crates/runtime/src/telemetry.rs LOG_FILE, crates/runtime/src/paths.rs log_dir) and paired_lines edit_error, which logs keys_file::local::manual_instructions as a warning; the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (N6: a foreground runner logs to standard error, crates/heimdall/src/service_cmd.rs)"
     }
    ],
    "state": "intended"
@@ -3336,11 +3443,18 @@
   {
    "id": "LIM-193",
    "doc": "docs/user/limitations.md",
-   "text": "For a held line, delete the copy without the marker from `authorized_keys` by hand.",
+   "text": "For a held line, the same log names the file; delete the copy without the marker from `authorized_keys` by hand.",
    "kind": "limit",
    "basis": [
     {
-     "decision": "M09-T03A-05 and T03A-01: the orchestrator's W-RC1 ruling §4 of 2026-12-03 ((b) for 1.0: the manual steps stay in the runner's log, disclosed; post-1.0, a distinct refusal code; the string-only controller pointer skipped, no existing code carries it)"
+     "section": "LIMITS",
+     "tests": [
+      "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation",
+      "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_hold_names_the_file_not_the_line"
+     ]
+    },
+    {
+     "decision": "M09-T03A-05 and T03A-01: the orchestrator's W-RC1 ruling §4 of 2026-12-03 ((b) for 1.0: the manual steps stay in the runner's log, disclosed; post-1.0, a distinct refusal code; the string-only controller pointer skipped, no existing code carries it); the orchestrator's W-RC1 ruling 12 of 2026-12-04 on the independent review (N6: the unmarked-copy branch logs one warning naming the file and the step)"
     }
    ],
    "state": "intended"

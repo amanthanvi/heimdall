@@ -143,11 +143,28 @@ install: --assume-stopped. Nothing was changed." ;;
 #     not enumerate is refused). Without getent, or on macOS, a group-writable one is refused;
 #   - the prefix itself is not a symbolic link; a link above it (as /tmp and /var on macOS)
 #     must be owned by you or root;
-#   - an installed executable (heimdall, heimdall.previous): owned by you or root, and not
-#     writable by others or (by the rule above) its group.
-# Not checked: ACLs on macOS and Linux (only the owner and mode bits are read).
+#   - an installed executable (heimdall, heimdall.previous), and a spare copy an interrupted
+#     rollback left before it takes one of those names: owned by you or root, and not
+#     writable by others or (by the rule above) its group;
+#   - none of the above (links excepted) carries an access control list (ACL): one can let
+#     another account write whatever the mode bits say, and is refused whatever it grants
+#     (review M09-W-RC1 B2). macOS: the entries `ls -le` lists (its mode column shows @ in
+#     place of + when there are extended attributes too, and @ alone is not refused). Linux:
+#     `getfacl --skip-base`, or the + after the mode bits without getfacl.
 me=$(id -u)
 myname=$(id -un)
+os=$(uname -s 2>/dev/null) || os=unknown
+case "$os" in Darwin) acl_fix="chmod -N" ;; *) acl_fix="setfacl -b" ;; esac
+# has_acl PATH MODE: true when PATH (not a link; MODE is its ls -l mode column) has an ACL.
+has_acl() {
+    case "$os" in
+        Darwin) [ -z "$(ls -lden -- "$1" 2>/dev/null | sed -n 2p)" ] || return 0 ;;
+        Linux) if command -v getfacl >/dev/null 2>&1 && acl=$(getfacl -cpP --skip-base -- "$1" 2>/dev/null); then
+                   [ -n "$acl" ]; return; fi ;;
+    esac
+    case "$2" in ??????????+*) return 0 ;; esac
+    return 1
+}
 unsafe() { die "$1. This script runs and replaces the executable there, so it installs only into a directory that you (or root) own and that no other account can write, below directories that are the same (the default prefix is). Choose another --prefix, or remove the other accounts' access. Nothing was changed."; }
 # Said when a write in the prefix fails: an earlier install as root leaves root-owned files.
 perm_hint="If $prefix or the files in it belong to root (an earlier install as root), run this again as root, or remove those files yourself and run it again."
@@ -173,6 +190,9 @@ secure_entry() {
             return 0 ;;
     esac
     [ "$u" = "$me" ] || [ "$u" = 0 ] || unsafe "$1 is owned by another account (uid $u)"
+    # T03C-01-ACL-BEGIN
+    ! has_acl "$1" "$m" || unsafe "$1 has an access control list, which can let other accounts write it whatever its mode bits say ($acl_fix $1 removes it)"
+    # T03C-01-ACL-END
     case "$m" in
         ????????w*)
             if [ "$2" = ancestor ] && [ "$u" = 0 ]; then case "$m" in d????????[tT]*) return 0 ;; esac; fi
@@ -247,6 +267,11 @@ if [ -f "$swap" ]; then
         rm -f -- "$swap"
         say "undid an interrupted rollback that had not replaced anything yet: $cur and $prev are as they were"
     else
+        # W-RC1-B7-BEGIN
+        # It becomes an executable name, so it is checked as one first (review M09-W-RC1 B7):
+        # another account may still be able to write it. Refused, it is left where it is.
+        secure_entry "$swap" executable
+        # W-RC1-B7-END
         mv -f -- "$swap" "$prev"
         say "finished an interrupted rollback: the executable it replaced is kept as $prev"
     fi

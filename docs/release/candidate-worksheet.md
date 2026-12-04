@@ -21,7 +21,7 @@ supplementary, pre-candidate, and it sets nothing.
 | Version | `1.0.0-rc.1` | C1 `8ea666d7`, the lead's bump and the code freeze (ADR-0014 §7 H8): `Cargo.toml:45` (`[workspace.package]`), mirrored in `Cargo.lock`, `fuzz/Cargo.lock`, `crates/support/src/screen.rs` and `docs/user/adapters.md`. The claims table's `signer_builds` and the adapter page's guarantee rows follow at C3 |
 | Tested commit | `e2349a2c` | C3, the candidate commit (`e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39`). Its parent chain from C1: M07's tests-only commit `acdc26d8` (`tests/e2e/cli_m07.rs`); the harness-only commits (A) `87f395fa` and its review fixes `5843be82` (`tests/native/m08/`); C2 `4b1cf159` (the claims record and its artifacts). C3 itself changes the claims constants and their module tests (`crates/domain/src/claims.rs`), the adapter page's mirror of the bounds (`docs/user/adapters.md`, gate step `adapter-page`) and the four expected record names in `tests/integration/managed_adapter.rs` (the orchestrator's ruling of 2026-11-30). The records' `build_commit` |
 | Archive commit | pending | The candidate flow's X+1, which changes only the matrix (`tools/packaging/README.md`). Not made for C3: C5 replaces it (W-RC1 ruled list §7 item 8) |
-| Date | 2026-11-30 to 2026-12-02 (C3's runs) | The C3 records' `started_at` (`m08-exit-claims.json` 2026-11-30T18:24:21Z; `m08-release-artifacts.json` 2026-11-30T18:25:45Z) to the Docker lane's end (2026-12-02 17:09:41Z, §13). The soak on C3's archive is still running (§11) |
+| Date | 2026-11-30 to 2026-12-02 (C3's runs) | The C3 records' `started_at` (`m08-exit-claims.json` 2026-11-30T18:24:21Z; `m08-release-artifacts.json` 2026-11-30T18:25:45Z) to the Docker lane's end (2026-12-02 17:09:41Z, §13). The soak on C3's archive ended early, with no 72-hour claim (§11) |
 | Stable or a named preview | not decided here | M09-T05 (m08-plan §7.6) |
 
 **C1's gate red by construction; C3's gate is the gate of record.** This is the orchestrator's ruling (A) of 2026-11-30.
@@ -159,7 +159,7 @@ at a lockable console). Sections A29 and A31 are counted once, at their own case
 | A31 Packaging, update, recovery, and uninstall | `m04-a31-setup-uninstall.json` (blocked at `50dbc86b`) | A31, M04-A31; the linked release-artifacts record | A31: 3 verified, 1 in_progress, 9 blocked (PC window, B15, B2, B3, B9, B12, B13, B16, B17, B18); M04-A31: 3 verified, 4 blocked (PC window, B12); the case record `m08-a31-lifecycle.json` `blocked`; `m08-release-artifacts.json` `blocked` (B13, B16, B17, B18) |
 | A32 Agent and developer composition | `m07-a32-third-party-composition.json` (verified at `88bf56cf`, C3's build) | M07-A32 | M07-A32: 3 verified, 2 deferred_with_decision; M09-T02's LLM-harness metrics: `m09-a32-llm-harness-metrics.json` `verified` at C3 (§10) |
 | A33 Secrets and data minimization | `m03-a33-secrets.json` (verified at `2b79aac1`) | A33, M03-A33 | A33: 4 verified, 2 blocked (B2, B13, B16, B17, B18); M03-A33: 3 verified, 2 deferred_with_decision, 1 blocked (PC window); the case record `m08-a33-secrets.json` `blocked` |
-| A34 Performance and soak | none (M08's case) | A34-PRE (the preconditions); the linked benchmark and soak records | A34-PRE: 3 verified; the combined exit suite's two A34 rows: 1 implemented_unverified (the benchmarks), 1 not_started (the soak); `m08-a34-benchmarks.json` `implemented_unverified` (§11); `m08-a34-soak.json` `not_started` at C3's records (the C3 soak is running, §11) |
+| A34 Performance and soak | none (M08's case) | A34-PRE (the preconditions); the linked benchmark and soak records | A34-PRE: 3 verified; the combined exit suite's two A34 rows: 1 implemented_unverified (the benchmarks), 1 not_started (the soak); `m08-a34-benchmarks.json` `implemented_unverified` (§11); `m08-a34-soak.json` `not_started` at C3's records (the C3 soak ended early, with no 72-hour claim, §11) |
 | A35 Consumer/provider reference matrix | `m02-a35-reference-matrix.json` (blocked at `e4f43f84`) | M02-A35 | M02-A35: 3 verified, 4 blocked (PC window, B1, B4, B9) |
 | A36 Release claim audit | none | none | M09's (the release claim audit, M09-T04, run against C3 on `m08/rc` at `2ed6310c`; its findings A36-01..10 are in the W-RC1 ruled list) |
 
@@ -378,7 +378,9 @@ check reports no problem, but most rows are not mapped:
 - **The rule from here** (the ruled list, A36-04): the rows are mapped as M08's exit closes them at C5, or the exit
   record stays below `verified`, stated as such.
 - **The 3 `template` rows** are the release notes' (`docs/release-notes/v1-candidate.md`: version, commit and date; the
-  archives and digests; the "not run" rows). The release notes are filled at X+1 of the candidate flow, not before.
+  archives and digests; the "not run" rows). The substantive notes are written and committed by X, the release base:
+  X+1 changes only the matrix slot, and a candidate archive whose notes still hold a skeleton marker is refused.
+  Packaging at X+1 adds only the generated "This build" section to the archive's copy (`tools/packaging/README.md`).
 
 LIM-062 names its tests, and LIM-063 and LIM-109 are narrowed (Q5).
 
@@ -453,10 +455,12 @@ They are still `intended`: the C4 confirmation did not map them (§8). The audit
   - **Host load** (1-minute mean / max; 5-minute peak): the rerun 23.2 / 67.4; 52.8. Run 1 53.2 / 135.8; 94.4.
   - The native rows (B9, B3, B2, the PC window) and the provider row (B1) are not in it (§14).
   - Supplementary, pre-candidate: rehearsals 1 and 2 at `76595543` (`tests/evidence/artifacts/m08/bench-rehearsal/README.md`).
-- **`tests/evidence/m08-a34-soak.json`:** `not_started` in the committed records. The 72-hour soak on C3's archive is
-  running and ends about 2026-12-04T02:40Z; its record is written from its output (ADR-0014 §6.2–§6.5). C5 may cite
-  it only with a per-file analysis, verified by the orchestrator, showing that C5's diff touches nothing lanes S and L
-  execute; otherwise a new 72-hour soak runs at C5 (the ruled list, §7 item 7).
+- **`tests/evidence/m08-a34-soak.json`:** `not_started` in the committed records. The soak on C3's archive ended early
+  at 69.83 h of 72, by an external stop (251,380 of 259,200 s): Docker Desktop's backend was killed during a host
+  overload at 2026-12-04T00:30:23Z, and no final state was written (the orchestrator's ruling 11 of 2026-12-04). Its
+  record is to say `implemented_unverified`, ended by an external stop, with no 72-hour claim. It is not citable for C5:
+  the C5 72-hour soak runs regardless, and the soak half of the carry-over analysis (the ruled list, §7 item 7) is
+  dropped; its A32 half stays.
   - **Lane L's previous build:** `3716ae1f`'s Linux arm64 archive, sha256
     `09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df`, schema 14 (accepted 2026-11-30). A33R rebuilt it
     byte-identical (`tests/evidence/artifacts/m08/a33r-af88b1a4/README.md`).
@@ -518,8 +522,8 @@ It sets no status.
 ## 13. Outstanding runs at the candidate
 
 Each run is the lead's. Each record is finalized as its run's output exists. The list below is phase B's plan. "At C4"
-below records what the C3 runs produced and left open; the clean-machine journeys are blocked, and the soak is still
-running (§11).
+below records what the C3 runs produced and left open; the clean-machine journeys are blocked, and the C3 soak ended
+early with no 72-hour claim (§11).
 - **The combined exit suite** (macOS, the devbox and a staged PC job): waits on the candidate commit.
   - The `jq` fix is in (`0ea5a91e`).
   - The case index's phase B fixes are on C3, in U8's commits after it.
@@ -681,7 +685,8 @@ two G08 excusals of M07-A32 that ADR-0013 §1.2 requires this record to list (§
 **Open items that are not owner inputs** (each keeps its record below `verified`; none is a waiver):
 - **The claim audit:** 255 rows not mapped on this tree (224 in the committed exit record), §8. They are mapped as M08's
   exit closes them at C5, or the exit record stays below `verified`.
-- **The soak** (`m08-a34-soak.json`, `not_started` in the records): the C3 run ends about 2026-12-04T02:40Z (§11).
+- **The soak** (`m08-a34-soak.json`, `not_started` in the records): the C3 run ended early at 69.83 h of 72, by an
+  external stop, with no 72-hour claim, and is not citable for C5; the C5 72-hour soak runs regardless (§11).
 - **The benchmarks** (`m08-a34-benchmarks.json`, `implemented_unverified`): `key_to_frame` is unmeasured
   ("measured under fast concurrent operations; slow-provider case not measured"), and C3's `idle_polling` covers only
   `slow.sock` (§11). The bench rerun at C5 uses the fixed collector.
@@ -691,7 +696,8 @@ two G08 excusals of M07-A32 that ADR-0013 §1.2 requires this record to list (§
   the test after C3; the rerun waits on the devbox's free space) and the fuzz row.
 - **M09-T03's blocking findings** (T03A-01..06, T03C-01): fixed in W-RC1 for C5, not yet verified (§10).
 - **The release notes and the packaged matrix:** `docs/release-notes/v1-candidate.md` is still the template, and
-  `tools/packaging/compatibility-matrix.md` still holds its placeholder. Both are filled at X+1 of the candidate flow.
+  `tools/packaging/compatibility-matrix.md` still holds its placeholder. The notes are filled by X, the release base
+  (packaging adds their "This build" section at X+1); the matrix slot is filled at X+1 of the candidate flow.
 - **The Windows SBOM's licence column and the Apache-2.0 `NOTICE` check:** open
   (`docs/release/name-and-licence-check.md` §3).
 

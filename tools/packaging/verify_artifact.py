@@ -929,6 +929,16 @@ def self_test():
             release_case("the committed skeleton notes in a candidate", dict(full, **{PAYLOAD["NOTES"]: skeleton}),
                          "is still the skeleton")
         release_case("the skeleton notes in a rehearsal", dict(full, **{PAYLOAD["NOTES"]: skeleton}), candidate=False)
+        # ⟨W-RC1 review N3⟩ The notes are filled at X; staging at X+1 only appends "This build". Filled
+        # notes plus that section pass; the skeleton plus that section is still refused.
+        staged = PAYLOAD["build_section"]("1" * 40, "3" * 40, "2" * 40)
+        filled = skeleton.decode("utf-8")
+        for marker in PAYLOAD["NOTES_SKELETON"]:
+            filled = filled.replace(marker, "")
+        release_case("candidate notes filled at X, with the staged \"This build\" section",
+                     dict(full, **{PAYLOAD["NOTES"]: (filled + staged).encode()}))
+        release_case("candidate skeleton notes, with the staged \"This build\" section",
+                     dict(full, **{PAYLOAD["NOTES"]: skeleton + staged.encode()}), "is still the skeleton")
         release_case("invalid reference config", dict(full, **{PAYLOAD["CONFIG"]: b"schema_version = -1\n"}),
                      "config.toml:")
         release_case("invalid example manifest", dict(full, **{PAYLOAD["MANIFEST"]: b"schema_version = 0\n"}),

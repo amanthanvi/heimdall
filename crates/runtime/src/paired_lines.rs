@@ -132,6 +132,18 @@ fn edit_error(path: &Path, e: local::LocalError) -> LineIoError {
     port_error(e)
 }
 
+/// ⟨W-RC1 ruling 12, N6⟩ The one warning a hold on an unmarked copy logs: the files
+/// and the step, never the line.
+#[cfg(unix)]
+fn unmarked_copy_warning(files: &[&Path]) -> String {
+    let names: Vec<String> = files.iter().map(|p| p.display().to_string()).collect();
+    format!(
+        "the management line was not written: {} holds a copy of it without its marker. \
+         Delete that copy from the file by hand.",
+        names.join(", ")
+    )
+}
+
 impl AuthorizedKeysFiles {
     /// One listed file's bytes, read through the shared module: bounded, a regular file
     /// only, no link followed, never blocking on a FIFO or device (M06-W2-R03). A missing
@@ -202,8 +214,18 @@ impl ManagementLines for AuthorizedKeysFiles {
         // ⟨M09 T03A-01⟩ An unmarked copy of the line (its options and key, the marker
         // cut or missing: a short append) is never read as "no line": writing the line
         // again would leave the copy's access behind. The edit holds (`Io`) for a
-        // targeted repair by hand; nothing is written.
-        if unmarked_copies(&self.read_all()?, client, line) > 0 {
+        // targeted repair by hand; nothing is written. ⟨W-RC1 ruling 12, N6⟩ The reason
+        // is logged as one warning: the files and the step, never the line.
+        let files = self.read_all()?;
+        if unmarked_copies(&files, client, line) > 0 {
+            let held: Vec<&Path> = self
+                .files
+                .iter()
+                .zip(&files)
+                .filter(|(_, f)| unmarked_copies(std::slice::from_ref(*f), client, line) > 0)
+                .map(|(p, _)| p.as_path())
+                .collect();
+            tracing::warn!("{}", unmarked_copy_warning(&held));
             return Err(LineIoError::Io);
         }
         local::put(
@@ -375,6 +397,25 @@ mod tests {
             format!("{user}\n{active}\n"),
             "the symlink's target is untouched"
         );
+    }
+
+    /// ⟨W-RC1 ruling 12, N6⟩ The hold on an unmarked copy logs one warning that names
+    /// the file and the step, and never the line or its key.
+    #[test]
+    fn an_unmarked_copy_hold_names_the_file_not_the_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = files(dir.path());
+        let a = ClientId::from_random_bytes([0xa1; 16]);
+        let pending = line(&a, 1, Some("2026-11-21T09:15:00Z"));
+        let marker = heimdall_remote::line::marker(&a);
+        let auth = pending.strip_suffix(&format!(" {marker}")).unwrap();
+        let text = super::unmarked_copy_warning(&[f.written()]);
+        assert_eq!(text.lines().count(), 1, "{text}");
+        assert!(text.contains(&f.written().display().to_string()), "{text}");
+        assert!(text.contains("by hand"), "{text}");
+        for part in auth.split_whitespace() {
+            assert!(!text.contains(part), "{text}");
+        }
     }
 
     /// ⟨M09 T03A-01⟩ A short append that kept the management line's options and key but

@@ -23,7 +23,8 @@ on named owner inputs (m08-plan §12) and rows deferred by decision. The candida
 **The verdict at C3's records:** not met. The exit record `m08-exit-claims.json` is `blocked` (308 rows: 184
 `verified`, 108 `blocked`, 9 `deferred_with_decision`, 5 `in_progress`, 1 `not_started`, 1 `implemented_unverified`).
 Besides the owner-input rows (§4), it holds rows that no owner input explains: the fuzz campaign (`in_progress`), the
-soak (`not_started`; the C3 soak is still running), the benchmarks (`implemented_unverified`), the devbox Linux A29 row,
+soak (`not_started`; the C3 soak ended early with no 72-hour claim, and the C5 soak runs regardless), the benchmarks
+(`implemented_unverified`), the devbox Linux A29 row,
 and the claim audit's unmapped rows (§5), which keep the record below `verified` on their own. The exit is decided at
 C5. A33's defaults audit and update-artifact
 scan are no longer rows without a harness. A33H built them (Q2, Q3), and they run at the candidate as section A33's
@@ -56,7 +57,7 @@ The "At phase B" column is phase B's; the "At C3" column is the committed record
 | `tests/evidence/m08-release-artifacts.json` | A31's provenance row | `not_started` | `blocked` (B13, B16; B17 and B18, resolved 2026-12-03, until X+1 packages `LICENSE` and `SECURITY.md`) | U3b's archives; U4b's build records, SBOMs and notices; the rebuild pair | signatures beyond macOS ad-hoc (B13, B16) |
 | `tests/evidence/m08-a33-secrets.json` | A33 | `not_started` | `blocked` (6 rows: 4 `verified`, 2 `blocked`) | section A33: M03's canary rows, the support bundle, and A33H's defaults audit and artifact scan in the release container (the observer's capability set in its `environment`); the archive scan (linked). Supplementary: A33R's scan and audit on `af88b1a4` | the cross-user rows (B2) |
 | `tests/evidence/m08-a34-benchmarks.json` | A34, the table | `not_started` | `implemented_unverified` (`key_to_frame` unmeasured; `idle_polling` unmeasured: it covered only `slow.sock`, worksheet §11) | `tools/benchmarks/m08` on the candidate's archives | macOS (B3); Windows and the handle cross-check (B2); arm64 native (B9); the provider row (B1); Linux x86-64 (the PC window) |
-| `tests/evidence/m08-a34-soak.json` | A34, the soak | `not_started` | `not_started` (the C3 soak is running; it ends about 2026-12-04T02:40Z) | `run-soak.sh`, 72 hours on the candidate's archive after its preconditions (lane L from `3716ae1f`'s archive, sha256 `09336a4a…36e3df`); the freeze check before it starts; it lands last | the 6-hour cross-check (the PC window); the release-managed row (B3 or B11); lane R (M06's containers) |
+| `tests/evidence/m08-a34-soak.json` | A34, the soak | `not_started` | `not_started` (the C3 soak ended early at 69.83 h of 72, by an external stop, with no 72-hour claim; not citable for C5; the orchestrator's ruling of 2026-12-04) | `run-soak.sh`, 72 hours on the candidate's archive after its preconditions (lane L from `3716ae1f`'s archive, sha256 `09336a4a…36e3df`); the freeze check before it starts; it lands last | the 6-hour cross-check (the PC window); the release-managed row (B3 or B11); lane R (M06's containers) |
 | `tests/evidence/m08-claims-a07-a23.json` | the claims table's record | C2: from the C1 runs | `verified` (3 rows) | section CLAIMS-A07-A23 (M03's A07 and A23 groups) on the three claim platforms, at C1 (Q1); the C4 confirmation reruns them on C3's build | none |
 | `tests/evidence/m08-exit-claims.json` | the exit claims | `not_started` | `blocked` (308 rows, §1) | every section's rows, labelled `<platform> · <section>`; the claim audit; the gate ledger | all of the above |
 
@@ -164,7 +165,7 @@ mapped no row.
 sentences, 19 claims-table entries, 14 residuals (intended 252, mapped 13, template 3); 0 problem(s)", exit 0. The
 committed exit record's `claim_audit_gate` (C3's build) has 224 rows not mapped (221 `intended`, 3 `template`). Those
 rows are mapped as M08's exit closes them at C5; until then the exit record stays below `verified`. The release notes'
-`template` rows are filled at X+1 of the candidate flow.
+`template` rows are filled by X, the candidate flow's release base; packaging at X+1 adds only the "This build" section.
 
 **Still `template`** (the release notes):
 - the version, commit and date;

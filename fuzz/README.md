@@ -71,7 +71,21 @@ bound or invariant, so a violation is a crash the campaign reports (ADR-0014 §2
     decision is a line in the volume's `out/campaign.txt`, each run's log is kept under
     `out/history/`, and the report afterwards has the format the C3 records parsed. Rerun, it
     resumes from `results.txt`. It counts the current build's runs only (not
-    `accounting.txt`'s declared earlier runs).
+    `accounting.txt`'s declared earlier runs). With no recorded build identity
+    (`build=unknown`) it refuses with exit 2 and runs nothing (review W-RC1 N1).
+  - **A changed build starts from the seeds** (ADR-0014 §2.3 item 1; review W-RC1 N1). The
+    volume's `work/corpus-build` names the build the corpus was grown on. When `run` or
+    `campaign` starts on another build, or the file is missing, the corpus is removed, and each
+    target starts from its committed `seeds/<target>/`. A run with `build=unknown` deletes the
+    file, so the next identified build starts from the seeds too. `HM_FUZZ_KEEP_CORPUS=1` keeps
+    the corpus, only for §2.3 item 4: after a finding's fix, the target restarts from its saved
+    corpus (W-RC1 ruling 13: a new candidate, a changed target and an unknown or different
+    build start from the seeds). Every run states its corpus origin: `work/corpus-origin` holds
+    `seed` or `kept-from:<build>`, the run prints it, `campaign.txt`'s start line names it, and
+    each `results.txt` line carries it as `corpus=<origin>` before `build=`. The fuzz record
+    states it per run; a kept corpus is valid only for an item-4 restart.
+    `fuzz/run-campaign-selftest.sh` checks the refusal, the corpus rule and the origin with no
+    container.
   - **Time counts per build** (R08(a)). Setup records a build identity: a SHA-256 over every
     file of the workspace crates the fuzz crate links, its manifest, lock file and targets,
     and (since W2.1, review M08-W2-R03) the workspace's root `Cargo.toml` and `Cargo.lock`, the

@@ -223,6 +223,24 @@ impl PostWriteError {
 /// of `line` (module docs); [`PostImageError::InvalidLine`] when `line` has no valid
 /// marker.
 pub fn post_image_without(preimage: &[u8], line: &str) -> Result<Vec<u8>, PostImageError> {
+    post_image_without_owned(preimage, line, None)
+}
+
+/// ⟨W-RC1, the orchestrator's ruling 12 (review B8)⟩ [`post_image_without`], leaving the
+/// owner's own identical lines alone: `owner` is the enrollment's journalled pre-append
+/// inspection, and when `preimage` starts with it ([`ImageDigest::is_prefix_of`]) an
+/// unmarked copy that ends within its first `owner.len` bytes was in the registry before
+/// Heimdall's append. It is the owner's ("a pre-existing identical line with no Heimdall
+/// intent stays the user's", T03A-01): kept, and no reason to hold. Every other unmarked
+/// copy still refuses, as does every copy when `owner` is `None` or not a prefix.
+///
+/// # Errors
+/// As [`post_image_without`].
+pub fn post_image_without_owned(
+    preimage: &[u8],
+    line: &str,
+    owner: Option<&ImageDigest>,
+) -> Result<Vec<u8>, PostImageError> {
     let marker = marker_of(line).ok_or(PostImageError::InvalidLine)?;
     let differing: Vec<usize> = crate::line::lines(preimage)
         .enumerate()
@@ -234,11 +252,20 @@ pub fn post_image_without(preimage: &[u8], line: &str) -> Result<Vec<u8>, PostIm
             line_numbers: differing,
         });
     }
-    let unmarked: Vec<usize> = crate::line::lines(preimage)
-        .enumerate()
-        .filter(|(_, body)| is_unmarked_copy(body, line))
-        .map(|(index, _)| index + 1)
-        .collect();
+    let boundary = owner
+        .filter(|p| p.is_prefix_of(preimage))
+        .and_then(|p| usize::try_from(p.len).ok())
+        .unwrap_or(0);
+    let mut unmarked = Vec::new();
+    let mut start = 0usize;
+    for (index, piece) in preimage.split_inclusive(|b| *b == b'\n').enumerate() {
+        let body = piece.strip_suffix(b"\n").unwrap_or(piece);
+        let end = start.saturating_add(body.len());
+        if end > boundary && is_unmarked_copy(body, line) {
+            unmarked.push(index + 1);
+        }
+        start = start.saturating_add(piece.len());
+    }
     if !unmarked.is_empty() {
         return Err(PostImageError::UnmarkedCopy {
             line_numbers: unmarked,

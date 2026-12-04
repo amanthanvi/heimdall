@@ -40,8 +40,15 @@ system (root; SYSTEM, Administrators or TrustedInstaller) and not writable by an
 account, and the directory itself must not be a symbolic link or junction. A group-writable
 directory is accepted only on Linux, when that group's one member is you; a root-owned sticky
 directory such as `/tmp` may sit above it. An installed `heimdall` or `heimdall.previous`
-there must likewise belong to you or the system and be writable by no other account. The
-script checks this before it runs or writes anything there, and refuses otherwise. If files
+there must likewise belong to you or the system and be writable by no other account; on Windows, so must
+the WSL helper directories (`linux-x86_64`, `linux-x86_64.previous` and the script's staging
+copies) and every file in them. On macOS
+and Linux, any access control list on them is refused, since one can grant another account
+write access that the mode bits do not show (`chmod -N <path>` on macOS or `setfacl -b <path>`
+on Linux removes it). The script checks this before it runs or writes anything there, and
+refuses otherwise. Do not reach the prefix through a symbolic link that sits in a directory
+another account can write: the script checks the path as you give it and as it resolves, but
+not the directory of every link on the way. If files
 left by an earlier install as root (or from an elevated prompt) cannot be replaced, run the
 script the same way again, or remove them yourself. Keep using the same one: the
 login entry, the route helper and a remote runner's management lines start the executable

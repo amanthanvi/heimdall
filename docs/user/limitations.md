@@ -42,15 +42,24 @@ Short, and meant to be read once.
   failed flush is reported as a failed write. The flush is a request: remote durability of an
   acknowledged registry change depends on the remote OS flushing it. On macOS, OpenBSD and
   NetBSD `sync` does not promise to wait, on a network file system the server decides, and
-  where the host has no `sync` command nothing is flushed.
+  where the host has no `sync` command nothing is flushed. An I/O error while Heimdall checks
+  which form of `sync` the host supports is taken as no support: Heimdall then runs the
+  whole-system `sync`, whose errors are not reported.
+- **A remote registry path, or an install prefix, reached through a symbolic link inside a
+  directory another account can write is not protected.** Heimdall checks the path as written
+  and as resolved, not the directory of every link on the way. Its check of a remote
+  registry's directories reads their owner and mode, not their access control lists, as sshd's
+  `StrictModes` does.
 - **A Heimdall line in `authorized_keys` that has lost its marker is held for repair, never
   removed.** If a write to `authorized_keys` is cut short (disk full, quota, or a network file
   system error), the file can keep Heimdall's `cert-authority` line without its
   `heimdall:enr_…` marker. Heimdall recognizes the line by its exact options and CA key. It
   holds the enrollment for repair (`registry_line_damaged`) instead of treating the line as
-  absent. It never removes an unmarked line on its own, because it cannot tell it from an
-  identical line the account owner added. Delete the line by hand, then run
-  `heimdall enroll reconcile --after-manual-recovery`. A removal that finds the file over its
+  absent. An identical line that was already in the file before Heimdall added its own is
+  yours, and a removal keeps it. Heimdall never removes any other unmarked copy on its own,
+  because it cannot tell it from a line the account owner added later. Delete only a cut copy
+  of Heimdall's line, never a line you added yourself, then run
+  `heimdall enroll remove <enrollment>`. A removal that finds the file over its
   128 KiB limit is held the same way (`registry_not_rewritable`), and an enrollment that would
   grow the file past that limit is refused. A management line cut the same way stops the
   runner from writing that client's line again until the copy is deleted by hand.
@@ -62,8 +71,9 @@ Short, and meant to be read once.
   one's owner, group, mode and extended attributes.** It refuses a file that group or other
   accounts can write, and a file with any extended attribute the rewrite cannot reproduce (a
   POSIX ACL, an SELinux label the new file would not get, a `user.*` attribute or any other),
-  and the runner logs manual instructions. On macOS, where no runner runs, ACLs are not
-  detected.
+  and the runner logs manual instructions. Attributes in namespaces the runner's account
+  cannot list (Linux `trusted.*`) are neither seen nor kept by a rewrite. On macOS, where no
+  runner runs, ACLs are not detected.
 - **Direct aliases using your fixed identity use the catalog key when one is
   approved.** Until then, your own `known_hosts` verifies the host, and doctor
   identifies that trust source. Managed credentials and required jump hops need
@@ -184,7 +194,9 @@ Short, and meant to be read once.
   needs a terminal on standard input, shows the bundle on standard output (standard error
   with `--json`), and writes only after you type yes at its prompt on standard error; there is
   no way to write one without a terminal in 1.0. Scripts and agents use
-  `heimdall support bundle --preview`, which shows the same bytes and writes nothing.
+  `heimdall support bundle --preview`, which shows the same bytes. A preview writes no bundle
+  and changes nothing in the store. A preview that races a runtime's clean stop can leave the
+  store's empty `-wal` and `-shm` files, which hold no data and are removed at the next start.
 - **A support bundle's inverse map is written beside the bundle, and only where Heimdall can
   confirm it is owner-only.** On macOS and Linux, Heimdall confirms that you own the map and
   that its mode gives other accounts nothing; on Windows, that its access list grants only
@@ -299,8 +311,9 @@ Short, and meant to be read once.
   when it holds a management line cut short (see the entry on lines that lost their marker).
   Nothing is changed on the runner in either case. For a refused rewrite, the exact manual
   steps are in the runner's Heimdall log: `heimdall.log` in its log directory
-  (`~/.local/state/heimdall/log` by default, `<HEIMDALL_HOME>/log` under a custom home). For a
-  held line, delete the copy without the marker from `authorized_keys` by hand.
+  (`~/.local/state/heimdall/log` by default, `<HEIMDALL_HOME>/log` under a custom home), or
+  standard error when the runner runs in the foreground. For a held line, the same log names
+  the file; delete the copy without the marker from `authorized_keys` by hand.
 - **Revoking a management client removes only the lines marked for it.** An unmarked copy of
   a management line left by a manual edit is not removed by revocation; the owner removes it
   by hand.

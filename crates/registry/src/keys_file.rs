@@ -525,9 +525,16 @@ pub mod local {
         f.sync_all().map_err(io)
     }
 
-    fn same_file(a: &Metadata, b: &Metadata) -> bool {
+    /// The compare step's identity: the same inode, size and modification time, and the
+    /// same mode, owner and group, so a concurrent `chmod` or `chown` (which changes
+    /// neither the bytes nor the modification time) is a change too and is not undone by
+    /// the rename of a replacement staged with the old ones.
+    pub(super) fn same_file(a: &Metadata, b: &Metadata) -> bool {
         a.dev() == b.dev()
             && a.ino() == b.ino()
+            && a.mode() == b.mode()
+            && a.uid() == b.uid()
+            && a.gid() == b.gid()
             && a.len() == b.len()
             && a.mtime() == b.mtime()
             && a.mtime_nsec() == b.mtime_nsec()
@@ -988,6 +995,25 @@ mod tests {
             groups.push(4242);
         }
         groups.into_iter().find(|g| *g != not)
+    }
+
+    /// ⟨W-RC1 ruling 12, review B4⟩ A `chmod` alone changes neither the bytes nor the
+    /// modification time, and the compare step still sees a changed file.
+    #[test]
+    fn a_mode_change_alone_is_a_changed_file() {
+        let s = Scratch::new("mode");
+        let path = s.file();
+        std::fs::write(&path, b"x\n").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let before = std::fs::symlink_metadata(&path).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640)).unwrap();
+        let after = std::fs::symlink_metadata(&path).unwrap();
+        assert_eq!(
+            (before.mtime(), before.mtime_nsec()),
+            (after.mtime(), after.mtime_nsec())
+        );
+        assert!(local::same_file(&before, &before));
+        assert!(!local::same_file(&before, &after));
     }
 
     /// ⟨W-RC1 U3; T03A-05⟩ A management-line rewrite keeps the registry's mode (0640) and

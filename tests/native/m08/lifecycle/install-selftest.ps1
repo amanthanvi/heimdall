@@ -370,6 +370,36 @@ try {
     $snap = Snapshot $S3
     $r = Install $a2 $S3
     Check "T03C-01: an installed executable other accounts may write is refused before it is asked anything" (($r.Code -eq 1) -and ($r.Out -match "heimdall.exe can be written by") -and ((Snapshot $S3) -eq $snap))
+    # Review M09-W-RC1 B7: the spare executable an interrupted rollback left is checked like an
+    # installed one before it takes an executable name (ra1: back to the current name; rb1:
+    # on to the .previous name). Refused, nothing moves.
+    foreach ($tag in "ra1", "rb1") {
+        $B7 = Join-Path $T "prefix-b7-$tag"; [void](Install $a1 $B7); [void](Install $a2 $B7)
+        [void](Install $a2 $B7 @("-Rollback") @{ HM_INSTALL_TEST_STOP_AFTER = $tag })
+        $spare = Join-Path $B7 ".heimdall.swap.exe"; Grant-Others $spare
+        $snap = Snapshot $B7
+        $r = Install $a2 $B7 @("-Rollback")
+        Check "W-RC1 B7: after $tag, a spare executable other accounts may write is refused and nothing moves" (($r.Code -eq 1) -and ($r.Out -match "heimdall.swap.exe can be written by") -and ((Snapshot $B7) -eq $snap) -and (Test-Path -LiteralPath $spare))
+    }
+
+    # W-RC1 ruling 14: a WSL helper directory, or a file in one, that other accounts may write
+    # is refused before it is used, kept or renamed: the current helper directory, the helper
+    # itself, the .previous one, and the spare one an interrupted rollback left (rb1).
+    $H1 = Join-Path $T "prefix-r14-dir"; [void](Install $a1 $H1); Grant-Others (Join-Path $H1 "linux-x86_64")
+    $snap = Snapshot $H1; $r = Install $a2 $H1
+    Check "W-RC1 R14: a helper directory other accounts may write is refused and nothing changes" (($r.Code -eq 1) -and ($r.Out -match "linux-x86_64 can be written by") -and ((Snapshot $H1) -eq $snap))
+    $H2 = Join-Path $T "prefix-r14-file"; [void](Install $a1 $H2); Grant-Others (P $H2 @("linux-x86_64", "heimdall"))
+    $snap = Snapshot $H2; $r = Install $a2 $H2
+    Check "W-RC1 R14: a helper other accounts may write is refused and nothing changes" (($r.Code -eq 1) -and ($r.Out -match "heimdall can be written by") -and ((Snapshot $H2) -eq $snap))
+    $H3 = Join-Path $T "prefix-r14-prev"; [void](Install $a1 $H3); [void](Install $a2 $H3); Grant-Others (P $H3 @("linux-x86_64.previous", "heimdall"))
+    $snap = Snapshot $H3; $r = Install $a2 $H3 @("-Rollback")
+    Check "W-RC1 R14: a rollback to a .previous helper other accounts may write is refused and nothing moves" (($r.Code -eq 1) -and ($r.Out -match "heimdall can be written by") -and ((Snapshot $H3) -eq $snap))
+    $H4 = Join-Path $T "prefix-r14-swap"; [void](Install $a1 $H4); [void](Install $a2 $H4)
+    [void](Install $a2 $H4 @("-Rollback") @{ HM_INSTALL_TEST_STOP_AFTER = "rb1" })
+    $sp = P $H4 @(".linux-x86_64.swap", "heimdall"); $spOk = Test-Path -LiteralPath $sp
+    if ($spOk) { Grant-Others $sp }
+    $snap = Snapshot $H4; $r = Install $a2 $H4 @("-Rollback")
+    Check "W-RC1 R14: after rb1, a spare helper other accounts may write is refused and nothing moves" ($spOk -and ($r.Code -eq 1) -and ($r.Out -match "heimdall can be written by") -and ((Snapshot $H4) -eq $snap))
 
     # Interrupted install after each step, then a rerun finishes it as a pair.
     foreach ($tag in "1", "2", "3a", "3b", "4a", "4b") {

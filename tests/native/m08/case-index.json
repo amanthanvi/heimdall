@@ -1572,13 +1572,21 @@
      "limited_roles_need_verification_and_probes_confirm"
     ],
     "heimdall_runtime-unit": [
-     "paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation"
+     "paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation",
+     "paired_lines::tests::an_unmarked_copy_hold_names_the_file_not_the_line"
     ],
     "heimdall_registry-unit": [
      "fence::tests::an_unmarked_copy_of_the_line_is_damaged_never_absent",
      "keys_file::tests::rewrite_keeps_mode_and_group",
      "keys_file::tests::an_acl_the_rewrite_cannot_keep_is_refused",
      "keys_file::tests::an_extended_attribute_the_rewrite_cannot_keep_is_refused"
+    ],
+    "e2e_enroll_m03": [
+     "removal_keeps_the_owners_identical_line_from_before_the_enrollment",
+     "removal_holds_on_an_unmarked_copy_that_appeared_after_the_append"
+    ],
+    "e2e_support_bundle": [
+     "a_foreign_lock_holder_does_not_make_doctor_or_the_preview_write"
     ]
    },
    "note": "Generated from claim-audit.json's bases: a sentence that loses its test loses its row. Platform-only tests carry platform_only rationales."

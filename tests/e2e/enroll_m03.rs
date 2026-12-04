@@ -5983,6 +5983,75 @@ async fn removing_old_enrollment_keeps_ca_while_a_newer_verified_one_trusts_it()
     removal_keeps_ca_for_newer(&w, &old, &newer, "kca").await;
 }
 
+/// ⟨W-RC1, the orchestrator's ruling 12 (review B8); T03A-01⟩ "A pre-existing identical line
+/// with no Heimdall intent stays the user's": the owner's own unmarked line with exactly the
+/// enrollment's authorization (options and CA key) was in the registry before the
+/// enrollment's append. The enrollment verifies, and its removal, driven through its real
+/// steps, removes only Heimdall's marked line: it does not hold on the owner's line, and
+/// the owner's line stays byte for byte.
+#[cfg(any(unix, windows))]
+#[tokio::test]
+async fn removal_keeps_the_owners_identical_line_from_before_the_enrollment() {
+    let w = World::new().await;
+    let auth = format!(
+        "cert-authority,principals=\"hm:{}:{}\" {}",
+        w.destination.as_str(),
+        w.account.as_str(),
+        w.issuer.ca.public_line()
+    );
+    let mut text = w.registry_text();
+    text.push_str(&format!("{auth}\n"));
+    std::fs::write(&w.registry, &text).unwrap();
+    let op = w.approved(&w.spec(), "req_b8_own").await;
+    let r = w
+        .drive(&op)
+        .await
+        .unwrap_or_else(|e| panic!("enrollment: {e:?}"));
+    assert_eq!(r.state, EnrollmentState::Verified);
+    let id = w.records().pop().unwrap().id;
+    assert_eq!(w.marker_lines(), 1);
+    remove_to_removed(&w, &id, "req_b8_own_rm").await;
+    assert_eq!(w.marker_lines(), 0);
+    assert_eq!(
+        w.registry_text(),
+        text,
+        "the owner's line and file are as before"
+    );
+}
+
+/// ⟨W-RC1, ruling 12 (review B8)⟩ The control: an unmarked copy that appears after the
+/// enrollment's append (not in its journalled pre-append inspection) is not the owner's by
+/// that evidence, so the removal still holds (`registry_line_damaged`) and removes nothing.
+#[cfg(any(unix, windows))]
+#[tokio::test]
+async fn removal_holds_on_an_unmarked_copy_that_appeared_after_the_append() {
+    let w = World::new().await;
+    let op = w.approved(&w.spec(), "req_b8_late").await;
+    let r = w
+        .drive(&op)
+        .await
+        .unwrap_or_else(|e| panic!("enrollment: {e:?}"));
+    assert_eq!(r.state, EnrollmentState::Verified);
+    let record = w.records().pop().unwrap();
+    let line = w.line_of(&record);
+    let auth = line.strip_suffix(&format!(" {}", record.marker)).unwrap();
+    let mut text = w.registry_text();
+    text.push_str(&format!("{auth}\n"));
+    std::fs::write(&w.registry, &text).unwrap();
+    let e = w.remove(&record.id, "req_b8_late_rm").await.unwrap_err();
+    assert_eq!(e.code, Code::ApprovalRequired, "{e:?}");
+    let rm = e.operation_id.clone().unwrap();
+    w.decide(&e, Verdict::Approve).await.unwrap();
+    let _ = w.drive(&rm).await;
+    let held = w.record(&record.id);
+    assert_eq!(held.state, EnrollmentState::Held, "{held:?}");
+    assert_eq!(
+        held.hold.unwrap().reason,
+        heimdall_domain::enrollment::HoldReason::RegistryLineDamaged
+    );
+    assert_eq!(w.registry_text(), text, "nothing removed");
+}
+
 /// ⟨§17.29 items 2 and 9⟩ The same with an old `withdrawn` record carrying the
 /// `late_write` residual (its late write landed): its removal clears the residual and
 /// keeps the CA for the newer verified enrollment, which still issues.

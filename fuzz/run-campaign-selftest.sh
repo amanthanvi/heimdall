@@ -3,7 +3,8 @@
 # Self-test of run-campaign.sh's setup accounting (review M08-W2-RC03). No container, no
 # network, no toolchain: run-campaign.sh runs its own setup and build-id scripts on this host
 # (HM_FUZZ_LOCAL_ROOT) over a scratch copy of a tiny fake repository, with shims for cargo and
-# rustc. It checks that only a setup that completes records a build identity.
+# rustc. It checks that only a setup that completes records a build identity, and that a
+# campaign refuses an unidentified build and starts a changed build from the seeds.
 #
 # Usage: bash fuzz/run-campaign-selftest.sh
 # Exit code: 0 when every case passes; 1 otherwise. Everything lives in one mktemp directory,
@@ -104,8 +105,32 @@ kill -KILL -- "-$job" 2>/dev/null; wait "$job" 2>/dev/null
 check "a setup killed during its build leaves no identity" '[ -e "$T/hang" ] && [ ! -e "$out/build-id" ]'
 check "and build-id refuses after the kill" 'camp build-id >/dev/null 2>&1; [ $? = 2 ] && [ ! -e "$out/build-id" ]'
 
-# 7. The local mode covers setup and build-id only.
+# 7. The local mode covers setup, build-id and campaign's preamble only.
 check "run refuses in the local mode" 'camp run 1 >/dev/null 2>&1; [ $? = 2 ]'
+check "a whole campaign refuses in the local mode" 'camp campaign >/dev/null 2>&1; [ $? = 2 ]'
+
+# 8. The campaign needs an identified build, and a changed build starts from the seeds
+# (review W-RC1 N1). The kill in case 6 left no identity.
+pre() { HM_FUZZ_TEST_STOP_AFTER=preamble camp campaign; }
+corpus=$L/vol/work/corpus; cb=$L/vol/work/corpus-build
+mkdir -p "$corpus/t"; echo old >"$corpus/t/old"; echo 0000000000000000 >"$cb"
+pre >"$T/o8a" 2>&1; rc=$?
+check "with no recorded identity the campaign refuses (exit 2) and clears the corpus's build" '[ "$rc" = 2 ] && grep -q "build=unknown" "$T/o8a" && [ ! -e "$cb" ] && [ ! -e "$out/campaign.txt" ]'
+camp setup >/dev/null 2>&1; id1=$(cut -d" " -f1 "$out/build-id")
+echo 0000000000000000 >"$cb"
+pre >"$T/o8b" 2>&1; rc=$?
+check "on another build the corpus is removed and named for this build" '[ "$rc" = 0 ] && [ ! -e "$corpus/t/old" ] && [ -d "$corpus" ] && [ "$(cat "$cb")" = "$id1" ] && grep -q "runs start from the seeds" "$T/o8b" && grep -qx "run-campaign: corpus origin: seed" "$T/o8b"'
+mkdir -p "$corpus/t"; echo kept >"$corpus/t/kept"
+pre >"$T/o8s" 2>&1; rc=$?
+check "on the same build the corpus is kept, its origin unchanged (seed)" '[ "$rc" = 0 ] && [ -e "$corpus/t/kept" ] && [ "$(cat "$cb")" = "$id1" ] && grep -qx "run-campaign: corpus origin: seed" "$T/o8s"'
+cp "$R/Cargo.toml" "$T/keep"; echo "# changed" >>"$R/Cargo.toml"
+camp setup >/dev/null 2>&1
+HM_FUZZ_KEEP_CORPUS=1 pre >"$T/o8c" 2>&1; rc=$?
+check "HM_FUZZ_KEEP_CORPUS=1 keeps the corpus on a changed build and names the new build" '[ "$rc" = 0 ] && [ -e "$corpus/t/kept" ] && [ "$(cat "$cb")" != "$id1" ] && [ "$(cat "$cb")" = "$(cut -d" " -f1 "$out/build-id")" ] && grep -q "keeps the corpus of $id1" "$T/o8c" && grep -qx "run-campaign: corpus origin: kept-from:$id1" "$T/o8c"'
+cp "$T/keep" "$R/Cargo.toml"
+camp setup >/dev/null 2>&1
+pre >"$T/o8d" 2>&1; rc=$?
+check "back on the first build, the changed build's corpus is removed (origin seed)" '[ "$rc" = 0 ] && [ ! -e "$corpus/t/kept" ] && [ "$(cat "$cb")" = "$id1" ] && grep -qx "run-campaign: corpus origin: seed" "$T/o8d"'
 
 if [ "$fails" = 0 ]; then echo "run-campaign-selftest: PASS ($n checks)"; exit 0; fi
 echo "run-campaign-selftest: FAIL ($fails of $n)"; exit 1

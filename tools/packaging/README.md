@@ -72,9 +72,11 @@ to the verifier. The D01 `strict_disconnect` and D07 client overrides are pendin
 - **T, the tested commit.** Every record behind the matrix cites `build_commit` T.
 - **X, the release base:** T itself, or a descendant of T that adds records, documents,
   harnesses, `LICENSE`, `SECURITY.md` and the one permitted `Cargo.toml` line, and changes no
-  other executable input.
+  other executable input. The release notes (`docs/release-notes/v1-candidate.md`) are filled
+  here, with no skeleton marker left (check 6): X+1 cannot change them.
 - **X+1:** X's child, which changes only the matrix slot (`matrix.py --write --candidate T`).
-  Package from X+1.
+  Package from X+1. Staging appends the generated "This build" section to the archive's copy
+  of the notes (check 5); the committed notes are not edited.
 
 Under `--candidate` the verifier refuses the archive unless:
 1. the slot's `Candidate build:` SHA is T, X is X+1's first parent, the diff from X to X+1

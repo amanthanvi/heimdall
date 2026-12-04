@@ -265,5 +265,63 @@ check "T03C-01 (Linux rule): the same with a second member is refused, naming ch
 S6=$T/umask; (umask 002 && sh "$T/a1/install.sh" --prefix "$S6/a/b") >"$T/ou-um" 2>&1; rc=$?
 check "T03C-01: directories it creates are not group-writable under umask 002, and the install succeeds" '[ "$rc" = 0 ] && [ "$(ls -ld "$S6/a" | cut -c6)" = - ] && [ "$("$S6/a/b/heimdall")" = "heimdall 1.0.0" ]'
 
+# --- Review M09-W-RC1 B2: an ACL can let another account write whatever the mode bits say,
+# so a prefix, a directory above it or an installed executable with one is refused. The ACL
+# is made on this case's own scratch files: on macOS with chmod +a (an entry for everyone),
+# on Linux with setfacl (a named entry for this account, which is still an ACL). Skipped,
+# saying why, where neither tool works.
+skip() { echo "skip $1"; }
+acl_kind=none
+if [ "$(uname -s)" = Darwin ]; then acl_kind=darwin
+elif command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then acl_kind=posix; fi
+add_acl() { # add_acl PATH: give PATH an ACL that grants write
+    case "$acl_kind" in
+        darwin) if [ -d "$1" ]; then chmod +a "everyone allow add_file,add_subdirectory" "$1"; else chmod +a "everyone allow write" "$1"; fi ;;
+        posix) setfacl -m "u:$(id -un):rwx" "$1" ;;
+    esac
+}
+AP=$T/acl-probe; mkdir -p "$AP"
+if [ "$acl_kind" != none ] && ! add_acl "$AP" 2>/dev/null; then acl_kind=none; acl_why="this file system refuses ACLs"; fi
+[ "$acl_kind" != none ] || [ -n "${acl_why:-}" ] || acl_why="no chmod +a (macOS) and no setfacl/getfacl here"
+if [ "$acl_kind" != none ]; then
+    C1=$T/prefix-acl; mkdir -p "$C1"; add_acl "$C1"
+    unsafe_case acl "$C1"
+    check "W-RC1 B2: a prefix with an ACL is refused, naming the remedy; its executable never runs and nothing is written" '[ "$rc" = 1 ] && grep -q "prefix-acl has an access control list" "$T/ou-acl" && grep -Eq "chmod -N|setfacl -b" "$T/ou-acl" && [ ! -e "$T/ran-acl" ] && [ "$before" = "$after" ]'
+    # Above the prefix, with an extended attribute too: macOS then shows @, not +, in ls -l.
+    C2=$T/shared-acl; mkdir -p "$C2"; add_acl "$C2"
+    [ "$acl_kind" != darwin ] || xattr -w com.example.heimdall-selftest 1 "$C2"
+    sh "$T/a1/install.sh" --prefix "$C2/p" >"$T/ou-acl2" 2>&1; rc=$?
+    check "W-RC1 B2: a directory above the prefix with an ACL (and an extended attribute) is refused before the prefix is made" '[ "$rc" = 1 ] && grep -q "shared-acl has an access control list" "$T/ou-acl2" && [ ! -e "$C2/p" ]'
+    C3=$T/prefix-exe-acl; mkdir -p "$C3"
+    printf '#!/bin/sh\ntouch "%s"\necho %s\n' "$T/ran-exeacl" "'$NONE'" >"$C3/heimdall"; chmod 0755 "$C3/heimdall"; add_acl "$C3/heimdall"
+    sh "$T/a2/install.sh" --prefix "$C3" >"$T/ou-acl3" 2>&1; rc=$?
+    check "W-RC1 B2: an installed executable with an ACL is refused before it is run" '[ "$rc" = 1 ] && grep -q "heimdall has an access control list" "$T/ou-acl3" && [ ! -e "$T/ran-exeacl" ] && [ ! -e "$C3/.heimdall.new" ] && [ ! -e "$C3/heimdall.previous" ]'
+else
+    skip "W-RC1 B2: the ACL cases ($acl_why)"
+fi
+if [ "$(uname -s)" = Darwin ]; then
+    C4=$T/xattr-only; mkdir -p "$C4"; xattr -w com.example.heimdall-selftest 1 "$C4"
+    sh "$T/a1/install.sh" --prefix "$C4/p" >"$T/ou-xa" 2>&1; rc=$?
+    check "W-RC1 B2: an extended attribute alone (@ in ls -l, no ACL) is not refused" '[ "$rc" = 0 ] && [ "$("$C4/p/heimdall")" = "heimdall 1.0.0" ]'
+fi
+
+# --- Review M09-W-RC1 B7: a spare copy an interrupted rollback left behind is checked like an
+# installed executable before it takes the heimdall.previous name; refused, nothing moves.
+B7=$T/prefix-b7
+sh "$T/a1/install.sh" --prefix "$B7" >/dev/null 2>&1
+sh "$T/a2/install.sh" --prefix "$B7" >/dev/null 2>&1
+HM_INSTALL_TEST_STOP_AFTER=r2 sh "$T/a2/install.sh" --prefix "$B7" --rollback >/dev/null 2>&1
+chmod 0757 "$B7/.heimdall.swap"
+b7before=$(cd "$B7" && for f in $(ls -A | sort); do printf '%s=%s ' "$f" "$(sha "$f")"; done)
+sh "$T/a1/install.sh" --prefix "$B7" >"$T/ou-b7" 2>&1; rc=$?
+b7after=$(cd "$B7" && for f in $(ls -A | sort); do printf '%s=%s ' "$f" "$(sha "$f")"; done)
+check "W-RC1 B7: a spare copy other accounts may write is refused before it becomes heimdall.previous; names unchanged" '[ "$rc" = 1 ] && grep -q "heimdall.swap can be written by other accounts" "$T/ou-b7" && [ "$b7before" = "$b7after" ] && [ -e "$B7/.heimdall.swap" ]'
+if [ "$acl_kind" != none ]; then
+    chmod 0755 "$B7/.heimdall.swap"; add_acl "$B7/.heimdall.swap"
+    sh "$T/a1/install.sh" --prefix "$B7" >"$T/ou-b7a" 2>&1; rc=$?
+    b7after=$(cd "$B7" && for f in $(ls -A | sort); do printf '%s=%s ' "$f" "$(sha "$f")"; done)
+    check "W-RC1 B7: the same with an ACL on the spare copy" '[ "$rc" = 1 ] && grep -q "heimdall.swap has an access control list" "$T/ou-b7a" && [ "$b7before" = "$b7after" ]'
+fi
+
 echo "install-selftest: $([ $bad = 0 ] && echo PASS || echo FAIL)"
 exit $bad

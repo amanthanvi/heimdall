@@ -313,6 +313,12 @@ function Require-Stopped {
 function Settle-InterruptedRollback {
     $se = (Kind $swap) -ne 'absent'; $sh = (Kind $swapH) -ne 'absent'
     if (-not $se -and -not $sh) { return }
+    # W-RC1-B7-BEGIN
+    # The spare executable takes an executable name below, so it is checked as one first
+    # (review M09-W-RC1 B7): another account may still be able to write it. Refused before
+    # anything is moved.
+    if ($se) { Test-Entry $swap 'executable' }
+    # W-RC1-B7-END
     if ($se -and (Kind $cur) -eq 'absent') {
         [System.IO.File]::Move($swap, $cur)
         if ($sh -and (Kind $curH) -eq 'absent') { [System.IO.Directory]::Move($swapH, $curH) }
@@ -342,8 +348,13 @@ function Settle-InterruptedRollback {
 #     you, SYSTEM, Administrators or TrustedInstaller, and no access rule that applies to it
 #     lets any other account write, delete, or change its permissions or owner;
 #   - the prefix itself is not a junction, link or other reparse point (Assert-Names);
-#   - an installed executable (heimdall.exe, heimdall.previous.exe): owned by you, SYSTEM,
+#   - an installed executable (heimdall.exe, heimdall.previous.exe), and a spare one an
+#     interrupted rollback left before it takes one of those names: owned by you, SYSTEM,
 #     Administrators or TrustedInstaller, and no other account may write it.
+#   - the WSL helper directories that exist (linux-x86_64, linux-x86_64.previous,
+#     .linux-x86_64.new, .linux-x86_64.swap) and everything inside them, before any of them
+#     is used, kept or renamed (W-RC1 ruling 14: the runtime runs the helper from there inside
+#     WSL with no digest check): the same rule as an executable.
 # Deny rules are not counted in your favour. A run under PowerShell 7 on macOS or Linux
 # checks the owner and the mode bits instead (the self-test's rehearsal there).
 $script:onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
@@ -429,6 +440,24 @@ function Assert-SafePrefix {
     $real = Resolve-Final $full
     if (-not (Same-Path $real $full)) { Walk-Up $real 'prefix' }
 }
+# W-RC1-R14-BEGIN (the self-test's revert proof removes this function's body)
+# Each helper directory that exists, and every entry below it (a link there is refused, never
+# followed), is checked as an executable (W-RC1 ruling 14).
+function Assert-SafeHelpers {
+    foreach ($h in $curH, $prevH, $newH, $swapH) {
+        if ((Kind $h) -eq 'absent') { continue }
+        Test-Entry $h 'executable'
+        $todo = New-Object System.Collections.Queue; $todo.Enqueue($h)
+        while ($todo.Count -gt 0) {
+            foreach ($entry in [System.IO.Directory]::EnumerateFileSystemEntries($todo.Dequeue())) {
+                if ((Kind $entry) -eq 'link') { Die "$entry is a link inside a directory this script manages. It was left untouched; remove or move it yourself and run this again." }
+                Test-Entry $entry 'executable'
+                if ((Kind $entry) -eq 'dir') { $todo.Enqueue($entry) }
+            }
+        }
+    }
+}
+# W-RC1-R14-END
 # T03C-01-END
 
 Assert-Names
@@ -439,6 +468,7 @@ if ((Kind $Prefix) -eq 'absent') { [void][System.IO.Directory]::CreateDirectory(
 # installed executable.
 Assert-SafePrefix
 foreach ($p in $cur, $prev) { if ((Kind $p) -eq 'file') { Test-Entry $p 'executable' } }
+Assert-SafeHelpers
 $script:createdPrefix = $false
 # T03C-01-AFTER-END
 

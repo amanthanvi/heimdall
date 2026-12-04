@@ -1551,6 +1551,8 @@
           "reconcile_terminates_stale_holder_then_redispatches",
           "reenroll_after_abandoned_uses_new_marker_old_residual_listed",
           "removal_finding_the_line_gone_is_finished_once_by_two_steps",
+          "removal_holds_on_an_unmarked_copy_that_appeared_after_the_append",
+          "removal_keeps_the_owners_identical_line_from_before_the_enrollment",
           "removing_old_enrollment_keeps_ca_while_a_newer_verified_one_trusts_it",
           "removing_the_last_enrollment_under_a_ca_drops_it_from_the_issuing_set",
           "removing_withdrawn_residual_keeps_ca_while_a_newer_verified_one_trusts_it",
@@ -2337,6 +2339,7 @@
         "e2e_support_bundle": [
           "a33_support_bundle_journey",
           "a_failed_preview_refuses_before_the_owner_is_asked",
+          "a_foreign_lock_holder_does_not_make_doctor_or_the_preview_write",
           "an_on_demand_start_refused_by_the_instance_lock_says_so_at_once",
           "bundle_counts_see_state_that_is_only_in_the_write_ahead_log",
           "bundle_works_with_a_corrupt_store",
@@ -2718,6 +2721,10 @@
         "e2e_cli_m07": [
           "status_answers_over_a_settled_history_past_the_answer_budget"
         ],
+        "e2e_enroll_m03": [
+          "removal_holds_on_an_unmarked_copy_that_appeared_after_the_append",
+          "removal_keeps_the_owners_identical_line_from_before_the_enrollment"
+        ],
         "e2e_exit_m06": [
           "pairing::restores_runner_then_bootstraps_a_fresh_owner_to_repair_pairings"
         ],
@@ -2726,6 +2733,9 @@
         ],
         "e2e_setup_dispatch": [
           "e2e_supervisor_cleaner_deletes_after_rollback_through_the_service"
+        ],
+        "e2e_support_bundle": [
+          "a_foreign_lock_holder_does_not_make_doctor_or_the_preview_write"
         ],
         "heimdall-unit": [
           "activate_cmd::tests::each_template_has_one_slot_that_rendering_fills",
@@ -2774,6 +2784,7 @@
           "sshd_policy::tests::limited_roles_need_verification_and_probes_confirm"
         ],
         "heimdall_runtime-unit": [
+          "paired_lines::tests::an_unmarked_copy_hold_names_the_file_not_the_line",
           "paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation"
         ],
         "integration_issuer_store": [
@@ -4819,6 +4830,8 @@
           "reconcile_terminates_stale_holder_then_redispatches",
           "reenroll_after_abandoned_uses_new_marker_old_residual_listed",
           "removal_finding_the_line_gone_is_finished_once_by_two_steps",
+          "removal_holds_on_an_unmarked_copy_that_appeared_after_the_append",
+          "removal_keeps_the_owners_identical_line_from_before_the_enrollment",
           "removing_old_enrollment_keeps_ca_while_a_newer_verified_one_trusts_it",
           "removing_the_last_enrollment_under_a_ca_drops_it_from_the_issuing_set",
           "removing_withdrawn_residual_keeps_ca_while_a_newer_verified_one_trusts_it",
@@ -8539,6 +8552,10 @@
       "linux",
       "macos"
     ],
+    "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_hold_names_the_file_not_the_line": [
+      "linux",
+      "macos"
+    ],
     "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation": [
       "linux",
       "macos"
@@ -10352,5 +10369,5 @@
     "linux",
     "windows"
   ],
-  "sources_sha256": "e2a66e33a71a31733a3124e18be694df28c7827df8ba3e7418a8e50760b7fd4f"
+  "sources_sha256": "9686f22b24558d66e53b2bde624af2162971209773ece1a2fc76eade39420758"
 }
