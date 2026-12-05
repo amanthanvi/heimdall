@@ -3039,9 +3039,11 @@ mod console {
     /// if it were not, it would be read after the frame and accepted whatever the reader did.
     /// The second TUI therefore runs with `HEIMDALL_TEST_TUI_DRAIN_AWAIT=<keys>:9` (debug
     /// builds, Windows only): once it has taken `<keys>` keys (`4`, Enter, the PgDns, the last
-    /// one included), the drain after an invalidating flush first waits until the console
-    /// input holds 9 records (PgDn up and `yes\r`'s 8), and panics after 10 s otherwise. The
-    /// earlier pages' drains, where only a PgDn up is queued, do not wait.
+    /// one included), the drain after the next invalidating flush first waits, once, until the
+    /// console input holds 9 records (PgDn up and `yes\r`'s 8), and panics after 10 s
+    /// otherwise. The earlier pages' drains, where only a PgDn up is queued, do not wait, and
+    /// neither does the drain after the refusal's own redraw (ruling 30: that redraw is
+    /// invalidating too, and the first wait's drain already read the records).
     #[test]
     fn decision_yes_queued_behind_a_page_down_release_is_refused() {
         let w = World::new();

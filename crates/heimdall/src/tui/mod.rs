@@ -54,8 +54,8 @@
 //! each read returns one key and keeps the rest of what arrived for the next reads, as the
 //! Windows console reader does, so a key acts and draws before the keys written with it are
 //! read); and `HEIMDALL_TEST_TUI_DRAIN_AWAIT=<keys>:<records>` (Windows only; TUI-01, ruling 26
-//! N1: once `<keys>` keys have been taken from input, the drain after each later invalidating
-//! flush first waits until the console input holds at least `<records>` records, so every
+//! N1: once `<keys>` keys have been taken from input, the drain after the next invalidating
+//! flush first waits, once, until the console input holds at least `<records>` records, so every
 //! record a test wrote with the key that drew the frame is queued before the drain reads).
 //!
 //! **Input written before a frame** (TUI-01, rulings 23 F1 and 25): a flush is
@@ -130,8 +130,9 @@ pub(crate) const READ_ENV: &str = "HEIMDALL_TEST_TUI_READ";
 
 /// Debug builds only, Windows only (TUI-01, ruling 26 N1): `<keys>:<records>`. Once `<keys>`
 /// keys have been taken from input (read, in order, stale batches included), the drain after
-/// each later invalidating flush first waits, up to [`DRAIN_AWAIT_LIMIT`], until the console
-/// input buffer holds at least `<records>` input records, and panics when it does not. A
+/// the next invalidating flush first waits, once (ruling 30), up to [`DRAIN_AWAIT_LIMIT`],
+/// until the console input buffer holds at least `<records>` input records, and panics when
+/// it does not. A
 /// pseudoconsole injects the records of written bytes on its own thread: a test that writes a
 /// scroll key and a `yes` together then knows every record of the `yes` (and the scroll key's
 /// release before it) is queued when the drain after the scroll key's page reads. The count
@@ -488,6 +489,9 @@ fn event_loop(
     let mut written_before_frame: Vec<keys::Key> = Vec::new();
     // ⟨TUI-01, ruling 26 N1⟩ Keys taken from input so far (`DRAIN_AWAIT_ENV` only).
     let mut keys_taken: u64 = 0;
+    // ⟨ruling 30⟩ The drain hold waits once: the refusal's own redraw is invalidating too,
+    // and its records were read by the first wait's drain.
+    let mut drain_await = test.drain_await;
     loop {
         // Worker events first, so a key acts on the latest state.
         let mut effects = Vec::new();
@@ -578,9 +582,10 @@ fn event_loop(
             // frame types after it.)
             let invalidating_flush = taken || model::coverage_growths() != growths;
             if invalidating_flush
-                && let Some(hold) = test.drain_await
+                && let Some(hold) = drain_await
                 && keys_taken >= hold.keys
             {
+                drain_await = None;
                 await_console_records(hold.records)?;
             }
             if invalidating_flush
