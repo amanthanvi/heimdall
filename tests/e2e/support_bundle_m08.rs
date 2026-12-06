@@ -280,7 +280,24 @@ impl World {
 
     /// Every file under the scratch root, by relative path, with its bytes.
     fn snapshot(&self) -> BTreeMap<String, Vec<u8>> {
-        fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
+        self.snapshot_inner(None)
+    }
+
+    /// [`Self::snapshot`] for a test that holds the instance lock ([`Self::store_held`]),
+    /// whose file is `held`. ⟨ruling 39; PC job C5⟩ On Windows the held lock is a byte-range
+    /// lock, so this process's own read of that file fails with ERROR_LOCK_VIOLATION (33).
+    /// That one file, and only when its read fails that way, is recorded by its length and
+    /// last-write time; every other file, and `held` whenever it can be read, by its bytes.
+    fn snapshot_holding(&self, held: &Path) -> BTreeMap<String, Vec<u8>> {
+        self.snapshot_inner(Some(held))
+    }
+
+    fn snapshot_inner(&self, held: Option<&Path>) -> BTreeMap<String, Vec<u8>> {
+        fn locked_by_us(e: &std::io::Error) -> bool {
+            // ERROR_LOCK_VIOLATION: the region is locked (here, by the lock this test holds).
+            cfg!(windows) && e.raw_os_error() == Some(33)
+        }
+        fn walk(base: &Path, dir: &Path, held: Option<&Path>, out: &mut BTreeMap<String, Vec<u8>>) {
             for entry in std::fs::read_dir(dir).unwrap() {
                 let path = entry.unwrap().path();
                 let rel = path
@@ -290,14 +307,27 @@ impl World {
                     .replace('\\', "/");
                 if path.is_dir() {
                     out.insert(format!("{rel}/"), Vec::new());
-                    walk(base, &path, out);
+                    walk(base, &path, held, out);
                 } else {
-                    out.insert(rel, std::fs::read(&path).unwrap());
+                    let bytes = match std::fs::read(&path) {
+                        Ok(bytes) => bytes,
+                        Err(e) if held == Some(path.as_path()) && locked_by_us(&e) => {
+                            let m = std::fs::metadata(&path).unwrap();
+                            format!(
+                                "held lock: len {} modified {:?}",
+                                m.len(),
+                                m.modified().unwrap()
+                            )
+                            .into_bytes()
+                        }
+                        Err(e) => panic!("read {rel}: {e}"),
+                    };
+                    out.insert(rel, bytes);
                 }
             }
         }
         let mut out = BTreeMap::new();
-        walk(self.root(), self.root(), &mut out);
+        walk(self.root(), self.root(), held, &mut out);
         out
     }
 
@@ -305,7 +335,15 @@ impl World {
     /// U6b ruling 1⟩ No exemption: a diagnostic open of a stopped store writes no file of its
     /// family, not even an empty log or its index.
     fn changed(&self, before: &BTreeMap<String, Vec<u8>>) -> Vec<String> {
-        let after = self.snapshot();
+        Self::diff(before, &self.snapshot())
+    }
+
+    /// [`Self::changed`] against [`Self::snapshot_holding`].
+    fn changed_holding(&self, before: &BTreeMap<String, Vec<u8>>, held: &Path) -> Vec<String> {
+        Self::diff(before, &self.snapshot_holding(held))
+    }
+
+    fn diff(before: &BTreeMap<String, Vec<u8>>, after: &BTreeMap<String, Vec<u8>>) -> Vec<String> {
         let mut keys: BTreeSet<&String> = before.keys().collect();
         keys.extend(after.keys());
         keys.into_iter()
@@ -1378,7 +1416,10 @@ fn a_foreign_lock_holder_does_not_make_doctor_or_the_preview_write() {
     // while a sibling test's child shares the released one (W4-RF4b item 9).
     let (store, _db, lock) = w.store_held(|_| Ok(()));
     drop(store);
-    let before = w.snapshot();
+    // ⟨ruling 39⟩ On Windows this process cannot read the lock file it holds (a byte-range
+    // lock): that one file is compared by its length and last-write time.
+    let held = w.paths().state_dir.join("service.lock");
+    let before = w.snapshot_holding(&held);
     let runs: [(Vec<&str>, Option<i32>); 4] = [
         (
             vec!["--non-interactive", "support", "bundle", "--preview"],
@@ -1404,7 +1445,7 @@ fn a_foreign_lock_holder_does_not_make_doctor_or_the_preview_write() {
             assert_eq!(run.status.code(), Some(exit), "{args:?}");
         }
         assert_eq!(
-            w.changed(&before),
+            w.changed_holding(&before, &held),
             Vec::<String>::new(),
             "{args:?} wrote into the stopped home while another process held its lock"
         );
