@@ -10,6 +10,10 @@
 # Exit code: 0 when every case passes; 1 otherwise. Everything lives in one mktemp
 # directory, removed on exit (the exact path, never a glob).
 set -u
+# ⟨ruling 37 follow-up⟩ The fixtures are made with a fixed umask, so a case's scratch directories
+# have the modes it states on every host (the C5 devbox runs with umask 002). The case that
+# checks the installer under umask 002 sets that umask itself.
+umask 022
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)
 T=$(mktemp -d "${TMPDIR:-/tmp}/hm-install-selftest.XXXXXX")
 # A second directory directly under /tmp, for the root-owned sticky directory case (T03C-01).
@@ -265,7 +269,7 @@ check "T03C-01 (Linux rule): the same with a second member is refused, naming ch
 # A group-writable directory ABOVE an existing prefix, refused before its executable runs. Under
 # the shims with a second member in the directory's group (ruling 37): on a Linux host whose
 # primary group has you as its only member, the real rule would accept it (the case above).
-S2=$T/shared-g+w; mkdir -p "$S2/prefix"; chmod 0775 "$S2"; ggid=$(ls -ldn "$S2" | awk '{ print $4 }')
+S2=$T/shared-g+w; mkdir -p "$S2/prefix"; chmod 0755 "$S2/prefix"; chmod 0775 "$S2"; ggid=$(ls -ldn "$S2" | awk '{ print $4 }')
 printf 'mygroup:*:%s:%s,another\n' "$ggid" "$(id -un)" >"$GS/group"
 OPATH=$PATH; PATH="$GS:$PATH"; unsafe_case gw "$S2/prefix"; PATH=$OPATH
 check "T03C-01: a directory above the prefix that the group may write is refused the same way" '[ "$rc" = 1 ] && grep -q "shared-g+w can be written by its group" "$T/ou-gw" && grep -q "chmod g-w"  "$T/ou-gw" && [ ! -e "$T/ran-gw" ] && [ "$before" = "$after" ]'
