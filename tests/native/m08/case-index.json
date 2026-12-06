@@ -67,7 +67,12 @@
    "runs": "scenario"
   }
  },
- "build_host_paths": {},
+ "build_host_paths": {
+  "heimdall_testkit-unit::repo::tests::unset_or_empty_is_the_compile_time_root": {
+   "neutral": true,
+   "reason": "asserts that the compile-time repository root (the build host's checkout) holds Cargo.toml and schemas/, which exists only where the binary was built; the HM_REPO_ROOT resolution it covers is platform-neutral and its sibling tests run everywhere (carried from tests/native/m06/case-index.json; ruling 37)"
+  }
+ },
  "platform_only": {
   "heimdall-unit::purge_sweep::tests::windows_purge_refuses_a_junction_and_names_its_residual": {
    "platforms": [

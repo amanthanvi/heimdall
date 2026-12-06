@@ -226,9 +226,6 @@ unsafe_case() { # unsafe_case NAME PREFIX [ARGS]: install a2 into PREFIX, whose 
 S1=$T/prefix-o+w; mkdir -p "$S1"; chmod 0757 "$S1"
 unsafe_case ow "$S1"
 check "T03C-01: a prefix writable by others is refused; its executable never runs and nothing is written" '[ "$rc" = 1 ] && grep -q "can be written by other accounts" "$T/ou-ow" && [ ! -e "$T/ran-ow" ] && [ "$before" = "$after" ]'
-S2=$T/shared-g+w; mkdir -p "$S2/prefix"; chmod 0775 "$S2"
-unsafe_case gw "$S2/prefix"
-check "T03C-01: a directory above the prefix that the group may write is refused the same way" '[ "$rc" = 1 ] && grep -q "shared-g+w can be written by its group" "$T/ou-gw" && grep -q "chmod g-w"  "$T/ou-gw" && [ ! -e "$T/ran-gw" ] && [ "$before" = "$after" ]'
 S3=$T/prefix-exe-o+w; mkdir -p "$S3"
 printf '#!/bin/sh\ntouch "%s"\necho %s\n' "$T/ran-exe" "'$NONE'" >"$S3/heimdall"; chmod 0757 "$S3/heimdall"
 sh "$T/a2/install.sh" --prefix "$S3" >"$T/ou-exe" 2>&1; rc=$?
@@ -265,6 +262,13 @@ G2=$T/grp-two; mkdir -p "$G2"; chmod 0775 "$G2"; ggid=$(ls -ldn "$G2" | awk '{ p
 printf 'mygroup:*:%s:%s,another\n' "$ggid" "$(id -un)" >"$GS/group"
 PATH="$GS:$PATH" sh "$T/a1/install.sh" --prefix "$G2/p" >"$T/ou-g2" 2>&1; rc=$?
 check "T03C-01 (Linux rule): the same with a second member is refused, naming chmod g-w" '[ "$rc" = 1 ] && grep -q "chmod g-w" "$T/ou-g2" && [ ! -e "$G2/p" ]'
+# A group-writable directory ABOVE an existing prefix, refused before its executable runs. Under
+# the shims with a second member in the directory's group (ruling 37): on a Linux host whose
+# primary group has you as its only member, the real rule would accept it (the case above).
+S2=$T/shared-g+w; mkdir -p "$S2/prefix"; chmod 0775 "$S2"; ggid=$(ls -ldn "$S2" | awk '{ print $4 }')
+printf 'mygroup:*:%s:%s,another\n' "$ggid" "$(id -un)" >"$GS/group"
+OPATH=$PATH; PATH="$GS:$PATH"; unsafe_case gw "$S2/prefix"; PATH=$OPATH
+check "T03C-01: a directory above the prefix that the group may write is refused the same way" '[ "$rc" = 1 ] && grep -q "shared-g+w can be written by its group" "$T/ou-gw" && grep -q "chmod g-w"  "$T/ou-gw" && [ ! -e "$T/ran-gw" ] && [ "$before" = "$after" ]'
 S6=$T/umask; (umask 002 && sh "$T/a1/install.sh" --prefix "$S6/a/b") >"$T/ou-um" 2>&1; rc=$?
 check "T03C-01: directories it creates are not group-writable under umask 002, and the install succeeds" '[ "$rc" = 0 ] && [ "$(ls -ld "$S6/a" | cut -c6)" = - ] && [ "$("$S6/a/b/heimdall")" = "heimdall 1.0.0" ]'
 

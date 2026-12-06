@@ -1105,6 +1105,9 @@ mod tests {
         let (path, uid) = (s.file(), uid(&s.0));
         let before = b"user line\nold tag:ours\n";
         std::fs::write(&path, before).unwrap();
+        // ⟨ruling 37⟩ The mode explicitly, as the sibling tests do: under umask 002 the file
+        // would be group-writable, and the rewrite refuses that first (UnsafeMode).
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
         rustix::fs::setxattr(
             &path,
             "user.origin",

@@ -19,3 +19,5 @@
 -p heimdall-store --test adversarial_store_generations
 -p heimdall-support --test adversarial_support_bundle_redaction
 -p heimdall --test e2e_request_epoch --test e2e_store_generations --test e2e_support_bundle
+# Ruling 37 (C5 devbox): the registry unit tests write fixture files; one lacked an explicit mode.
+-p heimdall-registry --lib
