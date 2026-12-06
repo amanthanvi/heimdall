@@ -228,10 +228,13 @@ Everything goes under `target/release-artifacts/`:
   comments and extra fields, the gzip header's name and comment at any length). An empty
   `--forbid` is a usage error. A builder user name shorter than 4 characters is not
   forbidden as a bare string, and both build scripts say so.
-- **The builder's user name is forbidden everywhere except one exact string:** the macOS
-  login-entry label prefix, which embeds the repository owner's account name. The verifier
-  masks exactly those bytes (`--allow-exact`) and nothing else, so the name anywhere else
-  still fails. The allowance goes away if the label is renamed (owner input B17).
+- **The builder's user name is forbidden everywhere except two exact strings,** each of which
+  embeds the repository owner's account name: the macOS login-entry label prefix, and the
+  public repository URL prefix `https://github.com/<owner>/heimdall/` (SECURITY.md's advisory
+  links; one literal in `tools/packaging/repository-url.txt`, read by both build scripts;
+  ruling 33). The verifier masks exactly those bytes (`--allow-exact`) and nothing else, so
+  the name anywhere else still fails. The label allowance goes away if the label is renamed
+  (owner input B17).
 
 ## Not done yet
 

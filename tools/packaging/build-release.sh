@@ -222,9 +222,18 @@ trap 'rm -f -- "$forbid"' EXIT
 if [ "$(id -un | awk '{ print length($0) }')" -ge 4 ]; then id -un >>"$forbid"; else echo "== note: the builder's user name is shorter than 4 characters and is not forbidden as a bare string"; fi
 label=$(sed -n 's/^pub const LAUNCH_AGENT_LABEL_PREFIX: &str = "\(.*\)";$/\1/p' crates/runtime/src/autostart/render.rs | head -1)
 [ -n "$label" ] || { echo "build-release: the login-entry label was not found in crates/runtime/src/autostart/render.rs" >&2; exit 2; }
+# ⟨ruling 33⟩ The second exact allowance: the public repository URL prefix, which also embeds the
+# owner's account name (SECURITY.md's advisory links). It is one literal in
+# tools/packaging/repository-url.txt, read by both build scripts; only those exact bytes are
+# masked, so the bare name, a home path or a key block anywhere else still fails.
+repo_url=$(head -n 1 "$here/repository-url.txt")
+case "$repo_url" in
+    https://github.com/*/heimdall/) ;;
+    *) echo "build-release: tools/packaging/repository-url.txt must hold https://github.com/<owner>/heimdall/" >&2; exit 2 ;;
+esac
 
 verify() {
-    python3 -I "$here/verify_artifact.py" "$@" --target "$target" --forbid-file "$forbid" --allow-exact "$label" ${candidate[@]+"${candidate[@]}"}
+    python3 -I "$here/verify_artifact.py" "$@" --target "$target" --forbid-file "$forbid" --allow-exact "$label" --allow-exact "$repo_url" ${candidate[@]+"${candidate[@]}"}
 }
 verify "$stage" || { echo "build-release: the staged tree failed verification; no archive written" >&2; exit 1; }
 archive="$out/$name.tar.gz"

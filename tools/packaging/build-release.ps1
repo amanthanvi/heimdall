@@ -212,18 +212,23 @@ try {
     $forbidden | Sort-Object -Unique | Set-Content -Encoding utf8 -LiteralPath $forbid
     $label = (Select-String -Path crates\runtime\src\autostart\render.rs -Pattern 'pub const LAUNCH_AGENT_LABEL_PREFIX: &str = "(.*)";' | Select-Object -First 1).Matches[0].Groups[1].Value
     if (-not $label) { Fail 2 "the login-entry label was not found" }
-    & python -I "$here\verify_artifact.py" $stage --target $target --forbid-file $forbid --allow-exact $label @candidateArgs
+    # ⟨ruling 33⟩ The second exact allowance: the public repository URL prefix, which also embeds
+    # the owner's account name (SECURITY.md's advisory links); one literal in
+    # tools\packaging\repository-url.txt, read by both build scripts (see build-release.sh).
+    $repoUrl = (Get-Content -LiteralPath (Join-Path $here "repository-url.txt") -TotalCount 1)
+    if ($repoUrl -notmatch '^https://github\.com/[^/]+/heimdall/$') { Fail 2 "tools\packaging\repository-url.txt must hold https://github.com/<owner>/heimdall/" }
+    & python -I "$here\verify_artifact.py" $stage --target $target --forbid-file $forbid --allow-exact $label --allow-exact $repoUrl @candidateArgs
     if ($LASTEXITCODE -ne 0) { Fail 1 "the staged tree failed verification; no archive written" }
     $archive = Join-Path $out "$name.zip"
     if (Test-Path $archive) { Remove-Item -Force -LiteralPath $archive }
     Py pack --stage $stage --time $commitTime --out $archive
-    & python -I "$here\verify_artifact.py" $archive --target $target --forbid-file $forbid --allow-exact $label @candidateArgs
+    & python -I "$here\verify_artifact.py" $archive --target $target --forbid-file $forbid --allow-exact $label --allow-exact $repoUrl @candidateArgs
     if ($LASTEXITCODE -ne 0) { Remove-Item -Force -LiteralPath $archive; Fail 1 "the archive failed verification and was removed" }
     Copy-Item (Join-Path $stage "heimdall-$target.cdx.json") (Join-Path $out "$name.cdx.json")
     # The external copy adds the build's wall-clock start and finish (W2-6).
     Py external-record --record (Join-Path $stage "BUILD-RECORD.json") --started $started --finished $finished --out (Join-Path $out "$name.build-record.json")
     Py index --dir $out
-    & python -I "$here\verify_artifact.py" $archive --target $target --forbid-file $forbid --allow-exact $label --index (Join-Path $out "SHA256SUMS") @candidateArgs | Out-Null
+    & python -I "$here\verify_artifact.py" $archive --target $target --forbid-file $forbid --allow-exact $label --allow-exact $repoUrl --index (Join-Path $out "SHA256SUMS") @candidateArgs | Out-Null
     if ($LASTEXITCODE -ne 0) { Fail 1 "the archive does not match the external index" }
 } finally {
     Remove-Item -Force -LiteralPath $forbid -ErrorAction SilentlyContinue

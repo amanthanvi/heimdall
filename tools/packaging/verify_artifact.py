@@ -776,6 +776,16 @@ def self_test():
         ("a DLL outside the Windows system set fails",
          {"heimdall.exe": _pe(["kernel32.dll", "vcruntime140.dll"])},
          {"target": "x86_64-pc-windows-msvc"}, "imports a DLL outside the Windows system set: vcruntime140.dll"),
+        # Ruling 33: two exact allowances (the label and the repository URL); each is excused,
+        # and the bare name elsewhere in the same file still fails.
+        ("two allowances, both excused",
+         {"heimdall": good, "SECURITY.md": b"<https://github.com/builder-name/heimdall/security/advisories>\n"
+          b"label io.example.builder-name.label.\n"},
+         {"forbid": ["builder-name"], "allow": ["io.example.builder-name.label.", "https://github.com/builder-name/heimdall/"]}, None),
+        ("two allowances, the bare name elsewhere still fails",
+         {"heimdall": good, "SECURITY.md": b"<https://github.com/builder-name/heimdall/security/advisories>\n"
+          b"contact builder-name\n"},
+         {"forbid": ["builder-name"], "allow": ["io.example.builder-name.label.", "https://github.com/builder-name/heimdall/"]}, "forbidden text #1"),
         ("a name that only starts like combase fails",
          {"heimdall.exe": _pe(["combase2.dll"])},
          {"target": "x86_64-pc-windows-msvc"}, "outside the Windows system set: combase2.dll"),
