@@ -991,6 +991,7 @@ dependencies = [
  "heimdall-contract",
  "heimdall-domain",
  "libc",
+ "rustix",
  "serde_json",
  "thiserror",
 ]
