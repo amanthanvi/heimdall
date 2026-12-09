@@ -227,9 +227,9 @@ run_step harness-h2-tests env PYTHONDONTWRITEBYTECODE=1 \
 # ⟨M07 U6⟩ m07-plan U6: the user-facing adapter page claims nothing beyond the claims table
 # and the compatibility matrix (self-checks against over-claiming pages first).
 # ⟨W-RC1, ruling (a) on Q4⟩ The labels are compared with the evidence of the latest candidate
-# whose records are committed (C3 now; the records commit that binds C5 re-points this line).
+# whose records are committed (C5's tested commit T since its records commit X; C3 before).
 run_step adapter-page env PYTHONDONTWRITEBYTECODE=1 \
-    python3 -I -B tools/validation/adapter_page_check.py --candidate e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39
+    python3 -I -B tools/validation/adapter_page_check.py --candidate 34bd8f061f64fccc4d158eafaee02a196c829e66
 
 # ⟨M08⟩ m08-plan U7a: every `heimdall <command> [<subcommand>]` named in the user runbooks,
 # the security docs, the compatibility policy and the release notes is on the CLI's help
