@@ -1,0 +1,25 @@
+provenance: x86_64-unknown-linux-gnu: no test-only crate in the release graph (13 reach the debug graph only through the test kit)
+provenance: x86_64-unknown-linux-gnu: no iroh feature requested and no iroh crate in the selected graph
+== build-release: x86_64-unknown-linux-gnu at 9a1609adff4d (tree clean: yes)
+   Compiling libsqlite3-sys v0.39.1
+   Compiling rusqlite v0.41.1
+   Compiling heimdall-store v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/store)
+   Compiling heimdall-app v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/app)
+   Compiling heimdall-localenv v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/localenv)
+   Compiling heimdall-credential v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/credential)
+   Compiling heimdall-remote v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/remote)
+   Compiling heimdall-issuer v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/issuer)
+   Compiling heimdall-adapters v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/adapters)
+   Compiling heimdall-enroll v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/enroll)
+   Compiling heimdall-wsl v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/wsl)
+   Compiling heimdall-launch v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/launch)
+   Compiling heimdall-runtime v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/runtime)
+   Compiling heimdall v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/heimdall)
+    Finished `release` profile [optimized] target(s) in 2m 44s
+provenance: staged the executable the build reported (sha256 e18447f21d75…)
+provenance: sbom for x86_64-unknown-linux-gnu: 261 components; 18 removed as unselected; compiled set checked: yes
+verify_artifact: PASS (0 failure(s))
+verify_artifact: PASS (0 failure(s))
+== archive: target/release-artifacts/heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.tar.gz
+== sha256:  7a0d7b9c6b50403671751ece83d2891db88c3522240d0f0faab7e6fe673bef96
+== index:   target/release-artifacts/SHA256SUMS (external; commit it, never pack it)

@@ -1,0 +1,31 @@
+== start 2026-12-09T11:42:44Z at 9a1609adff4d130e5f272851c150067b43d94e3b load { 7.81 7.79 8.18 } free 379917176KiB
+== x86_64-unknown-linux-gnu candidate start 2026-12-09T11:42:44Z load { 7.81 7.79 8.18 } free 379917172KiB
+== x86_64-unknown-linux-gnu candidate exit 0 2026-12-09T11:45:44Z load { 5.46 6.92 7.75 }
+compare heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.build-record.json: commit 9a1609adff4d130e5f272851c150067b43d94e3b tested_commit 34bd8f061f64fccc4d158eafaee02a196c829e66 tree_clean True
+  X+1 heimdall e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018
+  T   heimdall e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018
+  executables equal T: yes; record ok: True
+X86_READY written 2026-12-09T11:45:44Z
+== aarch64-unknown-linux-gnu candidate start 2026-12-09T11:45:44Z load { 5.46 6.92 7.75 } free 380012008KiB
+== aarch64-unknown-linux-gnu candidate exit 0 2026-12-09T11:48:43Z load { 3.22 5.48 7.01 }
+compare heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.build-record.json: commit 9a1609adff4d130e5f272851c150067b43d94e3b tested_commit 34bd8f061f64fccc4d158eafaee02a196c829e66 tree_clean True
+  X+1 heimdall 30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873
+  T   heimdall 30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873
+  executables equal T: yes; record ok: True
+== aarch64-apple-darwin candidate start 2026-12-09T11:48:43Z load { 3.22 5.48 7.01 } free 379788280KiB
+== aarch64-apple-darwin candidate exit 0 2026-12-09T11:51:29Z load { 3.96 4.99 6.54 }
+compare heimdall-1.0.0-rc.1-aarch64-apple-darwin.build-record.json: commit 9a1609adff4d130e5f272851c150067b43d94e3b tested_commit 34bd8f061f64fccc4d158eafaee02a196c829e66 tree_clean True
+  X+1 heimdall 126b8a25288d98de9c62ac08373e1e31e8a8c0266142188d545eccb9aa65ec21
+  T   heimdall 126b8a25288d98de9c62ac08373e1e31e8a8c0266142188d545eccb9aa65ec21
+  executables equal T: yes; record ok: True
+== verify --candidate x86_64-unknown-linux-gnu exit 0 2026-12-09T11:51:32Z
+== verify --candidate aarch64-unknown-linux-gnu exit 0 2026-12-09T11:51:35Z
+== verify --candidate aarch64-apple-darwin exit 0 2026-12-09T11:51:38Z
+== builds end 2026-12-09T11:51:38Z verify 0
+== rebuild x86_64-unknown-linux-gnu start 2026-12-09T11:51:38Z load { 4.50 5.07 6.56 }
+== rebuild x86_64-unknown-linux-gnu exit 0 2026-12-09T11:58:19Z
+== rebuild aarch64-unknown-linux-gnu start 2026-12-09T11:58:19Z load { 14.46 11.46 8.97 }
+== rebuild aarch64-unknown-linux-gnu exit 0 2026-12-09T12:05:08Z
+== rebuild aarch64-apple-darwin start 2026-12-09T12:05:08Z load { 7.61 9.48 9.11 }
+== rebuild aarch64-apple-darwin exit 0 2026-12-09T12:11:19Z
+== end 2026-12-09T12:11:19Z verify 0 rebuild 0

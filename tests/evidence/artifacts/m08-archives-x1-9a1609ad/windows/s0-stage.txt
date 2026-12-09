@@ -1,0 +1,4 @@
+in\linux\heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.tar.gz sha256=7a0d7b9c6b50403671751ece83d2891db88c3522240d0f0faab7e6fe673bef96 match=True
+in\linux\SHA256SUMS sha256=281ec9bbbd9d4a4c0e98e5882cbb6ace616bab1ce32a7ed342bd10a74ec93da2 match=True
+job\PC-M08-C5-X1.md sha256=a3ddcba7f0b015114d4674e1507459a2ef47a90a0992bb2b97179933ba5cae42 match=True
+stage_ok=True

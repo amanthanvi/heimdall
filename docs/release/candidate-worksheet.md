@@ -30,7 +30,7 @@ supplementary, pre-candidate, and it sets nothing.
 |---|---|---|
 | Version | `1.0.0-rc.1` | C1 `8ea666d7`, the lead's bump and the code freeze (ADR-0014 §7 H8): `Cargo.toml:45` (`[workspace.package]`), mirrored in `Cargo.lock`, `fuzz/Cargo.lock`, `crates/support/src/screen.rs` and `docs/user/adapters.md`. The claims table's `signer_builds` and the adapter page's guarantee rows follow at C3. Unchanged at T (T's build records name `1.0.0-rc.1`) |
 | Tested commit | `34bd8f06` | T, (h7) `34bd8f061f64fccc4d158eafaee02a196c829e66`, the records' `build_commit` (`m08-exit-claims.json` and every record linked below). It replaced (h3) `148bbf47` (the orchestrator's ruling 42; below). T is C3 `e2349a2c` plus the M07 exit merge, M08's C4 commits and W-RC1's fix wave ((a) to (h7)); 58 commits (`git log --oneline e2349a2c..34bd8f06`) |
-| Archive commit | pending | The candidate flow's X+1, which changes only the matrix (`tools/packaging/README.md`). Not made at X. A32's Codex lane lands in X+1 as records only (ruling 67). The orchestrator runs and records the scope check `git diff --stat T X+1` there (the go/no-go draft §1; ruling 37) |
+| Archive commit | `9a1609ad` | X+1 `9a1609adff4d130e5f272851c150067b43d94e3b`, X `e4b782d0`'s child, made by `matrix.py --write --candidate 34bd8f06…` only (ruling 73): `git diff --name-only e4b782d0 9a1609ad` is exactly `tools/packaging/compatibility-matrix.md`; `matrix.py --check --candidate <T>` exit 0 (81 rows); `check.sh` at X+1 exit 0 (2026-12-09 11:12:33Z–11:42:26Z). The candidate archives are built from it (§2). For the record, `git diff --stat 148bbf47 9a1609ad`: 852 files changed. A32's Codex lane does not land in X+1, which changes only the slot (ruling 73, correcting ruling 67): it lands after packaging (§10) |
 | Date | 2026-12-06 to 2026-12-09 (T's runs) | The T records' `started_at`: `m08-fuzz-campaign.json` 2026-12-06T03:35:32Z (run at (h4), below); `m08-release-artifacts.json` 07:10:07Z; `m08-exit-claims.json` and the case records 07:15:51Z (the devbox run, the earliest row source); `m08-a34-soak.json` 07:17:01Z; `m09-a32-llm-harness-metrics.json` 19:00:43Z; `m08-a34-benchmarks.json` 2026-12-09T07:31:43Z. To the bench's end, 2026-12-09 07:57:43Z (`tests/evidence/artifacts/m08/bench-c5-34bd8f06/README.md`, `host-end.json`) |
 | Stable or a named preview | not decided here | M09-T05 (m08-plan §7.6) |
 
@@ -117,6 +117,25 @@ decisions of 2026-12-03, committed at `4f86ce65`; the record's `license_and_secu
 - **Not repeated at T** (the record's `not_repeated_at_t`): the Windows two-checkout comparison; CycloneDX schema
   validation of the SBOMs (the component counts and packed-equals-sidecar were read); `codesign` on the macOS
   executable; reproducibility across hosts.
+
+**The candidate archives at X+1** (ruling 73; `tests/evidence/m08-release-artifacts.json` `candidate_archives_x1`,
+its `artifact_digest` now the final index; `tests/evidence/artifacts/m08-archives-x1-9a1609ad/README.md`). The table
+above is T's builds; these are the release's.
+
+| Target | Built on | Archive sha256 (bytes) | Executables (equal to T's: check B) |
+|---|---|---|---|
+| `aarch64-apple-darwin` | the Mac, `build-release.sh --candidate` | `6d9c01e3…` (10,755,776) | `126b8a25…` |
+| `x86_64-unknown-linux-gnu` | the Mac, `--candidate` (zig) | `7a0d7b9c…` (12,704,236) | `e18447f2…` |
+| `aarch64-unknown-linux-gnu` | the Mac, `--candidate` (zig) | `5106126f…` (12,464,194) | `30b79d7f…` |
+| `x86_64-pc-windows-msvc` | the PC, job C5-X1 s2c, `build-release.ps1 -Candidate` | `616944ea…` (25,389,872) | `heimdall.exe` `ef5e2ec9…`; the WSL helper `e18447f2…` |
+| `SHA256SUMS` | the release's external index: 4 archives, 4 build records, 4 SBOMs | `aca505e1…` | unsigned (B16) |
+
+- Each build record names commit X+1, `tested_commit` T and `tree_clean` true.
+- `verify_artifact.py --candidate --index <the final SHA256SUMS>`, run on the Mac from a clean X+1 checkout: exit 0 for
+  all four. Each build's own two verifies also passed.
+- `rebuild-compare --candidate` at X+1: the three Mac targets are `verified` (identical from two clean checkouts).
+  Windows was not repeated.
+- PC job C5-X1 ran no test and started no `heimdall.exe`; every step exited 0, and its scans were 0.
 
 History: C3's digests (Mac `SHA256SUMS` `20daa9ea…`) are in `tests/evidence/artifacts/m08-archives-c3/`. Check B reads
 only T's build records (W-RC1 RC-06).
@@ -238,7 +257,7 @@ Record statuses at X:
 | `m08-release-artifacts.json` | `blocked` | 5: 3 `verified`, 2 `blocked` (B13, B16) |
 | `m08-a34-soak.json` | `blocked` | 7: 2 `verified` (lanes S and L), 2 `in_progress` (lane M and the preconditions), 3 `blocked` (§11) |
 | `m08-a34-benchmarks.json` | `implemented_unverified` | `key_to_frame` unmeasured; the other 7 checks pass (§11) |
-| `m09-a32-llm-harness-metrics.json` | `in_progress` | the Codex lane lands in X+1 (§10) |
+| `m09-a32-llm-harness-metrics.json` | `in_progress` | the Codex lane lands after packaging, not in X+1 (ruling 73; §10) |
 
 | Case | Earlier exit record (status at its own build) | M08 section(s) at the candidate | Rows at T (`m08-exit-claims.json`) |
 |---|---|---|---|
@@ -657,8 +676,9 @@ re-checked by models; (h) to (h7) are orchestrator-checked.
     before and after teardown, checker exit 0, 239 of 239 receipts matched, cleanup with 0 active bindings and 0
     pending decisions.
   - **The Codex CLI lane:** not run at T. It is held for a provider usage-limit reset, scheduled after
-    2026-12-10T07:45Z, and lands in X+1 as records only (ruling 67). A32 needs both harness styles, so the record stays
-    `in_progress` until then (§13).
+    2026-12-10T07:45Z. It lands after packaging, in a records commit after X+1 (ruling 73, correcting ruling 67's "in
+    X+1": X+1 changes only the matrix slot, A32 is not a matrix source, and the archive carries no evidence record).
+    A32 needs both harness styles, so the record stays `in_progress` until then (§13).
   - **The T rerun's amendments** (`harness-t/AMENDMENTS-T.md`; C3's A1 to A14 unchanged): A15 withdrawn; A16, a run
     binding released between phases (not exercised at T); A17, the workspace path; A18, step files without the two
     date lines, made because the provider stopped writing them; A19 not applicable, A19′ the capture order; A20,
@@ -753,7 +773,8 @@ carry-over analysis was dropped (ruling 11). Supplementary, pre-candidate: the b
 (`tests/evidence/artifacts/m08/soak-rehearsal-6h/README.md`).
 
 **At T, the freeze-check equivalent** is check A from T (empty; §1) and the scope check `git diff --stat T X+1`, which
-the orchestrator runs and records at X+1 (pending). X itself adds nothing compiled (§1).
+the orchestrator ran at X+1: `git diff --name-only e4b782d0 9a1609ad` is the slot alone, and check A from T to X is
+empty (§1). X itself adds nothing compiled (§1).
 
 **History: the freeze check** (`m08-rc-order` §1), C1 `8ea666d7` to C3 `e2349a2c`. Both outputs were recorded here and in
 C3's soak record (`observed_result.freeze_check`, with the full list) before that soak started. They are the lead's outputs at C3,
@@ -844,12 +865,23 @@ early with no 72-hour claim (§11).
   `verified`) (§11).
 
 *Still outstanding at T* (none is a waiver; the owner inputs are in §14 and §15):
-- **A32's Codex CLI lane:** held for a provider usage-limit reset until after 2026-12-10T07:45Z; it lands in X+1 as
-  records only, and `m09-a32-llm-harness-metrics.json` stays `in_progress` until then (ruling 67; §10).
+- **A32's Codex CLI lane:** held for a provider usage-limit reset until after 2026-12-10T07:45Z; it lands after
+  packaging as records only, and `m09-a32-llm-harness-metrics.json` stays `in_progress` until then (ruling 73; §10).
 - **The soak's lane M and its preconditions:** `in_progress`, `incomplete_run`. Both were runnable at T and were not
   run (ruling 68; §11).
-- **X+1:** the matrix slot (`tools/packaging/compatibility-matrix.md` still holds its placeholder at X), the candidate
-  build, and the orchestrator's scope check `git diff --stat T X+1` (§1).
+- **X+1: done** (`9a1609ad`; §1, §2). The matrix slot is filled, the scope check holds, and the four candidate archives
+  are built, verified with `--candidate` and equal to T's executables.
+- **An observed test flake at X** (ruling 72). `check.sh` at `e4b782d0` (check-x5, 2026-12-09 10:08:55Z–10:39:21Z)
+  exited 1: `test` exit 101, one failure, `e2e_cli_m07::service_status_reports_only_the_verified_connection`
+  (`tests/e2e/cli_m07.rs:1578`, `Listener::bind` → `AddrInUse`, "a live endpoint is already listening at this path").
+  - The same test passed in both earlier full runs at identical code (`07bc54a5`).
+  - Run alone at T, it passed 30 of 30.
+  - The rerun at `e4b782d0` (check-x6, 10:41:12Z–11:11:26Z) exited 0 on every step, and X was pushed on it.
+  - The cause is open. `classify_existing` (`crates/ipc/src/unix.rs`) treats a probe error other than refused or
+    not-found as a live endpoint (fail-closed), and the test leaves a dead socket file behind; which error the probe
+    saw was not captured.
+  - After rc.1, before a stable release (ruling 72): report the probe's `io::ErrorKind` in that case, then decide whether a stale socket under load gets a
+    bounded retry. Not a blocker: the refusal starts nothing.
 - **The release notes:** written at X 3 of 3 (ruling 71; §8), with no skeleton marker.
 - **The claim audit:** 310 rows not mapped at X's final head (§8).
 - **The gate's two record checks at the records head** (ruling (D) of 2026-12-01). No exit for either is in the
@@ -861,7 +893,8 @@ early with no 72-hour claim (§11).
     command: exit 0, "289 sentences, 19 claims-table entries, 14 residuals (intended 310, mapped 12); 0 problem(s)".
   - `python3 -I -B tools/release/matrix.py --check --candidate 34bd8f061f64fccc4d158eafaee02a196c829e66`: **exit 1**,
     "compatibility-matrix.md: candidate matrix still has its placeholder". As at C4, the slot is filled only at X+1
-    (`matrix.py --write --candidate <T>`), and the real gate for the matrix is there. No dry X+1 run was made at T.
+    (`matrix.py --write --candidate <T>`), and the real gate for the matrix is there. No dry X+1 run was made at T. At
+    X+1 `9a1609ad`: exit 0, 81 rows (candidate).
 - **Not repeated at T** (the release record's `not_repeated_at_t`): CycloneDX schema validation of the four SBOMs,
   `codesign` on the macOS executable, the Windows two-checkout comparison, reproducibility across hosts.
 - **The Windows SBOM's licence column and the Apache-2.0 `NOTICE` check:** open
@@ -1048,9 +1081,9 @@ two G08 excusals of M07-A32 that ADR-0013 §1.2 requires this record to list (§
   run at T (ruling 68); its other open rows are owner inputs (above) or M06's containers (§11).
 - **The benchmarks** (`m08-a34-benchmarks.json`, `implemented_unverified`): `key_to_frame` is unmeasured
   ("measured under fast concurrent operations; slow-provider case not measured"), as at C3 (§11).
-- **A32's Codex lane** (`m09-a32-llm-harness-metrics.json`, `in_progress`): lands in X+1 (§10).
-- **The packaged matrix:** `tools/packaging/compatibility-matrix.md` still holds its placeholder at X; X+1 fills it
-  (§13). The release notes are written at X (§8).
+- **A32's Codex lane** (`m09-a32-llm-harness-metrics.json`, `in_progress`): lands after packaging (ruling 73; §10).
+- **The packaged matrix** is filled at X+1 `9a1609ad` (§1); the release notes were written at X (§8).
+- **The observed flake at X** (ruling 72; §13): one test, one run; cause open, to be looked into after rc.1 and before a stable release.
 - **The `serde_json` residuals** (ruling 71; §3): RUSTSEC-2026-0649, -0650 and -0659, fixed at the first lock change
   after rc.1, with the `chrono` unmaintained and the yanked warnings.
 - **The Windows SBOM's licence column and the Apache-2.0 `NOTICE` check:** open

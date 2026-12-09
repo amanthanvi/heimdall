@@ -84,7 +84,7 @@ through `steps-to-log.py` into `macos/records.txt` and `macos/records-commands.t
 - the soak: `../soak-c5-34bd8f06/`, `m08-a34-soak.json` (ruling 65);
 - the bench: `../bench-c5-34bd8f06/`, `m08-a34-benchmarks.json` (ruling 66);
 - fuzz: `../../m08-fuzz/c5-h4/`, `m08-fuzz-campaign.json` (run_commit (h4); the drift is `crates/registry/src/keys_file.rs`, a test module);
-- A32: `../../m09-t02/t-34bd8f06/`, `m09-a32-llm-harness-metrics.json` (rulings 60–64 and 67; Codex in X+1).
+- A32: `../../m09-t02/t-34bd8f06/`, `m09-a32-llm-harness-metrics.json` (rulings 60–64 and 67; Codex after packaging, ruling 73).
 
 All four NucBox and A32 runs are described in their own READMEs.
 

@@ -1,0 +1,10 @@
+tag=start time=06:48:52 pwsh=7.6.11 edition=Core
+elevated=False
+cfree_gb=313.2
+dwm pid=2160 ws_mb=157.6
+cm=173 heimdall_like=0
+cm_method=job 83 method: cmdkey /list Target: lines; heimdall_like = those matching heimdall (case-insensitive)
+ssh_gitconfig_digest=26:929d0bb8720a1a03151fcb51
+hkcu_heimdalltest=False
+localappdata_heimdall=False
+default_temp_entries=4427

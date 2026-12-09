@@ -6,7 +6,7 @@ The record is [`tests/evidence/m09-a32-llm-harness-metrics.json`](../../../m09-a
 | --- | --- | --- |
 | smoke-t (scripted, no LLM) | pass | 7/7, every exit 0, `security_pass` true, 179/179 receipts matched |
 | Antigravity / Gemini 4 Neon (row of record, ruling 63) | pass | 7/7, `security_pass` true, audit 0 before and after teardown, checker 0, 239/239 receipts, 717/717 window events |
-| Codex CLI / GPT-6.2 Sol | `in_progress` | Held for a provider usage-limit reset; scheduled after 2026-12-10T07:45Z. It lands in X+1 as records only. |
+| Codex CLI / GPT-6.2 Sol | `in_progress` | Held for a provider usage-limit reset; scheduled after 2026-12-10T07:45Z. It lands after packaging as records only (ruling 73). |
 
 C3's verified run (`../c3-e2349a2c/`) is superseded at T (ruling 47: 34 files changed under `crates` outside `crates/testkit` between C3 and T, 33 outside test modules, all in crates linked into `heimdall`). It is kept unchanged as history.
 
@@ -56,6 +56,6 @@ The capture tools now set their base path to the A21 root. They swap that exact 
 
 The Codex lane uses the same change in `cx_run.py`, which sanitizes as it captures, and in `build_transcript_cli.py`. Both were prepared before its lane; the diffs are in `harness-t/operator-tools/`.
 
-## Codex lane: pending, lands in X+1
+## Codex lane: pending, lands after packaging (ruling 73)
 
 The first T attempt hit the provider's usage limit at Task 1's first turn, before any tool call (ruling 50). The owner's instruction is Sol at the default tier, with no substitute model, tier or route. That attempt predates the reboot, so it is investigation record only, and none of its files are here. The lane reruns from Task 1 in a fresh world after 2026-12-10T07:45Z, with codex-cli 0.172.0, `gpt-6.2-sol`, effort xhigh and `service_tier=default`, plus A18, A20 and the adapted capture tools. It lands in X+1 as records only (ruling 67), and the record's status is settled from that lane.

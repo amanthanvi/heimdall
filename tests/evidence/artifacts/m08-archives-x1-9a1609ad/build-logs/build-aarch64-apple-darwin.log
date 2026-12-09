@@ -1,0 +1,25 @@
+provenance: aarch64-apple-darwin: no test-only crate in the release graph (14 reach the debug graph only through the test kit)
+provenance: aarch64-apple-darwin: no iroh feature requested and no iroh crate in the selected graph
+== build-release: aarch64-apple-darwin at 9a1609adff4d (tree clean: yes)
+   Compiling libsqlite3-sys v0.39.1
+   Compiling rusqlite v0.41.1
+   Compiling heimdall-store v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/store)
+   Compiling heimdall-app v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/app)
+   Compiling heimdall-localenv v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/localenv)
+   Compiling heimdall-credential v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/credential)
+   Compiling heimdall-remote v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/remote)
+   Compiling heimdall-issuer v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/issuer)
+   Compiling heimdall-enroll v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/enroll)
+   Compiling heimdall-wsl v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/wsl)
+   Compiling heimdall-adapters v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/adapters)
+   Compiling heimdall-runtime v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/runtime)
+   Compiling heimdall-launch v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/launch)
+   Compiling heimdall v1.0.0-rc.1 (<home>/.t3/worktrees/heimdall/m08-c5-h7/crates/heimdall)
+    Finished `release` profile [optimized] target(s) in 2m 33s
+provenance: staged the executable the build reported (sha256 126b8a25288d…)
+provenance: sbom for aarch64-apple-darwin: 214 components; 21 removed as unselected; compiled set checked: yes
+verify_artifact: PASS (0 failure(s))
+verify_artifact: PASS (0 failure(s))
+== archive: target/release-artifacts/heimdall-1.0.0-rc.1-aarch64-apple-darwin.tar.gz
+== sha256:  6d9c01e3db566f0562beee394dcd0cc357ec15142fa18ff14cbc7a6dec10796a
+== index:   target/release-artifacts/SHA256SUMS (external; commit it, never pack it)

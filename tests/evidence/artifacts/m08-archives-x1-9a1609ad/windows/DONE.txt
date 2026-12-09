@@ -1,0 +1,14 @@
+s0-stage exit=0
+s0-tmp-create exit=0
+s0-tmp-acl exit=0
+s0-clone exit=0
+s0-version-guard exit=0
+s0-tools exit=0
+s0t-download exit=0
+s0t-rustup-init exit=0
+s0t-rustc-version exit=0
+s2a exit=0
+s2c exit=0
+s2d exit=0
+s2e exit=0
+s6-end-checks exit=0
