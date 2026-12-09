@@ -16291,12 +16291,12 @@
         "docs/release-notes/v1-candidate.md",
         "docs/release-notes/m03-macos-ca-key-access.md"
       ],
-      "sentences": 288,
+      "sentences": 289,
       "sentences_by_kind": {
         "pointer": 12,
         "behaviour": 119,
         "decision": 13,
-        "limit": 109,
+        "limit": 110,
         "openssh": 4,
         "procedure": 31
       },
@@ -17184,7 +17184,7 @@
           "state": "intended"
         },
         {
-          "id": "RN-005",
+          "id": "RN-059",
           "state": "intended"
         },
         {
@@ -17256,7 +17256,7 @@
           "state": "intended"
         },
         {
-          "id": "RN-038",
+          "id": "RN-060",
           "state": "intended"
         },
         {
@@ -17264,7 +17264,7 @@
           "state": "intended"
         },
         {
-          "id": "RN-040",
+          "id": "RN-061",
           "state": "intended"
         },
         {
@@ -17277,6 +17277,10 @@
         },
         {
           "id": "RN-043",
+          "state": "intended"
+        },
+        {
+          "id": "RN-062",
           "state": "intended"
         },
         {
@@ -17592,7 +17596,7 @@
         "open": "A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase B"
       }
     ],
-    "claim_audit_gate": "309 audit row(s) not mapped and 0 check problem(s) at this build: the exit record stays below verified until each is mapped, narrowed or removed"
+    "claim_audit_gate": "310 audit row(s) not mapped and 0 check problem(s) at this build: the exit record stays below verified until each is mapped, narrowed or removed"
   },
   "evidence_paths": [
     "tests/native/m08/case-index.json",
