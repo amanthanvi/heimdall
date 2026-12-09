@@ -6,10 +6,20 @@ do not depend on the candidate's runs are filled. Each field that does depend on
 M09-T04 audits this worksheet against all 80 requirements and 36 cases, and M09-T05 records the decision. The decision
 field at the end stays empty.
 
-**Reconciled 2026-12-03 against C3's committed records** (the orchestrator's W-RC1 ruled list, RC-04 and A36-04/07/08).
-M09 ruled that C3 does not become 1.0.0-rc.1: six product findings and one installer finding block, and the fix wave
-W-RC1 produces a new candidate, C5. Every result below is C3's, read from the records committed on `m08/rc`. Nothing
-here is a C5 result; C5's records are written at C5.
+**Restated at T for C5, at X (2026-12-09).** The tested commit is T `34bd8f06`
+(`34bd8f061f64fccc4d158eafaee02a196c829e66`, (h7)). The records commit X is `071d3b88`: X 1 of 2 `0f08e43c` (the row
+sources and the linked records), the records step `ad844341` (`claims_table` at `0f08e43c`, exit 0) and X 2 of 2
+`071d3b88` (`fill-run-facts`, the inventory regenerated at T, the index's three `platform_only` rows, `--write`), then
+X 3 of 3 (the release notes, their claim-audit rows, this worksheet and the three `serde_json` residuals of ruling 71)
+and a records-only `--write` that embeds the claim audit as it stands at X's final head. Every
+C5 value below is read from the records and artifacts committed at X, and each names its source. The go/no-go draft's
+sections are written into §1, §4, §8, §10, §11 and §13 to §15. Where a C3 value is kept, it is marked as C3's history.
+Nothing here decides go, preview-only or no-go.
+
+**History: reconciled 2026-12-03 against C3's committed records** (the orchestrator's W-RC1 ruled list, RC-04 and
+A36-04/07/08). M09 ruled that C3 does not become 1.0.0-rc.1: six product findings and one installer finding block, and
+the fix wave W-RC1 produces a new candidate, C5. At that reconciliation every result was C3's, read from the records
+committed on `m08/rc`.
 
 **Evidence discipline.** No field below is filled from a pre-candidate run. Where an earlier run exists it is named as
 supplementary, pre-candidate, and it sets nothing.
@@ -18,13 +28,44 @@ supplementary, pre-candidate, and it sets nothing.
 
 | Field | Value | Source, and what fills it |
 |---|---|---|
-| Version | `1.0.0-rc.1` | C1 `8ea666d7`, the lead's bump and the code freeze (ADR-0014 §7 H8): `Cargo.toml:45` (`[workspace.package]`), mirrored in `Cargo.lock`, `fuzz/Cargo.lock`, `crates/support/src/screen.rs` and `docs/user/adapters.md`. The claims table's `signer_builds` and the adapter page's guarantee rows follow at C3 |
-| Tested commit | `e2349a2c` | C3, the candidate commit (`e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39`). Its parent chain from C1: M07's tests-only commit `acdc26d8` (`tests/e2e/cli_m07.rs`); the harness-only commits (A) `87f395fa` and its review fixes `5843be82` (`tests/native/m08/`); C2 `4b1cf159` (the claims record and its artifacts). C3 itself changes the claims constants and their module tests (`crates/domain/src/claims.rs`), the adapter page's mirror of the bounds (`docs/user/adapters.md`, gate step `adapter-page`) and the four expected record names in `tests/integration/managed_adapter.rs` (the orchestrator's ruling of 2026-11-30). The records' `build_commit` |
-| Archive commit | pending | The candidate flow's X+1, which changes only the matrix (`tools/packaging/README.md`). Not made for C3: C5 replaces it (W-RC1 ruled list §7 item 8) |
-| Date | 2026-11-30 to 2026-12-02 (C3's runs) | The C3 records' `started_at` (`m08-exit-claims.json` 2026-11-30T18:24:21Z; `m08-release-artifacts.json` 2026-11-30T18:25:45Z) to the Docker lane's end (2026-12-02 17:09:41Z, §13). The soak on C3's archive ended early, with no 72-hour claim (§11) |
+| Version | `1.0.0-rc.1` | C1 `8ea666d7`, the lead's bump and the code freeze (ADR-0014 §7 H8): `Cargo.toml:45` (`[workspace.package]`), mirrored in `Cargo.lock`, `fuzz/Cargo.lock`, `crates/support/src/screen.rs` and `docs/user/adapters.md`. The claims table's `signer_builds` and the adapter page's guarantee rows follow at C3. Unchanged at T (T's build records name `1.0.0-rc.1`) |
+| Tested commit | `34bd8f06` | T, (h7) `34bd8f061f64fccc4d158eafaee02a196c829e66`, the records' `build_commit` (`m08-exit-claims.json` and every record linked below). It replaced (h3) `148bbf47` (the orchestrator's ruling 42; below). T is C3 `e2349a2c` plus the M07 exit merge, M08's C4 commits and W-RC1's fix wave ((a) to (h7)); 58 commits (`git log --oneline e2349a2c..34bd8f06`) |
+| Archive commit | pending | The candidate flow's X+1, which changes only the matrix (`tools/packaging/README.md`). Not made at X. A32's Codex lane lands in X+1 as records only (ruling 67). The orchestrator runs and records the scope check `git diff --stat T X+1` there (the go/no-go draft §1; ruling 37) |
+| Date | 2026-12-06 to 2026-12-09 (T's runs) | The T records' `started_at`: `m08-fuzz-campaign.json` 2026-12-06T03:35:32Z (run at (h4), below); `m08-release-artifacts.json` 07:10:07Z; `m08-exit-claims.json` and the case records 07:15:51Z (the devbox run, the earliest row source); `m08-a34-soak.json` 07:17:01Z; `m09-a32-llm-harness-metrics.json` 19:00:43Z; `m08-a34-benchmarks.json` 2026-12-09T07:31:43Z. To the bench's end, 2026-12-09 07:57:43Z (`tests/evidence/artifacts/m08/bench-c5-34bd8f06/README.md`, `host-end.json`) |
 | Stable or a named preview | not decided here | M09-T05 (m08-plan §7.6) |
 
-**C1's gate red by construction; C3's gate is the gate of record.** This is the orchestrator's ruling (A) of 2026-11-30.
+**Why the tested commit moved from (h3) to T** (the orchestrator's rulings 33 and 36 to 44; the go/no-go draft §1;
+`tests/evidence/artifacts/m08/exit-34bd8f06/README.md`).
+- **Check A.** `tools/packaging/release_payload.py`'s check A, in the candidate flow, refuses any change to an
+  executable input between the tested commit and the release base X. Its list covers all of `crates/` (test modules
+  included) and `fuzz/`. Two commits after (h3) touch it:
+  - (h4) `9d4f5058` adds `"rustix"` to `fuzz/Cargo.lock` (ruling 36);
+  - (h5) `b26191f1` changes `crates/registry/src/keys_file.rs`'s `#[cfg(test)]` fixture (ruling 37).
+
+  (h6) `ca8b5a1a` changes `tests/native` only, and (h7) changes `tests/e2e/support_bundle_m08.rs` only. From T, check
+  A's list is empty, and every test binary at X is T's. Options (B), an allow list in check A, and (C), reverting the
+  test fixes, were rejected (ruling 42).
+- **Byte-identical executables** (ruling 42's binding check). Nothing compiled into a release build changed from (h3) to
+  T. The Mac rebuilt the three release targets at T (2026-12-06 07:10–07:21Z, a clean worktree), and each executable
+  equals (h3)'s build: x86_64 Linux `e18447f2…`, aarch64 Linux `30b79d7f…`, aarch64 macOS `126b8a25…`. `rebuild-compare`
+  exited 0 for all three. PC job C5-T built the Windows zip at T; its `heimdall.exe` `ef5e2ec9…` and its WSL helper
+  `e18447f2…` equal (h3)'s (rulings 53 and 55; `tests/evidence/artifacts/m08-archives-t-34bd8f06/README.md`).
+- **One commit per platform** (ruling 44). Every row source ran at T: macOS (ruling 46), the devbox and the cross-host
+  journey (ruling 45), the PC (job C5-T; rulings 53 and 55), the release container on the Mac, and the NucBox's soak and
+  benchmarks on T's x86_64 archive `d9240172…`. The fuzz record keeps a per-platform run commit, (h4), with the drift
+  `crates/registry/src/keys_file.rs` (a test module the fuzz targets don't compile; §11).
+- **Investigation and fix records, not row sources:** the runs at `dabfefa3` (h2); PC job C5 at (h3) (ruling 39); PC job
+  C5-h7 at (h7) (ruling 41: the default-prefix install and the foreign-lock test); the devbox reruns at (h5) and (h6)
+  (ruling 38); PC job 83 (`tests/evidence/artifacts/m08/pc-job83-dabfefa3/README.md`, rulings 26 to 31).
+- **X adds nothing compiled.** `git diff --name-only 34bd8f06 071d3b88` lists 838 paths. Outside `tests/evidence/`
+  there are four: `tests/native/m06/fill-run-facts.py`, `tests/native/m06/selftest_synthetic.py`,
+  `tests/native/m08/case-index.json` and `tests/native/m08/required-inventory.json`. None is under `crates/`, `fuzz/`
+  or `tools/packaging/`, or is `Cargo.toml`, `Cargo.lock` or a toolchain file (read at X, 2026-12-09). X 3 of 3 adds `docs/release-notes/v1-candidate.md`,
+  `docs/architecture/dependencies.md`, this worksheet, `tests/native/m08/claim-audit.json`,
+  `tools/validation/audit-ignore.txt`, `tools/validation/audit_gate.py` and `tools/packaging/verify_artifact.py` (its
+  self-test only); none is on check A's list.
+
+**History: C1's gate red by construction; C3's gate was the gate of record.** This is the orchestrator's ruling (A) of 2026-11-30.
 - **The cause.** C1 compiles `SIGNER_BUILD` `1.0.0-rc.1`, but its claims table still names `0.1.0-m01`. So no claim
   applies, and the product correctly reports `Unknown`.
 - **The four tests.** At C1, exactly these fail, and nothing else does:
@@ -46,21 +87,39 @@ supplementary, pre-candidate, and it sets nothing.
 
 ## 2. Build digests
 
-Source: `tests/evidence/m08-release-artifacts.json` (`blocked`; `artifact_digest` is the Mac `SHA256SUMS`, sha256
-`20daa9ea…`), with the build records, `SHA256SUMS` and `SHA256SUMS.x86_64-pc-windows-msvc` under
-`tests/evidence/artifacts/m08-archives-c3/`. All four C3 archives exist. The digests are abbreviated to 8 hex digits;
-the record has them in full.
+Source: `tests/evidence/m08-release-artifacts.json` at T (`blocked` on B13 and B16 only; `artifact_digest` is the Mac
+`SHA256SUMS`, sha256 `9335694d…`), with T's build records, `SHA256SUMS` and `SHA256SUMS.x86_64-pc-windows-msvc`
+(sha256 `c684d0b3…`) under `tests/evidence/artifacts/m08-archives-t-34bd8f06/` (README there). All four T archives
+exist. The digests are abbreviated to 8 hex digits; the record has them in full.
 
-| Target | Built on | Archive sha256 | Executable sha256 | SBOM sha256 (components) | Signature, as produced |
+| Target | Built on | Archive sha256 (bytes) | Executable sha256 | SBOM sha256 (components) | Signature, as produced |
 |---|---|---|---|---|---|
-| `aarch64-apple-darwin` | the Mac (`build-release.sh`) | `cde191a1…` | `1b83b6c2…` | `c65302fd…` (214) | ad-hoc, linker-signed, not notarized (B13 changes it) |
-| `x86_64-unknown-linux-gnu` | the Mac (`build-release.sh`, zig) | `3eac4948…` | `e89e5a68…` | `b4330617…` (261) | none |
-| `aarch64-unknown-linux-gnu` | the Mac (`build-release.sh`, zig) | `dc81f041…` | `d23abc93…` | `d81b4e32…` (260) | none |
-| `x86_64-pc-windows-msvc` | the PC (`build-release.ps1`, PC job 81) | `e1745ce0…` | `heimdall.exe` `fffea68c…`; the WSL helper `e89e5a68…` (the x86-64 Linux executable) | `47c97954…` (210) | unsigned (B16 changes it) |
-| `SHA256SUMS` | the release set | `20daa9ea…` (Mac); `65f533f5…` (Windows) | | | unsigned; held in the repository's history (B16 changes it) |
+| `aarch64-apple-darwin` | the Mac (`build-release.sh`) | `30619784…` (10,757,449) | `126b8a25…` | `7334a22f…` (214) | ad-hoc, linker-signed, not notarized: the build record's statement; `codesign` was not re-run at T (B13 changes it) |
+| `x86_64-unknown-linux-gnu` | the Mac (`build-release.sh`, zig) | `d9240172…` (12,705,912) | `e18447f2…` | `f035a1a9…` (261) | none |
+| `aarch64-unknown-linux-gnu` | the Mac (`build-release.sh`, zig) | `ce463b15…` (12,465,963) | `30b79d7f…` | `37c28998…` (260) | none |
+| `x86_64-pc-windows-msvc` | the PC (`build-release.ps1`, PC job C5-T step s2c) | `b5cd9c0d…` (25,391,633) | `heimdall.exe` `ef5e2ec9…`; the WSL helper `e18447f2…` (the x86-64 Linux executable) | `7eb23cdf…` (210) | unsigned (B16 changes it) |
+| `SHA256SUMS` | the release set | `9335694d…` (Mac); `c684d0b3…` (Windows) | | | unsigned; held in the repository's history (B16 changes it) |
 
-Each archive was rebuilt byte-identical on its own host (the Mac's three across two checkout paths; the Windows zip
-across two checkouts on the PC). `LICENSE` and `SECURITY.md` are not in the C3 archives (§15).
+The build records (`<target>.BUILD-RECORD.json`) each name commit T, `tree_clean` true, profile `release`,
+`--no-default-features`, rustc 1.99.1 and cargo 1.99.1. Each packed SBOM is byte-identical to its sidecar (CycloneDX
+1.5). Each archive's `THIRD-PARTY-NOTICES.txt` has the same digest as C3's for that target. `verify_artifact` passed
+on every build (the Mac's three: `build-logs/`; Windows: C5-T s2c, and s2e on the zip).
+
+**`LICENSE` and `SECURITY.md` are packaged.** Both are members of all four T archives (the owner's B17 and B18
+decisions of 2026-12-03, committed at `4f86ce65`; the record's `license_and_security_packaged` per archive, and its
+`LICENSE in the archives` and `SECURITY.md in the archives` rows, `verified`).
+
+**Reproducibility at T** (the archives README, "Reproducibility at T"; `rebuild/`):
+- **The Mac's three targets** were rebuilt by `tools/packaging/rebuild-compare.sh` from two checkout paths on the Mac,
+  and each pair is identical (`30619784…`, `ce463b15…`, `d9240172…`; each build exit 0; the driver exit 0).
+- **The Windows zip was built once at T** (C5-T). Its executables equal (h3)'s (`executables_equal_h3=True`). The
+  two-checkout comparison is C3's (`tests/evidence/artifacts/m08-archives-c3/windows-job81/`).
+- **Not repeated at T** (the record's `not_repeated_at_t`): the Windows two-checkout comparison; CycloneDX schema
+  validation of the SBOMs (the component counts and packed-equals-sidecar were read); `codesign` on the macOS
+  executable; reproducibility across hosts.
+
+History: C3's digests (Mac `SHA256SUMS` `20daa9ea…`) are in `tests/evidence/artifacts/m08-archives-c3/`. Check B reads
+only T's build records (W-RC1 RC-06).
 
 Supplementary, pre-candidate: the release-set dry run at `76595543`
 (`tests/evidence/artifacts/m08/release-dryrun/76595543/README.md`) built and verified three of the four archives. It is
@@ -69,7 +128,11 @@ not the candidate's.
 ## 3. Stack and dependency versions
 
 The candidate's values come from its `BUILD-RECORD.json` and SBOMs. At C1 `8ea666d7` they are (unchanged since `main`
-`872921c2`):
+`872921c2`). **At T they are unchanged:** T's build records name rustc 1.99.1 and cargo 1.99.1; `Cargo.lock` still has
+553 packages at the versions below; and `git diff e2349a2c 34bd8f06 -- Cargo.lock` adds two lines to dependency
+lists only, `libc` to `heimdall` (W-RC1b `794d4bee`, TUI-01) and `rustix` (the workspace pin) to `heimdall-registry`
+(W-RC1 (a) `4cd4fb15`), with no package
+added or changed. `tools/validation/audit-ignore.txt` still names the same three advisories.
 - **Toolchain:** Rust 1.99.1 (`rust-toolchain.toml`; `rust-version` in `Cargo.toml`), edition 2024.
 - **Locked crates:** 553 packages in `Cargo.lock`. Among them: ratatui 0.30.2, crossterm 0.29.0, tokio 1.54.1,
   rusqlite 0.41.1 (libsqlite3-sys 0.39.1), ssh-key 0.6.7, clap 4.6.7, serde 1.0.229, and, for the iroh preview only,
@@ -83,19 +146,40 @@ The candidate's values come from its `BUILD-RECORD.json` and SBOMs. At C1 `8ea66
   - RUSTSEC-2026-0620, curve25519-dalek 4.1.3's AVX-512 backend: compiled only on a nightly compiler, and the release
     builds use the pinned stable toolchain with no backend cfg, AVX-512 target feature or `target-cpu`.
 
-  The fix for the first two is the `ssh-key` major bump, a post-1.0 candidate. The fuzz campaign runs in the Mac's
-  Linux arm64 container, on an Apple M5 Max (aarch64), which its record names (hand-off 8).
+  The fix for the first two is the `ssh-key` major bump, a post-1.0 candidate. The C5 fuzz campaign ran x86_64, in
+  WSL2 Docker on a GMKtec NucBox K10 (Intel Core i9-13900HK), which its record names (`m08-fuzz-campaign.json`
+  `environment.host`). Whether curve25519-dalek's AVX-512 backend was compiled into that fuzz build was not checked
+  (the record's limitations). C3's campaign ran in the Mac's Linux arm64 container (hand-off 8); that is history.
+- **Three more accepted residuals at X: `serde_json` 1.0.154** (the orchestrator's ruling 71, 2026-12-09). Published
+  2026-12-06; T's macOS run's audit step passed, and `check.sh` at X `071d3b88` found them (its audit step exit 1; the
+  run was stopped). Each is a row of `docs/architecture/dependencies.md` and a line of `tools/validation/audit-ignore.txt`
+  (whose self-test pin, `tools/validation/audit_gate.py`, now lists six). An independent read-only reachability check
+  (2026-12-09) found:
+  - RUSTSEC-2026-0650 (nesting through `RawValue` bypasses the depth limit) and RUSTSEC-2026-0649 (a `RawValue` from a
+    `Map` skips validation): not compiled. Both need serde_json's `raw_value` feature; `cargo tree` over every target
+    and feature set shows only `alloc`, `default`, `float_roundtrip` and `std`. Release builds must not enable it.
+  - RUSTSEC-2026-0659 (a `bool` map key gives an error message that is not valid UTF-8): compiled, not reachable. No
+    bool-keyed map or set, newtype over `bool` or `deserialize_bool` call in Heimdall's sources or in `schemars` 1.2.3,
+    the only dependency that uses serde_json. This is a source search, not a call-graph analysis.
+
+  The fix is serde_json 1.0.157 or later at the first lock change after 1.0.0-rc.1. The same audit run warned of
+  `chrono` 0.4.45 unmaintained (RUSTSEC-2026-0543) and yanked `serde`, `serde_core` and `serde_derive` 1.0.229 and
+  `pin-project-lite` 0.2.17. They are warnings, not failures, and the same lock refresh is to address them. The
+  release notes list all of these as known residuals.
 
 ## 4. Gate ADR status
 
 Source: the gate ledger in `docs/architecture/m08-exit.md` §3, which is generated from `tests/native/m08/claim-audit.json`.
 Re-read at phase B (C1), and again on 2026-12-03 against each ADR's status line: G08's row changed (ratified
-2026-12-01), and so did the G06/G07 note on ADR-0012's header.
+2026-12-01), and so did the G06/G07 note on ADR-0012's header. **Re-read at T (2026-12-09)** against the exit record's
+`observed_result.gate_ledger` (`m08-exit-claims.json`, `build_commit` T) and each ADR's status line at T: no gate's
+status changed since 2026-12-03. The ledger at T words G01's and G02's open items more exactly (below), and G08's names
+this section as the go/no-go list.
 
-| Gate | Status on 2026-12-03 | What is open |
+| Gate | Status at T (2026-12-09) | What is open |
 |---|---|---|
-| G01 | open (ADR-0001 proposed; ADR-0004 §4 provisional floors) | the floors' clean-machine confirmation (the owner's PC window; B15); the baseline worksheet (B7, M09) |
-| G02 | recorded; Q-D open | practical distribution and signing (U3, U4 at the candidate), or `preview-only` |
+| G01 | open (ADR-0001 proposed; ADR-0004 §4 provisional floors) | the floors' clean-machine confirmation (U3b): the Linux x86-64 and WSL clean-machine rows wait on the owner's PC window, the Windows and macOS ones on B15; the baseline worksheet (B7, M09) |
+| G02 | recorded; Q-D open | practical distribution and signing, closed by U3 and U4's records at the candidate (`m08-release-artifacts.json`, `blocked` on B13 and B16), or `preview-only`; a signature beyond macOS ad-hoc needs B13 or B16 |
 | G03 | recorded; rows blocked | B2, B4, B5 |
 | G04 | open (ADR-0005 accepted; ADR-0008 revision 6) | the A03 Mode B lock row; B3, B11, B12, B13; M04-F4 |
 | G05 | recorded | none |
@@ -107,24 +191,56 @@ Re-read at phase B (C1), and again on 2026-12-03 against each ADR's status line:
 owner's delegation; both `deferred_with_decision` rows of section M07-A32 in `m08-exit-claims.json`):
 - **A32's Windows reference-wrapper journey over the named pipe.** The journey test is not written. Native coverage
   that exists: the wrapper's `test_control_endpoint` through `open_pipe` on Windows (RC-3 at C3), and H1 and H2's
-  Windows journeys (`e2e_harness_m07`, A32's Windows row, `verified` at C3).
+  Windows journeys (`e2e_harness_m07`, A32's Windows row, `verified` at C3, and section M07-A32's Windows row `verified`
+  again at T).
 - **A32's wrapper skew run against the M06 exit build.** No released earlier runtime exists; ADR-0013 §8's skew rules
   first apply between 1.0.0 and its first successor. Coverage that exists: the wrapper's checks against its fake
-  runtimes, and the negotiation on the current build (`e2e_wrapper_m07`, `verified` at C3 on macOS and the devbox).
+  runtimes, and the negotiation on the current build (`e2e_wrapper_m07`, `verified` at C3 on macOS and the devbox;
+  section M07-A32's macOS and devbox rows `verified` again at T).
+
+At T both are still the two `deferred_with_decision` rows of section M07-A32 in `m08-exit-claims.json`. The amendment
+(`d7379f8c`) was confirmed by the scoped re-check against its cited decisions
+(`tests/evidence/artifacts/review-m07/exit-recheck.md`).
 
 ADR-0013 §1.2 also excuses rows blocked solely on named owner inputs (B2, B3, B8 for the foreign-owner endpoint rows)
-and A32's LLM-harness metrics, which M09-T02 has since recorded (§10).
+and A32's LLM-harness metrics, which M09-T02 recorded at C3 and reran at T (`in_progress` at X; §10).
+
+**The go/no-go record lists these two excusals** (ADR-0013 §1.2): this section is that list.
 
 ## 5. Requirement and case results
 
 **The 36 cases.** At the candidate, each result comes from `tests/evidence/m08-exit-claims.json`: its rows, labelled
 `<platform> · <section>`. The earlier exit records are the records of their own builds, and give no candidate result.
-The last column counts C3's rows by status, section by section, from the committed exit record (`blocked`, 308 rows:
-184 `verified`, 108 `blocked`, 9 `deferred_with_decision`, 5 `in_progress`, 1 `not_started`, 1 `implemented_unverified`),
-with each blocked row's input in brackets ("PC window": the owner's idle window on the PC; "lockable console": the owner
-at a lockable console). Sections A29 and A31 are counted once, at their own case.
+The last column counts T's rows by status, section by section, from the exit record committed at X (`blocked`; 314
+rows: 193 `verified`, 108 `blocked`, 9 `deferred_with_decision`, 3 `in_progress`, 1 `implemented_unverified`), with
+each blocked row's input in brackets ("PC window": the owner's idle window on the PC; "lockable console": the owner at
+a lockable console; "arm64 runner host", "Linux lifecycle host", "sshd drop-in", "n0-public authorization" and "Windows
+console": the M06 inputs of §14). Sections A29 and A31 are counted once, at their own case.
 
-| Case | Earlier exit record (status at its own build) | M08 section(s) at the candidate | Rows at C3 (`m08-exit-claims.json`) |
+**The write at X** (`tests/evidence/artifacts/m08/exit-34bd8f06/README.md`, "The write"; `case-summary.json`):
+`m08-evidence.py --write` exited 0. Over the sections' rows (`case-summary.json` `groups`, 312 rows) and the exit
+record's rows (314) together, it wrote 386 `verified`, 215 `blocked`, 18 `deferred_with_decision`, 6 `in_progress` and
+1 `implemented_unverified` (the bench link). The 6 `in_progress` rows are the Windows rows of A29, A31 and M04-A14,
+and the exit record's copies of them. All six come from one test,
+`heimdall_ipc-unit::windows::tests::connect_with_owner_verified_refuses_a_foreign_server`, which is ignored because it
+needs a second account (B2), as at C3.
+
+Record statuses at X:
+
+| Record | Status | Rows |
+|---|---|---|
+| `m08-exit-claims.json` | `blocked` | 314: 193 `verified`, 108 `blocked`, 9 `deferred_with_decision`, 3 `in_progress`, 1 `implemented_unverified` |
+| `m08-a29-hostile-input.json` | `blocked` | 6: 3 `verified` (macOS, the devbox, the fuzz campaign), 1 `in_progress` (Windows), 2 `blocked` (B2, B9) |
+| `m08-a31-lifecycle.json` | `blocked` | 13: 3 `verified`, 1 `in_progress` (Windows), 9 `blocked` |
+| `m08-a33-secrets.json` | `blocked` | 6: 4 `verified`, 2 `blocked` |
+| `m08-claims-a07-a23.json` | `verified` | 3: 3 `verified` |
+| `m08-fuzz-campaign.json` | `verified` | 24 targets: 17 met the stopping rule, 7 reached the ceiling, 0 findings (§11) |
+| `m08-release-artifacts.json` | `blocked` | 5: 3 `verified`, 2 `blocked` (B13, B16) |
+| `m08-a34-soak.json` | `blocked` | 7: 2 `verified` (lanes S and L), 2 `in_progress` (lane M and the preconditions), 3 `blocked` (§11) |
+| `m08-a34-benchmarks.json` | `implemented_unverified` | `key_to_frame` unmeasured; the other 7 checks pass (§11) |
+| `m09-a32-llm-harness-metrics.json` | `in_progress` | the Codex lane lands in X+1 (§10) |
+
+| Case | Earlier exit record (status at its own build) | M08 section(s) at the candidate | Rows at T (`m08-exit-claims.json`) |
 |---|---|---|---|
 | A01 Existing access and repository-free use | `m02-a01-existing-access.json` (blocked at `e4f43f84`) | M02-A01 | M02-A01: 3 verified, 4 blocked (PC window, B3, B2, B9) |
 | A02 A normal working week | `m05-a02-trusted-week.json` (blocked at `85e67bfe`) | M05-A02 | M05-A02: 3 verified, 4 blocked (PC window, B7, B12, B9) |
@@ -132,43 +248,58 @@ at a lockable console). Sections A29 and A31 are counted once, at their own case
 | A04 Access changes and snapshot isolation | `m05-a04-access-changes.json` (blocked at `85e67bfe`) | M05-A04 | M05-A04: 3 verified, 1 blocked (B9) |
 | A05 Expiry, automatic reentry, and hard cutoff | `m05-a05-expiry-cutoff.json` (blocked at `85e67bfe`) | A29, M05-A05 | A29 (see A29); M05-A05: 3 verified, 1 blocked (B9) |
 | A06 Idempotency and interrupted requests | `m01-a06-idempotency.json` (verified at `b89743ae`) | M01-A06 | M01-A06: 3 verified |
-| A07 Revoke races and disconnected enforcement | `m01-a07-revocation.json` (verified at `b89743ae`); `m03-a07-revocation.json` (verified at `2b79aac1`); `m06-a07-runner-disconnected.json` (blocked at `0a5def03`); `m08-claims-a07-a23.json` as C2 `4b1cf159` committed it (verified at C1 `8ea666d7`; the claims table's record) | A29, CLAIMS-A07-A23, M01-A07, M03-A07, M06-A07 | A29 (see A29); CLAIMS-A07-A23: 3 verified; M01-A07: 3 verified; M03-A07: 3 verified, 1 deferred_with_decision, 1 blocked (PC window); M06-A07: 3 verified, 2 blocked (devbox free space, arm64 runner host); the claims record `m08-claims-a07-a23.json` `verified` |
+| A07 Revoke races and disconnected enforcement | `m01-a07-revocation.json` (verified at `b89743ae`); `m03-a07-revocation.json` (verified at `2b79aac1`); `m06-a07-runner-disconnected.json` (blocked at `0a5def03`); `m08-claims-a07-a23.json` as C2 `4b1cf159` committed it (verified at C1 `8ea666d7`; the claims table's record) | A29, CLAIMS-A07-A23, M01-A07, M03-A07, M06-A07 | A29 (see A29); CLAIMS-A07-A23: 3 verified; M01-A07: 3 verified; M03-A07: 3 verified, 1 deferred_with_decision, 1 blocked (PC window); M06-A07: 4 verified, 1 blocked (arm64 runner host); the claims record `m08-claims-a07-a23.json` `verified` at T |
 | A08 Time and machine lifecycle | `m01-a08-time.json` (blocked at `b89743ae`); `m04-a08-login-entry.json` (blocked at `50dbc86b`) | A31, M01-A08, M04-A08-login | A31 (see A31); M01-A08: 3 verified; M04-A08-login: 3 verified, 4 blocked (PC window, B12, B3, B2) |
 | A09 Enrollment, rotation, and safe rollback | `m03-a09-enrollment.json` (blocked at `2b79aac1`) | A31, M03-A09 | A31 (see A31); M03-A09: 3 verified, 4 blocked (PC window, B1, B4, B6) |
 | A10 Certificate scope and issuer separation | `m03-a10-scope-issuer.json` (blocked at `2b79aac1`) | A29, M03-A10 | A29 (see A29); M03-A10: 3 verified, 2 blocked (PC window, B11) |
 | A11 Fixed provider and interaction limits | `m02-a11-provider-interaction.json` (blocked at `e4f43f84`) | M02-A11 | M02-A11: 3 verified, 3 blocked (B1, B4, B6) |
 | A12 WSL Mode A | `m04-a12-wsl-mode-a.json` (blocked at `50dbc86b`) | M04-A12 | M04-A12: 3 verified, 3 blocked (PC window, B5, B2) |
 | A13 WSL Mode B | `m04-a13-wsl-mode-b.json` (blocked at `50dbc86b`) | M04-A13 | M04-A13: 2 verified, 2 blocked (PC window, B2) |
-| A14 Native Windows endpoint behavior | `m04-a14-windows-native.json` (blocked at `50dbc86b`) | A29, A31, M04-A14 | A29 (see A29); A31 (see A31); M04-A14: 1 in_progress, 4 blocked (B2, B4, B5, B1) |
+| A14 Native Windows endpoint behavior | `m04-a14-windows-native.json` (blocked at `50dbc86b`) | A29, A31, M04-A14 | A29 (see A29); A31 (see A31); M04-A14: 1 in_progress (Windows: the B2 test above), 4 blocked (B2, B4, B5, B1) |
 | A15 Containers, bastions, and forwarding | `m04-a15-containers-bastion.json` (blocked at `50dbc86b`) | A29, M04-A15 | A29 (see A29); M04-A15: 3 verified, 5 blocked (PC window, B11, B8, B9, B3) |
 | A16 Concurrent environments | `m05-a16-concurrent.json` (blocked at `85e67bfe`) | A29, M05-A16 | A29 (see A29); M05-A16: 3 verified, 1 deferred_with_decision, 1 blocked (B9) |
 | A17 Crash and stale cleanup | `m01-a17-local-restart-recovery.json` (verified at `b89743ae`) | M01-A17-local | M01-A17-local: 3 verified |
 | A18 Export, clones, and workspace trust | `m05-a18-portable-trust.json` (blocked at `85e67bfe`) | M05-A18 | M05-A18: 3 verified, 1 blocked (B9) |
-| A19 Structured operations and uncertainty | `m01-a19-operations.json` (verified at `b89743ae`) | M01-A19 | M01-A19: 3 verified |
+| A19 Structured operations and uncertainty | `m01-a19-operations.json` (verified at `b89743ae`); `m07-a19-structured-operations.json` (blocked; reused into the M08 index, A36-03) | M01-A19, M07-A19 | M01-A19: 3 verified; M07-A19: 3 verified, 1 blocked (B3: the macOS foreign-owner endpoint) |
 | A20 TUI and accessible operation | `m07-a20-tui-keyboard-responsive.json` (verified at `88bf56cf`, C3's build) | M07-A20 | M07-A20: 3 verified |
 | A21 Truly passive doctor | `m02-a21-passive-doctor.json` (verified at `e4f43f84`) | A29, M02-A21 | A29 (see A29); M02-A21: 3 verified |
 | A22 Configuration precedence and conflicts | `m02-a22-configuration-precedence.json` (verified at `e4f43f84`) | M02-A22 | M02-A22: 3 verified, 1 blocked (PC window) |
-| A23 Multiplexing and deadline effects | `m03-a23-deadline-connections.json` (verified at `2b79aac1`); `m08-claims-a07-a23.json` as C2 `4b1cf159` committed it (verified at C1 `8ea666d7`; the claims table's record) | CLAIMS-A07-A23, M03-A23 | CLAIMS-A07-A23: 3 verified; M03-A23: 3 verified; the claims record `m08-claims-a07-a23.json` `verified` |
-| A24 Remote work without its controller | `m06-a24-runner-without-controller.json` (blocked at `0a5def03`) | M06-A24 | M06-A24: 4 verified, 3 blocked (devbox free space, arm64 runner host, Linux lifecycle host) |
-| A25 Pairing and management role boundaries | `m06-a25-roles-invitations.json` (blocked at `0a5def03`) | A29, M06-A25 | A29 (see A29); M06-A25: 3 verified, 3 blocked (devbox free space, arm64 runner host, sshd drop-in) |
+| A23 Multiplexing and deadline effects | `m03-a23-deadline-connections.json` (verified at `2b79aac1`); `m08-claims-a07-a23.json` as C2 `4b1cf159` committed it (verified at C1 `8ea666d7`; the claims table's record) | CLAIMS-A07-A23, M03-A23 | CLAIMS-A07-A23: 3 verified; M03-A23: 3 verified; the claims record `m08-claims-a07-a23.json` `verified` at T |
+| A24 Remote work without its controller | `m06-a24-runner-without-controller.json` (blocked at `0a5def03`) | M06-A24 | M06-A24: 5 verified (the cross-host journey among them), 3 blocked (B3, arm64 runner host, Linux lifecycle host) |
+| A25 Pairing and management role boundaries | `m06-a25-roles-invitations.json` (blocked at `0a5def03`) | A29, M06-A25 | A29 (see A29); M06-A25: 4 verified, 3 blocked (B3, arm64 runner host, sshd drop-in) |
 | A26 Iroh, route failover, and trust | `m06-a26-iroh-routes-trust.json` (blocked at `0a5def03`) | M06-A26 | M06-A26: 3 verified, 2 deferred_with_decision, 3 blocked (B3, n0-public authorization, Windows console) |
 | A27 Child and protocol byte integrity | `m02-a27-child-integrity.json` (blocked at `e4f43f84`); `m04-a27-byte-integrity.json` (verified at `50dbc86b`) | M02-A27, M04-A27, M07-A27-M07 | M02-A27: 3 verified, 1 blocked (B5); M04-A27: 2 verified, 1 blocked (PC window); M07-A27-M07: 3 verified |
 | A28 Narrow delegation | `m05-a28-delegation.json` (blocked at `85e67bfe`) | A29, M05-A28 | A29 (see A29); M05-A28: 3 verified, 1 deferred_with_decision, 1 blocked (B9) |
-| A29 Hostile input and authorization forgery | `m01-a29-local-hostile-input.json` (blocked at `b89743ae`); `m05-a29-hostile-input.json` (blocked at `85e67bfe`) | A29, M01-A29, M05-A29; the linked fuzz record | A29: 1 verified, 3 in_progress, 2 blocked (B2, B9); M01-A29: 3 verified; M05-A29: 3 verified, 3 blocked (PC window, B2, B9); the case record `m08-a29-hostile-input.json` `blocked`; the fuzz record `m08-fuzz-campaign.json` `in_progress` (11 `verified`, 13 `in_progress`) |
+| A29 Hostile input and authorization forgery | `m01-a29-local-hostile-input.json` (blocked at `b89743ae`); `m05-a29-hostile-input.json` (blocked at `85e67bfe`) | A29, M01-A29, M05-A29; the linked fuzz record | A29: 3 verified (macOS, the devbox, the fuzz row), 1 in_progress (Windows: the B2 test above), 2 blocked (B2, B9); M01-A29: 3 verified; M05-A29: 3 verified, 3 blocked (PC window, B2, B9); the case record `m08-a29-hostile-input.json` `blocked`; the fuzz record `m08-fuzz-campaign.json` `verified` (17 met the stopping rule, 7 reached the ceiling, 0 findings) |
 | A30 User comprehension and friction | none | none | not M08's: M07's and M09's (B14, B7) |
-| A31 Packaging, update, recovery, and uninstall | `m04-a31-setup-uninstall.json` (blocked at `50dbc86b`) | A31, M04-A31; the linked release-artifacts record | A31: 3 verified, 1 in_progress, 9 blocked (PC window, B15, B2, B3, B9, B12, B13, B16, B17, B18); M04-A31: 3 verified, 4 blocked (PC window, B12); the case record `m08-a31-lifecycle.json` `blocked`; `m08-release-artifacts.json` `blocked` (B13, B16, B17, B18) |
-| A32 Agent and developer composition | `m07-a32-third-party-composition.json` (verified at `88bf56cf`, C3's build) | M07-A32 | M07-A32: 3 verified, 2 deferred_with_decision; M09-T02's LLM-harness metrics: `m09-a32-llm-harness-metrics.json` `verified` at C3 (§10) |
-| A33 Secrets and data minimization | `m03-a33-secrets.json` (verified at `2b79aac1`) | A33, M03-A33 | A33: 4 verified, 2 blocked (B2, B13, B16, B17, B18); M03-A33: 3 verified, 2 deferred_with_decision, 1 blocked (PC window); the case record `m08-a33-secrets.json` `blocked` |
-| A34 Performance and soak | none (M08's case) | A34-PRE (the preconditions); the linked benchmark and soak records | A34-PRE: 3 verified; the combined exit suite's two A34 rows: 1 implemented_unverified (the benchmarks), 1 not_started (the soak); `m08-a34-benchmarks.json` `implemented_unverified` (§11); `m08-a34-soak.json` `not_started` at C3's records (the C3 soak ended early, with no 72-hour claim, §11) |
+| A31 Packaging, update, recovery, and uninstall | `m04-a31-setup-uninstall.json` (blocked at `50dbc86b`) | A31, M04-A31; the linked release-artifacts record | A31: 3 verified, 1 in_progress (Windows: the B2 test above), 9 blocked (PC window, B15, B2, B3, B9, B12, B13, B16); M04-A31: 3 verified, 4 blocked (PC window, B12); the case record `m08-a31-lifecycle.json` `blocked`; `m08-release-artifacts.json` `blocked` (B13, B16) |
+| A32 Agent and developer composition | `m07-a32-third-party-composition.json` (verified at `88bf56cf`, C3's build) | M07-A32 | M07-A32: 3 verified, 2 deferred_with_decision; M09-T02's LLM-harness metrics: `m09-a32-llm-harness-metrics.json` `in_progress` at T (the Codex lane lands in X+1; §10) |
+| A33 Secrets and data minimization | `m03-a33-secrets.json` (verified at `2b79aac1`) | A33, M03-A33 | A33: 4 verified, 2 blocked (B2; B13 and B16); M03-A33: 3 verified, 2 deferred_with_decision, 1 blocked (PC window); the case record `m08-a33-secrets.json` `blocked` |
+| A34 Performance and soak | none (M08's case) | A34-PRE (the preconditions); the linked benchmark and soak records | A34-PRE: 3 verified; the combined exit suite's two A34 rows: 1 implemented_unverified (the benchmarks), 1 blocked (the soak: lane R, the PC window, B3 or B11); `m08-a34-benchmarks.json` `implemented_unverified`; `m08-a34-soak.json` `blocked`, with lanes S and L `verified` (§11) |
 | A35 Consumer/provider reference matrix | `m02-a35-reference-matrix.json` (blocked at `e4f43f84`) | M02-A35 | M02-A35: 3 verified, 4 blocked (PC window, B1, B4, B9) |
-| A36 Release claim audit | none | none | M09's (the release claim audit, M09-T04, run against C3 on `m08/rc` at `2ed6310c`; its findings A36-01..10 are in the W-RC1 ruled list) |
+| A36 Release claim audit | none | none | M09's (the release claim audit, M09-T04, ran against C3 on `m08/rc` at `2ed6310c`; its findings A36-01..10 are in the W-RC1 ruled list). The C5/X audit is not recorded at X |
 
-**What W-RC1 changes in these counts, at C5** (the ruled list; none of it is recorded yet):
-- **RC-01, the named-failure attribution:** the devbox run at C3 exited 101. With the fix, C3's devbox Linux rows read
-  below `verified` until the devbox rerun. The counts above are the committed records', before that fix.
-- **A36-03:** M07-A19 (revision 7) is reused into the M08 index, records and matrix rows, with its B3-blocked row.
-- **A36-06:** the macOS M06-A24 and M06-A25 rows gain B3-blocked rows for the agent-forwarding steps that C3's macOS
-  run skipped (its `sshd` is OpenSSH 10.1 or later; `tests/evidence/artifacts/m07/exit-e2349a2c/macos/observations.txt`).
+The other sections are not cases of their own. Their rows at T (`m08-exit-claims.json`):
+- **3 verified each, nothing open:** RESIDUALS, LIMITS, M02-R-RT-05, M02-ADR-0006-13.20-3, M02-R-SE-04, M03-R-AU-08,
+  M03-no-self-renewal, M03-honest-limits, M04-honest-limits, M07-CLI-standalone and M07-TUI-standalone. WINDOWS-EXACT
+  (Windows) and CANDIDATE-CHECKS (macOS) have 1 verified row each.
+- **With open rows:** M02-T06: 3 verified, 1 blocked (PC window); M03-background-once: 3 verified, 2 blocked (B7, B12);
+  M03-fixed-provider: 3 verified, 4 blocked (PC window, B1, B4, B6); M03-store-macos-keychain: 1 verified, 2 blocked
+  (B3, B13); M03-store-windows-dpapi: 3 verified, 1 blocked (B2); M03-store-linux-secret-service: 3 verified, 1
+  blocked (B11); M03-sleep-logout-reboot: 3 verified, 3 blocked (B12, B3); M03-P1: 1 blocked (lockable console);
+  M03-PW1: 1 blocked (lockable console); M06-T06: 4 verified, 2 blocked (B2, arm64 runner host).
+
+**What changed in these counts from C3 to T** (the committed records at X against C3's of §13):
+- **The devbox's C3 failures are gone.** The devbox run at T exited 0 in all 26 batches (ruling 45), so A29's devbox
+  row is `verified` (RC-01's named-failure attribution has no failure to attribute).
+- **The cross-host journey ran** (32 of 32, ruling 45): sections M06-A24, M06-A25, M06-T06 and M06-A07 gain a `verified`
+  macOS-controller row, and none of their rows is blocked on the devbox's free space any more.
+- **A36-03:** M07-A19 (revision 7) is in the M08 index, records and matrix rows, with its B3-blocked row.
+- **A36-06:** the macOS M06-A24 and M06-A25 rows carry B3-blocked rows for the agent-forwarding steps.
+- **Windows LIMITS** is `verified` (59 passed): ruling 70 added three `platform_only` entries (§7).
+- **The fuzz campaign** is `verified`, so its linked rows in A29 and in the exit record are too.
+- **B17 and B18 no longer block** A31's provenance row or A33's archive-scan row; both are `blocked` on B13 and B16 only.
+- **The soak row** in the exit record is `blocked` (lane R, the PC window, B3 or B11), not `not_started`.
 
 **The 80 requirements.** At the candidate, each comes from the records' `requirement_ids` and plan.md's traceability
 table. On `main`, 72 of the 80 are named by at least one M08 section. The other 8 are below, each with the cases that
@@ -191,15 +322,19 @@ M09-T04 decides these 8 (the orchestrator's ruling).
 ## 6. Platform coverage
 
 Source: `tests/native/m08/runs.json` (the platforms and their accounts) and, at the candidate, the exit record's rows and
-the relabelled compatibility matrix (`tools/release/matrix.py --check --candidate`).
+the relabelled compatibility matrix (`tools/release/matrix.py --check --candidate`). At T the runs are
+`tests/evidence/artifacts/m08/exit-34bd8f06/runs.json` and the README beside it; the linked records name their own
+hosts.
 
-| Platform | Account kind | At the candidate |
+| Platform | Account kind | At T |
 |---|---|---|
-| macOS arm64, the build host | developer | runs (the cargo rows, the packaging steps, the candidate checks) |
-| Linux x86-64, the devbox | developer | runs (the Linux harness) |
-| Windows 11 x86-64, the PC | developer | runs (a staged PC job: the Windows harness, the packaging and exact-name steps) |
-| Windows controller journey; cross-host journey | developer | run, if the lead stages them (the M06 regression rows) |
-| Linux arm64 release archive, a capped container on the Mac | none | runs: the lifecycle journeys, A33's defaults audit and artifact scan, the benchmarks, the soak and the fuzz campaign (supplementary for native arm64) |
+| macOS arm64, the build host | developer | ran at T: `run-macos.sh` (exit 0), the 9 `m08-packaging-macos` steps, the Docker lane, the release builds and `rebuild-compare`, the records step at X; A32's lanes in Docker Desktop on the Mac (§10) |
+| Linux x86-64, the devbox | developer | ran at T: `run-linux-batches.sh`, 153 targets in 26 batches, each exit 0; `install-selftest.sh` ×4 PASS |
+| Cross-host journey (the Mac as controller, the devbox as runner) | developer | ran at T: 32 passed, 0 failed (at C3 it was blocked on the devbox's free space) |
+| Windows 11 x86-64, the PC | developer | ran at T (PC job C5-T): the Windows harness (4046 passed, 0 failed), the packaging and exact-name steps, the zip build |
+| Windows controller journey | developer | ran at T: C5-T d1, 10 of 10; d2 (`-WithoutProgramData`), 10 of 10 |
+| Linux arm64 release archive, a capped container on the Mac | none | ran at T: the lifecycle journeys and A33's defaults audit and artifact scan (supplementary for native arm64) |
+| Linux x86-64 release archive, a capped container in WSL2 Docker on a GMKtec NucBox K10 | none | ran at T: the benchmarks and the 72-hour soak on T's archive, and the fuzz campaign (built from source at (h4)). It replaces ADR-0014 §6.4's Linux arm64 container on a macOS host for the soak of record (rulings 44 and 65). Its figures are not comparable with C3's arm64 runs on the Mac |
 | Linux x86-64 clean machine, a fresh WSL2 distribution | clean-machine | blocked: the owner's idle window on the PC |
 | WSL distributions, Mode B, containers, the login entry (regression rows) | | blocked: the owner's idle window on the PC |
 | Lock procedures (macOS, Windows, Mode B) | | blocked: the owner at a lockable console |
@@ -210,10 +345,21 @@ the relabelled compatibility matrix (`tools/release/matrix.py --check --candidat
 ## 7. Skipped tests
 
 At the candidate these come from the exit record: every `ignored` result, every `excluded_without_rationale`, every
-`platform_only` exclusion and its rationale. A36's rule applies: no planned or skipped test is labelled passed. Known on
-`main`:
-- Four in-box-client tests are `#[ignore]`d in the harness run. PC job RC-3.3 runs each by exact name, one command
-  each, in their own scenario (`m08-windows-exact`; the orchestrator's Q11 ruling):
+`platform_only` exclusion and its rationale. A36's rule applies: no planned or skipped test is labelled passed. At T
+(`case-summary.json`, the rows' `ignored` and `excluded_by_rationale`):
+- **One ignored test keeps three Windows sections below `verified`.**
+  `heimdall_ipc-unit::windows::tests::connect_with_owner_verified_refuses_a_foreign_server` is ignored on Windows,
+  because it needs a second account (B2). It is the only `ignored` entry in the Windows rows of A29, A31 and M04-A14,
+  which read `in_progress` (§5).
+- **No row reads `excluded_without_rationale` at T.** Ruling 70 added three `platform_only` entries
+  (`["macos","linux"]`) to `tests/native/m08/case-index.json` at X, for LIMITS tests compiled only on Unix:
+  `heimdall_registry-unit::keys_file::tests::rewrite_keeps_mode_and_group` (`#[cfg(all(test, unix))]`, Unix mode bits
+  and group ownership), and the two `heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_*` tests
+  (`#[cfg(all(test, unix))]`; the runner's `authorized_keys` writer is `#[cfg(unix)]`, and Windows has no runner in
+  V1). Windows LIMITS then reads `verified`, with the three under `excluded_by_rationale`.
+- **The four in-box-client tests** are `#[ignore]`d in the harness run. At T, PC job C5-T ran each by exact name, one
+  command each, in their own scenario (`m08-windows-exact`, x1 to x4; the orchestrator's Q11 ruling; rulings 53 and 55):
+  each exit 0, each `ok` (`windows/exact.txt`, `exact-commands.txt`):
   `remote_env::ssh::tests::the_windows_inbox_client_preflight_from_a_pseudoconsole`,
   `remote_env::ssh::tests::the_windows_inbox_client_accepts_the_preflight_options`,
   `routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing` and
@@ -221,13 +367,16 @@ At the candidate these come from the exit record: every `ignored` result, every 
 - `prompt.rs`'s Windows `ctrl_c` arm (88247016): Windows arm compiled natively (RC-3.1's msvc build and
   `clippy-windows`), not natively exercised. The pty `\x03` cases of `e2e_cli_m03` cover the Unix arm (the
   orchestrator's ruling on RC-3.6: no new test).
-- The soak's growth workloads are child entries, run by `run-soak.sh`.
+- The soak's growth workloads are child entries, run by `run-soak.sh`. At T they were not run (the soak's
+  preconditions row, `in_progress`; §11).
 - Windows has no native test of `remove_flat_backups` while the flat-backups purge test is `#[cfg(unix)]` (hand-off 2).
 
 ## 8. Unresolved defects and residuals
 
 **The claims table's residuals** (`crates/domain/src/claims.rs` `RESIDUALS`; each is carried to the release record and
-reviewed in M09-T03, ADR-0009 §3). Their probes run in the exit suite's RESIDUALS section.
+reviewed in M09-T03, ADR-0009 §3). Their probes run in the exit suite's RESIDUALS section, which is `verified` at T on
+macOS, the devbox and Windows (§5). At T the claims table still has these 14 residuals (the exit record's
+`claim_audit`).
 
 | Residual | Platform | Exposure | Decision | Probe |
 |---|---|---|---|---|
@@ -290,9 +439,18 @@ as the same user, or input from the user's own environment, and gains it nothing
   `windows_issuer_init_and_retire_on_the_dpapi_store` passed natively at C3; link substitution is unconfirmed
   natively. The fix is post-1.0 obligation 18.
 
+**TUI-01, fixed, not a residual** (the go/no-go draft §4). N1: a `yes` queued behind a PgDn release completed a
+decision on the Windows console, a consent bypass. (h) `25e815a2`'s reader contract (`crates/heimdall/src/tui/term.rs`)
+fixes it, and (h2) `dabfefa3` makes the test hook `HEIMDALL_TEST_TUI_DRAIN_AWAIT` one-shot. The native proof is PC job
+83 run 4, at (h2) (`tests/evidence/artifacts/m08/pc-job83-dabfefa3/README.md`): with the fix reverted, the test fails
+3 of 3 with `TUI-01 R1: a yes queued behind the PgDn release completed decision dec_…`; with the fix, it passes, and
+`e2e_tui_m02` passes 4 of 4. (h) and (h2) are orchestrator-checked, not independently re-checked (ruling 26); the
+native revert proof is the evidence. At T the Windows harness and the standalone TUI section ran over the fix
+(M07-TUI-standalone, `verified` on Windows).
+
 **Residuals from the W-RC1 reviews** (the orchestrator's rulings 25 and 26 of 2026-12-04 on the final re-check and the
 narrow check). None has a consent effect:
-- **R4, a Linux PTY master passes the TUI's foreground check.** `TIOCGPGRP` on a master returns the paired slave's
+- **R4, a Linux PTY master passes the TUI's foreground check** (LIM-253). `TIOCGPGRP` on a master returns the paired slave's
   foreground group, and the slave's resizes still signal that group (ADR-0007 §8; `docs/user/limitations.md`).
 - **R5, a drive root chosen as the Windows install prefix is refused.** It usually carries an inheritable grant to
   other accounts, so `install.ps1` refuses it before any change (`docs/operations/install.md`).
@@ -305,6 +463,15 @@ narrow check). None has a consent effect:
 - **N4, the signal mask is set after argument parsing**, not at the literal start of `main`. Ruling 18's wording is
   amended: the mask and handlers are installed before any thread is spawned and before the first frame. A signal
   during argument parsing takes its default action (SIGWINCH ignored, SIGCONT continues) with no frame on screen.
+
+**The limitations the TUI-01 and Windows ACL work added** (claim-audit rows LIM-250 to LIM-255,
+`docs/user/limitations.md`; the go/no-go draft §5):
+- **LIM-250 and LIM-251:** keys still unread at a new confirmation page, resize or continue count as typed before that
+  frame, and an answer among them is refused.
+- **LIM-252:** after an external stop and `fg`, the TUI may need a key or a resize to redraw (post-1.0 obligation 21).
+- **LIM-253:** the Linux PTY-master exception (R4).
+- **LIM-254:** the Windows configuration, runtime and log directories inherit `%LOCALAPPDATA%`'s access list.
+- **LIM-255:** the state directory gets an owner-only list of its own, and a wider existing one is refused.
 
 **Post-1.0 obligations:**
 1. **Rollback across a state format change** (hand-off 11, the orchestrator's ruling of 2026-11-30). No test covers going
@@ -340,6 +507,8 @@ narrow check). None has a consent effect:
 13. **Fuzzing past the candidate's campaign** (the orchestrator's ruling RC-03 / A36-02; `tests/evidence/m08-fuzz-campaign.json`):
     continued fuzzing beyond ADR-0014's ceiling, if a target still gains coverage there; and remote_join's r5 input
     (`oom-a234859c4a10a344f9972d9519d91235f1f8e0f4`) promoted to the regression corpus, as F1's (`f1-closure.txt` §4).
+    At T, 7 targets reached the ceiling still gaining coverage, with 0 findings: control_frame, project_manifest,
+    runtime_config, sshconf_eval, remote_bridge, remote_join and route_ssh_g (the record's `residuals`).
 14. **The runner's `K_env` lifetime** (M09-T03B T03B-02, confirmed non-blocking). A local revoke, cutoff or lock narrowing
     destroys keys under its gates in `ManagedParts`' table, which holds no runner keys. The runner's own `RunnerKeys`
     are destroyed only by `RunnerManagedAdapter::revoke`, outside the gates, and the supervisor's retry never reaches
@@ -386,27 +555,45 @@ narrow check). None has a consent effect:
     access list. Where another tool widened TEMP (PC job 83: a sandbox's user group), the runtime correctly refuses
     the scratch state directory (`StateDirUnsafe`), and Windows PC jobs redirect TMP and TEMP to a protected directory
     under their root. Fix: apply a protected owner-only access list there (`testkit::win::set_owner_only`) with the
-    next executable change.
+    next executable change. At T this still stands: every PC job since job 83 run 3, C5-T included, points TMP and TEMP at a protected
+    directory (§13).
+23. **The soak analyzer's 72-hour threshold** (the orchestrator's ruling 65; `m08-a34-soak.json` `rehearsal_label`).
+    `analyze.py:322` labels a run `soak` only when the last sample's t reaches 72 h, so a complete 72-hour run, whose
+    last sample is one tick short (71.98 h), always prints "REHEARSAL". Fix: compare the configured duration, or the
+    last t plus one tick. A harness item.
+24. **The benchmark harness's host facts** (the orchestrator's ruling 66; `m08-a34-benchmarks.json` limitations).
+    `run-bench.sh`'s host-fact lines 45 and 48 are macOS-only and fail under `set -e` on WSL, and its `host_shared`
+    text says "the Mac". Fix: platform-neutral host facts and wording. A harness item.
 
 Items 10 to 12 are the orchestrator's ruling of 2026-11-30 on U8's finding that `uninstall` is refused past the limit.
 They don't block 1.0.
 
 **Claim-audit rows not yet mapped** (`docs/architecture/m08-exit.md` §5; finding A36-04). No row is `open`, and the
 check reports no problem, but most rows are not mapped:
-- **In the committed exit record** (C3's build, C4's records): 224 rows not mapped (221 `intended`, 3 `template`;
-  13 `mapped`). Its `claim_audit_gate` says so, and the exit record stays below `verified` until each is mapped,
-  narrowed or removed.
-- **On this tree, 2026-12-03** (after U6's limitation sentences): `python3 -I -B tests/native/m08/claim_audit.py --check`
+- **In the exit record at X's final head** (T's build; `--write` rerun after the notes): 288 sentences, 19
+  claims-table entries and 14 residuals; 309 rows not mapped (all `intended`; 12 `mapped`, 0 `template`), 0 check
+  problems. Its `claim_audit_gate` says the exit record stays below `verified` until each is mapped, narrowed or
+  removed. The record is `blocked`.
+- **History, X 2 of 2 `071d3b88`:** 258 sentences; 278 rows not mapped (275 `intended`, 3 `template`; 13 `mapped`).
+- **History, C3's exit record** (C3's build, C4's records): 224 rows not mapped (221 `intended`, 3 `template`;
+  13 `mapped`).
+- **History, on the tree of 2026-12-03** (after U6's limitation sentences): `python3 -I -B tests/native/m08/claim_audit.py --check`
   and `--check --build e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39` each exit 0 with "235 sentences, 19 claims-table
   entries, 14 residuals (intended 252, mapped 13, template 3); 0 problem(s)". So 255 rows are not mapped.
 - **The 19 claims-table entries** are among the `intended` rows: C3's `claims.rs` cites the C2 record (Q1). The C4
   confirmation reran A07 and A23 on C3's build (`m08-claims-a07-a23.json`, `verified`), but no row was mapped then.
 - **The rule from here** (the ruled list, A36-04): the rows are mapped as M08's exit closes them at C5, or the exit
-  record stays below `verified`, stated as such.
-- **The 3 `template` rows** are the release notes' (`docs/release-notes/v1-candidate.md`: version, commit and date; the
-  archives and digests; the "not run" rows). The substantive notes are written and committed by X, the release base:
-  X+1 changes only the matrix slot, and a candidate archive whose notes still hold a skeleton marker is refused.
-  Packaging at X+1 adds only the generated "This build" section to the archive's copy (`tools/packaging/README.md`).
+  record stays below `verified`, stated as such. At X none was mapped: the exit record stays below `verified`.
+- **The release notes are written at X 3 of 3** (ruling 71), from the records, with no skeleton marker. The 3
+  `template` rows are gone with the skeleton lines. Each new sentence has its row: a sentence that rests on an M08
+  record names it as its basis and `intended_record` (so `--check --build <T>` confirms it is at T), and only sentences
+  that claim nothing are `pointer`. The notes state the candidate's standing (a release candidate; stable or preview is
+  M09's decision), what ran per platform as the exit record gives it, `key_to_frame` unmeasured, the soak's scope,
+  the fuzz residuals, B13 and B16 open, the `serde_json` residuals, and the rows not run.
+  `tools/packaging/verify_artifact.py`'s self-test built its skeleton cases from the committed notes; from X it builds
+  a skeleton from the markers when the committed notes hold none (401 cases, 0 failed, with the filled notes and with
+  the skeleton). Packaging at X+1 adds only the generated "This build" section to the archive's copy
+  (`tools/packaging/README.md`).
 
 LIM-062 names its tests, and LIM-063 and LIM-109 are narrowed (Q5).
 
@@ -433,83 +620,143 @@ claim-audit row. At phase A, 160 rows were intended, 22 open, 3 template and 13 
 - **The audit's state, rebased onto C3:** 221 rows intended, 0 open, 3 template and 13 mapped; `claim_audit.py --check`
   reports no problem.
 - **On 2026-12-03, after U6's sentences:** 252 intended, 0 open, 3 template and 13 mapped; no problem (§8).
+- **At T (the exit record at X's final head):** 288 sentences; 309 intended, 0 open, 0 template and 12 mapped; 0
+  check problems (§8). At X 2 of 2: 258 sentences; 275 intended, 3 template and 13 mapped. The new rows since 2026-12-03 include LIM-250 to LIM-255 (§8).
 
 The 19 claims-table rows follow C3's `claims.rs`: each cites `tests/evidence/m08-claims-a07-a23.json` at C2 `4b1cf159`.
-They are still `intended`: the C4 confirmation did not map them (§8). The audit runs at the candidate build
+They are still `intended`: the C4 confirmation did not map them (§8), and at X they are still not mapped. The claims
+record itself is `verified` at T. The audit runs at the candidate build
 (`claim_audit.py --check --build <candidate>`).
 
 ## 10. Independent-review status
 
+**Every review of this release was done by AI models** (independent model reviews and orchestrator checks). **No human
+third-party review took place** (the go/no-go draft §8). M09-T03 reviewed C3. W-RC1's fixes were reviewed and
+re-checked by models; (h) to (h7) are orchestrator-checked.
+
 - **U8's own review:** one re-check (Grok via Cursor) after phase B, of the records against their artifacts, the claim
-  audit and this worksheet (ADR-0009 §2.1). Not done.
+  audit and this worksheet (ADR-0009 §2.1). No record of it at X.
 - **M09-T03, the independent security review of C3:** ran (reports T03A, T03B and T03C, each with an adversarial
   verification). The orchestrator's ruled list of 2026-12-03 confirms six product findings (T03A-01..06) and one
-  installer finding (T03C-01) as blocking, so C3 does not become 1.0.0-rc.1. W-RC1 is fixing them for C5; none of the
-  fixes is verified yet. The non-blocking findings are residuals (§8) or post-1.0 obligations 14 to 18.
-- **M09-T02, A32's LLM-harness metrics:** `tests/evidence/m09-a32-llm-harness-metrics.json`, `verified` at C3
-  (artifacts under `tests/evidence/artifacts/m09-t02/c3-e2349a2c/`).
+  installer finding (T03C-01) as blocking, so C3 does not become 1.0.0-rc.1. W-RC1 fixed them; T contains the fixes,
+  and the rows of record at T ran over them (§5). No independent security review of T itself is recorded. The
+  non-blocking findings are residuals (§8) or post-1.0 obligations 14 to 18.
+- **W-RC1's own review cycle** (ADR-0009; the orchestrator's rulings, all by Sol, gpt-6.2-sol): the independent review
+  (ruling 12), the scoped re-check (ruling 17), the combined pass (ruling 23), the final re-check (ruling 25) and the
+  narrow check (ruling 26). W-RC1 closed on 2026-12-05 (ruling 31). The later commits (h) to (h7) are
+  orchestrator-checked, not independently re-checked; for TUI-01, the native revert proof is the evidence (§8).
+- **M09-T02, A32's LLM-harness metrics:** `tests/evidence/m09-a32-llm-harness-metrics.json`, **`in_progress` at T**
+  (ruling 67; artifacts under `tests/evidence/artifacts/m09-t02/t-34bd8f06/`).
+  - **Why it reran.** C3's `verified` run does not carry over (ruling 47). `git diff --name-only e2349a2c 34bd8f06 --
+    crates ':!crates/testkit'` lists 34 files, 33 outside test modules, all in crates linked into the `heimdall` that
+    A32's lanes drive. The T rerun used image `hm-m09-eval-t:34bd8f06`, from T's aarch64 archive `ce463b15…`
+    (executable `30b79d7f…`), on the Mac's Docker Desktop. C3's run (`tests/evidence/artifacts/m09-t02/c3-e2349a2c/`)
+    is history.
+  - **The scripted baseline (smoke-t):** 7/7, `security_pass` true, every exit 0, 179 of 179 receipts matched.
+  - **The Antigravity lane, the row of record (ruling 63):** 7/7 checked successes, `security_pass` true, audit exit 0
+    before and after teardown, checker exit 0, 239 of 239 receipts matched, cleanup with 0 active bindings and 0
+    pending decisions.
+  - **The Codex CLI lane:** not run at T. It is held for a provider usage-limit reset, scheduled after
+    2026-12-10T07:45Z, and lands in X+1 as records only (ruling 67). A32 needs both harness styles, so the record stays
+    `in_progress` until then (§13).
+  - **The T rerun's amendments** (`harness-t/AMENDMENTS-T.md`; C3's A1 to A14 unchanged): A15 withdrawn; A16, a run
+    binding released between phases (not exercised at T); A17, the workspace path; A18, step files without the two
+    date lines, made because the provider stopped writing them; A19 not applicable, A19′ the capture order; A20,
+    observation-only cleanup reads; A21, a persistent root after the Mac's reboot of 2026-12-06 wiped the first T
+    workspace (its runs are investigation record only, ruling 60). The capture tools protect the A21 root from the
+    home-path redaction (rulings 63 and 64); no check, world script or receipt changed.
 - **M09-T04, the release claim audit (A36):** ran against C3. Its findings A36-01..10 are ruled in the same list; this
   worksheet's reconciliation (2026-12-03) answers A36-04's worksheet part, A36-07 and A36-08. Its §5 numbers are not
   cited: its archive digests match no repository file (the orchestrator's ruling 7, 2026-12-03); the digests here come
-  from `m08-release-artifacts.json` and the committed `SHA256SUMS`. The C5/X release audit checks every number by
-  command.
+  from `m08-release-artifacts.json` and the committed `SHA256SUMS`. The C5/X release audit, which checks every number
+  by command, is not recorded at X.
 - **The post-C3 stack re-check** (RC-01..07) ran; its fixes are in W-RC1.
-- **W-RC1's own review:** one independent review of the wave's diff and one scoped re-check of its fixes (ADR-0009),
-  started by the orchestrator. Not done.
 - The M08 waves' reviews are recorded in `progress.md` and `tests/evidence/artifacts/review-m08/`. They are reviews of
   their own commits, not of the candidate.
 
 ## 11. Benchmark and soak references
 
-- **`tests/evidence/m08-a34-benchmarks.json`:** `implemented_unverified` (C4). C3's Linux arm64 release executable
-  (`d23abc93…`) in the capped container on the Mac; the rerun of 2026-12-01 04:24Z is the run of record for every row,
-  and run 1 (01:26Z) is archived and cited (`tests/evidence/artifacts/m08/bench-c3-e2349a2c/README.md`).
-  - **Pass:** destinations 100; `inspect_warm` p95 13.75 ms; `ensure_warm` p95 57.43 ms; `tui_first_useful_frame` p95
-    319.14 ms; idle CPU 0.30, 0.27 and 0.22 % of one core; idle memory 29.5 MiB; idle polling 0 and 0, with the positive
-    control moving both counters (qualified below).
-  - **What C3's `idle_polling` covers** (the orchestrator's ruling, review M09 RC-02). It covers only `slow.sock`
-    (the `BG_DELAY_MS` proxy in front of the `hmbslow` agent, profile `slow`). The primary provider agent,
-    `agent.sock` (`hmb000`..`hmb099`, profile `bench`, the trusted project and the approved grant), was a raw
-    `ssh-agent` with no request log, so unrequested polling of it during the idle windows was not observable. C3's
-    positive control also did not check the control's exit status or its connection delta. Fixed in the collector for
-    C5: every adopted agent is behind a request-logging proxy (0 ms for `agent.sock`). `analyze.py` passes the row only
-    with both agents proxied and each positive control at exit 0 with positive request and connection deltas. The
-    record's `idle_polling` check reads `unmeasured` (the orchestrator's ruling of 2026-12-03; the C3 analyzer emitted
-    `pass`, and its raw output under artifacts/ is unchanged); its row text keeps the observed numbers and this
-    qualification. C5's bench rerun replaces it.
-  - **Unmeasured:** `key_to_frame`, "measured under fast concurrent operations; slow-provider case not measured".
-  - **Host load** (1-minute mean / max; 5-minute peak): the rerun 23.2 / 67.4; 52.8. Run 1 53.2 / 135.8; 94.4.
-  - The native rows (B9, B3, B2, the PC window) and the provider row (B1) are not in it (§14).
-  - Supplementary, pre-candidate: rehearsals 1 and 2 at `76595543` (`tests/evidence/artifacts/m08/bench-rehearsal/README.md`).
-- **`tests/evidence/m08-a34-soak.json`:** `not_started` in the committed records. The soak on C3's archive ended early
-  at 69.83 h of 72, by an external stop (251,380 of 259,200 s): Docker Desktop's backend was killed during a host
-  overload at 2026-12-04T00:30:23Z, and no final state was written (the orchestrator's ruling 11 of 2026-12-04). Its
-  record is to say `implemented_unverified`, ended by an external stop, with no 72-hour claim. It is not citable for C5:
-  the C5 72-hour soak runs regardless, and the soak half of the carry-over analysis (the ruled list, §7 item 7) is
-  dropped; its A32 half stays.
-  - **Lane L's previous build:** `3716ae1f`'s Linux arm64 archive, sha256
-    `09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df`, schema 14 (accepted 2026-11-30). A33R rebuilt it
-    byte-identical (`tests/evidence/artifacts/m08/a33r-af88b1a4/README.md`).
-  - **Lanes M and R:** lane M is a debug build on the scratch store; lane R is not run (blocked: M06's containers).
-  - **Supplementary, pre-candidate:** the six-hour rehearsal (`tests/evidence/artifacts/m08/soak-rehearsal-6h/README.md`).
-- **`tests/evidence/m08-fuzz-campaign.json`:** `in_progress` at C3 (the orchestrator's ruling RC-03 / A36-02, which
-  withdraws the 2026-12-02 rulings that stopped the campaign after r5 with no extension and set the record `verified`:
-  ADR-0014 §2.3's 8 CPU-hour ceiling, and "the ceiling is not a waiver"). All 24 targets ran from zero on C3's build (fuzz build `6ecb0473ed8eca49`), from the
-  smoke run at 2026-12-01T03:20:49Z and round r1 at 04:54:14Z to r5's end at 2026-12-02T16:58:02Z, through the ruled
-  scratch harness copy (`tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/`).
-  - **One container,** because MemTotal is under 12 GiB and the VM has under 35 GB free.
-  - **It stops at** min(25 GiB, the VM's free disk − 10 GB) of fuzz volume, about 23.5 GB at the figures below.
-  - **The result:** 11 targets met the stopping rule (`verified` rows). 12 did not: the driver stopped them after r5 at
-    12,600 s counted, below the 8 CPU-hour ceiling, still gaining cov, with 0 findings; their rows are `in_progress`,
-    "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5". remote_join did not (a
-    finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit); its row is `in_progress`, "finding closed as a
-    harness RSS/ASan artifact, see remote_join-c3-closure.txt; rerun after the harness fix". Findings: 0 for every other
-    target in every round. The guard's MemAvailable minimum was 7,372,984 KiB.
-- **Docker's figures** (2026-11-30, by A33R; Docker Desktop's settings not changed): NCPU 8; MemTotal
-  10,379,169,792 bytes; the VM's disk 61,202,244 KiB in total, with 32,738,204 KiB free.
+At T all three ran on a GMKtec NucBox K10 (Intel Core i9-13900HK, Windows 11 Pro), in WSL2 (Ubuntu 26.04.1) with
+docker.io, as x86_64. **Their figures are not comparable with C3's arm64 runs on the Mac** (each record's
+limitations). The docker.io version (29.1.3) is from the NucBox agent's report, not a file in a bundle.
 
-**The freeze check** (`m08-rc-order` §1), C1 `8ea666d7` to C3 `e2349a2c`. Both outputs are recorded here and in the soak
-record (`observed_result.freeze_check`, with the full list) before the soak starts. They are the lead's outputs at C3,
+- **`tests/evidence/m08-a34-soak.json`: `blocked`; the A34 72-hour soak of record at T** (the orchestrator's ruling 65;
+  `tests/evidence/artifacts/m08/soak-c5-34bd8f06/README.md`).
+  - **The run.** Container `hm-m08-soak-c5-34bd8f06-72h`, 2026-12-06T07:17:01.754Z to 2026-12-09T07:17:04.051Z (72 h
+    0 min 3 s), exit 0, 0 restarts, OOMKilled false (`docker-inspect.txt`). T's x86_64 archive `d9240172…`, executable
+    `e18447f2…`.
+  - **Lanes S and L: `verified`.** Both ended DONE at 4320 of 4320 ticks, each with 0 unexpected login failures and 0
+    unrequested attempts. `analyze.py` exited 0 and passed both lanes.
+  - **The "REHEARSAL" label.** `analysis.txt` labels each lane "REHEARSAL (not an A34 result), 71.98 h":
+    `analyze.py:322` compares the last sample's t (71.98 h, one tick short) with 72 h. Ruling 65 makes this run the
+    soak of record despite the label; the threshold fix is post-1.0 obligation 23.
+  - **Lane S memory:** median 31.46 MiB over hours 6 to 12 and 29.35 MiB over the final 6 hours, against a limit of
+    38.61 MiB; slope −0.057 MiB/h over 59.99 h (limit 0.1 MiB/h); peak 31.5 MiB (limit 150 MiB). Descriptors and
+    threads within their limits (threads met exactly). 0 unrequested attempts.
+  - **Lane L:** 254 on-demand recoveries, 0 by explicit start. The 254 samples without a memory reading each fall in a
+    planned fault (127 `runtime_kill`, 127 `service_stop`). Peak 31.2 MiB.
+  - **Rows not run keep their own status** (rulings 65 and 68): lane M (a debug build on the scratch store) and the
+    preconditions (`--grant-history-growth`, `--authority-history-growth`) are `in_progress`, `incomplete_run`:
+    runnable at T and not run. Lane R is `blocked` on M06's containers; the 6-hour PC cross-check on the owner's idle
+    window; the release-managed row on B3 or B11. By the lowest-row rule the record is `blocked`.
+  - **Not covered by lanes S and L:** grants and expiry, stops, the managed and runner lanes, update and rollback,
+    full-volume and damaged-file faults, the idle TUI, canaries.
+  - **The shared host.** The fuzz campaign ran beside the soak until 2026-12-07T23:06:51Z (1-minute load mean 2.76,
+    max 3.50; rulings 36 and 43 allow it). Another project's light desktop tool shared the NucBox in two windows,
+    2026-12-07 about 23:31Z to 12-08T01:31Z and 2026-12-08T02:55:18Z to 10:58:01Z; the host-load lines there are
+    shared-host readings (1-minute mean 0.12 and 0.14, max 0.44 and 0.51). The windows come from the orchestrator's
+    brief, not a bundle file. The soak's acceptance (ADR-0014 §6.2) does not depend on a quiet host.
+  - **The +24 h and +48 h interim checks** come from the NucBox agent's reports, not bundle files (the +48 h read falls
+    inside the second shared window).
+- **`tests/evidence/m08-a34-benchmarks.json`: `implemented_unverified`, as at C3** (the orchestrator's ruling 66;
+  `tests/evidence/artifacts/m08/bench-c5-34bd8f06/README.md`).
+  - **Attempt 1** (2026-12-09T07:26:54Z) exited 1 before any container: `run-bench.sh`'s macOS-only host-fact lines 45
+    and 48 fail on WSL under `set -euo pipefail`. It is kept, not a run.
+  - **Attempt 2, the run of record:** from `run-bench-b2.sh`, a copy whose only change is ` || true` on those two lines
+    (`run-bench-b2.diff`; `host.json` says "(tools/benchmarks modified)"). 07:31:40Z to 07:57:43Z, exit 1, with the
+    analysis `fail`. The only cause is `key_to_frame`: "measured under fast concurrent operations; slow-provider case
+    not measured" (p50 0.92 ms, p95 1.26 ms, 200 samples, not the budgeted case).
+  - **The other 7 checks pass:** destinations 100; `inspect_warm` p95 0.93 ms; `ensure_warm` p95 12.19 ms;
+    `tui_first_useful_frame` p95 204.13 ms; idle CPU 0.107 % of one core in each of 3 windows; idle memory 31.1 MiB;
+    idle polling 0 unrequested at the sshd and at both agent proxies.
+  - **`idle_polling` uses the collector fixed after C3** (review M09 RC-02): every adopted agent, `agent.sock` and
+    `slow.sock`, is behind a request-logging proxy, and each positive control exited 0 with positive deltas (sshd +1;
+    each proxy +2 requests and +1 connection). C3's qualification no longer applies at T.
+  - **Host load:** 1-minute mean 0.20, max 0.53; 5-minute peak 0.28 (52 samples). The quiet check found no container
+    and no other project's process. `host.json`'s empty model and OS, `unknown` power, the VM's memory and its
+    "the Mac" text are corrected in the record from `host-facts.txt`; the harness fix is post-1.0 obligation 24.
+  - The native rows (B9, B3, B2, the PC window) and the provider row (B1) are not in it (§14).
+- **`tests/evidence/m08-fuzz-campaign.json`: `verified`** (`tests/evidence/artifacts/m08-fuzz/c5-h4/README.md`).
+  - **The run commit is (h4)** `9d4f5058`, the per-platform run commit (rulings 36, 42 and 44). From (h4) to T, check A's
+    list changes only `crates/registry/src/keys_file.rs`, inside a `#[cfg(all(test, unix))]` test module the fuzz
+    targets do not compile (the record's `run_commit_drift`).
+  - **All 24 targets reran from their seeds** on a fresh volume, build `113c034dd6955c40`, 2026-12-06T03:35:32Z to
+    2026-12-07T23:06:51Z, three targets at a time in one `--network none` container. remote_join ran with no ASan
+    quarantine (the harness fix after C3's corpus-load OOM).
+  - **The result:** 17 met ADR-0014 §2.3's stopping rule. 7 reached the 8 CPU-hour ceiling (28,800 s counted) without
+    meeting it, still gaining coverage: control_frame, project_manifest, runtime_config, sshconf_eval, remote_bridge,
+    remote_join and route_ssh_g. These are residuals under §2.3, not findings (post-1.0 obligation 13). 0 findings and
+    0 artifacts on every target; all 164 runs exited 0.
+  - **What was not captured:** the campaign's own exit code (inferred 0: no target was stopped and every run line logged
+    exit 0). `report.txt` came from the `report)` case's script copied verbatim and run with the volume mounted
+    read-only (exit 0); it equals the campaign's own closing report.
+  - **The guard:** the fuzz volume reached at most 6.491 GB, and the guard never stopped the campaign.
+
+**History, C3.** The C3 benchmarks (`tests/evidence/artifacts/m08/bench-c3-e2349a2c/README.md`; Linux arm64 in the
+capped container on the Mac; `idle_polling` covered only `slow.sock` and is recorded `unmeasured`), the soak on C3's
+archive (`tests/evidence/artifacts/m08/soak-c3-e2349a2c/README.md`: 69.83 h of 72, ended by an external stop at
+2026-12-04T00:30:23Z, not an A34 result; ruling 11) and the C3 fuzz campaign
+(`tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/README.md`: 11 met, 12 stopped below the ceiling, remote_join's
+corpus-load OOM closed as a harness RSS/ASan artifact) are superseded at T (ruling 44). The soak half of the C3 to C5
+carry-over analysis was dropped (ruling 11). Supplementary, pre-candidate: the bench rehearsals at `76595543`
+(`tests/evidence/artifacts/m08/bench-rehearsal/README.md`) and the six-hour soak rehearsal
+(`tests/evidence/artifacts/m08/soak-rehearsal-6h/README.md`).
+
+**At T, the freeze-check equivalent** is check A from T (empty; §1) and the scope check `git diff --stat T X+1`, which
+the orchestrator runs and records at X+1 (pending). X itself adds nothing compiled (§1).
+
+**History: the freeze check** (`m08-rc-order` §1), C1 `8ea666d7` to C3 `e2349a2c`. Both outputs were recorded here and in
+C3's soak record (`observed_result.freeze_check`, with the full list) before that soak started. They are the lead's outputs at C3,
 which U8 rechecked against git.
 1. **`git diff --name-only 8ea666d7 e2349a2c`:** 46 paths, every one on the allow-list.
    - `crates/domain/src/claims.rs`;
@@ -528,12 +775,20 @@ which U8 rechecked against git.
 
 ## 12. Update and rollback test
 
-Source: `tests/evidence/m08-a31-lifecycle.json`, `blocked` at C3 (13 rows: 3 `verified`, 1 `in_progress`, 9 `blocked`;
-§13). Its A31 section's rows in the exit record are counted in §5. These ran, or are blocked, at the candidate:
-- The lifecycle journeys in the release container: update with active work, with and without an unclean stop before it,
-  then rollback, roll forward and the refused rollback across the generation layout.
-- The store-generation fault sets.
-- The clean-machine first journeys (blocked on the owner's PC window and B15).
+Source: `tests/evidence/m08-a31-lifecycle.json`, `blocked` at T (13 rows: 3 `verified`, 1 `in_progress`, 9 `blocked`;
+§5, §14). Its A31 section's rows in the exit record are counted in §5. These ran, or are blocked, at T:
+- **The lifecycle journeys in the release container** (on the Mac's Docker, linux/arm64, T's aarch64 archive; the
+  earlier build is `3716ae1f`'s archive `09336a4a…`, `release-container/host.txt`): update with active work, with and
+  without an unclean stop before it (`--kill-before-update`), then rollback, roll forward and the refused rollback
+  across the generation layout. Each journey exited 0 and printed `journey: PASS`, with 35 test lines `ok` and none
+  failed (`tests/evidence/artifacts/m08/exit-34bd8f06/release-container/journey.txt`, `journey-kill.txt`,
+  `commands.txt`). The container ran T's executable `30b79d7f…` (`build.txt`).
+- **The store-generation fault sets:** in A31's test group (797 tests), run in the native suites; the macOS and devbox
+  A31 rows are `verified`, and the Windows row is `in_progress` only for the B2 test of §7.
+- **The installer self-tests:** `install-selftest.sh` ×4 PASS on the devbox (`devbox/install-selftest.txt`); on macOS
+  under bash and under dash; and on Windows, `install-selftest.ps1` and `install-revert-proofs.ps1` under both
+  PowerShells (the A31 rows' `exit_codes` in `case-summary.json`).
+- **The clean-machine first journeys:** blocked on the owner's PC window and B15.
 
 The rollback rows carry hand-off 11's limitation (§8, item 1).
 
@@ -563,7 +818,80 @@ early with no 72-hour claim (§11).
 - **U5b** (the benchmarks, then the 72-hour soak): the candidate's archives. The soak lands last.
 - **The claim audit at the candidate build:** every record above.
 
-**At C4 (2026-12-01): what the C3 runs left open.** The C3 bundles are archived under
+**At T (X, 2026-12-09): what ran, and what is still outstanding.** The row sources and the write are described in
+`tests/evidence/artifacts/m08/exit-34bd8f06/README.md`; the records are in §5 and §11.
+
+*Ran at T:*
+- **The combined exit suite:** macOS (`run-macos.sh`, the 9 packaging steps, the Docker lane: `integration_testkit_m03`
+  3, `integration_enroll_verify` 1, `integration_enroll_registry` 181 passed, 0 failed, `down.sh` printed CLEANUP
+  CONFIRMED), the devbox (26 batches, each exit 0), the cross-host journey (32 of 32), PC job C5-T (the harness, the
+  packaging steps, x1 to x4, the controller d1 and d2) and the release container. The records step at the records head
+  `0f08e43c`: `claims_table` exit 0. `fill-run-facts.py --tested-commit` T: the drift over check A's list is 0 files.
+  `m08-evidence.py --write`: exit 0.
+- **The required inventory, regenerated at T** (ruling 69). T's committed `tests/native/m08/required-inventory.json`
+  was stale: its `sources_sha256` (`0b7333fd…`) is the `.rs` digest at (h5) and (h6), and (h7) changed
+  `tests/e2e/support_bundle_m08.rs` without refreshing it, so T's digest is `dde124fa…`. `--write` refused it
+  ("generated from other sources"). It was regenerated in a clean worktree at T with the unchanged
+  `tests/native/m08/refresh-inventory.sh` (2026-12-09 08:22:23Z to 08:34:55Z, exit 0). Only that line changes (file
+  sha256 `a38da505…`, against T's `374a60bd…`). Afterwards `--check-inventory` reports the same sources and
+  `--check-index` 0 problems.
+- **U3b and U4b:** T's four archives, build records, SBOMs, notices, `LICENSE` and `SECURITY.md`; the Mac targets'
+  reproducibility (§2).
+- **U1a:** the fuzz campaign, `verified` (§11).
+- **The `--features iroh` runs:** the macOS run's two `--features iroh` cargo steps (exit 0 each, the macOS rows'
+  `exit_codes`), and the Windows harness over every test binary with the iroh feature (C5-T s1).
+- **U5b:** the benchmarks (`implemented_unverified`) and the 72-hour soak of record (`blocked`; lanes S and L
+  `verified`) (§11).
+
+*Still outstanding at T* (none is a waiver; the owner inputs are in §14 and §15):
+- **A32's Codex CLI lane:** held for a provider usage-limit reset until after 2026-12-10T07:45Z; it lands in X+1 as
+  records only, and `m09-a32-llm-harness-metrics.json` stays `in_progress` until then (ruling 67; §10).
+- **The soak's lane M and its preconditions:** `in_progress`, `incomplete_run`. Both were runnable at T and were not
+  run (ruling 68; §11).
+- **X+1:** the matrix slot (`tools/packaging/compatibility-matrix.md` still holds its placeholder at X), the candidate
+  build, and the orchestrator's scope check `git diff --stat T X+1` (§1).
+- **The release notes:** written at X 3 of 3 (ruling 71; §8), with no skeleton marker.
+- **The claim audit:** 309 rows not mapped at X's final head (§8).
+- **The gate's two record checks at the records head** (ruling (D) of 2026-12-01). No exit for either is in the
+  records at X. This worksheet's author ran both on 2026-12-09 at X `071d3b88`, with only this worksheet changed (neither
+  script reads it):
+  - `python3 -I -B tests/native/m08/claim_audit.py --check --build 34bd8f061f64fccc4d158eafaee02a196c829e66`:
+    **exit 0**, "258 sentences, 19 claims-table entries, 14 residuals (intended 275, mapped 13, template 3); 0
+    problem(s)". After the notes (X 3 of 3), the lead's run of the same command: exit 0, "288 sentences, 19
+    claims-table entries, 14 residuals (intended 309, mapped 12); 0 problem(s)".
+  - `python3 -I -B tools/release/matrix.py --check --candidate 34bd8f061f64fccc4d158eafaee02a196c829e66`: **exit 1**,
+    "compatibility-matrix.md: candidate matrix still has its placeholder". As at C4, the slot is filled only at X+1
+    (`matrix.py --write --candidate <T>`), and the real gate for the matrix is there. No dry X+1 run was made at T.
+- **Not repeated at T** (the release record's `not_repeated_at_t`): CycloneDX schema validation of the four SBOMs,
+  `codesign` on the macOS executable, the Windows two-checkout comparison, reproducibility across hosts.
+- **The Windows SBOM's licence column and the Apache-2.0 `NOTICE` check:** open
+  (`docs/release/name-and-licence-check.md` §3).
+
+*Environment notes for the go/no-go* (the go/no-go draft §9 to §11):
+- **The Windows TEMP redirect and a sandbox tool's access list.** On the owner's PC, after 2026-12-01, a sandbox tool
+  (Codex's Windows sandbox) added a `CodexSandboxUsers` group: an inherited ReadAndExecute entry on `%LOCALAPPDATA%`,
+  and Modify entries (and unresolved SIDs) on TEMP. The test kit's scratch state directories inherit TEMP's list, so
+  the runtime correctly refuses them (`StateDirUnsafe`, PC job 83 run 2). This is not a product defect: production
+  creates its state directory with a protected owner-only list. Every PC job since job 83 run 3 points TMP and TEMP at
+  a protected `<R>\tmp` (the user, SYSTEM and Administrators), verified with `Get-Acl` (ruling 29); the owner's
+  entries and group are unchanged. The installer's access-list prediction (`installer_verdict=ok`) held: the sandbox
+  rule 0x1200A9 shares no bit with `install.ps1`'s write mask. The follow-up is post-1.0 obligation 22, and LIM-254
+  records the inherited-list limitation.
+- **Dependabot.** Four open Dependabot alerts on `rustls` name only
+  `tests/evidence/artifacts/g02-r4/x5/rust-embed/Cargo.lock`, an archived G02 prototype's lock at rustls 0.23.45. The
+  product's `Cargo.lock` has rustls 0.23.46, and `fuzz/Cargo.lock` has no rustls. No shipped executable and no test
+  build reads the archived lock, so they do not affect the release. They are recorded here, not waived. The command,
+  run 2026-12-06: `grep -n 'name = "rustls"' -A1 Cargo.lock fuzz/Cargo.lock
+  tests/evidence/artifacts/g02-r4/x5/rust-embed/Cargo.lock`; output: 0.23.46 in `Cargo.lock`, 0.23.45 in the archived
+  lock, nothing in `fuzz/Cargo.lock`.
+- **Two environment prerequisites, closed without a suite rerun** (rulings 35 and 46):
+  - **cargo-audit 0.22.1** (sha256 `89b56437…`): at `dabfefa3` by a supplement (ruling 35); at T placed in
+    `target/tools/bin` before `run-macos.sh`, so the suite's own audit step ran with it (exit 0).
+  - **cargo-deny 0.22.0** (sha256 `1379ccac…`): `deny_selftest` attempt 1 at T exited 2 (the pinned tool was missing in
+    the fresh worktree); attempt 2, with the pinned binary, the same clean tree and the step alone, exited 0
+    (`deny-selftest: PASS`). Ruling 46 accepted it; attempt 1 is kept (`macos/packaging-steps/attempt1/`).
+
+**History: at C4 (2026-12-01), what the C3 runs left open.** The C3 bundles are archived under
 `tests/evidence/artifacts/m08/exit-e2349a2c/` (README there), T's build records and the reproducibility rows under
 `tests/evidence/artifacts/m08-archives-c3/`, and the fuzz setup under `tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/`.
 - **The case records are written** (C4 round 6, 2026-12-01: `m08-evidence.py --write`, exit 0). The two inputs it
@@ -664,12 +992,14 @@ early with no 72-hour claim (§11).
 
 ## 14. Rows a `go` would have to waive
 
-Each of these rows stays blocked, or not started, without the input named.
+Each of these rows stays blocked without the input named. They are recorded blocked, not waived (the go/no-go draft
+§7). The per-row list at T is the blocked rows of `m08-exit-claims.json`, by section, in §5; this table groups them by
+input, with the case records' rows.
 
 | Row | Record | Blocking input |
 |---|---|---|
 | A29's and A33's cross-user rows | `m08-a29-hostile-input.json`, `m08-a33-secrets.json` | B2 |
-| A29's and A31's Windows rows (and M04-A14's): `connect_with_owner_verified_refuses_a_foreign_server`, ignored without a second account | `m08-a29-hostile-input.json`, `m08-a31-lifecycle.json`, `m08-exit-claims.json` | B2 |
+| A29's and A31's Windows rows (and M04-A14's), `in_progress`: `connect_with_owner_verified_refuses_a_foreign_server`, ignored without a second account | `m08-a29-hostile-input.json`, `m08-a31-lifecycle.json`, `m08-exit-claims.json` | B2 |
 | Every Linux arm64 native row (A29, A31, A34) | the A29, A31 and A34 records | B9 |
 | Windows and macOS clean-machine first journeys | `m08-a31-lifecycle.json` | B15 |
 | Linux x86-64 clean machine (M08-LINUX-X64) and the WSL rows (M08-WSL) | `m08-a31-lifecycle.json` and the regression sections | the owner's idle window on the PC |
@@ -681,11 +1011,10 @@ Each of these rows stays blocked, or not started, without the input named.
 | A34's Windows release rows and the handle cross-check | `m08-a34-benchmarks.json` | B2 |
 | A34's provider row | `m08-a34-benchmarks.json` | B1 |
 | Linux x86-64 benchmarks; the 6-hour soak cross-check | the A34 records | the owner's idle window on the PC |
-| The release-managed soak row | `m08-a34-soak.json` | B3 or B11 |
+| The release-managed soak row | `m08-a34-soak.json` (and the exit record's soak row) | B3 or B11 |
 | Signature claims beyond macOS ad-hoc | `m08-release-artifacts.json` | B13 (macOS), B16 (Windows, `SHA256SUMS`) |
 | The regression sections' lock procedures (macOS, Windows, M04's Mode B lock row) | `m08-exit-claims.json` | the owner at a lockable console |
 | The soak's runner lane (lane R) | `m08-a34-soak.json` | M06's containers (`m08-rc-order` §3) |
-| The cross-host journey (Mac controller, devbox runner); the devbox rerun of the two test fixes | `m08-exit-claims.json` (`runner-crosshost`); the Linux rows | free space on the devbox (the owner's: about 1.5 GB more) |
 | The regression sections' other rows on B1, B2, B3, B9, B12 and B13 (M02 to M06; §5 names each section's inputs) | `m08-exit-claims.json` | B1, B2, B3, B9, B12, B13 |
 | The Windows system agent rows (M02-A11, M02-A35, M03-A03's vault row, M03-A09, M03-fixed-provider, M04-A14's clean host) | `m08-exit-claims.json` | B4 |
 | The Windows console observations (M02-A27's interactive Ctrl-C and resize; M04-A12's and M04-A14's no-UAC observations) | `m08-exit-claims.json` | B5 |
@@ -701,45 +1030,38 @@ Each of these rows stays blocked, or not started, without the input named.
 | The Iroh endpoint persistence journey with verified stores (the macOS Keychain dialer) | `m08-exit-claims.json` (M06-A26) | B3 |
 | Windows steps that may bind a non-loopback address | `m08-exit-claims.json` (M06-A26) | the owner at the Windows console, to watch for and decline a firewall prompt |
 | A second Windows controller (M06-T06) | `m08-exit-claims.json` | B2 |
-| M07-A19's macOS foreign-owner endpoint row | M07's `m07-a19-structured-operations.json` (`blocked`); reused into the M08 records at C5 (A36-03) | B3 |
+| M07-A19's macOS foreign-owner endpoint row | `m08-exit-claims.json` (M07-A19, reused into the M08 records at T, A36-03); M07's `m07-a19-structured-operations.json` (`blocked`) | B3 |
+| The macOS agent-forwarding steps (M04-A15, M06-A24, M06-A25; A36-06) | `m08-exit-claims.json` | B3 |
 
-**Rows deferred by decision, not waivers:** the 9 `deferred_with_decision` rows of `m08-exit-claims.json` (§5):
+**Resolved at T:** the cross-host journey ran 32 of 32, and the devbox ran all 26 batches with the two C3 test fixes
+(ruling 45). No row is blocked on the devbox's free space any more.
+
+**Rows deferred by decision, not waivers:** the 9 `deferred_with_decision` rows of `m08-exit-claims.json` at T (§5):
 M03-A07's disconnected-runner variant, M03-A33's support-bundle and update-artifact scans, M05-A16's WSL and container pairs,
 M05-A28's forwarding and container rows, M06-A26's Iroh mechanism rows and its direct path across real NATs, and the
 two G08 excusals of M07-A32 that ADR-0013 §1.2 requires this record to list (§4).
 
 **Open items that are not owner inputs** (each keeps its record below `verified`; none is a waiver):
-- **The claim audit:** 255 rows not mapped on this tree (224 in the committed exit record), §8. They are mapped as M08's
-  exit closes them at C5, or the exit record stays below `verified`.
-- **The soak** (`m08-a34-soak.json`, `not_started` in the records): the C3 run ended early at 69.83 h of 72, by an
-  external stop, with no 72-hour claim, and is not citable for C5; the C5 72-hour soak runs regardless (§11).
+- **The claim audit:** 278 rows not mapped at T (275 `intended`, 3 `template`), §8. The exit record stays below
+  `verified` until each is mapped, narrowed or removed.
+- **The soak** (`m08-a34-soak.json`, `blocked`): lane M and the preconditions are `in_progress`, `incomplete_run`, not
+  run at T (ruling 68); its other open rows are owner inputs (above) or M06's containers (§11).
 - **The benchmarks** (`m08-a34-benchmarks.json`, `implemented_unverified`): `key_to_frame` is unmeasured
-  ("measured under fast concurrent operations; slow-provider case not measured"), and C3's `idle_polling` covers only
-  `slow.sock` (§11). The bench rerun at C5 uses the fixed collector.
-- **The fuzz campaign** (`m08-fuzz-campaign.json`, `in_progress`): 12 targets stopped below ADR-0014's ceiling and
-  remote_join's harness rerun, continued at C5 (the fuzz scope below).
-- **A29's and the exit record's `in_progress` rows:** the devbox Linux A29 row (`adversarial_alias_collision`, fixed in
-  the test after C3; the rerun waits on the devbox's free space) and the fuzz row.
-- **M09-T03's blocking findings** (T03A-01..06, T03C-01): fixed in W-RC1 for C5, not yet verified (§10).
-- **The release notes and the packaged matrix:** `docs/release-notes/v1-candidate.md` is still the template, and
-  `tools/packaging/compatibility-matrix.md` still holds its placeholder. The notes are filled by X, the release base
-  (packaging adds their "This build" section at X+1); the matrix slot is filled at X+1 of the candidate flow.
+  ("measured under fast concurrent operations; slow-provider case not measured"), as at C3 (§11).
+- **A32's Codex lane** (`m09-a32-llm-harness-metrics.json`, `in_progress`): lands in X+1 (§10).
+- **The packaged matrix:** `tools/packaging/compatibility-matrix.md` still holds its placeholder at X; X+1 fills it
+  (§13). The release notes are written at X (§8).
+- **The `serde_json` residuals** (ruling 71; §3): RUSTSEC-2026-0649, -0650 and -0659, fixed at the first lock change
+  after rc.1, with the `chrono` unmaintained and the yanked warnings.
 - **The Windows SBOM's licence column and the Apache-2.0 `NOTICE` check:** open
   (`docs/release/name-and-licence-check.md` §3).
 
-**The fuzz scope (the orchestrator's ruling RC-03 / A36-02; the record is `in_progress`, not a waiver):** the C3 campaign
-fuzzed all 24 targets from zero on C3's build. 11 met the stopping rule (at least 7,200 s counted, a last run of at least
-1,800 s with no cov gained, no finding): registry_hm1, frame_codec, registry_line, known_hosts_match, registry_script,
-route_preident, signing_request, runtime_instance, page_select, sshconf_parse and iroh_policy. 12 did not: stopped after r5
-at 12,600 s each, below ADR-0014 §2.3's ceiling of 8 CPU-hours, still gaining cov, with 0 findings; continued at C5: gitedit_scan, agent_reply, control_frame,
-userauth_request, project_manifest, runtime_config, sshconf_eval, issuer_protocol, issuer_backup, remote_bridge,
-sshd_policy and route_ssh_g. remote_join did not: a finding at r5 corpus load, OOM at the harness's 1024 MB RSS limit;
-the input alone runs in 2 ms at 56 MB, exit 0; the whole-corpus replay at the same limit OOMs at 24,892 units (live heap
-42.3 MB, quarantine 240 MB, every symbolised site in libFuzzer), and with quarantine off and `-malloc_limit_mb=64` it
-completes (25,569 runs, peak 115 MB, exit 0); per-input transient peaks were not measured one by one. The finding is
-closed as a harness RSS/ASan artifact (`remote_join-c3-closure.txt`), and remote_join is rerun after the harness fix. No
-other finding in any round. Fuzzing beyond the ceiling, where a target still gains coverage there, is post-1.0
-obligation 13.
+**The fuzz scope at T** (the record is `verified`; not a waiver): all 24 targets reran from their seeds at (h4). 17 met
+ADR-0014 §2.3's stopping rule. 7 reached the 8 CPU-hour ceiling still gaining coverage, with 0 findings:
+control_frame, project_manifest, runtime_config, sshconf_eval, remote_bridge, remote_join and route_ssh_g. Their curves
+are §2.3 residuals, and fuzzing past the ceiling is post-1.0 obligation 13. No finding in any target. C3's fuzz scope
+(11 met, 12 stopped after r5 below the ceiling, remote_join's corpus-load OOM closed as a harness RSS/ASan artifact,
+`tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt`) is history (§11).
 
 ## 15. Authorizations still missing
 
@@ -747,10 +1069,10 @@ obligation 13.
   console. B8 blocks no M08 exit row of its own, and would allow a native x86-64 72-hour run; it does block a
   regression row, M04-A15's devbox containers and cross-user check (§14), and the devbox foreign-owner endpoint rows
   ADR-0013 §1.2 excuses.
-- The earlier milestones' owner inputs that still block regression rows at C3 (§14): B4, B5, B6, B7, B8, B14, a
+- The earlier milestones' owner inputs that still block regression rows at T (§14): B4, B5, B6, B7, B8, B14, a
   disposable Linux lifecycle host, a native Linux arm64 runner host, an operator-installed `sshd` drop-in, the
-  authorization of the n0-public capture, the owner at the Windows console for a firewall prompt, and free space on the
-  devbox (about 1.5 GB more).
+  authorization of the n0-public capture, and the owner at the Windows console for a firewall prompt. The devbox's
+  free space, open at C3, no longer blocks a row: the cross-host journey and the devbox batches ran at T (§14).
 - **Resolved 2026-12-03 (the owner's decisions):**
   - **B17:** the project licence is `MIT OR Apache-2.0` (`LICENSE`, with both texts, and the root `Cargo.toml`
     `license` line). The name stays "Heimdall", and the macOS label prefix `io.github.amanthanvi.heimdall.` stays. The
@@ -760,9 +1082,11 @@ obligation 13.
     (the repository API reported `{"enabled":true}`). `SECURITY.md` names it, with what to include, the supported
     versions (the latest release only), the disclosure (a new release, its notes and a GitHub security advisory) and
     what is not promised.
-  - Both land at X. `LICENSE` and `SECURITY.md` are packaged from X+1; until then `m08-release-artifacts.json` stays
-    `blocked` for them.
-- The independent review: M09-T03 ran against C3 (§10); W-RC1's review of the fix wave is the orchestrator's to start.
+  - Both were committed at `4f86ce65`, before T, and both are members of all four T archives:
+    `m08-release-artifacts.json` is `blocked` on B13 and B16 only, and its `LICENSE` and `SECURITY.md` rows are
+    `verified` (§2).
+- The independent review: M09-T03 ran against C3, and W-RC1's review cycle ran on the fix wave (§10). Every review was
+  by AI models; no human third-party review took place. No independent security review of T itself is recorded.
 - The owner's release authorization: M09-T06. Publication is a separate authorized action (plan §10.3).
 
 ## 16. Decision

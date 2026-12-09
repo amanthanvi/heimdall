@@ -1,8 +1,14 @@
 # Advisories the `audit` step of tools/validation/check.sh accepts (orchestrator ruling of
 # 2026-11-21, M06 wave 1). One advisory per line: `<RUSTSEC id> <one-line reason>`. Any other
 # vulnerability in Cargo.lock fails the step. Each entry is an accepted residual carried to
-# the M08 release record (docs/architecture/dependencies.md); a fix is a post-V1 candidate
-# (the ssh-key major bump). Unmaintained/unsound/yanked warnings are reported, not listed here.
+# the M08 release record (docs/architecture/dependencies.md). For the rsa, crypto-bigint and
+# curve25519-dalek entries a fix is a post-V1 candidate (the ssh-key major bump); the serde_json
+# entries (published 2026-12-06, after the candidate's tests; the orchestrator's ruling 71) are
+# fixed at the first lock change after 1.0.0-rc.1. Unmaintained/unsound/yanked warnings are
+# reported, not listed here.
 RUSTSEC-2023-0071 rsa 0.9.10 (Marvin): Heimdall never performs an RSA private-key operation; RSA appears only to verify public host-key session-bind signatures (credential::session_bind), which have no secret operand.
 RUSTSEC-2026-0387 crypto-bigint 0.5.5 (timing): reached only through ECDSA verification of public host-key session-bind signatures (credential::session_bind); Heimdall's private-key operations are Ed25519 only (credential::vault, credential::cert).
 RUSTSEC-2026-0620 curve25519-dalek 4.1.3 (AVX-512 backend, x86_64): 4.x compiles that backend only on a nightly compiler; Heimdall's product builds use the pinned stable toolchain (rust-toolchain.toml) and set no curve25519_dalek_backend cfg, AVX-512 target feature or target-cpu, so the serial or AVX2 backend runs. Release builds must not add them. No patched 4.x exists; the iroh copy is on the patched 5.1.0.
+RUSTSEC-2026-0650 serde_json 1.0.154 (RawValue nesting bypasses the depth limit): the "$serde_json::private::RawValue" path is compiled only with serde_json's raw_value feature, which no crate in Cargo.lock enables (cargo tree --all-features --target all); Value parsing keeps the 128 depth limit. Release builds must not enable raw_value. Fixed by serde_json >= 1.0.157 at the first lock change after rc.1.
+RUSTSEC-2026-0649 serde_json 1.0.154 (RawValue from Map skips validation): RawValue exists only with the raw_value feature, which no crate in Cargo.lock enables; Heimdall has no RawValue use. Same fix.
+RUSTSEC-2026-0659 serde_json 1.0.154 (bool map key error is not UTF-8): needs a bool-keyed map deserialized from JSON text; no Heimdall crate, and not schemars (serde_json's only other dependent in Cargo.lock), has one. Fixed by >= 1.0.156, same timing.

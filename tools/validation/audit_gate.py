@@ -140,7 +140,8 @@ def self_test():
         ("audit_gate_missing_tool_skip_is_explicit",
          locate_tool([["/nonexistent/hm-cargo-audit", "audit"]], {"HM_SKIP_AUDIT": "1"}, quiet) == 0),
         ("audit_gate_ignore_file_lists_exactly_the_accepted_residuals",
-         sorted(load_ignores(IGNORE_FILE)) == ["RUSTSEC-2023-0071", "RUSTSEC-2026-0387", "RUSTSEC-2026-0620"]),
+         sorted(load_ignores(IGNORE_FILE)) == ["RUSTSEC-2023-0071", "RUSTSEC-2026-0387", "RUSTSEC-2026-0620",
+                                                "RUSTSEC-2026-0649", "RUSTSEC-2026-0650", "RUSTSEC-2026-0659"]),
     ]
     failed = 0
     for name, ok in cases:

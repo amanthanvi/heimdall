@@ -931,7 +931,10 @@ def self_test():
             release_case("missing required payload file",
                          {k: v for k, v in full.items() if k != missing}, f"{missing} is missing")
         # ⟨W-RC1, ruling on Q5⟩ A candidate's release notes are not the skeleton; a rehearsal's may be.
-        skeleton = (PAYLOAD["REPO"] / PAYLOAD["NOTES"]).read_bytes()
+        committed = (PAYLOAD["REPO"] / PAYLOAD["NOTES"]).read_bytes()
+        # ⟨ruling 71⟩ From X the committed notes are filled; the skeleton cases then use a built one.
+        skeleton = committed if PAYLOAD["notes_skeleton_markers"](committed.decode("utf-8")) else (
+            "# Notes (skeleton)\n\n" + "\n".join(PAYLOAD["NOTES_SKELETON"]) + "\n").encode()
         for marker in PAYLOAD["NOTES_SKELETON"]:
             release_case(f"candidate release notes with the skeleton marker {marker!r}",
                          dict(full, **{PAYLOAD["NOTES"]: f"# Notes\n\n{marker}\n".encode()}), "is still the skeleton")
@@ -942,7 +945,7 @@ def self_test():
         # ⟨W-RC1 review N3⟩ The notes are filled at X; staging at X+1 only appends "This build". Filled
         # notes plus that section pass; the skeleton plus that section is still refused.
         staged = PAYLOAD["build_section"]("1" * 40, "3" * 40, "2" * 40)
-        filled = skeleton.decode("utf-8")
+        filled = committed.decode("utf-8")
         for marker in PAYLOAD["NOTES_SKELETON"]:
             filled = filled.replace(marker, "")
         release_case("candidate notes filled at X, with the staged \"This build\" section",

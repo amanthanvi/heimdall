@@ -3777,38 +3777,36 @@
    "state": "intended"
   },
   {
-   "id": "RN-001",
+   "id": "RN-021",
    "doc": "docs/release-notes/v1-candidate.md",
-   "text": "Every section below is filled from records at the candidate build.",
-   "kind": "pointer",
-   "basis": [],
-   "state": "mapped"
-  },
-  {
-   "id": "RN-002",
-   "doc": "docs/release-notes/v1-candidate.md",
-   "text": "A sentence with no record behind it is removed (m08-plan U8, the claim audit).",
-   "kind": "pointer",
-   "basis": [],
-   "state": "mapped"
-  },
-  {
-   "id": "RN-003",
-   "doc": "docs/release-notes/v1-candidate.md",
-   "text": "Version, commit, date.",
-   "kind": "template",
+   "text": "Heimdall `1.0.0-rc.1`, a release candidate.",
+   "kind": "behaviour",
    "basis": [
     {
      "record": "tests/evidence/m08-release-artifacts.json"
     }
    ],
-   "state": "template",
-   "note": "filled at the rc from the release-artifacts record (version 1.0.0-rc.1, the archive commit, the date)"
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-release-artifacts.json",
+   "note": "the version named by T's build records"
   },
   {
-   "id": "RN-004",
+   "id": "RN-022",
    "doc": "docs/release-notes/v1-candidate.md",
-   "text": "Stable, or a named preview: decided at M09, not here.",
+   "text": "It is not a stable release.",
+   "kind": "decision",
+   "basis": [
+    {
+     "decision": "M09-T05 records go, preview-only or no-go; M08 does not decide (m08-plan §7.6)"
+    }
+   ],
+   "state": "intended",
+   "note": "rc.1 is a release-candidate version; stable is not decided at M08"
+  },
+  {
+   "id": "RN-023",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Whether it ships as stable, as a named preview or not at all is the owner's go, preview-only or no-go decision at M09; these notes do not make it.",
    "kind": "decision",
    "basis": [
     {
@@ -3816,6 +3814,23 @@
     }
    ],
    "state": "intended"
+  },
+  {
+   "id": "RN-024",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "The tested commit is `34bd8f061f64fccc4d158eafaee02a196c829e66`, and its runs took place from 2026-12-06 to 2026-12-09 (`tests/evidence/m08-exit-claims.json`, `tests/evidence/m08-a34-benchmarks.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    },
+    {
+     "record": "tests/evidence/m08-a34-benchmarks.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "build_commit 34bd8f06; started_at 2026-12-06 (exit record) to the bench's end 2026-12-09"
   },
   {
    "id": "RN-005",
@@ -3845,17 +3860,40 @@
    "state": "intended"
   },
   {
-   "id": "RN-007",
+   "id": "RN-025",
    "doc": "docs/release-notes/v1-candidate.md",
-   "text": "One archive per platform; `SHA256SUMS` in the repository; `docs/operations/install.md`.",
-   "kind": "template",
+   "text": "One archive per platform: macOS arm64, Linux x86-64, Linux arm64 and Windows x86-64 (`tests/evidence/m08-release-artifacts.json`).",
+   "kind": "behaviour",
    "basis": [
     {
      "record": "tests/evidence/m08-release-artifacts.json"
     }
    ],
-   "state": "template",
-   "note": "filled at the rc: the archives' names and digests from SHA256SUMS"
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-release-artifacts.json",
+   "note": "the four targets' archives"
+  },
+  {
+   "id": "RN-026",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Each archive holds `LICENSE`, `SECURITY.md`, `THIRD-PARTY-NOTICES.txt`, its build record and a CycloneDX SBOM (`tests/evidence/m08-release-artifacts.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-release-artifacts.json",
+   "note": "license_and_security_packaged, notices, build record, packed SBOM equal to the sidecar"
+  },
+  {
+   "id": "RN-027",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Install and verification steps: `docs/operations/install.md`.",
+   "kind": "pointer",
+   "basis": [],
+   "state": "mapped"
   },
   {
    "id": "RN-008",
@@ -3922,12 +3960,237 @@
    "state": "intended"
   },
   {
-   "id": "RN-013",
+   "id": "RN-028",
    "doc": "docs/release-notes/v1-candidate.md",
-   "text": "From the packaged compatibility matrix.",
+   "text": "The owner inputs for those keys, B13 (an Apple Developer ID) and B16 (a Windows and `SHA256SUMS` signing key), are open (`tests/evidence/m08-release-artifacts.json`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-release-artifacts.json"
+    },
+    {
+     "decision": "owner inputs B13 and B16, m08-plan §12"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-release-artifacts.json",
+   "note": "the record's blocked_on: B13 and B16"
+  },
+  {
+   "id": "RN-029",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Support labels: the compatibility matrix packaged with this archive.",
    "kind": "pointer",
    "basis": [],
    "state": "mapped"
+  },
+  {
+   "id": "RN-030",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "macOS arm64 (the build host, a developer account): the exit suite ran at the tested commit and passed (`tests/evidence/m08-exit-claims.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "the macos-arm64 (build host) rows: verified"
+  },
+  {
+   "id": "RN-031",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Linux x86-64 (a headless developer host): the exit suite ran at the tested commit and passed (`tests/evidence/m08-exit-claims.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "the linux-x86_64 (devbox; headless) rows: verified"
+  },
+  {
+   "id": "RN-032",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "A macOS arm64 controller with a Linux x86-64 runner on another host: the cross-host journey passed (`tests/evidence/m08-exit-claims.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "the cross-host journey rows: verified (32 passed, 0 failed)"
+  },
+  {
+   "id": "RN-033",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Windows 11 x86-64 (a developer account, local mode): the suite passed; three sections stay `in_progress` because one test needs a second Windows account (B2) and did not run (`tests/evidence/m08-exit-claims.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "windows-11-x86_64 (native msvc, local mode): 59 verified, 3 in_progress (A29, A31, M04-A14) on the one ignored test that needs B2"
+  },
+  {
+   "id": "RN-034",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "The Windows controller journey passed (`tests/evidence/m08-exit-claims.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "windows-11-x86_64 controller journey row: verified"
+  },
+  {
+   "id": "RN-035",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Linux arm64: its release archive ran only in a capped container on the Mac, which is supplementary evidence; it was not run on a native arm64 host (B9) (`tests/evidence/m08-exit-claims.json`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "linux-arm64 release archive in a capped container: verified, supplementary; linux-arm64 native rows blocked on B9"
+  },
+  {
+   "id": "RN-036",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Each of these runs used a developer machine; no archive was run on a clean machine or in a fresh account (see \"Not run before this release\").",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "clean-machine and fresh-account rows are blocked (B15, B2, B3, the owner's idle window)"
+  },
+  {
+   "id": "RN-037",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Benchmarks: seven of the eight checks pass on the Linux x86-64 release executable in a capped container in WSL2 on a GMKtec NucBox K10 (`tests/evidence/m08-a34-benchmarks.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-a34-benchmarks.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-a34-benchmarks.json",
+   "note": "7 of 8 checks pass; host: GMKtec NucBox K10, WSL2 Docker"
+  },
+  {
+   "id": "RN-038",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "The eighth, key-to-frame latency, is unmeasured: it was measured under fast concurrent operations, and the slow-provider case was not measured (`tests/evidence/m08-a34-benchmarks.json`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-a34-benchmarks.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-a34-benchmarks.json",
+   "note": "key_to_frame: unmeasured (the ruled wording)"
+  },
+  {
+   "id": "RN-039",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "The benchmark record is therefore `implemented_unverified`.",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-a34-benchmarks.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-a34-benchmarks.json"
+  },
+  {
+   "id": "RN-040",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Soak: the steady lane (S) and the fault lane (L) each ran for 72 hours on the same release executable in the same container on the same host, with 0 unexpected failures and 0 unrequested attempts (`tests/evidence/m08-a34-soak.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-a34-soak.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-a34-soak.json",
+   "note": "lanes S and L verified, 4320/4320 ticks each"
+  },
+  {
+   "id": "RN-041",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "That is the whole soak: no long run took place natively on macOS, Windows or Linux.",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-a34-soak.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-a34-soak.json",
+   "note": "the soak rows that ran are the container lanes S and L; no native long run is recorded"
+  },
+  {
+   "id": "RN-042",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Lane M and the soak's preconditions were not run, lane R is blocked on M06's containers, the 6-hour PC cross-check on the owner's idle window, and the release-managed row on B3 or B11 (`tests/evidence/m08-a34-soak.json`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-a34-soak.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-a34-soak.json",
+   "note": "lane M and preconditions in_progress (incomplete_run); lane R, the PC cross-check and the release-managed row blocked"
+  },
+  {
+   "id": "RN-043",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Fuzzing: all 24 targets ran from their seeds, with 0 findings (`tests/evidence/m08-fuzz-campaign.json`).",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-fuzz-campaign.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-fuzz-campaign.json"
+  },
+  {
+   "id": "RN-044",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "17 met the stopping rule; 7 reached the 8 CPU-hour ceiling without meeting it, and their coverage curves are recorded as residuals: `control_frame`, `project_manifest`, `runtime_config`, `sshconf_eval`, `remote_bridge`, `remote_join` and `route_ssh_g` (`tests/evidence/m08-fuzz-campaign.json`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-fuzz-campaign.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-fuzz-campaign.json",
+   "note": "7 ceiling targets: residuals under ADR-0014 §2.3 item 5"
   },
   {
    "id": "RN-014",
@@ -3944,22 +4207,6 @@
    "kind": "pointer",
    "basis": [],
    "state": "mapped"
-  },
-  {
-   "id": "RN-016",
-   "doc": "docs/release-notes/v1-candidate.md",
-   "text": "Linux arm64: built and statically checked only; not run on a native host.",
-   "kind": "limit",
-   "basis": [
-    {
-     "record": "tests/evidence/m08-release-artifacts.json"
-    },
-    {
-     "section": "A31"
-    }
-   ],
-   "state": "intended",
-   "note": "the linux-arm64 native rows are blocked on B9 (A29, A31); the archive's static checks are in the release-artifacts record"
   },
   {
    "id": "RN-017",
@@ -3995,13 +4242,208 @@
    "state": "intended"
   },
   {
-   "id": "RN-018",
+   "id": "RN-045",
    "doc": "docs/release-notes/v1-candidate.md",
-   "text": "Each row, with the machine or account it needed.",
-   "kind": "template",
-   "basis": [],
-   "state": "template",
-   "note": "filled at the rc from every record's blocked and not_started rows, each with its owner input"
+   "text": "Three `serde_json` 1.0.154 advisories are accepted for this candidate, to be fixed by `serde_json` 1.0.157 or later at the first lock change after it: RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659 (`docs/architecture/dependencies.md`, `tools/validation/audit-ignore.txt`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "docs/architecture/dependencies.md"
+    },
+    {
+     "record": "tools/validation/audit-ignore.txt"
+    },
+    {
+     "decision": "ruling 71 (2026-12-09): the three serde_json 1.0.154 advisories are accepted residuals of 1.0.0-rc.1, after an independent read-only reachability check; fixed at the first lock change after rc.1"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "RN-046",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "RUSTSEC-2026-0649 and RUSTSEC-2026-0650 concern `serde_json`'s `raw_value` feature, which no crate in this build enables (`docs/architecture/dependencies.md`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "docs/architecture/dependencies.md"
+    },
+    {
+     "decision": "ruling 71 (2026-12-09): the three serde_json 1.0.154 advisories are accepted residuals of 1.0.0-rc.1, after an independent read-only reachability check; fixed at the first lock change after rc.1"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "RN-047",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "RUSTSEC-2026-0659 concerns a map keyed by `bool` read from JSON text; a search of Heimdall's sources and of `schemars`, the only dependency that uses `serde_json`, found no such key type (`docs/architecture/dependencies.md`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "docs/architecture/dependencies.md"
+    },
+    {
+     "decision": "ruling 71 (2026-12-09): the three serde_json 1.0.154 advisories are accepted residuals of 1.0.0-rc.1, after an independent read-only reachability check; fixed at the first lock change after rc.1"
+    }
+   ],
+   "state": "intended",
+   "note": "a source search, not a call-graph analysis"
+  },
+  {
+   "id": "RN-048",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "The audit also warns that `chrono` 0.4.45 is unmaintained (RUSTSEC-2026-0543) and that `serde`, `serde_core` and `serde_derive` 1.0.229 and `pin-project-lite` 0.2.17 are yanked; that lock change is to address them too (`docs/architecture/dependencies.md`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "docs/architecture/dependencies.md"
+    },
+    {
+     "decision": "ruling 71 (2026-12-09): the three serde_json 1.0.154 advisories are accepted residuals of 1.0.0-rc.1, after an independent read-only reachability check; fixed at the first lock change after rc.1; the yanked and unmaintained warnings are noted, with a lock refresh after rc.1"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "RN-049",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "These rows are recorded `blocked` in `tests/evidence/m08-exit-claims.json`, each with the input it needs.",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "the exit record's blocked_on"
+  },
+  {
+   "id": "RN-050",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Clean machines: a fresh WSL2 distribution (the owner's idle window on the PC), and clean Windows and macOS VMs (B15).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "a blocked row of the exit record, with its owner input"
+  },
+  {
+   "id": "RN-051",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Fresh accounts on Windows and macOS (B2, B3).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "a blocked row of the exit record, with its owner input"
+  },
+  {
+   "id": "RN-052",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "WSL distributions, Mode B, containers and the login entry on Windows (the owner's idle window on the PC).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "a blocked row of the exit record, with its owner input"
+  },
+  {
+   "id": "RN-053",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "The lock procedures on macOS and Windows and the Mode B lock row (the owner at a lockable console).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "a blocked row of the exit record, with its owner input"
+  },
+  {
+   "id": "RN-054",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Linux arm64 on a native host (B9).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "a blocked row of the exit record, with its owner input"
+  },
+  {
+   "id": "RN-055",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "A Linux desktop with a secret service (B11), and logout, reboot and sleep cycles (B12).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "a blocked row of the exit record, with its owner input"
+  },
+  {
+   "id": "RN-056",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "1Password (B1), a hardware security key (B6), and the Windows system ssh-agent as a provider (B4).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "a blocked row of the exit record, with its owner input"
+  },
+  {
+   "id": "RN-057",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "Cross-user rows with a second OS account (B2, B3).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "a blocked row of the exit record, with its owner input"
+  },
+  {
+   "id": "RN-058",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "The human walkthrough against the baseline worksheet (B7).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-exit-claims.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-exit-claims.json",
+   "note": "a blocked row of the exit record, with its owner input"
   },
   {
    "id": "RN-019",
