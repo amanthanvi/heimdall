@@ -16291,15 +16291,14 @@
         "docs/release-notes/v1-candidate.md",
         "docs/release-notes/m03-macos-ca-key-access.md"
       ],
-      "sentences": 258,
+      "sentences": 288,
       "sentences_by_kind": {
-        "pointer": 13,
-        "behaviour": 107,
-        "decision": 12,
-        "limit": 88,
+        "pointer": 12,
+        "behaviour": 119,
+        "decision": 13,
+        "limit": 109,
         "openssh": 4,
-        "procedure": 31,
-        "template": 3
+        "procedure": 31
       },
       "claims_table_entries": 19,
       "residuals": 14,
@@ -17169,11 +17168,19 @@
           "state": "intended"
         },
         {
-          "id": "RN-003",
-          "state": "template"
+          "id": "RN-021",
+          "state": "intended"
         },
         {
-          "id": "RN-004",
+          "id": "RN-022",
+          "state": "intended"
+        },
+        {
+          "id": "RN-023",
+          "state": "intended"
+        },
+        {
+          "id": "RN-024",
           "state": "intended"
         },
         {
@@ -17185,8 +17192,12 @@
           "state": "intended"
         },
         {
-          "id": "RN-007",
-          "state": "template"
+          "id": "RN-025",
+          "state": "intended"
+        },
+        {
+          "id": "RN-026",
+          "state": "intended"
         },
         {
           "id": "RN-008",
@@ -17209,7 +17220,67 @@
           "state": "intended"
         },
         {
-          "id": "RN-016",
+          "id": "RN-028",
+          "state": "intended"
+        },
+        {
+          "id": "RN-030",
+          "state": "intended"
+        },
+        {
+          "id": "RN-031",
+          "state": "intended"
+        },
+        {
+          "id": "RN-032",
+          "state": "intended"
+        },
+        {
+          "id": "RN-033",
+          "state": "intended"
+        },
+        {
+          "id": "RN-034",
+          "state": "intended"
+        },
+        {
+          "id": "RN-035",
+          "state": "intended"
+        },
+        {
+          "id": "RN-036",
+          "state": "intended"
+        },
+        {
+          "id": "RN-037",
+          "state": "intended"
+        },
+        {
+          "id": "RN-038",
+          "state": "intended"
+        },
+        {
+          "id": "RN-039",
+          "state": "intended"
+        },
+        {
+          "id": "RN-040",
+          "state": "intended"
+        },
+        {
+          "id": "RN-041",
+          "state": "intended"
+        },
+        {
+          "id": "RN-042",
+          "state": "intended"
+        },
+        {
+          "id": "RN-043",
+          "state": "intended"
+        },
+        {
+          "id": "RN-044",
           "state": "intended"
         },
         {
@@ -17217,8 +17288,60 @@
           "state": "intended"
         },
         {
-          "id": "RN-018",
-          "state": "template"
+          "id": "RN-045",
+          "state": "intended"
+        },
+        {
+          "id": "RN-046",
+          "state": "intended"
+        },
+        {
+          "id": "RN-047",
+          "state": "intended"
+        },
+        {
+          "id": "RN-048",
+          "state": "intended"
+        },
+        {
+          "id": "RN-049",
+          "state": "intended"
+        },
+        {
+          "id": "RN-050",
+          "state": "intended"
+        },
+        {
+          "id": "RN-051",
+          "state": "intended"
+        },
+        {
+          "id": "RN-052",
+          "state": "intended"
+        },
+        {
+          "id": "RN-053",
+          "state": "intended"
+        },
+        {
+          "id": "RN-054",
+          "state": "intended"
+        },
+        {
+          "id": "RN-055",
+          "state": "intended"
+        },
+        {
+          "id": "RN-056",
+          "state": "intended"
+        },
+        {
+          "id": "RN-057",
+          "state": "intended"
+        },
+        {
+          "id": "RN-058",
+          "state": "intended"
         },
         {
           "id": "CA-001",
@@ -17469,7 +17592,7 @@
         "open": "A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase B"
       }
     ],
-    "claim_audit_gate": "278 audit row(s) not mapped and 0 check problem(s) at this build: the exit record stays below verified until each is mapped, narrowed or removed"
+    "claim_audit_gate": "309 audit row(s) not mapped and 0 check problem(s) at this build: the exit record stays below verified until each is mapped, narrowed or removed"
   },
   "evidence_paths": [
     "tests/native/m08/case-index.json",

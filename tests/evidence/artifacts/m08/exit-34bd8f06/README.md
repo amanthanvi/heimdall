@@ -119,3 +119,11 @@ All four NucBox and A32 runs are described in their own READMEs.
   implemented_unverified (the bench link). The in_progress rows are Windows A29, A31 and M04-A14, plus the exit claim's
   copies of them. They come from one test, `heimdall_ipc-unit::windows::tests::connect_with_owner_verified_refuses_a_foreign_server`,
   which is ignored because it needs a second account (B2), as at C3.
+
+## The audit refresh (after X 3 of 3)
+
+X 3 of 3 `51640538` wrote the release notes and their claim-audit rows (ruling 71). `--write` was then run again on
+the clean tree at `51640538`, exit 0, so that the exit record embeds the claim audit as it stands at X's final head.
+The only change to any record is `m08-exit-claims.json`'s `observed_result.claim_audit` and `claim_audit_gate`: 288
+sentences (258 before), 309 rows not mapped (278 before; 0 `template`), 0 check problems. The rows, statuses and every
+other field are unchanged, and `validate-records.py` exits 0.
