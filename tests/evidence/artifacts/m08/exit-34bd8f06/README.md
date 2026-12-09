@@ -87,3 +87,35 @@ through `steps-to-log.py` into `macos/records.txt` and `macos/records-commands.t
 - A32: `../../m09-t02/t-34bd8f06/`, `m09-a32-llm-harness-metrics.json` (rulings 60–64 and 67; Codex in X+1).
 
 All four NucBox and A32 runs are described in their own READMEs.
+
+## The write (X 2 of 2)
+
+- **The required inventory (ruling 69).** T's committed `tests/native/m08/required-inventory.json` was stale at T. Its
+  `sources_sha256` is `0b7333fd…`, the `.rs` sources digest at (h5) `b26191f1` and (h6) `ca8b5a1a`, where (h5) last
+  refreshed it. (h7) then changed `tests/e2e/support_bundle_m08.rs` without refreshing it, so T's digest is `dde124fa…`
+  (measured with the generator's own `sources_digest()` on `git archive` exports). `--write` refused it: "generated from
+  other sources". It was regenerated **at T**, in a clean worktree at `34bd8f06`, with the unchanged
+  `tests/native/m08/refresh-inventory.sh` through heavy-gate (2026-12-09 08:22:23Z–08:34:55Z, exit 0). The only
+  difference from T's file is that one line (file sha256 `a38da50530f12d4baa932e23551c110eae35ed20fd7113c0dbc4febdb1e97ffb`,
+  against T's `374a60bd…`). X adds no `.rs`.
+- **Three `platform_only` entries (ruling 70).** W-RC1 (d) `8fd41edb` (ruling 12) and (h5) added three tests to the
+  LIMITS group that are compiled only on Unix, without the rationale the group's note requires. So Windows LIMITS read
+  `in_progress` (`excluded_without_rationale`). `tests/native/m08/case-index.json` gains each one's `platform_only`
+  entry (`["macos","linux"]`), with the real reason:
+  - `keys_file::tests::rewrite_keeps_mode_and_group`: `#[cfg(all(test, unix))]`, Unix mode bits and group ownership;
+  - the two `paired_lines::tests::an_unmarked_copy_*`: `#[cfg(all(test, unix))]`; the runner's authorized_keys writer is
+    `#[cfg(unix)]`, and Windows has no runner in V1.
+
+  The checks after the change:
+  - `--check-inventory`: the same sources;
+  - `--check-index`: 0 problems;
+  - the index is not on check A's list, so the drift stays 0;
+  - Windows LIMITS reads `verified` (59 passed), with the three under `excluded_by_rationale`.
+- **`windows-controller-noprogdata/commands.txt`.** Its d2 line, which the lead wrote from `d2-controller-noprogdata.exit`,
+  first named the controller script. `check_controller` counts every line naming `run-windows-controller.ps1` as a
+  journey exit (tests/native/m06/m06-evidence.py), and so refused two. It now reads "the same script as d1", C3's form.
+  The exit (0) and the facts are unchanged.
+- **`--write`:** exit 0. Rows: 386 verified, 215 blocked, 18 deferred_with_decision, 6 in_progress, 1
+  implemented_unverified (the bench link). The in_progress rows are Windows A29, A31 and M04-A14, plus the exit claim's
+  copies of them. They come from one test, `heimdall_ipc-unit::windows::tests::connect_with_owner_verified_refuses_a_foreign_server`,
+  which is ignored because it needs a second account (B2), as at C3.

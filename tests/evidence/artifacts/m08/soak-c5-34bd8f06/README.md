@@ -3,7 +3,8 @@
 **The soak of record** (the orchestrator's ruling 65), despite `analyze.py`'s REHEARSAL label. The record is
 `tests/evidence/m08-a34-soak.json`. Its status is `blocked` by the lowest-row rule:
 - lanes S and L are `verified`;
-- lane M and the preconditions are `not_started` (not run at T);
+- lane M and the preconditions are `in_progress` with reason `incomplete_run`: both were runnable and were not run at T
+  (the orchestrator's ruling 68; no earlier commit ran either);
 - lane R is `blocked` on M06's containers;
 - the 6-hour PC cross-check is `blocked` on the owner's idle window;
 - the release-managed row is `blocked` on B3 or B11.

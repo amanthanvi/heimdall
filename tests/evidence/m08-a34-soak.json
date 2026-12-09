@@ -67,7 +67,7 @@
     "For this record: analyze.py's own lane S computation re-done on run/S/samples.ndjson and run/S/root-samples.ndjson (the medians, the slope with analyze.py's slope_per_hour over t >= D/6, the descriptor and thread maxima), and L's samples with no resident-memory reading counted by fault kind."
   ],
   "observed_result": {
-    "summary": "The C5 soak at T is A34's 72-hour soak of record (the orchestrator's ruling 65). The container ran from 2026-12-06T07:17:01.754Z to 2026-12-09T07:17:04.051Z (72 h 0 min 3 s), exit 0, OOMKilled false, 0 restarts (docker-inspect.txt). Lanes S and L both ended DONE at 4320/4320 and 4320/4320 ticks (run/S/status.json, run/L/status.json); end.json has lane_S_exit 0 and lane_L_exit 0. analyze.py exited 0 and passed both lanes, with 0 unexpected login failures and 0 unrequested attempts in either lane. Rows: lane S verified; lane L verified; lane M not_started (not run at T); the preconditions not_started (not run at T); lane R blocked (M06's containers); the 6-hour PC cross-check blocked (the owner's idle window); the release-managed row blocked (B3 or B11). By the lowest-row rule the C3 records use (tests/native/m02/m02-evidence.py `lowest`: blocked < not_started < in_progress < implemented_unverified < verified), the record's status is `blocked`, not `verified`: the soak rows that ran are verified, and the rows that did not run keep their own status.",
+    "summary": "The C5 soak at T is A34's 72-hour soak of record (the orchestrator's ruling 65). The container ran from 2026-12-06T07:17:01.754Z to 2026-12-09T07:17:04.051Z (72 h 0 min 3 s), exit 0, OOMKilled false, 0 restarts (docker-inspect.txt). Lanes S and L both ended DONE at 4320/4320 and 4320/4320 ticks (run/S/status.json, run/L/status.json); end.json has lane_S_exit 0 and lane_L_exit 0. analyze.py exited 0 and passed both lanes, with 0 unexpected login failures and 0 unrequested attempts in either lane. Rows: lane S verified; lane L verified; lane M in_progress (incomplete_run: not run at T; ruling 68); the preconditions in_progress (incomplete_run: not run at T; ruling 68); lane R blocked (M06's containers); the 6-hour PC cross-check blocked (the owner's idle window); the release-managed row blocked (B3 or B11). By the lowest-row rule the C3 records use (tests/native/m02/m02-evidence.py `lowest`: blocked < not_started < in_progress < implemented_unverified < verified), the record's status is `blocked`, not `verified`: the soak rows that ran are verified, and the rows that did not run keep their own status.",
     "rows": [
       {
         "platform": "lane S (steady), linux-x86_64 release executable in the capped container in WSL2 on the NucBox",
@@ -123,13 +123,15 @@
       },
       {
         "platform": "lane M, a debug build on the scratch store (mechanism evidence; ADR-0014 §6.4)",
-        "status": "not_started",
-        "note": "not run at T: run-soak.sh ran with --lanes SL (soak-run.txt)"
+        "status": "in_progress",
+        "note": "not run at T: run-soak.sh ran with --lanes SL (soak-run.txt); a debug build on the scratch store was runnable in the same container (ruling 68). No earlier commit ran lane M (the 6 h rehearsal and the C3 soak hold S/ and L/ only). Mechanism evidence only: it never closes the release-managed row (m08-plan §A34).",
+        "reason": "incomplete_run"
       },
       {
         "platform": "the soak's preconditions (--grant-history-growth and --authority-history-growth, the A34-PRE section's child entries)",
-        "status": "not_started",
-        "note": "not run at T: no run of them is in this bundle"
+        "status": "in_progress",
+        "note": "not run at T (ruling 68): --grant-history-growth and --authority-history-growth were runnable and were not run; no earlier commit's run of them is recorded.",
+        "reason": "incomplete_run"
       },
       {
         "platform": "lane R, the runner lane",
@@ -178,7 +180,7 @@
         "standing": "supplementary, pre-candidate: sets no status of this record"
       }
     ],
-    "status_reasoning": "Lowest-row rule (blocked < not_started < in_progress < implemented_unverified < verified): lanes S and L are verified, but lane R, the PC cross-check and the release-managed row are blocked on their inputs, so the record is blocked. This is the rule's result, stated as it is, not an override of the verified soak rows."
+    "status_reasoning": "Lowest-row rule (blocked < not_started < in_progress < implemented_unverified < verified): lanes S and L are verified; lane M and the preconditions are in_progress (incomplete_run: runnable, not run at T; the orchestrator's ruling 68); lane R, the PC cross-check and the release-managed row are blocked on their inputs, so the record is blocked. This is the rule's result, stated as it is, not an override of the verified soak rows."
   },
   "evidence_paths": [
     "tests/evidence/artifacts/m08/soak-c5-34bd8f06/README.md",

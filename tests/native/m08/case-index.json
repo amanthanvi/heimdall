@@ -463,6 +463,27 @@
     "linux"
    ],
    "rationale": "#[cfg(unix)] (tests/e2e/enroll_m03.rs): the failed verification needs an explicit registry beside the fixture sshd's own (a scratch file the server does not read); the Windows harness serves its one WSL registry. The rollback shares the removal's code path (W-RC1 ruling 19), which the cross-platform removal tests run"
+  },
+  "heimdall_registry-unit::keys_file::tests::rewrite_keeps_mode_and_group": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(all(test, unix))] (crates/registry/src/keys_file.rs:818): Unix mode bits and group ownership of the registry file, which Windows does not have (a runner is headless Linux, ADR-0012 §4 item 1; the orchestrator's ruling 70)"
+  },
+  "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_hold_names_the_file_not_the_line": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(all(test, unix))] (crates/runtime/src/paired_lines.rs:261): the runner's authorized_keys writer it tests is #[cfg(unix)] (Windows has no runner in V1, paired_lines.rs:104; the orchestrator's ruling 70)"
+  },
+  "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_of_the_line_holds_its_creation": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(all(test, unix))] (crates/runtime/src/paired_lines.rs:261): the runner's authorized_keys writer it tests is #[cfg(unix)] (Windows has no runner in V1, paired_lines.rs:104; the orchestrator's ruling 70)"
   }
  },
  "macro_tests": {},
