@@ -83,11 +83,13 @@
     "macos/observations.txt",
     "macos/features.txt",
     "macos/docker.txt",
-    "macos/packaging.txt"
+    "macos/packaging.txt",
+    "macos/records.txt"
    ],
    "commands_logs": [
     "macos/commands.txt",
     "macos/packaging-commands.txt",
+    "macos/records-commands.txt",
     "macos/docker-commands.txt"
    ],
    "facts": [

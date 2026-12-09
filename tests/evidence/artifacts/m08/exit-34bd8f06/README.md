@@ -73,7 +73,11 @@ lockable console.
 
 ## The records step
 
-Filled in at X; see the commit.
+`m08-packaging-macos::claims_table`, `python3 -I tools/validation/claims_table.py` at the records head `0f08e43c` (X 1
+of 2, a clean tree), exit 0. Its output is `macos/records-steps/claims_table.log`. `macos/records-steps.tsv` goes
+through `steps-to-log.py` into `macos/records.txt` and `macos/records-commands.txt` ("1 step(s) written, 0 failed").
+`matrix_check_candidate` and `claim_audit` are steps of the gate, not of this suite (the orchestrator's ruling (D) of
+2026-12-01).
 
 ## Linked records at T
 

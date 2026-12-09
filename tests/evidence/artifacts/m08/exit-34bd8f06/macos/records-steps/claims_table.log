@@ -1,0 +1,17 @@
+claims table: 19 entries
+residuals: 14
+claims table: OK
+self-test claims_table_residual_tokio_test_with_args_and_code_citation: PASS
+self-test claims_table_rejects_residual_marked_verified: PASS
+self-test claims_table_rejects_residual_presented_as_claim: PASS
+self-test claims_table_rejects_residual_without_its_test: PASS
+self-test claims_table_residual_positive_control: PASS
+self-test claims_table_empty_validates: PASS
+self-test claims_table_rejects_entry_for_blocked_record: PASS
+self-test claims_table_rejects_debug_profile_or_test_store_for_custody_claim: PASS
+self-test claims_table_rejects_custody_claim_whose_evidence_row_is_debug_or_test_store: PASS
+self-test claims_table_positive_control: PASS
+self-test claims_table_rejects_bounds_unrelated_to_the_record: PASS
+self-test claims_table_reads_the_record_at_its_cited_revision: PASS
+self-test claims_table_host_fact_normalizers_are_strict: PASS
+self-test claims_table_rejects_a_cited_record_that_is_not_an_object: PASS
