@@ -570,8 +570,8 @@ They don't block 1.0.
 
 **Claim-audit rows not yet mapped** (`docs/architecture/m08-exit.md` §5; finding A36-04). No row is `open`, and the
 check reports no problem, but most rows are not mapped:
-- **In the exit record at X's final head** (T's build; `--write` rerun after the notes): 288 sentences, 19
-  claims-table entries and 14 residuals; 309 rows not mapped (all `intended`; 12 `mapped`, 0 `template`), 0 check
+- **In the exit record at X's final head** (T's build; `--write` rerun after the notes and the review's four note fixes): 289 sentences, 19
+  claims-table entries and 14 residuals; 310 rows not mapped (all `intended`; 12 `mapped`, 0 `template`), 0 check
   problems. Its `claim_audit_gate` says the exit record stays below `verified` until each is mapped, narrowed or
   removed. The record is `blocked`.
 - **History, X 2 of 2 `071d3b88`:** 258 sentences; 278 rows not mapped (275 `intended`, 3 `template`; 13 `mapped`).
@@ -620,7 +620,7 @@ claim-audit row. At phase A, 160 rows were intended, 22 open, 3 template and 13 
 - **The audit's state, rebased onto C3:** 221 rows intended, 0 open, 3 template and 13 mapped; `claim_audit.py --check`
   reports no problem.
 - **On 2026-12-03, after U6's sentences:** 252 intended, 0 open, 3 template and 13 mapped; no problem (§8).
-- **At T (the exit record at X's final head):** 288 sentences; 309 intended, 0 open, 0 template and 12 mapped; 0
+- **At T (the exit record at X's final head):** 289 sentences; 310 intended, 0 open, 0 template and 12 mapped; 0
   check problems (§8). At X 2 of 2: 258 sentences; 275 intended, 3 template and 13 mapped. The new rows since 2026-12-03 include LIM-250 to LIM-255 (§8).
 
 The 19 claims-table rows follow C3's `claims.rs`: each cites `tests/evidence/m08-claims-a07-a23.json` at C2 `4b1cf159`.
@@ -851,14 +851,14 @@ early with no 72-hour claim (§11).
 - **X+1:** the matrix slot (`tools/packaging/compatibility-matrix.md` still holds its placeholder at X), the candidate
   build, and the orchestrator's scope check `git diff --stat T X+1` (§1).
 - **The release notes:** written at X 3 of 3 (ruling 71; §8), with no skeleton marker.
-- **The claim audit:** 309 rows not mapped at X's final head (§8).
+- **The claim audit:** 310 rows not mapped at X's final head (§8).
 - **The gate's two record checks at the records head** (ruling (D) of 2026-12-01). No exit for either is in the
   records at X. This worksheet's author ran both on 2026-12-09 at X `071d3b88`, with only this worksheet changed (neither
   script reads it):
   - `python3 -I -B tests/native/m08/claim_audit.py --check --build 34bd8f061f64fccc4d158eafaee02a196c829e66`:
     **exit 0**, "258 sentences, 19 claims-table entries, 14 residuals (intended 275, mapped 13, template 3); 0
-    problem(s)". After the notes (X 3 of 3), the lead's run of the same command: exit 0, "288 sentences, 19
-    claims-table entries, 14 residuals (intended 309, mapped 12); 0 problem(s)".
+    problem(s)". After the notes (X 3 of 3) and the review's four note fixes, the lead's run of the same
+    command: exit 0, "289 sentences, 19 claims-table entries, 14 residuals (intended 310, mapped 12); 0 problem(s)".
   - `python3 -I -B tools/release/matrix.py --check --candidate 34bd8f061f64fccc4d158eafaee02a196c829e66`: **exit 1**,
     "compatibility-matrix.md: candidate matrix still has its placeholder". As at C4, the slot is filled only at X+1
     (`matrix.py --write --candidate <T>`), and the real gate for the matrix is there. No dry X+1 run was made at T.

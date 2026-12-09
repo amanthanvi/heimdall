@@ -7,7 +7,7 @@
 - Heimdall `1.0.0-rc.1`, a release candidate. It is not a stable release.
 - Whether it ships as stable, as a named preview or not at all is the owner's go, preview-only or no-go decision at M09; these notes do not make it.
 - The tested commit is `34bd8f061f64fccc4d158eafaee02a196c829e66`, and its runs took place from 2026-12-06 to 2026-12-09 (`tests/evidence/m08-exit-claims.json`, `tests/evidence/m08-a34-benchmarks.json`).
-- Two commits: the archive's, and the tested commit the evidence was recorded at, which is the archive commit's parent (the archive's commit changes only the matrix).
+- Three commits: the archive's, which changes only the compatibility matrix; its parent, the release base, which is the tested commit plus records, documents and harness files, with no executable input changed (check A); and the tested commit the evidence was recorded at.
 - Packaging adds them to the archive's copy of these notes, in a closing "This build" section.
 
 ## Artifacts and how to verify them
@@ -31,12 +31,13 @@
 
 ## Performance, soak and fuzzing
 - Benchmarks: seven of the eight checks pass on the Linux x86-64 release executable in a capped container in WSL2 on a GMKtec NucBox K10 (`tests/evidence/m08-a34-benchmarks.json`).
-- The eighth, key-to-frame latency, is unmeasured: it was measured under fast concurrent operations, and the slow-provider case was not measured (`tests/evidence/m08-a34-benchmarks.json`).
+- The eighth, key-to-frame latency, is recorded as unmeasured: it was measured only under fast concurrent operations, not under the slow key-provider work its budget requires (`tests/evidence/m08-a34-benchmarks.json`).
 - The benchmark record is therefore `implemented_unverified`.
-- Soak: the steady lane (S) and the fault lane (L) each ran for 72 hours on the same release executable in the same container on the same host, with 0 unexpected failures and 0 unrequested attempts (`tests/evidence/m08-a34-soak.json`).
+- Soak: the steady lane (S) and the fault lane (L) each ran for 72 hours on the same release executable, in a capped container on the same host, with 0 unexpected failures and 0 unrequested attempts (`tests/evidence/m08-a34-soak.json`).
 - That is the whole soak: no long run took place natively on macOS, Windows or Linux.
 - Lane M and the soak's preconditions were not run, lane R is blocked on M06's containers, the 6-hour PC cross-check on the owner's idle window, and the release-managed row on B3 or B11 (`tests/evidence/m08-a34-soak.json`).
 - Fuzzing: all 24 targets ran from their seeds, with 0 findings (`tests/evidence/m08-fuzz-campaign.json`).
+- The campaign ran at `9d4f5058`, an ancestor of the tested commit; the one executable input that differs, `crates/registry/src/keys_file.rs`, changes only inside a Unix test module that the fuzz targets do not compile (`tests/evidence/m08-fuzz-campaign.json`).
 - 17 met the stopping rule; 7 reached the 8 CPU-hour ceiling without meeting it, and their coverage curves are recorded as residuals: `control_frame`, `project_manifest`, `runtime_config`, `sshconf_eval`, `remote_bridge`, `remote_join` and `route_ssh_g` (`tests/evidence/m08-fuzz-campaign.json`).
 
 ## Known limitations

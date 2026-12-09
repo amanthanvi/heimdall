@@ -3833,19 +3833,20 @@
    "note": "build_commit 34bd8f06; started_at 2026-12-06 (exit record) to the bench's end 2026-12-09"
   },
   {
-   "id": "RN-005",
+   "id": "RN-059",
    "doc": "docs/release-notes/v1-candidate.md",
-   "text": "Two commits: the archive's, and the tested commit the evidence was recorded at, which is the archive commit's parent (the archive's commit changes only the matrix).",
+   "text": "Three commits: the archive's, which changes only the compatibility matrix; its parent, the release base, which is the tested commit plus records, documents and harness files, with no executable input changed (check A); and the tested commit the evidence was recorded at.",
    "kind": "behaviour",
    "basis": [
     {
      "record": "tests/evidence/m08-release-artifacts.json"
     },
     {
-     "decision": "tools/release/README.md: the archive commit changes only the matrix; its parent is the tested commit"
+     "decision": "the amended candidate flow (tools/packaging/README.md; W-RC1 ruling 13): release_payload.build_section names the archive's commit, the release base X (its parent, check A) and the tested commit"
     }
    ],
-   "state": "intended"
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-release-artifacts.json"
   },
   {
    "id": "RN-006",
@@ -4097,9 +4098,9 @@
    "note": "7 of 8 checks pass; host: GMKtec NucBox K10, WSL2 Docker"
   },
   {
-   "id": "RN-038",
+   "id": "RN-060",
    "doc": "docs/release-notes/v1-candidate.md",
-   "text": "The eighth, key-to-frame latency, is unmeasured: it was measured under fast concurrent operations, and the slow-provider case was not measured (`tests/evidence/m08-a34-benchmarks.json`).",
+   "text": "The eighth, key-to-frame latency, is recorded as unmeasured: it was measured only under fast concurrent operations, not under the slow key-provider work its budget requires (`tests/evidence/m08-a34-benchmarks.json`).",
    "kind": "limit",
    "basis": [
     {
@@ -4124,9 +4125,9 @@
    "intended_record": "tests/evidence/m08-a34-benchmarks.json"
   },
   {
-   "id": "RN-040",
+   "id": "RN-061",
    "doc": "docs/release-notes/v1-candidate.md",
-   "text": "Soak: the steady lane (S) and the fault lane (L) each ran for 72 hours on the same release executable in the same container on the same host, with 0 unexpected failures and 0 unrequested attempts (`tests/evidence/m08-a34-soak.json`).",
+   "text": "Soak: the steady lane (S) and the fault lane (L) each ran for 72 hours on the same release executable, in a capped container on the same host, with 0 unexpected failures and 0 unrequested attempts (`tests/evidence/m08-a34-soak.json`).",
    "kind": "behaviour",
    "basis": [
     {
@@ -4177,6 +4178,20 @@
    ],
    "state": "intended",
    "intended_record": "tests/evidence/m08-fuzz-campaign.json"
+  },
+  {
+   "id": "RN-062",
+   "doc": "docs/release-notes/v1-candidate.md",
+   "text": "The campaign ran at `9d4f5058`, an ancestor of the tested commit; the one executable input that differs, `crates/registry/src/keys_file.rs`, changes only inside a Unix test module that the fuzz targets do not compile (`tests/evidence/m08-fuzz-campaign.json`).",
+   "kind": "limit",
+   "basis": [
+    {
+     "record": "tests/evidence/m08-fuzz-campaign.json"
+    }
+   ],
+   "state": "intended",
+   "intended_record": "tests/evidence/m08-fuzz-campaign.json",
+   "note": "environment.run_commit and run_commit_drift: keys_file.rs, a cfg(all(test, unix)) test module"
   },
   {
    "id": "RN-044",
