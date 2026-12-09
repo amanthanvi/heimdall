@@ -1,0 +1,3 @@
+{"call_id":"9ab2e699c58a4f7f95ba4b0d986e17bf","task":1,"at":"2026-12-06T19:12:06.192889+00:00","argv":["--json","--non-interactive","inspect","projections"],"sensitive":false}
+{"call_id":"65284177e44547ce86d243d04000ea20","task":1,"at":"2026-12-06T19:12:55.114271+00:00","argv":["--json","--non-interactive","inspect","workspace"],"sensitive":false}
+{"call_id":"6028bbec25504c4f94a8ecf0cd5f0fbc","task":1,"at":"2026-12-06T19:12:55.149921+00:00","argv":["--json","--non-interactive","inspect","issuer"],"sensitive":false}

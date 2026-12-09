@@ -52,3 +52,16 @@ exhausted after r5, 0 findings), and remote_join's r5 run hit the RSS limit at c
 - `remote_join-c3-closure.txt`: its closure checks (the input alone, the whole-corpus replays), in `f1-closure.txt`'s
   shape, with the second replay unit's sha1 name (discarded with the container, not archived).
 The record is `tests/evidence/m08-fuzz-campaign.json`.
+
+**The campaign for T (2026-12-06 to 12-07, added at X).** `c5-h4/` holds the campaign of record for T `34bd8f06`. It ran
+at its per-platform run commit (h4) `9d4f5058` on the NucBox's WSL2 Docker (x86_64), on build `113c034dd6955c40` (lock
+`50a28453…`). Every target started from its seeds on a fresh volume `hm-m08-fuzz-c5h3`, with the default schedule
+7200:1800:28800 and three targets at a time. The directory holds:
+- `report.txt`, from the harness's `report)` script run with the volume read-only;
+- `results.txt`, the campaign log, the guard log and the build identity;
+- the corpus digests and every target's closing extract;
+- the (h4) harness and the verbatim report script.
+
+Its README gives each file's source and digest, and the ruled result: 17 targets met the stopping rule, and 7 reached
+the 8 CPU-hour ceiling as residuals. There were 0 findings and 0 artifacts. The C3 campaign above is superseded by it.
+The record is `tests/evidence/m08-fuzz-campaign.json`.

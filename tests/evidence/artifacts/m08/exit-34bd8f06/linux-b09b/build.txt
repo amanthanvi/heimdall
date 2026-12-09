@@ -1,0 +1,67 @@
+    Finished `native-test` profile [unoptimized] target(s) in 0.33s
+== cargo test -p heimdall --features iroh --test e2e_exit_m06_iroh --no-run (exit 0)
+warning: unreachable expression
+  --> third_party/netdev-0.47.0/src/net/ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+    Finished `native-test` profile [unoptimized] target(s) in 0.41s
+== cargo test -p heimdall-runtime --features iroh --test integration_transport_supervise_m06 --no-run (exit 0)
+warning: unreachable expression
+  --> third_party/netdev-0.47.0/src/net/ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+    Finished `native-test` profile [unoptimized] target(s) in 0.25s
+== cargo test -p heimdall-transport-iroh --features iroh --lib --no-run (exit 0)
+warning: unreachable expression
+  --> third_party/netdev-0.47.0/src/net/ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+    Finished `native-test` profile [unoptimized] target(s) in 0.21s
+model_sshconf_consent sha256: f56775bd945bc262ec39473953fc7b382397c65777907e66519f4b6023d9386e
+model_sshconf_edit sha256: 079e70d7c3d1c97c309f353fe8445323f00c2f7398cde023f4ef8b8f4df6b668
+model_sshconf_eval sha256: e5c6914086f0fbded3dbcce341622902da91ea2a34c6431f149ea8f5ff566d50
+model_sshconf_parse sha256: 9abdc421402fa76bd2aa9f97378c2f7cee1989669044dad8b37ebdcdf1ef85a7
+model_time sha256: 0c2ce684f05783a7ba1a4cb6df082f1d3bb77c735957d8e18e13625ce5380895
+model_timegate sha256: f4675b13c5b944cd6971e09e991d2ac42abc278850c97667efd187117e5ddbf2
+model_trust_policy sha256: a29b2a5ef72eb5a4b188fde1050a82fbd47136f6a400728a398b874b23210d99
+heimdall (CLI for the e2e suites, HEIMDALL_E2E_BIN) sha256: ac0d281e7616b8e2cfc547837d2e488ec04c6b341d49115c2998951c8e329c85
+hm-fixture-hook (HM_FIXTURE_HOOK) sha256: c04d5dcf09ce9d29ff48953989844ec9b4030a72e20af3a6c362ff0c5b429f96
+hm-pinned-ssh (the debug pinned-client wrapper) sha256: eb2ffdf1c024a2df97cf2e2983f80f2e4c22028d3b891b240921502472c9ca50
+heimdall (iroh feature; HEIMDALL_E2E_BIN for the targets that require it) sha256: 954a006a51be63ba7a5d7c6c82aa010a333487cd453c389e14b08264eae610b3
+toolchain: rustc 1.99.1 (58cf8f9c3 2026-10-13); zig 0.17.1; target x86_64-unknown-linux-gnu (glibc floor 2.31)

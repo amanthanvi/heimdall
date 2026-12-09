@@ -1,0 +1,14 @@
+hm-m08-fuzz-c5h3-image:9c13111ebbcd | image | 2026-12-06T02:23:21Z | sha256:874f2f4a7cd5aeccc9e6b0527caa6b01898d36e63712e37eed69e3c61aa1e141
+hm-m08-fuzz-c5h3 | volume | 2026-12-06T02:23:34Z | fuzz volume (partial setup: rustup + nightly-2026-11-15, sources; no build identity)
+hm-m08-fuzz-c5h3-2104-1..4 | container (--rm) | 2026-12-06T02:23:35Z..02:24:16Z | run-campaign.sh setup steps; removed (destroy events logged)
+hm-m08-fuzz-c5h3-diag1 | container (--rm) | 2026-12-06T02:31Z | lock diagnosis, volume ro, network none; removed
+hm-m08-fuzz-c5h3-diag2 | container (--rm) | 2026-12-06T02:32Z | lock diagnosis rerun, volume ro, network none; removed
+# --- C5 fuzz at h4 (9d4f5058), 2026-12-06
+hm-m08-fuzz-c5h3-8503-1..7, hm-m08-fuzz-c5h3-cat-8503 | container (--rm) | 2026-12-06T03:17:35Z..03:35:02Z | run-campaign.sh setup steps from the h4 checkout; removed
+hm-m08-fuzz-c5h3-image:9c13111ebbcd | image | 2026-12-06T03:17:35Z | rebuilt by the h4 setup: now sha256:9c3b99e337e9d1b661ac51a0847cc55bd38158bbd5b46a3e3654b2cffd7bcd2e (803MB; the build identity's fuzz-image=); the earlier 874f2f4a... is no longer listed
+hm-m08-fuzz-c5h3-read1, -read2 | container (--rm) | 2026-12-06T03:36Z | read built.txt / build-failures.txt, volume ro, network none; removed
+hm-m08-fuzz-c5h3-14176-1 | container (--rm) | 2026-12-06T03:35:33Z | the campaign's run container (3 CPUs, 5g, network none); running
+sha256:874f2f4a7cd5aeccc9e6b0527caa6b01898d36e63712e37eed69e3c61aa1e141 | image (fuzz, h3 build) | 2026-12-06T02:23:21Z | untagged after h4 rebuild; ours, include in end cleanup. Checked 2026-12-06T03:39Z: `docker image inspect` says "No such image" (not in `docker images -a`); its platform manifest 8ad4662b4460 is the same one the current tag 9c3b99e3 points to, so the content is shared, not orphaned
+# --- C5 fuzz evidence copy-out, 2026-12-07T23:29Z (volume read-only, network none, --cpus 1, --rm)
+hm-m08-fuzz-c5h3-evid-report | container (--rm) | 2026-12-07T23:29Z | run-campaign.sh's report logic (verbatim from the h4 script) with hm-m08-fuzz-c5h3 mounted :ro; removed on exit
+hm-m08-fuzz-c5h3-evid-extract | container (--rm) | 2026-12-07T23:29Z | byte copies, closing extracts, artifact counts, corpus digests and stamps, volume :ro; removed on exit

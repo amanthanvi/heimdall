@@ -1,0 +1,77 @@
+### adversarial_sshconf_block_scan
+
+running 4 tests
+test mixed_ssh_blocks_match_the_pre_fix_scan ... ok
+test mixed_git_blocks_match_the_pre_fix_scan ... ok
+test git_block_scan_allocations_grow_linearly_with_unterminated_begin_markers ... ok
+test ssh_block_scan_allocations_grow_linearly_with_unterminated_begin_markers ... ok
+
+successes:
+
+successes:
+    git_block_scan_allocations_grow_linearly_with_unterminated_begin_markers
+    mixed_git_blocks_match_the_pre_fix_scan
+    mixed_ssh_blocks_match_the_pre_fix_scan
+    ssh_block_scan_allocations_grow_linearly_with_unterminated_begin_markers
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+### adversarial_sshconf_block_scan exit=0
+### adversarial_stale_signing_handle
+
+running 1 test
+test held_binding_connection_cannot_sign_across_the_stop_and_restart ... ok
+
+successes:
+
+successes:
+    held_binding_connection_cannot_sign_across_the_stop_and_restart
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+### adversarial_stale_signing_handle exit=0
+### adversarial_store_generations
+
+running 7 tests
+test child_start ... ok
+test no_test_builds_the_state_database_path_by_hand ... ok
+test no_store_copy_reads_the_main_file_alone ... ok
+test a_stale_install_intent_is_recovered_only_from_an_unfenced_flat_store ... ok
+test adoption_killed_at_each_step_then_older_build_then_newer_build ... ok
+test unreadable_or_dangling_pointer_stops_and_never_picks_another_generation ... ok
+test switch_interrupted_before_and_after_each_sync_and_the_rename ... ok
+
+successes:
+
+successes:
+    a_stale_install_intent_is_recovered_only_from_an_unfenced_flat_store
+    adoption_killed_at_each_step_then_older_build_then_newer_build
+    child_start
+    no_store_copy_reads_the_main_file_alone
+    no_test_builds_the_state_database_path_by_hand
+    switch_interrupted_before_and_after_each_sync_and_the_rename
+    unreadable_or_dangling_pointer_stops_and_never_picks_another_generation
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.92s
+
+### adversarial_store_generations exit=0
+### contracts_replay
+
+running 2 tests
+test stored_samples_replay_through_revision_7_readers ... ok
+test migration_ladder_keeps_identity_and_authority ... ok
+
+successes:
+
+---- stored_samples_replay_through_revision_7_readers stdout ----
+replay corpus: rows read per table across every build and home: {"binding_holders": 0, "bindings": 12, "credential_instances": 0, "decision_cooldowns": 0, "decisions": 20, "destination_routes": 0, "destinations": 0, "enrollments": 0, "environments": 12, "events": 215, "foreign_removals": 0, "grant_anchors": 16, "grant_prepared_facts": 16, "grant_references": 8, "grants": 24, "idempotency": 32, "idempotency_markers": 0, "identities": 0, "interaction_declarations": 0, "issuance_log": 0, "issuers": 0, "managed_environments": 0, "managed_slots": 0, "meta": 72, "operations": 32, "owned_connections": 0, "pair_preferences": 0, "policies": 24, "policy_history": 8, "profile_snapshots": 24, "profiles": 24, "projection_consent": 0, "projection_records": 0, "recovery_intents": 32, "remote_authority_generation": 0, "remote_client_endpoints": 0, "remote_clients": 0, "remote_effect_acks": 0, "remote_effect_outbox": 0, "remote_environment_pins": 0, "remote_grant_issuers": 0, "remote_invitations": 0, "remote_lift_acks": 0, "remote_policy_revisions": 0, "remote_widening": 0, "request_fences": 0, "request_terminals": 0, "resources": 0, "restore_holds": 0, "route_consents": 0, "slot_references": 0, "stage_receipts": 160, "tombstones": 6, "transport_keys": 0, "verification_issuance": 0, "work_stops": 2, "workspaces": 0, "wsl_distributions": 0}
+
+
+successes:
+    migration_ladder_keeps_identity_and_authority
+    stored_samples_replay_through_revision_7_readers
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.74s
+
+### contracts_replay exit=0
+all-tests-exit=0

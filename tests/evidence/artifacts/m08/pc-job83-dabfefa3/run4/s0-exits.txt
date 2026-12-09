@@ -1,0 +1,5 @@
+s0-patch-hash exit=0
+s0-tmp-create exit=0
+s0-tmp-acl exit=0
+s0-clone exit=0
+s0-apply-check exit=0

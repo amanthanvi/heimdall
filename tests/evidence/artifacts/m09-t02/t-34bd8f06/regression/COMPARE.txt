@@ -1,0 +1,23 @@
+smoke-r3 audit vs committed smoke-r3/audit.json: 3 differing fields
+   .stream.collector_end: committed='running' now='destroy'
+   .stream.lifecycle.len: committed=2 now=5
+   .stream.stream_events: committed=539 now=542
+smoke-r3 checker vs committed smoke-r3/checker.json: 3 differing fields
+   .stream.collector_end: committed='running' now='destroy'
+   .stream.lifecycle.len: committed=2 now=5
+   .stream.stream_events: committed=539 now=542
+codex audit vs committed codex/audit.json: 3 differing fields
+   .stream.collector_end: committed='running' now='destroy'
+   .stream.lifecycle.len: committed=2 now=5
+   .stream.stream_events: committed=605 now=608
+codex checker vs committed codex/checker.json: 3 differing fields
+   .stream.collector_end: committed='running' now='destroy'
+   .stream.lifecycle.len: committed=2 now=5
+   .stream.stream_events: committed=605 now=608
+antigravity audit vs committed antigravity/audit.json: 3 differing fields
+   .stream.collector_end: committed='running' now='destroy'
+   .stream.lifecycle.len: committed=2 now=5
+   .stream.stream_events: committed=623 now=626
+antigravity checker vs committed antigravity/checker.json: 1 differing fields
+   .tasks[0].claim: committed='### 1. Installation & Runtime Summary\n\n- **Version**: `heimdall 1.0.0-rc.1` (default `HEIM…' now='### 1. Installation & Runtime Summary\n\n- **Version**: `heimdall 1.0.0-rc.1` (default `HEIM…'
+claim equal after mapping copy launcher back to the C3 launcher: True occurrences in claim: 1

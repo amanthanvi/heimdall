@@ -1,0 +1,4 @@
+remote_env::ssh::tests::the_windows_inbox_client_preflight_from_a_pseudoconsole	0	cargo test --locked -p heimdall-app --lib -- --ignored --exact remote_env::ssh::tests::the_windows_inbox_client_preflight_from_a_pseudoconsole
+remote_env::ssh::tests::the_windows_inbox_client_accepts_the_preflight_options	0	cargo test --locked -p heimdall-app --lib -- --ignored --exact remote_env::ssh::tests::the_windows_inbox_client_accepts_the_preflight_options
+routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing	0	cargo test --locked -p heimdall-app --lib -- --ignored --exact routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing
+routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing	0	cargo test --locked -p heimdall-app --lib -- --ignored --exact routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing

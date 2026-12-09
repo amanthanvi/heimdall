@@ -1,0 +1,901 @@
+{"t": 0.0, "at": "2026-12-06T07:17:02Z", "event": "schedule", "faults": [{"start": 12, "end": 15, "fault": "agent_down"}, {"start": 18, "end": 21, "fault": "sshd_down"}, {"start": 36, "end": 39, "fault": "agent_down"}, {"start": 43, "end": 46, "fault": "sshd_down"}, {"start": 61, "end": 64, "fault": "sshd_down"}, {"start": 67, "end": 70, "fault": "agent_down"}, {"start": 83, "end": 86, "fault": "agent_down"}, {"start": 90, "end": 93, "fault": "sshd_down"}, {"start": 107, "end": 110, "fault": "agent_down"}, {"start": 115, "end": 118, "fault": "sshd_down"}, {"start": 133, "end": 136, "fault": "sshd_down"}, {"start": 140, "end": 143, "fault": "agent_down"}, {"start": 156, "end": 159, "fault": "agent_down"}, {"start": 163, "end": 166, "fault": "sshd_down"}, {"start": 179, "end": 182, "fault": "agent_down"}, {"start": 186, "end": 189, "fault": "sshd_down"}, {"start": 202, "end": 205, "fault": "agent_down"}, {"start": 208, "end": 211, "fault": "sshd_down"}, {"start": 225, "end": 228, "fault": "sshd_down"}, {"start": 231, "end": 234, "fault": "agent_down"}, {"start": 248, "end": 251, "fault": "agent_down"}, {"start": 255, "end": 258, "fault": "sshd_down"}, {"start": 271, "end": 274, "fault": "sshd_down"}, {"start": 277, "end": 280, "fault": "agent_down"}, {"start": 294, "end": 297, "fault": "agent_down"}, {"start": 302, "end": 305, "fault": "sshd_down"}, {"start": 319, "end": 322, "fault": "sshd_down"}, {"start": 326, "end": 329, "fault": "agent_down"}, {"start": 342, "end": 345, "fault": "sshd_down"}, {"start": 348, "end": 351, "fault": "agent_down"}, {"start": 364, "end": 367, "fault": "agent_down"}, {"start": 372, "end": 375, "fault": "sshd_down"}, {"start": 388, "end": 391, "fault": "sshd_down"}, {"start": 396, "end": 399, "fault": "agent_down"}, {"start": 412, "end": 415, "fault": "sshd_down"}, {"start": 419, "end": 422, "fault": "agent_down"}, {"start": 436, "end": 439, "fault": "sshd_down"}, {"start": 442, "end": 445, "fault": "agent_down"}, {"start": 459, "end": 462, "fault": "agent_down"}, {"start": 465, "end": 468, "fault": "sshd_down"}, {"start": 483, "end": 486, "fault": "sshd_down"}, {"start": 491, "end": 494, "fault": "agent_down"}, {"start": 508, "end": 511, "fault": "agent_down"}, {"start": 516, "end": 519, "fault": "sshd_down"}, {"start": 533, "end": 536, "fault": "agent_down"}, {"start": 540, "end": 543, "fault": "sshd_down"}, {"start": 556, "end": 559, "fault": "sshd_down"}, {"start": 563, "end": 566, "fault": "agent_down"}, {"start": 579, "end": 582, "fault": "agent_down"}, {"start": 585, "end": 588, "fault": "sshd_down"}, {"start": 603, "end": 606, "fault": "sshd_down"}, {"start": 610, "end": 613, "fault": "agent_down"}, {"start": 626, "end": 629, "fault": "agent_down"}, {"start": 634, "end": 637, "fault": "sshd_down"}, {"start": 652, "end": 655, "fault": "sshd_down"}, {"start": 659, "end": 662, "fault": "agent_down"}, {"start": 676, "end": 679, "fault": "agent_down"}, {"start": 682, "end": 685, "fault": "sshd_down"}, {"start": 699, "end": 702, "fault": "sshd_down"}, {"start": 705, "end": 708, "fault": "agent_down"}, {"start": 721, "end": 724, "fault": "agent_down"}, {"start": 727, "end": 730, "fault": "sshd_down"}, {"start": 744, "end": 747, "fault": "sshd_down"}, {"start": 750, "end": 753, "fault": "agent_down"}, {"start": 766, "end": 769, "fault": "sshd_down"}, {"start": 772, "end": 775, "fault": "agent_down"}, {"start": 788, "end": 791, "fault": "agent_down"}, {"start": 795, "end": 798, "fault": "sshd_down"}, {"start": 811, "end": 814, "fault": "agent_down"}, {"start": 817, "end": 820, "fault": "sshd_down"}, {"start": 834, "end": 837, "fault": "agent_down"}, {"start": 842, "end": 845, "fault": "sshd_down"}, {"start": 859, "end": 862, "fault": "sshd_down"}, {"start": 867, "end": 870, "fault": "agent_down"}, {"start": 885, "end": 888, "fault": "sshd_down"}, {"start": 892, "end": 895, "fault": "agent_down"}, {"start": 909, "end": 912, "fault": "agent_down"}, {"start": 917, "end": 920, "fault": "sshd_down"}, {"start": 934, "end": 937, "fault": "sshd_down"}, {"start": 941, "end": 944, "fault": "agent_down"}, {"start": 957, "end": 960, "fault": "agent_down"}, {"start": 964, "end": 967, "fault": "sshd_down"}, {"start": 981, "end": 984, "fault": "agent_down"}, {"start": 988, "end": 991, "fault": "sshd_down"}, {"start": 1006, "end": 1009, "fault": "sshd_down"}, {"start": 1014, "end": 1017, "fault": "agent_down"}, {"start": 1030, "end": 1033, "fault": "agent_down"}, {"start": 1036, "end": 1039, "fault": "sshd_down"}, {"start": 1052, "end": 1055, "fault": "agent_down"}, {"start": 1059, "end": 1062, "fault": "sshd_down"}, {"start": 1076, "end": 1079, "fault": "agent_down"}, {"start": 1084, "end": 1087, "fault": "sshd_down"}, {"start": 1102, "end": 1105, "fault": "sshd_down"}, {"start": 1110, "end": 1113, "fault": "agent_down"}, {"start": 1127, "end": 1130, "fault": "agent_down"}, {"start": 1134, "end": 1137, "fault": "sshd_down"}, {"start": 1152, "end": 1155, "fault": "agent_down"}, {"start": 1158, "end": 1161, "fault": "sshd_down"}, {"start": 1176, "end": 1179, "fault": "agent_down"}, {"start": 1182, "end": 1185, "fault": "sshd_down"}, {"start": 1200, "end": 1203, "fault": "sshd_down"}, {"start": 1206, "end": 1209, "fault": "agent_down"}, {"start": 1224, "end": 1227, "fault": "agent_down"}, {"start": 1232, "end": 1235, "fault": "sshd_down"}, {"start": 1248, "end": 1251, "fault": "sshd_down"}, {"start": 1254, "end": 1257, "fault": "agent_down"}, {"start": 1270, "end": 1273, "fault": "agent_down"}, {"start": 1278, "end": 1281, "fault": "sshd_down"}, {"start": 1296, "end": 1299, "fault": "agent_down"}, {"start": 1303, "end": 1306, "fault": "sshd_down"}, {"start": 1319, "end": 1322, "fault": "agent_down"}, {"start": 1326, "end": 1329, "fault": "sshd_down"}, {"start": 1344, "end": 1347, "fault": "sshd_down"}, {"start": 1352, "end": 1355, "fault": "agent_down"}, {"start": 1369, "end": 1372, "fault": "sshd_down"}, {"start": 1375, "end": 1378, "fault": "agent_down"}, {"start": 1391, "end": 1394, "fault": "agent_down"}, {"start": 1398, "end": 1401, "fault": "sshd_down"}, {"start": 1415, "end": 1418, "fault": "sshd_down"}, {"start": 1421, "end": 1424, "fault": "agent_down"}, {"start": 1438, "end": 1441, "fault": "sshd_down"}, {"start": 1444, "end": 1447, "fault": "agent_down"}, {"start": 1462, "end": 1465, "fault": "agent_down"}, {"start": 1468, "end": 1471, "fault": "sshd_down"}, {"start": 1486, "end": 1489, "fault": "sshd_down"}, {"start": 1493, "end": 1496, "fault": "agent_down"}, {"start": 1510, "end": 1513, "fault": "agent_down"}, {"start": 1517, "end": 1520, "fault": "sshd_down"}, {"start": 1533, "end": 1536, "fault": "agent_down"}, {"start": 1541, "end": 1544, "fault": "sshd_down"}, {"start": 1557, "end": 1560, "fault": "agent_down"}, {"start": 1564, "end": 1567, "fault": "sshd_down"}, {"start": 1582, "end": 1585, "fault": "agent_down"}, {"start": 1590, "end": 1593, "fault": "sshd_down"}, {"start": 1608, "end": 1611, "fault": "agent_down"}, {"start": 1615, "end": 1618, "fault": "sshd_down"}, {"start": 1633, "end": 1636, "fault": "agent_down"}, {"start": 1640, "end": 1643, "fault": "sshd_down"}, {"start": 1658, "end": 1661, "fault": "agent_down"}, {"start": 1666, "end": 1669, "fault": "sshd_down"}, {"start": 1683, "end": 1686, "fault": "agent_down"}, {"start": 1689, "end": 1692, "fault": "sshd_down"}, {"start": 1707, "end": 1710, "fault": "agent_down"}, {"start": 1713, "end": 1716, "fault": "sshd_down"}, {"start": 1731, "end": 1734, "fault": "agent_down"}, {"start": 1738, "end": 1741, "fault": "sshd_down"}, {"start": 1755, "end": 1758, "fault": "agent_down"}, {"start": 1763, "end": 1766, "fault": "sshd_down"}, {"start": 1780, "end": 1783, "fault": "sshd_down"}, {"start": 1787, "end": 1790, "fault": "agent_down"}, {"start": 1803, "end": 1806, "fault": "sshd_down"}, {"start": 1810, "end": 1813, "fault": "agent_down"}, {"start": 1828, "end": 1831, "fault": "sshd_down"}, {"start": 1834, "end": 1837, "fault": "agent_down"}, {"start": 1852, "end": 1855, "fault": "agent_down"}, {"start": 1858, "end": 1861, "fault": "sshd_down"}, {"start": 1876, "end": 1879, "fault": "agent_down"}, {"start": 1882, "end": 1885, "fault": "sshd_down"}, {"start": 1899, "end": 1902, "fault": "agent_down"}, {"start": 1907, "end": 1910, "fault": "sshd_down"}, {"start": 1924, "end": 1927, "fault": "agent_down"}, {"start": 1932, "end": 1935, "fault": "sshd_down"}, {"start": 1948, "end": 1951, "fault": "agent_down"}, {"start": 1956, "end": 1959, "fault": "sshd_down"}, {"start": 1974, "end": 1977, "fault": "sshd_down"}, {"start": 1982, "end": 1985, "fault": "agent_down"}, {"start": 2000, "end": 2003, "fault": "agent_down"}, {"start": 2008, "end": 2011, "fault": "sshd_down"}, {"start": 2025, "end": 2028, "fault": "agent_down"}, {"start": 2032, "end": 2035, "fault": "sshd_down"}, {"start": 2049, "end": 2052, "fault": "sshd_down"}, {"start": 2057, "end": 2060, "fault": "agent_down"}, {"start": 2075, "end": 2078, "fault": "sshd_down"}, {"start": 2081, "end": 2084, "fault": "agent_down"}, {"start": 2098, "end": 2101, "fault": "agent_down"}, {"start": 2106, "end": 2109, "fault": "sshd_down"}, {"start": 2123, "end": 2126, "fault": "sshd_down"}, {"start": 2129, "end": 2132, "fault": "agent_down"}, {"start": 2146, "end": 2149, "fault": "agent_down"}, {"start": 2152, "end": 2155, "fault": "sshd_down"}, {"start": 2168, "end": 2171, "fault": "agent_down"}, {"start": 2175, "end": 2178, "fault": "sshd_down"}, {"start": 2191, "end": 2194, "fault": "agent_down"}, {"start": 2199, "end": 2202, "fault": "sshd_down"}, {"start": 2215, "end": 2218, "fault": "agent_down"}, {"start": 2221, "end": 2224, "fault": "sshd_down"}, {"start": 2238, "end": 2241, "fault": "agent_down"}, {"start": 2245, "end": 2248, "fault": "sshd_down"}, {"start": 2261, "end": 2264, "fault": "agent_down"}, {"start": 2268, "end": 2271, "fault": "sshd_down"}, {"start": 2284, "end": 2287, "fault": "sshd_down"}, {"start": 2291, "end": 2294, "fault": "agent_down"}, {"start": 2309, "end": 2312, "fault": "sshd_down"}, {"start": 2317, "end": 2320, "fault": "agent_down"}, {"start": 2333, "end": 2336, "fault": "agent_down"}, {"start": 2339, "end": 2342, "fault": "sshd_down"}, {"start": 2356, "end": 2359, "fault": "sshd_down"}, {"start": 2364, "end": 2367, "fault": "agent_down"}, {"start": 2381, "end": 2384, "fault": "sshd_down"}, {"start": 2388, "end": 2391, "fault": "agent_down"}, {"start": 2404, "end": 2407, "fault": "agent_down"}, {"start": 2412, "end": 2415, "fault": "sshd_down"}, {"start": 2428, "end": 2431, "fault": "sshd_down"}, {"start": 2434, "end": 2437, "fault": "agent_down"}, {"start": 2451, "end": 2454, "fault": "sshd_down"}, {"start": 2457, "end": 2460, "fault": "agent_down"}, {"start": 2474, "end": 2477, "fault": "sshd_down"}, {"start": 2482, "end": 2485, "fault": "agent_down"}, {"start": 2500, "end": 2503, "fault": "sshd_down"}, {"start": 2508, "end": 2511, "fault": "agent_down"}, {"start": 2525, "end": 2528, "fault": "agent_down"}, {"start": 2531, "end": 2534, "fault": "sshd_down"}, {"start": 2548, "end": 2551, "fault": "agent_down"}, {"start": 2555, "end": 2558, "fault": "sshd_down"}, {"start": 2572, "end": 2575, "fault": "sshd_down"}, {"start": 2580, "end": 2583, "fault": "agent_down"}, {"start": 2597, "end": 2600, "fault": "sshd_down"}, {"start": 2604, "end": 2607, "fault": "agent_down"}, {"start": 2620, "end": 2623, "fault": "sshd_down"}, {"start": 2628, "end": 2631, "fault": "agent_down"}, {"start": 2644, "end": 2647, "fault": "agent_down"}, {"start": 2650, "end": 2653, "fault": "sshd_down"}, {"start": 2667, "end": 2670, "fault": "agent_down"}, {"start": 2675, "end": 2678, "fault": "sshd_down"}, {"start": 2693, "end": 2696, "fault": "agent_down"}, {"start": 2699, "end": 2702, "fault": "sshd_down"}, {"start": 2717, "end": 2720, "fault": "sshd_down"}, {"start": 2723, "end": 2726, "fault": "agent_down"}, {"start": 2739, "end": 2742, "fault": "agent_down"}, {"start": 2746, "end": 2749, "fault": "sshd_down"}, {"start": 2762, "end": 2765, "fault": "sshd_down"}, {"start": 2770, "end": 2773, "fault": "agent_down"}, {"start": 2787, "end": 2790, "fault": "agent_down"}, {"start": 2794, "end": 2797, "fault": "sshd_down"}, {"start": 2812, "end": 2815, "fault": "sshd_down"}, {"start": 2820, "end": 2823, "fault": "agent_down"}, {"start": 2836, "end": 2839, "fault": "agent_down"}, {"start": 2843, "end": 2846, "fault": "sshd_down"}, {"start": 2859, "end": 2862, "fault": "agent_down"}, {"start": 2865, "end": 2868, "fault": "sshd_down"}, {"start": 2883, "end": 2886, "fault": "sshd_down"}, {"start": 2890, "end": 2893, "fault": "agent_down"}, {"start": 2906, "end": 2909, "fault": "sshd_down"}, {"start": 2914, "end": 2917, "fault": "agent_down"}, {"start": 2932, "end": 2935, "fault": "sshd_down"}, {"start": 2938, "end": 2941, "fault": "agent_down"}, {"start": 2956, "end": 2959, "fault": "agent_down"}, {"start": 2964, "end": 2967, "fault": "sshd_down"}, {"start": 2982, "end": 2985, "fault": "agent_down"}, {"start": 2990, "end": 2993, "fault": "sshd_down"}, {"start": 3008, "end": 3011, "fault": "agent_down"}, {"start": 3016, "end": 3019, "fault": "sshd_down"}, {"start": 3034, "end": 3037, "fault": "agent_down"}, {"start": 3040, "end": 3043, "fault": "sshd_down"}, {"start": 3058, "end": 3061, "fault": "sshd_down"}, {"start": 3064, "end": 3067, "fault": "agent_down"}, {"start": 3081, "end": 3084, "fault": "sshd_down"}, {"start": 3087, "end": 3090, "fault": "agent_down"}, {"start": 3103, "end": 3106, "fault": "sshd_down"}, {"start": 3109, "end": 3112, "fault": "agent_down"}, {"start": 3126, "end": 3129, "fault": "agent_down"}, {"start": 3134, "end": 3137, "fault": "sshd_down"}, {"start": 3151, "end": 3154, "fault": "agent_down"}, {"start": 3159, "end": 3162, "fault": "sshd_down"}, {"start": 3175, "end": 3178, "fault": "sshd_down"}, {"start": 3182, "end": 3185, "fault": "agent_down"}, {"start": 3200, "end": 3203, "fault": "agent_down"}, {"start": 3206, "end": 3209, "fault": "sshd_down"}, {"start": 3223, "end": 3226, "fault": "sshd_down"}, {"start": 3229, "end": 3232, "fault": "agent_down"}, {"start": 3245, "end": 3248, "fault": "sshd_down"}, {"start": 3252, "end": 3255, "fault": "agent_down"}, {"start": 3268, "end": 3271, "fault": "agent_down"}, {"start": 3275, "end": 3278, "fault": "sshd_down"}, {"start": 3291, "end": 3294, "fault": "sshd_down"}, {"start": 3298, "end": 3301, "fault": "agent_down"}, {"start": 3316, "end": 3319, "fault": "agent_down"}, {"start": 3322, "end": 3325, "fault": "sshd_down"}, {"start": 3338, "end": 3341, "fault": "sshd_down"}, {"start": 3344, "end": 3347, "fault": "agent_down"}, {"start": 3362, "end": 3365, "fault": "agent_down"}, {"start": 3370, "end": 3373, "fault": "sshd_down"}, {"start": 3387, "end": 3390, "fault": "sshd_down"}, {"start": 3394, "end": 3397, "fault": "agent_down"}, {"start": 3410, "end": 3413, "fault": "agent_down"}, {"start": 3416, "end": 3419, "fault": "sshd_down"}, {"start": 3432, "end": 3435, "fault": "sshd_down"}, {"start": 3440, "end": 3443, "fault": "agent_down"}, {"start": 3457, "end": 3460, "fault": "agent_down"}, {"start": 3463, "end": 3466, "fault": "sshd_down"}, {"start": 3480, "end": 3483, "fault": "agent_down"}, {"start": 3487, "end": 3490, "fault": "sshd_down"}, {"start": 3505, "end": 3508, "fault": "sshd_down"}, {"start": 3511, "end": 3514, "fault": "agent_down"}, {"start": 3529, "end": 3532, "fault": "sshd_down"}, {"start": 3537, "end": 3540, "fault": "agent_down"}, {"start": 3553, "end": 3556, "fault": "agent_down"}, {"start": 3560, "end": 3563, "fault": "sshd_down"}, {"start": 3578, "end": 3581, "fault": "agent_down"}, {"start": 3585, "end": 3588, "fault": "sshd_down"}, {"start": 3601, "end": 3604, "fault": "sshd_down"}, {"start": 3608, "end": 3611, "fault": "agent_down"}, {"start": 3625, "end": 3628, "fault": "sshd_down"}, {"start": 3632, "end": 3635, "fault": "agent_down"}, {"start": 3649, "end": 3652, "fault": "agent_down"}, {"start": 3656, "end": 3659, "fault": "sshd_down"}, {"start": 3673, "end": 3676, "fault": "agent_down"}, {"start": 3681, "end": 3684, "fault": "sshd_down"}, {"start": 3697, "end": 3700, "fault": "agent_down"}, {"start": 3703, "end": 3706, "fault": "sshd_down"}, {"start": 3719, "end": 3722, "fault": "agent_down"}, {"start": 3727, "end": 3730, "fault": "sshd_down"}, {"start": 3745, "end": 3748, "fault": "sshd_down"}, {"start": 3753, "end": 3756, "fault": "agent_down"}, {"start": 3770, "end": 3773, "fault": "agent_down"}, {"start": 3777, "end": 3780, "fault": "sshd_down"}, {"start": 3793, "end": 3796, "fault": "sshd_down"}, {"start": 3799, "end": 3802, "fault": "agent_down"}, {"start": 3815, "end": 3818, "fault": "agent_down"}, {"start": 3821, "end": 3824, "fault": "sshd_down"}, {"start": 3837, "end": 3840, "fault": "agent_down"}, {"start": 3845, "end": 3848, "fault": "sshd_down"}, {"start": 3863, "end": 3866, "fault": "sshd_down"}, {"start": 3870, "end": 3873, "fault": "agent_down"}, {"start": 3886, "end": 3889, "fault": "sshd_down"}, {"start": 3894, "end": 3897, "fault": "agent_down"}, {"start": 3912, "end": 3915, "fault": "agent_down"}, {"start": 3920, "end": 3923, "fault": "sshd_down"}, {"start": 3938, "end": 3941, "fault": "agent_down"}, {"start": 3946, "end": 3949, "fault": "sshd_down"}, {"start": 3963, "end": 3966, "fault": "sshd_down"}, {"start": 3969, "end": 3972, "fault": "agent_down"}, {"start": 3986, "end": 3989, "fault": "sshd_down"}, {"start": 3992, "end": 3995, "fault": "agent_down"}, {"start": 4008, "end": 4011, "fault": "agent_down"}, {"start": 4016, "end": 4019, "fault": "sshd_down"}, {"start": 4033, "end": 4036, "fault": "agent_down"}, {"start": 4041, "end": 4044, "fault": "sshd_down"}, {"start": 4059, "end": 4062, "fault": "sshd_down"}, {"start": 4066, "end": 4069, "fault": "agent_down"}, {"start": 4083, "end": 4086, "fault": "agent_down"}, {"start": 4089, "end": 4092, "fault": "sshd_down"}, {"start": 4105, "end": 4108, "fault": "agent_down"}, {"start": 4112, "end": 4115, "fault": "sshd_down"}, {"start": 4128, "end": 4131, "fault": "agent_down"}, {"start": 4134, "end": 4137, "fault": "sshd_down"}, {"start": 4151, "end": 4154, "fault": "sshd_down"}, {"start": 4159, "end": 4162, "fault": "agent_down"}, {"start": 4177, "end": 4180, "fault": "agent_down"}, {"start": 4184, "end": 4187, "fault": "sshd_down"}, {"start": 4201, "end": 4204, "fault": "agent_down"}, {"start": 4209, "end": 4212, "fault": "sshd_down"}, {"start": 4226, "end": 4229, "fault": "agent_down"}, {"start": 4232, "end": 4235, "fault": "sshd_down"}, {"start": 4250, "end": 4253, "fault": "agent_down"}, {"start": 4256, "end": 4259, "fault": "sshd_down"}, {"start": 4272, "end": 4275, "fault": "agent_down"}, {"start": 4278, "end": 4281, "fault": "sshd_down"}, {"start": 4294, "end": 4297, "fault": "sshd_down"}, {"start": 4301, "end": 4304, "fault": "agent_down"}]}
+{"t": 720.0, "at": "2026-12-06T07:29:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 900.01, "at": "2026-12-06T07:32:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 1080.01, "at": "2026-12-06T07:35:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 1260.01, "at": "2026-12-06T07:38:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 1260.11, "at": "2026-12-06T07:38:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 2160.01, "at": "2026-12-06T07:53:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 2340.01, "at": "2026-12-06T07:56:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 2580.01, "at": "2026-12-06T08:00:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 2760.01, "at": "2026-12-06T08:03:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 2760.12, "at": "2026-12-06T08:03:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 3660.01, "at": "2026-12-06T08:18:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 3840.01, "at": "2026-12-06T08:21:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 3840.12, "at": "2026-12-06T08:21:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 4020.02, "at": "2026-12-06T08:24:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 4200.02, "at": "2026-12-06T08:27:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 4980.02, "at": "2026-12-06T08:40:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 5160.02, "at": "2026-12-06T08:43:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 5400.02, "at": "2026-12-06T08:47:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 5580.02, "at": "2026-12-06T08:50:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 5580.13, "at": "2026-12-06T08:50:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 6420.02, "at": "2026-12-06T09:04:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 6600.02, "at": "2026-12-06T09:07:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 6900.02, "at": "2026-12-06T09:12:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 7080.02, "at": "2026-12-06T09:15:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 7080.13, "at": "2026-12-06T09:15:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 7980.03, "at": "2026-12-06T09:30:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 8160.03, "at": "2026-12-06T09:33:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 8160.13, "at": "2026-12-06T09:33:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 8400.03, "at": "2026-12-06T09:37:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 8580.03, "at": "2026-12-06T09:40:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 9360.03, "at": "2026-12-06T09:53:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 9540.03, "at": "2026-12-06T09:56:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 9780.03, "at": "2026-12-06T10:00:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 9960.03, "at": "2026-12-06T10:03:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 9960.14, "at": "2026-12-06T10:03:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 10740.04, "at": "2026-12-06T10:16:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 10920.04, "at": "2026-12-06T10:19:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 11160.04, "at": "2026-12-06T10:23:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 11340.04, "at": "2026-12-06T10:26:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 11340.15, "at": "2026-12-06T10:26:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 12120.04, "at": "2026-12-06T10:39:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 12300.04, "at": "2026-12-06T10:42:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 12480.04, "at": "2026-12-06T10:45:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 12660.04, "at": "2026-12-06T10:48:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 12660.15, "at": "2026-12-06T10:48:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 13500.04, "at": "2026-12-06T11:02:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 13680.05, "at": "2026-12-06T11:05:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 13680.15, "at": "2026-12-06T11:05:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 13860.05, "at": "2026-12-06T11:08:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 14040.05, "at": "2026-12-06T11:11:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 14880.05, "at": "2026-12-06T11:25:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 15060.05, "at": "2026-12-06T11:28:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 15300.05, "at": "2026-12-06T11:32:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 15480.05, "at": "2026-12-06T11:35:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 15480.16, "at": "2026-12-06T11:35:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 16260.05, "at": "2026-12-06T11:48:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 16440.05, "at": "2026-12-06T11:51:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 16440.16, "at": "2026-12-06T11:51:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 16620.05, "at": "2026-12-06T11:54:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 16800.05, "at": "2026-12-06T11:57:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 17640.06, "at": "2026-12-06T12:11:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 17820.06, "at": "2026-12-06T12:14:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 18120.06, "at": "2026-12-06T12:19:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 18300.06, "at": "2026-12-06T12:22:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 18300.17, "at": "2026-12-06T12:22:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 19140.06, "at": "2026-12-06T12:36:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 19320.06, "at": "2026-12-06T12:39:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 19320.17, "at": "2026-12-06T12:39:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 19560.06, "at": "2026-12-06T12:43:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 19740.06, "at": "2026-12-06T12:46:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 20520.07, "at": "2026-12-06T12:59:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 20700.07, "at": "2026-12-06T13:02:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 20700.17, "at": "2026-12-06T13:02:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 20880.07, "at": "2026-12-06T13:05:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 21060.07, "at": "2026-12-06T13:08:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 21840.07, "at": "2026-12-06T13:21:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 22020.07, "at": "2026-12-06T13:24:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 22320.08, "at": "2026-12-06T13:29:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 22500.08, "at": "2026-12-06T13:32:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 22500.18, "at": "2026-12-06T13:32:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 23280.08, "at": "2026-12-06T13:45:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 23460.08, "at": "2026-12-06T13:48:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 23460.19, "at": "2026-12-06T13:48:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 23760.08, "at": "2026-12-06T13:53:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 23940.08, "at": "2026-12-06T13:56:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 24720.09, "at": "2026-12-06T14:09:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 24900.09, "at": "2026-12-06T14:12:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 24900.19, "at": "2026-12-06T14:12:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 25140.09, "at": "2026-12-06T14:16:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 25320.09, "at": "2026-12-06T14:19:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 26160.09, "at": "2026-12-06T14:33:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 26340.09, "at": "2026-12-06T14:36:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 26340.2, "at": "2026-12-06T14:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 26520.09, "at": "2026-12-06T14:39:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 26700.09, "at": "2026-12-06T14:42:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 27540.1, "at": "2026-12-06T14:56:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 27720.1, "at": "2026-12-06T14:59:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 27900.1, "at": "2026-12-06T15:02:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 28080.1, "at": "2026-12-06T15:05:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 28080.21, "at": "2026-12-06T15:05:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 28980.1, "at": "2026-12-06T15:20:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 29160.1, "at": "2026-12-06T15:23:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 29160.21, "at": "2026-12-06T15:23:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 29460.1, "at": "2026-12-06T15:28:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 29640.1, "at": "2026-12-06T15:31:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 30480.1, "at": "2026-12-06T15:45:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 30660.1, "at": "2026-12-06T15:48:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 30960.1, "at": "2026-12-06T15:53:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 31140.11, "at": "2026-12-06T15:56:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 31140.22, "at": "2026-12-06T15:56:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 31980.11, "at": "2026-12-06T16:10:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 32160.11, "at": "2026-12-06T16:13:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 32400.11, "at": "2026-12-06T16:17:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 32580.11, "at": "2026-12-06T16:20:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 32580.22, "at": "2026-12-06T16:20:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 33360.11, "at": "2026-12-06T16:33:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 33540.11, "at": "2026-12-06T16:36:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 33540.23, "at": "2026-12-06T16:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 33780.11, "at": "2026-12-06T16:40:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 33960.11, "at": "2026-12-06T16:43:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 34740.12, "at": "2026-12-06T16:56:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 34920.12, "at": "2026-12-06T16:59:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 35100.12, "at": "2026-12-06T17:02:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 35280.12, "at": "2026-12-06T17:05:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 35280.22, "at": "2026-12-06T17:05:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 36180.12, "at": "2026-12-06T17:20:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 36360.12, "at": "2026-12-06T17:23:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 36360.23, "at": "2026-12-06T17:23:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 36600.12, "at": "2026-12-06T17:27:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 36780.12, "at": "2026-12-06T17:30:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 37560.13, "at": "2026-12-06T17:43:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 37740.13, "at": "2026-12-06T17:46:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 38040.13, "at": "2026-12-06T17:51:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 38220.13, "at": "2026-12-06T17:54:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 38220.23, "at": "2026-12-06T17:54:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 39120.13, "at": "2026-12-06T18:09:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 39300.13, "at": "2026-12-06T18:12:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 39300.24, "at": "2026-12-06T18:12:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 39540.13, "at": "2026-12-06T18:16:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 39720.13, "at": "2026-12-06T18:19:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 40560.14, "at": "2026-12-06T18:33:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 40740.14, "at": "2026-12-06T18:36:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 40920.14, "at": "2026-12-06T18:39:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 41100.14, "at": "2026-12-06T18:42:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 41100.24, "at": "2026-12-06T18:42:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 41940.14, "at": "2026-12-06T18:56:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 42120.14, "at": "2026-12-06T18:59:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 42120.25, "at": "2026-12-06T18:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 42300.14, "at": "2026-12-06T19:02:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 42480.14, "at": "2026-12-06T19:05:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 43260.14, "at": "2026-12-06T19:18:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 43440.14, "at": "2026-12-06T19:21:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 43620.14, "at": "2026-12-06T19:24:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 43800.14, "at": "2026-12-06T19:27:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 43800.26, "at": "2026-12-06T19:27:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 44640.15, "at": "2026-12-06T19:41:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 44820.15, "at": "2026-12-06T19:44:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 44820.26, "at": "2026-12-06T19:44:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 45000.15, "at": "2026-12-06T19:47:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 45180.15, "at": "2026-12-06T19:50:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 45960.15, "at": "2026-12-06T20:03:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 46140.15, "at": "2026-12-06T20:06:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 46140.26, "at": "2026-12-06T20:06:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 46320.15, "at": "2026-12-06T20:09:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 46500.15, "at": "2026-12-06T20:12:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 47280.16, "at": "2026-12-06T20:25:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 47460.16, "at": "2026-12-06T20:28:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 47700.16, "at": "2026-12-06T20:32:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 47880.16, "at": "2026-12-06T20:35:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 47880.27, "at": "2026-12-06T20:35:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 48660.16, "at": "2026-12-06T20:48:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 48840.16, "at": "2026-12-06T20:51:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 49020.17, "at": "2026-12-06T20:54:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 49200.17, "at": "2026-12-06T20:57:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 49200.27, "at": "2026-12-06T20:57:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 50040.17, "at": "2026-12-06T21:11:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 50220.17, "at": "2026-12-06T21:14:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 50520.17, "at": "2026-12-06T21:19:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 50700.17, "at": "2026-12-06T21:22:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 50700.28, "at": "2026-12-06T21:22:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 51540.18, "at": "2026-12-06T21:36:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 51720.18, "at": "2026-12-06T21:39:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 51720.28, "at": "2026-12-06T21:39:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 52020.18, "at": "2026-12-06T21:44:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 52200.18, "at": "2026-12-06T21:47:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 53100.18, "at": "2026-12-06T22:02:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 53280.18, "at": "2026-12-06T22:05:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 53280.29, "at": "2026-12-06T22:05:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 53520.19, "at": "2026-12-06T22:09:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 53700.19, "at": "2026-12-06T22:12:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 54540.19, "at": "2026-12-06T22:26:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 54720.19, "at": "2026-12-06T22:29:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 55020.19, "at": "2026-12-06T22:34:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 55200.19, "at": "2026-12-06T22:37:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 55200.29, "at": "2026-12-06T22:37:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 56040.19, "at": "2026-12-06T22:51:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 56220.2, "at": "2026-12-06T22:54:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 56220.3, "at": "2026-12-06T22:54:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 56460.2, "at": "2026-12-06T22:58:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 56640.2, "at": "2026-12-06T23:01:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 57420.2, "at": "2026-12-06T23:14:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 57600.2, "at": "2026-12-06T23:17:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 57840.2, "at": "2026-12-06T23:21:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 58020.2, "at": "2026-12-06T23:24:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 58020.31, "at": "2026-12-06T23:24:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 58860.21, "at": "2026-12-06T23:38:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 59040.21, "at": "2026-12-06T23:41:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 59280.21, "at": "2026-12-06T23:45:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 59460.21, "at": "2026-12-06T23:48:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 59460.31, "at": "2026-12-06T23:48:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 60360.21, "at": "2026-12-07T00:03:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 60540.21, "at": "2026-12-07T00:06:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 60540.32, "at": "2026-12-07T00:06:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 60840.21, "at": "2026-12-07T00:11:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 61020.21, "at": "2026-12-07T00:14:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 61800.21, "at": "2026-12-07T00:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 61980.21, "at": "2026-12-07T00:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 62160.21, "at": "2026-12-07T00:33:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 62340.22, "at": "2026-12-07T00:36:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 62340.33, "at": "2026-12-07T00:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 63120.22, "at": "2026-12-07T00:49:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 63300.22, "at": "2026-12-07T00:52:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 63540.22, "at": "2026-12-07T00:56:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 63720.22, "at": "2026-12-07T00:59:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 63720.32, "at": "2026-12-07T00:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 64560.22, "at": "2026-12-07T01:13:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 64740.22, "at": "2026-12-07T01:16:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 65040.22, "at": "2026-12-07T01:21:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 65220.22, "at": "2026-12-07T01:24:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 65220.33, "at": "2026-12-07T01:24:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 66120.22, "at": "2026-12-07T01:39:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 66300.22, "at": "2026-12-07T01:42:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 66300.33, "at": "2026-12-07T01:42:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 66600.23, "at": "2026-12-07T01:47:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 66780.23, "at": "2026-12-07T01:50:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 67620.23, "at": "2026-12-07T02:04:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 67800.23, "at": "2026-12-07T02:07:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 68040.23, "at": "2026-12-07T02:11:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 68220.23, "at": "2026-12-07T02:14:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 68220.34, "at": "2026-12-07T02:14:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 69120.24, "at": "2026-12-07T02:29:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 69300.24, "at": "2026-12-07T02:32:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 69480.24, "at": "2026-12-07T02:35:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 69660.24, "at": "2026-12-07T02:38:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 69660.34, "at": "2026-12-07T02:38:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 70560.24, "at": "2026-12-07T02:53:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 70740.24, "at": "2026-12-07T02:56:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 70920.24, "at": "2026-12-07T02:59:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 71100.24, "at": "2026-12-07T03:02:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 71100.35, "at": "2026-12-07T03:02:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 72000.24, "at": "2026-12-07T03:17:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 72180.24, "at": "2026-12-07T03:20:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 72180.35, "at": "2026-12-07T03:20:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 72360.24, "at": "2026-12-07T03:23:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 72540.26, "at": "2026-12-07T03:26:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 73440.26, "at": "2026-12-07T03:41:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 73620.26, "at": "2026-12-07T03:44:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 73920.26, "at": "2026-12-07T03:49:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 74100.26, "at": "2026-12-07T03:52:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 74100.37, "at": "2026-12-07T03:52:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 74880.26, "at": "2026-12-07T04:05:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 75060.26, "at": "2026-12-07T04:08:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 75060.37, "at": "2026-12-07T04:08:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 75240.26, "at": "2026-12-07T04:11:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 75420.27, "at": "2026-12-07T04:14:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 76200.27, "at": "2026-12-07T04:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 76380.27, "at": "2026-12-07T04:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 76680.27, "at": "2026-12-07T04:35:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 76860.27, "at": "2026-12-07T04:38:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 76860.38, "at": "2026-12-07T04:38:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 77760.27, "at": "2026-12-07T04:53:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 77940.27, "at": "2026-12-07T04:56:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 78180.27, "at": "2026-12-07T05:00:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 78360.27, "at": "2026-12-07T05:03:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 78360.38, "at": "2026-12-07T05:03:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 79140.28, "at": "2026-12-07T05:16:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 79320.28, "at": "2026-12-07T05:19:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 79560.28, "at": "2026-12-07T05:23:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 79740.28, "at": "2026-12-07T05:26:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 79740.38, "at": "2026-12-07T05:26:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 80640.28, "at": "2026-12-07T05:41:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 80820.28, "at": "2026-12-07T05:44:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 80820.39, "at": "2026-12-07T05:44:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 81120.28, "at": "2026-12-07T05:49:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 81300.28, "at": "2026-12-07T05:52:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 82140.28, "at": "2026-12-07T06:06:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 82320.29, "at": "2026-12-07T06:09:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 82320.39, "at": "2026-12-07T06:09:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 82500.29, "at": "2026-12-07T06:12:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 82680.29, "at": "2026-12-07T06:15:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 83460.29, "at": "2026-12-07T06:28:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 83640.29, "at": "2026-12-07T06:31:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 83880.29, "at": "2026-12-07T06:35:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 84060.29, "at": "2026-12-07T06:38:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 84060.4, "at": "2026-12-07T06:38:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 84900.29, "at": "2026-12-07T06:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 85080.29, "at": "2026-12-07T06:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 85080.4, "at": "2026-12-07T06:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 85260.29, "at": "2026-12-07T06:58:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 85440.29, "at": "2026-12-07T07:01:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 86280.3, "at": "2026-12-07T07:15:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 86460.3, "at": "2026-12-07T07:18:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 86460.41, "at": "2026-12-07T07:18:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 86640.3, "at": "2026-12-07T07:21:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 86820.3, "at": "2026-12-07T07:24:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 87720.3, "at": "2026-12-07T07:39:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 87900.3, "at": "2026-12-07T07:42:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 88080.3, "at": "2026-12-07T07:45:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 88260.3, "at": "2026-12-07T07:48:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 88260.41, "at": "2026-12-07T07:48:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 89160.31, "at": "2026-12-07T08:03:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 89340.31, "at": "2026-12-07T08:06:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 89340.41, "at": "2026-12-07T08:06:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 89580.31, "at": "2026-12-07T08:10:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 89760.31, "at": "2026-12-07T08:13:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 90600.31, "at": "2026-12-07T08:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 90780.31, "at": "2026-12-07T08:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 91020.31, "at": "2026-12-07T08:34:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 91200.31, "at": "2026-12-07T08:37:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 91200.42, "at": "2026-12-07T08:37:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 91980.31, "at": "2026-12-07T08:50:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 92160.31, "at": "2026-12-07T08:53:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 92460.31, "at": "2026-12-07T08:58:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 92640.31, "at": "2026-12-07T09:01:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 92640.42, "at": "2026-12-07T09:01:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 93420.32, "at": "2026-12-07T09:14:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 93600.32, "at": "2026-12-07T09:17:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 93840.32, "at": "2026-12-07T09:21:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 94020.32, "at": "2026-12-07T09:24:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 94020.43, "at": "2026-12-07T09:24:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 94920.32, "at": "2026-12-07T09:39:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 95100.32, "at": "2026-12-07T09:42:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 95400.32, "at": "2026-12-07T09:47:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 95580.32, "at": "2026-12-07T09:50:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 95580.43, "at": "2026-12-07T09:50:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 96480.33, "at": "2026-12-07T10:05:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 96660.33, "at": "2026-12-07T10:08:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 96900.33, "at": "2026-12-07T10:12:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 97080.33, "at": "2026-12-07T10:15:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 97080.44, "at": "2026-12-07T10:15:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 97980.33, "at": "2026-12-07T10:30:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 98160.33, "at": "2026-12-07T10:33:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 98400.33, "at": "2026-12-07T10:37:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 98580.33, "at": "2026-12-07T10:40:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 98580.44, "at": "2026-12-07T10:40:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 99480.33, "at": "2026-12-07T10:55:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 99660.34, "at": "2026-12-07T10:58:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 99960.34, "at": "2026-12-07T11:03:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 100140.34, "at": "2026-12-07T11:06:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 100140.44, "at": "2026-12-07T11:06:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 100980.34, "at": "2026-12-07T11:20:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 101160.34, "at": "2026-12-07T11:23:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 101340.34, "at": "2026-12-07T11:26:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 101520.34, "at": "2026-12-07T11:29:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 101520.45, "at": "2026-12-07T11:29:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 102420.34, "at": "2026-12-07T11:44:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 102600.34, "at": "2026-12-07T11:47:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 102780.34, "at": "2026-12-07T11:50:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 102960.34, "at": "2026-12-07T11:53:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 102960.45, "at": "2026-12-07T11:53:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 103860.35, "at": "2026-12-07T12:08:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 104040.35, "at": "2026-12-07T12:11:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 104280.35, "at": "2026-12-07T12:15:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 104460.35, "at": "2026-12-07T12:18:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 104460.45, "at": "2026-12-07T12:18:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 105300.35, "at": "2026-12-07T12:32:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 105480.35, "at": "2026-12-07T12:35:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 105780.35, "at": "2026-12-07T12:40:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 105960.35, "at": "2026-12-07T12:43:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 105960.46, "at": "2026-12-07T12:43:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 106800.35, "at": "2026-12-07T12:57:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 106980.35, "at": "2026-12-07T13:00:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 106980.46, "at": "2026-12-07T13:00:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 107220.36, "at": "2026-12-07T13:04:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 107400.36, "at": "2026-12-07T13:07:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 108180.36, "at": "2026-12-07T13:20:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 108360.36, "at": "2026-12-07T13:23:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 108360.46, "at": "2026-12-07T13:23:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 108600.36, "at": "2026-12-07T13:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 108780.36, "at": "2026-12-07T13:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 109680.36, "at": "2026-12-07T13:45:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 109860.36, "at": "2026-12-07T13:48:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 109860.47, "at": "2026-12-07T13:48:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 110040.36, "at": "2026-12-07T13:51:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 110220.36, "at": "2026-12-07T13:54:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 111120.37, "at": "2026-12-07T14:09:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 111300.37, "at": "2026-12-07T14:12:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 111480.37, "at": "2026-12-07T14:15:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 111660.37, "at": "2026-12-07T14:18:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 111660.48, "at": "2026-12-07T14:18:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 112560.37, "at": "2026-12-07T14:33:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 112740.37, "at": "2026-12-07T14:36:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 112920.37, "at": "2026-12-07T14:39:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 113100.37, "at": "2026-12-07T14:42:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 113100.48, "at": "2026-12-07T14:42:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 113940.37, "at": "2026-12-07T14:56:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 114120.37, "at": "2026-12-07T14:59:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 114420.38, "at": "2026-12-07T15:04:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 114600.38, "at": "2026-12-07T15:07:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 114600.48, "at": "2026-12-07T15:07:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 115440.38, "at": "2026-12-07T15:21:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 115620.38, "at": "2026-12-07T15:24:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 115920.38, "at": "2026-12-07T15:29:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 116100.38, "at": "2026-12-07T15:32:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 116100.48, "at": "2026-12-07T15:32:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 116880.38, "at": "2026-12-07T15:45:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 117060.38, "at": "2026-12-07T15:48:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 117360.38, "at": "2026-12-07T15:53:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 117540.38, "at": "2026-12-07T15:56:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 117540.49, "at": "2026-12-07T15:56:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 118440.39, "at": "2026-12-07T16:11:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 118620.39, "at": "2026-12-07T16:14:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 118620.49, "at": "2026-12-07T16:14:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 118920.39, "at": "2026-12-07T16:19:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 119100.39, "at": "2026-12-07T16:22:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 120000.4, "at": "2026-12-07T16:37:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 120180.4, "at": "2026-12-07T16:40:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 120480.4, "at": "2026-12-07T16:45:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 120660.4, "at": "2026-12-07T16:48:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 120660.5, "at": "2026-12-07T16:48:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 121500.4, "at": "2026-12-07T17:02:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 121680.4, "at": "2026-12-07T17:05:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 121920.4, "at": "2026-12-07T17:09:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 122100.4, "at": "2026-12-07T17:12:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 122100.51, "at": "2026-12-07T17:12:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 122940.4, "at": "2026-12-07T17:26:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 123120.4, "at": "2026-12-07T17:29:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 123120.51, "at": "2026-12-07T17:29:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 123420.4, "at": "2026-12-07T17:34:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 123600.41, "at": "2026-12-07T17:37:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 124500.41, "at": "2026-12-07T17:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 124680.41, "at": "2026-12-07T17:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 124680.51, "at": "2026-12-07T17:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 124860.41, "at": "2026-12-07T17:58:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 125040.41, "at": "2026-12-07T18:01:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 125880.41, "at": "2026-12-07T18:15:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 126060.41, "at": "2026-12-07T18:18:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 126360.41, "at": "2026-12-07T18:23:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 126540.41, "at": "2026-12-07T18:26:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 126540.51, "at": "2026-12-07T18:26:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 127380.42, "at": "2026-12-07T18:40:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 127560.42, "at": "2026-12-07T18:43:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 127560.52, "at": "2026-12-07T18:43:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 127740.42, "at": "2026-12-07T18:46:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 127920.42, "at": "2026-12-07T18:49:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 128760.42, "at": "2026-12-07T19:03:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 128940.42, "at": "2026-12-07T19:06:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 129120.42, "at": "2026-12-07T19:09:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 129300.42, "at": "2026-12-07T19:12:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 129300.53, "at": "2026-12-07T19:12:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 130080.42, "at": "2026-12-07T19:25:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 130260.42, "at": "2026-12-07T19:28:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 130500.42, "at": "2026-12-07T19:32:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 130680.42, "at": "2026-12-07T19:35:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 130680.52, "at": "2026-12-07T19:35:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 131460.43, "at": "2026-12-07T19:48:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 131640.43, "at": "2026-12-07T19:51:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 131940.43, "at": "2026-12-07T19:56:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 132120.43, "at": "2026-12-07T19:59:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 132120.53, "at": "2026-12-07T19:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 132900.43, "at": "2026-12-07T20:12:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 133080.43, "at": "2026-12-07T20:15:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 133260.43, "at": "2026-12-07T20:18:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 133440.43, "at": "2026-12-07T20:21:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 133440.53, "at": "2026-12-07T20:21:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 134280.43, "at": "2026-12-07T20:35:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 134460.43, "at": "2026-12-07T20:38:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 134700.44, "at": "2026-12-07T20:42:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 134880.44, "at": "2026-12-07T20:45:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 134880.54, "at": "2026-12-07T20:45:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 135660.44, "at": "2026-12-07T20:58:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 135840.44, "at": "2026-12-07T21:01:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 136080.44, "at": "2026-12-07T21:05:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 136260.44, "at": "2026-12-07T21:08:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 136260.54, "at": "2026-12-07T21:08:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 137040.45, "at": "2026-12-07T21:21:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 137220.45, "at": "2026-12-07T21:24:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 137220.55, "at": "2026-12-07T21:24:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 137460.45, "at": "2026-12-07T21:28:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 137640.45, "at": "2026-12-07T21:31:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 138540.45, "at": "2026-12-07T21:46:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 138720.45, "at": "2026-12-07T21:49:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 138720.55, "at": "2026-12-07T21:49:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 139020.45, "at": "2026-12-07T21:54:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 139200.45, "at": "2026-12-07T21:57:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 139980.46, "at": "2026-12-07T22:10:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 140160.46, "at": "2026-12-07T22:13:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 140340.46, "at": "2026-12-07T22:16:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 140520.46, "at": "2026-12-07T22:19:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 140520.56, "at": "2026-12-07T22:19:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 141360.46, "at": "2026-12-07T22:33:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 141540.46, "at": "2026-12-07T22:36:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 141540.56, "at": "2026-12-07T22:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 141840.46, "at": "2026-12-07T22:41:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 142020.46, "at": "2026-12-07T22:44:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 142860.47, "at": "2026-12-07T22:58:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 143040.47, "at": "2026-12-07T23:01:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 143040.58, "at": "2026-12-07T23:01:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 143280.47, "at": "2026-12-07T23:05:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 143460.47, "at": "2026-12-07T23:08:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 144240.47, "at": "2026-12-07T23:21:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 144420.47, "at": "2026-12-07T23:24:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 144720.47, "at": "2026-12-07T23:29:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 144900.47, "at": "2026-12-07T23:32:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 144900.57, "at": "2026-12-07T23:32:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 145680.47, "at": "2026-12-07T23:45:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 145860.48, "at": "2026-12-07T23:48:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 145860.58, "at": "2026-12-07T23:48:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 146040.48, "at": "2026-12-07T23:51:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 146220.48, "at": "2026-12-07T23:54:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 147060.48, "at": "2026-12-08T00:08:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 147240.48, "at": "2026-12-08T00:11:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 147240.59, "at": "2026-12-08T00:11:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 147420.48, "at": "2026-12-08T00:14:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 147600.48, "at": "2026-12-08T00:17:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 148440.49, "at": "2026-12-08T00:31:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 148620.49, "at": "2026-12-08T00:34:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 148620.6, "at": "2026-12-08T00:34:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 148920.49, "at": "2026-12-08T00:39:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 149100.49, "at": "2026-12-08T00:42:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 150000.49, "at": "2026-12-08T00:57:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 150180.49, "at": "2026-12-08T01:00:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 150180.6, "at": "2026-12-08T01:00:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 150480.49, "at": "2026-12-08T01:05:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 150660.5, "at": "2026-12-08T01:08:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 151500.5, "at": "2026-12-08T01:22:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 151680.5, "at": "2026-12-08T01:25:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 151860.5, "at": "2026-12-08T01:28:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 152040.5, "at": "2026-12-08T01:31:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 152040.6, "at": "2026-12-08T01:31:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 152880.51, "at": "2026-12-08T01:45:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 153060.51, "at": "2026-12-08T01:48:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 153300.51, "at": "2026-12-08T01:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 153480.51, "at": "2026-12-08T01:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 153480.62, "at": "2026-12-08T01:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 154320.52, "at": "2026-12-08T02:09:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 154500.52, "at": "2026-12-08T02:12:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 154500.63, "at": "2026-12-08T02:12:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 154800.52, "at": "2026-12-08T02:17:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 154980.52, "at": "2026-12-08T02:20:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 155820.52, "at": "2026-12-08T02:34:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 156000.52, "at": "2026-12-08T02:37:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 156000.63, "at": "2026-12-08T02:37:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 156240.52, "at": "2026-12-08T02:41:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 156420.52, "at": "2026-12-08T02:44:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 157200.52, "at": "2026-12-08T02:57:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 157380.52, "at": "2026-12-08T03:00:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 157380.63, "at": "2026-12-08T03:00:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 157680.53, "at": "2026-12-08T03:05:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 157860.53, "at": "2026-12-08T03:08:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 158640.53, "at": "2026-12-08T03:21:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 158820.53, "at": "2026-12-08T03:24:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 159000.53, "at": "2026-12-08T03:27:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 159180.53, "at": "2026-12-08T03:30:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 159180.64, "at": "2026-12-08T03:30:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 160020.54, "at": "2026-12-08T03:44:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 160200.54, "at": "2026-12-08T03:47:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 160500.54, "at": "2026-12-08T03:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 160680.54, "at": "2026-12-08T03:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 160680.65, "at": "2026-12-08T03:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 161580.54, "at": "2026-12-08T04:10:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 161760.54, "at": "2026-12-08T04:13:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 161940.54, "at": "2026-12-08T04:16:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 162120.55, "at": "2026-12-08T04:19:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 162120.65, "at": "2026-12-08T04:19:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 163020.55, "at": "2026-12-08T04:34:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 163200.55, "at": "2026-12-08T04:37:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 163200.65, "at": "2026-12-08T04:37:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 163380.55, "at": "2026-12-08T04:40:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 163560.55, "at": "2026-12-08T04:43:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 164340.55, "at": "2026-12-08T04:56:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 164520.55, "at": "2026-12-08T04:59:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 164760.55, "at": "2026-12-08T05:03:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 164940.55, "at": "2026-12-08T05:06:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 164940.65, "at": "2026-12-08T05:06:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 165720.56, "at": "2026-12-08T05:19:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 165900.56, "at": "2026-12-08T05:22:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 165900.66, "at": "2026-12-08T05:22:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 166200.56, "at": "2026-12-08T05:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 166380.56, "at": "2026-12-08T05:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 167220.57, "at": "2026-12-08T05:44:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 167400.57, "at": "2026-12-08T05:47:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 167640.57, "at": "2026-12-08T05:51:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 167820.57, "at": "2026-12-08T05:54:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 167820.67, "at": "2026-12-08T05:54:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 168720.57, "at": "2026-12-08T06:09:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 168900.57, "at": "2026-12-08T06:12:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 168900.68, "at": "2026-12-08T06:12:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 169200.57, "at": "2026-12-08T06:17:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 169380.58, "at": "2026-12-08T06:20:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 170160.58, "at": "2026-12-08T06:33:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 170340.58, "at": "2026-12-08T06:36:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 170580.58, "at": "2026-12-08T06:40:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 170760.58, "at": "2026-12-08T06:43:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 170760.69, "at": "2026-12-08T06:43:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 171540.59, "at": "2026-12-08T06:56:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 171720.59, "at": "2026-12-08T06:59:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 171900.59, "at": "2026-12-08T07:02:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 172080.59, "at": "2026-12-08T07:05:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 172080.69, "at": "2026-12-08T07:05:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 172980.59, "at": "2026-12-08T07:20:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 173160.59, "at": "2026-12-08T07:23:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 173160.7, "at": "2026-12-08T07:23:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 173400.59, "at": "2026-12-08T07:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 173580.6, "at": "2026-12-08T07:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 174360.6, "at": "2026-12-08T07:43:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 174540.6, "at": "2026-12-08T07:46:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 174540.7, "at": "2026-12-08T07:46:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 174840.6, "at": "2026-12-08T07:51:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 175020.6, "at": "2026-12-08T07:54:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 175920.61, "at": "2026-12-08T08:09:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 176100.61, "at": "2026-12-08T08:12:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 176100.71, "at": "2026-12-08T08:12:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 176280.61, "at": "2026-12-08T08:15:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 176460.61, "at": "2026-12-08T08:18:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 177360.61, "at": "2026-12-08T08:33:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 177540.61, "at": "2026-12-08T08:36:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 177840.61, "at": "2026-12-08T08:41:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 178020.61, "at": "2026-12-08T08:44:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 178020.72, "at": "2026-12-08T08:44:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 178920.62, "at": "2026-12-08T08:59:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 179100.62, "at": "2026-12-08T09:02:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 179400.62, "at": "2026-12-08T09:07:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 179580.62, "at": "2026-12-08T09:10:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 179580.73, "at": "2026-12-08T09:10:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 180480.62, "at": "2026-12-08T09:25:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 180660.62, "at": "2026-12-08T09:28:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 180960.63, "at": "2026-12-08T09:33:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 181140.63, "at": "2026-12-08T09:36:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 181140.73, "at": "2026-12-08T09:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 182040.63, "at": "2026-12-08T09:51:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 182220.63, "at": "2026-12-08T09:54:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 182400.63, "at": "2026-12-08T09:57:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 182580.63, "at": "2026-12-08T10:00:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 182580.73, "at": "2026-12-08T10:00:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 183480.63, "at": "2026-12-08T10:15:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 183660.64, "at": "2026-12-08T10:18:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 183660.74, "at": "2026-12-08T10:18:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 183840.64, "at": "2026-12-08T10:21:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 184020.64, "at": "2026-12-08T10:24:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 184860.64, "at": "2026-12-08T10:38:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 185040.64, "at": "2026-12-08T10:41:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 185040.74, "at": "2026-12-08T10:41:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 185220.64, "at": "2026-12-08T10:44:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 185400.64, "at": "2026-12-08T10:47:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 186180.65, "at": "2026-12-08T11:00:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 186360.65, "at": "2026-12-08T11:03:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 186360.75, "at": "2026-12-08T11:03:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 186540.65, "at": "2026-12-08T11:06:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 186720.65, "at": "2026-12-08T11:09:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 187560.65, "at": "2026-12-08T11:23:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 187740.65, "at": "2026-12-08T11:26:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 188040.66, "at": "2026-12-08T11:31:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 188220.66, "at": "2026-12-08T11:34:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 188220.76, "at": "2026-12-08T11:34:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 189060.66, "at": "2026-12-08T11:48:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 189240.66, "at": "2026-12-08T11:51:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 189540.66, "at": "2026-12-08T11:56:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 189720.66, "at": "2026-12-08T11:59:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 189720.77, "at": "2026-12-08T11:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 190500.67, "at": "2026-12-08T12:12:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 190680.67, "at": "2026-12-08T12:15:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 190680.77, "at": "2026-12-08T12:15:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 190920.67, "at": "2026-12-08T12:19:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 191100.67, "at": "2026-12-08T12:22:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 192000.67, "at": "2026-12-08T12:37:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 192180.67, "at": "2026-12-08T12:40:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 192360.67, "at": "2026-12-08T12:43:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 192540.67, "at": "2026-12-08T12:46:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 192540.78, "at": "2026-12-08T12:46:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 193380.68, "at": "2026-12-08T13:00:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 193560.68, "at": "2026-12-08T13:03:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 193560.79, "at": "2026-12-08T13:03:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 193740.68, "at": "2026-12-08T13:06:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 193920.68, "at": "2026-12-08T13:09:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 194700.68, "at": "2026-12-08T13:22:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 194880.68, "at": "2026-12-08T13:25:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 194880.79, "at": "2026-12-08T13:25:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 195120.69, "at": "2026-12-08T13:29:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 195300.69, "at": "2026-12-08T13:32:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 196080.69, "at": "2026-12-08T13:45:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 196260.69, "at": "2026-12-08T13:48:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 196500.69, "at": "2026-12-08T13:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 196680.69, "at": "2026-12-08T13:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 196680.8, "at": "2026-12-08T13:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 197460.7, "at": "2026-12-08T14:08:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 197640.7, "at": "2026-12-08T14:11:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 197640.8, "at": "2026-12-08T14:11:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 197880.7, "at": "2026-12-08T14:15:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 198060.7, "at": "2026-12-08T14:18:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 198960.7, "at": "2026-12-08T14:33:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 199140.7, "at": "2026-12-08T14:36:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 199320.7, "at": "2026-12-08T14:39:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 199500.71, "at": "2026-12-08T14:42:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 199500.81, "at": "2026-12-08T14:42:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 200280.71, "at": "2026-12-08T14:55:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 200460.71, "at": "2026-12-08T14:58:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 200460.82, "at": "2026-12-08T14:58:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 200640.71, "at": "2026-12-08T15:01:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 200820.71, "at": "2026-12-08T15:04:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 201720.71, "at": "2026-12-08T15:19:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 201900.72, "at": "2026-12-08T15:22:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 202200.72, "at": "2026-12-08T15:27:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 202380.72, "at": "2026-12-08T15:30:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 202380.83, "at": "2026-12-08T15:30:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 203220.72, "at": "2026-12-08T15:44:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 203400.72, "at": "2026-12-08T15:47:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 203400.83, "at": "2026-12-08T15:47:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 203640.72, "at": "2026-12-08T15:51:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 203820.72, "at": "2026-12-08T15:54:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 204600.73, "at": "2026-12-08T16:07:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 204780.73, "at": "2026-12-08T16:10:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 204960.73, "at": "2026-12-08T16:13:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 205140.73, "at": "2026-12-08T16:16:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 205140.83, "at": "2026-12-08T16:16:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 205920.73, "at": "2026-12-08T16:29:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 206100.73, "at": "2026-12-08T16:32:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 206100.84, "at": "2026-12-08T16:32:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 206400.73, "at": "2026-12-08T16:37:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 206580.73, "at": "2026-12-08T16:40:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 207420.74, "at": "2026-12-08T16:54:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 207600.74, "at": "2026-12-08T16:57:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 207780.74, "at": "2026-12-08T17:00:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 207960.74, "at": "2026-12-08T17:03:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 207960.85, "at": "2026-12-08T17:03:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 208800.74, "at": "2026-12-08T17:17:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 208980.74, "at": "2026-12-08T17:20:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 209220.75, "at": "2026-12-08T17:24:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 209400.75, "at": "2026-12-08T17:27:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 209400.85, "at": "2026-12-08T17:27:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 210300.75, "at": "2026-12-08T17:42:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 210480.75, "at": "2026-12-08T17:45:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 210480.86, "at": "2026-12-08T17:45:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 210660.75, "at": "2026-12-08T17:48:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 210840.75, "at": "2026-12-08T17:51:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 211740.75, "at": "2026-12-08T18:06:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 211920.76, "at": "2026-12-08T18:09:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 211920.86, "at": "2026-12-08T18:09:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 212220.76, "at": "2026-12-08T18:14:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 212400.76, "at": "2026-12-08T18:17:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 213180.76, "at": "2026-12-08T18:30:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 213360.76, "at": "2026-12-08T18:33:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 213600.76, "at": "2026-12-08T18:37:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 213780.76, "at": "2026-12-08T18:40:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 213780.87, "at": "2026-12-08T18:40:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 214680.77, "at": "2026-12-08T18:55:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 214860.77, "at": "2026-12-08T18:58:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 215100.77, "at": "2026-12-08T19:02:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 215280.77, "at": "2026-12-08T19:05:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 215280.87, "at": "2026-12-08T19:05:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 216060.77, "at": "2026-12-08T19:18:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 216240.77, "at": "2026-12-08T19:21:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 216240.88, "at": "2026-12-08T19:21:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 216480.77, "at": "2026-12-08T19:25:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 216660.77, "at": "2026-12-08T19:28:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 217500.78, "at": "2026-12-08T19:42:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 217680.78, "at": "2026-12-08T19:45:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 217680.89, "at": "2026-12-08T19:45:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 217920.78, "at": "2026-12-08T19:49:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 218100.78, "at": "2026-12-08T19:52:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 218940.78, "at": "2026-12-08T20:06:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 219120.78, "at": "2026-12-08T20:09:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 219360.79, "at": "2026-12-08T20:13:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 219540.79, "at": "2026-12-08T20:16:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 219540.89, "at": "2026-12-08T20:16:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 220380.79, "at": "2026-12-08T20:30:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 220560.79, "at": "2026-12-08T20:33:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 220860.79, "at": "2026-12-08T20:38:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 221040.79, "at": "2026-12-08T20:41:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 221040.9, "at": "2026-12-08T20:41:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 221820.8, "at": "2026-12-08T20:54:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 222000.8, "at": "2026-12-08T20:57:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 222180.8, "at": "2026-12-08T21:00:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 222360.8, "at": "2026-12-08T21:03:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 222360.91, "at": "2026-12-08T21:03:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 223140.8, "at": "2026-12-08T21:16:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 223320.8, "at": "2026-12-08T21:19:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 223620.8, "at": "2026-12-08T21:24:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 223800.8, "at": "2026-12-08T21:27:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 223800.92, "at": "2026-12-08T21:27:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 224700.81, "at": "2026-12-08T21:42:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 224880.81, "at": "2026-12-08T21:45:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 224880.92, "at": "2026-12-08T21:45:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 225180.81, "at": "2026-12-08T21:50:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 225360.81, "at": "2026-12-08T21:53:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 226200.81, "at": "2026-12-08T22:07:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 226380.81, "at": "2026-12-08T22:10:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 226620.82, "at": "2026-12-08T22:14:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 226800.82, "at": "2026-12-08T22:17:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 226800.93, "at": "2026-12-08T22:17:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 227580.82, "at": "2026-12-08T22:30:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 227760.82, "at": "2026-12-08T22:33:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 227760.93, "at": "2026-12-08T22:33:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 227940.82, "at": "2026-12-08T22:36:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 228120.82, "at": "2026-12-08T22:39:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 228900.82, "at": "2026-12-08T22:52:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 229080.83, "at": "2026-12-08T22:55:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 229260.83, "at": "2026-12-08T22:58:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 229440.83, "at": "2026-12-08T23:01:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 229440.94, "at": "2026-12-08T23:01:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 230220.83, "at": "2026-12-08T23:14:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 230400.83, "at": "2026-12-08T23:17:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 230700.83, "at": "2026-12-08T23:22:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 230880.83, "at": "2026-12-08T23:25:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 230880.94, "at": "2026-12-08T23:25:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 231780.84, "at": "2026-12-08T23:40:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 231960.84, "at": "2026-12-08T23:43:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 231960.96, "at": "2026-12-08T23:43:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 232200.84, "at": "2026-12-08T23:47:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 232380.84, "at": "2026-12-08T23:50:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 233160.84, "at": "2026-12-09T00:03:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 233340.85, "at": "2026-12-09T00:06:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 233340.95, "at": "2026-12-09T00:06:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 233640.85, "at": "2026-12-09T00:11:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 233820.85, "at": "2026-12-09T00:14:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 234720.85, "at": "2026-12-09T00:29:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 234900.85, "at": "2026-12-09T00:32:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 235200.85, "at": "2026-12-09T00:37:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 235380.85, "at": "2026-12-09T00:40:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 235380.96, "at": "2026-12-09T00:40:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 236280.86, "at": "2026-12-09T00:55:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 236460.86, "at": "2026-12-09T00:58:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 236760.86, "at": "2026-12-09T01:03:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 236940.86, "at": "2026-12-09T01:06:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 236940.97, "at": "2026-12-09T01:06:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 237780.86, "at": "2026-12-09T01:20:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 237960.86, "at": "2026-12-09T01:23:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 237960.97, "at": "2026-12-09T01:23:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 238140.86, "at": "2026-12-09T01:26:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 238320.87, "at": "2026-12-09T01:29:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 239160.87, "at": "2026-12-09T01:43:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 239340.87, "at": "2026-12-09T01:46:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 239340.98, "at": "2026-12-09T01:46:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 239520.87, "at": "2026-12-09T01:49:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 239700.87, "at": "2026-12-09T01:52:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 240480.88, "at": "2026-12-09T02:05:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 240660.88, "at": "2026-12-09T02:08:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 240960.88, "at": "2026-12-09T02:13:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 241140.88, "at": "2026-12-09T02:16:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 241140.98, "at": "2026-12-09T02:16:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 241980.88, "at": "2026-12-09T02:30:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 242160.88, "at": "2026-12-09T02:33:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 242460.88, "at": "2026-12-09T02:38:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 242640.88, "at": "2026-12-09T02:41:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 242640.99, "at": "2026-12-09T02:41:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 243540.89, "at": "2026-12-09T02:56:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 243720.89, "at": "2026-12-09T02:59:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 243720.99, "at": "2026-12-09T02:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 243960.89, "at": "2026-12-09T03:03:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 244140.89, "at": "2026-12-09T03:06:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 244980.89, "at": "2026-12-09T03:20:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 245160.89, "at": "2026-12-09T03:23:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 245340.89, "at": "2026-12-09T03:26:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 245520.9, "at": "2026-12-09T03:29:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 245521.0, "at": "2026-12-09T03:29:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 246300.9, "at": "2026-12-09T03:42:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 246480.9, "at": "2026-12-09T03:45:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 246720.9, "at": "2026-12-09T03:49:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 246900.9, "at": "2026-12-09T03:52:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 246901.01, "at": "2026-12-09T03:52:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 247680.9, "at": "2026-12-09T04:05:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 247860.91, "at": "2026-12-09T04:08:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 248040.91, "at": "2026-12-09T04:11:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 248220.91, "at": "2026-12-09T04:14:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 248221.02, "at": "2026-12-09T04:14:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 249060.91, "at": "2026-12-09T04:28:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 249240.91, "at": "2026-12-09T04:31:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 249241.02, "at": "2026-12-09T04:31:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 249540.91, "at": "2026-12-09T04:36:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 249720.91, "at": "2026-12-09T04:39:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 250620.92, "at": "2026-12-09T04:54:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 250800.92, "at": "2026-12-09T04:57:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 251040.92, "at": "2026-12-09T05:01:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 251220.92, "at": "2026-12-09T05:04:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 251221.03, "at": "2026-12-09T05:04:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 252060.92, "at": "2026-12-09T05:18:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 252240.92, "at": "2026-12-09T05:21:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 252540.93, "at": "2026-12-09T05:26:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 252720.93, "at": "2026-12-09T05:29:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 252721.03, "at": "2026-12-09T05:29:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 253560.93, "at": "2026-12-09T05:43:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 253740.93, "at": "2026-12-09T05:46:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 253920.93, "at": "2026-12-09T05:49:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 254100.93, "at": "2026-12-09T05:52:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 254101.04, "at": "2026-12-09T05:52:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 255000.94, "at": "2026-12-09T06:07:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 255180.94, "at": "2026-12-09T06:10:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 255360.94, "at": "2026-12-09T06:13:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 255540.94, "at": "2026-12-09T06:16:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 255541.05, "at": "2026-12-09T06:16:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 256320.94, "at": "2026-12-09T06:29:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 256500.94, "at": "2026-12-09T06:32:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 256680.94, "at": "2026-12-09T06:35:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 256860.94, "at": "2026-12-09T06:38:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 256861.05, "at": "2026-12-09T06:38:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 257640.95, "at": "2026-12-09T06:51:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 257820.95, "at": "2026-12-09T06:54:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 257821.06, "at": "2026-12-09T06:54:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 258060.95, "at": "2026-12-09T06:58:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 258240.95, "at": "2026-12-09T07:01:03Z", "event": "fault_end", "fault": "agent_down"}

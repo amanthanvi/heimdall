@@ -1,0 +1,4 @@
+hm-m08-soak:1 | image | 2026-12-06T02:23:06Z | sha256:b270b1dfd6e7666c3efb827f6381d2de6660d6bdecd6da7aa34da77717db7359
+# --- C5 soak at T (h7) 34bd8f06, 2026-12-06
+hm-m08-soak-c5-34bd8f06-72h | container (detached, --init, network none, 2 CPUs, 2 GiB, 512 pids) | 2026-12-06T07:17:01Z | id c4cfc86c62d8f02ccb89c5b8a6006c042dd528ab97e8b785b95f891f07a63454, image hm-m08-soak:1 sha256:b270b1dfd6e7...; started by run-soak.sh from ~/hm-m08-c5/heimdall-t; output heimdall-t/target/m08-soak/c5-34bd8f06-72h
+hm-m08-bench-c5-34bd8f06 | container (run-bench.sh: --init, network none, 2 CPUs, 2 GiB, 512 pids; removed by the harness after analysis) | 2026-12-09T07:2xZ | image hm-m08-soak:1 sha256:b270b1dfd6e7...; output heimdall-t/target/m08-bench/c5-34bd8f06

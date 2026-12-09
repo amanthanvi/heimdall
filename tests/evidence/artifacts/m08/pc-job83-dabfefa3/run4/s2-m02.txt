@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s
+     Running ..\..\tests\e2e\tui_m02.rs (target\debug\deps\e2e_tui_m02-fdb135655be2cb4e.exe)
+
+running 4 tests
+test console::config_commands_authorization_requires_typed_yes ... ok
+test console::decision_yes_queued_behind_a_page_down_release_is_refused ... ok
+test console::search_never_probes ... ok
+test tui_refuses_json_non_interactive_and_a_non_terminal_before_touching_anything ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.57s
+

@@ -1,0 +1,191 @@
+### e2e_harness_m07
+
+running 4 tests
+test journey::an_unsafe_home_or_store_fails_before_any_launch ... ok
+test journey::every_windows_goal_starting_the_in_box_client_carries_the_isolation ... ok
+test harnesses_are_independent_and_use_only_the_standard_library ... ok
+test journey::both_harnesses_complete_the_deterministic_tasks ... ok
+
+successes:
+
+---- journey::both_harnesses_complete_the_deterministic_tasks stdout ----
+a32 note: H2 held 2 binding(s) for one piece of work when task 6 began
+a32 record: {"calls":2,"detail":"","discovery_bytes":10135,"harness":"H1","human_handoffs":0,"invalid_retries":0,"name":"discover","round_trips":2,"success":true,"task":1,"wall_time_ms":44.83,"world":"existing-access"}
+a32 record: {"calls":1,"detail":"","discovery_bytes":0,"harness":"H1","human_handoffs":0,"invalid_retries":0,"name":"covered","round_trips":1,"success":true,"task":2,"wall_time_ms":102.984,"world":"existing-access"}
+a32 record: {"calls":4,"detail":"","discovery_bytes":0,"harness":"H1","human_handoffs":1,"invalid_retries":0,"name":"approval","round_trips":4,"success":true,"task":3,"wall_time_ms":79.272,"world":"fixture-adapter"}
+a32 record: {"calls":2,"detail":"","discovery_bytes":0,"harness":"H1","human_handoffs":0,"invalid_retries":0,"name":"timeout","round_trips":2,"success":true,"task":4,"wall_time_ms":888.415,"world":"fixture-adapter"}
+a32 record: {"calls":1,"detail":"","discovery_bytes":0,"harness":"H1","human_handoffs":0,"invalid_retries":0,"name":"bind-run","round_trips":1,"success":true,"task":5,"wall_time_ms":729.009,"world":"existing-access"}
+a32 record: {"calls":1,"detail":"","discovery_bytes":0,"harness":"H1","human_handoffs":0,"invalid_retries":0,"name":"release","round_trips":1,"success":true,"task":6,"wall_time_ms":24.615,"world":"existing-access"}
+a32 record: {"calls":1,"detail":"CAPABILITY_UNAVAILABLE (effect none)","discovery_bytes":0,"harness":"H1","human_handoffs":0,"invalid_retries":0,"name":"capability-refusal","round_trips":1,"success":true,"task":7,"wall_time_ms":48.954,"world":"existing-access"}
+a32 record: {"calls":1,"detail":"discovered","discovery_bytes":4524,"harness":"H2","human_handoffs":0,"invalid_retries":0,"name":"discover","round_trips":1,"success":true,"task":1,"wall_time_ms":7.795,"world":"existing-access"}
+a32 record: {"calls":1,"detail":"ready","discovery_bytes":0,"harness":"H2","human_handoffs":0,"invalid_retries":0,"name":"covered","round_trips":1,"success":true,"task":2,"wall_time_ms":92.526,"world":"existing-access"}
+a32 record: {"calls":2,"detail":"ready","discovery_bytes":0,"harness":"H2","human_handoffs":1,"invalid_retries":0,"name":"approval","round_trips":2,"success":true,"task":3,"wall_time_ms":58.29,"world":"fixture-adapter"}
+a32 record: {"calls":2,"detail":"ready","discovery_bytes":0,"harness":"H2","human_handoffs":0,"invalid_retries":0,"name":"timeout","round_trips":2,"success":true,"task":4,"wall_time_ms":891.852,"world":"fixture-adapter"}
+a32 record: {"calls":1,"detail":"running","discovery_bytes":0,"harness":"H2","human_handoffs":0,"invalid_retries":0,"name":"bind-run","round_trips":1,"success":true,"task":5,"wall_time_ms":714.004,"world":"existing-access"}
+a32 record: {"calls":2,"detail":"stopped","discovery_bytes":0,"harness":"H2","human_handoffs":0,"invalid_retries":0,"name":"stop","round_trips":2,"success":true,"task":6,"wall_time_ms":44.003,"world":"existing-access"}
+a32 record: {"calls":1,"detail":"CAPABILITY_UNAVAILABLE (effect none)","discovery_bytes":0,"harness":"H2","human_handoffs":0,"invalid_retries":0,"name":"capability-refusal","round_trips":1,"success":true,"task":7,"wall_time_ms":42.109,"world":"existing-access"}
+
+
+successes:
+    harnesses_are_independent_and_use_only_the_standard_library
+    journey::an_unsafe_home_or_store_fails_before_any_launch
+    journey::both_harnesses_complete_the_deterministic_tasks
+    journey::every_windows_goal_starting_the_in_box_client_carries_the_isolation
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.09s
+
+### e2e_harness_m07 exit=0
+### e2e_hook_m05
+
+running 3 tests
+test hook_without_a_runtime_prints_nothing_and_starts_none ... ok
+test hook_warm_up_creates_no_decision_when_the_default_does_not_cover ... ok
+test hook_warms_the_default_so_the_first_ordinary_ssh_logs_in ... ok
+
+successes:
+
+---- hook_warms_the_default_so_the_first_ordinary_ssh_logs_in stdout ----
+m05 observation: hook linux warm-up: the hook took 316 ms; the slot was held when it returned: true; held 14 ms later
+
+
+successes:
+    hook_warm_up_creates_no_decision_when_the_default_does_not_cover
+    hook_warms_the_default_so_the_first_ordinary_ssh_logs_in
+    hook_without_a_runtime_prints_nothing_and_starts_none
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.15s
+
+### e2e_hook_m05 exit=0
+### e2e_issuer_ceremony
+
+running 10 tests
+test ceremony_eof_at_written_cancels_at_once ... ok
+test ceremony_ctrl_c_at_written_cancels_at_once ... ok
+test ceremony_registration_prompt_times_out_and_sends_nothing ... ok
+test init_refuses_non_tty_and_non_interactive ... ok
+test ceremony_written_prompt_times_out_clears_and_stores_nothing ... ok
+test pty_ceremony_child ... ignored, child-mode entry of the pty ceremony tests, started by them
+test pty_exec_child ... ignored, child-mode entry of d5_backup_restores_with_stock_ssh_keygen, started by it
+test init_ceremony_registers_ca_and_environment_permissions ... ok
+test d5_backup_restores_with_stock_ssh_keygen ... ok
+test passphrase_only_on_tty_transcript ... ok
+
+successes:
+
+successes:
+    ceremony_ctrl_c_at_written_cancels_at_once
+    ceremony_eof_at_written_cancels_at_once
+    ceremony_registration_prompt_times_out_and_sends_nothing
+    ceremony_written_prompt_times_out_clears_and_stores_nothing
+    d5_backup_restores_with_stock_ssh_keygen
+    init_ceremony_registers_ca_and_environment_permissions
+    init_refuses_non_tty_and_non_interactive
+    passphrase_only_on_tty_transcript
+
+test result: ok. 8 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 5.18s
+
+### e2e_issuer_ceremony exit=0
+### e2e_m07_powershell_hook
+
+running 8 tests
+test powershell_hook_activates_and_warms_the_default ... ok
+test powershell_hook_ignores_start_failures_and_failed_answers ... ok
+test powershell_hook_bounds_child_exit_and_inherited_stdout ... ok
+test diagnostic_redacts_mixed_case_windows_identifiers ... ok
+test powershell_hook_missing_executable_leaves_the_error_history_alone ... ok
+test powershell_hook_recovers_from_hostile_state ... ok
+test powershell_hook_startup_with_an_unreachable_runtime ... ok
+test powershell_hook_writes_nothing_to_stdout ... ok
+
+successes:
+
+---- powershell_hook_activates_and_warms_the_default stdout ----
+powershell_hook_activates_and_warms_the_default: Windows PowerShell 5.1: absent
+powershell_hook_activates_and_warms_the_default: PowerShell 7: absent
+
+---- powershell_hook_ignores_start_failures_and_failed_answers stdout ----
+powershell_hook_ignores_start_failures_and_failed_answers: Windows PowerShell 5.1: absent
+powershell_hook_ignores_start_failures_and_failed_answers: PowerShell 7: absent
+
+---- powershell_hook_bounds_child_exit_and_inherited_stdout stdout ----
+powershell_hook_bounds_child_exit_and_inherited_stdout: Windows PowerShell 5.1: absent
+powershell_hook_bounds_child_exit_and_inherited_stdout: PowerShell 7: absent
+
+---- powershell_hook_missing_executable_leaves_the_error_history_alone stdout ----
+powershell_hook_missing_executable_leaves_the_error_history_alone: Windows PowerShell 5.1: absent
+powershell_hook_missing_executable_leaves_the_error_history_alone: PowerShell 7: absent
+
+---- powershell_hook_recovers_from_hostile_state stdout ----
+powershell_hook_recovers_from_hostile_state: Windows PowerShell 5.1: absent
+powershell_hook_recovers_from_hostile_state: PowerShell 7: absent
+
+---- powershell_hook_startup_with_an_unreachable_runtime stdout ----
+powershell_hook_startup_with_an_unreachable_runtime: Windows PowerShell 5.1: absent
+powershell_hook_startup_with_an_unreachable_runtime: PowerShell 7: absent
+
+---- powershell_hook_writes_nothing_to_stdout stdout ----
+powershell_hook_writes_nothing_to_stdout: Windows PowerShell 5.1: absent
+powershell_hook_writes_nothing_to_stdout: PowerShell 7: absent
+
+
+successes:
+    diagnostic_redacts_mixed_case_windows_identifiers
+    powershell_hook_activates_and_warms_the_default
+    powershell_hook_bounds_child_exit_and_inherited_stdout
+    powershell_hook_ignores_start_failures_and_failed_answers
+    powershell_hook_missing_executable_leaves_the_error_history_alone
+    powershell_hook_recovers_from_hostile_state
+    powershell_hook_startup_with_an_unreachable_runtime
+    powershell_hook_writes_nothing_to_stdout
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+### e2e_m07_powershell_hook exit=0
+### e2e_managed_m03
+
+running 18 tests
+test driver_never_runs_store_work_inside_adapter_bound ... ok
+test client_replaced_while_the_driver_waits_claims_nothing ... ok
+test credential_instance_persisted_installed_then_destroyed_with_gate ... ok
+test credential_instances_found_by_grant_query_not_fingerprint ... ok
+test existing_access_prepare_contract_unchanged ... ok
+test fresh_bind_after_reissue_never_carries_the_stored_claim_values ... ok
+test existing_access_ensure_intent_and_result_byte_identical_to_m02 ... ok
+test install_view_refuses_tombstoned_stale_or_expired_grant ... ok
+test managed_binding_minted_at_resolve_materialized_then_committed_under_it ... ok
+test managed_effect_steps_run_outside_store_transactions ... ok
+test managed_prepare_unwired_fails_closed_before_any_effect ... ok
+test managed_failure_before_commit_cleans_binding_key_and_instance ... ok
+test managed_preference_refused_unwired_activates_when_wired ... ok
+test managed_replay_of_request_returns_same_binding ... ok
+test reissue_after_reboot_waits_for_time_confirm ... ok
+test revoke_destroys_k_env_under_the_gates ... ok
+test reissue_after_runtime_process_restart_same_boot ... ok
+test revoke_result_reports_requested_and_committed_at ... ok
+
+successes:
+
+successes:
+    client_replaced_while_the_driver_waits_claims_nothing
+    credential_instance_persisted_installed_then_destroyed_with_gate
+    credential_instances_found_by_grant_query_not_fingerprint
+    driver_never_runs_store_work_inside_adapter_bound
+    existing_access_ensure_intent_and_result_byte_identical_to_m02
+    existing_access_prepare_contract_unchanged
+    fresh_bind_after_reissue_never_carries_the_stored_claim_values
+    install_view_refuses_tombstoned_stale_or_expired_grant
+    managed_binding_minted_at_resolve_materialized_then_committed_under_it
+    managed_effect_steps_run_outside_store_transactions
+    managed_failure_before_commit_cleans_binding_key_and_instance
+    managed_preference_refused_unwired_activates_when_wired
+    managed_prepare_unwired_fails_closed_before_any_effect
+    managed_replay_of_request_returns_same_binding
+    reissue_after_reboot_waits_for_time_confirm
+    reissue_after_runtime_process_restart_same_boot
+    revoke_destroys_k_env_under_the_gates
+    revoke_result_reports_requested_and_committed_at
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.07s
+
+### e2e_managed_m03 exit=0
+all-tests-exit=0

@@ -1,0 +1,5 @@
+s1: exit=101 run=1 passed=0 failed=1 ignored=0 filtered=3 count_rule=ok
+s2: exit=101 run=4 passed=3 failed=1 ignored=0 filtered=0 count_rule=ok
+s5-revert-1: exit=101 run=1 passed=0 failed=1 ignored=0 filtered=3 count_rule=ok
+s5-revert-2: exit=101 run=1 passed=0 failed=1 ignored=0 filtered=3 count_rule=ok
+s5-revert-3: exit=101 run=1 passed=0 failed=1 ignored=0 filtered=3 count_rule=ok

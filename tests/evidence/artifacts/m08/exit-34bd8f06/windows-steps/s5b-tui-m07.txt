@@ -1,0 +1,42 @@
+   Compiling heimdall v1.0.0-rc.1 (<winhome>\AppData\Local\hm-m08-c5t-34bd8f06\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.54s
+     Running ..\..\tests\e2e\tui_m07.rs (target\debug\deps\e2e_tui_m07-f6b9b8223dba69b9.exe)
+
+running 4 tests
+test diagnostic_redacts_mixed_case_windows_identifiers ... ok
+test windows_console::console_child ... ignored, child-mode entry of the Windows walkthrough, started by it
+test windows_console::windows_tui_standalone_access_and_stop ... FAILED
+test windows_console::windows_tui_walkthrough ... ok
+
+failures:
+
+---- windows_console::windows_tui_standalone_access_and_stop stdout ----
+
+thread 'windows_console::windows_tui_standalone_access_and_stop' (644) panicked at crates\heimdall\..\..\tests\e2e\tui_m07.rs:3182:29:
+blocked: the fixture sshd is not available here: SshdUnavailable { reason: "no harness sshd (HM_FIXTURE_SSHD_HOST, _PORT, _HOST_KEY) on this platform" }
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_tui_m07::windows_console::windows_tui_standalone_access_and_stop::closure$0
+             at <winhome>\AppData\Local\hm-m08-c5t-34bd8f06\c1\tests\e2e\tui_m07.rs:3182
+   3: enum2$<core::result::Result<heimdall_testkit::sshd::LoopbackSshd,heimdall_testkit::sshd::SshdUnavailable> >::unwrap_or_else<heimdall_testkit::sshd::LoopbackSshd,heimdall_testkit::sshd::SshdUnavailable,e2e_tui_m07::windows_console::windows_tui_standalone_ac
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1621
+   4: e2e_tui_m07::windows_console::windows_tui_standalone_access_and_stop
+             at <winhome>\AppData\Local\hm-m08-c5t-34bd8f06\c1\tests\e2e\tui_m07.rs:3182
+   5: e2e_tui_m07::windows_console::windows_tui_standalone_access_and_stop::closure$0
+             at <winhome>\AppData\Local\hm-m08-c5t-34bd8f06\c1\tests\e2e\tui_m07.rs:3146
+   6: core::ops::function::FnOnce::call_once<e2e_tui_m07::windows_console::windows_tui_standalone_access_and_stop::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   7: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    windows_console::windows_tui_standalone_access_and_stop
+
+test result: FAILED. 2 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_tui_m07`

@@ -1,0 +1,10 @@
+#1217	INITED cov: 784 ft: 3405 corp: 1014/5876Kb exec/s: 0 rss: 111Mb
+#14403277	REDUCE cov: 784 ft: 3413 corp: 1022/5755Kb lim: 70000 exec/s: 8001 rss: 492Mb L: 1736/69872 MS: 5 ChangeBit-ShuffleBytes-ChangeBit-InsertByte-EraseBytes-
+#14403898	REDUCE cov: 784 ft: 3413 corp: 1022/5755Kb lim: 70000 exec/s: 8002 rss: 492Mb L: 137/69872 MS: 1 EraseBytes-
+#14410128	DONE   cov: 784 ft: 3413 corp: 1022/5755Kb lim: 70000 exec/s: 8001 rss: 492Mb
+Done 14410128 runs in 1801 second(s)
+stat::number_of_executed_units: 14410128
+stat::average_exec_per_sec:     8001
+stat::new_units_added:          4505
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              492

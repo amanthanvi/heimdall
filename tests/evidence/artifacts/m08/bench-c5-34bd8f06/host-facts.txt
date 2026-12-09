@@ -1,0 +1,11 @@
+host facts for bench c5-34bd8f06-b2 (read-only sources; recorded 2026-12-09)
+windows_model (Win32_ComputerSystem.Model): NucBox K10
+windows_manufacturer (Win32_ComputerSystem.Manufacturer): GMKtec
+windows_os: Microsoft Windows 11 Pro 10.0.26200 build 26200.9974 (25H2)
+power: PowerLineStatus=Online, no battery (Win32_Battery empty)
+wsl_kernel (uname -r): 6.18.58.1-microsoft-standard-WSL2
+wsl_distro: Ubuntu 26.04.1 LTS
+cpu (from /proc/cpuinfo, as host.json): 13th Gen Intel(R) Core(TM) i9-13900HK; guest nproc 20
+note: host.json's host_model and host_os are empty on this host (WSL has no DMI product name and no sw_vers); host_power reads 'unknown' (no pmset); host_memory_bytes is the WSL VM's MemTotal, not the host's 31.78 GiB.
+note: host.json's host_shared text says 'the Mac runs other workloads'; the host is the NucBox (Windows 11 + WSL2), not the Mac. The only other work during the run: none (noctty 0 processes at the quiet check; soak and fuzz had ended).
+note: host.json's harness_commit carries '(tools/benchmarks modified)': run-bench-b2.sh, a sibling copy with ' || true' on lines 45 and 48 (ruling 66), was present in the tree.

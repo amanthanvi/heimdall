@@ -1,0 +1,41 @@
+   Compiling heimdall v1.0.0-rc.1 (<R>\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.59s
+     Running ..\..\tests\e2e\tui_m02.rs (target\debug\deps\e2e_tui_m02-fdb135655be2cb4e.exe)
+
+running 1 test
+test console::decision_yes_queued_behind_a_page_down_release_is_refused ... FAILED
+
+failures:
+
+---- console::decision_yes_queued_behind_a_page_down_release_is_refused stdout ----
+
+thread 'console::decision_yes_queued_behind_a_page_down_release_is_refused' (56420) panicked at crates\heimdall\..\..\tests\e2e\tui_m02.rs:2595:64:
+hm-fixture-hook is not built: run `cargo build -p heimdall-testkit --bin hm-fixture-hook`
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_tui_m02::console::impl$0::new::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   3: enum2$<core::result::Result<heimdall_testkit::hook::HookBinary,core::io::error::Error> >::unwrap_or_else<heimdall_testkit::hook::HookBinary,core::io::error::Error,e2e_tui_m02::console::impl$0::new::closure_env$0>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1621
+   4: e2e_tui_m02::console::World::new
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   5: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused
+             at <R>\c1\tests\e2e\tui_m02.rs:3047
+   6: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:3046
+   7: core::ops::function::FnOnce::call_once<e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   8: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    console::decision_yes_queued_behind_a_page_down_release_is_refused
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.27s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_tui_m02`

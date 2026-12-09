@@ -1,0 +1,3 @@
+canary-prefix scan (HEIMDALL_CANARY_) over out, run1, run2: 0
+leak scan (user, host, home, user SIDs) over out, run1, run2: 0
+excluded from the bundle: temp-names-*.txt (full listings of the owner TEMP)

@@ -1,0 +1,28 @@
+--- operator-tools/antigravity-build_transcript.py	2026-12-04 08:10:42
++++ operator-ag/build_transcript.py	2026-12-06 14:25:47
+@@ -22,15 +22,23 @@
+ import sys
+ from pathlib import Path
+ 
+-BASE = Path("/private/tmp/hm-w3/m09-t02")
++BASE = Path("/Users/Shared/hm-a32-t34bd8f06")  # T rerun: A21 root
+ sys.path.insert(0, str(BASE / "world"))
+ from capture import read_rows, sanitize  # noqa: E402
+ 
+ STEP_GLOB = ".t3/userdata/providers/antigravity/*/antigravity-acp/brain/{conv}/.system_generated/steps/{step}/output.txt"
+ 
+ 
++ROOT_TOKEN = "\x00a21-root\x00"
++
++
+ def clean(value):
+-    text, bad = sanitize(json.dumps(value, ensure_ascii=False))
++    # T rerun: the A21 root /Users/Shared/hm-a32-t34bd8f06 holds no account name, but sanitize()'s home-path
++    # pattern matches /Users/Shared. Keep that exact root literal so the launcher stays exact; everything else
++    # (the owner's home in step-file paths) is still redacted.
++    raw = json.dumps(value, ensure_ascii=False).replace(str(BASE), ROOT_TOKEN)
++    text, bad = sanitize(raw)
++    text = text.replace(ROOT_TOKEN, str(BASE))
+     if bad:
+         raise SystemExit("sensitive marker in transcript material; withhold and review by hand")
+     return json.loads(text)

@@ -1,0 +1,16 @@
+s0t toolchain exit=0
+s0b HEIMDALL_E2E_BIN set=False
+s0b exit=0
+s1 HEIMDALL_E2E_BIN set=False
+s1 exit=0
+s2 HEIMDALL_E2E_BIN set=False
+s2 exit=0
+s5-apply exit=0
+s5-revert-1 HEIMDALL_E2E_BIN set=False
+s5-revert-1 exit=101
+s5-revert-2 HEIMDALL_E2E_BIN set=False
+s5-revert-2 exit=101
+s5-revert-3 HEIMDALL_E2E_BIN set=False
+s5-revert-3 exit=101
+s5-restore exit=0
+s5-status porcelain_lines=0

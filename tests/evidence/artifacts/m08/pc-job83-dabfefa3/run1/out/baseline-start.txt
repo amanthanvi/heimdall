@@ -1,0 +1,9 @@
+tag=start time=14:12:22 pwsh=7.6.10 edition=Core
+elevated=False
+cfree_gb=246.8
+dwm pid=2276 ws_mb=374
+cm=173 heimdall_like=0
+ssh_gitconfig_digest=26:39bb1c54a9bc0af2bb6f5291
+hkcu_heimdalltest=False
+localappdata_heimdall=False
+temp_entries=4062

@@ -1,0 +1,2 @@
+git status --porcelain lines=0 []
+HEAD=34bd8f061f64fccc4d158eafaee02a196c829e66

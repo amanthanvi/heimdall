@@ -1,0 +1,14 @@
+build-commit=34bd8f061f64fccc4d158eafaee02a196c829e66
+build-tree-clean=yes
+docker-server=29.9.3
+docker-client=29.9.3
+docker-container-hm-m00t03-bastion=OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.6 7 Apr 2026 Debian GNU/Linux 13 (trixie) 
+docker-container-hm-m00t03-ca1=OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.6 7 Apr 2026 Debian GNU/Linux 13 (trixie) 
+docker-container-hm-m00t03-ca2=OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.6 7 Apr 2026 Debian GNU/Linux 13 (trixie) 
+docker-container-hm-m00t03-enroll=OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.6 7 Apr 2026 Debian GNU/Linux 13 (trixie) 
+docker-container-hm-m00t03-enroll2=OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.6 7 Apr 2026 Debian GNU/Linux 13 (trixie) 
+docker-container-hm-m00t03-fixed=OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.6 7 Apr 2026 Debian GNU/Linux 13 (trixie) 
+docker-container-hm-m00t03-target=OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.6 7 Apr 2026 Debian GNU/Linux 13 (trixie) 
+integration_testkit_m03-7a20a5acc6568e26 sha256: c5394fb4a61fa0032e968fb1559f7db69b4f3f83ff55d3810faa21df08c67d54
+integration_enroll_verify-7da2e9f37cfecc81 sha256: 7d8b3df63a92499be26dd0272680dbd0be63cdfe5cfb8d53f5c1b0e9ddb80914
+integration_enroll_registry-4e0f469557620af4 sha256: ccfb9b868b9458f3c0f14bfef8aa2d0503ff5a790cd4771f26ee71921dad9667

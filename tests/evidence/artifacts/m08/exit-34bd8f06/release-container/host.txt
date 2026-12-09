@@ -1,0 +1,8 @@
+image-tag=hm-m08-soak:1 (the journeys' and A33H's image, as at C3)
+container-platform=linux/arm64 in Docker Desktop 29.9.3 on the Mac (NCPU 8, MemTotal 10379169792)
+container-product=--init, 2 CPUs, 2 GiB, 512 processes, Docker's default capabilities, not privileged, no published port; journeys --network none
+archive-old=heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz (3716ae1f) sha256 09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df, executable sha256 c547026e253660b5d7138e2e200f6d12ef2448eeb8aa0e2d2aa1d3f375fafbed
+archive-new=heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz (T 34bd8f06) sha256 ce463b1530fab8e70dc91a965cfd590824571cadc96e76f81f96058345249219, executable sha256 30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873
+archive-scanned=the T archives aarch64-apple-darwin 30619784, aarch64-unknown-linux-gnu ce463b15, x86_64-unknown-linux-gnu d9240172, x86_64-pc-windows-msvc b5cd9c0d (PC job C5-T), and the older 09336a4a
+install-ps1-output=PC job C5-T s3a (Windows PowerShell 5.1) and s3b (pwsh 7) install-selftest.ps1 outputs
+session=2026-12-06T08:38:45Z to 08:39:53Z (journeys and the defaults audit; Docker quit after); artifact scan 2026-12-06 after PC job C5-T returned (no Docker)

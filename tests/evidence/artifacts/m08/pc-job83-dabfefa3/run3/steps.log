@@ -1,0 +1,16 @@
+[17:00:18] job 83 run 3 driver start
+[17:01:25] cpu gate s1: samples=60,62,51,34,48,38 avg=48.8
+[17:01:49] s1-new.txt: exit=101 secs=24
+[17:02:55] cpu gate s2: samples=46,44,52,43,46,40 avg=45.2
+[17:03:13] s2-m02.txt: exit=101 secs=17
+[17:03:13] s5-apply.txt: exit=0 secs=0
+[17:03:13] s5-diffstat.txt: exit=0 secs=0
+[17:04:19] cpu gate s5-revert-1: samples=42,49,57,30,66,45 avg=48.2
+[17:04:32] s5-revert-1.txt: exit=101 secs=13
+[17:05:38] cpu gate s5-revert-2: samples=56,34,23,30,24,32 avg=33.2
+[17:05:41] s5-revert-2.txt: exit=101 secs=3
+[17:06:48] cpu gate s5-revert-3: samples=23,39,57,56,79,72 avg=54.3
+[17:06:51] s5-revert-3.txt: exit=101 secs=3
+[17:06:51] s5-restore.txt: exit=0 secs=0
+[17:06:51] s5-status.txt: exit=0 secs=0
+[17:06:51] driver done

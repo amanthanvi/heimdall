@@ -1,0 +1,4 @@
+attempt 1: bash tools/benchmarks/m08/run-bench.sh --stage <T stage> --id c5-34bd8f06
+start_utc=2026-12-09T07:26:54Z end_utc=2026-12-09T07:26:54Z exit=1, no output, no container
+cause: set -euo pipefail; the host-fact line 45 (sysctl hw.model || DMI product_name) fails in WSL (no DMI); line 48 (sw_vers) would too
+target/m08-bench/c5-34bd8f06/ holds build.json only; kept, nothing deleted

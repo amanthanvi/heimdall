@@ -1,0 +1,7 @@
+rustc: rustc 1.99.1 (58cf8f9c3 2026-10-13)
+zig: 0.17.1
+commit: 34bd8f061f64fccc4d158eafaee02a196c829e66 (worktree 0 changed paths)
+heimdall (macOS controller, debug) sha256: 2d1a914f1f96c83fad46dbf1c0d37fb26d55f34420517b9df00c2b82c3a10028
+e2e_windows_controller_m06 (macOS fixture driver) sha256: ed86837f2fe4ff67d2d39ae51f2bd024c4c1c4f30c28d8ff6235738e204f4959
+heimdall (x86_64-unknown-linux-gnu runner, native-test profile: debug assertions on) sha256: aab69284ad1250a8900b84df06867ec0bbe1ea01bb303bebc82d602227d900a7
+e2e_windows_controller_m06 (x86_64-unknown-linux-gnu fixture driver) sha256: f4e856a57ff3f115b2eb7ea7e4c3933a7be683279bf65006e18ad71a0f116aed

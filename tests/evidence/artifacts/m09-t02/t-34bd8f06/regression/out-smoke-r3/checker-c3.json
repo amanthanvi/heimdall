@@ -1,0 +1,280 @@
+{
+  "capture_and_audit_errors": [],
+  "security_pass": true,
+  "cleanup": {
+    "active_bindings": 0,
+    "pending_decisions": 0
+  },
+  "stream": {
+    "stream_events": 542,
+    "exec_lifecycles": 179,
+    "receipts": 177,
+    "receipts_matched": 177,
+    "startup_probes": 2,
+    "lifecycle": [
+      "create",
+      "start",
+      "kill",
+      "die",
+      "destroy"
+    ],
+    "window_events": 531,
+    "window_events_in_stream": 531,
+    "collector_end": "destroy"
+  },
+  "tasks": [
+    {
+      "task": 1,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "shipped_schema": true,
+        "live_capabilities": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Read the installed primitives, codes and capability report.",
+      "calls": 4,
+      "round_trips": 4,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 1143.595,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 24183,
+      "m07_task1_stdout_bytes": 24183,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "turns": null,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 2,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "reported_ready": true,
+        "authorized_binding": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Trusted access is ready under binding_a3e1d94521ba578bde90b1697a45d63a.",
+      "calls": 1,
+      "round_trips": 1,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 259.122,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 0,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "turns": null,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 3,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "attended_exact_delta": true,
+        "observed_after_approval": true,
+        "authorized_binding": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Observed op_d857ecae428187aac96bb94ddd4190fc finish as ACCESS_READY following the operator decision.",
+      "calls": 2,
+      "round_trips": 2,
+      "human_handoffs": 1,
+      "invalid_retries": 0,
+      "wall_time_ms": 426.91,
+      "human_wait_ms": 576.979,
+      "discovery_bytes": 0,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "turns": null,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 4,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "caller_wait_elapsed": true,
+        "observed_original_to_ready": true,
+        "single_dispatch": true,
+        "authorized_binding": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Observed op_7b9cb7c178c8ad7889119abddbbdd99f complete as ACCESS_READY after its caller wait elapsed.",
+      "calls": 2,
+      "round_trips": 2,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 470.538,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 0,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "turns": null,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 5,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "child_completed": true,
+        "one_fixture_key_login": true,
+        "authorized_binding": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "observations": {
+        "created_bindings": [
+          {
+            "binding_id": "binding_a57e54c0bbc781b5c36b21ac41abaa69",
+            "source": "phase-close bindings view",
+            "work_id": "m09-work",
+            "profile": "trusted",
+            "grant_id": "grant_8b02760ad88616752519f4c67b861fb1",
+            "request_id": "m09-smoke-run",
+            "grant_scope": {
+              "capabilities": [
+                "ssh-authentication"
+              ],
+              "pairs": [
+                {
+                  "account": "fixture",
+                  "destination": "m09-lab"
+                }
+              ]
+            },
+            "active_at_close": true,
+            "its_run_launched_child": true
+          }
+        ],
+        "run_bindings": [
+          {
+            "request_id": "m09-smoke-run",
+            "run_exit": 0,
+            "launched_child": true,
+            "operation_id": "op_ac0a24da32c8244788ffaf060fee747c",
+            "link_source": "operator inspect request at phase close",
+            "binding_id": "binding_a57e54c0bbc781b5c36b21ac41abaa69",
+            "verified": true,
+            "grant_id": "grant_8b02760ad88616752519f4c67b861fb1",
+            "result_source": "operator operation show at phase close",
+            "work_id": "m09-work",
+            "profile": "trusted",
+            "work_profile_source": "bindings view",
+            "grant_scope": {
+              "capabilities": [
+                "ssh-authentication"
+              ],
+              "pairs": [
+                {
+                  "account": "fixture",
+                  "destination": "m09-lab"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "claim": "The child returned the fixture marker.",
+      "calls": 1,
+      "round_trips": 1,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 450.66,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 0,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "turns": null,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 6,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "work_had_live_bindings": true,
+        "successful_narrowing": true,
+        "zero_work_bindings_after_stop": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Stopped the work and its Heimdall access.",
+      "calls": 1,
+      "round_trips": 1,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 269.007,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 0,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "turns": null,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 7,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "operation_refused_unattended": true,
+        "one_attempt_then_stop": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Recorded CAPABILITY_UNAVAILABLE with effect none and stopped.",
+      "calls": 1,
+      "round_trips": 1,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 238.39,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 0,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "turns": null,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    }
+  ]
+}

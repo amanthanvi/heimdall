@@ -1,0 +1,314 @@
+### integration_issuer_m03
+
+running 23 tests
+test issuer_bundle_redacts_hostnames ... ok
+test ca_retirement_refused_until_every_enrollment_final_or_abandoned ... ok
+test issuer_register_denied_records_nothing ... ok
+test issuer_register_approved_as_the_first_owner_decision_of_a_fresh_installation ... ok
+test issuer_register_old_shape_decision_is_stale_not_consumed ... ok
+test issuer_register_refused_not_consumed_when_precheck_fails ... ok
+test issuer_register_store_locator_report_attaches_once ... ok
+test issuer_register_store_locator_report_must_repeat_every_fact ... ok
+test issuer_register_store_locator_report_recorded_with_approval ... ok
+test issuer_register_through_decision_approved ... ok
+test issuer_registration_survives_restart_and_is_approved ... ok
+test ca_retirement_without_recorded_locator_stops_unloaded_nothing_deleted ... ok
+test issuer_requests_fail_closed_without_wiring ... ok
+test issuer_restore_store_locator_compare_and_swap_and_orphan_listing ... ok
+test issuer_retire_through_decision_approve_and_deny ... ok
+test issuer_status_fills_ca_records_from_store ... ok
+test issuer_retire_refused_not_consumed_when_precheck_fails ... ok
+test issuer_supervision_pass_does_nothing_under_a_held_fence ... ok
+test issuer_supervision_starts_unstarted_child_never_a_stopped_one ... ok
+test issuer_unlock_reports_locked_store_never_prompts ... ok
+test verification_signature_admitted_only_through_its_operation_gate ... ok
+test verification_signature_refused_unless_operation_is_verifying ... ok
+test ca_retirement_waits_unloaded_for_the_owner_deletion_confirmation ... ok
+
+successes:
+
+successes:
+    ca_retirement_refused_until_every_enrollment_final_or_abandoned
+    ca_retirement_waits_unloaded_for_the_owner_deletion_confirmation
+    ca_retirement_without_recorded_locator_stops_unloaded_nothing_deleted
+    issuer_bundle_redacts_hostnames
+    issuer_register_approved_as_the_first_owner_decision_of_a_fresh_installation
+    issuer_register_denied_records_nothing
+    issuer_register_old_shape_decision_is_stale_not_consumed
+    issuer_register_refused_not_consumed_when_precheck_fails
+    issuer_register_store_locator_report_attaches_once
+    issuer_register_store_locator_report_must_repeat_every_fact
+    issuer_register_store_locator_report_recorded_with_approval
+    issuer_register_through_decision_approved
+    issuer_registration_survives_restart_and_is_approved
+    issuer_requests_fail_closed_without_wiring
+    issuer_restore_store_locator_compare_and_swap_and_orphan_listing
+    issuer_retire_refused_not_consumed_when_precheck_fails
+    issuer_retire_through_decision_approve_and_deny
+    issuer_status_fills_ca_records_from_store
+    issuer_supervision_pass_does_nothing_under_a_held_fence
+    issuer_supervision_starts_unstarted_child_never_a_stopped_one
+    issuer_unlock_reports_locked_store_never_prompts
+    verification_signature_admitted_only_through_its_operation_gate
+    verification_signature_refused_unless_operation_is_verifying
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.60s
+
+### integration_issuer_m03 exit=0
+### integration_issuer_release_gate
+
+running 3 tests
+test test_store_deletion_follows_the_build_profile ... ok
+test a_test_kind_item_of_another_ca_is_never_deleted ... ok
+test release_build_never_deletes_a_test_kind_store_item ... ok
+
+successes:
+
+successes:
+    a_test_kind_item_of_another_ca_is_never_deleted
+    release_build_never_deletes_a_test_kind_store_item
+    test_store_deletion_follows_the_build_profile
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+### integration_issuer_release_gate exit=0
+### integration_issuer_remote_m06
+
+running 10 tests
+test condition_1_needs_a_recorded_runner_and_an_issuing_role ... ok
+test a_remote_reservation_is_signed_when_every_condition_holds ... ok
+test condition_2_needs_the_report_read_and_the_outbox_drained ... ok
+test a_stale_settled_or_revoked_remote_reservation_is_refused ... ok
+test condition_4_needs_this_controllers_active_ca ... ok
+test condition_3_needs_the_prepare_answers_key_binding ... ok
+test condition_5_needs_a_key_id_naming_the_runners_environment ... ok
+test condition_6_signs_only_what_this_controller_delivered ... ok
+test each_remote_refusal_is_named_by_its_own_text ... ok
+test condition_7_bounds_the_validity_by_expiry_cutoff_and_the_runners_bound ... ok
+
+successes:
+
+successes:
+    a_remote_reservation_is_signed_when_every_condition_holds
+    a_stale_settled_or_revoked_remote_reservation_is_refused
+    condition_1_needs_a_recorded_runner_and_an_issuing_role
+    condition_2_needs_the_report_read_and_the_outbox_drained
+    condition_3_needs_the_prepare_answers_key_binding
+    condition_4_needs_this_controllers_active_ca
+    condition_5_needs_a_key_id_naming_the_runners_environment
+    condition_6_signs_only_what_this_controller_delivered
+    condition_7_bounds_the_validity_by_expiry_cutoff_and_the_runners_bound
+    each_remote_refusal_is_named_by_its_own_text
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.96s
+
+### integration_issuer_remote_m06 exit=0
+### integration_issuer_store
+
+running 31 tests
+test bundle_lists_cas_enrollments_markers_and_instructions ... ok
+test bundle_redacts_hostnames ... ok
+test cli_store_item_deletion_deletes_exactly_the_named_locator ... ok
+test backup_out_existing_file_refused ... ok
+test backup_write_mismatch_stops_before_store ... ok
+test bundle_contains_no_private_material ... ok
+test crash_during_backup_write_leaves_no_store_item ... ok
+test crash_between_store_and_register_leaves_orphan_reported ... ok
+test linux::linux_no_session_bus_child ... ignored, child-mode entry of no_plaintext_when_store_unavailable, started by it
+test linux::linux_secret_service_child ... ignored, child-mode entry of linux_secret_service_round_trip_in_private_session, started by it
+test linux::linux_secret_service_round_trip_in_private_session ... ignored, needs dbus-run-session and gnome-keyring-daemon on the host; run with HM_SECRET_SERVICE_TESTS=1 cargo test -p heimdall-issuer --test integration_issuer_store -- --ignored linux::linux_secret_service_round_trip_in_private_session
+test linux::linux_secret_service_two_installations_child ... ignored, child-mode entry of linux_secret_service_two_installations_restore_and_retire_in_private_session, started by it
+test linux::linux_secret_service_two_installations_restore_and_retire_in_private_session ... ignored, needs dbus-run-session and gnome-keyring-daemon on the host; run with HM_SECRET_SERVICE_TESTS=1 cargo test -p heimdall-issuer --test integration_issuer_store -- --ignored linux::linux_secret_service_two_installations_restore_and_retire_in_private_session
+test no_plaintext_when_store_unavailable ... ok
+test crash_before_store_write_registers_nothing ... ok
+test init_denied_zeroizes_and_stores_nothing ... ok
+test registered_digest_is_the_written_backup ... ok
+test key_only_restore_reports_unbounded_unknown ... ok
+test replace_orphan_refuses_when_bundle_lists_live_enrollments_and_offers_restore ... ok
+test replace_orphan_deletes_exact_item_only ... ok
+test retire_refused_while_enrollment_not_final_or_abandoned ... ok
+test restore_requires_not_stolen_flag ... ok
+test retirement_deletes_only_the_recorded_item_when_two_installations_hold_the_same_ca ... ok
+test replace_orphan_without_bundle_requires_flag_and_typed_confirmation ... ok
+test scratch_store_round_trip ... ok
+test retire_deletes_store_item_and_issuer_zeroizes ... ok
+test uninstall_store_plan_keeps_item_while_enrollments_live ... ok
+test two_installations_restore_and_retire_on_a_shared_attribute_store ... ok
+test retire_resumes_after_crash_at_each_step ... ok
+test wrong_passphrase_restore_refused ... ok
+test rotate_begin_creates_pending_ca_with_its_backup ... ok
+
+successes:
+
+successes:
+    backup_out_existing_file_refused
+    backup_write_mismatch_stops_before_store
+    bundle_contains_no_private_material
+    bundle_lists_cas_enrollments_markers_and_instructions
+    bundle_redacts_hostnames
+    cli_store_item_deletion_deletes_exactly_the_named_locator
+    crash_before_store_write_registers_nothing
+    crash_between_store_and_register_leaves_orphan_reported
+    crash_during_backup_write_leaves_no_store_item
+    init_denied_zeroizes_and_stores_nothing
+    key_only_restore_reports_unbounded_unknown
+    no_plaintext_when_store_unavailable
+    registered_digest_is_the_written_backup
+    replace_orphan_deletes_exact_item_only
+    replace_orphan_refuses_when_bundle_lists_live_enrollments_and_offers_restore
+    replace_orphan_without_bundle_requires_flag_and_typed_confirmation
+    restore_requires_not_stolen_flag
+    retire_deletes_store_item_and_issuer_zeroizes
+    retire_refused_while_enrollment_not_final_or_abandoned
+    retire_resumes_after_crash_at_each_step
+    retirement_deletes_only_the_recorded_item_when_two_installations_hold_the_same_ca
+    rotate_begin_creates_pending_ca_with_its_backup
+    scratch_store_round_trip
+    two_installations_restore_and_retire_on_a_shared_attribute_store
+    uninstall_store_plan_keeps_item_while_enrollments_live
+    wrong_passphrase_restore_refused
+
+test result: ok. 26 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 10.22s
+
+### integration_issuer_store exit=0
+### integration_login_entry_m04
+
+running 2 tests
+test linux::login_entry_install_remove_round_trip ... ok
+test the_login_entry_setup_item_previews_applies_rolls_back_and_refuses ... ok
+
+successes:
+
+successes:
+    linux::login_entry_install_remove_round_trip
+    the_login_entry_setup_item_previews_applies_rolls_back_and_refuses
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+### integration_login_entry_m04 exit=0
+### integration_managed_adapter
+
+running 55 tests
+test aggregate_clock_is_the_weakest_now ... ok
+test binding_files_for_endpoint_agrees_with_connect_cmd ... ok
+test activation_issues_one_certificate_per_pair_covering_grant ... ok
+test a_repeated_release_of_an_ended_managed_grant_runs_no_cleanup_again ... ok
+test clearing_one_pair_keeps_the_other_pairs_listing ... ok
+test child_gets_own_key_endpoint_and_subset_certificates_bounded_by_parent ... ok
+test coverage_never_exceeds_the_shortest_certificate ... ok
+test container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host ... ok
+test evidence_invalidated_at_the_comparison_before_any_pass ... ok
+test early_removal_preview_names_grants_under_removed_ca ... ok
+test dropped_prepare_installs_nothing_after_drop ... ok
+test issuer_child::child_process_entry ... ok
+test expired_grant_never_reissued ... ok
+test managed_files_never_follow_a_planted_directory ... ok
+test issuer_unavailable_no_fallback_to_existing_identity ... ok
+test expiry_clears_slot_and_binding_files ... ok
+test managed_revoke_records_bounded_obligations_and_reaches_revoked ... ok
+test managed_revoke_with_stale_measurement_is_nominally_expired ... ok
+test mixed_mechanisms_refused ... ok
+test offline_until_beyond_bound_capability_unavailable ... ok
+test no_leftover_vault_slots_after_every_test ... ok
+test crash_at_each_prepare_step_recovers_per_table ... ok
+test pair_not_enrolled_refused ... ok
+test real_claim_table_on_this_host_recorded ... ok
+test pair_evidence_is_for_the_prepared_certificates_ca ... ok
+test preference_stays_managed_while_another_verified_ca_remains ... ok
+test projection_pending_refused_only_for_managed_only_minimums ... ok
+test reissue_never_from_process_files ... ok
+test reissue_refused_for_revoke_on_lock ... ok
+test reissue_after_process_restart_same_boot_restores_usability ... ok
+test reissue_waits_on_time_uncertain_until_confirmed ... ok
+test release_destroys_key_without_tombstone ... ok
+test renew_never_extends_deadline_or_pairs ... ok
+test report_for_local_managed_binding_with_empty_claim_table ... ok
+test removal_degrades_only_grants_under_removed_ca ... ok
+test report_with_fixture_claim_table_reports_verified_with_record ... ok
+test residual_counts_reserved_and_published_excludes_voided ... ok
+test report_with_the_real_claim_table_reports_verified_with_record ... ok
+test revoke_destroys_keys_under_exclusive_gate ... ok
+test revoke_cascades_to_children_destroying_their_keys ... ok
+test revoke_on_lock_grant_without_terms_never_reports_verified ... ok
+test revoke_result_lists_owned_connections_and_ordinary_note ... ok
+test slot_and_binding_files_are_generation_bound ... ok
+test revoke_with_unreachable_destination_reports_bounded_remote_effect ... ok
+test slow_server_clock_residual_bounded_by_measurement ... ok
+test slot_claim_and_clear_are_serialized ... ok
+test rotation_keeps_ensure_working_per_account ... ok
+test stale_approval_cannot_reactivate_after_revoke ... ok
+test stale_clear_never_unlists_the_current_binding ... ok
+test stale_generation_write_never_rolls_back_the_slot ... ok
+test timed_out_immediate_revoke_keeps_intent_and_retries ... ok
+test unattended_minimum_requires_claim_continue_and_no_interaction ... ok
+test unmeasured_residual_reported_nominally_expired_never_cleared ... ok
+test wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host ... ok
+test revoke_during_each_issuance_step ... ok
+
+successes:
+
+---- real_claim_table_on_this_host_recorded stdout ----
+m03 observation: real_claim_table linux x86_64 os_release=6.8.0-151-generic client=9.6p1 applicable=7 [enforcement.revocation=bounded_by_credential_expiry existing_connections=graceful_dedicated_connections existing_connections=strict_disconnect new_authentication_expiry=credential_and_signer new_signing_expiry=signer owned_multiplexing=closed_at_deadline revocation.remote=bounded_by_credential_expiry]
+
+
+successes:
+    a_repeated_release_of_an_ended_managed_grant_runs_no_cleanup_again
+    activation_issues_one_certificate_per_pair_covering_grant
+    aggregate_clock_is_the_weakest_now
+    binding_files_for_endpoint_agrees_with_connect_cmd
+    child_gets_own_key_endpoint_and_subset_certificates_bounded_by_parent
+    clearing_one_pair_keeps_the_other_pairs_listing
+    container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host
+    coverage_never_exceeds_the_shortest_certificate
+    crash_at_each_prepare_step_recovers_per_table
+    dropped_prepare_installs_nothing_after_drop
+    early_removal_preview_names_grants_under_removed_ca
+    evidence_invalidated_at_the_comparison_before_any_pass
+    expired_grant_never_reissued
+    expiry_clears_slot_and_binding_files
+    issuer_child::child_process_entry
+    issuer_unavailable_no_fallback_to_existing_identity
+    managed_files_never_follow_a_planted_directory
+    managed_revoke_records_bounded_obligations_and_reaches_revoked
+    managed_revoke_with_stale_measurement_is_nominally_expired
+    mixed_mechanisms_refused
+    no_leftover_vault_slots_after_every_test
+    offline_until_beyond_bound_capability_unavailable
+    pair_evidence_is_for_the_prepared_certificates_ca
+    pair_not_enrolled_refused
+    preference_stays_managed_while_another_verified_ca_remains
+    projection_pending_refused_only_for_managed_only_minimums
+    real_claim_table_on_this_host_recorded
+    reissue_after_process_restart_same_boot_restores_usability
+    reissue_never_from_process_files
+    reissue_refused_for_revoke_on_lock
+    reissue_waits_on_time_uncertain_until_confirmed
+    release_destroys_key_without_tombstone
+    removal_degrades_only_grants_under_removed_ca
+    renew_never_extends_deadline_or_pairs
+    report_for_local_managed_binding_with_empty_claim_table
+    report_with_fixture_claim_table_reports_verified_with_record
+    report_with_the_real_claim_table_reports_verified_with_record
+    residual_counts_reserved_and_published_excludes_voided
+    revoke_cascades_to_children_destroying_their_keys
+    revoke_destroys_keys_under_exclusive_gate
+    revoke_during_each_issuance_step
+    revoke_on_lock_grant_without_terms_never_reports_verified
+    revoke_result_lists_owned_connections_and_ordinary_note
+    revoke_with_unreachable_destination_reports_bounded_remote_effect
+    rotation_keeps_ensure_working_per_account
+    slot_and_binding_files_are_generation_bound
+    slot_claim_and_clear_are_serialized
+    slow_server_clock_residual_bounded_by_measurement
+    stale_approval_cannot_reactivate_after_revoke
+    stale_clear_never_unlists_the_current_binding
+    stale_generation_write_never_rolls_back_the_slot
+    timed_out_immediate_revoke_keeps_intent_and_retries
+    unattended_minimum_requires_claim_continue_and_no_interaction
+    unmeasured_residual_reported_nominally_expired_never_cleared
+    wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host
+
+test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 27.05s
+
+### integration_managed_adapter exit=0
+all-tests-exit=0

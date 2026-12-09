@@ -1,0 +1,3 @@
+s0-clone exit=0
+s0-patch-hash exit=0
+s0-apply-check exit=0

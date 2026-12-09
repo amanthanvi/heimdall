@@ -1,0 +1,1 @@
+deny_selftest	0	bash tools/packaging/deny-selftest.sh (attempt 2, the pinned cargo-deny 0.22.0 1379ccac… placed in target/tools/bin and CARGO_HOME set to the account's cargo home, as C3 attempt 2; attempt 1 exit 2: the pinned tool was missing in the fresh worktree)

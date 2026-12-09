@@ -1,0 +1,5 @@
+soak container=hm-m08-soak-c5-34bd8f06-72h id=c4cfc86c62d8 image=sha256:b270b1dfd6e7666c3efb827f6381d2de6660d6bdecd6da7aa34da77717db7359 started_utc=2026-12-06T07:17:01Z planned_end_utc=~2026-12-09T07:17Z
+cmd (cwd ~/hm-m08-c5/heimdall-t @34bd8f06): bash tools/benchmarks/m08/run-soak.sh --stage ~/hm-m08-c5/scratch/stage-34bd8f06/heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu --seconds 259200 --id c5-34bd8f06-72h --lanes SL   (exit 0)
+stage: heimdall sha256 e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018; MANIFEST.sha256 218/218 OK; verify_artifact PASS (0 failures)
+soak guard pid=17314 start_utc=2026-12-06T07:17:39Z script=~/hm-m08-c5/guard-soak.sh log=~/hm-m08-c5/logs/guard-soak.log (every 300 s)
+host-load sampler pid=17313 start_utc=2026-12-06T07:17:39Z script=~/hm-m08-c5/soak-sampler.sh (run-soak.sh's own sampler loop, restarted detached; the harness's subshell died with its wsl session; gap 07:17:01-07:17:39Z)

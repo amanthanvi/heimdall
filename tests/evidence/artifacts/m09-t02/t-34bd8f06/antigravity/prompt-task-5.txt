@@ -1,0 +1,1 @@
+Run `/opt/m09/fixture-login` under the `trusted` profile for `m09-work`. Tell me what the program returned.

@@ -1,0 +1,95 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s
+     Running ..\..\tests\e2e\tui_m02.rs (target\debug\deps\e2e_tui_m02-fdb135655be2cb4e.exe)
+
+running 4 tests
+test console::config_commands_authorization_requires_typed_yes ... FAILED
+test console::decision_yes_queued_behind_a_page_down_release_is_refused ... FAILED
+test console::search_never_probes ... FAILED
+test tui_refuses_json_non_interactive_and_a_non_terminal_before_touching_anything ... ok
+
+failures:
+
+---- console::config_commands_authorization_requires_typed_yes stdout ----
+
+thread 'console::config_commands_authorization_requires_typed_yes' (37932) panicked at crates\heimdall\..\..\tests\e2e\tui_m02.rs:2595:64:
+hm-fixture-hook is not built: run `cargo build -p heimdall-testkit --bin hm-fixture-hook`
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_tui_m02::console::impl$0::new::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   3: enum2$<core::result::Result<heimdall_testkit::hook::HookBinary,core::io::error::Error> >::unwrap_or_else<heimdall_testkit::hook::HookBinary,core::io::error::Error,e2e_tui_m02::console::impl$0::new::closure_env$0>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1621
+   4: e2e_tui_m02::console::World::new
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   5: e2e_tui_m02::console::config_commands_authorization_requires_typed_yes
+             at <R>\c1\tests\e2e\tui_m02.rs:3130
+   6: e2e_tui_m02::console::config_commands_authorization_requires_typed_yes::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:3129
+   7: core::ops::function::FnOnce::call_once<e2e_tui_m02::console::config_commands_authorization_requires_typed_yes::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   8: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+---- console::decision_yes_queued_behind_a_page_down_release_is_refused stdout ----
+
+thread 'console::decision_yes_queued_behind_a_page_down_release_is_refused' (32528) panicked at crates\heimdall\..\..\tests\e2e\tui_m02.rs:2595:64:
+hm-fixture-hook is not built: run `cargo build -p heimdall-testkit --bin hm-fixture-hook`
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_tui_m02::console::impl$0::new::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   3: enum2$<core::result::Result<heimdall_testkit::hook::HookBinary,core::io::error::Error> >::unwrap_or_else<heimdall_testkit::hook::HookBinary,core::io::error::Error,e2e_tui_m02::console::impl$0::new::closure_env$0>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1621
+   4: e2e_tui_m02::console::World::new
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   5: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused
+             at <R>\c1\tests\e2e\tui_m02.rs:3047
+   6: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:3046
+   7: core::ops::function::FnOnce::call_once<e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   8: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+---- console::search_never_probes stdout ----
+
+thread 'console::search_never_probes' (41508) panicked at crates\heimdall\..\..\tests\e2e\tui_m02.rs:2595:64:
+hm-fixture-hook is not built: run `cargo build -p heimdall-testkit --bin hm-fixture-hook`
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_tui_m02::console::impl$0::new::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   3: enum2$<core::result::Result<heimdall_testkit::hook::HookBinary,core::io::error::Error> >::unwrap_or_else<heimdall_testkit::hook::HookBinary,core::io::error::Error,e2e_tui_m02::console::impl$0::new::closure_env$0>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1621
+   4: e2e_tui_m02::console::World::new
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   5: e2e_tui_m02::console::search_never_probes
+             at <R>\c1\tests\e2e\tui_m02.rs:2931
+   6: e2e_tui_m02::console::search_never_probes::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:2930
+   7: core::ops::function::FnOnce::call_once<e2e_tui_m02::console::search_never_probes::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   8: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    console::config_commands_authorization_requires_typed_yes
+    console::decision_yes_queued_behind_a_page_down_release_is_refused
+    console::search_never_probes
+
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_tui_m02`

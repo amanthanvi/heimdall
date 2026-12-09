@@ -1,0 +1,36 @@
+   Compiling syn v3.0.9
+   Compiling windows-sys v0.61.2
+   Compiling hashbrown v0.17.1
+   Compiling bitflags v2.13.2
+   Compiling hashlink v0.12.2
+   Compiling rusqlite v0.41.1
+   Compiling serde_derive_internals v0.30.0
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_derive v1.0.229
+   Compiling ref-cast-impl v1.0.27
+   Compiling ref-cast v1.0.27
+   Compiling schemars_derive v1.2.3
+   Compiling thiserror v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling async-trait v0.1.92
+   Compiling ssh-agent-lib v0.6.0
+   Compiling serde v1.0.229
+   Compiling schemars v1.2.3
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.4
+   Compiling tempfile v3.27.0
+   Compiling heimdall-contract v1.0.0-rc.1 (<R>\c1\crates\contract)
+   Compiling tokio v1.54.1
+   Compiling heimdall-stategen v1.0.0-rc.1 (<R>\c1\crates\stategen)
+   Compiling rusty-fork v0.3.1
+   Compiling proptest v1.12.0
+   Compiling tokio-util v0.7.20
+   Compiling heimdall-domain v1.0.0-rc.1 (<R>\c1\crates\domain)
+   Compiling heimdall-ipc v1.0.0-rc.1 (<R>\c1\crates\ipc)
+   Compiling heimdall-registry v1.0.0-rc.1 (<R>\c1\crates\registry)
+   Compiling heimdall-project v1.0.0-rc.1 (<R>\c1\crates\project)
+   Compiling heimdall-store v1.0.0-rc.1 (<R>\c1\crates\store)
+   Compiling heimdall-sshconf v1.0.0-rc.1 (<R>\c1\crates\sshconf)
+   Compiling heimdall-app v1.0.0-rc.1 (<R>\c1\crates\app)
+   Compiling heimdall-testkit v1.0.0-rc.1 (<R>\c1\crates\testkit)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 08s

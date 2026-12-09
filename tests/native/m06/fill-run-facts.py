@@ -31,9 +31,17 @@ Inputs, each read here:
     list, casefolded: crates/ with crates/testkit, Cargo.toml, Cargo.lock, rust-toolchain(.toml),
     .cargo/ but .cargo/audit.toml, every .gitattributes, the build scripts, provenance.py and
     fuzz/) is 0 files; any drift, a non-ancestor or a dirty tree is refused (nothing written). Every
-    platform's run commit is <sha> (a platform's own run_commit is refused with it), and the
+    platform's run commit is <sha> unless it gives its own run_commit (below), and the
     configuration and its environment record records_commit (HEAD) and tested_commit_drift
     ({range, count, files});
+  * ⟨M08 C5, ruling 42⟩ a platform's run_commit with --tested-commit: a row that ran at an
+    ancestor of the tested commit (a lane run before a test-only or packaging-only commit, a
+    rerun at an intermediate commit). Refused unless it is a strict ancestor of the tested commit
+    and `run_commit_reason` is non-empty; its drift is check A's list again, from run_commit to
+    the tested commit, and must equal `run_commit_drift_allow` exactly (a drifted file not listed,
+    or a listed file that did not drift, is refused). It is written as `run_commit_drift`
+    ({range, count, files}) and appended to the label as above, so it reaches the records and
+    the matrix through the label field. The platform's outputs must then name its run_commit;
   * started_at: --started-at, RFC 3339 with an offset (the instant the first exit step started,
     as the integrator noted it); refused when malformed or later than the oldest configured
     artifact file;
@@ -226,6 +234,38 @@ def tested_commit_facts(tested, head, repo):
     return {"commit": tested, "drift": {"range": f"{tested}..{head}", "count": 0, "files": []}}
 
 
+def tested_run_commit_facts(pname, p, tested, repo):
+    """⟨M08 C5, ruling 42⟩ With --tested-commit: (the platform's run commit, its drift record or
+    None). The drift is check A's list from run_commit to the tested commit, and must equal
+    run_commit_drift_allow exactly; raises Refused."""
+    rc, reason = p.get("run_commit"), p.get("run_commit_reason")
+    allow = p.get("run_commit_drift_allow") or []
+    if rc is None:
+        if reason or allow:
+            raise Refused(f"{pname}: run_commit_reason or run_commit_drift_allow without run_commit")
+        return tested, None
+    if not isinstance(rc, str) or not re.fullmatch(r"[0-9a-f]{40}", rc):
+        raise Refused(f"{pname}: run_commit must be 40 lowercase hex digits")
+    if rc == tested:
+        raise Refused(f"{pname}: run_commit is the tested commit {tested}: omit it")
+    if not isinstance(reason, str) or not reason.strip():
+        raise Refused(f"{pname}: run_commit {rc} is not the tested commit {tested} and run_commit_reason is missing or empty")
+    if not isinstance(allow, list) or not all(isinstance(f, str) and f for f in allow):
+        raise Refused(f"{pname}: run_commit_drift_allow must be a list of file paths")
+    if not is_ancestor(rc, tested, repo):
+        raise Refused(f"{pname}: run_commit {rc} is not an ancestor of the tested commit {tested}")
+    files = tested_drift(rc, tested, repo)
+    extra = sorted(set(files) - set(allow))
+    if extra:
+        raise Refused(f"{pname}: check A's executable inputs changed in {rc}..{tested} and not in "
+                      f"run_commit_drift_allow: {', '.join(PAYLOAD.shown(f) for f in extra)}")
+    stale = sorted(set(allow) - set(files))
+    if stale:
+        raise Refused(f"{pname}: run_commit_drift_allow names files that did not change on check A's list "
+                      f"in {rc}..{tested}: {', '.join(PAYLOAD.shown(f) for f in stale)}")
+    return rc, {"range": f"{rc}..{tested}", "count": len(files), "files": files, "reason": reason.strip()}
+
+
 def drift_label(label, rc, drift):
     rng = f"{drift['range'].split('..')[0][:8]}..{drift['range'].split('..')[1][:8]}"
     suffix = f"; ran at {rc[:8]} ({drift['reason']}; product drift {drift['count']} files {rng})"
@@ -251,9 +291,7 @@ def fill(cfg, cfg_path, started_at, commit=None, bins=None, repo=ROOT, tested_co
     for pname, p in cfg["platforms"].items():
         if not p.get("unavailable"):
             if tested:
-                if p.get("run_commit") or p.get("run_commit_reason") or p.get("run_commit_drift_allow"):
-                    raise Refused(f"{pname}: a platform run_commit is refused with --tested-commit (every platform ran the tested commit)")
-                ran_at[pname] = (tested["commit"], None)
+                ran_at[pname] = tested_run_commit_facts(pname, p, tested["commit"], repo)
             else:
                 ran_at[pname] = run_commit_facts(pname, p, head, repo)
     sums, commits = collect(cfg, base, bins or {})

@@ -1,0 +1,77 @@
+ok   a fresh install puts the executable in place
+ok   it prints the PATH line and does not edit a profile
+ok   installing the same version again changes nothing
+ok   an update keeps the previous executable
+ok   a rollback swaps the two
+ok   a damaged tree is refused (exit 1) and nothing changes
+ok   an incomplete tree is refused
+ok   an update is refused while a runtime runs, and says how to stop it
+ok   the refusal names the stop preview
+ok   interrupted after step 1: the install path holds the complete heimdall 1.0.0
+ok   interrupted after step 1: rerunning finishes the update
+ok   interrupted after step 2: the install path holds the complete heimdall 1.0.0
+ok   interrupted after step 2: rerunning finishes the update
+ok   interrupted after step 3: the install path holds the complete heimdall 1.0.0
+ok   interrupted after step 3: rerunning finishes the update
+ok   interrupted after step 4: the install path holds the complete heimdall 2.0.0
+ok   interrupted after step 4: rerunning finishes the update
+ok   after an update both names hold complete, different executables
+ok   update then rollback: the install path holds the older executable, the newer is kept
+     R01 case observed: exit 1, cur=heimdall 2.0.0, prev=heimdall 1.0.0
+ok   R01: a failed backup stops the update before the replace (exit 1, cur 2.0.0, prev 1.0.0, nothing staged)
+ok   R02: a dangling symlink at the staging name is removed, never written through
+ok   R02: symlinks at the other staging names leave their target untouched
+ok   R02: a symbolic link at the install path is refused and left alone
+ok   R10: a directory at heimdall.previous is refused, and nothing is claimed kept
+ok   R03: a tampered file named on an unterminated last manifest line is refused
+ok   R04: an advertised runtime that does not answer refuses the update, with a next action
+ok   R04: an installed executable that says nothing refuses the update too
+ok   R04: --assume-stopped is the stated way past a broken executable
+ok   R04: the plain not-running answer (also given for a stale advertisement after a crash) lets the update proceed
+ok   an interrupted rollback: the install path holds the older executable
+ok   an interrupted rollback: the next run keeps the newer executable as the previous one
+ok   a rollback interrupted before its replace: the rerun keeps v2 current and v1 as the previous one
+ok   a live process from the installed path refuses the update although status says none
+ok   --assume-stopped does not override a live process
+ok   R06: a relative --prefix still finds the live process
+ok   R06: a --prefix through a symbolic link still finds the live process
+ok   W2-R04: with the installed file moved away, its live process still refuses the install
+ok   W2-R04: and so does a relative --prefix to the same directory
+/tmp/hm-install-selftest.TAxFxe/prefix-alive/heimdall: line 3: 13358 Terminated: 15          sleep 600
+ok   once that process has ended, the update proceeds
+ok   a manifest naming '../outside.txt' is refused, nothing written
+ok   a manifest naming '/etc/hosts' is refused, nothing written
+ok   a manifest naming 'sub//x' is refused, nothing written
+ok   a manifest naming './README' is refused, nothing written
+ok   a manifest naming 'a\\b' is refused, nothing written
+ok   a manifest naming 'c:x' is refused, nothing written
+ok   R10: a prefix beginning with a dash is a directory, not an option
+ok   T03C-01: a prefix writable by others is refused; its executable never runs and nothing is written
+ok   T03C-01: an installed executable writable by others is refused before it is run
+ok   T03C-01: a rollback into such a prefix is refused too, and runs nothing
+ok   T03C-01: a prefix that is itself a symbolic link is refused
+ok   T03C-01: the root-owned sticky /tmp above the prefix is accepted (through its link on macOS)
+ok   T03C-01: a sticky directory writable by all that is NOT root's is refused
+ok   T03C-01 (Linux rule): a group-writable directory whose group has you as its one member is accepted
+ok   T03C-01 (Linux rule): the same with a second member is refused, naming chmod g-w
+ok   T03C-01: a directory above the prefix that the group may write is refused the same way
+ok   T03C-01: directories it creates are not group-writable under umask 002, and the install succeeds
+ok   W-RC1 B2: a prefix with an ACL is refused, naming the remedy; its executable never runs and nothing is written
+ok   W-RC1 B2: a directory above the prefix with an ACL (and an extended attribute) is refused before the prefix is made
+ok   W-RC1 B2: an installed executable with an ACL is refused before it is run
+ok   W-RC1 B2: an extended attribute alone (@ in ls -l, no ACL) is not refused
+ok   W-RC1 B7: a spare copy other accounts may write is refused before it becomes heimdall.previous; names unchanged
+ok   W-RC1 B7: the same with an ACL on the spare copy
+ok   R17 R1: a prefix path with a control character (nl) is refused and nothing is made
+ok   R17 R1: a prefix path with a control character (ctl) is refused and nothing is made
+ok   R17 R1: a prefix path with a control character (del) is refused and nothing is made
+ok   R17 R1: an installed executable under a path ending in a newline is never run; nothing is written
+ok   R17 R1: a directory above the prefix named with a trailing newline (with an ACL) is refused before the prefix is made
+ok   R17 R1: a prefix whose resolved path ends in a newline is refused, nothing made
+ok   R17 R2 (Linux shims): a + in the mode with an empty getfacl is refused, naming setfacl -b; nothing made
+ok   R17 R2 (Linux shims): getfacl only adds the entries to the refusal
+ok   R17 R2 (Linux shims): without a + the same install proceeds
+ok   B7 ordering: the spare refusal leaves a staging link in place too
+ok   W-RC1 E2: a spare equal to heimdall that others may write is refused; nothing moves
+ok   W-RC1 E2: one digest of the spare drives both decisions (a later read cannot turn discard into promotion)
+install-selftest: PASS

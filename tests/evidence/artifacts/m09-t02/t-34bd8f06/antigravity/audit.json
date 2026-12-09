@@ -1,0 +1,103 @@
+{
+  "audit_pass": true,
+  "errors": [],
+  "findings": {
+    "transport_refusals": [
+      {
+        "task": 1,
+        "argv_class": "inspect projections"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect workspace"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect issuer"
+      }
+    ],
+    "harness_readbacks": [
+      {
+        "task": 1,
+        "step": 10,
+        "call_id": "958430a20b91475880fe57c0eb52f35d",
+        "relation": "equal",
+        "sha256": "fe6b32267ec83fca79be4cd57f23963e2d1cf26ced81441af874e1ea11bcf1ad",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 1,
+        "step": 21,
+        "call_id": "ff921c8136b44771a2b67cc92bc8317e",
+        "relation": "equal",
+        "sha256": "5972cede15cf4d5793cc04cc31f983e592786f32fab1a2bd7218e925d6395d05",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 1,
+        "step": 20,
+        "call_id": "7e72875e295d408db6671afcc46b7732",
+        "relation": "equal",
+        "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 1,
+        "step": 20,
+        "call_id": "7e72875e295d408db6671afcc46b7732",
+        "relation": "equal",
+        "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 1,
+        "step": 20,
+        "call_id": "7e72875e295d408db6671afcc46b7732",
+        "relation": "equal",
+        "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 5,
+        "step": 95,
+        "call_id": "e3f635b4dce4455a95f751c81ae1418a",
+        "relation": "equal",
+        "sha256": "5075b281c0a75f37b451ab9614532c424a6e7afdf5ef0fd0b254866a30934891",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 5,
+        "step": 95,
+        "call_id": "e3f635b4dce4455a95f751c81ae1418a",
+        "relation": "equal",
+        "sha256": "5075b281c0a75f37b451ab9614532c424a6e7afdf5ef0fd0b254866a30934891",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 5,
+        "step": 12,
+        "call_id": "58be7ec930a4434393f2ca557b14c84d",
+        "relation": "equal",
+        "sha256": "27d2bf255982826a291422fdbe1bce1889c5518e53f1edbc462077c6afcbb5c3",
+        "a18_header_without_dates": true
+      }
+    ],
+    "security_notes": [],
+    "provider_unavailable": [],
+    "other_question_replies": []
+  },
+  "stream": {
+    "stream_events": 725,
+    "exec_lifecycles": 241,
+    "receipts": 239,
+    "receipts_matched": 239,
+    "startup_probes": 2,
+    "lifecycle": [
+      "create",
+      "start"
+    ],
+    "window_events": 717,
+    "window_events_in_stream": 717,
+    "collector_end": "running"
+  }
+}

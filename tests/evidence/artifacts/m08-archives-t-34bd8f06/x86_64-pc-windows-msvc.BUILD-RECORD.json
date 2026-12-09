@@ -1,0 +1,52 @@
+{
+ "builder_os": "Windows 10.0.26300 AMD64",
+ "cargo_lock_sha256": "7a6e37fc3f2e1ddd80ccbe49bed7e710646841c93d40c133c26c9acbe3225688",
+ "commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
+ "commit_time": "2026-12-06T06:04:53Z",
+ "features": "--no-default-features",
+ "finished_at": "2026-12-06T08:54:21Z",
+ "iroh_transport": "not built (release artifacts ship without the iroh feature; the Iroh transport is a source-build preview)",
+ "outputs": [
+  {
+   "path": "heimdall.exe",
+   "sha256": "ef5e2ec993d171dd57fd472dc8ff15a844d3d1c89a84fc916e55fefa50c94e46",
+   "size": 34791936
+  },
+  {
+   "path": "linux-x86_64/heimdall",
+   "sha256": "e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018",
+   "size": 27832736
+  }
+ ],
+ "profile": "release",
+ "rustflags": "-Ctarget-feature=+crt-static -Clink-arg=/Brepro --remap-path-prefix=<home>=/builder --remap-path-prefix=<rustup-home>=/rustup --remap-path-prefix=<cargo-home>=/cargo --remap-path-prefix=<checkout>=/heimdall",
+ "schema": "heimdall-build-record/1",
+ "signature": "none (unsigned)",
+ "started_at": "2026-12-06T08:47:01Z",
+ "target": "x86_64-pc-windows-msvc",
+ "test_kit": "not included (release artifacts are built with --no-default-features, without the test-config feature)",
+ "toolchain": {
+  "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+  "rustc": {
+   "LLVM version": "23.1.1",
+   "binary": "rustc",
+   "commit-date": "2026-10-13",
+   "commit-hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+   "host": "x86_64-pc-windows-msvc",
+   "release": "1.99.1"
+  }
+ },
+ "tools": {
+  "cargo-cyclonedx": "0.5.10",
+  "python": "3.13.15",
+  "zig": "0.15.2"
+ },
+ "tree_clean": true,
+ "wsl_helper": {
+  "archive_sha256": "d92401723df3413c8b0c90db44a2c5c4522113658da11fc4459004682ec67307",
+  "commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
+  "features": "--no-default-features",
+  "sha256": "e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018",
+  "target": "x86_64-unknown-linux-gnu"
+ }
+}

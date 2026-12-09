@@ -1,0 +1,9 @@
+install_selftest_sh	0	bash tests/native/m08/lifecycle/install-selftest.sh
+install_selftest_dash	0	PATH=<dir with sh -> /bin/dash>:$PATH bash tests/native/m08/lifecycle/install-selftest.sh
+verify_artifact_selftest	0	python3 -I tools/packaging/verify_artifact.py --self-test
+provenance_selftest	0	python3 -I tools/packaging/provenance.py self-test
+rebuild_compare_selftest	0	python3 -I tools/packaging/rebuild_compare.py --self-test
+payload_install_selftest_bash	0	python3 -I tools/packaging/payload-install-selftest.py --shell bash
+deny_selftest	2	bash tools/packaging/deny-selftest.sh (CARGO_HOME set to the account's cargo home, as C3 attempt 2)
+docs_commands_check	0	sh -c 'python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py'
+skill_lint	0	python3 -I tools/validation/skill_lint.py --heimdall target/debug/heimdall

@@ -1,0 +1,501 @@
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded cfg-if v1.0.5
+  Downloaded bit-vec v0.10.1
+  Downloaded approx v0.5.1
+  Downloaded aead v0.5.2
+  Downloaded curve25519-dalek-derive v0.1.1
+  Downloaded async-trait v0.1.92
+  Downloaded clap_lex v1.1.1
+  Downloaded cpufeatures v0.3.1
+  Downloaded ident_case v1.0.1
+  Downloaded dyn-clone v1.0.20
+  Downloaded crossterm_winapi v0.9.1
+  Downloaded anstyle v1.0.14
+  Downloaded bit-set v0.11.1
+  Downloaded pkcs8 v0.10.2
+  Downloaded cpufeatures v0.2.17
+  Downloaded fallible-streaming-iterator v0.1.9
+  Downloaded crypto-common v0.1.7
+  Downloaded bitflags v1.3.2
+  Downloaded blowfish v0.9.1
+  Downloaded thiserror v2.0.21
+  Downloaded autocfg v1.5.1
+  Downloaded either v1.19.0
+  Downloaded convert_case v0.10.0
+  Downloaded ctr v0.9.2
+  Downloaded deranged v0.5.9
+  Downloaded line-clipping v0.3.8
+  Downloaded clap_derive v4.6.7
+  Downloaded core_detect v1.0.0
+  Downloaded defmt v1.2.0
+  Downloaded block-padding v0.3.3
+  Downloaded by_address v1.2.1
+  Downloaded base64ct v1.8.3
+  Downloaded block-buffer v0.10.4
+  Downloaded bitflags v2.13.2
+  Downloaded polyval v0.6.2
+  Downloaded poly1305 v0.8.0
+  Downloaded borsh-derive v1.8.1
+  Downloaded const-oid v0.9.6
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded base16ct v0.2.0
+  Downloaded byteorder v1.5.0
+  Downloaded bcrypt-pbkdf v0.10.0
+  Downloaded primeorder v0.13.6
+  Downloaded chacha20 v0.9.1
+  Downloaded cfg_aliases v0.2.2
+  Downloaded rand v0.8.8
+  Downloaded cc v1.10.0
+  Downloaded signature v2.2.0
+  Downloaded borsh v1.8.1
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded ghash v0.5.1
+  Downloaded portable-atomic v1.15.0
+  Downloaded cipher v0.4.4
+  Downloaded glob v0.3.4
+  Downloaded document-features v0.2.12
+  Downloaded equivalent v1.0.3
+  Downloaded compact_str v0.9.1
+  Downloaded ratatui-core v0.1.2
+  Downloaded quote v1.0.47
+  Downloaded derive_more v2.1.1
+  Downloaded digest v0.10.7
+  Downloaded proptest v1.12.0
+  Downloaded ref-cast-impl v1.0.27
+  Downloaded sec1 v0.7.3
+  Downloaded defmt-parser v1.1.0
+  Downloaded der v0.7.10
+  Downloaded ff v0.13.1
+  Downloaded futures-core v0.3.34
+  Downloaded hmac v0.12.1
+  Downloaded itoa v1.0.18
+  Downloaded crypto-bigint v0.5.5
+  Downloaded ed25519 v2.2.3
+  Downloaded rand_core v0.6.4
+  Downloaded rand_xorshift v0.5.0
+  Downloaded ryu v1.0.23
+  Downloaded strum_macros v0.28.0
+  Downloaded time-core v0.1.9
+  Downloaded bytes v1.12.1
+  Downloaded castaway v0.2.4
+  Downloaded clap v4.6.7
+  Downloaded quick-error v1.2.3
+  Downloaded rand_chacha v0.3.1
+  Downloaded ratatui-crossterm v0.1.2
+  Downloaded sharded-slab v0.1.7
+  Downloaded chacha20 v0.10.2
+  Downloaded darling_macro v0.24.1
+  Downloaded etcetera v0.11.0
+  Downloaded fallible-iterator v0.3.0
+  Downloaded foldhash v0.2.0
+  Downloaded darling v0.24.1
+  Downloaded subtle v2.6.1
+  Downloaded elliptic-curve v0.13.8
+  Downloaded rsa v0.9.10
+  Downloaded rustc_version v0.4.1
+  Downloaded heck v0.5.0
+  Downloaded derive_more-impl v2.1.1
+  Downloaded futures-macro v0.3.34
+  Downloaded futures-sink v0.3.34
+  Downloaded rusty-fork v0.3.1
+  Downloaded serde_spanned v1.1.2
+  Downloaded ssh-cipher v0.2.0
+  Downloaded strsim v0.11.1
+  Downloaded powerfmt v0.2.1
+  Downloaded ref-cast v1.0.27
+  Downloaded secrecy v0.10.3
+  Downloaded thread_local v1.1.10
+  Downloaded windows-link v0.2.1
+  Downloaded fastrand v2.5.0
+  Downloaded darling_core v0.24.1
+  Downloaded semver v1.0.28
+  Downloaded rand_core v0.10.1
+  Downloaded thiserror-impl v2.0.21
+  Downloaded cbc v0.1.2
+  Downloaded strum v0.28.0
+  Downloaded crossterm v0.29.0
+  Downloaded rfc6979 v0.4.0
+  Downloaded ssh-encoding v0.2.0
+  Downloaded universal-hash v0.5.1
+  Downloaded getrandom v0.4.3
+  Downloaded tokio-macros v2.7.2
+  Downloaded defmt-macros v1.2.0
+  Downloaded scopeguard v1.2.0
+  Downloaded pkg-config v0.3.34
+  Downloaded sha2 v0.10.9
+  Downloaded rustversion v1.0.23
+  Downloaded ecdsa v0.16.9
+  Downloaded clap_builder v4.6.7
+  Downloaded futures-task v0.3.34
+  Downloaded generic-array v0.14.7
+  Downloaded serde_derive_internals v0.30.0
+  Downloaded find-msvc-tools v0.1.15
+  Downloaded litrs v1.0.1
+  Downloaded wait-timeout v0.2.1
+  Downloaded schemars_derive v1.2.3
+  Downloaded ed25519-dalek v2.2.0
+  Downloaded curve25519-dalek v4.1.3
+  Downloaded spki v0.7.3
+  Downloaded shlex v2.0.1
+  Downloaded static_assertions v1.1.0
+  Downloaded toml_writer v1.1.3+spec-1.1.0
+  Downloaded zeroize v1.9.1
+  Downloaded spin v0.9.9
+  Downloaded tracing-attributes v0.1.31
+  Downloaded tempfile v3.27.0
+  Downloaded p384 v0.13.1
+  Downloaded slab v0.4.12
+  Downloaded smallvec v1.16.4
+  Downloaded inout v0.1.4
+  Downloaded proc-macro2 v1.0.107
+  Downloaded ssh-key v0.6.7
+  Downloaded group v0.13.0
+  Downloaded log v0.4.35
+  Downloaded kasuari v0.4.13
+  Downloaded serde_derive v1.0.229
+  Downloaded ratatui v0.30.2
+  Downloaded ssh-agent-lib v0.6.0
+  Downloaded schemars v1.2.3
+  Downloaded toml_parser v1.1.5+spec-1.1.0
+  Downloaded num-iter v0.1.46
+  Downloaded socket2 v0.6.5
+  Downloaded serde_core v1.0.229
+  Downloaded jiff-tzdb-platform v0.1.3
+  Downloaded serde v1.0.229
+  Downloaded lru v0.18.5
+  Downloaded winnow v1.0.4
+  Downloaded memchr v2.8.3
+  Downloaded fnv v1.0.7
+  Downloaded toml_edit v0.25.17+spec-1.1.0
+  Downloaded instability v0.3.14
+  Downloaded num-bigint-dig v0.8.6
+  Downloaded palette_math v0.7.7
+  Downloaded rand v0.10.3
+  Downloaded lazy_static v1.5.1
+  Downloaded num-conv v0.2.2
+  Downloaded syn v2.0.119
+  Downloaded once_cell v1.21.4
+  Downloaded unarray v0.1.4
+  Downloaded serde_json v1.0.154
+  Downloaded aes-gcm v0.10.3
+  Downloaded jiff-tzdb v0.1.9
+  Downloaded rusqlite v0.41.1
+  Downloaded pem-rfc7468 v0.7.0
+  Downloaded pbkdf2 v0.12.2
+  Downloaded indoc v2.0.8
+  Downloaded zmij v1.0.23
+  Downloaded ratatui-widgets v0.3.2
+  Downloaded opaque-debug v0.3.1
+  Downloaded palette v0.7.7
+  Downloaded palette_derive v0.7.7
+  Downloaded unicode-truncate v2.0.1
+  Downloaded getrandom v0.2.17
+  Downloaded futures-util v0.3.34
+  Downloaded parking_lot_core v0.9.12
+  Downloaded time v0.3.55
+  Downloaded syn v3.0.9
+  Downloaded toml_datetime v1.1.2+spec-1.1.0
+  Downloaded lock_api v0.4.14
+  Downloaded pin-project-lite v0.2.17
+  Downloaded hashlink v0.12.2
+  Downloaded num-integer v0.1.47
+  Downloaded version_check v0.9.5
+  Downloaded zerocopy v0.8.63
+  Downloaded pkcs1 v0.7.5
+  Downloaded mio v1.2.4
+  Downloaded p256 v0.13.2
+  Downloaded regex-syntax v0.8.11
+  Downloaded unicode-ident v1.0.27
+  Downloaded toml v1.1.8+spec-1.1.0
+  Downloaded tracing v0.1.44
+  Downloaded parking_lot v0.12.5
+  Downloaded num-traits v0.2.19
+  Downloaded jiff-core v0.1.1
+  Downloaded allocator-api2 v0.2.21
+  Downloaded itertools v0.14.0
+  Downloaded tokio v1.54.1
+  Downloaded indexmap v2.14.2
+  Downloaded tracing-core v0.1.36
+  Downloaded hashbrown v0.17.1
+  Downloaded typenum v1.20.1
+  Downloaded unicode-segmentation v1.13.3
+  Downloaded libm v0.2.16
+  Downloaded p521 v0.13.3
+  Downloaded aes v0.8.4
+  Downloaded tokio-util v0.7.20
+  Downloaded unicode-width v0.2.3
+  Downloaded tracing-subscriber v0.3.23
+  Downloaded vcpkg v0.2.15
+  Downloaded windows-sys v0.61.2
+  Downloaded jiff v0.2.38
+  Downloaded winapi v0.3.9
+  Downloaded libsqlite3-sys v0.39.1
+   Compiling cfg-if v1.0.5
+   Compiling zeroize v1.9.1
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling generic-array v0.14.7
+   Compiling quote v1.0.47
+   Compiling subtle v2.6.1
+   Compiling const-oid v0.9.6
+   Compiling cpufeatures v0.2.17
+   Compiling windows-link v0.2.1
+   Compiling getrandom v0.2.17
+   Compiling serde_core v1.0.229
+   Compiling rand_core v0.6.4
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling syn v3.0.9
+   Compiling thiserror v2.0.21
+   Compiling sha2 v0.10.9
+   Compiling itoa v1.0.18
+   Compiling syn v2.0.119
+   Compiling zmij v1.0.23
+   Compiling der v0.7.10
+   Compiling jiff-tzdb v0.1.9
+   Compiling serde_json v1.0.154
+   Compiling jiff-tzdb-platform v0.1.3
+   Compiling block-padding v0.3.3
+   Compiling memchr v2.8.3
+   Compiling serde v1.0.229
+   Compiling jiff-core v0.1.1
+   Compiling smallvec v1.16.4
+   Compiling inout v0.1.4
+   Compiling jiff v0.2.38
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_derive v1.0.229
+   Compiling base64ct v1.8.3
+   Compiling ref-cast v1.0.27
+   Compiling ref-cast-impl v1.0.27
+   Compiling cipher v0.4.4
+   Compiling serde_derive_internals v0.30.0
+   Compiling windows-sys v0.61.2
+   Compiling allocator-api2 v0.2.21
+   Compiling autocfg v1.5.1
+   Compiling libm v0.2.16
+   Compiling foldhash v0.2.0
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.1
+   Compiling num-traits v0.2.19
+   Compiling schemars_derive v1.2.3
+   Compiling spki v0.7.3
+   Compiling signature v2.2.0
+   Compiling ff v0.13.1
+   Compiling rand_core v0.10.1
+   Compiling bitflags v2.13.2
+   Compiling dyn-clone v1.0.20
+   Compiling base16ct v0.2.0
+   Compiling zerocopy v0.8.63
+   Compiling sec1 v0.7.3
+   Compiling schemars v1.2.3
+   Compiling group v0.13.0
+   Compiling hmac v0.12.1
+   Compiling crypto-bigint v0.5.5
+   Compiling once_cell v1.21.4
+   Compiling getrandom v0.4.3
+   Compiling elliptic-curve v0.13.8
+   Compiling heimdall-contract v1.0.0-rc.1 (<R>\c1\crates\contract)
+   Compiling universal-hash v0.5.1
+   Compiling spin v0.9.9
+   Compiling pin-project-lite v0.2.17
+   Compiling opaque-debug v0.3.1
+   Compiling semver v1.0.28
+   Compiling rustc_version v0.4.1
+   Compiling lazy_static v1.5.1
+   Compiling rfc6979 v0.4.0
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.15
+   Compiling ppv-lite86 v0.2.21
+   Compiling cc v1.10.0
+   Compiling rand_chacha v0.3.1
+   Compiling ecdsa v0.16.9
+   Compiling curve25519-dalek v4.1.3
+   Compiling polyval v0.6.2
+   Compiling num-integer v0.1.47
+   Compiling primeorder v0.13.6
+   Compiling vcpkg v0.2.15
+   Compiling pkg-config v0.3.34
+   Compiling num-bigint-dig v0.8.6
+   Compiling num-iter v0.1.46
+   Compiling libsqlite3-sys v0.39.1
+   Compiling ghash v0.5.1
+   Compiling rand v0.8.8
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.4
+   Compiling tracing-core v0.1.36
+   Compiling pkcs8 v0.10.2
+   Compiling ctr v0.9.2
+   Compiling aes v0.8.4
+   Compiling pem-rfc7468 v0.7.0
+   Compiling tokio-macros v2.7.2
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling aead v0.5.2
+   Compiling byteorder v1.5.0
+   Compiling bytes v1.12.1
+   Compiling blowfish v0.9.1
+   Compiling aes-gcm v0.10.3
+   Compiling tokio v1.54.1
+   Compiling ssh-encoding v0.2.0
+   Compiling pkcs1 v0.7.5
+   Compiling poly1305 v0.8.0
+   Compiling ed25519 v2.2.3
+   Compiling cbc v0.1.2
+   Compiling chacha20 v0.9.1
+   Compiling pbkdf2 v0.12.2
+   Compiling winnow v1.0.4
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling bcrypt-pbkdf v0.10.0
+   Compiling ssh-cipher v0.2.0
+   Compiling ed25519-dalek v2.2.0
+   Compiling rsa v0.9.10
+   Compiling tracing v0.1.44
+   Compiling p384 v0.13.1
+   Compiling p521 v0.13.3
+   Compiling p256 v0.13.2
+   Compiling hashlink v0.12.2
+   Compiling serde_spanned v1.1.2
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling futures-core v0.3.34
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling futures-sink v0.3.34
+   Compiling fallible-iterator v0.3.0
+   Compiling toml v1.1.8+spec-1.1.0
+   Compiling rusqlite v0.41.1
+   Compiling ssh-key v0.6.7
+   Compiling heimdall-stategen v1.0.0-rc.1 (<R>\c1\crates\stategen)
+   Compiling async-trait v0.1.92
+   Compiling secrecy v0.10.3
+   Compiling slab v0.4.12
+   Compiling futures-task v0.3.34
+   Compiling ssh-agent-lib v0.6.0
+   Compiling futures-util v0.3.34
+   Compiling tokio-util v0.7.20
+   Compiling unicode-segmentation v1.13.3
+   Compiling heck v0.5.0
+   Compiling rustversion v1.0.23
+   Compiling glob v0.3.4
+   Compiling ident_case v1.0.1
+   Compiling strsim v0.11.1
+   Compiling darling_core v0.24.1
+   Compiling parking_lot_core v0.9.12
+   Compiling winapi v0.3.9
+   Compiling either v1.19.0
+   Compiling heimdall-domain v1.0.0-rc.1 (<R>\c1\crates\domain)
+   Compiling heimdall-ipc v1.0.0-rc.1 (<R>\c1\crates\ipc)
+   Compiling darling_macro v0.24.1
+   Compiling itertools v0.14.0
+   Compiling castaway v0.2.4
+   Compiling strum_macros v0.28.0
+   Compiling convert_case v0.10.0
+   Compiling unicode-width v0.2.3
+   Compiling ryu v1.0.23
+   Compiling scopeguard v1.2.0
+   Compiling static_assertions v1.1.0
+   Compiling compact_str v0.9.1
+   Compiling strum v0.28.0
+   Compiling lock_api v0.4.14
+   Compiling unicode-truncate v2.0.1
+   Compiling derive_more-impl v2.1.1
+   Compiling darling v0.24.1
+   Compiling kasuari v0.4.13
+   Compiling heimdall-project v1.0.0-rc.1 (<R>\c1\crates\project)
+   Compiling heimdall-store v1.0.0-rc.1 (<R>\c1\crates\store)
+   Compiling heimdall-registry v1.0.0-rc.1 (<R>\c1\crates\registry)
+   Compiling heimdall-sshconf v1.0.0-rc.1 (<R>\c1\crates\sshconf)
+   Compiling lru v0.18.5
+   Compiling indoc v2.0.8
+   Compiling fastrand v2.5.0
+   Compiling litrs v1.0.1
+   Compiling heimdall-app v1.0.0-rc.1 (<R>\c1\crates\app)
+   Compiling document-features v0.2.12
+   Compiling tempfile v3.27.0
+   Compiling instability v0.3.14
+   Compiling ratatui-core v0.1.2
+   Compiling crossterm_winapi v0.9.1
+   Compiling derive_more v2.1.1
+   Compiling parking_lot v0.12.5
+   Compiling cpufeatures v0.3.1
+   Compiling wait-timeout v0.2.1
+   Compiling quick-error v1.2.3
+   Compiling bit-vec v0.10.1
+   Compiling fnv v1.0.7
+   Compiling rusty-fork v0.3.1
+   Compiling bit-set v0.11.1
+   Compiling crossterm v0.29.0
+   Compiling chacha20 v0.10.2
+   Compiling rand v0.10.3
+   Compiling sharded-slab v0.1.7
+   Compiling line-clipping v0.3.8
+   Compiling rand_xorshift v0.5.0
+   Compiling thread_local v1.1.10
+   Compiling clap_lex v1.1.1
+   Compiling anstyle v1.0.14
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling regex-syntax v0.8.11
+   Compiling clap_builder v4.6.7
+   Compiling proptest v1.12.0
+   Compiling tracing-subscriber v0.3.23
+   Compiling ratatui-widgets v0.3.2
+   Compiling ratatui-crossterm v0.1.2
+   Compiling heimdall-localenv v1.0.0-rc.1 (<R>\c1\crates\localenv)
+   Compiling heimdall-credential v1.0.0-rc.1 (<R>\c1\crates\credential)
+   Compiling heimdall-remote v1.0.0-rc.1 (<R>\c1\crates\remote)
+   Compiling heimdall-issuer v1.0.0-rc.1 (<R>\c1\crates\issuer)
+   Compiling heimdall-wsl v1.0.0-rc.1 (<R>\c1\crates\wsl)
+   Compiling heimdall-adapters v1.0.0-rc.1 (<R>\c1\crates\adapters)
+   Compiling heimdall-enroll v1.0.0-rc.1 (<R>\c1\crates\enroll)
+   Compiling heimdall-transport-iroh v1.0.0-rc.1 (<R>\c1\crates\transport-iroh)
+   Compiling clap_derive v4.6.7
+   Compiling etcetera v0.11.0
+   Compiling heimdall-runtime v1.0.0-rc.1 (<R>\c1\crates\runtime)
+   Compiling heimdall-testkit v1.0.0-rc.1 (<R>\c1\crates\testkit)
+   Compiling clap v4.6.7
+   Compiling heimdall-launch v1.0.0-rc.1 (<R>\c1\crates\launch)
+   Compiling ratatui v0.30.2
+   Compiling heimdall-support v1.0.0-rc.1 (<R>\c1\crates\support)
+   Compiling heimdall v1.0.0-rc.1 (<R>\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 35s
+     Running ..\..\tests\e2e\tui_m02.rs (target\debug\deps\e2e_tui_m02-fdb135655be2cb4e.exe)
+
+running 1 test
+test console::decision_yes_queued_behind_a_page_down_release_is_refused ... FAILED
+
+failures:
+
+---- console::decision_yes_queued_behind_a_page_down_release_is_refused stdout ----
+
+thread 'console::decision_yes_queued_behind_a_page_down_release_is_refused' (35640) panicked at crates\heimdall\..\..\tests\e2e\tui_m02.rs:2595:64:
+hm-fixture-hook is not built: run `cargo build -p heimdall-testkit --bin hm-fixture-hook`
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_tui_m02::console::impl$0::new::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   3: enum2$<core::result::Result<heimdall_testkit::hook::HookBinary,core::io::error::Error> >::unwrap_or_else<heimdall_testkit::hook::HookBinary,core::io::error::Error,e2e_tui_m02::console::impl$0::new::closure_env$0>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1621
+   4: e2e_tui_m02::console::World::new
+             at <R>\c1\tests\e2e\tui_m02.rs:2595
+   5: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused
+             at <R>\c1\tests\e2e\tui_m02.rs:3047
+   6: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:3046
+   7: core::ops::function::FnOnce::call_once<e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   8: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    console::decision_yes_queued_behind_a_page_down_release_is_refused
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.28s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_tui_m02`

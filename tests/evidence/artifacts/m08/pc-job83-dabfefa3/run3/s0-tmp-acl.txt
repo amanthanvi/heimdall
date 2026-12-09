@@ -1,0 +1,8 @@
+icacls exit=0
+owner_is_me=True
+AreAccessRulesProtected=True
+ace_count=3
+ace: SYSTEM Allow FullControl inherited=False flags=ContainerInherit, ObjectInherit
+ace: Administrators Allow FullControl inherited=False flags=ContainerInherit, ObjectInherit
+ace: <me> Allow FullControl inherited=False flags=ContainerInherit, ObjectInherit
+tmp_checks_ok=True

@@ -1,0 +1,2 @@
+canary-prefix scan (HEIMDALL_CANARY_) over out: 0
+leak scan (user, host, home, user SIDs) over out: 0

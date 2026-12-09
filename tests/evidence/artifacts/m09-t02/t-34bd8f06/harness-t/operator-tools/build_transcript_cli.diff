@@ -1,0 +1,25 @@
+--- operator-tools/codex-build_transcript_cli.py	2026-12-04 08:10:42
++++ operator-codex/build_transcript_cli.py	2026-12-06 14:33:04
+@@ -20,10 +20,20 @@
+ import sys
+ from pathlib import Path
+ 
+-BASE = Path("/private/tmp/hm-w3/m09-t02")
++BASE = Path("/Users/Shared/hm-a32-t34bd8f06")  # T rerun: A21 root
+ sys.path.insert(0, str(BASE / "world"))
+-from capture import read_rows, sanitize  # noqa: E402
++from capture import read_rows, sanitize as _fixture_sanitize  # noqa: E402
+ 
++ROOT_TOKEN = "\x00a21-root\x00"
++
++
++def sanitize(value):
++    """T rerun (A21, ruling 63): sanitize()'s home-path pattern also matches /Users/Shared. Keep the exact A21 root
++    literal (no account name) so the launcher stays exact; everything else, the owner's home included, is still
++    redacted, and the sensitive-marker check runs on the same text."""
++    text, bad = _fixture_sanitize(value.replace(str(BASE), ROOT_TOKEN))
++    return text.replace(ROOT_TOKEN, str(BASE)), bad
++
+ LABELS = ["t1-a", "t2-a", "t3-a", "t3-b", "t4-a", "t5-a", "t6-a", "t7-a"]
+ SHELLS = {"/bin/zsh", "/bin/bash", "/bin/sh", "zsh", "bash", "sh"}
+ USAGE = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")

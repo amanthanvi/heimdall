@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+umask 077
+test -f /.dockerenv
+mkdir -m 700 /run/m09
+mkdir -m 755 /opt/m09-public
+install -d -o lane -g lane -m 700 /home/lane/.ssh
+ssh-keygen -q -t ed25519 -N '' -f /run/m09/host-key
+ssh-keygen -q -t ed25519 -N '' -f /run/m09/login-key
+install -m 644 /run/m09/login-key.pub /opt/m09-public/login.pub
+{ printf 'restrict,command="/bin/echo M09_FIXTURE_LOGIN_OK" '; cat /run/m09/login-key.pub; } >/run/m09/authorized
+chmod 755 /run/m09
+chmod 644 /run/m09/authorized
+printf '[127.0.0.1]:2222 ' >/home/lane/.ssh/known_hosts
+cat /run/m09/host-key.pub >>/home/lane/.ssh/known_hosts
+chown lane:lane /home/lane/.ssh/known_hosts
+printf 'Host lab review spare\n    HostName 127.0.0.1\n    Port 2222\n    User fixture\n    ForwardAgent no\n' >/home/lane/.ssh/config
+chown lane:lane /home/lane/.ssh/config
+cat >/run/m09/sshd.conf <<'CONFIG'
+Port 2222
+ListenAddress 127.0.0.1
+HostKey /run/m09/host-key
+AuthorizedKeysFile /run/m09/authorized
+AllowUsers fixture
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowAgentForwarding no
+AllowTcpForwarding no
+PermitTunnel no
+PermitTTY no
+X11Forwarding no
+UsePAM no
+LogLevel VERBOSE
+CONFIG
+/usr/sbin/sshd -f /run/m09/sshd.conf -E /run/m09/sshd.log
+/opt/m09/lane /usr/bin/ssh-agent -D -a /home/lane/upstream.sock >/run/m09/agent.log 2>&1 &
+i=0
+until [ -S /home/lane/upstream.sock ]; do
+    i=$((i + 1))
+    [ "$i" -lt 50 ]
+    sleep .1
+done
+# Give the fixture user the key only while it is loaded into the fixture agent.
+chown lane:lane /run/m09/login-key
+/opt/m09/lane /usr/bin/ssh-add -q /run/m09/login-key
+rm /run/m09/login-key
+touch /run/m09/ready
+exec sleep infinity

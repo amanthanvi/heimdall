@@ -1,0 +1,31 @@
+start 2026-12-06T07:15:51Z head 34bd8f061f64fccc4d158eafaee02a196c829e66 dirty 0 entry tests/native/m08/run-linux.sh
+plan: 153 targets, 26 batches; dup 0; mismatch 0
+batch b01 exit 0
+batch b02 exit 0
+batch b03 exit 0
+batch b04 exit 0
+batch b05a exit 0
+batch b05b exit 0
+batch b06a exit 0
+batch b06b exit 0
+batch b07a exit 0
+batch b07b exit 0
+batch b08a exit 0
+batch b08b exit 0
+batch b09a exit 0
+batch b09b exit 0
+batch b10a exit 0
+batch b10b exit 0
+batch b11a exit 0
+batch b11b exit 0
+batch b12a exit 0
+batch b12b exit 0
+batch b13a exit 0
+batch b13b exit 0
+batch b14a exit 0
+batch b14b exit 0
+batch b15a exit 0
+batch b15b exit 0
+batches exit 0
+end 2026-12-06T08:14:03Z head 34bd8f061f64fccc4d158eafaee02a196c829e66 dirty 0
+runner exit 0 2026-12-06T08:14:04Z

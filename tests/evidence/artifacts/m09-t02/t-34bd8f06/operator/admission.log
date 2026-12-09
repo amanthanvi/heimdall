@@ -1,0 +1,2 @@
+2026-12-06T19:00:18Z load5=19.03 (<=36) memory_free=89% (>=25) disk_avail=306 GiB (>=100) admitted=yes
+2026-12-06T19:10:21Z load5=8.37 (<=36) memory_free=90% (>=25) disk_avail=306 GiB (>=100) admitted=yes

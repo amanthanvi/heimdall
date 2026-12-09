@@ -1,0 +1,10 @@
+#2379	INITED cov: 1862 ft: 6880 corp: 2067/167Kb exec/s: 0 rss: 85Mb
+#72554209	REDUCE cov: 1862 ft: 6902 corp: 2081/161Kb lim: 719922 exec/s: 40420 rss: 497Mb L: 2068/10712 MS: 4 ShuffleBytes-CopyPart-EraseBytes-EraseBytes-
+#72672283	REDUCE cov: 1862 ft: 6902 corp: 2081/161Kb lim: 721081 exec/s: 40418 rss: 497Mb L: 379/10712 MS: 4 PersAutoDict-ChangeASCIIInt-ChangeBinInt-EraseBytes- DE: "tokne"-
+#72761063	DONE   cov: 1862 ft: 6902 corp: 2081/161Kb lim: 721955 exec/s: 40400 rss: 497Mb
+Done 72761063 runs in 1801 second(s)
+stat::number_of_executed_units: 72761063
+stat::average_exec_per_sec:     40400
+stat::new_units_added:          1675
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              497

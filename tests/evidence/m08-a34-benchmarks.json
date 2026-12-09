@@ -5,84 +5,85 @@
     "R-QU-03",
     "R-RT-06"
   ],
-  "build_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
-  "artifact_digest": "d23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b",
+  "build_commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
+  "artifact_digest": "d92401723df3413c8b0c90db44a2c5c4522113658da11fc4459004682ec67307",
   "environment": {
+    "phase": "W-RC1 C5, the release records commit X (rows of record at T, one commit per platform: the orchestrator's ruling 44); attempt 2 under ruling 66",
+    "tested_commit": "T 34bd8f061f64fccc4d158eafaee02a196c829e66 ((h7); ruling 42)",
+    "artifact_digest_is": "the sha256 of T's Linux x86-64 release archive heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.tar.gz (d92401723df3413c8b0c90db44a2c5c4522113658da11fc4459004682ec67307, tests/evidence/artifacts/m08-archives-t-34bd8f06/SHA256SUMS); its executable `heimdall` is e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018 (build.json binary_sha256, which the container checked: run.json binary_sha256)",
     "container": {
-      "arch": "aarch64",
-      "cpus_seen": 8,
-      "kernel": "7.0.14-linuxkit",
-      "mem_total_kib": 10135908
+      "arch": "x86_64",
+      "cpus_seen": 20,
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "mem_total_kib": 16256860
     },
     "host": {
-      "container": "hm-m08-bench-c3-e2349a2c-rerun",
-      "harness_commit": "87f34f87280fb12bcb5f5654d14d7c22bc55d6ca",
-      "host_cpu": "Apple M5 Max",
-      "host_memory_bytes": "68719476736",
-      "host_model": "Mac17,6",
-      "host_os": "27.2.1 26B131",
-      "host_power": "AC Power",
+      "container": "hm-m08-bench-c5-34bd8f06-b2",
+      "harness_commit": "34bd8f061f64fccc4d158eafaee02a196c829e66 (tools/benchmarks modified)",
+      "host_cpu": "13th Gen Intel(R) Core(TM) i9-13900HK",
+      "host_memory_bytes": "16647024640",
+      "host_model": "",
+      "host_os": "",
+      "host_power": "unknown",
       "host_shared": "the Mac runs other workloads; host load is sampled in host-load.ndjson",
-      "host_started_at": "2026-12-01T04:24:51Z",
+      "host_started_at": "2026-12-09T07:31:40Z",
       "image": "hm-m08-soak:1",
       "limits": "network none, 2 CPUs, 2 GiB, 512 pids"
     },
-    "target": "aarch64-unknown-linux-gnu",
-    "candidate": "C3 e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39, the Linux arm64 release archive heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz (sha256 dc81f041d0e6cda5edec97e92f086e773594b67e9bab152cc776580ddc5da26d), executable sha256 d23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b",
+    "host_json_corrections": {
+      "source": "host-facts.txt (read-only sources, recorded 2026-12-09)",
+      "host_model": "host.json is empty (WSL has no DMI product name); the host is a GMKtec NucBox K10 (Win32_ComputerSystem)",
+      "host_os": "host.json is empty (no sw_vers); the host runs Microsoft Windows 11 Pro 10.0.26200 build 26200.9974 (25H2), with WSL2 kernel 6.18.58.1-microsoft-standard-WSL2 and Ubuntu 26.04.1 LTS",
+      "host_power": "host.json reads 'unknown' (no pmset); PowerLineStatus=Online, no battery",
+      "host_memory_bytes": "host.json's 16647024640 is the WSL VM's MemTotal, not the host's 31.78 GiB",
+      "host_shared": "host.json's text 'the Mac runs other workloads' is wrong for this host: run-bench.sh's macOS wording. The host is the NucBox (Windows 11 + WSL2). Nothing else ran: no container running, and 0 noctty processes in the distro or on Windows at the quiet check (quiet-check.txt); the soak and the fuzz campaign had ended",
+      "harness_commit": "host.json's '(tools/benchmarks modified)' is kept: the sibling copy run-bench-b2.sh was in the tree during the run"
+    },
+    "docker": "docker.io 29.1.3 from the Ubuntu archive inside the distro (ruling 28's packages; the NucBox agent's report, not a file in the bundle)",
+    "quiet_check": "2026-12-09T07:31:31Z (quiet-check.txt): no container running; guest load 0.22 0.15 0.10; Windows CPU samples 0 % and 1 %; DWM 123.6 MiB; 0 noctty processes in the distro and on Windows",
     "host_load": {
-      "run_of_record": "1-minute load mean 23.2, max 67.4; 5-minute peak 52.8 (54 samples, 2026-12-01 04:24:51Z to 04:51:25Z; nothing of ours building)",
-      "run_1": "1-minute load mean 53.2, max 135.8; 5-minute peak 94.4 (55 samples, 2026-12-01 01:27:03Z to 01:54:07Z; nothing of ours building)"
-    }
+      "run_of_record": "1-minute load mean 0.20, max 0.53; 5-minute peak 0.28 (52 samples, 2026-12-09T07:31:40Z to 2026-12-09T07:57:13Z)"
+    },
+    "not_comparable": "These figures are not comparable with C3's runs, which were Linux arm64 in Docker Desktop's VM on the Mac (Apple M5 Max)."
   },
   "provider_versions": [],
-  "started_at": "2026-12-01T04:25:00Z",
+  "started_at": "2026-12-09T07:31:43Z",
   "commands_or_harness": [
-    "bash tools/benchmarks/m08/run-bench.sh --stage <the C3 Linux arm64 archive, staged> --id c3-e2349a2c-rerun, with the harness at 87f34f87 (C3's product; the idle-polling collector added after C3, tooling only), in the Mac's Docker (linux/arm64): image hm-m08-soak:1, network none, 2 CPUs, 2 GiB, 512 pids; exit 1 (the analysis: fail), 2026-12-01 04:24:50Z to 04:51:56Z",
-    "python3 -I tools/benchmarks/m08/analyze.py --benchmark tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun (re-run at C4 on the archived copy: exit 1, 'benchmark analysis: fail'; its evidence.json is byte-identical to the run's own, sha256 e38658c758ce741624bbc6a39dd01e6038b8ee75c953a0ac065c512a75bd48d7)",
-    "run 1 (archived, cited): the same run-bench.sh on the same archive with the harness before the idle-polling collector, 2026-12-01 01:26:55Z to 01:54:37Z"
+    "Attempt 1 (attempt1/attempt1.txt): bash tools/benchmarks/m08/run-bench.sh --stage <T's x86_64 archive, staged> --id c5-34bd8f06 from the NucBox T checkout, 2026-12-09T07:26:54Z, exit 1 with no output and no container. Under `set -euo pipefail`, run-bench.sh's host-fact lines 45 (sysctl hw.model, then the DMI product_name) and 48 (sw_vers) fail on WSL. It had written build.json (attempt1/build.json: binary_sha256 e18447f2…, commit 34bd8f06), which is kept.",
+    "Attempt 2, the run of record (the orchestrator's ruling 66): bash tools/benchmarks/m08/run-bench-b2.sh --stage <the same stage> --id c5-34bd8f06-b2, a sibling copy in the T checkout's own tools/benchmarks/m08/ whose only change is ` || true` after the `$(...)` on lines 45 and 48 (run-bench-b2.diff). sha256: run-bench.sh 711b36241cb799d8b4b8dd81df786b14fc0167811aa74884eb8fa84455d3d1eb, run-bench-b2.sh a584ff19cba7ec27b6f2d2d779b4cb7114ed961a7b103041cbacc2b999ac6197 (run-bench-sha256.txt), recorded before the run. 2026-12-09T07:31:40Z to 07:57:43Z, exit 1 (the analysis: fail; run-facts.txt, run-bench-b2.stdout.txt); container hm-m08-bench-c5-34bd8f06-b2, image hm-m08-soak:1, network none, 2 CPUs, 2 GiB, 512 pids, --init, removed by the harness (objects-bench-lines.txt).",
+    "After the run: the copy was removed, and the checkout's `git status --porcelain` was empty at HEAD 34bd8f06 (git-status-after.txt).",
+    "analyze.py --benchmark, run by run-bench.sh, wrote c5-34bd8f06-b2/evidence.json (case_id A34-benchmark; status implemented_unverified); verdicts.txt is its summary."
   ],
   "observed_result": {
     "result": "fail",
-    "run_of_record": "the rerun (rerun/): it is the run of record for every row",
+    "run_of_record": "attempt 2 (c5-34bd8f06-b2/): the run of record for every row",
     "container_exit": 0,
     "checks": {
       "destinations": "pass",
       "ensure_warm": "pass",
       "idle_cpu": "pass",
       "idle_memory": "pass",
-      "idle_polling": "unmeasured",
+      "idle_polling": "pass",
       "inspect_warm": "pass",
       "key_to_frame": "unmeasured",
       "tui_first_useful_frame": "pass"
     },
     "rows": {
       "destinations": "pass: 100",
-      "inspect_warm": "pass: p50 3.97 ms, p95 13.75 ms (200 samples, 0 errors; budget p95 100 ms)",
-      "ensure_warm": "pass: p50 22.16 ms, p95 57.43 ms (200 samples, 0 errors; budget p95 250 ms)",
-      "tui_first_useful_frame": "pass: p50 309.69 ms, p95 319.14 ms (200 samples, 0 errors; budget p95 750 ms)",
-      "idle_cpu": "pass: 0.30, 0.27 and 0.22 % of one core over 3 windows of 300 s after a 600 s settle (budget under 0.5 %)",
-      "idle_memory": "pass: 29.5 MiB in each window (budget 150 MiB)",
-      "idle_polling": "unmeasured (the orchestrator's ruling of 2026-12-03 on review M09 RC-02; the C3 analyzer emitted `pass`, and its raw output under artifacts/ is unchanged): 0 unrequested sshd connections and 0 unrequested agent-proxy requests over the 3 idle windows; positive control: sshd +1 (one requested ssh login), agent_proxy +2 requests and +1 connection (one requested signature through the proxy). Qualified (the orchestrator's ruling on review M09 RC-02): C3's `idle_polling` result covers only `slow.sock` (the `BG_DELAY_MS` proxy in front of the `hmbslow` agent, profile `slow`). The primary provider agent, `agent.sock` (`hmb000`..`hmb099`, profile `bench`, the trusted project and the approved grant), was a raw `ssh-agent` with no request log, so unrequested polling of it during the idle windows was not observable. C3's positive control also did not check the control's exit status or its connection delta. Fixed in the collector for C5 (review M09 RC-02): every adopted agent is behind a request-logging proxy (0 ms for `agent.sock`). `analyze.py` passes the row only with both agents proxied and each positive control at exit 0 with positive request and connection deltas.",
-      "key_to_frame": "unmeasured: measured under fast concurrent operations (p50 1.65 ms, p95 2.01 ms, 200 samples), which do not contact the provider; the slow-provider case is not measured (the ruled wording: \"measured under fast concurrent operations; slow-provider case not measured\")"
+      "inspect_warm": "pass: p50 0.87 ms, p95 0.93 ms (200 samples, 0 errors; budget p95 100 ms)",
+      "ensure_warm": "pass: p50 9.5 ms, p95 12.19 ms (200 samples, 0 errors; budget p95 250 ms)",
+      "tui_first_useful_frame": "pass: p50 103.24 ms, p95 204.13 ms (200 samples, 0 errors; budget p95 750 ms)",
+      "idle_cpu": "pass: 0.107, 0.107, 0.107 % of one core over 3 windows of 300 s after a 600 s settle (budget under 0.5 %)",
+      "idle_memory": "pass: 31.1, 31.1, 31.1 MiB in the three windows (budget 150 MiB)",
+      "idle_polling": "pass: 0 unrequested sshd connections and 0 unrequested requests or connections at either agent proxy (agent.sock and slow.sock, both proxied) over the 3 idle windows; positive controls, each at exit 0: sshd +1 (1 connection), agent.sock's proxy +2 requests and +1 connection, slow.sock's proxy +2 requests and +1 connection. This is the collector fixed after C3 (review M09 RC-02): every adopted agent behind a request-logging proxy.",
+      "key_to_frame": "unmeasured: measured under fast concurrent operations (p50 0.92 ms, p95 1.26 ms, 200 samples), which do not contact the provider; the slow-provider case is not measured (the ruled wording: \"measured under fast concurrent operations; slow-provider case not measured\")"
     },
-    "status_reason": "implemented_unverified: the analyzer passes a run only when every check passes, and key_to_frame's slow-provider case is unmeasured",
-    "run_1": {
-      "standing": "archived and cited; the rerun is the run of record for every row",
-      "result": "fail",
-      "checks": {
-        "destinations": "pass",
-        "ensure_warm": "pass",
-        "idle_cpu": "pass",
-        "idle_memory": "pass",
-        "idle_polling": "unmeasured",
-        "inspect_warm": "pass",
-        "key_to_frame": "unmeasured",
-        "tui_first_useful_frame": "pass"
-      },
-      "why_rerun": "run 1's harness had no idle-polling collector, so idle_polling was unmeasured; 87f34f87 added it (spec 15.1, the orchestrator's ruling on the benchmark row)",
-      "evidence": "tests/evidence/artifacts/m08/bench-c3-e2349a2c/run1/evidence.json (sha256 42dc32fa8fc0be59ac94a96a44b2e304534d5d1c3da59af517a0a3f9c4a48926)"
+    "status_reason": "implemented_unverified: the analyzer passes a run only when every check passes, and key_to_frame's slow-provider case is unmeasured (as at C3). The other 7 checks pass.",
+    "attempt_1": {
+      "standing": "recorded, not a run: exit 1 before any container (attempt1/attempt1.txt)",
+      "build": "attempt1/build.json (sha256 dbed4863566e2bd4c5e9269e6ddbd3b215834e5a7ecca585476df0186bff21aa, byte-identical to attempt 2's build.json)"
     },
-    "analyzer_evidence": "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/evidence.json (case_id A34-benchmark, as analyze.py writes it; this record carries its status, build, digest, environment, checks and measurements)",
+    "analyzer_evidence": "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/evidence.json (case_id A34-benchmark, as analyze.py writes it; this record carries its status, build, digest, environment, checks and measurements)",
     "budgets": {
       "destinations": 100,
       "ensure_warm": {
@@ -99,10 +100,16 @@
         "max_mib": 150
       },
       "idle_polling": {
+        "agent_proxies": {
+          "agent_proxy_agent": "agent.sock",
+          "agent_proxy_slow": "slow.sock"
+        },
         "max_unrequested_attempts_per_provider": 0,
+        "positive_control": "exit 0, delta > 0 and connections_delta > 0 for every provider",
         "providers": [
           "sshd",
-          "agent_proxy"
+          "agent_proxy_agent",
+          "agent_proxy_slow"
         ]
       },
       "inspect_warm": {
@@ -124,69 +131,82 @@
       "activate_covered": {
         "conditions": "end to end including process start: the trusted project's hook, covered by its standing authority",
         "errors": 0,
-        "max_ms": 254.84,
-        "min_ms": 21.28,
-        "p50_ms": 45.28,
-        "p95_ms": 165.75,
+        "max_ms": 28.14,
+        "min_ms": 15.05,
+        "p50_ms": 17.53,
+        "p95_ms": 21.92,
         "samples": 200
       },
       "background_ensures": {
-        "count": 379,
+        "count": 517,
         "errors": [],
-        "min_ms": 8.94,
-        "p50_ms": 18.29,
-        "succeeded": 379
+        "min_ms": 7.91,
+        "p50_ms": 12.28,
+        "succeeded": 517
       },
       "cli_inspect": {
         "conditions": "end to end including process start; for information, not the budget",
         "errors": 0,
-        "max_ms": 7.48,
-        "min_ms": 4.74,
-        "p50_ms": 5.67,
-        "p95_ms": 6.52,
+        "max_ms": 3.03,
+        "min_ms": 2.53,
+        "p50_ms": 2.67,
+        "p95_ms": 2.81,
         "samples": 50
       },
       "cli_status": {
         "conditions": "end to end including process start; for information, not the budget",
         "errors": 0,
-        "max_ms": 30.93,
-        "min_ms": 20.38,
-        "p50_ms": 22.25,
-        "p95_ms": 29.53,
+        "max_ms": 15.87,
+        "min_ms": 12.3,
+        "p50_ms": 12.88,
+        "p95_ms": 13.93,
         "samples": 50
       },
       "destinations": 100,
       "ensure_replay": {
         "conditions": "one open control session; the approved request ID replayed (answered from its record); 20 warm-up requests first",
         "errors": 0,
-        "max_ms": 10.78,
-        "min_ms": 2.26,
-        "p50_ms": 3.48,
-        "p95_ms": 5.3,
+        "max_ms": 4.08,
+        "min_ms": 1.41,
+        "p50_ms": 1.64,
+        "p95_ms": 2.29,
         "samples": 200
       },
       "ensure_warm": {
         "conditions": "THE spec 15.1 row: one open control session; the profile covered by a standing personal policy (access allow); a new request ID each time; 20 warm-up requests first",
         "errors": 0,
-        "max_ms": 233.94,
-        "min_ms": 16.49,
-        "p50_ms": 22.16,
-        "p95_ms": 57.43,
+        "max_ms": 15.53,
+        "min_ms": 7.75,
+        "p50_ms": 9.5,
+        "p95_ms": 12.19,
         "samples": 200
       },
-      "finished_at": "2026-12-01T04:51:34Z",
+      "finished_at": "2026-12-09T07:57:31Z",
       "idle": {
+        "agent_proxies": {
+          "agent_proxy_agent": "agent.sock",
+          "agent_proxy_slow": "slow.sock"
+        },
         "cpu_method": "utime+stime ticks of the runtime process over the window (a child's time is not included)",
         "memory_method": "VmRSS of the runtime process (/proc/<pid>/status)",
-        "polling_method": "over the idle windows only (after the settle): connections the fixture sshd accepted ('Connection from' lines in its LogLevel VERBOSE log) and the requests and connections the agent proxy relayed (its request log); then one requested event per counter, whose delta must be positive for the row to be measured",
+        "polling_method": "over the idle windows only (after the settle): connections the fixture sshd accepted ('Connection from' lines in its LogLevel VERBOSE log) and, for every adopted agent, the requests and connections its proxy relayed (its request log); then one requested event per counter, whose exit must be 0 and whose request and connection deltas must be positive for the row to be measured",
         "positive_control": {
-          "agent_proxy": {
+          "agent_proxy_agent": {
             "connections_delta": 1,
             "delta": 2,
             "exit": 0,
-            "operation": "ssh-keygen -Y sign through the proxy (requested)"
+            "operation": "ssh-keygen -Y sign through the agent agent's proxy (requested)",
+            "socket": "agent.sock"
+          },
+          "agent_proxy_slow": {
+            "connections_delta": 1,
+            "delta": 2,
+            "exit": 0,
+            "operation": "ssh-keygen -Y sign through the slow agent's proxy (requested)",
+            "socket": "slow.sock"
           },
           "sshd": {
+            "connections_delta": 1,
             "delta": 1,
             "exit": 0,
             "operation": "ssh -o BatchMode=yes hmb000 true (requested)"
@@ -195,46 +215,54 @@
         "scope": "the runtime process alone (spec section 15.1 'Idle runtime CPU' and 'Idle runtime memory'); its children at each window's end are named, not measured",
         "settle_s": 600,
         "unrequested_polls": {
-          "agent_proxy": 0,
+          "agent_proxy_agent": 0,
+          "agent_proxy_slow": 0,
           "sshd": 0
         },
         "unrequested_polls_detail": {
-          "agent_proxy_connections": 0
+          "agent_proxy_agent_connections": 0,
+          "agent_proxy_slow_connections": 0
         },
         "windows": [
           {
             "children_not_measured": [],
-            "cpu_percent_of_one_core": 0.3,
-            "rss_mib": 29.5,
+            "cpu_percent_of_one_core": 0.107,
+            "rss_mib": 31.1,
             "seconds": 300.0,
-            "threads": 5,
+            "threads": 6,
             "unrequested": {
-              "agent_proxy": 0,
-              "agent_proxy_connections": 0,
+              "agent_proxy_agent": 0,
+              "agent_proxy_agent_connections": 0,
+              "agent_proxy_slow": 0,
+              "agent_proxy_slow_connections": 0,
               "sshd": 0
             }
           },
           {
             "children_not_measured": [],
-            "cpu_percent_of_one_core": 0.27,
-            "rss_mib": 29.5,
+            "cpu_percent_of_one_core": 0.107,
+            "rss_mib": 31.1,
             "seconds": 300.0,
-            "threads": 5,
+            "threads": 6,
             "unrequested": {
-              "agent_proxy": 0,
-              "agent_proxy_connections": 0,
+              "agent_proxy_agent": 0,
+              "agent_proxy_agent_connections": 0,
+              "agent_proxy_slow": 0,
+              "agent_proxy_slow_connections": 0,
               "sshd": 0
             }
           },
           {
             "children_not_measured": [],
-            "cpu_percent_of_one_core": 0.22,
-            "rss_mib": 29.5,
+            "cpu_percent_of_one_core": 0.107,
+            "rss_mib": 31.1,
             "seconds": 300.0,
-            "threads": 5,
+            "threads": 6,
             "unrequested": {
-              "agent_proxy": 0,
-              "agent_proxy_connections": 0,
+              "agent_proxy_agent": 0,
+              "agent_proxy_agent_connections": 0,
+              "agent_proxy_slow": 0,
+              "agent_proxy_slow_connections": 0,
               "sshd": 0
             }
           }
@@ -243,101 +271,101 @@
       "inspect_first": {
         "conditions": "the first wrapper request after the world was built, on a new session (one sample)",
         "errors": 0,
-        "max_ms": 5.43,
-        "min_ms": 5.43,
-        "p50_ms": 5.43,
-        "p95_ms": 5.43,
+        "max_ms": 1.39,
+        "min_ms": 1.39,
+        "p50_ms": 1.39,
+        "p95_ms": 1.39,
         "samples": 1
       },
       "inspect_session": {
         "conditions": "a new control session per sample (connect, hello, request); the runtime warm",
         "errors": 0,
-        "max_ms": 49.87,
-        "min_ms": 2.64,
-        "p50_ms": 4.85,
-        "p95_ms": 15.56,
+        "max_ms": 2.69,
+        "min_ms": 0.91,
+        "p50_ms": 0.99,
+        "p95_ms": 1.09,
         "samples": 200
       },
       "inspect_warm": {
         "conditions": "one open control session, 20 warm-up requests first; process start excluded",
         "errors": 0,
-        "max_ms": 26.73,
-        "min_ms": 2.25,
-        "p50_ms": 3.97,
-        "p95_ms": 13.75,
+        "max_ms": 1.03,
+        "min_ms": 0.8,
+        "p50_ms": 0.87,
+        "p95_ms": 0.93,
         "samples": 200
       },
       "key_to_first_byte": {
         "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; measured under FAST CONCURRENT OPERATIONS: policy-covered ensures of profile 'slow' kept in flight on a second session (they do not contact the provider, so the 500 ms delaying proxy is not in their path); NOT measured under slow provider work (ruled 2026-11-23: that case is the candidate's benchmark of record, with the managed recipe)",
         "errors": 0,
-        "max_ms": 1.43,
-        "min_ms": 0.54,
-        "p50_ms": 0.75,
-        "p95_ms": 1.03,
+        "max_ms": 0.7,
+        "min_ms": 0.3,
+        "p50_ms": 0.43,
+        "p95_ms": 0.6,
         "samples": 200
       },
       "key_to_first_byte_quiet": {
         "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; no background work (for comparison)",
         "errors": 0,
-        "max_ms": 1.12,
-        "min_ms": 0.54,
-        "p50_ms": 0.68,
-        "p95_ms": 0.79,
+        "max_ms": 0.67,
+        "min_ms": 0.3,
+        "p50_ms": 0.45,
+        "p95_ms": 0.58,
         "samples": 200
       },
       "key_to_frame": {
         "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; measured under FAST CONCURRENT OPERATIONS: policy-covered ensures of profile 'slow' kept in flight on a second session (they do not contact the provider, so the 500 ms delaying proxy is not in their path); NOT measured under slow provider work (ruled 2026-11-23: that case is the candidate's benchmark of record, with the managed recipe); timed only once the reconstructed screen shows the selected view's title, absent before the key; the frame ends at the last byte before 20 ms of quiet",
         "errors": 0,
-        "max_ms": 3.0,
-        "min_ms": 1.21,
+        "max_ms": 1.96,
+        "min_ms": 0.76,
         "missed": {
           "no_effect_within_2s": 0,
           "title_already_shown": 0
         },
-        "p50_ms": 1.65,
-        "p95_ms": 2.01,
+        "p50_ms": 0.92,
+        "p95_ms": 1.26,
         "samples": 200
       },
       "key_to_frame_quiet": {
         "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; no background work (for comparison); timed only once the reconstructed screen shows the selected view's title, absent before the key; the frame ends at the last byte before 20 ms of quiet",
         "errors": 0,
-        "max_ms": 1.95,
-        "min_ms": 1.14,
+        "max_ms": 1.26,
+        "min_ms": 0.77,
         "missed": {
           "no_effect_within_2s": 0,
           "title_already_shown": 0
         },
-        "p50_ms": 1.46,
-        "p95_ms": 1.63,
+        "p50_ms": 0.94,
+        "p95_ms": 1.16,
         "samples": 200
       },
       "sample_floor": 200,
       "schema": "heimdall-m08-bench/1",
-      "started_at": "2026-12-01T04:25:00Z",
+      "started_at": "2026-12-09T07:31:43Z",
       "tui_first_runtime_frame": {
         "conditions": "informational: spawn to the first screen showing 'listings read'; 120x40 pty; the screen reconstructed",
         "errors": 0,
-        "max_ms": 115.18,
-        "min_ms": 104.08,
-        "p50_ms": 107.74,
-        "p95_ms": 110.24,
+        "max_ms": 105.46,
+        "min_ms": 103.0,
+        "p50_ms": 103.21,
+        "p95_ms": 103.68,
         "samples": 200
       },
       "tui_first_useful_frame": {
         "conditions": "THE spec row: spawn to the first screen showing the catalog counts ('<N> destinations,'); 120x40 pty; the screen reconstructed",
         "errors": 0,
-        "max_ms": 416.58,
-        "min_ms": 204.96,
-        "p50_ms": 309.69,
-        "p95_ms": 319.14,
+        "max_ms": 205.95,
+        "min_ms": 103.0,
+        "p50_ms": 103.24,
+        "p95_ms": 204.13,
         "samples": 200
       }
     },
     "build": {
-      "binary_sha256": "d23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b",
-      "commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
+      "binary_sha256": "e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018",
+      "commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
       "features": "--no-default-features",
-      "target": "aarch64-unknown-linux-gnu",
+      "target": "x86_64-unknown-linux-gnu",
       "toolchain": {
         "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
         "rustc": {
@@ -373,6 +401,13 @@
         "blocked_on": "B1: a disposable 1Password account"
       }
     ],
+    "earlier_builds": [
+      {
+        "what": "the benchmarks on C3 e2349a2c's Linux arm64 archive in a container on the Mac (run 1 and the rerun, 2026-12-01): fail, key_to_frame unmeasured; idle_polling covered only slow.sock (review M09 RC-02)",
+        "artifacts": "tests/evidence/artifacts/m08/bench-c3-e2349a2c/README.md",
+        "standing": "history: superseded by the run at T (the orchestrator's ruling 44: one commit per platform)"
+      }
+    ],
     "supplementary_pre_candidate": [
       {
         "what": "benchmark rehearsals 1 and 2 on the Linux arm64 release archive of 76595543, in a container on the Mac (M08 W2-3); rehearsal 2's table against spec §15.1 is in the README",
@@ -382,27 +417,42 @@
     ]
   },
   "evidence_paths": [
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/host.json",
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/host-end.json",
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/build.json",
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/run.json",
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/bench/bench.json",
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/host-load.ndjson",
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/evidence.json",
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/run.log",
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/rerun/run.info",
-    "tests/evidence/artifacts/m08/bench-c3-e2349a2c/run1/evidence.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/README.md",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/SHA256SUMS",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/host.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/host-end.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/build.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/run.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/end.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/bench/bench.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/bench/status.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/bench/world.log",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/host-load.ndjson",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/c5-34bd8f06-b2/evidence.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/attempt1/attempt1.txt",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/attempt1/build.json",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/run-bench-b2.diff",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/run-bench-sha256.txt",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/run-bench-b2.stdout.txt",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/run-facts.txt",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/quiet-check.txt",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/host-facts.txt",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/git-status-after.txt",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/objects-bench-lines.txt",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/verdicts.txt",
+    "tests/evidence/artifacts/m08-archives-t-34bd8f06/SHA256SUMS",
     "tests/evidence/artifacts/m08/bench-c3-e2349a2c/README.md",
     "tools/benchmarks/m08/README.md",
+    "tools/benchmarks/m08/run-bench.sh",
     "tools/benchmarks/m08/analyze.py"
   ],
   "limitations": [
     "Container benchmark only; the native platform rows and soak require separate evidence.",
     "Key latency under real slow provider work was not measured.",
-    "Linux arm64 in a container on the Mac is supplementary for the native row, which is B9's; the macOS, Windows, Linux x86-64 and provider rows are not in this record (rows_not_in_this_record).",
-    "The Mac is a shared host: each run records its host load beside it (ADR-0014 §6.1); the run of record's 1-minute load averaged 23.2 (max 67.4).",
-    "The harness that ran is 87f34f87's (tools/benchmarks/m08 after C3: the idle-polling collector); the product measured is C3's release executable (the digest above, checked by the container against the build record).",
-    "C3's `idle_polling` result covers only `slow.sock` (the `BG_DELAY_MS` proxy in front of the `hmbslow` agent, profile `slow`). The primary provider agent, `agent.sock` (`hmb000`..`hmb099`, profile `bench`, the trusted project and the approved grant), was a raw `ssh-agent` with no request log, so unrequested polling of it during the idle windows was not observable. C3's positive control also did not check the control's exit status or its connection delta. Fixed in the collector for C5 (review M09 RC-02): every adopted agent is behind a request-logging proxy (0 ms for `agent.sock`). `analyze.py` passes the row only with both agents proxied and each positive control at exit 0 with positive request and connection deltas."
+    "The platform: Linux x86-64 in one capped Docker container (docker.io) inside an Ubuntu 26.04.1 WSL2 distribution on a Windows 11 Pro host (NucBox K10, Intel Core i9-13900HK). The figures are not comparable with C3's arm64 runs on the Mac. The macOS, Windows, native Linux and provider rows are not in this record (rows_not_in_this_record).",
+    "The run of record is attempt 2, from run-bench-b2.sh: run-bench.sh with ` || true` on its host-fact lines 45 and 48 only (run-bench-b2.diff; ruling 66). Those lines only gather host facts for host.json; the measured product is T's release executable, checked by the container against build.json.",
+    "host.json's host_model and host_os are empty, host_power is 'unknown', host_memory_bytes is the WSL VM's, and host_shared's 'the Mac' text is wrong for this host; environment.host_json_corrections gives the facts from host-facts.txt. run-bench.sh's macOS-only host-fact lines and its 'the Mac' wording are a post-1.0 fix.",
+    "The docker.io version (29.1.3) is from the NucBox agent's report, not a file in the bundle."
   ],
   "blocked_on": null
 }

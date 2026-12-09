@@ -1,0 +1,10 @@
+#2105	INITED cov: 1853 ft: 5257 corp: 1887/200Kb exec/s: 0 rss: 77Mb
+#181436453	REDUCE cov: 1853 ft: 5281 corp: 1905/183Kb lim: 70000 exec/s: 100910 rss: 479Mb L: 132/10376 MS: 2 CopyPart-EraseBytes-
+#181555824	REDUCE cov: 1853 ft: 5281 corp: 1905/183Kb lim: 70000 exec/s: 100920 rss: 479Mb L: 454/10376 MS: 1 EraseBytes-
+#181722619	DONE   cov: 1853 ft: 5281 corp: 1905/183Kb lim: 70000 exec/s: 100900 rss: 479Mb
+Done 181722619 runs in 1801 second(s)
+stat::number_of_executed_units: 181722619
+stat::average_exec_per_sec:     100900
+stat::new_units_added:          3647
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              479

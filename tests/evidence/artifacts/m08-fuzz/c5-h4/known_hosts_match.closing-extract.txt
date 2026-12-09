@@ -1,0 +1,10 @@
+#261	INITED cov: 139 ft: 704 corp: 226/50Kb exec/s: 0 rss: 53Mb
+#134217728	pulse  cov: 139 ft: 704 corp: 226/47Kb lim: 70000 exec/s: 75872 rss: 537Mb
+#134696354	REDUCE cov: 139 ft: 704 corp: 226/47Kb lim: 70000 exec/s: 75842 rss: 537Mb L: 1208/5602 MS: 2 CrossOver-EraseBytes-
+#136516505	DONE   cov: 139 ft: 704 corp: 226/47Kb lim: 70000 exec/s: 75800 rss: 537Mb
+Done 136516505 runs in 1801 second(s)
+stat::number_of_executed_units: 136516505
+stat::average_exec_per_sec:     75800
+stat::new_units_added:          196
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              537

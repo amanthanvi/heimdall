@@ -1,0 +1,22 @@
+   Compiling heimdall v1.0.0-rc.1 (<winhome>\AppData\Local\hm-m08-c5t-34bd8f06\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.65s
+     Running ..\..\tests\e2e\support_bundle_m08.rs (target\debug\deps\e2e_support_bundle-1fab53ecb33a1782.exe)
+
+running 14 tests
+test a33_support_bundle_journey ... ok
+test a_foreign_lock_holder_does_not_make_doctor_or_the_preview_write ... ok
+test an_on_demand_start_refused_by_the_instance_lock_says_so_at_once ... ok
+test bundle_counts_see_state_that_is_only_in_the_write_ahead_log ... ok
+test bundle_works_with_a_corrupt_store ... ok
+test bundle_writes_nothing_without_the_command ... ok
+test doctor_and_the_bundle_preview_write_nothing_into_a_stopped_home ... ok
+test jsonschema_lite::tests::accepts_and_rejects_basic_shapes ... ok
+test jsonschema_lite::tests::one_of_requires_exactly_one_match ... ok
+test jsonschema_lite::tests::unique_items_detects_duplicates ... ok
+test jsonschema_lite::tests::unsupported_keywords_fail_loudly ... ok
+test the_bundles_json_data_validates_against_its_declared_schema ... ok
+test the_non_interactive_refusal_says_whether_the_bundle_was_shown ... ok
+test the_page_token_key_never_reaches_the_bundle ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.63s
+

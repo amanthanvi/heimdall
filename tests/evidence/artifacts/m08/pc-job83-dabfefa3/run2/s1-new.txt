@@ -1,0 +1,98 @@
+   Compiling heimdall v1.0.0-rc.1 (<R>\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.10s
+     Running ..\..\tests\e2e\tui_m02.rs (target\debug\deps\e2e_tui_m02-fdb135655be2cb4e.exe)
+
+running 1 test
+test console::decision_yes_queued_behind_a_page_down_release_is_refused ... FAILED
+
+failures:
+
+---- console::decision_yes_queued_behind_a_page_down_release_is_refused stdout ----
+
+thread '<unnamed>' (42756) panicked at crates\heimdall\..\..\tests\e2e\tui_m02.rs:2634:22:
+called `Result::unwrap()` on an `Err` value: Config(Io(Custom { kind: PermissionDenied, error: StateDirUnsafe("the state directory inherits an access-control list that lets another principal read it, or limits your own access") }))
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: core::result::unwrap_failed
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1871
+   3: enum2$<core::result::Result<heimdall_runtime::service::Service,enum2$<heimdall_runtime::service::ServiceError> > >::unwrap
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1232
+   4: e2e_tui_m02::console::impl$0::new::closure$1::async_block$0
+             at <R>\c1\tests\e2e\tui_m02.rs:2634
+   5: core::future::future::impl$1::poll<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Global> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\future\future.rs:133
+   6: tokio::runtime::scheduler::current_thread::impl$9::block_on::closure$0::closure$0::closure$0<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Global> > >
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\scheduler\current_thread\mod.rs:830
+   7: tokio::task::coop::with_budget
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\task\coop\mod.rs:167
+   8: tokio::task::coop::budget
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\task\coop\mod.rs:133
+   9: tokio::runtime::scheduler::current_thread::impl$9::block_on::closure$0::closure$0<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Global> > >
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\scheduler\current_thread\mod.rs:830
+  10: tokio::runtime::scheduler::current_thread::Context::enter<enum2$<core::task::poll::Poll<tuple$<> > >,tokio::runtime::scheduler::current_thread::impl$9::block_on::closure$0::closure_env$0<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0:
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\scheduler\current_thread\mod.rs:486
+  11: tokio::runtime::scheduler::current_thread::impl$9::block_on::closure$0<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Global> > >
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\scheduler\current_thread\mod.rs:829
+  12: tokio::runtime::scheduler::current_thread::impl$9::enter::closure$0<tokio::runtime::scheduler::current_thread::impl$9::block_on::closure_env$0<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::a
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\scheduler\current_thread\mod.rs:906
+  13: tokio::runtime::context::scoped::Scoped<enum2$<tokio::runtime::scheduler::Context> >::set<enum2$<tokio::runtime::scheduler::Context>,tokio::runtime::scheduler::current_thread::impl$9::enter::closure_env$0<tokio::runtime::scheduler::current_thread::impl$9::
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\context\scoped.rs:40
+  14: tokio::runtime::context::set_scheduler::closure$0<tuple$<alloc::boxed::Box<tokio::runtime::scheduler::current_thread::Core,alloc::alloc::Global>,enum2$<core::option::Option<tuple$<> > > >,tokio::runtime::scheduler::current_thread::impl$9::enter::closure_en
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\context.rs:186
+  15: std::thread::local::LocalKey<tokio::runtime::context::Context>::try_with<tokio::runtime::context::Context,tokio::runtime::context::set_scheduler::closure_env$0<tuple$<alloc::boxed::Box<tokio::runtime::scheduler::current_thread::Core,alloc::alloc::Global>,e
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\thread\local.rs:463
+  16: std::thread::local::LocalKey<tokio::runtime::context::Context>::with<tokio::runtime::context::Context,tokio::runtime::context::set_scheduler::closure_env$0<tuple$<alloc::boxed::Box<tokio::runtime::scheduler::current_thread::Core,alloc::alloc::Global>,enum2
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\thread\local.rs:427
+  17: tokio::runtime::context::set_scheduler<tuple$<alloc::boxed::Box<tokio::runtime::scheduler::current_thread::Core,alloc::alloc::Global>,enum2$<core::option::Option<tuple$<> > > >,tokio::runtime::scheduler::current_thread::impl$9::enter::closure_env$0<tokio::
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\context.rs:186
+  18: tokio::runtime::scheduler::current_thread::CoreGuard::enter<tokio::runtime::scheduler::current_thread::impl$9::block_on::closure_env$0<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Gl
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\scheduler\current_thread\mod.rs:906
+  19: tokio::runtime::scheduler::current_thread::CoreGuard::block_on<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Global> > >
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\scheduler\current_thread\mod.rs:819
+  20: tokio::runtime::scheduler::current_thread::impl$0::block_on::closure$0<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Global> > >
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\scheduler\current_thread\mod.rs:216
+  21: tokio::runtime::context::runtime::enter_runtime<tokio::runtime::scheduler::current_thread::impl$0::block_on::closure_env$0<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Global> > >,tu
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\context\runtime.rs:65
+  22: tokio::runtime::scheduler::current_thread::CurrentThread::block_on<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Global> > >
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\scheduler\current_thread\mod.rs:204
+  23: tokio::runtime::runtime::Runtime::block_on_inner<core::pin::Pin<alloc::boxed::Box<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0>,alloc::alloc::Global> > >
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\runtime.rs:379
+  24: tokio::runtime::runtime::Runtime::block_on<enum2$<e2e_tui_m02::console::impl$0::new::closure$1::async_block_env$0> >
+             at <R>\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.54.1\src\runtime\runtime.rs:346
+  25: e2e_tui_m02::console::impl$0::new::closure$1
+             at <R>\c1\tests\e2e\tui_m02.rs:2616
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+thread 'console::decision_yes_queued_behind_a_page_down_release_is_refused' (9464) panicked at crates\heimdall\..\..\tests\e2e\tui_m02.rs:2639:43:
+the runtime started: RecvError
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: core::result::unwrap_failed
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1871
+   3: enum2$<core::result::Result<tuple$<tokio::runtime::handle::Handle,heimdall_app::operations::Operations>,std::sync::mpsc::RecvError> >::expect<tuple$<tokio::runtime::handle::Handle,heimdall_app::operations::Operations>,std::sync::mpsc::RecvError>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\result.rs:1184
+   4: e2e_tui_m02::console::World::new
+             at <R>\c1\tests\e2e\tui_m02.rs:2639
+   5: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused
+             at <R>\c1\tests\e2e\tui_m02.rs:3047
+   6: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:3046
+   7: core::ops::function::FnOnce::call_once<e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   8: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    console::decision_yes_queued_behind_a_page_down_release_is_refused
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.87s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_tui_m02`

@@ -1,0 +1,7 @@
+== x86_64-unknown-linux-gnu start 2026-12-06T07:21:12Z load { 20.36 23.18 21.97 } free 343466440KiB
+== x86_64-unknown-linux-gnu exit 0 2026-12-06T07:28:13Z load { 26.48 23.05 21.99 }
+== aarch64-unknown-linux-gnu start 2026-12-06T07:28:13Z load { 26.48 23.05 21.99 } free 341884292KiB
+== aarch64-unknown-linux-gnu exit 0 2026-12-06T07:35:28Z load { 27.45 23.62 22.35 }
+== aarch64-apple-darwin start 2026-12-06T07:35:28Z load { 27.45 23.62 22.35 } free 343314816KiB
+== aarch64-apple-darwin exit 0 2026-12-06T07:42:11Z load { 20.93 16.51 18.97 }
+== rebuild end 2026-12-06T07:42:11Z overall 0

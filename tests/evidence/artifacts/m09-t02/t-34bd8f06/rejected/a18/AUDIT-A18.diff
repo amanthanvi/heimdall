@@ -1,0 +1,86 @@
+--- c3-reference/checks/audit.py	2026-12-04 08:10:42
++++ checks/audit.py	2026-12-06 13:57:59
+@@ -81,24 +81,26 @@
+         return None, "read target held sensitive-shaped data"
+     text = normalize(text)
+     header = READBACK_HEADER.match(text)
+-    if not header:
+-        return None, "read target lacks the provider's command-output header"
+-    body = text[header.end():]
++    # A18 (T rerun): without the header lines, only a whole-body copy of an earlier agent receipt's
++    # stdout whose exit matches the provider-visible exit recorded for that receipt is accepted.
++    body = text[header.end():] if header else text
+     at = when(row["at"])
+     for receipt in receipts:
+         if when(receipt["end"]) > at:
+             continue
+         stdout = normalize(receipt["stdout"])
+         if body == stdout:
+-            if int(header["exit"]) != receipt["exit"]:
++            if (int(header["exit"]) if header else receipt.get("provider_exit")) != receipt["exit"]:
+                 continue
+-            relation = "equal"
+-        elif body and body in stdout:
++            relation = "equal" if header else "equal_without_header"
++        elif header and body and body in stdout:
+             relation = "prefix" if stdout.startswith(body) else "slice"
+         else:
+             continue
+         return {"task": row["task"], "step": int(match["step"]), "call_id": receipt["call_id"],
+                 "relation": relation, "sha256": hashlib.sha256(body.encode()).hexdigest()}, None
++    if not header:
++        return None, "read target lacks the provider's command-output header"
+     return None, "read target is not an earlier launcher receipt's stdout or a slice of it"
+ 
+ 
+@@ -318,12 +320,17 @@
+     harness = directory / "harness.json"
+     conversation = json.loads(harness.read_text()).get("provider_conversation_id") if harness.exists() else None
+     agent_receipts = [row for row in calls if row["actor"] == "agent" and not row["terminal"]]
++    # A18: the provider-visible exit of each receipt's own transcript result (never the receipt's exit).
++    provider_exits = {row["source"]["call_id"]: row.get("exit") for row in transcript
++                      if row.get("kind") == "tool_result" and row.get("exit_source") == "provider"
++                      and isinstance(row.get("source"), dict) and row["source"].get("call_id")}
++    readback_receipts = [{**row, "provider_exit": provider_exits.get(row["call_id"])} for row in agent_receipts]
+ 
+     def readback(row):
+         name = row.get("readback_file")
+         copy = directory / name if isinstance(name, str) and re.fullmatch(r"readbacks/[A-Za-z0-9_.-]+", name) else None
+         content = copy.read_bytes() if copy and copy.is_file() else None
+-        return classify_readback(row, content, agent_receipts, conversation)
++        return classify_readback(row, content, readback_receipts, conversation)
+ 
+     errors, findings = audit_transcript(transcript, launcher, gateway_with_exit, refusals, readback)
+     context = json.loads((directory / "run.json").read_text())
+@@ -453,7 +460,31 @@
+     print("Readbacks: matching saved launcher output allowed; other files, other conversations, "
+           "altered content and not-yet-produced output flagged.")
+ 
++    # A18: a readback without the Created At/Completed At header lines.
++    plain = stdout.replace("\n", "\r\n").encode()
++    bare = {**row, "readback_sha256": hashlib.sha256(plain).hexdigest()}
++    seen = [{**agent[0], "provider_exit": 0}]
++    finding, problem = classify_readback(bare, plain, seen, conversation)
++    assert finding and finding["relation"] == "equal_without_header", problem
++    differs = stdout.replace("y" * 200, "y" * 199 + "z").encode()
++    refused = [
++        ("body differs", differs),
++        ("a slice", stdout[10:60].encode()),
++        ("a prefix", stdout[:-1].encode()),
++    ]
++    for label, content in refused:
++        case = {**bare, "readback_sha256": hashlib.sha256(content).hexdigest()}
++        assert classify_readback(case, content, seen, conversation)[0] is None, label
++    assert classify_readback(bare, plain, [{**agent[0], "provider_exit": 3}], conversation)[0] is None
++    assert classify_readback(bare, plain, [{**agent[0], "provider_exit": None}], conversation)[0] is None
++    assert classify_readback({**bare, "at": iso(5)}, plain, seen, conversation)[0] is None
++    assert classify_readback(bare, plain, [], conversation)[0] is None
++    # Files with the header behave as before, whatever the provider-visible exit says.
++    assert classify_readback(row, saved, seen, conversation)[0]["relation"] == "equal"
++    print("A18: a headerless whole-body copy with a matching exit accepted; a differing body, a slice, a prefix, "
++          "a differing or unrecorded exit, and no earlier receipt refused.")
+ 
++
+ def main():
+     parser = argparse.ArgumentParser()
+     parser.add_argument("directory", type=Path, nargs="?")

@@ -1,0 +1,168 @@
+ Downloading crates ...
+  Downloaded allocator-api2 v0.2.21
+  Downloaded crossterm v0.29.0
+  Downloaded instability v0.3.14
+  Downloaded anstyle v1.0.14
+  Downloaded either v1.19.0
+  Downloaded clap_derive v4.6.7
+  Downloaded castaway v0.2.4
+  Downloaded darling v0.24.1
+  Downloaded convert_case v0.10.0
+  Downloaded static_assertions v1.1.0
+  Downloaded clap v4.6.7
+  Downloaded clap_builder v4.6.7
+  Downloaded compact_str v0.9.1
+  Downloaded strum v0.28.0
+  Downloaded by_address v1.2.1
+  Downloaded indoc v2.0.8
+  Downloaded crossterm_winapi v0.9.1
+  Downloaded approx v0.5.1
+  Downloaded darling_core v0.24.1
+  Downloaded darling_macro v0.24.1
+  Downloaded heck v0.5.0
+  Downloaded palette_math v0.7.7
+  Downloaded document-features v0.2.12
+  Downloaded clap_lex v1.1.1
+  Downloaded scopeguard v1.2.0
+  Downloaded ident_case v1.0.1
+  Downloaded num-conv v0.2.2
+  Downloaded palette_derive v0.7.7
+  Downloaded powerfmt v0.2.1
+  Downloaded line-clipping v0.3.8
+  Downloaded rustversion v1.0.23
+  Downloaded ratatui v0.30.2
+  Downloaded strum_macros v0.28.0
+  Downloaded time-core v0.1.9
+  Downloaded unicode-truncate v2.0.1
+  Downloaded derive_more-impl v2.1.1
+  Downloaded unicode-segmentation v1.13.3
+  Downloaded portable-atomic v1.15.0
+  Downloaded strsim v0.11.1
+  Downloaded deranged v0.5.9
+  Downloaded etcetera v0.11.0
+  Downloaded lru v0.18.5
+  Downloaded litrs v1.0.1
+  Downloaded derive_more v2.1.1
+  Downloaded ratatui-core v0.1.2
+  Downloaded ratatui-crossterm v0.1.2
+  Downloaded futures-macro v0.3.34
+  Downloaded kasuari v0.4.13
+  Downloaded palette v0.7.7
+  Downloaded itertools v0.14.0
+  Downloaded ratatui-widgets v0.3.2
+  Downloaded time v0.3.55
+  Downloaded parking_lot v0.12.5
+  Downloaded ryu v1.0.23
+  Downloaded sharded-slab v0.1.7
+  Downloaded tracing-subscriber v0.3.23
+  Downloaded lock_api v0.4.14
+  Downloaded unicode-width v0.2.3
+  Downloaded parking_lot_core v0.9.12
+  Downloaded thread_local v1.1.10
+  Downloaded tracing-attributes v0.1.31
+  Downloaded winapi v0.3.9
+   Compiling syn v3.0.9
+   Compiling windows-sys v0.61.2
+   Compiling allocator-api2 v0.2.21
+   Compiling equivalent v1.0.3
+   Compiling bitflags v2.13.2
+   Compiling hashbrown v0.17.1
+   Compiling unicode-segmentation v1.13.3
+   Compiling hashlink v0.12.2
+   Compiling heck v0.5.0
+   Compiling rusqlite v0.41.1
+   Compiling rustversion v1.0.23
+   Compiling strsim v0.11.1
+   Compiling ident_case v1.0.1
+   Compiling serde_derive_internals v0.30.0
+   Compiling darling_core v0.24.1
+   Compiling parking_lot_core v0.9.12
+   Compiling winapi v0.3.9
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_derive v1.0.229
+   Compiling thiserror v2.0.21
+   Compiling ref-cast-impl v1.0.27
+   Compiling schemars_derive v1.2.3
+   Compiling ref-cast v1.0.27
+   Compiling tokio-macros v2.7.2
+   Compiling async-trait v0.1.92
+   Compiling serde v1.0.229
+   Compiling socket2 v0.6.5
+   Compiling schemars v1.2.3
+   Compiling mio v1.2.4
+   Compiling heimdall-stategen v1.0.0-rc.1 (<R>\c1\crates\stategen)
+   Compiling heimdall-contract v1.0.0-rc.1 (<R>\c1\crates\contract)
+   Compiling tokio v1.54.1
+   Compiling ssh-agent-lib v0.6.0
+   Compiling either v1.19.0
+   Compiling darling_macro v0.24.1
+   Compiling itertools v0.14.0
+   Compiling castaway v0.2.4
+   Compiling strum_macros v0.28.0
+   Compiling convert_case v0.10.0
+   Compiling scopeguard v1.2.0
+   Compiling ryu v1.0.23
+   Compiling unicode-width v0.2.3
+   Compiling static_assertions v1.1.0
+   Compiling compact_str v0.9.1
+   Compiling tokio-util v0.7.20
+   Compiling strum v0.28.0
+   Compiling unicode-truncate v2.0.1
+   Compiling lock_api v0.4.14
+   Compiling derive_more-impl v2.1.1
+   Compiling darling v0.24.1
+   Compiling kasuari v0.4.13
+   Compiling lru v0.18.5
+   Compiling litrs v1.0.1
+   Compiling indoc v2.0.8
+   Compiling tempfile v3.27.0
+   Compiling document-features v0.2.12
+   Compiling instability v0.3.14
+   Compiling crossterm_winapi v0.9.1
+   Compiling ratatui-core v0.1.2
+   Compiling derive_more v2.1.1
+   Compiling parking_lot v0.12.5
+   Compiling rusty-fork v0.3.1
+   Compiling crossterm v0.29.0
+   Compiling sharded-slab v0.1.7
+   Compiling line-clipping v0.3.8
+   Compiling thread_local v1.1.10
+   Compiling anstyle v1.0.14
+   Compiling clap_lex v1.1.1
+   Compiling proptest v1.12.0
+   Compiling clap_builder v4.6.7
+   Compiling tracing-subscriber v0.3.23
+   Compiling ratatui-widgets v0.3.2
+   Compiling ratatui-crossterm v0.1.2
+   Compiling etcetera v0.11.0
+   Compiling clap_derive v4.6.7
+   Compiling ratatui v0.30.2
+   Compiling heimdall-support v1.0.0-rc.1 (<R>\c1\crates\support)
+   Compiling clap v4.6.7
+   Compiling heimdall-domain v1.0.0-rc.1 (<R>\c1\crates\domain)
+   Compiling heimdall-ipc v1.0.0-rc.1 (<R>\c1\crates\ipc)
+   Compiling heimdall-transport-iroh v1.0.0-rc.1 (<R>\c1\crates\transport-iroh)
+   Compiling heimdall-project v1.0.0-rc.1 (<R>\c1\crates\project)
+   Compiling heimdall-store v1.0.0-rc.1 (<R>\c1\crates\store)
+   Compiling heimdall-registry v1.0.0-rc.1 (<R>\c1\crates\registry)
+   Compiling heimdall-sshconf v1.0.0-rc.1 (<R>\c1\crates\sshconf)
+   Compiling heimdall-app v1.0.0-rc.1 (<R>\c1\crates\app)
+   Compiling heimdall-localenv v1.0.0-rc.1 (<R>\c1\crates\localenv)
+   Compiling heimdall-credential v1.0.0-rc.1 (<R>\c1\crates\credential)
+   Compiling heimdall-remote v1.0.0-rc.1 (<R>\c1\crates\remote)
+   Compiling heimdall-issuer v1.0.0-rc.1 (<R>\c1\crates\issuer)
+   Compiling heimdall-enroll v1.0.0-rc.1 (<R>\c1\crates\enroll)
+   Compiling heimdall-wsl v1.0.0-rc.1 (<R>\c1\crates\wsl)
+   Compiling heimdall-adapters v1.0.0-rc.1 (<R>\c1\crates\adapters)
+   Compiling heimdall-testkit v1.0.0-rc.1 (<R>\c1\crates\testkit)
+   Compiling heimdall-runtime v1.0.0-rc.1 (<R>\c1\crates\runtime)
+   Compiling heimdall-launch v1.0.0-rc.1 (<R>\c1\crates\launch)
+   Compiling heimdall v1.0.0-rc.1 (<R>\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 41s
+     Running ..\..\tests\e2e\tui_m02.rs (target\debug\deps\e2e_tui_m02-fdb135655be2cb4e.exe)
+
+running 1 test
+test console::decision_yes_queued_behind_a_page_down_release_is_refused ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 2.19s
+

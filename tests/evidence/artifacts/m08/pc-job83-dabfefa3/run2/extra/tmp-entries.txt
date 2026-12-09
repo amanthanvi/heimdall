@@ -1,0 +1,11 @@
+s0b temp=default before=4178 after=4175
+  gone: 50459631-b5c3-4b82-8730-29426dabeea6.tmp
+  gone: 56c1a1c0-75c2-45c9-82bb-097e99d7d897.tmp
+  gone: a2133342-62be-449f-bfd8-3d34c5b76b02.tmp
+s1 temp=default before=4189 after=4189
+  new: 25b7fe37-6a51-4941-acff-f9a22c179e58.tmp kind=file created=16:40:48.713
+  gone: 8046ed6d-4077-4d5d-95ec-aee8881c422d.tmp
+s2 temp=default before=4189 after=4189
+s5-revert-1 temp=default before=4189 after=4189
+s5-revert-2 temp=default before=4162 after=4162
+s5-revert-3 temp=default before=4163 after=4163

@@ -1,0 +1,78 @@
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b01: 7602296 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 12 targets of batch b01> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b01 <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b01: 7602132 KiB free (start 7602296 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b02: 7602132 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 12 targets of batch b02> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b02 <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b02: 7602020 KiB free (start 7602132 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b03: 7602016 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 7 targets of batch b03> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b03 <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b03: 7601916 KiB free (start 7602016 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b04: 7601912 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 12 targets of batch b04> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b04 <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b04: 7601580 KiB free (start 7601912 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b05a: 7601576 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 6 targets of batch b05a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b05a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b05a: 7601528 KiB free (start 7601576 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b05b: 7601524 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 6 targets of batch b05b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b05b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b05b: 7601232 KiB free (start 7601524 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b06a: 7601228 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 6 targets of batch b06a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b06a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b06a: 7601164 KiB free (start 7601228 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b06b: 7601164 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 6 targets of batch b06b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b06b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b06b: 7601120 KiB free (start 7601164 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b07a: 7601116 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 5 targets of batch b07a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b07a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b07a: 7601064 KiB free (start 7601116 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b07b: 7601064 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 5 targets of batch b07b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b07b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b07b: 7601012 KiB free (start 7601064 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b08a: 7601008 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 8 targets of batch b08a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b08a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b08a: 7600812 KiB free (start 7601008 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b08b: 7600812 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 7 targets of batch b08b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b08b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b08b: 7600656 KiB free (start 7600812 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b09a: 7600652 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 7 targets of batch b09a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b09a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b09a: 7600348 KiB free (start 7600652 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b09b: 7600340 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 7 targets of batch b09b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b09b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b09b: 7600288 KiB free (start 7600340 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b10a: 7600284 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 5 targets of batch b10a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b10a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b10a: 7600036 KiB free (start 7600284 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b10b: 7600032 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 4 targets of batch b10b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b10b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b10b: 7600004 KiB free (start 7600032 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b11a: 7599996 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 5 targets of batch b11a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b11a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b11a: 7599600 KiB free (start 7599996 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b11b: 7599600 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 4 targets of batch b11b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b11b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b11b: 7599216 KiB free (start 7599600 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b12a: 7599216 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 5 targets of batch b12a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b12a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b12a: 7599176 KiB free (start 7599216 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b12b: 7599180 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 4 targets of batch b12b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b12b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b12b: 7598856 KiB free (start 7599180 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b13a: 7598856 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 4 targets of batch b13a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b13a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b13a: 7598776 KiB free (start 7598856 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b13b: 7598776 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 3 targets of batch b13b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b13b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b13b: 7602540 KiB free (start 7598776 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b14a: 7602536 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 4 targets of batch b14a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b14a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b14a: 7602372 KiB free (start 7602536 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b14b: 7602368 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 4 targets of batch b14b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b14b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b14b: 7601396 KiB free (start 7602368 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b15a: 7601388 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 3 targets of batch b15a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b15a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b15a: 7601064 KiB free (start 7601388 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch b15b: 7601060 KiB free (floor 4194304 KiB)
+exit 0: HM_ONLY=<the 2 targets of batch b15b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-b15b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch b15b: 7600452 KiB free (start 7601060 KiB)

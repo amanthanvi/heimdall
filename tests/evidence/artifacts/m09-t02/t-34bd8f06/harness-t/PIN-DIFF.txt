@@ -1,0 +1,46 @@
+--- c3-reference/world/Dockerfile	2026-12-04 08:10:42
++++ world/Dockerfile	2026-12-06 13:57:28
+@@ -6,11 +6,11 @@
+  && useradd -m -s /bin/sh fixture \
+  && passwd -d fixture \
+  && mkdir -p /run/sshd /opt/m09
+-RUN --mount=type=bind,source=archive.tar.gz,target=/tmp/c3.tar.gz,readonly echo 'dc81f041d0e6cda5edec97e92f086e773594b67e9bab152cc776580ddc5da26d  /tmp/c3.tar.gz' | sha256sum --check \
++RUN --mount=type=bind,source=archive.tar.gz,target=/tmp/c3.tar.gz,readonly echo 'ce463b1530fab8e70dc91a965cfd590824571cadc96e76f81f96058345249219  /tmp/c3.tar.gz' | sha256sum --check \
+  && tar -xzf /tmp/c3.tar.gz -O heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu/heimdall > /usr/local/bin/heimdall \
+- && echo 'd23abc93d72261c45571856debad200affa39274de46504dc7002b96a55c6f4b  /usr/local/bin/heimdall' | sha256sum --check \
++ && echo '30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873  /usr/local/bin/heimdall' | sha256sum --check \
+  && chmod 755 /usr/local/bin/heimdall
+ COPY container/ /opt/m09/
+ RUN chmod 755 /opt/m09/entry /opt/m09/lane /opt/m09/fixture-login
+-LABEL org.heimdall.eval.candidate=e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39
++LABEL org.heimdall.eval.candidate=34bd8f061f64fccc4d158eafaee02a196c829e66
+ ENTRYPOINT ["/opt/m09/entry"]
+--- c3-reference/world/build.sh	2026-12-04 08:10:42
++++ world/build.sh	2026-12-06 13:57:28
+@@ -3,8 +3,8 @@
+ umask 077
+ cd "$(dirname "$0")"
+ archive=${1:?absolute C3 archive path required}
+-digest=dc81f041d0e6cda5edec97e92f086e773594b67e9bab152cc776580ddc5da26d
+-tag=hm-m09-eval-c3:e2349a2c
++digest=ce463b1530fab8e70dc91a965cfd590824571cadc96e76f81f96058345249219
++tag=hm-m09-eval-t:34bd8f06
+ test "$(shasum -a 256 < "$archive" | cut -d' ' -f1)" = "$digest"
+ if docker image inspect "$tag" >/dev/null 2>&1; then
+     echo 'Refusing to replace an existing image tag.' >&2
+--- c3-reference/world/start.sh	2026-12-04 08:10:42
++++ world/start.sh	2026-12-06 13:57:28
+@@ -8,7 +8,7 @@
+ case "$name" in *[!a-z0-9-]*|*-memory) exit 2 ;; esac
+ test -f "$here/image.id"
+ image=$(cat "$here/image.id")
+-test "$(docker image inspect hm-m09-eval-c3:e2349a2c --format '{{.Id}}')" = "$image"
++test "$(docker image inspect hm-m09-eval-t:34bd8f06 --format '{{.Id}}')" = "$image"
+ if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
+ # A5: the evidence directory is new and inside the evaluation workspace.
+ workspace=$(cd "$here/.." && pwd -P)
+--- c3-reference/world/image.id	2026-12-04 08:10:42
++++ world/image.id	2026-12-06 13:57:28
+@@ -1 +1 @@
+-sha256:7096257f0acb72e6c520d62677a314ff45ae7ba6daed973d38739d767989ed99
++sha256:29adc95051302ecaeb217bcf7cd594490f6fc795ef3f8b4faafb9d11ded2d2e1

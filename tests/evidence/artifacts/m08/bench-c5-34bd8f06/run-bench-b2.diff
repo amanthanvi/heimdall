@@ -1,0 +1,15 @@
+--- run-bench.sh	2026-12-05 23:16:19.285451087 -0800
++++ run-bench-b2.sh	2026-12-08 23:31:13.881856257 -0800
+@@ -42,10 +42,10 @@
+ docker image inspect "$image" >/dev/null 2>&1 || docker build -q -t "$image" "$repo/tools/benchmarks/m08" >/dev/null
+ # The host, for the record: model, CPU, memory, OS build and power source. No host name and
+ # no account name.
+-model=$( (sysctl -n hw.model 2>/dev/null || cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null) | head -1)
++model=$( (sysctl -n hw.model 2>/dev/null || cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null) | head -1) || true
+ cpu=$( (sysctl -n machdep.cpu.brand_string 2>/dev/null || awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo) | head -1)
+ mem=$( (sysctl -n hw.memsize 2>/dev/null || awk '/MemTotal/{print $2*1024}' /proc/meminfo) | head -1)
+-os=$( (sw_vers -productVersion 2>/dev/null && sw_vers -buildVersion 2>/dev/null) | tr '\n' ' ')
++os=$( (sw_vers -productVersion 2>/dev/null && sw_vers -buildVersion 2>/dev/null) | tr '\n' ' ') || true
+ power=$( (pmset -g batt 2>/dev/null | head -1 | sed "s/.*'\(.*\)'.*/\1/") || echo unknown)
+ harness=$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo unknown)
+ [ -z "$(git -C "$repo" status --porcelain -- tools/benchmarks 2>/dev/null)" ] || harness="$harness (tools/benchmarks modified)"

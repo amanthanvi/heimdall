@@ -1,0 +1,10 @@
+#2797	INITED cov: 1592 ft: 6656 corp: 1129/387Kb exec/s: 38 rss: 550Mb
+#86633	REDUCE cov: 1595 ft: 6667 corp: 1139/404Kb lim: 4198 exec/s: 48 rss: 550Mb L: 35/3792 MS: 1 EraseBytes-
+#87827	REDUCE cov: 1595 ft: 6667 corp: 1139/404Kb lim: 4198 exec/s: 49 rss: 550Mb L: 17/3792 MS: 4 CopyPart-InsertByte-EraseBytes-CopyPart-
+#88262	DONE   cov: 1595 ft: 6667 corp: 1139/404Kb lim: 4198 exec/s: 49 rss: 550Mb
+Done 88262 runs in 1801 second(s)
+stat::number_of_executed_units: 88262
+stat::average_exec_per_sec:     49
+stat::new_units_added:          104
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              550

@@ -1,0 +1,569 @@
+check-lock: 230 shared names, 245 entries checked, 0 not equal to the root lock; fuzz-only names (4): heimdall-fuzz arbitrary libfuzzer-sys jobserver
+2026-12-06T03:35:33Z campaign start: build 113c034dd6955c40, corpus kept for: none, schedule 7200:1800:28800 s, ASAN_OPTIONS by target: remote_join=quarantine_size_mb=0, targets: all
+2026-12-06T03:35:33Z sshconf_parse: run 7200s (counted 0s)
+2026-12-06T03:35:33Z gitedit_scan: run 7200s (counted 0s)
+2026-12-06T03:35:33Z agent_reply: run 7200s (counted 0s)
+run-campaign: sshconf_parse: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: gitedit_scan: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: agent_reply: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: gitedit_scan: corpus origin: seed
+run-campaign: agent_reply: corpus origin: seed
+run-campaign: sshconf_parse: corpus origin: seed
+2026-12-06T05:35:34Z agent_reply: run ended: exit 0, corpus=seed, cov 27 -> 1079
+2026-12-06T05:35:34Z agent_reply: run 1800s (counted 7200s)
+run-campaign: agent_reply: corpus origin: seed
+2026-12-06T05:35:34Z sshconf_parse: run ended: exit 0, corpus=seed, cov 152 -> 444
+2026-12-06T05:35:34Z gitedit_scan: run ended: exit 0, corpus=seed, cov 269 -> 924
+2026-12-06T05:35:34Z sshconf_parse: run 1800s (counted 7200s)
+run-campaign: sshconf_parse: corpus origin: seed
+2026-12-06T05:35:34Z gitedit_scan: run 1800s (counted 7200s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T06:05:36Z agent_reply: run ended: exit 0, corpus=seed, cov 1076 -> 1187
+2026-12-06T06:05:36Z agent_reply: run 1800s (counted 9000s)
+run-campaign: agent_reply: corpus origin: seed
+2026-12-06T06:05:36Z gitedit_scan: run ended: exit 0, corpus=seed, cov 920 -> 924
+2026-12-06T06:05:36Z gitedit_scan: run 1800s (counted 9000s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T06:05:36Z sshconf_parse: run ended: exit 0, corpus=seed, cov 444 -> 448
+2026-12-06T06:05:36Z sshconf_parse: run 1800s (counted 9000s)
+run-campaign: sshconf_parse: corpus origin: seed
+2026-12-06T06:35:37Z agent_reply: run ended: exit 0, corpus=seed, cov 1187 -> 1204
+2026-12-06T06:35:37Z agent_reply: run 1800s (counted 10800s)
+run-campaign: agent_reply: corpus origin: seed
+2026-12-06T06:35:37Z gitedit_scan: run ended: exit 0, corpus=seed, cov 922 -> 924
+2026-12-06T06:35:37Z gitedit_scan: run 1800s (counted 10800s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T06:35:37Z sshconf_parse: run ended: exit 0, corpus=seed, cov 448 -> 452
+2026-12-06T06:35:37Z sshconf_parse: run 1800s (counted 10800s)
+run-campaign: sshconf_parse: corpus origin: seed
+2026-12-06T07:05:38Z agent_reply: run ended: exit 0, corpus=seed, cov 1204 -> 1211
+2026-12-06T07:05:38Z agent_reply: run 1800s (counted 12600s)
+run-campaign: agent_reply: corpus origin: seed
+2026-12-06T07:05:38Z gitedit_scan: run ended: exit 0, corpus=seed, cov 922 -> 924
+2026-12-06T07:05:38Z gitedit_scan: run 1800s (counted 12600s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T07:05:39Z sshconf_parse: run ended: exit 0, corpus=seed, cov 452 -> 456
+2026-12-06T07:05:39Z sshconf_parse: run 1800s (counted 12600s)
+run-campaign: sshconf_parse: corpus origin: seed
+2026-12-06T07:35:40Z agent_reply: run ended: exit 0, corpus=seed, cov 1211 -> 1211
+2026-12-06T07:35:40Z agent_reply: stopping rule met: 14400s counted; last run 1800s, cov 1211 -> 1211
+2026-12-06T07:35:40Z control_frame: run 7200s (counted 0s)
+run-campaign: control_frame: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T07:35:40Z gitedit_scan: run ended: exit 0, corpus=seed, cov 923 -> 957
+2026-12-06T07:35:40Z gitedit_scan: run 1800s (counted 14400s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T07:35:40Z sshconf_parse: run ended: exit 0, corpus=seed, cov 456 -> 457
+2026-12-06T07:35:40Z sshconf_parse: run 1800s (counted 14400s)
+run-campaign: sshconf_parse: corpus origin: seed
+2026-12-06T08:05:41Z gitedit_scan: run ended: exit 0, corpus=seed, cov 956 -> 958
+2026-12-06T08:05:41Z gitedit_scan: run 1800s (counted 16200s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T08:05:41Z sshconf_parse: run ended: exit 0, corpus=seed, cov 457 -> 457
+2026-12-06T08:05:41Z sshconf_parse: stopping rule met: 16200s counted; last run 1800s, cov 457 -> 457
+2026-12-06T08:05:41Z signing_request: run 7200s (counted 0s)
+run-campaign: signing_request: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: signing_request: corpus origin: seed
+2026-12-06T08:35:43Z gitedit_scan: run ended: exit 0, corpus=seed, cov 956 -> 962
+2026-12-06T08:35:43Z gitedit_scan: run 1800s (counted 18000s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T09:05:44Z gitedit_scan: run ended: exit 0, corpus=seed, cov 960 -> 962
+2026-12-06T09:05:44Z gitedit_scan: run 1800s (counted 19800s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T09:35:41Z control_frame: run ended: exit 0, corpus=seed, cov 333 -> 3027
+2026-12-06T09:35:41Z control_frame: run 1800s (counted 7200s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T09:35:45Z gitedit_scan: run ended: exit 0, corpus=seed, cov 960 -> 962
+2026-12-06T09:35:45Z gitedit_scan: run 1800s (counted 21600s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T10:05:42Z control_frame: run ended: exit 0, corpus=seed, cov 3027 -> 3060
+2026-12-06T10:05:42Z control_frame: run 1800s (counted 9000s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T10:05:43Z signing_request: run ended: exit 0, corpus=seed, cov 28 -> 96
+2026-12-06T10:05:43Z signing_request: run 1800s (counted 7200s)
+run-campaign: signing_request: corpus origin: seed
+2026-12-06T10:05:47Z gitedit_scan: run ended: exit 0, corpus=seed, cov 961 -> 962
+2026-12-06T10:05:47Z gitedit_scan: run 1800s (counted 23400s)
+run-campaign: gitedit_scan: corpus origin: seed
+2026-12-06T10:35:44Z control_frame: run ended: exit 0, corpus=seed, cov 3060 -> 3080
+2026-12-06T10:35:44Z control_frame: run 1800s (counted 10800s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T10:35:44Z signing_request: run ended: exit 0, corpus=seed, cov 94 -> 96
+2026-12-06T10:35:44Z signing_request: run 1800s (counted 9000s)
+run-campaign: signing_request: corpus origin: seed
+2026-12-06T10:35:48Z gitedit_scan: run ended: exit 0, corpus=seed, cov 962 -> 962
+2026-12-06T10:35:48Z gitedit_scan: stopping rule met: 25200s counted; last run 1800s, cov 962 -> 962
+2026-12-06T10:35:48Z userauth_request: run 7200s (counted 0s)
+run-campaign: userauth_request: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: userauth_request: corpus origin: seed
+2026-12-06T11:05:45Z control_frame: run ended: exit 0, corpus=seed, cov 3080 -> 3088
+2026-12-06T11:05:45Z control_frame: run 1800s (counted 12600s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T11:05:46Z signing_request: run ended: exit 0, corpus=seed, cov 96 -> 96
+2026-12-06T11:05:46Z signing_request: stopping rule met: 10800s counted; last run 1800s, cov 96 -> 96
+2026-12-06T11:05:46Z registry_hm1: run 7200s (counted 0s)
+run-campaign: registry_hm1: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: registry_hm1: corpus origin: seed
+2026-12-06T11:35:47Z control_frame: run ended: exit 0, corpus=seed, cov 3088 -> 3109
+2026-12-06T11:35:47Z control_frame: run 1800s (counted 14400s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T12:05:48Z control_frame: run ended: exit 0, corpus=seed, cov 3109 -> 3125
+2026-12-06T12:05:48Z control_frame: run 1800s (counted 16200s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T12:35:49Z control_frame: run ended: exit 0, corpus=seed, cov 3125 -> 3151
+2026-12-06T12:35:49Z control_frame: run 1800s (counted 18000s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T12:35:49Z userauth_request: run ended: exit 0, corpus=seed, cov 43 -> 669
+2026-12-06T12:35:49Z userauth_request: run 1800s (counted 7200s)
+run-campaign: userauth_request: corpus origin: seed
+2026-12-06T13:05:47Z registry_hm1: run ended: exit 0, corpus=seed, cov 77 -> 537
+2026-12-06T13:05:47Z registry_hm1: run 1800s (counted 7200s)
+run-campaign: registry_hm1: corpus origin: seed
+2026-12-06T13:05:51Z control_frame: run ended: exit 0, corpus=seed, cov 3151 -> 3185
+2026-12-06T13:05:51Z control_frame: run 1800s (counted 19800s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T13:05:51Z userauth_request: run ended: exit 0, corpus=seed, cov 667 -> 687
+2026-12-06T13:05:51Z userauth_request: run 1800s (counted 9000s)
+run-campaign: userauth_request: corpus origin: seed
+2026-12-06T13:35:48Z registry_hm1: run ended: exit 0, corpus=seed, cov 537 -> 537
+2026-12-06T13:35:48Z registry_hm1: stopping rule met: 9000s counted; last run 1800s, cov 537 -> 537
+2026-12-06T13:35:48Z project_manifest: run 7200s (counted 0s)
+run-campaign: project_manifest: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T13:35:52Z control_frame: run ended: exit 0, corpus=seed, cov 3185 -> 3231
+2026-12-06T13:35:52Z control_frame: run 1800s (counted 21600s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T13:35:52Z userauth_request: run ended: exit 0, corpus=seed, cov 687 -> 728
+2026-12-06T13:35:52Z userauth_request: run 1800s (counted 10800s)
+run-campaign: userauth_request: corpus origin: seed
+2026-12-06T14:05:54Z userauth_request: run ended: exit 0, corpus=seed, cov 728 -> 734
+2026-12-06T14:05:54Z control_frame: run ended: exit 0, corpus=seed, cov 3231 -> 3258
+2026-12-06T14:05:54Z userauth_request: run 1800s (counted 12600s)
+2026-12-06T14:05:54Z control_frame: run 1800s (counted 23400s)
+run-campaign: userauth_request: corpus origin: seed
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T14:35:55Z userauth_request: run ended: exit 0, corpus=seed, cov 734 -> 735
+2026-12-06T14:35:55Z userauth_request: run 1800s (counted 14400s)
+run-campaign: userauth_request: corpus origin: seed
+2026-12-06T14:35:55Z control_frame: run ended: exit 0, corpus=seed, cov 3258 -> 3260
+2026-12-06T14:35:55Z control_frame: run 1800s (counted 25200s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T15:05:56Z userauth_request: run ended: exit 0, corpus=seed, cov 735 -> 735
+2026-12-06T15:05:56Z userauth_request: stopping rule met: 16200s counted; last run 1800s, cov 735 -> 735
+2026-12-06T15:05:56Z runtime_config: run 7200s (counted 0s)
+run-campaign: runtime_config: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T15:05:57Z control_frame: run ended: exit 0, corpus=seed, cov 3260 -> 3261
+2026-12-06T15:05:57Z control_frame: run 1800s (counted 27000s)
+run-campaign: control_frame: corpus origin: seed
+2026-12-06T15:35:50Z project_manifest: run ended: exit 0, corpus=seed, cov 1120 -> 5381
+2026-12-06T15:35:50Z project_manifest: run 1800s (counted 7200s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T15:35:58Z control_frame: run ended: exit 0, corpus=seed, cov 3261 -> 3275
+2026-12-06T15:35:58Z control_frame: ceiling: 28800s counted; last run cov 3261 -> 3275; stopping rule not met (a residual)
+2026-12-06T15:35:58Z sshconf_eval: run 7200s (counted 0s)
+run-campaign: sshconf_eval: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T16:05:51Z project_manifest: run ended: exit 0, corpus=seed, cov 5381 -> 5396
+2026-12-06T16:05:51Z project_manifest: run 1800s (counted 9000s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T16:35:53Z project_manifest: run ended: exit 0, corpus=seed, cov 5396 -> 5531
+2026-12-06T16:35:53Z project_manifest: run 1800s (counted 10800s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T17:05:54Z project_manifest: run ended: exit 0, corpus=seed, cov 5531 -> 5540
+2026-12-06T17:05:54Z project_manifest: run 1800s (counted 12600s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T17:05:58Z runtime_config: run ended: exit 0, corpus=seed, cov 842 -> 6069
+2026-12-06T17:05:58Z runtime_config: run 1800s (counted 7200s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T17:35:56Z project_manifest: run ended: exit 0, corpus=seed, cov 5540 -> 5570
+2026-12-06T17:35:56Z project_manifest: run 1800s (counted 14400s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T17:35:59Z runtime_config: run ended: exit 0, corpus=seed, cov 6069 -> 6140
+2026-12-06T17:35:59Z runtime_config: run 1800s (counted 9000s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T17:36:00Z sshconf_eval: run ended: exit 0, corpus=seed, cov 653 -> 1592
+2026-12-06T17:36:00Z sshconf_eval: run 1800s (counted 7200s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T18:05:57Z project_manifest: run ended: exit 0, corpus=seed, cov 5570 -> 5605
+2026-12-06T18:05:57Z project_manifest: run 1800s (counted 16200s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T18:06:01Z runtime_config: run ended: exit 0, corpus=seed, cov 6140 -> 6185
+2026-12-06T18:06:01Z runtime_config: run 1800s (counted 10800s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T18:06:04Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1587 -> 1592
+2026-12-06T18:06:04Z sshconf_eval: run 1800s (counted 9000s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T18:35:58Z project_manifest: run ended: exit 0, corpus=seed, cov 5605 -> 5630
+2026-12-06T18:35:58Z project_manifest: run 1800s (counted 18000s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T18:36:02Z runtime_config: run ended: exit 0, corpus=seed, cov 6185 -> 6222
+2026-12-06T18:36:02Z runtime_config: run 1800s (counted 12600s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T18:36:05Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1588 -> 1592
+2026-12-06T18:36:05Z sshconf_eval: run 1800s (counted 10800s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T19:06:00Z project_manifest: run ended: exit 0, corpus=seed, cov 5630 -> 5638
+2026-12-06T19:06:00Z project_manifest: run 1800s (counted 19800s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T19:06:04Z runtime_config: run ended: exit 0, corpus=seed, cov 6222 -> 6253
+2026-12-06T19:06:04Z runtime_config: run 1800s (counted 14400s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T19:06:06Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1589 -> 1592
+2026-12-06T19:06:06Z sshconf_eval: run 1800s (counted 12600s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T19:36:01Z project_manifest: run ended: exit 0, corpus=seed, cov 5638 -> 5656
+2026-12-06T19:36:01Z project_manifest: run 1800s (counted 21600s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T19:36:05Z runtime_config: run ended: exit 0, corpus=seed, cov 6253 -> 6318
+2026-12-06T19:36:05Z runtime_config: run 1800s (counted 16200s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T19:36:09Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1587 -> 1592
+2026-12-06T19:36:09Z sshconf_eval: run 1800s (counted 14400s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T20:06:03Z project_manifest: run ended: exit 0, corpus=seed, cov 5656 -> 5669
+2026-12-06T20:06:03Z project_manifest: run 1800s (counted 23400s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T20:06:06Z runtime_config: run ended: exit 0, corpus=seed, cov 6318 -> 6363
+2026-12-06T20:06:06Z runtime_config: run 1800s (counted 18000s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T20:06:13Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1589 -> 1591
+2026-12-06T20:06:13Z sshconf_eval: run 1800s (counted 16200s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T20:36:04Z project_manifest: run ended: exit 0, corpus=seed, cov 5669 -> 5682
+2026-12-06T20:36:04Z project_manifest: run 1800s (counted 25200s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T20:36:08Z runtime_config: run ended: exit 0, corpus=seed, cov 6363 -> 6385
+2026-12-06T20:36:08Z runtime_config: run 1800s (counted 19800s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T20:36:16Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1589 -> 1591
+2026-12-06T20:36:16Z sshconf_eval: run 1800s (counted 18000s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T21:06:06Z project_manifest: run ended: exit 0, corpus=seed, cov 5682 -> 5709
+2026-12-06T21:06:06Z project_manifest: run 1800s (counted 27000s)
+run-campaign: project_manifest: corpus origin: seed
+2026-12-06T21:06:09Z runtime_config: run ended: exit 0, corpus=seed, cov 6385 -> 6407
+2026-12-06T21:06:09Z runtime_config: run 1800s (counted 21600s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T21:06:17Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1589 -> 1590
+2026-12-06T21:06:17Z sshconf_eval: run 1800s (counted 19800s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T21:36:07Z project_manifest: run ended: exit 0, corpus=seed, cov 5709 -> 5710
+2026-12-06T21:36:07Z project_manifest: ceiling: 28800s counted; last run cov 5709 -> 5710; stopping rule not met (a residual)
+2026-12-06T21:36:07Z frame_codec: run 7200s (counted 0s)
+run-campaign: frame_codec: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: frame_codec: corpus origin: seed
+2026-12-06T21:36:11Z runtime_config: run ended: exit 0, corpus=seed, cov 6407 -> 6410
+2026-12-06T21:36:11Z runtime_config: run 1800s (counted 23400s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T21:36:26Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1589 -> 1592
+2026-12-06T21:36:26Z sshconf_eval: run 1800s (counted 21600s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T22:06:12Z runtime_config: run ended: exit 0, corpus=seed, cov 6410 -> 6411
+2026-12-06T22:06:12Z runtime_config: run 1800s (counted 25200s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T22:06:28Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1588 -> 1594
+2026-12-06T22:06:28Z sshconf_eval: run 1800s (counted 23400s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T22:36:13Z runtime_config: run ended: exit 0, corpus=seed, cov 6411 -> 6417
+2026-12-06T22:36:13Z runtime_config: run 1800s (counted 27000s)
+run-campaign: runtime_config: corpus origin: seed
+2026-12-06T22:36:30Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1592 -> 1593
+2026-12-06T22:36:30Z sshconf_eval: run 1800s (counted 25200s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T23:06:15Z runtime_config: run ended: exit 0, corpus=seed, cov 6417 -> 6434
+2026-12-06T23:06:15Z runtime_config: ceiling: 28800s counted; last run cov 6417 -> 6434; stopping rule not met (a residual)
+2026-12-06T23:06:15Z registry_line: run 7200s (counted 0s)
+run-campaign: registry_line: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: registry_line: corpus origin: seed
+2026-12-06T23:06:32Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1592 -> 1595
+2026-12-06T23:06:32Z sshconf_eval: run 1800s (counted 27000s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-06T23:36:08Z frame_codec: run ended: exit 0, corpus=seed, cov 36 -> 98
+2026-12-06T23:36:08Z frame_codec: run 1800s (counted 7200s)
+run-campaign: frame_codec: corpus origin: seed
+2026-12-06T23:36:33Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1592 -> 1595
+2026-12-06T23:36:33Z sshconf_eval: ceiling: 28800s counted; last run cov 1592 -> 1595; stopping rule not met (a residual)
+2026-12-06T23:36:33Z issuer_protocol: run 7200s (counted 0s)
+run-campaign: issuer_protocol: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T00:06:10Z frame_codec: run ended: exit 0, corpus=seed, cov 96 -> 98
+2026-12-07T00:06:10Z frame_codec: run 1800s (counted 9000s)
+run-campaign: frame_codec: corpus origin: seed
+2026-12-07T00:36:11Z frame_codec: run ended: exit 0, corpus=seed, cov 98 -> 98
+2026-12-07T00:36:11Z frame_codec: stopping rule met: 10800s counted; last run 1800s, cov 98 -> 98
+2026-12-07T00:36:11Z issuer_backup: run 7200s (counted 0s)
+run-campaign: issuer_backup: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: issuer_backup: corpus origin: seed
+2026-12-07T01:06:16Z registry_line: run ended: exit 0, corpus=seed, cov 44 -> 115
+2026-12-07T01:06:16Z registry_line: run 1800s (counted 7200s)
+run-campaign: registry_line: corpus origin: seed
+2026-12-07T01:36:18Z registry_line: run ended: exit 0, corpus=seed, cov 115 -> 115
+2026-12-07T01:36:18Z registry_line: stopping rule met: 9000s counted; last run 1800s, cov 115 -> 115
+2026-12-07T01:36:18Z known_hosts_match: run 7200s (counted 0s)
+run-campaign: known_hosts_match: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: known_hosts_match: corpus origin: seed
+2026-12-07T01:36:34Z issuer_protocol: run ended: exit 0, corpus=seed, cov 88 -> 3172
+2026-12-07T01:36:34Z issuer_protocol: run 1800s (counted 7200s)
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T02:06:36Z issuer_protocol: run ended: exit 0, corpus=seed, cov 3172 -> 3221
+2026-12-07T02:06:36Z issuer_protocol: run 1800s (counted 9000s)
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T02:36:12Z issuer_backup: run ended: exit 0, corpus=seed, cov 87 -> 4959
+2026-12-07T02:36:12Z issuer_backup: run 1800s (counted 7200s)
+run-campaign: issuer_backup: corpus origin: seed
+2026-12-07T02:36:37Z issuer_protocol: run ended: exit 0, corpus=seed, cov 3221 -> 3247
+2026-12-07T02:36:37Z issuer_protocol: run 1800s (counted 10800s)
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T03:06:14Z issuer_backup: run ended: exit 0, corpus=seed, cov 4959 -> 4964
+2026-12-07T03:06:14Z issuer_backup: run 1800s (counted 9000s)
+run-campaign: issuer_backup: corpus origin: seed
+2026-12-07T03:06:38Z issuer_protocol: run ended: exit 0, corpus=seed, cov 3247 -> 3257
+2026-12-07T03:06:38Z issuer_protocol: run 1800s (counted 12600s)
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T03:36:15Z issuer_backup: run ended: exit 0, corpus=seed, cov 4964 -> 4974
+2026-12-07T03:36:15Z issuer_backup: run 1800s (counted 10800s)
+run-campaign: issuer_backup: corpus origin: seed
+2026-12-07T03:36:19Z known_hosts_match: run ended: exit 0, corpus=seed, cov 50 -> 139
+2026-12-07T03:36:19Z known_hosts_match: run 1800s (counted 7200s)
+run-campaign: known_hosts_match: corpus origin: seed
+2026-12-07T03:36:40Z issuer_protocol: run ended: exit 0, corpus=seed, cov 3257 -> 3259
+2026-12-07T03:36:40Z issuer_protocol: run 1800s (counted 14400s)
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T04:06:16Z issuer_backup: run ended: exit 0, corpus=seed, cov 4974 -> 4977
+2026-12-07T04:06:16Z issuer_backup: run 1800s (counted 12600s)
+run-campaign: issuer_backup: corpus origin: seed
+2026-12-07T04:06:21Z known_hosts_match: run ended: exit 0, corpus=seed, cov 139 -> 139
+2026-12-07T04:06:21Z known_hosts_match: stopping rule met: 9000s counted; last run 1800s, cov 139 -> 139
+2026-12-07T04:06:21Z runtime_instance: run 7200s (counted 0s)
+run-campaign: runtime_instance: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: runtime_instance: corpus origin: seed
+2026-12-07T04:06:41Z issuer_protocol: run ended: exit 0, corpus=seed, cov 3259 -> 3266
+2026-12-07T04:06:41Z issuer_protocol: run 1800s (counted 16200s)
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T04:36:18Z issuer_backup: run ended: exit 0, corpus=seed, cov 4977 -> 4985
+2026-12-07T04:36:18Z issuer_backup: run 1800s (counted 14400s)
+run-campaign: issuer_backup: corpus origin: seed
+2026-12-07T04:36:42Z issuer_protocol: run ended: exit 0, corpus=seed, cov 3266 -> 3285
+2026-12-07T04:36:42Z issuer_protocol: run 1800s (counted 18000s)
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T05:06:19Z issuer_backup: run ended: exit 0, corpus=seed, cov 4985 -> 4989
+2026-12-07T05:06:19Z issuer_backup: run 1800s (counted 16200s)
+run-campaign: issuer_backup: corpus origin: seed
+2026-12-07T05:06:44Z issuer_protocol: run ended: exit 0, corpus=seed, cov 3285 -> 3299
+2026-12-07T05:06:44Z issuer_protocol: run 1800s (counted 19800s)
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T05:36:20Z issuer_backup: run ended: exit 0, corpus=seed, cov 4989 -> 4994
+2026-12-07T05:36:20Z issuer_backup: run 1800s (counted 18000s)
+run-campaign: issuer_backup: corpus origin: seed
+2026-12-07T05:36:45Z issuer_protocol: run ended: exit 0, corpus=seed, cov 3299 -> 3304
+2026-12-07T05:36:45Z issuer_protocol: run 1800s (counted 21600s)
+run-campaign: issuer_protocol: corpus origin: seed
+2026-12-07T06:06:22Z issuer_backup: run ended: exit 0, corpus=seed, cov 4994 -> 4994
+2026-12-07T06:06:22Z issuer_backup: stopping rule met: 19800s counted; last run 1800s, cov 4994 -> 4994
+2026-12-07T06:06:22Z registry_script: run 7200s (counted 0s)
+run-campaign: registry_script: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: registry_script: corpus origin: seed
+2026-12-07T06:06:22Z runtime_instance: run ended: exit 0, corpus=seed, cov 46 -> 1853
+2026-12-07T06:06:22Z runtime_instance: run 1800s (counted 7200s)
+run-campaign: runtime_instance: corpus origin: seed
+2026-12-07T06:06:46Z issuer_protocol: run ended: exit 0, corpus=seed, cov 3304 -> 3304
+2026-12-07T06:06:46Z issuer_protocol: stopping rule met: 23400s counted; last run 1800s, cov 3304 -> 3304
+2026-12-07T06:06:46Z remote_bridge: run 7200s (counted 0s)
+run-campaign: remote_bridge: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T06:36:23Z runtime_instance: run ended: exit 0, corpus=seed, cov 1853 -> 1853
+2026-12-07T06:36:23Z runtime_instance: stopping rule met: 9000s counted; last run 1800s, cov 1853 -> 1853
+2026-12-07T06:36:23Z remote_join: run 7200s (counted 0s)
+run-campaign: remote_join: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T08:06:23Z registry_script: run ended: exit 0, corpus=seed, cov 43 -> 416
+2026-12-07T08:06:23Z registry_script: run 1800s (counted 7200s)
+run-campaign: registry_script: corpus origin: seed
+2026-12-07T08:06:48Z remote_bridge: run ended: exit 0, corpus=seed, cov 2558 -> 4490
+2026-12-07T08:06:48Z remote_bridge: run 1800s (counted 7200s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T08:36:24Z registry_script: run ended: exit 0, corpus=seed, cov 416 -> 416
+2026-12-07T08:36:24Z registry_script: stopping rule met: 9000s counted; last run 1800s, cov 416 -> 416
+2026-12-07T08:36:24Z sshd_policy: run 7200s (counted 0s)
+run-campaign: sshd_policy: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: sshd_policy: corpus origin: seed
+2026-12-07T08:36:25Z remote_join: run ended: exit 0, corpus=seed, cov 803 -> 9571
+2026-12-07T08:36:25Z remote_join: run 1800s (counted 7200s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T08:36:49Z remote_bridge: run ended: exit 0, corpus=seed, cov 4479 -> 4677
+2026-12-07T08:36:49Z remote_bridge: run 1800s (counted 9000s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T09:06:26Z remote_join: run ended: exit 0, corpus=seed, cov 9571 -> 9622
+2026-12-07T09:06:26Z remote_join: run 1800s (counted 9000s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T09:06:51Z remote_bridge: run ended: exit 0, corpus=seed, cov 4666 -> 4740
+2026-12-07T09:06:51Z remote_bridge: run 1800s (counted 10800s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T09:36:27Z remote_join: run ended: exit 0, corpus=seed, cov 9622 -> 9654
+2026-12-07T09:36:27Z remote_join: run 1800s (counted 10800s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T09:36:52Z remote_bridge: run ended: exit 0, corpus=seed, cov 4729 -> 4870
+2026-12-07T09:36:52Z remote_bridge: run 1800s (counted 12600s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T10:06:29Z remote_join: run ended: exit 0, corpus=seed, cov 9654 -> 9680
+2026-12-07T10:06:29Z remote_join: run 1800s (counted 12600s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T10:06:53Z remote_bridge: run ended: exit 0, corpus=seed, cov 4859 -> 4980
+2026-12-07T10:06:53Z remote_bridge: run 1800s (counted 14400s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T10:36:26Z sshd_policy: run ended: exit 0, corpus=seed, cov 376 -> 716
+2026-12-07T10:36:26Z sshd_policy: run 1800s (counted 7200s)
+run-campaign: sshd_policy: corpus origin: seed
+2026-12-07T10:36:30Z remote_join: run ended: exit 0, corpus=seed, cov 9680 -> 9697
+2026-12-07T10:36:30Z remote_join: run 1800s (counted 14400s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T10:36:55Z remote_bridge: run ended: exit 0, corpus=seed, cov 4969 -> 5138
+2026-12-07T10:36:55Z remote_bridge: run 1800s (counted 16200s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T11:06:27Z sshd_policy: run ended: exit 0, corpus=seed, cov 716 -> 721
+2026-12-07T11:06:27Z sshd_policy: run 1800s (counted 9000s)
+run-campaign: sshd_policy: corpus origin: seed
+2026-12-07T11:06:31Z remote_join: run ended: exit 0, corpus=seed, cov 9697 -> 9746
+2026-12-07T11:06:31Z remote_join: run 1800s (counted 16200s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T11:06:56Z remote_bridge: run ended: exit 0, corpus=seed, cov 5127 -> 5217
+2026-12-07T11:06:56Z remote_bridge: run 1800s (counted 18000s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T11:36:29Z sshd_policy: run ended: exit 0, corpus=seed, cov 721 -> 724
+2026-12-07T11:36:29Z sshd_policy: run 1800s (counted 10800s)
+run-campaign: sshd_policy: corpus origin: seed
+2026-12-07T11:36:32Z remote_join: run ended: exit 0, corpus=seed, cov 9746 -> 9808
+2026-12-07T11:36:32Z remote_join: run 1800s (counted 18000s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T11:36:57Z remote_bridge: run ended: exit 0, corpus=seed, cov 5206 -> 5288
+2026-12-07T11:36:57Z remote_bridge: run 1800s (counted 19800s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T12:06:30Z sshd_policy: run ended: exit 0, corpus=seed, cov 724 -> 726
+2026-12-07T12:06:30Z sshd_policy: run 1800s (counted 12600s)
+run-campaign: sshd_policy: corpus origin: seed
+2026-12-07T12:06:34Z remote_join: run ended: exit 0, corpus=seed, cov 9808 -> 9847
+2026-12-07T12:06:34Z remote_join: run 1800s (counted 19800s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T12:06:58Z remote_bridge: run ended: exit 0, corpus=seed, cov 5277 -> 5314
+2026-12-07T12:06:59Z remote_bridge: run 1800s (counted 21600s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T12:36:31Z sshd_policy: run ended: exit 0, corpus=seed, cov 726 -> 726
+2026-12-07T12:36:31Z sshd_policy: stopping rule met: 14400s counted; last run 1800s, cov 726 -> 726
+2026-12-07T12:36:31Z route_preident: run 7200s (counted 0s)
+run-campaign: route_preident: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: route_preident: corpus origin: seed
+2026-12-07T12:36:35Z remote_join: run ended: exit 0, corpus=seed, cov 9847 -> 9864
+2026-12-07T12:36:35Z remote_join: run 1800s (counted 21600s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T12:37:00Z remote_bridge: run ended: exit 0, corpus=seed, cov 5303 -> 5326
+2026-12-07T12:37:00Z remote_bridge: run 1800s (counted 23400s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T13:06:36Z remote_join: run ended: exit 0, corpus=seed, cov 9864 -> 9903
+2026-12-07T13:06:36Z remote_join: run 1800s (counted 23400s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T13:07:01Z remote_bridge: run ended: exit 0, corpus=seed, cov 5315 -> 5371
+2026-12-07T13:07:01Z remote_bridge: run 1800s (counted 25200s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T13:36:38Z remote_join: run ended: exit 0, corpus=seed, cov 9903 -> 9925
+2026-12-07T13:36:38Z remote_join: run 1800s (counted 25200s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T13:37:03Z remote_bridge: run ended: exit 0, corpus=seed, cov 5360 -> 5377
+2026-12-07T13:37:03Z remote_bridge: run 1800s (counted 27000s)
+run-campaign: remote_bridge: corpus origin: seed
+2026-12-07T14:06:39Z remote_join: run ended: exit 0, corpus=seed, cov 9925 -> 9967
+2026-12-07T14:06:39Z remote_join: run 1800s (counted 27000s)
+run-campaign: remote_join: corpus origin: seed
+2026-12-07T14:07:04Z remote_bridge: run ended: exit 0, corpus=seed, cov 5366 -> 5409
+2026-12-07T14:07:04Z remote_bridge: ceiling: 28800s counted; last run cov 5366 -> 5409; stopping rule not met (a residual)
+2026-12-07T14:07:04Z iroh_policy: run 7200s (counted 0s)
+run-campaign: iroh_policy: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: iroh_policy: corpus origin: seed
+2026-12-07T14:36:33Z route_preident: run ended: exit 0, corpus=seed, cov 61 -> 68
+2026-12-07T14:36:33Z route_preident: run 1800s (counted 7200s)
+run-campaign: route_preident: corpus origin: seed
+2026-12-07T14:36:41Z remote_join: run ended: exit 0, corpus=seed, cov 9967 -> 10158
+2026-12-07T14:36:41Z remote_join: ceiling: 28800s counted; last run cov 9967 -> 10158; stopping rule not met (a residual)
+2026-12-07T14:36:41Z page_select: run 7200s (counted 0s)
+run-campaign: page_select: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: page_select: corpus origin: seed
+2026-12-07T15:06:34Z route_preident: run ended: exit 0, corpus=seed, cov 68 -> 68
+2026-12-07T15:06:34Z route_preident: stopping rule met: 9000s counted; last run 1800s, cov 68 -> 68
+2026-12-07T15:06:34Z route_ssh_g: run 7200s (counted 0s)
+run-campaign: route_ssh_g: build 113c034dd6955c40: no corpus of this build; it starts from the seeds
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T16:07:05Z iroh_policy: run ended: exit 0, corpus=seed, cov 323 -> 784
+2026-12-07T16:07:05Z iroh_policy: run 1800s (counted 7200s)
+run-campaign: iroh_policy: corpus origin: seed
+2026-12-07T16:36:42Z page_select: run ended: exit 0, corpus=seed, cov 423 -> 1862
+2026-12-07T16:36:42Z page_select: run 1800s (counted 7200s)
+run-campaign: page_select: corpus origin: seed
+2026-12-07T16:37:07Z iroh_policy: run ended: exit 0, corpus=seed, cov 784 -> 784
+2026-12-07T16:37:07Z iroh_policy: stopping rule met: 9000s counted; last run 1800s, cov 784 -> 784
+2026-12-07T17:06:36Z route_ssh_g: run ended: exit 0, corpus=seed, cov 316 -> 586
+2026-12-07T17:06:36Z route_ssh_g: run 1800s (counted 7200s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T17:06:43Z page_select: run ended: exit 0, corpus=seed, cov 1862 -> 1862
+2026-12-07T17:06:43Z page_select: stopping rule met: 9000s counted; last run 1800s, cov 1862 -> 1862
+2026-12-07T17:36:37Z route_ssh_g: run ended: exit 0, corpus=seed, cov 582 -> 588
+2026-12-07T17:36:37Z route_ssh_g: run 1800s (counted 9000s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T18:06:38Z route_ssh_g: run ended: exit 0, corpus=seed, cov 584 -> 590
+2026-12-07T18:06:38Z route_ssh_g: run 1800s (counted 10800s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T18:36:39Z route_ssh_g: run ended: exit 0, corpus=seed, cov 586 -> 592
+2026-12-07T18:36:39Z route_ssh_g: run 1800s (counted 12600s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T19:06:41Z route_ssh_g: run ended: exit 0, corpus=seed, cov 588 -> 593
+2026-12-07T19:06:41Z route_ssh_g: run 1800s (counted 14400s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T19:36:42Z route_ssh_g: run ended: exit 0, corpus=seed, cov 589 -> 593
+2026-12-07T19:36:42Z route_ssh_g: run 1800s (counted 16200s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T20:06:43Z route_ssh_g: run ended: exit 0, corpus=seed, cov 589 -> 593
+2026-12-07T20:06:43Z route_ssh_g: run 1800s (counted 18000s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T20:36:45Z route_ssh_g: run ended: exit 0, corpus=seed, cov 589 -> 593
+2026-12-07T20:36:45Z route_ssh_g: run 1800s (counted 19800s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T21:06:46Z route_ssh_g: run ended: exit 0, corpus=seed, cov 589 -> 593
+2026-12-07T21:06:46Z route_ssh_g: run 1800s (counted 21600s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T21:36:47Z route_ssh_g: run ended: exit 0, corpus=seed, cov 589 -> 593
+2026-12-07T21:36:47Z route_ssh_g: run 1800s (counted 23400s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T22:06:49Z route_ssh_g: run ended: exit 0, corpus=seed, cov 589 -> 593
+2026-12-07T22:06:49Z route_ssh_g: run 1800s (counted 25200s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T22:36:50Z route_ssh_g: run ended: exit 0, corpus=seed, cov 589 -> 593
+2026-12-07T22:36:50Z route_ssh_g: run 1800s (counted 27000s)
+run-campaign: route_ssh_g: corpus origin: seed
+2026-12-07T23:06:51Z route_ssh_g: run ended: exit 0, corpus=seed, cov 589 -> 593
+2026-12-07T23:06:51Z route_ssh_g: ceiling: 28800s counted; last run cov 589 -> 593; stopping rule not met (a residual)
+2026-12-07T23:06:51Z campaign end: agent_reply=met control_frame=ceiling frame_codec=met gitedit_scan=met iroh_policy=met issuer_backup=met issuer_protocol=met known_hosts_match=met page_select=met project_manifest=ceiling registry_hm1=met registry_line=met registry_script=met remote_bridge=ceiling remote_join=ceiling route_preident=met route_ssh_g=ceiling runtime_config=ceiling runtime_instance=met signing_request=met sshconf_eval=ceiling sshconf_parse=met sshd_policy=met userauth_request=met 
+sshconf_parse: exit 0 2026-12-06T08:05:41Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 16200s (this build 16200s, declared earlier 0s; all runs 16200s) | cov: 457 ft: 3151 corp: 1035/685Kb | execs 10520102 | last new input at #10500402 | last run cov 457 -> 457, ft 3145 -> 3151, new units 1640 | findings 0 | stopping rule: met
+gitedit_scan: exit 0 2026-12-06T10:35:48Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 25200s (this build 25200s, declared earlier 0s; all runs 25200s) | cov: 962 ft: 6112 corp: 1945/4564Kb | execs 7194862 | last new input at #7191877 | last run cov 962 -> 962, ft 6100 -> 6112, new units 2173 | findings 0 | stopping rule: met
+agent_reply: exit 0 2026-12-06T07:35:40Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 14400s (this build 14400s, declared earlier 0s; all runs 14400s) | cov: 1211 ft: 3173 corp: 357/60Kb | execs 139100005 | last new input at #136681450 | last run cov 1211 -> 1211, ft 3089 -> 3173, new units 114 | findings 0 | stopping rule: met
+control_frame: exit 0 2026-12-06T15:35:58Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 28800s (this build 28800s, declared earlier 0s; all runs 28800s) | cov: 3275 ft: 11823 corp: 2429/203Kb | execs 46005033 | last new input at #45933988 | last run cov 3261 -> 3275, ft 11735 -> 11823, new units 279 | findings 0 | stopping rule: not met
+signing_request: exit 0 2026-12-06T11:05:46Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 10800s (this build 10800s, declared earlier 0s; all runs 10800s) | cov: 96 ft: 97 corp: 19/199b | execs 564727957 | last new input at ? | last run cov 96 -> 96, ft 97 -> 97, new units 0 | findings 0 | stopping rule: met
+userauth_request: exit 0 2026-12-06T15:05:56Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 16200s (this build 16200s, declared earlier 0s; all runs 16200s) | cov: 735 ft: 902 corp: 196/10918b | execs 337837024 | last new input at #328265519 | last run cov 735 -> 735, ft 898 -> 902, new units 54 | findings 0 | stopping rule: met
+registry_hm1: exit 0 2026-12-06T13:35:48Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 537 ft: 1321 corp: 453/53Kb | execs 193649924 | last new input at #193542684 | last run cov 537 -> 537, ft 1318 -> 1321, new units 238 | findings 0 | stopping rule: met
+project_manifest: exit 0 2026-12-06T21:36:07Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 28800s (this build 28800s, declared earlier 0s; all runs 28800s) | cov: 5710 ft: 31405 corp: 7435/10175Kb | execs 8457017 | last new input at #8450447 | last run cov 5709 -> 5710, ft 31374 -> 31405, new units 2757 | findings 0 | stopping rule: not met
+runtime_config: exit 0 2026-12-06T23:06:15Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 28800s (this build 28800s, declared earlier 0s; all runs 28800s) | cov: 6434 ft: 30623 corp: 7315/10208Kb | execs 5382923 | last new input at #5376933 | last run cov 6417 -> 6434, ft 30533 -> 30623, new units 2326 | findings 0 | stopping rule: not met
+sshconf_eval: exit 0 2026-12-06T23:36:33Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 28800s (this build 28800s, declared earlier 0s; all runs 28800s) | cov: 1595 ft: 6667 corp: 1139/404Kb | execs 88262 | last new input at #87827 | last run cov 1592 -> 1595, ft 6656 -> 6667, new units 104 | findings 0 | stopping rule: not met
+frame_codec: exit 0 2026-12-07T00:36:11Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 10800s (this build 10800s, declared earlier 0s; all runs 10800s) | cov: 98 ft: 423 corp: 81/9353b | execs 74980920 | last new input at #74382319 | last run cov 98 -> 98, ft 423 -> 423, new units 62 | findings 0 | stopping rule: met
+registry_line: exit 0 2026-12-07T01:36:18Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 115 ft: 722 corp: 238/94Kb | execs 13977343 | last new input at #13964093 | last run cov 115 -> 115, ft 721 -> 722, new units 817 | findings 0 | stopping rule: met
+issuer_protocol: exit 0 2026-12-07T06:06:46Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 23400s (this build 23400s, declared earlier 0s; all runs 23400s) | cov: 3304 ft: 11558 corp: 2993/1185Kb | execs 16342149 | last new input at #16319309 | last run cov 3304 -> 3304, ft 11557 -> 11558, new units 775 | findings 0 | stopping rule: met
+issuer_backup: exit 0 2026-12-07T06:06:22Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 19800s (this build 19800s, declared earlier 0s; all runs 19800s) | cov: 4994 ft: 13010 corp: 5557/1254Kb | execs 74383856 | last new input at #74338006 | last run cov 4994 -> 4994, ft 13001 -> 13010, new units 1367 | findings 0 | stopping rule: met
+known_hosts_match: exit 0 2026-12-07T04:06:21Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 139 ft: 704 corp: 226/47Kb | execs 136516505 | last new input at #134696354 | last run cov 139 -> 139, ft 704 -> 704, new units 196 | findings 0 | stopping rule: met
+runtime_instance: exit 0 2026-12-07T06:36:23Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 1853 ft: 5281 corp: 1905/183Kb | execs 181722619 | last new input at #181555824 | last run cov 1853 -> 1853, ft 5257 -> 5281, new units 3647 | findings 0 | stopping rule: met
+registry_script: exit 0 2026-12-07T08:36:24Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 416 ft: 1277 corp: 476/98Kb | execs 265245645 | last new input at #265241655 | last run cov 416 -> 416, ft 1276 -> 1277, new units 948 | findings 0 | stopping rule: met
+remote_bridge: exit 0 2026-12-07T14:07:04Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 28800s (this build 28800s, declared earlier 0s; all runs 28800s) | cov: 5409 ft: 15188 corp: 1581/1332Kb | execs 6412443 | last new input at #6365858 | last run cov 5366 -> 5409, ft 14915 -> 15188, new units 171 | findings 0 | stopping rule: not met
+remote_join: exit 0 2026-12-07T14:36:41Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 28800s (this build 28800s, declared earlier 0s; all runs 28800s) | cov: 10158 ft: 28774 corp: 8003/35Mb | execs 15896253 | last new input at #15895618 | last run cov 9967 -> 10158, ft 28394 -> 28774, new units 3489 | findings 0 | stopping rule: not met
+sshd_policy: exit 0 2026-12-07T12:36:31Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 14400s (this build 14400s, declared earlier 0s; all runs 14400s) | cov: 726 ft: 2756 corp: 762/182Kb | execs 44454752 | last new input at #44451152 | last run cov 726 -> 726, ft 2744 -> 2756, new units 1321 | findings 0 | stopping rule: met
+route_preident: exit 0 2026-12-07T15:06:34Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 68 ft: 267 corp: 73/36Kb | execs 889014 | last new input at #769979 | last run cov 68 -> 68, ft 267 -> 267, new units 65 | findings 0 | stopping rule: met
+iroh_policy: exit 0 2026-12-07T16:37:07Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 784 ft: 3413 corp: 1022/5755Kb | execs 14410128 | last new input at #14403898 | last run cov 784 -> 784, ft 3405 -> 3413, new units 4505 | findings 0 | stopping rule: met
+page_select: exit 0 2026-12-07T17:06:43Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 1862 ft: 6902 corp: 2081/161Kb | execs 72761063 | last new input at #72672283 | last run cov 1862 -> 1862, ft 6880 -> 6902, new units 1675 | findings 0 | stopping rule: met
+route_ssh_g: exit 0 2026-12-07T23:06:51Z secs=1800 corpus=seed build=113c034dd6955c40 | counted 28800s (this build 28800s, declared earlier 0s; all runs 28800s) | cov: 593 ft: 2241 corp: 707/1151Kb | execs 7407696 | last new input at #7398951 | last run cov 589 -> 593, ft 2230 -> 2241, new units 654 | findings 0 | stopping rule: not met
+fuzz lock sha256: 50a2845310c18b0cdc4a38b2c515fd717387ec55b3aed696356eee769eaae828
+build: 113c034dd6955c40 linked-crates=crates/adapters,crates/app,crates/contract,crates/credential,crates/domain,crates/enroll,crates/ipc,crates/issuer,crates/localenv,crates/project,crates/registry,crates/remote,crates/runtime,crates/sshconf,crates/stategen,crates/store,crates/transport-iroh,crates/wsl toolchain-file=product-rust-toolchain.toml image=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 nightly=nightly-2026-11-15 rustc=rustc_1.102.0-nightly_(5f4effd57_2026-11-13) cargo-fuzz=0.13.2 rustflags=-Clink-arg=-fuse-ld=lld fuzz-image=sha256:9c3b99e337e9d1b661ac51a0847cc55bd38158bbd5b46a3e3654b2cffd7bcd2e

@@ -1,0 +1,1398 @@
+{"t": 0.0, "at": "2026-12-06T07:17:02Z", "event": "schedule", "faults": [{"start": 12, "end": 13, "fault": "runtime_kill"}, {"start": 16, "end": 17, "fault": "service_stop"}, {"start": 20, "end": 23, "fault": "sshd_down"}, {"start": 28, "end": 31, "fault": "agent_down"}, {"start": 45, "end": 46, "fault": "service_stop"}, {"start": 51, "end": 52, "fault": "runtime_kill"}, {"start": 56, "end": 59, "fault": "sshd_down"}, {"start": 64, "end": 67, "fault": "agent_down"}, {"start": 81, "end": 82, "fault": "service_stop"}, {"start": 85, "end": 88, "fault": "agent_down"}, {"start": 92, "end": 93, "fault": "runtime_kill"}, {"start": 98, "end": 101, "fault": "sshd_down"}, {"start": 115, "end": 116, "fault": "service_stop"}, {"start": 120, "end": 123, "fault": "agent_down"}, {"start": 127, "end": 128, "fault": "runtime_kill"}, {"start": 132, "end": 135, "fault": "sshd_down"}, {"start": 149, "end": 150, "fault": "service_stop"}, {"start": 154, "end": 155, "fault": "runtime_kill"}, {"start": 158, "end": 161, "fault": "sshd_down"}, {"start": 166, "end": 169, "fault": "agent_down"}, {"start": 184, "end": 187, "fault": "agent_down"}, {"start": 192, "end": 193, "fault": "service_stop"}, {"start": 196, "end": 197, "fault": "runtime_kill"}, {"start": 201, "end": 204, "fault": "sshd_down"}, {"start": 217, "end": 218, "fault": "runtime_kill"}, {"start": 223, "end": 226, "fault": "sshd_down"}, {"start": 229, "end": 232, "fault": "agent_down"}, {"start": 235, "end": 236, "fault": "service_stop"}, {"start": 249, "end": 250, "fault": "service_stop"}, {"start": 253, "end": 256, "fault": "sshd_down"}, {"start": 260, "end": 261, "fault": "runtime_kill"}, {"start": 264, "end": 267, "fault": "agent_down"}, {"start": 281, "end": 282, "fault": "service_stop"}, {"start": 286, "end": 289, "fault": "sshd_down"}, {"start": 293, "end": 294, "fault": "runtime_kill"}, {"start": 299, "end": 302, "fault": "agent_down"}, {"start": 316, "end": 317, "fault": "service_stop"}, {"start": 320, "end": 323, "fault": "agent_down"}, {"start": 326, "end": 327, "fault": "runtime_kill"}, {"start": 330, "end": 333, "fault": "sshd_down"}, {"start": 347, "end": 350, "fault": "sshd_down"}, {"start": 355, "end": 356, "fault": "service_stop"}, {"start": 360, "end": 363, "fault": "agent_down"}, {"start": 367, "end": 368, "fault": "runtime_kill"}, {"start": 383, "end": 386, "fault": "sshd_down"}, {"start": 389, "end": 390, "fault": "runtime_kill"}, {"start": 395, "end": 396, "fault": "service_stop"}, {"start": 400, "end": 403, "fault": "agent_down"}, {"start": 417, "end": 420, "fault": "sshd_down"}, {"start": 424, "end": 425, "fault": "runtime_kill"}, {"start": 428, "end": 431, "fault": "agent_down"}, {"start": 436, "end": 437, "fault": "service_stop"}, {"start": 451, "end": 454, "fault": "agent_down"}, {"start": 459, "end": 462, "fault": "sshd_down"}, {"start": 466, "end": 467, "fault": "service_stop"}, {"start": 470, "end": 471, "fault": "runtime_kill"}, {"start": 484, "end": 487, "fault": "agent_down"}, {"start": 491, "end": 492, "fault": "runtime_kill"}, {"start": 497, "end": 498, "fault": "service_stop"}, {"start": 502, "end": 505, "fault": "sshd_down"}, {"start": 519, "end": 522, "fault": "agent_down"}, {"start": 525, "end": 526, "fault": "runtime_kill"}, {"start": 529, "end": 530, "fault": "service_stop"}, {"start": 534, "end": 537, "fault": "sshd_down"}, {"start": 552, "end": 553, "fault": "runtime_kill"}, {"start": 556, "end": 559, "fault": "sshd_down"}, {"start": 562, "end": 563, "fault": "service_stop"}, {"start": 566, "end": 569, "fault": "agent_down"}, {"start": 582, "end": 585, "fault": "agent_down"}, {"start": 590, "end": 593, "fault": "sshd_down"}, {"start": 598, "end": 599, "fault": "service_stop"}, {"start": 603, "end": 604, "fault": "runtime_kill"}, {"start": 619, "end": 622, "fault": "sshd_down"}, {"start": 625, "end": 626, "fault": "runtime_kill"}, {"start": 630, "end": 633, "fault": "agent_down"}, {"start": 638, "end": 639, "fault": "service_stop"}, {"start": 654, "end": 655, "fault": "service_stop"}, {"start": 658, "end": 661, "fault": "agent_down"}, {"start": 665, "end": 666, "fault": "runtime_kill"}, {"start": 671, "end": 674, "fault": "sshd_down"}, {"start": 687, "end": 690, "fault": "sshd_down"}, {"start": 693, "end": 696, "fault": "agent_down"}, {"start": 699, "end": 700, "fault": "runtime_kill"}, {"start": 704, "end": 705, "fault": "service_stop"}, {"start": 719, "end": 720, "fault": "runtime_kill"}, {"start": 725, "end": 728, "fault": "sshd_down"}, {"start": 733, "end": 736, "fault": "agent_down"}, {"start": 741, "end": 742, "fault": "service_stop"}, {"start": 757, "end": 758, "fault": "service_stop"}, {"start": 762, "end": 763, "fault": "runtime_kill"}, {"start": 766, "end": 769, "fault": "agent_down"}, {"start": 773, "end": 776, "fault": "sshd_down"}, {"start": 791, "end": 792, "fault": "runtime_kill"}, {"start": 797, "end": 800, "fault": "agent_down"}, {"start": 804, "end": 807, "fault": "sshd_down"}, {"start": 812, "end": 813, "fault": "service_stop"}, {"start": 828, "end": 831, "fault": "agent_down"}, {"start": 836, "end": 837, "fault": "runtime_kill"}, {"start": 841, "end": 842, "fault": "service_stop"}, {"start": 846, "end": 849, "fault": "sshd_down"}, {"start": 863, "end": 864, "fault": "runtime_kill"}, {"start": 868, "end": 871, "fault": "sshd_down"}, {"start": 876, "end": 879, "fault": "agent_down"}, {"start": 882, "end": 883, "fault": "service_stop"}, {"start": 897, "end": 900, "fault": "sshd_down"}, {"start": 905, "end": 906, "fault": "service_stop"}, {"start": 911, "end": 914, "fault": "agent_down"}, {"start": 919, "end": 920, "fault": "runtime_kill"}, {"start": 935, "end": 938, "fault": "sshd_down"}, {"start": 942, "end": 943, "fault": "service_stop"}, {"start": 948, "end": 949, "fault": "runtime_kill"}, {"start": 952, "end": 955, "fault": "agent_down"}, {"start": 970, "end": 973, "fault": "agent_down"}, {"start": 978, "end": 979, "fault": "service_stop"}, {"start": 984, "end": 985, "fault": "runtime_kill"}, {"start": 990, "end": 993, "fault": "sshd_down"}, {"start": 1007, "end": 1010, "fault": "sshd_down"}, {"start": 1014, "end": 1015, "fault": "runtime_kill"}, {"start": 1018, "end": 1019, "fault": "service_stop"}, {"start": 1024, "end": 1027, "fault": "agent_down"}, {"start": 1041, "end": 1044, "fault": "agent_down"}, {"start": 1049, "end": 1052, "fault": "sshd_down"}, {"start": 1056, "end": 1057, "fault": "runtime_kill"}, {"start": 1060, "end": 1061, "fault": "service_stop"}, {"start": 1075, "end": 1078, "fault": "sshd_down"}, {"start": 1082, "end": 1083, "fault": "runtime_kill"}, {"start": 1087, "end": 1090, "fault": "agent_down"}, {"start": 1093, "end": 1094, "fault": "service_stop"}, {"start": 1109, "end": 1112, "fault": "agent_down"}, {"start": 1115, "end": 1118, "fault": "sshd_down"}, {"start": 1121, "end": 1122, "fault": "runtime_kill"}, {"start": 1127, "end": 1128, "fault": "service_stop"}, {"start": 1141, "end": 1142, "fault": "service_stop"}, {"start": 1145, "end": 1148, "fault": "agent_down"}, {"start": 1151, "end": 1154, "fault": "sshd_down"}, {"start": 1158, "end": 1159, "fault": "runtime_kill"}, {"start": 1173, "end": 1174, "fault": "service_stop"}, {"start": 1177, "end": 1180, "fault": "agent_down"}, {"start": 1184, "end": 1187, "fault": "sshd_down"}, {"start": 1191, "end": 1192, "fault": "runtime_kill"}, {"start": 1206, "end": 1209, "fault": "sshd_down"}, {"start": 1212, "end": 1213, "fault": "runtime_kill"}, {"start": 1218, "end": 1221, "fault": "agent_down"}, {"start": 1224, "end": 1225, "fault": "service_stop"}, {"start": 1239, "end": 1242, "fault": "agent_down"}, {"start": 1246, "end": 1249, "fault": "sshd_down"}, {"start": 1252, "end": 1253, "fault": "runtime_kill"}, {"start": 1256, "end": 1257, "fault": "service_stop"}, {"start": 1270, "end": 1273, "fault": "agent_down"}, {"start": 1277, "end": 1278, "fault": "service_stop"}, {"start": 1283, "end": 1284, "fault": "runtime_kill"}, {"start": 1287, "end": 1290, "fault": "sshd_down"}, {"start": 1303, "end": 1304, "fault": "runtime_kill"}, {"start": 1307, "end": 1308, "fault": "service_stop"}, {"start": 1311, "end": 1314, "fault": "agent_down"}, {"start": 1318, "end": 1321, "fault": "sshd_down"}, {"start": 1334, "end": 1335, "fault": "service_stop"}, {"start": 1338, "end": 1341, "fault": "sshd_down"}, {"start": 1344, "end": 1347, "fault": "agent_down"}, {"start": 1351, "end": 1352, "fault": "runtime_kill"}, {"start": 1366, "end": 1367, "fault": "runtime_kill"}, {"start": 1372, "end": 1375, "fault": "sshd_down"}, {"start": 1380, "end": 1383, "fault": "agent_down"}, {"start": 1388, "end": 1389, "fault": "service_stop"}, {"start": 1403, "end": 1404, "fault": "service_stop"}, {"start": 1407, "end": 1410, "fault": "agent_down"}, {"start": 1413, "end": 1414, "fault": "runtime_kill"}, {"start": 1419, "end": 1422, "fault": "sshd_down"}, {"start": 1435, "end": 1438, "fault": "sshd_down"}, {"start": 1443, "end": 1444, "fault": "runtime_kill"}, {"start": 1447, "end": 1450, "fault": "agent_down"}, {"start": 1455, "end": 1456, "fault": "service_stop"}, {"start": 1471, "end": 1474, "fault": "agent_down"}, {"start": 1477, "end": 1480, "fault": "sshd_down"}, {"start": 1484, "end": 1485, "fault": "runtime_kill"}, {"start": 1489, "end": 1490, "fault": "service_stop"}, {"start": 1505, "end": 1506, "fault": "service_stop"}, {"start": 1510, "end": 1513, "fault": "agent_down"}, {"start": 1516, "end": 1519, "fault": "sshd_down"}, {"start": 1523, "end": 1524, "fault": "runtime_kill"}, {"start": 1537, "end": 1538, "fault": "service_stop"}, {"start": 1542, "end": 1545, "fault": "sshd_down"}, {"start": 1550, "end": 1553, "fault": "agent_down"}, {"start": 1557, "end": 1558, "fault": "runtime_kill"}, {"start": 1571, "end": 1574, "fault": "sshd_down"}, {"start": 1578, "end": 1579, "fault": "service_stop"}, {"start": 1582, "end": 1585, "fault": "agent_down"}, {"start": 1589, "end": 1590, "fault": "runtime_kill"}, {"start": 1605, "end": 1606, "fault": "service_stop"}, {"start": 1611, "end": 1612, "fault": "runtime_kill"}, {"start": 1616, "end": 1619, "fault": "sshd_down"}, {"start": 1624, "end": 1627, "fault": "agent_down"}, {"start": 1640, "end": 1643, "fault": "agent_down"}, {"start": 1648, "end": 1649, "fault": "service_stop"}, {"start": 1653, "end": 1656, "fault": "sshd_down"}, {"start": 1659, "end": 1660, "fault": "runtime_kill"}, {"start": 1674, "end": 1677, "fault": "agent_down"}, {"start": 1682, "end": 1683, "fault": "runtime_kill"}, {"start": 1686, "end": 1687, "fault": "service_stop"}, {"start": 1690, "end": 1693, "fault": "sshd_down"}, {"start": 1708, "end": 1709, "fault": "runtime_kill"}, {"start": 1713, "end": 1716, "fault": "sshd_down"}, {"start": 1720, "end": 1723, "fault": "agent_down"}, {"start": 1728, "end": 1729, "fault": "service_stop"}, {"start": 1743, "end": 1744, "fault": "runtime_kill"}, {"start": 1747, "end": 1750, "fault": "agent_down"}, {"start": 1753, "end": 1754, "fault": "service_stop"}, {"start": 1757, "end": 1760, "fault": "sshd_down"}, {"start": 1773, "end": 1776, "fault": "agent_down"}, {"start": 1781, "end": 1782, "fault": "runtime_kill"}, {"start": 1787, "end": 1790, "fault": "sshd_down"}, {"start": 1795, "end": 1796, "fault": "service_stop"}, {"start": 1811, "end": 1814, "fault": "sshd_down"}, {"start": 1818, "end": 1821, "fault": "agent_down"}, {"start": 1826, "end": 1827, "fault": "runtime_kill"}, {"start": 1830, "end": 1831, "fault": "service_stop"}, {"start": 1845, "end": 1846, "fault": "service_stop"}, {"start": 1850, "end": 1853, "fault": "sshd_down"}, {"start": 1857, "end": 1858, "fault": "runtime_kill"}, {"start": 1863, "end": 1866, "fault": "agent_down"}, {"start": 1879, "end": 1882, "fault": "sshd_down"}, {"start": 1886, "end": 1887, "fault": "service_stop"}, {"start": 1892, "end": 1893, "fault": "runtime_kill"}, {"start": 1896, "end": 1899, "fault": "agent_down"}, {"start": 1913, "end": 1916, "fault": "sshd_down"}, {"start": 1921, "end": 1924, "fault": "agent_down"}, {"start": 1928, "end": 1929, "fault": "runtime_kill"}, {"start": 1934, "end": 1935, "fault": "service_stop"}, {"start": 1949, "end": 1950, "fault": "service_stop"}, {"start": 1953, "end": 1956, "fault": "agent_down"}, {"start": 1959, "end": 1960, "fault": "runtime_kill"}, {"start": 1963, "end": 1966, "fault": "sshd_down"}, {"start": 1981, "end": 1984, "fault": "agent_down"}, {"start": 1988, "end": 1989, "fault": "runtime_kill"}, {"start": 1993, "end": 1996, "fault": "sshd_down"}, {"start": 1999, "end": 2000, "fault": "service_stop"}, {"start": 2014, "end": 2015, "fault": "runtime_kill"}, {"start": 2020, "end": 2021, "fault": "service_stop"}, {"start": 2024, "end": 2027, "fault": "sshd_down"}, {"start": 2032, "end": 2035, "fault": "agent_down"}, {"start": 2050, "end": 2051, "fault": "runtime_kill"}, {"start": 2055, "end": 2056, "fault": "service_stop"}, {"start": 2060, "end": 2063, "fault": "sshd_down"}, {"start": 2068, "end": 2071, "fault": "agent_down"}, {"start": 2084, "end": 2085, "fault": "runtime_kill"}, {"start": 2088, "end": 2091, "fault": "agent_down"}, {"start": 2094, "end": 2095, "fault": "service_stop"}, {"start": 2098, "end": 2101, "fault": "sshd_down"}, {"start": 2115, "end": 2116, "fault": "runtime_kill"}, {"start": 2121, "end": 2124, "fault": "sshd_down"}, {"start": 2128, "end": 2131, "fault": "agent_down"}, {"start": 2134, "end": 2135, "fault": "service_stop"}, {"start": 2148, "end": 2149, "fault": "runtime_kill"}, {"start": 2152, "end": 2155, "fault": "agent_down"}, {"start": 2160, "end": 2163, "fault": "sshd_down"}, {"start": 2166, "end": 2167, "fault": "service_stop"}, {"start": 2181, "end": 2182, "fault": "runtime_kill"}, {"start": 2187, "end": 2190, "fault": "sshd_down"}, {"start": 2193, "end": 2196, "fault": "agent_down"}, {"start": 2200, "end": 2201, "fault": "service_stop"}, {"start": 2216, "end": 2217, "fault": "runtime_kill"}, {"start": 2222, "end": 2225, "fault": "agent_down"}, {"start": 2230, "end": 2233, "fault": "sshd_down"}, {"start": 2237, "end": 2238, "fault": "service_stop"}, {"start": 2252, "end": 2255, "fault": "sshd_down"}, {"start": 2260, "end": 2263, "fault": "agent_down"}, {"start": 2267, "end": 2268, "fault": "runtime_kill"}, {"start": 2273, "end": 2274, "fault": "service_stop"}, {"start": 2287, "end": 2288, "fault": "service_stop"}, {"start": 2292, "end": 2295, "fault": "agent_down"}, {"start": 2298, "end": 2299, "fault": "runtime_kill"}, {"start": 2303, "end": 2306, "fault": "sshd_down"}, {"start": 2321, "end": 2324, "fault": "sshd_down"}, {"start": 2329, "end": 2330, "fault": "service_stop"}, {"start": 2333, "end": 2334, "fault": "runtime_kill"}, {"start": 2339, "end": 2342, "fault": "agent_down"}, {"start": 2355, "end": 2358, "fault": "sshd_down"}, {"start": 2362, "end": 2365, "fault": "agent_down"}, {"start": 2369, "end": 2370, "fault": "service_stop"}, {"start": 2375, "end": 2376, "fault": "runtime_kill"}, {"start": 2391, "end": 2392, "fault": "runtime_kill"}, {"start": 2396, "end": 2397, "fault": "service_stop"}, {"start": 2401, "end": 2404, "fault": "sshd_down"}, {"start": 2407, "end": 2410, "fault": "agent_down"}, {"start": 2425, "end": 2426, "fault": "service_stop"}, {"start": 2430, "end": 2431, "fault": "runtime_kill"}, {"start": 2436, "end": 2439, "fault": "agent_down"}, {"start": 2443, "end": 2446, "fault": "sshd_down"}, {"start": 2461, "end": 2462, "fault": "runtime_kill"}, {"start": 2465, "end": 2466, "fault": "service_stop"}, {"start": 2470, "end": 2473, "fault": "sshd_down"}, {"start": 2477, "end": 2480, "fault": "agent_down"}, {"start": 2495, "end": 2498, "fault": "sshd_down"}, {"start": 2503, "end": 2504, "fault": "runtime_kill"}, {"start": 2507, "end": 2510, "fault": "agent_down"}, {"start": 2513, "end": 2514, "fault": "service_stop"}, {"start": 2527, "end": 2528, "fault": "service_stop"}, {"start": 2531, "end": 2534, "fault": "sshd_down"}, {"start": 2538, "end": 2541, "fault": "agent_down"}, {"start": 2544, "end": 2545, "fault": "runtime_kill"}, {"start": 2560, "end": 2561, "fault": "runtime_kill"}, {"start": 2564, "end": 2567, "fault": "agent_down"}, {"start": 2570, "end": 2573, "fault": "sshd_down"}, {"start": 2577, "end": 2578, "fault": "service_stop"}, {"start": 2593, "end": 2594, "fault": "service_stop"}, {"start": 2599, "end": 2602, "fault": "sshd_down"}, {"start": 2607, "end": 2610, "fault": "agent_down"}, {"start": 2615, "end": 2616, "fault": "runtime_kill"}, {"start": 2630, "end": 2631, "fault": "service_stop"}, {"start": 2635, "end": 2636, "fault": "runtime_kill"}, {"start": 2639, "end": 2642, "fault": "sshd_down"}, {"start": 2646, "end": 2649, "fault": "agent_down"}, {"start": 2663, "end": 2664, "fault": "runtime_kill"}, {"start": 2667, "end": 2668, "fault": "service_stop"}, {"start": 2672, "end": 2675, "fault": "agent_down"}, {"start": 2680, "end": 2683, "fault": "sshd_down"}, {"start": 2698, "end": 2701, "fault": "agent_down"}, {"start": 2706, "end": 2707, "fault": "service_stop"}, {"start": 2711, "end": 2712, "fault": "runtime_kill"}, {"start": 2715, "end": 2718, "fault": "sshd_down"}, {"start": 2732, "end": 2733, "fault": "service_stop"}, {"start": 2736, "end": 2739, "fault": "agent_down"}, {"start": 2743, "end": 2744, "fault": "runtime_kill"}, {"start": 2747, "end": 2750, "fault": "sshd_down"}, {"start": 2764, "end": 2767, "fault": "agent_down"}, {"start": 2770, "end": 2771, "fault": "service_stop"}, {"start": 2776, "end": 2779, "fault": "sshd_down"}, {"start": 2783, "end": 2784, "fault": "runtime_kill"}, {"start": 2799, "end": 2800, "fault": "runtime_kill"}, {"start": 2804, "end": 2807, "fault": "sshd_down"}, {"start": 2811, "end": 2814, "fault": "agent_down"}, {"start": 2819, "end": 2820, "fault": "service_stop"}, {"start": 2834, "end": 2835, "fault": "service_stop"}, {"start": 2840, "end": 2843, "fault": "agent_down"}, {"start": 2846, "end": 2847, "fault": "runtime_kill"}, {"start": 2852, "end": 2855, "fault": "sshd_down"}, {"start": 2868, "end": 2869, "fault": "service_stop"}, {"start": 2874, "end": 2877, "fault": "agent_down"}, {"start": 2881, "end": 2884, "fault": "sshd_down"}, {"start": 2888, "end": 2889, "fault": "runtime_kill"}, {"start": 2902, "end": 2905, "fault": "agent_down"}, {"start": 2909, "end": 2910, "fault": "service_stop"}, {"start": 2914, "end": 2915, "fault": "runtime_kill"}, {"start": 2919, "end": 2922, "fault": "sshd_down"}, {"start": 2936, "end": 2937, "fault": "runtime_kill"}, {"start": 2941, "end": 2944, "fault": "sshd_down"}, {"start": 2949, "end": 2952, "fault": "agent_down"}, {"start": 2956, "end": 2957, "fault": "service_stop"}, {"start": 2972, "end": 2975, "fault": "agent_down"}, {"start": 2980, "end": 2983, "fault": "sshd_down"}, {"start": 2987, "end": 2988, "fault": "service_stop"}, {"start": 2993, "end": 2994, "fault": "runtime_kill"}, {"start": 3009, "end": 3012, "fault": "agent_down"}, {"start": 3015, "end": 3018, "fault": "sshd_down"}, {"start": 3023, "end": 3024, "fault": "service_stop"}, {"start": 3029, "end": 3030, "fault": "runtime_kill"}, {"start": 3043, "end": 3046, "fault": "agent_down"}, {"start": 3049, "end": 3052, "fault": "sshd_down"}, {"start": 3056, "end": 3057, "fault": "service_stop"}, {"start": 3060, "end": 3061, "fault": "runtime_kill"}, {"start": 3075, "end": 3078, "fault": "agent_down"}, {"start": 3083, "end": 3084, "fault": "service_stop"}, {"start": 3088, "end": 3091, "fault": "sshd_down"}, {"start": 3094, "end": 3095, "fault": "runtime_kill"}, {"start": 3108, "end": 3109, "fault": "runtime_kill"}, {"start": 3112, "end": 3115, "fault": "agent_down"}, {"start": 3120, "end": 3123, "fault": "sshd_down"}, {"start": 3126, "end": 3127, "fault": "service_stop"}, {"start": 3140, "end": 3141, "fault": "runtime_kill"}, {"start": 3146, "end": 3147, "fault": "service_stop"}, {"start": 3151, "end": 3154, "fault": "agent_down"}, {"start": 3158, "end": 3161, "fault": "sshd_down"}, {"start": 3176, "end": 3177, "fault": "service_stop"}, {"start": 3182, "end": 3183, "fault": "runtime_kill"}, {"start": 3188, "end": 3191, "fault": "agent_down"}, {"start": 3196, "end": 3199, "fault": "sshd_down"}, {"start": 3212, "end": 3215, "fault": "sshd_down"}, {"start": 3219, "end": 3222, "fault": "agent_down"}, {"start": 3225, "end": 3226, "fault": "service_stop"}, {"start": 3229, "end": 3230, "fault": "runtime_kill"}, {"start": 3244, "end": 3247, "fault": "sshd_down"}, {"start": 3250, "end": 3251, "fault": "service_stop"}, {"start": 3255, "end": 3258, "fault": "agent_down"}, {"start": 3263, "end": 3264, "fault": "runtime_kill"}, {"start": 3278, "end": 3279, "fault": "service_stop"}, {"start": 3284, "end": 3285, "fault": "runtime_kill"}, {"start": 3288, "end": 3291, "fault": "sshd_down"}, {"start": 3296, "end": 3299, "fault": "agent_down"}, {"start": 3314, "end": 3315, "fault": "runtime_kill"}, {"start": 3318, "end": 3321, "fault": "agent_down"}, {"start": 3324, "end": 3327, "fault": "sshd_down"}, {"start": 3331, "end": 3332, "fault": "service_stop"}, {"start": 3346, "end": 3349, "fault": "sshd_down"}, {"start": 3354, "end": 3355, "fault": "service_stop"}, {"start": 3358, "end": 3359, "fault": "runtime_kill"}, {"start": 3362, "end": 3365, "fault": "agent_down"}, {"start": 3378, "end": 3381, "fault": "agent_down"}, {"start": 3386, "end": 3387, "fault": "service_stop"}, {"start": 3390, "end": 3391, "fault": "runtime_kill"}, {"start": 3395, "end": 3398, "fault": "sshd_down"}, {"start": 3411, "end": 3412, "fault": "runtime_kill"}, {"start": 3416, "end": 3419, "fault": "agent_down"}, {"start": 3423, "end": 3424, "fault": "service_stop"}, {"start": 3427, "end": 3430, "fault": "sshd_down"}, {"start": 3444, "end": 3445, "fault": "runtime_kill"}, {"start": 3449, "end": 3450, "fault": "service_stop"}, {"start": 3455, "end": 3458, "fault": "sshd_down"}, {"start": 3462, "end": 3465, "fault": "agent_down"}, {"start": 3478, "end": 3481, "fault": "agent_down"}, {"start": 3484, "end": 3487, "fault": "sshd_down"}, {"start": 3492, "end": 3493, "fault": "service_stop"}, {"start": 3498, "end": 3499, "fault": "runtime_kill"}, {"start": 3513, "end": 3514, "fault": "service_stop"}, {"start": 3519, "end": 3522, "fault": "sshd_down"}, {"start": 3526, "end": 3529, "fault": "agent_down"}, {"start": 3533, "end": 3534, "fault": "runtime_kill"}, {"start": 3547, "end": 3548, "fault": "service_stop"}, {"start": 3551, "end": 3552, "fault": "runtime_kill"}, {"start": 3556, "end": 3559, "fault": "sshd_down"}, {"start": 3564, "end": 3567, "fault": "agent_down"}, {"start": 3580, "end": 3581, "fault": "runtime_kill"}, {"start": 3586, "end": 3587, "fault": "service_stop"}, {"start": 3592, "end": 3595, "fault": "sshd_down"}, {"start": 3600, "end": 3603, "fault": "agent_down"}, {"start": 3616, "end": 3617, "fault": "runtime_kill"}, {"start": 3620, "end": 3623, "fault": "agent_down"}, {"start": 3627, "end": 3630, "fault": "sshd_down"}, {"start": 3634, "end": 3635, "fault": "service_stop"}, {"start": 3650, "end": 3651, "fault": "runtime_kill"}, {"start": 3654, "end": 3655, "fault": "service_stop"}, {"start": 3659, "end": 3662, "fault": "agent_down"}, {"start": 3665, "end": 3668, "fault": "sshd_down"}, {"start": 3682, "end": 3685, "fault": "sshd_down"}, {"start": 3690, "end": 3691, "fault": "service_stop"}, {"start": 3696, "end": 3697, "fault": "runtime_kill"}, {"start": 3700, "end": 3703, "fault": "agent_down"}, {"start": 3716, "end": 3717, "fault": "service_stop"}, {"start": 3722, "end": 3725, "fault": "sshd_down"}, {"start": 3730, "end": 3733, "fault": "agent_down"}, {"start": 3736, "end": 3737, "fault": "runtime_kill"}, {"start": 3751, "end": 3754, "fault": "sshd_down"}, {"start": 3758, "end": 3761, "fault": "agent_down"}, {"start": 3765, "end": 3766, "fault": "service_stop"}, {"start": 3769, "end": 3770, "fault": "runtime_kill"}, {"start": 3785, "end": 3788, "fault": "sshd_down"}, {"start": 3793, "end": 3794, "fault": "runtime_kill"}, {"start": 3799, "end": 3800, "fault": "service_stop"}, {"start": 3803, "end": 3806, "fault": "agent_down"}, {"start": 3821, "end": 3822, "fault": "runtime_kill"}, {"start": 3826, "end": 3829, "fault": "agent_down"}, {"start": 3834, "end": 3835, "fault": "service_stop"}, {"start": 3838, "end": 3841, "fault": "sshd_down"}, {"start": 3856, "end": 3857, "fault": "service_stop"}, {"start": 3860, "end": 3861, "fault": "runtime_kill"}, {"start": 3866, "end": 3869, "fault": "sshd_down"}, {"start": 3872, "end": 3875, "fault": "agent_down"}, {"start": 3890, "end": 3893, "fault": "sshd_down"}, {"start": 3897, "end": 3898, "fault": "service_stop"}, {"start": 3901, "end": 3902, "fault": "runtime_kill"}, {"start": 3907, "end": 3910, "fault": "agent_down"}, {"start": 3925, "end": 3926, "fault": "runtime_kill"}, {"start": 3931, "end": 3932, "fault": "service_stop"}, {"start": 3937, "end": 3940, "fault": "sshd_down"}, {"start": 3945, "end": 3948, "fault": "agent_down"}, {"start": 3961, "end": 3964, "fault": "sshd_down"}, {"start": 3968, "end": 3969, "fault": "runtime_kill"}, {"start": 3974, "end": 3977, "fault": "agent_down"}, {"start": 3980, "end": 3981, "fault": "service_stop"}, {"start": 3994, "end": 3995, "fault": "service_stop"}, {"start": 3999, "end": 4002, "fault": "sshd_down"}, {"start": 4005, "end": 4006, "fault": "runtime_kill"}, {"start": 4011, "end": 4014, "fault": "agent_down"}, {"start": 4028, "end": 4029, "fault": "service_stop"}, {"start": 4034, "end": 4037, "fault": "sshd_down"}, {"start": 4040, "end": 4041, "fault": "runtime_kill"}, {"start": 4046, "end": 4049, "fault": "agent_down"}, {"start": 4063, "end": 4066, "fault": "sshd_down"}, {"start": 4069, "end": 4072, "fault": "agent_down"}, {"start": 4075, "end": 4076, "fault": "runtime_kill"}, {"start": 4081, "end": 4082, "fault": "service_stop"}, {"start": 4096, "end": 4099, "fault": "agent_down"}, {"start": 4102, "end": 4103, "fault": "runtime_kill"}, {"start": 4108, "end": 4109, "fault": "service_stop"}, {"start": 4112, "end": 4115, "fault": "sshd_down"}, {"start": 4128, "end": 4131, "fault": "agent_down"}, {"start": 4136, "end": 4137, "fault": "service_stop"}, {"start": 4141, "end": 4144, "fault": "sshd_down"}, {"start": 4148, "end": 4149, "fault": "runtime_kill"}, {"start": 4162, "end": 4165, "fault": "sshd_down"}, {"start": 4169, "end": 4172, "fault": "agent_down"}, {"start": 4175, "end": 4176, "fault": "runtime_kill"}, {"start": 4181, "end": 4182, "fault": "service_stop"}, {"start": 4195, "end": 4198, "fault": "agent_down"}, {"start": 4203, "end": 4204, "fault": "service_stop"}, {"start": 4209, "end": 4212, "fault": "sshd_down"}, {"start": 4216, "end": 4217, "fault": "runtime_kill"}, {"start": 4231, "end": 4234, "fault": "agent_down"}, {"start": 4237, "end": 4238, "fault": "service_stop"}, {"start": 4241, "end": 4242, "fault": "runtime_kill"}, {"start": 4245, "end": 4248, "fault": "sshd_down"}, {"start": 4261, "end": 4264, "fault": "sshd_down"}, {"start": 4268, "end": 4271, "fault": "agent_down"}, {"start": 4275, "end": 4276, "fault": "service_stop"}, {"start": 4280, "end": 4281, "fault": "runtime_kill"}, {"start": 4294, "end": 4295, "fault": "service_stop"}, {"start": 4298, "end": 4299, "fault": "runtime_kill"}, {"start": 4303, "end": 4306, "fault": "sshd_down"}, {"start": 4309, "end": 4312, "fault": "agent_down"}]}
+{"t": 720.0, "at": "2026-12-06T07:29:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 780.0, "at": "2026-12-06T07:30:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 780.01, "at": "2026-12-06T07:30:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 960.0, "at": "2026-12-06T07:33:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 1020.0, "at": "2026-12-06T07:34:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 1020.01, "at": "2026-12-06T07:34:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 1200.0, "at": "2026-12-06T07:37:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 1380.0, "at": "2026-12-06T07:40:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 1380.11, "at": "2026-12-06T07:40:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 1680.01, "at": "2026-12-06T07:45:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 1860.01, "at": "2026-12-06T07:48:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 2700.01, "at": "2026-12-06T08:02:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 2760.01, "at": "2026-12-06T08:03:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 2760.01, "at": "2026-12-06T08:03:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 3060.01, "at": "2026-12-06T08:08:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 3120.01, "at": "2026-12-06T08:09:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 3120.01, "at": "2026-12-06T08:09:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 3360.01, "at": "2026-12-06T08:13:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 3540.01, "at": "2026-12-06T08:16:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 3540.12, "at": "2026-12-06T08:16:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 3840.01, "at": "2026-12-06T08:21:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 4020.01, "at": "2026-12-06T08:24:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 4860.02, "at": "2026-12-06T08:38:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 4920.02, "at": "2026-12-06T08:39:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 4920.02, "at": "2026-12-06T08:39:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 5100.02, "at": "2026-12-06T08:42:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 5280.02, "at": "2026-12-06T08:45:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 5520.02, "at": "2026-12-06T08:49:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 5580.02, "at": "2026-12-06T08:50:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 5580.02, "at": "2026-12-06T08:50:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 5880.02, "at": "2026-12-06T08:55:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 6060.02, "at": "2026-12-06T08:58:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 6060.13, "at": "2026-12-06T08:58:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 6900.02, "at": "2026-12-06T09:12:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 6960.02, "at": "2026-12-06T09:13:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 6960.03, "at": "2026-12-06T09:13:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 7200.02, "at": "2026-12-06T09:17:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 7380.02, "at": "2026-12-06T09:20:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 7620.02, "at": "2026-12-06T09:24:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 7680.02, "at": "2026-12-06T09:25:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 7680.03, "at": "2026-12-06T09:25:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 7920.03, "at": "2026-12-06T09:29:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 8100.03, "at": "2026-12-06T09:32:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 8100.13, "at": "2026-12-06T09:32:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 8940.03, "at": "2026-12-06T09:46:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 9000.03, "at": "2026-12-06T09:47:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 9000.03, "at": "2026-12-06T09:47:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 9240.03, "at": "2026-12-06T09:51:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 9300.03, "at": "2026-12-06T09:52:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 9300.03, "at": "2026-12-06T09:52:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 9480.03, "at": "2026-12-06T09:55:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 9660.03, "at": "2026-12-06T09:58:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 9660.14, "at": "2026-12-06T09:58:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 9960.03, "at": "2026-12-06T10:03:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 10140.03, "at": "2026-12-06T10:06:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 11040.04, "at": "2026-12-06T10:21:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 11220.04, "at": "2026-12-06T10:24:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 11520.04, "at": "2026-12-06T10:29:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 11580.04, "at": "2026-12-06T10:30:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 11580.04, "at": "2026-12-06T10:30:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 11760.04, "at": "2026-12-06T10:33:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 11820.04, "at": "2026-12-06T10:34:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 11820.04, "at": "2026-12-06T10:34:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 12060.04, "at": "2026-12-06T10:38:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 12240.04, "at": "2026-12-06T10:41:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 12240.15, "at": "2026-12-06T10:41:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 13020.04, "at": "2026-12-06T10:54:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 13080.04, "at": "2026-12-06T10:55:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 13080.04, "at": "2026-12-06T10:55:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 13380.04, "at": "2026-12-06T11:00:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 13560.04, "at": "2026-12-06T11:03:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 13560.15, "at": "2026-12-06T11:03:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 13740.04, "at": "2026-12-06T11:06:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 13920.04, "at": "2026-12-06T11:09:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 14100.04, "at": "2026-12-06T11:12:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 14160.04, "at": "2026-12-06T11:13:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 14160.05, "at": "2026-12-06T11:13:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 14940.05, "at": "2026-12-06T11:26:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 15000.05, "at": "2026-12-06T11:27:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 15000.05, "at": "2026-12-06T11:27:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 15180.05, "at": "2026-12-06T11:30:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 15360.05, "at": "2026-12-06T11:33:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 15360.16, "at": "2026-12-06T11:33:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 15600.05, "at": "2026-12-06T11:37:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 15660.05, "at": "2026-12-06T11:38:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 15660.05, "at": "2026-12-06T11:38:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 15840.05, "at": "2026-12-06T11:41:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 16020.05, "at": "2026-12-06T11:44:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 16860.05, "at": "2026-12-06T11:58:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 16920.05, "at": "2026-12-06T11:59:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 16920.06, "at": "2026-12-06T11:59:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 17160.05, "at": "2026-12-06T12:03:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 17340.05, "at": "2026-12-06T12:06:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 17340.16, "at": "2026-12-06T12:06:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 17580.06, "at": "2026-12-06T12:10:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 17640.06, "at": "2026-12-06T12:11:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 17640.06, "at": "2026-12-06T12:11:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 17940.06, "at": "2026-12-06T12:16:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 18120.06, "at": "2026-12-06T12:19:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 18960.06, "at": "2026-12-06T12:33:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 19020.06, "at": "2026-12-06T12:34:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 19020.06, "at": "2026-12-06T12:34:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 19200.06, "at": "2026-12-06T12:37:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 19380.06, "at": "2026-12-06T12:40:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 19560.06, "at": "2026-12-06T12:43:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 19620.06, "at": "2026-12-06T12:44:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 19620.07, "at": "2026-12-06T12:44:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 19800.06, "at": "2026-12-06T12:47:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 19980.06, "at": "2026-12-06T12:50:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 19980.17, "at": "2026-12-06T12:50:02Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 20820.07, "at": "2026-12-06T13:04:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 21000.07, "at": "2026-12-06T13:07:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 21000.17, "at": "2026-12-06T13:07:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 21300.07, "at": "2026-12-06T13:12:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 21360.07, "at": "2026-12-06T13:13:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 21360.07, "at": "2026-12-06T13:13:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 21600.07, "at": "2026-12-06T13:17:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 21780.07, "at": "2026-12-06T13:20:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 22020.07, "at": "2026-12-06T13:24:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 22080.07, "at": "2026-12-06T13:25:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 22080.07, "at": "2026-12-06T13:25:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 22980.07, "at": "2026-12-06T13:40:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 23160.07, "at": "2026-12-06T13:43:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 23160.18, "at": "2026-12-06T13:43:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 23340.07, "at": "2026-12-06T13:46:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 23400.07, "at": "2026-12-06T13:47:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 23400.08, "at": "2026-12-06T13:47:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 23700.07, "at": "2026-12-06T13:52:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 23760.07, "at": "2026-12-06T13:53:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 23760.08, "at": "2026-12-06T13:53:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 24000.08, "at": "2026-12-06T13:57:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 24180.08, "at": "2026-12-06T14:00:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 25020.08, "at": "2026-12-06T14:14:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 25200.08, "at": "2026-12-06T14:17:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 25200.19, "at": "2026-12-06T14:17:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 25440.08, "at": "2026-12-06T14:21:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 25500.08, "at": "2026-12-06T14:22:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 25500.08, "at": "2026-12-06T14:22:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 25680.08, "at": "2026-12-06T14:25:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 25860.08, "at": "2026-12-06T14:28:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 26160.08, "at": "2026-12-06T14:33:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 26220.08, "at": "2026-12-06T14:34:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 26220.09, "at": "2026-12-06T14:34:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 27060.09, "at": "2026-12-06T14:48:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 27240.09, "at": "2026-12-06T14:51:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 27540.09, "at": "2026-12-06T14:56:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 27720.09, "at": "2026-12-06T14:59:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 27720.2, "at": "2026-12-06T14:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 27960.09, "at": "2026-12-06T15:03:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 28020.09, "at": "2026-12-06T15:04:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 28020.09, "at": "2026-12-06T15:04:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 28200.09, "at": "2026-12-06T15:07:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 28260.09, "at": "2026-12-06T15:08:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 28260.09, "at": "2026-12-06T15:08:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 29040.09, "at": "2026-12-06T15:21:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 29220.09, "at": "2026-12-06T15:24:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 29460.09, "at": "2026-12-06T15:28:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 29520.09, "at": "2026-12-06T15:29:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 29520.1, "at": "2026-12-06T15:29:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 29820.09, "at": "2026-12-06T15:34:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 29880.09, "at": "2026-12-06T15:35:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 29880.1, "at": "2026-12-06T15:35:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 30120.09, "at": "2026-12-06T15:39:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 30300.09, "at": "2026-12-06T15:42:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 30300.2, "at": "2026-12-06T15:42:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 31140.1, "at": "2026-12-06T15:56:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 31320.1, "at": "2026-12-06T15:59:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 31500.1, "at": "2026-12-06T16:02:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 31560.1, "at": "2026-12-06T16:03:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 31560.1, "at": "2026-12-06T16:03:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 31740.1, "at": "2026-12-06T16:06:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 31800.1, "at": "2026-12-06T16:07:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 31800.1, "at": "2026-12-06T16:07:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 32040.1, "at": "2026-12-06T16:11:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 32220.1, "at": "2026-12-06T16:14:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 32220.21, "at": "2026-12-06T16:14:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 33120.1, "at": "2026-12-06T16:29:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 33180.1, "at": "2026-12-06T16:30:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 33180.11, "at": "2026-12-06T16:30:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 33360.1, "at": "2026-12-06T16:33:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 33540.11, "at": "2026-12-06T16:36:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 33540.21, "at": "2026-12-06T16:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 33720.11, "at": "2026-12-06T16:39:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 33780.11, "at": "2026-12-06T16:40:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 33780.11, "at": "2026-12-06T16:40:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 33960.11, "at": "2026-12-06T16:43:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 34140.11, "at": "2026-12-06T16:46:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 34920.11, "at": "2026-12-06T16:59:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 35100.11, "at": "2026-12-06T17:02:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 35400.11, "at": "2026-12-06T17:07:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 35580.11, "at": "2026-12-06T17:10:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 35580.22, "at": "2026-12-06T17:10:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 35880.11, "at": "2026-12-06T17:15:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 35940.11, "at": "2026-12-06T17:16:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 35940.12, "at": "2026-12-06T17:16:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 36180.11, "at": "2026-12-06T17:20:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 36240.11, "at": "2026-12-06T17:21:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 36240.12, "at": "2026-12-06T17:21:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 37140.12, "at": "2026-12-06T17:36:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 37320.12, "at": "2026-12-06T17:39:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 37320.23, "at": "2026-12-06T17:39:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 37500.12, "at": "2026-12-06T17:42:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 37560.12, "at": "2026-12-06T17:43:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 37560.12, "at": "2026-12-06T17:43:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 37800.12, "at": "2026-12-06T17:47:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 37980.12, "at": "2026-12-06T17:50:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 38280.12, "at": "2026-12-06T17:55:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 38340.12, "at": "2026-12-06T17:56:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 38340.12, "at": "2026-12-06T17:56:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 39240.12, "at": "2026-12-06T18:11:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 39300.12, "at": "2026-12-06T18:12:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 39300.13, "at": "2026-12-06T18:12:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 39480.12, "at": "2026-12-06T18:15:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 39660.12, "at": "2026-12-06T18:18:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 39900.13, "at": "2026-12-06T18:22:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 39960.13, "at": "2026-12-06T18:23:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 39960.13, "at": "2026-12-06T18:23:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 40260.13, "at": "2026-12-06T18:28:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 40440.13, "at": "2026-12-06T18:31:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 40440.24, "at": "2026-12-06T18:31:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 41220.13, "at": "2026-12-06T18:44:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 41400.13, "at": "2026-12-06T18:47:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 41400.23, "at": "2026-12-06T18:47:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 41580.13, "at": "2026-12-06T18:50:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 41760.13, "at": "2026-12-06T18:53:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 41940.13, "at": "2026-12-06T18:56:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 42000.13, "at": "2026-12-06T18:57:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 42000.14, "at": "2026-12-06T18:57:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 42240.13, "at": "2026-12-06T19:01:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 42300.13, "at": "2026-12-06T19:02:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 42300.14, "at": "2026-12-06T19:02:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 43140.14, "at": "2026-12-06T19:16:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 43200.14, "at": "2026-12-06T19:17:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 43200.14, "at": "2026-12-06T19:17:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 43500.14, "at": "2026-12-06T19:22:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 43680.14, "at": "2026-12-06T19:25:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 43680.24, "at": "2026-12-06T19:25:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 43980.14, "at": "2026-12-06T19:30:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 44160.14, "at": "2026-12-06T19:33:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 44460.14, "at": "2026-12-06T19:38:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 44520.14, "at": "2026-12-06T19:39:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 44520.14, "at": "2026-12-06T19:39:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 45420.14, "at": "2026-12-06T19:54:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 45480.14, "at": "2026-12-06T19:55:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 45480.15, "at": "2026-12-06T19:55:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 45720.14, "at": "2026-12-06T19:59:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 45780.14, "at": "2026-12-06T20:00:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 45780.15, "at": "2026-12-06T20:00:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 45960.14, "at": "2026-12-06T20:03:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 46140.15, "at": "2026-12-06T20:06:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 46380.15, "at": "2026-12-06T20:10:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 46560.15, "at": "2026-12-06T20:13:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 46560.26, "at": "2026-12-06T20:13:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 47460.15, "at": "2026-12-06T20:28:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 47520.15, "at": "2026-12-06T20:29:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 47520.15, "at": "2026-12-06T20:29:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 47820.15, "at": "2026-12-06T20:34:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 48000.15, "at": "2026-12-06T20:37:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 48240.15, "at": "2026-12-06T20:41:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 48420.15, "at": "2026-12-06T20:44:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 48420.26, "at": "2026-12-06T20:44:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 48720.15, "at": "2026-12-06T20:49:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 48780.15, "at": "2026-12-06T20:50:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 48780.16, "at": "2026-12-06T20:50:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 49680.16, "at": "2026-12-06T21:05:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 49860.16, "at": "2026-12-06T21:08:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 50160.16, "at": "2026-12-06T21:13:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 50220.16, "at": "2026-12-06T21:14:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 50220.16, "at": "2026-12-06T21:14:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 50460.16, "at": "2026-12-06T21:18:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 50520.16, "at": "2026-12-06T21:19:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 50520.16, "at": "2026-12-06T21:19:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 50760.16, "at": "2026-12-06T21:23:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 50940.16, "at": "2026-12-06T21:26:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 50940.26, "at": "2026-12-06T21:26:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 51780.16, "at": "2026-12-06T21:40:02Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 51840.16, "at": "2026-12-06T21:41:02Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 51840.16, "at": "2026-12-06T21:41:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 52080.16, "at": "2026-12-06T21:45:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 52260.16, "at": "2026-12-06T21:48:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 52260.27, "at": "2026-12-06T21:48:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 52560.16, "at": "2026-12-06T21:53:02Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 52740.16, "at": "2026-12-06T21:56:02Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 52920.17, "at": "2026-12-06T21:59:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 52980.17, "at": "2026-12-06T22:00:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 52980.17, "at": "2026-12-06T22:00:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 53820.17, "at": "2026-12-06T22:14:02Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 54000.17, "at": "2026-12-06T22:17:02Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 54000.27, "at": "2026-12-06T22:17:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 54300.17, "at": "2026-12-06T22:22:02Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 54360.17, "at": "2026-12-06T22:23:02Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 54360.17, "at": "2026-12-06T22:23:02Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 54660.17, "at": "2026-12-06T22:28:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 54840.17, "at": "2026-12-06T22:31:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 55140.17, "at": "2026-12-06T22:36:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 55200.17, "at": "2026-12-06T22:37:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 55200.17, "at": "2026-12-06T22:37:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 56100.17, "at": "2026-12-06T22:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 56280.18, "at": "2026-12-06T22:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 56280.28, "at": "2026-12-06T22:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 56520.18, "at": "2026-12-06T22:59:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 56580.18, "at": "2026-12-06T23:00:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 56580.18, "at": "2026-12-06T23:00:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 56880.18, "at": "2026-12-06T23:05:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 56940.18, "at": "2026-12-06T23:06:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 56940.18, "at": "2026-12-06T23:06:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 57120.18, "at": "2026-12-06T23:09:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 57300.18, "at": "2026-12-06T23:12:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 58200.18, "at": "2026-12-06T23:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 58380.18, "at": "2026-12-06T23:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 58680.18, "at": "2026-12-06T23:35:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 58740.18, "at": "2026-12-06T23:36:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 58740.19, "at": "2026-12-06T23:36:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 59040.18, "at": "2026-12-06T23:41:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 59100.19, "at": "2026-12-06T23:42:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 59100.19, "at": "2026-12-06T23:42:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 59400.19, "at": "2026-12-06T23:47:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 59580.19, "at": "2026-12-06T23:50:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 59580.29, "at": "2026-12-06T23:50:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.01}
+{"t": 60420.19, "at": "2026-12-07T00:04:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 60600.19, "at": "2026-12-07T00:07:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 60600.3, "at": "2026-12-07T00:07:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 60840.19, "at": "2026-12-07T00:11:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 60900.19, "at": "2026-12-07T00:12:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 60900.19, "at": "2026-12-07T00:12:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 61080.19, "at": "2026-12-07T00:15:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 61140.19, "at": "2026-12-07T00:16:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 61140.19, "at": "2026-12-07T00:16:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 61440.19, "at": "2026-12-07T00:21:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 61620.19, "at": "2026-12-07T00:24:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 62460.19, "at": "2026-12-07T00:38:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 62640.2, "at": "2026-12-07T00:41:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 62940.2, "at": "2026-12-07T00:46:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 63120.2, "at": "2026-12-07T00:49:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 63120.3, "at": "2026-12-07T00:49:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 63360.2, "at": "2026-12-07T00:53:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 63420.2, "at": "2026-12-07T00:54:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 63420.2, "at": "2026-12-07T00:54:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 63600.2, "at": "2026-12-07T00:57:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 63660.2, "at": "2026-12-07T00:58:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 63660.2, "at": "2026-12-07T00:58:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 64500.2, "at": "2026-12-07T01:12:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 64680.2, "at": "2026-12-07T01:15:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 64680.31, "at": "2026-12-07T01:15:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 64920.2, "at": "2026-12-07T01:19:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 64980.2, "at": "2026-12-07T01:20:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 64980.21, "at": "2026-12-07T01:20:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 65220.2, "at": "2026-12-07T01:24:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 65400.2, "at": "2026-12-07T01:27:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 65580.2, "at": "2026-12-07T01:30:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 65640.2, "at": "2026-12-07T01:31:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 65640.21, "at": "2026-12-07T01:31:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 66540.21, "at": "2026-12-07T01:46:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 66720.21, "at": "2026-12-07T01:49:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 66900.21, "at": "2026-12-07T01:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 67080.21, "at": "2026-12-07T01:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 67080.32, "at": "2026-12-07T01:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 67260.21, "at": "2026-12-07T01:58:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 67320.21, "at": "2026-12-07T01:59:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 67320.21, "at": "2026-12-07T01:59:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 67620.21, "at": "2026-12-07T02:04:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 67680.21, "at": "2026-12-07T02:05:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 67680.21, "at": "2026-12-07T02:05:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 68460.21, "at": "2026-12-07T02:18:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 68520.21, "at": "2026-12-07T02:19:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 68520.21, "at": "2026-12-07T02:19:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 68700.21, "at": "2026-12-07T02:22:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 68880.21, "at": "2026-12-07T02:25:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 69060.21, "at": "2026-12-07T02:28:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 69240.21, "at": "2026-12-07T02:31:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 69240.32, "at": "2026-12-07T02:31:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 69480.21, "at": "2026-12-07T02:35:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 69540.21, "at": "2026-12-07T02:36:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 69540.22, "at": "2026-12-07T02:36:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 70380.22, "at": "2026-12-07T02:50:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 70440.22, "at": "2026-12-07T02:51:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 70440.22, "at": "2026-12-07T02:51:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 70620.22, "at": "2026-12-07T02:54:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 70800.22, "at": "2026-12-07T02:57:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 71040.22, "at": "2026-12-07T03:01:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 71220.22, "at": "2026-12-07T03:04:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 71220.33, "at": "2026-12-07T03:04:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 71460.22, "at": "2026-12-07T03:08:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 71520.22, "at": "2026-12-07T03:09:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 71520.22, "at": "2026-12-07T03:09:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 72360.22, "at": "2026-12-07T03:23:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 72540.22, "at": "2026-12-07T03:26:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 72540.56, "at": "2026-12-07T03:26:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 72720.22, "at": "2026-12-07T03:29:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 72780.22, "at": "2026-12-07T03:30:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 72780.23, "at": "2026-12-07T03:30:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 73080.23, "at": "2026-12-07T03:35:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 73260.23, "at": "2026-12-07T03:38:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 73440.23, "at": "2026-12-07T03:41:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 73500.23, "at": "2026-12-07T03:42:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 73500.23, "at": "2026-12-07T03:42:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 74340.23, "at": "2026-12-07T03:56:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 74520.23, "at": "2026-12-07T03:59:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 74760.23, "at": "2026-12-07T04:03:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 74940.23, "at": "2026-12-07T04:06:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 74940.34, "at": "2026-12-07T04:06:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 75120.23, "at": "2026-12-07T04:09:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 75180.23, "at": "2026-12-07T04:10:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 75180.24, "at": "2026-12-07T04:10:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 75360.23, "at": "2026-12-07T04:13:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 75420.23, "at": "2026-12-07T04:14:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 75420.24, "at": "2026-12-07T04:14:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 76200.24, "at": "2026-12-07T04:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 76380.24, "at": "2026-12-07T04:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 76620.24, "at": "2026-12-07T04:34:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 76680.24, "at": "2026-12-07T04:35:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 76680.24, "at": "2026-12-07T04:35:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 76980.24, "at": "2026-12-07T04:40:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 77040.24, "at": "2026-12-07T04:41:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 77040.24, "at": "2026-12-07T04:41:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 77220.24, "at": "2026-12-07T04:44:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 77400.24, "at": "2026-12-07T04:47:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 77400.35, "at": "2026-12-07T04:47:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 78180.24, "at": "2026-12-07T05:00:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 78240.24, "at": "2026-12-07T05:01:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 78240.25, "at": "2026-12-07T05:01:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 78420.24, "at": "2026-12-07T05:04:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 78480.24, "at": "2026-12-07T05:05:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 78480.25, "at": "2026-12-07T05:05:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 78660.24, "at": "2026-12-07T05:08:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 78840.24, "at": "2026-12-07T05:11:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 79080.24, "at": "2026-12-07T05:15:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 79260.25, "at": "2026-12-07T05:18:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 79260.35, "at": "2026-12-07T05:18:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 80040.25, "at": "2026-12-07T05:31:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 80100.25, "at": "2026-12-07T05:32:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 80100.25, "at": "2026-12-07T05:32:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 80280.25, "at": "2026-12-07T05:35:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 80460.25, "at": "2026-12-07T05:38:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 80460.36, "at": "2026-12-07T05:38:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 80640.25, "at": "2026-12-07T05:41:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 80820.25, "at": "2026-12-07T05:44:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 81060.25, "at": "2026-12-07T05:48:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 81120.25, "at": "2026-12-07T05:49:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 81120.25, "at": "2026-12-07T05:49:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 81960.25, "at": "2026-12-07T06:03:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 82020.25, "at": "2026-12-07T06:04:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 82020.26, "at": "2026-12-07T06:04:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 82320.26, "at": "2026-12-07T06:09:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 82500.26, "at": "2026-12-07T06:12:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 82500.36, "at": "2026-12-07T06:12:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 82800.26, "at": "2026-12-07T06:17:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 82980.26, "at": "2026-12-07T06:20:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 83280.26, "at": "2026-12-07T06:25:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 83340.26, "at": "2026-12-07T06:26:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 83340.26, "at": "2026-12-07T06:26:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 84180.26, "at": "2026-12-07T06:40:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 84240.26, "at": "2026-12-07T06:41:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 84240.27, "at": "2026-12-07T06:41:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 84420.26, "at": "2026-12-07T06:44:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 84600.26, "at": "2026-12-07T06:47:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 84780.27, "at": "2026-12-07T06:50:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 84840.27, "at": "2026-12-07T06:51:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 84840.27, "at": "2026-12-07T06:51:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 85140.27, "at": "2026-12-07T06:56:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 85320.27, "at": "2026-12-07T06:59:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 85320.37, "at": "2026-12-07T06:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 86100.27, "at": "2026-12-07T07:12:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 86280.27, "at": "2026-12-07T07:15:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 86280.38, "at": "2026-12-07T07:15:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 86580.27, "at": "2026-12-07T07:20:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 86640.27, "at": "2026-12-07T07:21:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 86640.27, "at": "2026-12-07T07:21:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 86820.27, "at": "2026-12-07T07:24:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 87000.27, "at": "2026-12-07T07:27:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 87300.27, "at": "2026-12-07T07:32:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 87360.27, "at": "2026-12-07T07:33:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 87360.28, "at": "2026-12-07T07:33:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 88260.28, "at": "2026-12-07T07:48:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 88440.28, "at": "2026-12-07T07:51:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 88620.28, "at": "2026-12-07T07:54:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 88800.28, "at": "2026-12-07T07:57:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 88800.38, "at": "2026-12-07T07:57:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 89040.28, "at": "2026-12-07T08:01:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 89100.28, "at": "2026-12-07T08:02:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 89100.28, "at": "2026-12-07T08:02:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 89340.28, "at": "2026-12-07T08:06:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 89400.28, "at": "2026-12-07T08:07:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 89400.28, "at": "2026-12-07T08:07:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 90300.28, "at": "2026-12-07T08:22:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 90360.28, "at": "2026-12-07T08:23:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 90360.29, "at": "2026-12-07T08:23:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 90600.28, "at": "2026-12-07T08:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 90780.28, "at": "2026-12-07T08:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 90960.29, "at": "2026-12-07T08:33:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 91140.29, "at": "2026-12-07T08:36:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 91140.39, "at": "2026-12-07T08:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 91380.29, "at": "2026-12-07T08:40:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 91440.29, "at": "2026-12-07T08:41:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 91440.29, "at": "2026-12-07T08:41:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 92220.29, "at": "2026-12-07T08:54:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 92280.29, "at": "2026-12-07T08:55:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 92280.29, "at": "2026-12-07T08:55:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 92520.29, "at": "2026-12-07T08:59:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 92700.29, "at": "2026-12-07T09:02:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 92700.4, "at": "2026-12-07T09:02:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 93000.29, "at": "2026-12-07T09:07:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 93180.29, "at": "2026-12-07T09:10:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 93420.29, "at": "2026-12-07T09:14:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 93480.29, "at": "2026-12-07T09:15:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 93480.3, "at": "2026-12-07T09:15:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 94260.3, "at": "2026-12-07T09:28:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 94440.3, "at": "2026-12-07T09:31:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 94440.4, "at": "2026-12-07T09:31:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 94680.3, "at": "2026-12-07T09:35:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 94740.3, "at": "2026-12-07T09:36:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 94740.3, "at": "2026-12-07T09:36:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 94920.3, "at": "2026-12-07T09:39:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 95100.3, "at": "2026-12-07T09:42:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 95340.3, "at": "2026-12-07T09:46:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 95400.3, "at": "2026-12-07T09:47:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 95400.3, "at": "2026-12-07T09:47:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 96300.3, "at": "2026-12-07T10:02:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 96360.3, "at": "2026-12-07T10:03:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 96360.31, "at": "2026-12-07T10:03:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 96660.3, "at": "2026-12-07T10:08:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 96720.3, "at": "2026-12-07T10:09:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 96720.31, "at": "2026-12-07T10:09:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 96960.3, "at": "2026-12-07T10:13:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 97140.3, "at": "2026-12-07T10:16:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 97140.41, "at": "2026-12-07T10:16:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 97440.31, "at": "2026-12-07T10:21:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 97620.31, "at": "2026-12-07T10:24:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 98400.31, "at": "2026-12-07T10:37:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 98580.31, "at": "2026-12-07T10:40:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 98880.31, "at": "2026-12-07T10:45:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 98940.31, "at": "2026-12-07T10:46:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 98940.31, "at": "2026-12-07T10:46:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 99180.31, "at": "2026-12-07T10:50:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 99360.31, "at": "2026-12-07T10:53:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 99360.42, "at": "2026-12-07T10:53:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 99540.31, "at": "2026-12-07T10:56:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 99600.31, "at": "2026-12-07T10:57:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 99600.32, "at": "2026-12-07T10:57:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 100440.32, "at": "2026-12-07T11:11:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 100620.32, "at": "2026-12-07T11:14:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 100920.32, "at": "2026-12-07T11:19:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 100980.32, "at": "2026-12-07T11:20:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 100980.32, "at": "2026-12-07T11:20:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 101160.32, "at": "2026-12-07T11:23:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 101220.32, "at": "2026-12-07T11:24:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 101220.32, "at": "2026-12-07T11:24:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 101400.32, "at": "2026-12-07T11:27:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 101580.32, "at": "2026-12-07T11:30:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 101580.42, "at": "2026-12-07T11:30:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 102480.32, "at": "2026-12-07T11:45:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 102540.32, "at": "2026-12-07T11:46:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 102540.32, "at": "2026-12-07T11:46:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 102780.32, "at": "2026-12-07T11:50:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 102960.32, "at": "2026-12-07T11:53:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 102960.43, "at": "2026-12-07T11:53:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 103200.32, "at": "2026-12-07T11:57:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 103380.32, "at": "2026-12-07T12:00:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 103680.33, "at": "2026-12-07T12:05:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 103740.33, "at": "2026-12-07T12:06:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 103740.33, "at": "2026-12-07T12:06:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 104580.33, "at": "2026-12-07T12:20:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 104640.33, "at": "2026-12-07T12:21:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 104640.33, "at": "2026-12-07T12:21:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 104820.33, "at": "2026-12-07T12:24:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 105000.33, "at": "2026-12-07T12:27:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 105180.33, "at": "2026-12-07T12:30:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 105240.33, "at": "2026-12-07T12:31:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 105240.33, "at": "2026-12-07T12:31:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 105420.33, "at": "2026-12-07T12:34:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 105600.33, "at": "2026-12-07T12:37:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 105600.44, "at": "2026-12-07T12:37:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 106380.33, "at": "2026-12-07T12:50:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 106560.33, "at": "2026-12-07T12:53:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 106860.34, "at": "2026-12-07T12:58:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 106920.34, "at": "2026-12-07T12:59:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 106920.34, "at": "2026-12-07T12:59:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 107220.34, "at": "2026-12-07T13:04:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 107400.34, "at": "2026-12-07T13:07:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 107400.44, "at": "2026-12-07T13:07:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 107700.34, "at": "2026-12-07T13:12:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 107760.34, "at": "2026-12-07T13:13:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 107760.34, "at": "2026-12-07T13:13:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 108660.34, "at": "2026-12-07T13:28:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 108840.34, "at": "2026-12-07T13:31:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 108840.45, "at": "2026-12-07T13:31:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 109080.34, "at": "2026-12-07T13:35:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 109260.34, "at": "2026-12-07T13:38:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 109560.34, "at": "2026-12-07T13:43:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 109620.34, "at": "2026-12-07T13:44:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 109620.35, "at": "2026-12-07T13:44:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 109800.34, "at": "2026-12-07T13:47:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 109860.34, "at": "2026-12-07T13:48:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 109860.35, "at": "2026-12-07T13:48:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 110700.35, "at": "2026-12-07T14:02:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 110760.35, "at": "2026-12-07T14:03:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 110760.35, "at": "2026-12-07T14:03:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 111000.35, "at": "2026-12-07T14:07:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 111180.35, "at": "2026-12-07T14:10:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 111180.45, "at": "2026-12-07T14:10:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 111420.35, "at": "2026-12-07T14:14:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 111480.35, "at": "2026-12-07T14:15:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 111480.35, "at": "2026-12-07T14:15:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 111780.35, "at": "2026-12-07T14:20:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 111960.35, "at": "2026-12-07T14:23:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 112740.35, "at": "2026-12-07T14:36:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 112920.35, "at": "2026-12-07T14:39:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 112920.46, "at": "2026-12-07T14:39:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 113160.36, "at": "2026-12-07T14:43:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 113220.36, "at": "2026-12-07T14:44:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 113220.36, "at": "2026-12-07T14:44:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 113520.36, "at": "2026-12-07T14:49:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 113580.36, "at": "2026-12-07T14:50:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 113580.36, "at": "2026-12-07T14:50:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 113760.36, "at": "2026-12-07T14:53:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 113940.36, "at": "2026-12-07T14:56:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 114780.36, "at": "2026-12-07T15:10:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 114960.36, "at": "2026-12-07T15:13:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 114960.47, "at": "2026-12-07T15:13:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 115260.36, "at": "2026-12-07T15:18:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 115440.36, "at": "2026-12-07T15:21:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 115680.36, "at": "2026-12-07T15:25:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 115740.36, "at": "2026-12-07T15:26:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 115740.37, "at": "2026-12-07T15:26:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 116040.36, "at": "2026-12-07T15:31:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 116100.37, "at": "2026-12-07T15:32:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 116100.37, "at": "2026-12-07T15:32:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 116940.37, "at": "2026-12-07T15:46:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 117000.37, "at": "2026-12-07T15:47:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 117000.37, "at": "2026-12-07T15:47:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 117180.37, "at": "2026-12-07T15:50:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 117360.37, "at": "2026-12-07T15:53:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 117540.37, "at": "2026-12-07T15:56:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 117600.37, "at": "2026-12-07T15:57:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 117600.37, "at": "2026-12-07T15:57:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 117780.37, "at": "2026-12-07T16:00:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 117960.37, "at": "2026-12-07T16:03:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 117960.48, "at": "2026-12-07T16:03:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.009}
+{"t": 118860.37, "at": "2026-12-07T16:18:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 119040.37, "at": "2026-12-07T16:21:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 119280.37, "at": "2026-12-07T16:25:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 119340.38, "at": "2026-12-07T16:26:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 119340.38, "at": "2026-12-07T16:26:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 119580.38, "at": "2026-12-07T16:30:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 119760.38, "at": "2026-12-07T16:33:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 119760.48, "at": "2026-12-07T16:33:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 119940.38, "at": "2026-12-07T16:36:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 120000.38, "at": "2026-12-07T16:37:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 120000.38, "at": "2026-12-07T16:37:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 120840.38, "at": "2026-12-07T16:51:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 120900.38, "at": "2026-12-07T16:52:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 120900.38, "at": "2026-12-07T16:52:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 121200.38, "at": "2026-12-07T16:57:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 121260.38, "at": "2026-12-07T16:58:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 121260.38, "at": "2026-12-07T16:58:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 121440.38, "at": "2026-12-07T17:01:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 121620.38, "at": "2026-12-07T17:04:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 121620.49, "at": "2026-12-07T17:04:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 121920.38, "at": "2026-12-07T17:09:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 122100.38, "at": "2026-12-07T17:12:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 123000.39, "at": "2026-12-07T17:27:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 123060.39, "at": "2026-12-07T17:28:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 123060.39, "at": "2026-12-07T17:28:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 123300.39, "at": "2026-12-07T17:32:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 123360.39, "at": "2026-12-07T17:33:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 123360.39, "at": "2026-12-07T17:33:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 123600.39, "at": "2026-12-07T17:37:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 123780.39, "at": "2026-12-07T17:40:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 123780.49, "at": "2026-12-07T17:40:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 124080.39, "at": "2026-12-07T17:45:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 124260.39, "at": "2026-12-07T17:48:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 125040.39, "at": "2026-12-07T18:01:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 125100.39, "at": "2026-12-07T18:02:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 125100.4, "at": "2026-12-07T18:02:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 125280.39, "at": "2026-12-07T18:05:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 125460.39, "at": "2026-12-07T18:08:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 125640.39, "at": "2026-12-07T18:11:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 125700.39, "at": "2026-12-07T18:12:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 125700.4, "at": "2026-12-07T18:12:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 125880.4, "at": "2026-12-07T18:15:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 126060.4, "at": "2026-12-07T18:18:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 126060.5, "at": "2026-12-07T18:18:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 126900.4, "at": "2026-12-07T18:32:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 126960.4, "at": "2026-12-07T18:33:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 126960.4, "at": "2026-12-07T18:33:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 127260.4, "at": "2026-12-07T18:38:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 127440.4, "at": "2026-12-07T18:41:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 127440.5, "at": "2026-12-07T18:41:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 127680.4, "at": "2026-12-07T18:45:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 127860.4, "at": "2026-12-07T18:48:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 128040.4, "at": "2026-12-07T18:51:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 128100.4, "at": "2026-12-07T18:52:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 128100.41, "at": "2026-12-07T18:52:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 128880.41, "at": "2026-12-07T19:05:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 128940.41, "at": "2026-12-07T19:06:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 128940.41, "at": "2026-12-07T19:06:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 129120.41, "at": "2026-12-07T19:09:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 129300.41, "at": "2026-12-07T19:12:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 129600.41, "at": "2026-12-07T19:17:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 129780.41, "at": "2026-12-07T19:20:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 129780.51, "at": "2026-12-07T19:20:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 129960.41, "at": "2026-12-07T19:23:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 130020.41, "at": "2026-12-07T19:24:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 130020.41, "at": "2026-12-07T19:24:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 130860.41, "at": "2026-12-07T19:38:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 130920.41, "at": "2026-12-07T19:39:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 130920.41, "at": "2026-12-07T19:39:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 131220.41, "at": "2026-12-07T19:44:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 131400.41, "at": "2026-12-07T19:47:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 131400.51, "at": "2026-12-07T19:47:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 131580.41, "at": "2026-12-07T19:50:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 131760.41, "at": "2026-12-07T19:53:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 132000.41, "at": "2026-12-07T19:57:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 132060.41, "at": "2026-12-07T19:58:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 132060.42, "at": "2026-12-07T19:58:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 132960.42, "at": "2026-12-07T20:13:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 133020.42, "at": "2026-12-07T20:14:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 133020.42, "at": "2026-12-07T20:14:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 133320.42, "at": "2026-12-07T20:19:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 133500.42, "at": "2026-12-07T20:22:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 133800.42, "at": "2026-12-07T20:27:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 133980.42, "at": "2026-12-07T20:30:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 133980.52, "at": "2026-12-07T20:30:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 134220.42, "at": "2026-12-07T20:34:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 134280.42, "at": "2026-12-07T20:35:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 134280.42, "at": "2026-12-07T20:35:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 135120.42, "at": "2026-12-07T20:49:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 135300.42, "at": "2026-12-07T20:52:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 135300.53, "at": "2026-12-07T20:52:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.008}
+{"t": 135600.43, "at": "2026-12-07T20:57:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 135780.43, "at": "2026-12-07T21:00:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 136020.43, "at": "2026-12-07T21:04:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 136080.43, "at": "2026-12-07T21:05:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 136080.43, "at": "2026-12-07T21:05:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 136380.43, "at": "2026-12-07T21:10:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 136440.43, "at": "2026-12-07T21:11:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 136440.43, "at": "2026-12-07T21:11:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 137220.43, "at": "2026-12-07T21:24:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 137280.43, "at": "2026-12-07T21:25:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 137280.43, "at": "2026-12-07T21:25:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 137520.43, "at": "2026-12-07T21:29:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 137700.43, "at": "2026-12-07T21:32:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 137880.43, "at": "2026-12-07T21:35:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 137940.43, "at": "2026-12-07T21:36:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 137940.43, "at": "2026-12-07T21:36:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 138180.43, "at": "2026-12-07T21:40:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 138360.43, "at": "2026-12-07T21:43:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 138360.53, "at": "2026-12-07T21:43:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 139260.44, "at": "2026-12-07T21:58:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 139440.44, "at": "2026-12-07T22:01:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 139440.54, "at": "2026-12-07T22:01:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 139740.44, "at": "2026-12-07T22:06:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 139800.44, "at": "2026-12-07T22:07:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 139800.44, "at": "2026-12-07T22:07:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 139980.44, "at": "2026-12-07T22:10:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 140040.44, "at": "2026-12-07T22:11:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 140040.44, "at": "2026-12-07T22:11:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 140340.44, "at": "2026-12-07T22:16:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 140520.44, "at": "2026-12-07T22:19:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 141300.44, "at": "2026-12-07T22:32:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 141480.44, "at": "2026-12-07T22:35:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 141480.54, "at": "2026-12-07T22:35:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 141720.44, "at": "2026-12-07T22:39:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 141900.44, "at": "2026-12-07T22:42:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 142140.44, "at": "2026-12-07T22:46:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 142200.44, "at": "2026-12-07T22:47:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 142200.45, "at": "2026-12-07T22:47:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 142500.45, "at": "2026-12-07T22:52:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 142560.45, "at": "2026-12-07T22:53:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 142560.45, "at": "2026-12-07T22:53:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 143460.45, "at": "2026-12-07T23:08:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 143520.45, "at": "2026-12-07T23:09:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 143520.46, "at": "2026-12-07T23:09:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 143760.45, "at": "2026-12-07T23:13:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 143820.45, "at": "2026-12-07T23:14:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 143820.45, "at": "2026-12-07T23:14:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 144060.45, "at": "2026-12-07T23:18:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 144240.45, "at": "2026-12-07T23:21:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 144240.56, "at": "2026-12-07T23:21:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 144420.45, "at": "2026-12-07T23:24:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 144600.45, "at": "2026-12-07T23:27:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 145500.46, "at": "2026-12-07T23:42:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 145560.46, "at": "2026-12-07T23:43:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 145560.46, "at": "2026-12-07T23:43:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 145800.46, "at": "2026-12-07T23:47:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 145860.46, "at": "2026-12-07T23:48:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 145860.46, "at": "2026-12-07T23:48:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 146160.46, "at": "2026-12-07T23:53:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 146340.46, "at": "2026-12-07T23:56:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 146580.46, "at": "2026-12-08T00:00:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 146760.46, "at": "2026-12-08T00:03:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 146760.57, "at": "2026-12-08T00:03:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 147660.47, "at": "2026-12-08T00:18:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 147720.47, "at": "2026-12-08T00:19:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 147720.47, "at": "2026-12-08T00:19:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 147900.47, "at": "2026-12-08T00:22:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 147960.47, "at": "2026-12-08T00:23:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 147960.47, "at": "2026-12-08T00:23:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 148200.47, "at": "2026-12-08T00:27:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 148380.47, "at": "2026-12-08T00:30:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 148380.57, "at": "2026-12-08T00:30:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 148620.47, "at": "2026-12-08T00:34:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 148800.47, "at": "2026-12-08T00:37:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 149700.48, "at": "2026-12-08T00:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 149880.48, "at": "2026-12-08T00:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 149880.59, "at": "2026-12-08T00:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 150180.48, "at": "2026-12-08T01:00:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 150240.48, "at": "2026-12-08T01:01:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 150240.48, "at": "2026-12-08T01:01:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 150420.48, "at": "2026-12-08T01:04:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 150600.48, "at": "2026-12-08T01:07:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 150780.48, "at": "2026-12-08T01:10:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 150840.48, "at": "2026-12-08T01:11:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 150840.48, "at": "2026-12-08T01:11:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 151620.48, "at": "2026-12-08T01:24:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 151680.48, "at": "2026-12-08T01:25:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 151680.49, "at": "2026-12-08T01:25:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 151860.48, "at": "2026-12-08T01:28:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 152040.48, "at": "2026-12-08T01:31:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 152040.59, "at": "2026-12-08T01:31:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 152280.49, "at": "2026-12-08T01:35:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 152460.49, "at": "2026-12-08T01:38:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 152640.49, "at": "2026-12-08T01:41:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 152700.49, "at": "2026-12-08T01:42:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 152700.49, "at": "2026-12-08T01:42:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 153600.49, "at": "2026-12-08T01:57:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 153660.49, "at": "2026-12-08T01:58:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 153660.5, "at": "2026-12-08T01:58:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 153840.49, "at": "2026-12-08T02:01:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 154020.49, "at": "2026-12-08T02:04:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 154200.49, "at": "2026-12-08T02:07:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 154380.5, "at": "2026-12-08T02:10:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 154380.61, "at": "2026-12-08T02:10:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 154620.5, "at": "2026-12-08T02:14:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 154680.5, "at": "2026-12-08T02:15:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 154680.5, "at": "2026-12-08T02:15:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 155580.5, "at": "2026-12-08T02:30:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 155640.5, "at": "2026-12-08T02:31:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 155640.5, "at": "2026-12-08T02:31:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 155940.5, "at": "2026-12-08T02:36:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 156120.5, "at": "2026-12-08T02:39:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 156120.62, "at": "2026-12-08T02:39:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 156420.5, "at": "2026-12-08T02:44:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 156600.5, "at": "2026-12-08T02:47:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 156900.51, "at": "2026-12-08T02:52:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 156960.51, "at": "2026-12-08T02:53:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 156960.51, "at": "2026-12-08T02:53:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 157800.51, "at": "2026-12-08T03:07:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 157860.51, "at": "2026-12-08T03:08:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 157860.51, "at": "2026-12-08T03:08:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 158100.51, "at": "2026-12-08T03:12:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 158160.51, "at": "2026-12-08T03:13:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 158160.51, "at": "2026-12-08T03:13:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 158340.51, "at": "2026-12-08T03:16:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 158520.51, "at": "2026-12-08T03:19:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 158520.62, "at": "2026-12-08T03:19:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 158760.51, "at": "2026-12-08T03:23:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 158940.51, "at": "2026-12-08T03:26:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 159780.52, "at": "2026-12-08T03:40:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 159840.52, "at": "2026-12-08T03:41:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 159840.52, "at": "2026-12-08T03:41:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 160020.52, "at": "2026-12-08T03:44:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 160080.52, "at": "2026-12-08T03:45:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 160080.52, "at": "2026-12-08T03:45:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 160320.52, "at": "2026-12-08T03:49:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 160500.52, "at": "2026-12-08T03:52:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 160800.52, "at": "2026-12-08T03:57:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 160980.52, "at": "2026-12-08T04:00:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 160980.63, "at": "2026-12-08T04:00:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 161880.53, "at": "2026-12-08T04:15:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 162060.53, "at": "2026-12-08T04:18:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 162360.53, "at": "2026-12-08T04:23:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 162420.53, "at": "2026-12-08T04:24:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 162420.53, "at": "2026-12-08T04:24:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 162660.53, "at": "2026-12-08T04:28:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 162720.53, "at": "2026-12-08T04:29:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 162720.53, "at": "2026-12-08T04:29:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 162900.53, "at": "2026-12-08T04:32:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 163080.53, "at": "2026-12-08T04:35:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 163080.64, "at": "2026-12-08T04:35:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 163920.53, "at": "2026-12-08T04:49:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 163980.54, "at": "2026-12-08T04:50:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 163980.54, "at": "2026-12-08T04:50:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 164160.54, "at": "2026-12-08T04:53:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 164340.54, "at": "2026-12-08T04:56:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 164580.54, "at": "2026-12-08T05:00:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 164640.54, "at": "2026-12-08T05:01:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 164640.54, "at": "2026-12-08T05:01:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 164820.54, "at": "2026-12-08T05:04:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 165000.54, "at": "2026-12-08T05:07:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 165000.64, "at": "2026-12-08T05:07:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.006}
+{"t": 165840.54, "at": "2026-12-08T05:21:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 166020.54, "at": "2026-12-08T05:24:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 166200.54, "at": "2026-12-08T05:27:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 166260.54, "at": "2026-12-08T05:28:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 166260.55, "at": "2026-12-08T05:28:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 166560.55, "at": "2026-12-08T05:33:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 166740.55, "at": "2026-12-08T05:36:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 166740.65, "at": "2026-12-08T05:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 166980.55, "at": "2026-12-08T05:40:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 167040.55, "at": "2026-12-08T05:41:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 167040.55, "at": "2026-12-08T05:41:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 167940.55, "at": "2026-12-08T05:56:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 168000.55, "at": "2026-12-08T05:57:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 168000.55, "at": "2026-12-08T05:57:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 168240.55, "at": "2026-12-08T06:01:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 168420.55, "at": "2026-12-08T06:04:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 168420.66, "at": "2026-12-08T06:04:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 168660.56, "at": "2026-12-08T06:08:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 168840.56, "at": "2026-12-08T06:11:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 169140.56, "at": "2026-12-08T06:16:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 169200.56, "at": "2026-12-08T06:17:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 169200.56, "at": "2026-12-08T06:17:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 170040.56, "at": "2026-12-08T06:31:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 170100.56, "at": "2026-12-08T06:32:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 170100.56, "at": "2026-12-08T06:32:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 170400.56, "at": "2026-12-08T06:37:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 170580.56, "at": "2026-12-08T06:40:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 170760.56, "at": "2026-12-08T06:43:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 170820.56, "at": "2026-12-08T06:44:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 170820.57, "at": "2026-12-08T06:44:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 171120.57, "at": "2026-12-08T06:49:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 171300.57, "at": "2026-12-08T06:52:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 171300.67, "at": "2026-12-08T06:52:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 172080.57, "at": "2026-12-08T07:05:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 172140.57, "at": "2026-12-08T07:06:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 172140.57, "at": "2026-12-08T07:06:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 172440.57, "at": "2026-12-08T07:11:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 172620.57, "at": "2026-12-08T07:14:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 172860.57, "at": "2026-12-08T07:18:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 173040.57, "at": "2026-12-08T07:21:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 173040.68, "at": "2026-12-08T07:21:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 173280.58, "at": "2026-12-08T07:25:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 173340.58, "at": "2026-12-08T07:26:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 173340.58, "at": "2026-12-08T07:26:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 174120.58, "at": "2026-12-08T07:39:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 174300.58, "at": "2026-12-08T07:42:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 174540.58, "at": "2026-12-08T07:46:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 174600.58, "at": "2026-12-08T07:47:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 174600.58, "at": "2026-12-08T07:47:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 174840.58, "at": "2026-12-08T07:51:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 174900.58, "at": "2026-12-08T07:52:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 174900.59, "at": "2026-12-08T07:52:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 175140.58, "at": "2026-12-08T07:56:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 175320.58, "at": "2026-12-08T07:59:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 175320.69, "at": "2026-12-08T07:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 176160.59, "at": "2026-12-08T08:13:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 176220.59, "at": "2026-12-08T08:14:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 176220.59, "at": "2026-12-08T08:14:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 176460.59, "at": "2026-12-08T08:18:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 176640.59, "at": "2026-12-08T08:21:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 176640.69, "at": "2026-12-08T08:21:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 176940.59, "at": "2026-12-08T08:26:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 177120.59, "at": "2026-12-08T08:29:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 177360.59, "at": "2026-12-08T08:33:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 177420.59, "at": "2026-12-08T08:34:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 177420.6, "at": "2026-12-08T08:34:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 178320.6, "at": "2026-12-08T08:49:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 178500.6, "at": "2026-12-08T08:52:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 178800.6, "at": "2026-12-08T08:57:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 178980.6, "at": "2026-12-08T09:00:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 178980.7, "at": "2026-12-08T09:00:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 179220.6, "at": "2026-12-08T09:04:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 179280.6, "at": "2026-12-08T09:05:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 179280.6, "at": "2026-12-08T09:05:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 179580.6, "at": "2026-12-08T09:10:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 179640.6, "at": "2026-12-08T09:11:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 179640.61, "at": "2026-12-08T09:11:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 180540.61, "at": "2026-12-08T09:26:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 180720.61, "at": "2026-12-08T09:29:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 180900.61, "at": "2026-12-08T09:32:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 181080.61, "at": "2026-12-08T09:35:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 181080.72, "at": "2026-12-08T09:35:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 181380.61, "at": "2026-12-08T09:40:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 181440.61, "at": "2026-12-08T09:41:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 181440.61, "at": "2026-12-08T09:41:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 181740.61, "at": "2026-12-08T09:46:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 181800.61, "at": "2026-12-08T09:47:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 181800.61, "at": "2026-12-08T09:47:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 182580.62, "at": "2026-12-08T10:00:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 182760.62, "at": "2026-12-08T10:03:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 182940.62, "at": "2026-12-08T10:06:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 183120.62, "at": "2026-12-08T10:09:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 183120.72, "at": "2026-12-08T10:09:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 183360.62, "at": "2026-12-08T10:13:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 183420.62, "at": "2026-12-08T10:14:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 183420.62, "at": "2026-12-08T10:14:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 183600.62, "at": "2026-12-08T10:17:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 183660.62, "at": "2026-12-08T10:18:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 183660.62, "at": "2026-12-08T10:18:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 184500.62, "at": "2026-12-08T10:32:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 184680.62, "at": "2026-12-08T10:35:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 184980.63, "at": "2026-12-08T10:40:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 185040.63, "at": "2026-12-08T10:41:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 185040.63, "at": "2026-12-08T10:41:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 185280.63, "at": "2026-12-08T10:45:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 185460.63, "at": "2026-12-08T10:48:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 185460.73, "at": "2026-12-08T10:48:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 185640.63, "at": "2026-12-08T10:51:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 185700.63, "at": "2026-12-08T10:52:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 185700.63, "at": "2026-12-08T10:52:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 186480.63, "at": "2026-12-08T11:05:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 186540.63, "at": "2026-12-08T11:06:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 186540.63, "at": "2026-12-08T11:06:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 186720.63, "at": "2026-12-08T11:09:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 186900.63, "at": "2026-12-08T11:12:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 187200.63, "at": "2026-12-08T11:17:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 187380.63, "at": "2026-12-08T11:20:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 187380.74, "at": "2026-12-08T11:20:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 187560.63, "at": "2026-12-08T11:23:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 187620.64, "at": "2026-12-08T11:24:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 187620.64, "at": "2026-12-08T11:24:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 188400.64, "at": "2026-12-08T11:37:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 188460.64, "at": "2026-12-08T11:38:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 188460.64, "at": "2026-12-08T11:38:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 188760.64, "at": "2026-12-08T11:43:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 188820.64, "at": "2026-12-08T11:44:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 188820.64, "at": "2026-12-08T11:44:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 189060.64, "at": "2026-12-08T11:48:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 189240.64, "at": "2026-12-08T11:51:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 189480.64, "at": "2026-12-08T11:55:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 189660.64, "at": "2026-12-08T11:58:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 189660.75, "at": "2026-12-08T11:58:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 190560.65, "at": "2026-12-08T12:13:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 190620.65, "at": "2026-12-08T12:14:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 190620.65, "at": "2026-12-08T12:14:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 190920.65, "at": "2026-12-08T12:19:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 190980.65, "at": "2026-12-08T12:20:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 190980.65, "at": "2026-12-08T12:20:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 191280.65, "at": "2026-12-08T12:25:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 191460.65, "at": "2026-12-08T12:28:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 191760.65, "at": "2026-12-08T12:33:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 191940.65, "at": "2026-12-08T12:36:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 191940.76, "at": "2026-12-08T12:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 192720.66, "at": "2026-12-08T12:49:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 192900.66, "at": "2026-12-08T12:52:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 192900.77, "at": "2026-12-08T12:52:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 193140.66, "at": "2026-12-08T12:56:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 193320.66, "at": "2026-12-08T12:59:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 193500.66, "at": "2026-12-08T13:02:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 193560.66, "at": "2026-12-08T13:03:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 193560.66, "at": "2026-12-08T13:03:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 193740.66, "at": "2026-12-08T13:06:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 193800.66, "at": "2026-12-08T13:07:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 193800.66, "at": "2026-12-08T13:07:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 194640.67, "at": "2026-12-08T13:21:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 194820.67, "at": "2026-12-08T13:24:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 194820.77, "at": "2026-12-08T13:24:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 195000.67, "at": "2026-12-08T13:27:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 195060.67, "at": "2026-12-08T13:28:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 195060.67, "at": "2026-12-08T13:28:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 195300.67, "at": "2026-12-08T13:32:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 195480.67, "at": "2026-12-08T13:35:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 195780.67, "at": "2026-12-08T13:40:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 195840.67, "at": "2026-12-08T13:41:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 195840.67, "at": "2026-12-08T13:41:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 196680.67, "at": "2026-12-08T13:55:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 196740.67, "at": "2026-12-08T13:56:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 196740.68, "at": "2026-12-08T13:56:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 197040.68, "at": "2026-12-08T14:01:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 197100.68, "at": "2026-12-08T14:02:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 197100.68, "at": "2026-12-08T14:02:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 197280.68, "at": "2026-12-08T14:05:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 197460.68, "at": "2026-12-08T14:08:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 197460.79, "at": "2026-12-08T14:08:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 197760.68, "at": "2026-12-08T14:13:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 197940.68, "at": "2026-12-08T14:16:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 198840.68, "at": "2026-12-08T14:31:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 198900.68, "at": "2026-12-08T14:32:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 198900.69, "at": "2026-12-08T14:32:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 199080.68, "at": "2026-12-08T14:35:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 199260.69, "at": "2026-12-08T14:38:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 199440.69, "at": "2026-12-08T14:41:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 199620.69, "at": "2026-12-08T14:44:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 199620.79, "at": "2026-12-08T14:44:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 199860.69, "at": "2026-12-08T14:48:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 199920.69, "at": "2026-12-08T14:49:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 199920.69, "at": "2026-12-08T14:49:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 200760.69, "at": "2026-12-08T15:03:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 200940.69, "at": "2026-12-08T15:06:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 200940.8, "at": "2026-12-08T15:06:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 201240.69, "at": "2026-12-08T15:11:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 201300.69, "at": "2026-12-08T15:12:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 201300.7, "at": "2026-12-08T15:12:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 201480.7, "at": "2026-12-08T15:15:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 201540.7, "at": "2026-12-08T15:16:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 201540.7, "at": "2026-12-08T15:16:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 201720.7, "at": "2026-12-08T15:19:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 201900.7, "at": "2026-12-08T15:22:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 202680.7, "at": "2026-12-08T15:35:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 202860.7, "at": "2026-12-08T15:38:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 203160.7, "at": "2026-12-08T15:43:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 203220.7, "at": "2026-12-08T15:44:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 203220.7, "at": "2026-12-08T15:44:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 203400.7, "at": "2026-12-08T15:47:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 203460.7, "at": "2026-12-08T15:48:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 203460.71, "at": "2026-12-08T15:48:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 203700.7, "at": "2026-12-08T15:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 203880.7, "at": "2026-12-08T15:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 203880.81, "at": "2026-12-08T15:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 204660.71, "at": "2026-12-08T16:08:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 204720.71, "at": "2026-12-08T16:09:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 204720.71, "at": "2026-12-08T16:09:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 204960.71, "at": "2026-12-08T16:13:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 205140.71, "at": "2026-12-08T16:16:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 205380.71, "at": "2026-12-08T16:20:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 205440.71, "at": "2026-12-08T16:21:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 205440.71, "at": "2026-12-08T16:21:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 205620.71, "at": "2026-12-08T16:24:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 205800.71, "at": "2026-12-08T16:27:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 205800.82, "at": "2026-12-08T16:27:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 206640.72, "at": "2026-12-08T16:41:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 206700.72, "at": "2026-12-08T16:42:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 206700.72, "at": "2026-12-08T16:42:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 206940.72, "at": "2026-12-08T16:46:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 207000.72, "at": "2026-12-08T16:47:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 207000.72, "at": "2026-12-08T16:47:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 207300.72, "at": "2026-12-08T16:52:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 207480.72, "at": "2026-12-08T16:55:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 207480.83, "at": "2026-12-08T16:55:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 207720.72, "at": "2026-12-08T16:59:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 207900.72, "at": "2026-12-08T17:02:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 208680.72, "at": "2026-12-08T17:15:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 208860.72, "at": "2026-12-08T17:18:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 209040.73, "at": "2026-12-08T17:21:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 209220.73, "at": "2026-12-08T17:24:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 209220.83, "at": "2026-12-08T17:24:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 209520.73, "at": "2026-12-08T17:29:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 209580.73, "at": "2026-12-08T17:30:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 209580.73, "at": "2026-12-08T17:30:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 209880.73, "at": "2026-12-08T17:35:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 209940.73, "at": "2026-12-08T17:36:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 209940.73, "at": "2026-12-08T17:36:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 210780.73, "at": "2026-12-08T17:50:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 210840.73, "at": "2026-12-08T17:51:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 210840.74, "at": "2026-12-08T17:51:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 211140.73, "at": "2026-12-08T17:56:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 211320.74, "at": "2026-12-08T17:59:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 211320.85, "at": "2026-12-08T17:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 211560.74, "at": "2026-12-08T18:03:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 211740.74, "at": "2026-12-08T18:06:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 211980.74, "at": "2026-12-08T18:10:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 212040.74, "at": "2026-12-08T18:11:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 212040.74, "at": "2026-12-08T18:11:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 212820.74, "at": "2026-12-08T18:24:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 212880.74, "at": "2026-12-08T18:25:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 212880.74, "at": "2026-12-08T18:25:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 213060.74, "at": "2026-12-08T18:28:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 213120.74, "at": "2026-12-08T18:29:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 213120.75, "at": "2026-12-08T18:29:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 213360.74, "at": "2026-12-08T18:33:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 213540.74, "at": "2026-12-08T18:36:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 213540.86, "at": "2026-12-08T18:36:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 213840.75, "at": "2026-12-08T18:41:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 214020.75, "at": "2026-12-08T18:44:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 214800.75, "at": "2026-12-08T18:57:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 214860.75, "at": "2026-12-08T18:58:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 214860.75, "at": "2026-12-08T18:58:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 215160.75, "at": "2026-12-08T19:03:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 215220.75, "at": "2026-12-08T19:04:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 215220.75, "at": "2026-12-08T19:04:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 215520.75, "at": "2026-12-08T19:09:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 215700.75, "at": "2026-12-08T19:12:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 215700.86, "at": "2026-12-08T19:12:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 216000.75, "at": "2026-12-08T19:17:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 216180.75, "at": "2026-12-08T19:20:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 216960.76, "at": "2026-12-08T19:33:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 217020.76, "at": "2026-12-08T19:34:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 217020.76, "at": "2026-12-08T19:34:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 217200.76, "at": "2026-12-08T19:37:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 217380.76, "at": "2026-12-08T19:40:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 217620.76, "at": "2026-12-08T19:44:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 217800.76, "at": "2026-12-08T19:47:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 217800.87, "at": "2026-12-08T19:47:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 218040.76, "at": "2026-12-08T19:51:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 218100.76, "at": "2026-12-08T19:52:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 218100.76, "at": "2026-12-08T19:52:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 219000.76, "at": "2026-12-08T20:07:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 219060.77, "at": "2026-12-08T20:08:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 219060.77, "at": "2026-12-08T20:08:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 219240.77, "at": "2026-12-08T20:11:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 219300.77, "at": "2026-12-08T20:12:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 219300.77, "at": "2026-12-08T20:12:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 219540.77, "at": "2026-12-08T20:16:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 219720.77, "at": "2026-12-08T20:19:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 219900.77, "at": "2026-12-08T20:22:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 220080.77, "at": "2026-12-08T20:25:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 220080.88, "at": "2026-12-08T20:25:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 220920.77, "at": "2026-12-08T20:39:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 221100.77, "at": "2026-12-08T20:42:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 221100.88, "at": "2026-12-08T20:42:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 221400.77, "at": "2026-12-08T20:47:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 221460.78, "at": "2026-12-08T20:48:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 221460.78, "at": "2026-12-08T20:48:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 221760.78, "at": "2026-12-08T20:53:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 221820.78, "at": "2026-12-08T20:54:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 221820.78, "at": "2026-12-08T20:54:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 222000.78, "at": "2026-12-08T20:57:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 222180.78, "at": "2026-12-08T21:00:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 222960.78, "at": "2026-12-08T21:13:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 223020.78, "at": "2026-12-08T21:14:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 223020.78, "at": "2026-12-08T21:14:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 223320.78, "at": "2026-12-08T21:19:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 223500.78, "at": "2026-12-08T21:22:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 223500.89, "at": "2026-12-08T21:22:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 223800.79, "at": "2026-12-08T21:27:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 223980.79, "at": "2026-12-08T21:30:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 224160.79, "at": "2026-12-08T21:33:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 224220.79, "at": "2026-12-08T21:34:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 224220.79, "at": "2026-12-08T21:34:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 225060.79, "at": "2026-12-08T21:48:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 225240.79, "at": "2026-12-08T21:51:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 225240.9, "at": "2026-12-08T21:51:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 225480.79, "at": "2026-12-08T21:55:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 225660.79, "at": "2026-12-08T21:58:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 225900.79, "at": "2026-12-08T22:02:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 225960.8, "at": "2026-12-08T22:03:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 225960.8, "at": "2026-12-08T22:03:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 226140.8, "at": "2026-12-08T22:06:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 226200.8, "at": "2026-12-08T22:07:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 226200.8, "at": "2026-12-08T22:07:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 227100.8, "at": "2026-12-08T22:22:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 227280.8, "at": "2026-12-08T22:25:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 227280.91, "at": "2026-12-08T22:25:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 227580.8, "at": "2026-12-08T22:30:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 227640.8, "at": "2026-12-08T22:31:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 227640.81, "at": "2026-12-08T22:31:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 227940.8, "at": "2026-12-08T22:36:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 228000.8, "at": "2026-12-08T22:37:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 228000.81, "at": "2026-12-08T22:37:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 228180.8, "at": "2026-12-08T22:40:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 228360.81, "at": "2026-12-08T22:43:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 229260.81, "at": "2026-12-08T22:58:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 229320.81, "at": "2026-12-08T22:59:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 229320.81, "at": "2026-12-08T22:59:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 229560.81, "at": "2026-12-08T23:03:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 229740.81, "at": "2026-12-08T23:06:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 230040.81, "at": "2026-12-08T23:11:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 230100.81, "at": "2026-12-08T23:12:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 230100.81, "at": "2026-12-08T23:12:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 230280.81, "at": "2026-12-08T23:15:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 230460.81, "at": "2026-12-08T23:18:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 230460.92, "at": "2026-12-08T23:18:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 231360.82, "at": "2026-12-08T23:33:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 231420.82, "at": "2026-12-08T23:34:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 231420.82, "at": "2026-12-08T23:34:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 231600.82, "at": "2026-12-08T23:37:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 231660.82, "at": "2026-12-08T23:38:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 231660.82, "at": "2026-12-08T23:38:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 231960.82, "at": "2026-12-08T23:43:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 232140.82, "at": "2026-12-08T23:46:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 232140.93, "at": "2026-12-08T23:46:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 232320.82, "at": "2026-12-08T23:49:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 232500.82, "at": "2026-12-08T23:52:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 233400.83, "at": "2026-12-09T00:07:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 233580.83, "at": "2026-12-09T00:10:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 233580.95, "at": "2026-12-09T00:10:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 233820.83, "at": "2026-12-09T00:14:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 233880.83, "at": "2026-12-09T00:15:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 233880.83, "at": "2026-12-09T00:15:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 234060.83, "at": "2026-12-09T00:18:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 234120.83, "at": "2026-12-09T00:19:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 234120.83, "at": "2026-12-09T00:19:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 234420.83, "at": "2026-12-09T00:24:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 234600.83, "at": "2026-12-09T00:27:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 235500.84, "at": "2026-12-09T00:42:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 235560.84, "at": "2026-12-09T00:43:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 235560.84, "at": "2026-12-09T00:43:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 235860.84, "at": "2026-12-09T00:48:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 235920.84, "at": "2026-12-09T00:49:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 235920.84, "at": "2026-12-09T00:49:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 236220.84, "at": "2026-12-09T00:54:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 236400.84, "at": "2026-12-09T00:57:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 236400.95, "at": "2026-12-09T00:57:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 236700.84, "at": "2026-12-09T01:02:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 236880.84, "at": "2026-12-09T01:05:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 237660.84, "at": "2026-12-09T01:18:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 237840.85, "at": "2026-12-09T01:21:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 237840.96, "at": "2026-12-09T01:21:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 238080.85, "at": "2026-12-09T01:25:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 238140.85, "at": "2026-12-09T01:26:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 238140.85, "at": "2026-12-09T01:26:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 238440.85, "at": "2026-12-09T01:31:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 238620.85, "at": "2026-12-09T01:34:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 238800.85, "at": "2026-12-09T01:37:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 238860.85, "at": "2026-12-09T01:38:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 238860.85, "at": "2026-12-09T01:38:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 239640.85, "at": "2026-12-09T01:51:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 239700.85, "at": "2026-12-09T01:52:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 239700.86, "at": "2026-12-09T01:52:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 239940.85, "at": "2026-12-09T01:56:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 240120.85, "at": "2026-12-09T01:59:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 240120.97, "at": "2026-12-09T01:59:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 240300.85, "at": "2026-12-09T02:02:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 240360.85, "at": "2026-12-09T02:03:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 240360.86, "at": "2026-12-09T02:03:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 240660.86, "at": "2026-12-09T02:08:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 240840.86, "at": "2026-12-09T02:11:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 241680.86, "at": "2026-12-09T02:25:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 241740.86, "at": "2026-12-09T02:26:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 241740.86, "at": "2026-12-09T02:26:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 242040.86, "at": "2026-12-09T02:31:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 242220.86, "at": "2026-12-09T02:34:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 242220.97, "at": "2026-12-09T02:34:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 242400.86, "at": "2026-12-09T02:37:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 242460.86, "at": "2026-12-09T02:38:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 242460.87, "at": "2026-12-09T02:38:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 242760.86, "at": "2026-12-09T02:43:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 242940.87, "at": "2026-12-09T02:46:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 243780.87, "at": "2026-12-09T03:00:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 243960.87, "at": "2026-12-09T03:03:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 243960.98, "at": "2026-12-09T03:03:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 244140.87, "at": "2026-12-09T03:06:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 244320.87, "at": "2026-12-09T03:09:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 244500.87, "at": "2026-12-09T03:12:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 244560.87, "at": "2026-12-09T03:13:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 244560.87, "at": "2026-12-09T03:13:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 244860.87, "at": "2026-12-09T03:18:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 244920.87, "at": "2026-12-09T03:19:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 244920.88, "at": "2026-12-09T03:19:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 245760.88, "at": "2026-12-09T03:33:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 245940.88, "at": "2026-12-09T03:36:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 246120.88, "at": "2026-12-09T03:39:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 246180.88, "at": "2026-12-09T03:40:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 246180.88, "at": "2026-12-09T03:40:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 246480.88, "at": "2026-12-09T03:45:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 246540.88, "at": "2026-12-09T03:46:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 246540.88, "at": "2026-12-09T03:46:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 246720.88, "at": "2026-12-09T03:49:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 246900.88, "at": "2026-12-09T03:52:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 246900.99, "at": "2026-12-09T03:52:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 247680.89, "at": "2026-12-09T04:05:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 247860.89, "at": "2026-12-09T04:08:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 248160.89, "at": "2026-12-09T04:13:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 248220.89, "at": "2026-12-09T04:14:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 248220.89, "at": "2026-12-09T04:14:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 248460.89, "at": "2026-12-09T04:18:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 248640.89, "at": "2026-12-09T04:21:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 248640.99, "at": "2026-12-09T04:21:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 248880.89, "at": "2026-12-09T04:25:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 248940.89, "at": "2026-12-09T04:26:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 248940.89, "at": "2026-12-09T04:26:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 249720.89, "at": "2026-12-09T04:39:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 249900.9, "at": "2026-12-09T04:42:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 249901.01, "at": "2026-12-09T04:42:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 250140.9, "at": "2026-12-09T04:46:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 250320.9, "at": "2026-12-09T04:49:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 250500.9, "at": "2026-12-09T04:52:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 250560.9, "at": "2026-12-09T04:53:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 250560.9, "at": "2026-12-09T04:53:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 250860.9, "at": "2026-12-09T04:58:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 250920.9, "at": "2026-12-09T04:59:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 250920.9, "at": "2026-12-09T04:59:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 251700.9, "at": "2026-12-09T05:12:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 251880.9, "at": "2026-12-09T05:15:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 252180.91, "at": "2026-12-09T05:20:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 252240.91, "at": "2026-12-09T05:21:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 252240.91, "at": "2026-12-09T05:21:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 252540.91, "at": "2026-12-09T05:26:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 252720.91, "at": "2026-12-09T05:29:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 252721.02, "at": "2026-12-09T05:29:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 252960.91, "at": "2026-12-09T05:33:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 253020.91, "at": "2026-12-09T05:34:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 253020.91, "at": "2026-12-09T05:34:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 253860.91, "at": "2026-12-09T05:48:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 254040.91, "at": "2026-12-09T05:51:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 254220.91, "at": "2026-12-09T05:54:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 254280.91, "at": "2026-12-09T05:55:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 254280.92, "at": "2026-12-09T05:55:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 254460.92, "at": "2026-12-09T05:58:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 254520.92, "at": "2026-12-09T05:59:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 254520.92, "at": "2026-12-09T05:59:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 254700.92, "at": "2026-12-09T06:02:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 254880.92, "at": "2026-12-09T06:05:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 254881.03, "at": "2026-12-09T06:05:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 255660.92, "at": "2026-12-09T06:18:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 255840.92, "at": "2026-12-09T06:21:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 255841.03, "at": "2026-12-09T06:21:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 256080.92, "at": "2026-12-09T06:25:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 256260.92, "at": "2026-12-09T06:28:03Z", "event": "fault_end", "fault": "agent_down"}
+{"t": 256500.93, "at": "2026-12-09T06:32:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 256560.93, "at": "2026-12-09T06:33:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 256560.93, "at": "2026-12-09T06:33:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 256800.93, "at": "2026-12-09T06:37:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 256860.93, "at": "2026-12-09T06:38:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 256860.93, "at": "2026-12-09T06:38:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 257640.93, "at": "2026-12-09T06:51:03Z", "event": "fault_begin", "fault": "service_stop"}
+{"t": 257700.93, "at": "2026-12-09T06:52:03Z", "event": "fault_end", "fault": "service_stop"}
+{"t": 257700.93, "at": "2026-12-09T06:52:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 257880.93, "at": "2026-12-09T06:55:03Z", "event": "fault_begin", "fault": "runtime_kill"}
+{"t": 257940.93, "at": "2026-12-09T06:56:03Z", "event": "fault_end", "fault": "runtime_kill"}
+{"t": 257940.93, "at": "2026-12-09T06:56:03Z", "event": "runtime_recovered", "by": "an earlier on-demand start (heimdall connect)"}
+{"t": 258180.93, "at": "2026-12-09T07:00:03Z", "event": "fault_begin", "fault": "sshd_down"}
+{"t": 258360.93, "at": "2026-12-09T07:03:03Z", "event": "fault_end", "fault": "sshd_down"}
+{"t": 258361.05, "at": "2026-12-09T07:03:03Z", "event": "sshd_outage_attempts", "total": 6, "own_probes": 6, "unrequested": 0, "min_gap_s": 0.007}
+{"t": 258540.93, "at": "2026-12-09T07:06:03Z", "event": "fault_begin", "fault": "agent_down"}
+{"t": 258720.94, "at": "2026-12-09T07:09:03Z", "event": "fault_end", "fault": "agent_down"}

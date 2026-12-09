@@ -1,0 +1,9 @@
+install_selftest_ps1_powershell51	0	powershell -NoProfile -ExecutionPolicy Bypass -File tests\native\m08\lifecycle\install-selftest.ps1
+install_selftest_ps1_pwsh	0	pwsh -NoProfile -ExecutionPolicy Bypass -File tests\native\m08\lifecycle\install-selftest.ps1
+install_revert_proofs_powershell51	0	powershell -NoProfile -ExecutionPolicy Bypass -File tests\native\m08\lifecycle\install-revert-proofs.ps1
+install_revert_proofs_pwsh	0	pwsh -NoProfile -ExecutionPolicy Bypass -File tests\native\m08\lifecycle\install-revert-proofs.ps1
+payload_install_selftest_powershell51_parent	0	powershell -NoProfile -NonInteractive -Command "python -I tools/packaging/payload-install-selftest.py --shell powershell; exit $LASTEXITCODE"
+payload_install_selftest_pwsh_parent	0	pwsh -NoProfile -NonInteractive -Command "python -I tools/packaging/payload-install-selftest.py --shell powershell; exit $LASTEXITCODE"
+build_release_features_selftest_powershell51	0	powershell -NoProfile -ExecutionPolicy Bypass -File tools\packaging\build-release-features-selftest.ps1
+build_release_features_selftest_pwsh	0	pwsh -NoProfile -ExecutionPolicy Bypass -File tools\packaging\build-release-features-selftest.ps1
+build_release_wsl_selftest	0	powershell -NoProfile -ExecutionPolicy Bypass -File tools\packaging\build-release-wsl-selftest.ps1

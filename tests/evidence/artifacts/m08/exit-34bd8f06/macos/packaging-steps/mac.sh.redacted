@@ -1,0 +1,78 @@
+# C5 at T (ruling 44): after the builds and rebuild-compare: (1) run-macos.sh, (2) the 9 m08-packaging-macos steps,
+# (3) one Docker session for the release-container journeys and the A33 defaults audit (the artifact scan runs after
+# PC job C5-T returns the Windows zip and install.ps1 outputs; it needs no Docker).
+set -u
+. $HOME/.cache/hm-lead/rc/c5-dabfefa3/driver/lib.sh 2>/dev/null
+W=$HOME/.t3/worktrees/heimdall/m08-c5-h7
+T=34bd8f061f64fccc4d158eafaee02a196c829e66
+A=$HOME/.cache/hm-lead/rc/c5-34bd8f06
+OLD=$HOME/.cache/hm-orchestrator/mirror/hm-w3/a33r-results/archives/3716ae1f/heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz
+while [ ! -e "$A/driver/DONE" ]; do sleep 60; done
+[ "$(cat $A/archives/run.exit)" = 0 ] || { echo "builds did not pass; mac.sh not run $(now)" >"$A/driver/mac.status"; exit 5; }
+cd "$W" || exit 9
+[ "$(git rev-parse HEAD)" = "$T" ] && [ -z "$(git status --porcelain)" ] || { echo "bad tree $(now)" >"$A/driver/mac.status"; exit 9; }
+# --- the audit step's prerequisite (ruling 35's binary), so the suite's audit step runs in place
+AU=$HOME/.t3/worktrees/heimdall/m08-rc-arch/target/tools/bin/cargo-audit
+mkdir -p target/tools/bin && cp "$AU" target/tools/bin/cargo-audit
+[ "$(shasum -a 256 target/tools/bin/cargo-audit | cut -d' ' -f1)" = 89b56437a0a10e52dd5f5c0dd70a7880cdc4d729cda7db747efffdd5b206f3a6 ] || { echo "cargo-audit digest differs" >"$A/driver/mac.status"; exit 9; }
+# --- (1) run-macos.sh
+M=$A/macos; mkdir -p "$M"; L=$M/run.log
+if diskok; then
+  admit "$L"; echo "== macos start $(now) load $(load) free $(freekib)KiB (cargo-audit 0.22.1 89b56437… placed in target/tools/bin)" >>"$L"
+  env -u HM_DOCKER_ONLY CARGO_BUILD_JOBS=4 TMPDIR=/tmp "$TO" 4h "$HG" bash tests/native/m08/run-macos.sh "$M/root" >"$M/suite.out" 2>&1; rc=$?
+  echo "== macos exit $rc $(now) load $(load)" >>"$L"; echo $rc >"$M/run.exit"
+else echo "DISK below 100 GiB; not started" >>"$L"; echo 3 >"$M/run.exit"; fi
+# --- (2) the 9 packaging steps that don't read the records, with scratch homes (as C3, attempt 2's forms)
+P=$A/packaging-macos; mkdir -p "$P"; RH=$HOME
+admit "$P/run.log" ; echo "== packaging start $(now) load $(load)" >>"$P/run.log"
+S=$(mktemp -d /tmp/hm-pkgmac.XXXXXX); mkdir -p "$S/home" "$S/hh" "$S/ssh" "$S/dashbin"; ln -s /bin/dash "$S/dashbin/sh"
+HB=target/debug/heimdall; echo "skill_lint heimdall: $HB sha256 $(shasum -a 256 $HB | cut -d' ' -f1)" >>"$P/run.log"
+(
+export HOME="$S/home" HEIMDALL_HOME="$S/hh" HEIMDALL_TEST_SSH_HOME="$S/ssh" HEIMDALL_TEST_SECRET_STORE=scratch \
+  HEIMDALL_TEST_MGMT_STORE="fixture-file:$S/mgmt" HEIMDALL_TEST_IROH_KEY_STORE="$S/iroh" TMPDIR=/tmp CARGO_BUILD_JOBS=4
+: >"$P/steps.tsv"
+step() { local name=$1 shown=$2; shift 2; "$@" >"$P/$name.log" 2>&1; local rc=$?; printf '%s\t%s\t%s\n' "$name" "$rc" "$shown" >>"$P/steps.tsv"; }
+step install_selftest_sh "bash tests/native/m08/lifecycle/install-selftest.sh" bash tests/native/m08/lifecycle/install-selftest.sh
+step install_selftest_dash "PATH=<dir with sh -> /bin/dash>:\$PATH bash tests/native/m08/lifecycle/install-selftest.sh" env PATH="$S/dashbin:$PATH" bash tests/native/m08/lifecycle/install-selftest.sh
+step verify_artifact_selftest "python3 -I tools/packaging/verify_artifact.py --self-test" python3 -I tools/packaging/verify_artifact.py --self-test
+step provenance_selftest "python3 -I tools/packaging/provenance.py self-test" python3 -I tools/packaging/provenance.py self-test
+step rebuild_compare_selftest "python3 -I tools/packaging/rebuild_compare.py --self-test" python3 -I tools/packaging/rebuild_compare.py --self-test
+step payload_install_selftest_bash "python3 -I tools/packaging/payload-install-selftest.py --shell bash" python3 -I tools/packaging/payload-install-selftest.py --shell bash
+step deny_selftest "bash tools/packaging/deny-selftest.sh (CARGO_HOME set to the account's cargo home, as C3 attempt 2)" env CARGO_HOME="$RH/.cargo" bash tools/packaging/deny-selftest.sh
+step docs_commands_check "sh -c 'python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py'" sh -c 'python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py'
+step skill_lint "python3 -I tools/validation/skill_lint.py --heimdall target/debug/heimdall" python3 -I tools/validation/skill_lint.py --heimdall "$HB"
+)
+rm -rf "$S"; echo "== packaging end $(now)" >>"$P/run.log"
+# --- (3) the release-container Docker session (journeys and the A33 defaults audit)
+RC=$A/release-container; mkdir -p "$RC/raw" "$RC/in"; SL=$RC/session.log
+V=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1); NEW=heimdall-$V-aarch64-unknown-linux-gnu.tar.gz
+cp "$OLD" "$RC/in/"; cp "$A/archives/files/$NEW" "$RC/in/"
+{ grep "  heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz\$" "$(dirname "$OLD")/SHA256SUMS"; grep "  $NEW\$" "$A/archives/files/SHA256SUMS.final"; } >"$RC/in/SHA256SUMS"
+(cd "$RC/in" && shasum -a 256 -c SHA256SUMS) >>"$SL" 2>&1 || { echo "input digests differ; stop" >>"$SL"; echo 9 >"$RC/run.exit"; exit 9; }
+diskok || { echo "DISK below 100 GiB; release-container not started" >>"$SL"; echo 3 >"$RC/run.exit"; exit 3; }
+admit "$SL"
+pg=$(pgrep -x Docker >/dev/null && echo running || echo not-running); docker info >/dev/null 2>&1; di=$?
+echo "$(now) before start: Docker process $pg; docker info exit $di; load $(load); free $(freekib)KiB" >>"$SL"
+open -a Docker; n=0
+until docker info >/dev/null 2>&1; do sleep 5; n=$((n+5)); [ $n -ge 900 ] && { echo "$(now) docker info not answering after 900s" >>"$SL"; echo 4 >"$RC/run.exit"; exit 4; }; done
+echo "$(now) docker info answers after ${n}s: $(docker info --format 'NCPU={{.NCPU}} MemTotal={{.MemTotal}} ServerVersion={{.ServerVersion}}')" >>"$SL"
+docker ps -a --format '{{.Names}}' | sort | shasum -a 256 | cut -c1-16 | sed 's/^/containers-before /' >>"$SL"
+CAN=$(mktemp -d /tmp/hm-a33can.XXXXXX)
+for j in 1 2; do
+  K=$RC/keep-j$j; rm -rf "$K"; mkdir -p "$K"; extra=(); [ $j = 2 ] && extra=(--kill-before-update)
+  python3 -I tests/native/m08/a33/a33lib.py make "$CAN/canaries-j$j" "$(python3 -I -c 'import importlib.util,sys;s=importlib.util.spec_from_file_location("a","tests/native/m08/a33/a33lib.py");m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(",".join(m.CANARIES))')" session,run,connect >>"$SL" 2>&1
+  admit "$SL"; echo "== journey j$j start $(now) load $(load)" >>"$SL"
+  CARGO_BUILD_JOBS=4 TMPDIR=/tmp "$TO" 2h "$HG" bash tests/native/m08/lifecycle/run-journey.sh --dir "$RC/in" --old heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz --new "$NEW" ${extra[@]+"${extra[@]}"} --keep "$K" --canaries "$CAN/canaries-j$j" >"$RC/raw/j$j.log" 2>&1
+  echo $? >"$RC/raw/j$j.exit"; echo "== journey j$j exit $(cat $RC/raw/j$j.exit) $(now)" >>"$SL"
+done
+rm -rf "$CAN"
+admit "$SL"; echo "== defaults-audit start $(now)" >>"$SL"
+DA=$RC/raw/defaults-audit-out; rm -rf "$DA"
+CARGO_BUILD_JOBS=4 TMPDIR=/tmp "$TO" 2h "$HG" bash tests/native/m08/a33/defaults-audit.sh --dir "$RC/in" --archive "$NEW" --out "$DA" >"$RC/raw/defaults-audit-stdout.log" 2>"$RC/raw/defaults-audit.log"
+echo $? >"$RC/raw/audit.exit"; echo "== defaults-audit exit $(cat $RC/raw/audit.exit) $(now)" >>"$SL"
+docker ps -a --format '{{.Names}}' | sort | shasum -a 256 | cut -c1-16 | sed 's/^/containers-after /' >>"$SL"
+{ echo "containers named hm-m08*:"; docker ps -a --filter name=hm-m08 --format '{{.Names}} {{.Status}}'; echo "images hm-m08*:"; docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep '^hm-m08'; true; } >"$RC/leftovers.txt" 2>&1
+osascript -e 'quit app "Docker"' >>"$SL" 2>&1; n=0
+while docker info >/dev/null 2>&1; do sleep 5; n=$((n+5)); [ $n -ge 600 ] && break; done
+docker info >/dev/null 2>&1; echo "$(now) quit requested; docker info exit $? after ${n}s; load $(load)" >>"$SL"
+echo 0 >"$RC/run.exit"; touch "$A/driver/MAC_DONE"

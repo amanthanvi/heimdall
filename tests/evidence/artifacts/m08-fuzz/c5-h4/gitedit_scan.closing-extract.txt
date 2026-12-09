@@ -1,0 +1,10 @@
+#23457	INITED cov: 962 ft: 6100 corp: 1933/4631Kb exec/s: 2345 rss: 822Mb
+#7189925	REDUCE cov: 962 ft: 6112 corp: 1945/4564Kb lim: 174044 exec/s: 3996 rss: 822Mb L: 20894/115348 MS: 4 CMP-CopyPart-ChangeBit-EraseBytes- DE: "\001\211"-
+#7191877	REDUCE cov: 962 ft: 6112 corp: 1945/4564Kb lim: 174061 exec/s: 3995 rss: 822Mb L: 34/115348 MS: 2 ChangeByte-EraseBytes-
+#7194862	DONE   cov: 962 ft: 6112 corp: 1945/4564Kb lim: 174078 exec/s: 3994 rss: 822Mb
+Done 7194862 runs in 1801 second(s)
+stat::number_of_executed_units: 7194862
+stat::average_exec_per_sec:     3994
+stat::new_units_added:          2173
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              822

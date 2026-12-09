@@ -1,0 +1,15 @@
+result: fail | status: implemented_unverified | container_exit: 0
+checks: {"destinations": "pass", "ensure_warm": "pass", "idle_cpu": "pass", "idle_memory": "pass", "idle_polling": "pass", "inspect_warm": "pass", "key_to_frame": "unmeasured", "tui_first_useful_frame": "pass"}
+limitations: ["Container benchmark only; the native platform rows and soak require separate evidence.", "Key latency under real slow provider work was not measured."]
+inspect_warm: samples 200 p50 0.87 ms p95 0.93 ms max 1.03 ms errors 0
+ensure_warm: samples 200 p50 9.5 ms p95 12.19 ms max 15.53 ms errors 0
+tui_first_useful_frame: samples 200 p50 103.24 ms p95 204.13 ms max 205.95 ms errors 0
+key_to_frame: samples 200 p50 0.92 ms p95 1.26 ms max 1.96 ms errors 0 missed {"no_effect_within_2s": 0, "title_already_shown": 0}
+key_to_frame_quiet: samples 200 p50 0.94 ms p95 1.16 ms max 1.26 ms errors 0 missed {"no_effect_within_2s": 0, "title_already_shown": 0}
+idle window 0: cpu 0.107% of one core, rss 31.1 MiB, 300.0 s, children_not_measured []
+idle window 1: cpu 0.107% of one core, rss 31.1 MiB, 300.0 s, children_not_measured []
+idle window 2: cpu 0.107% of one core, rss 31.1 MiB, 300.0 s, children_not_measured []
+idle_polling: unrequested {"agent_proxy_agent": 0, "agent_proxy_slow": 0, "sshd": 0} | proxied agents {"agent_proxy_agent": "agent.sock", "agent_proxy_slow": "slow.sock"}
+positive_control agent_proxy_agent: exit 0 delta 2 connections_delta 1 (ssh-keygen -Y sign through the agent agent's proxy (requested))
+positive_control agent_proxy_slow: exit 0 delta 2 connections_delta 1 (ssh-keygen -Y sign through the slow agent's proxy (requested))
+positive_control sshd: exit 0 delta 1 connections_delta 1 (ssh -o BatchMode=yes hmb000 true (requested))

@@ -1,0 +1,10 @@
+#5066	INITED cov: 5366 ft: 14915 corp: 1562/1002Kb exec/s: 2533 rss: 353Mb
+#6363852	NEW    cov: 5409 ft: 15182 corp: 1580/1258Kb lim: 113508 exec/s: 3565 rss: 522Mb L: 201/75877 MS: 4 ShuffleBytes-ChangeASCIIInt-ChangeByte-CopyPart-
+#6365858	NEW    cov: 5409 ft: 15188 corp: 1581/1332Kb lim: 113524 exec/s: 3564 rss: 522Mb L: 75877/75877 MS: 1 ChangeASCIIInt-
+#6412443	DONE   cov: 5409 ft: 15188 corp: 1581/1332Kb lim: 113988 exec/s: 3560 rss: 522Mb
+Done 6412443 runs in 1801 second(s)
+stat::number_of_executed_units: 6412443
+stat::average_exec_per_sec:     3560
+stat::new_units_added:          171
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              522

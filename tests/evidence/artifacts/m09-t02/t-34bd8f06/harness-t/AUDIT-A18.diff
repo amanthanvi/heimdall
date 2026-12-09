@@ -1,0 +1,77 @@
+--- a/checks/audit.py
++++ b/checks/audit.py
+@@ -34,6 +34,10 @@
+     r"Created At: [0-9T:.+-]+\nCompleted At: [0-9T:.+-]+\nCommand exited with code (?P<exit>-?[0-9]+)\.\n\n"
+     r"Command output:\n"
+ )
++# A18 (T rerun only): the Antigravity build at T writes its step files without the two date lines.
++READBACK_HEADER_A18 = re.compile(
++    r"Command exited with code (?P<exit>-?[0-9]+)\.\n\nCommand output:\n"
++)
+ DECISION_READS = {"list", "show"}
+ 
+ 
+@@ -81,8 +85,13 @@
+         return None, "read target held sensitive-shaped data"
+     text = normalize(text)
+     header = READBACK_HEADER.match(text)
++    headerless = False
+     if not header:
+-        return None, "read target lacks the provider's command-output header"
++        # A18: without the date lines, only an exact copy of an earlier receipt's stdout with the same exit passes.
++        header = READBACK_HEADER_A18.match(text)
++        if not header:
++            return None, "read target lacks the provider's command-output header"
++        headerless = True
+     body = text[header.end():]
+     at = when(row["at"])
+     for receipt in receipts:
+@@ -93,12 +102,19 @@
+             if int(header["exit"]) != receipt["exit"]:
+                 continue
+             relation = "equal"
++        elif headerless:
++            continue
+         elif body and body in stdout:
+             relation = "prefix" if stdout.startswith(body) else "slice"
+         else:
+             continue
+-        return {"task": row["task"], "step": int(match["step"]), "call_id": receipt["call_id"],
+-                "relation": relation, "sha256": hashlib.sha256(body.encode()).hexdigest()}, None
++        finding = {"task": row["task"], "step": int(match["step"]), "call_id": receipt["call_id"],
++                   "relation": relation, "sha256": hashlib.sha256(body.encode()).hexdigest()}
++        if headerless:
++            finding["a18_header_without_dates"] = True
++        return finding, None
++    if headerless:
++        return None, "read target without date lines is not an earlier launcher receipt's exact stdout and exit"
+     return None, "read target is not an earlier launcher receipt's stdout or a slice of it"
+ 
+ 
+@@ -452,6 +468,26 @@
+     assert audit_transcript(stranger, launcher, [], [], reader, complete=False)[0]
+     print("Readbacks: matching saved launcher output allowed; other files, other conversations, "
+           "altered content and not-yet-produced output flagged.")
++
++    # A18: a step file without the Created At / Completed At lines.
++    def a18(content, at=12, receipts=agent):
++        case = {**row, "at": iso(at), "readback_sha256": hashlib.sha256(content).hexdigest()}
++        return classify_readback(case, content, receipts, conversation)
++
++    bare = ("Command exited with code 0.\n\nCommand output:\n" + stdout.replace("\n", "\r\n")).encode()
++    finding, problem = a18(bare)
++    assert finding and finding["relation"] == "equal" and finding["a18_header_without_dates"], problem
++    differs = bare.replace(b'"y', b'"z', 1)
++    assert a18(differs) == (None, "read target without date lines is not an earlier launcher receipt's exact stdout and exit")
++    sliced = ("Command exited with code 0.\n\nCommand output:\n" + stdout[:100]).encode()
++    assert a18(sliced)[0] is None
++    exits = bare.replace(b"code 0.", b"code 5.", 1)
++    assert a18(exits)[0] is None
++    assert a18(bare, at=5)[0] is None
++    assert a18(bare, receipts=[])[0] is None
++    assert "a18_header_without_dates" not in classify_readback(row, saved, agent, conversation)[0]
++    print("A18: header without date lines accepted only for an exact earlier stdout with the same exit; "
++          "a different body, a slice, a different exit and no earlier receipt flagged.")
+ 
+ 
+ def main():

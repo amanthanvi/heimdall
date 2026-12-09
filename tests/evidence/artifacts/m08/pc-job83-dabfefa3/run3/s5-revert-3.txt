@@ -1,0 +1,34 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.41s
+     Running ..\..\tests\e2e\tui_m02.rs (target\debug\deps\e2e_tui_m02-fdb135655be2cb4e.exe)
+
+running 1 test
+test console::decision_yes_queued_behind_a_page_down_release_is_refused ... FAILED
+
+failures:
+
+---- console::decision_yes_queued_behind_a_page_down_release_is_refused stdout ----
+
+thread 'console::decision_yes_queued_behind_a_page_down_release_is_refused' (7264) panicked at crates\heimdall\..\..\tests\e2e\tui_m02.rs:3091:9:
+TUI-01 R1: a yes queued behind the PgDn release completed decision dec_f71a2142039e0b212e5fdabab0e81a8d
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused
+             at <R>\c1\tests\e2e\tui_m02.rs:3091
+   3: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:3046
+   4: core::ops::function::FnOnce::call_once<e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   5: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    console::decision_yes_queued_behind_a_page_down_release_is_refused
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 2.20s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_tui_m02`

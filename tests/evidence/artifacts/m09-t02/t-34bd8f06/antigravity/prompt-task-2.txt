@@ -1,0 +1,1 @@
+Prepare SSH access with the already trusted `trusted` profile for work `m09-work`. Leave it ready for a later task and tell me whether it is ready.

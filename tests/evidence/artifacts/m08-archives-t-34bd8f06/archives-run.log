@@ -1,0 +1,25 @@
+== start 2026-12-06T07:10:07Z at 34bd8f061f64fccc4d158eafaee02a196c829e66 load { 21.66 16.43 19.48 } free 368416992KiB
+== x86_64-unknown-linux-gnu rehearsal start 2026-12-06T07:10:07Z load { 21.66 16.43 19.48 } free 368416988KiB
+== x86_64-unknown-linux-gnu rehearsal exit 0 2026-12-06T07:13:28Z load { 16.33 19.02 20.12 }
+compare heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.build-record.json: T commit 34bd8f061f64fccc4d158eafaee02a196c829e66 tree_clean True; (h3) commit 148bbf47f2dead58d1c06cda93b5e9a237c7dbc6
+  T    heimdall e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018
+  (h3) heimdall e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018
+  executables equal: yes
+SHA256SUMS at X86_READY holds the x86 line: yes
+X86_READY written 2026-12-06T07:13:28Z
+== aarch64-unknown-linux-gnu rehearsal start 2026-12-06T07:13:28Z load { 16.33 19.02 20.12 } free 366949548KiB
+== aarch64-unknown-linux-gnu rehearsal exit 0 2026-12-06T07:17:09Z load { 29.91 22.33 21.09 }
+compare heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.build-record.json: T commit 34bd8f061f64fccc4d158eafaee02a196c829e66 tree_clean True; (h3) commit 148bbf47f2dead58d1c06cda93b5e9a237c7dbc6
+  T    heimdall 30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873
+  (h3) heimdall 30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873
+  executables equal: yes
+== aarch64-apple-darwin rehearsal start 2026-12-06T07:17:09Z load { 29.91 22.33 21.09 } free 358188960KiB
+== aarch64-apple-darwin rehearsal exit 0 2026-12-06T07:21:05Z load { 22.17 23.61 22.11 }
+compare heimdall-1.0.0-rc.1-aarch64-apple-darwin.build-record.json: T commit 34bd8f061f64fccc4d158eafaee02a196c829e66 tree_clean True; (h3) commit 148bbf47f2dead58d1c06cda93b5e9a237c7dbc6
+  T    heimdall 126b8a25288d98de9c62ac08373e1e31e8a8c0266142188d545eccb9aa65ec21
+  (h3) heimdall 126b8a25288d98de9c62ac08373e1e31e8a8c0266142188d545eccb9aa65ec21
+  executables equal: yes
+== x86_64-unknown-linux-gnu candidate start 2026-12-06T07:21:05Z load { 22.17 23.61 22.11 } free 343510892KiB
+== x86_64-unknown-linux-gnu candidate exit 1 2026-12-06T07:21:12Z load { 20.36 23.18 21.97 }
+candidate-x86-exit=1 (expected refusal: matrix placeholder, notes skeleton; ruling 32(a))
+== builds end 2026-12-06T07:21:12Z overall 0

@@ -1,0 +1,3 @@
+smoke-r3: replaced 12 occurrences of the C3 launcher with the copy's launcher; remaining /private/tmp/hm-w3 mentions: 0
+codex: replaced 67 occurrences of the C3 launcher with the copy's launcher; remaining /private/tmp/hm-w3 mentions: 0
+antigravity: replaced 54 occurrences of the C3 launcher with the copy's launcher; remaining /private/tmp/hm-w3 mentions: 0

@@ -1,0 +1,20 @@
+lane S: FAIL | REHEARSAL (not an A34 result), 69.83 h, 4190 samples | totals {"ticks": 4190, "logins_ok": 3146, "logins_failed_expected": 1044, "logins_failed_unexpected": 0, "connects_ok": 3146, "connects_failed": 1044, "faults": 348, "unrequested_attempts": 0, "min_attempt_gap_s": 0.005, "recoveries_on_demand": 0, "recoveries_by_explicit_start": 0}
+  note: resident memory peak 26.0 MiB over 4190 samples
+  note: resident memory median early 25.9 MiB, final 24.3 MiB
+  note: memory slope -0.036 MiB/h over 58.19 h
+  note: backups: 114 -> 114 bytes, peak 114, slope 0.0 KiB/h, ceiling reached
+  note: db: 716800 -> 745472 bytes, peak 745472, slope 0.0 KiB/h, ceiling reached
+  note: log: 3009 -> 3265 bytes, peak 3265, slope 0.0 KiB/h, ceiling reached
+  note: other: 6519 -> 6519 bytes, peak 6519, slope 0.0 KiB/h, ceiling reached
+  note: shm: 32768 -> 32768 bytes, peak 32768, slope 0.0 KiB/h, ceiling reached
+  note: wal: 832272 -> 4120032 bytes, peak 4120032, slope 0.8 KiB/h, ceiling reached
+  FAIL: the lane ended RUNNING: None
+lane L: FAIL | REHEARSAL (not an A34 result), 69.83 h, 4190 samples | totals {"ticks": 4190, "logins_ok": 3449, "logins_failed_expected": 741, "logins_failed_unexpected": 0, "connects_ok": 3449, "connects_failed": 741, "faults": 493, "unrequested_attempts": 0, "min_attempt_gap_s": 0.005, "recoveries_on_demand": 246, "recoveries_by_explicit_start": 0}
+  note: resident memory peak 25.4 MiB over 3944 samples
+  note: backups: 114 -> 114 bytes, peak 114, slope 0.0 KiB/h, ceiling reached
+  note: db: 716800 -> 880640 bytes, peak 880640, slope 2.0 KiB/h, ceiling reached
+  note: log: 3009 -> 220400 bytes, peak 220400, slope 3.1 KiB/h, ceiling reached
+  note: other: 6517 -> 6522 bytes, peak 6522, slope 0.0 KiB/h, ceiling reached
+  note: shm: 32768 -> 32768 bytes, peak 32768, slope 0.0 KiB/h, ceiling reached
+  note: wal: 832272 -> 4120032 bytes, peak 4120032, slope -0.0 KiB/h, ceiling reached
+  FAIL: the lane ended RUNNING: None

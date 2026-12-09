@@ -1,0 +1,11 @@
+provenance: x86_64-unknown-linux-gnu: no test-only crate in the release graph (13 reach the debug graph only through the test kit)
+provenance: x86_64-unknown-linux-gnu: no iroh feature requested and no iroh crate in the selected graph
+== build-release: x86_64-unknown-linux-gnu at 34bd8f061f64 (tree clean: yes)
+    Finished `release` profile [optimized] target(s) in 0.18s
+provenance: staged the executable the build reported (sha256 e18447f21d75…)
+provenance: sbom for x86_64-unknown-linux-gnu: 261 components; 18 removed as unselected; compiled set checked: yes
+FAIL release payload: compatibility matrix is empty or still a placeholder
+FAIL release payload: docs/release-notes/v1-candidate.md is still the skeleton ('(skeleton)'; 'Nothing here is a release claim.'; '- Version, commit, date.'; '- From the packaged compatibility matrix.'; '- Each row, with the machine or account it needed.')
+FAIL compatibility matrix: it names no candidate build (`Candidate build:`)
+verify_artifact: FAIL (3 failure(s))
+build-release: the staged tree failed verification; no archive written

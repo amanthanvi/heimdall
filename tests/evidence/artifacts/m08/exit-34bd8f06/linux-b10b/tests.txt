@@ -1,0 +1,103 @@
+### e2e_cli_m07
+
+running 11 tests
+test diagnostic_redacts_mixed_case_windows_identifiers ... ok
+test enrollment_wait_explains_an_interrupted_step ... ok
+test follow_refused_prints_one_error_line ... ok
+test follow_ends_with_one_error_line_and_exit_5_when_the_runtime_stops ... ok
+test follow_without_a_cursor_starts_from_a_plain_snapshot ... ok
+test service_status_reports_only_the_verified_connection ... ok
+test inspect_request_and_release_by_request_ref_answer_json ... ok
+test cli_standalone_access_and_stop ... ok
+test status_counts_only_live_approvals_in_human_output ... ok
+test status_answers_over_a_settled_history_past_the_answer_budget ... ok
+test cli_sync_wait_explains_itself ... ok
+
+successes:
+
+---- status_answers_over_a_settled_history_past_the_answer_budget stdout ----
+pc4c: `heimdall --json status` over 3000 settled operations (2350670 stored bytes): 91 ms
+
+
+successes:
+    cli_standalone_access_and_stop
+    cli_sync_wait_explains_itself
+    diagnostic_redacts_mixed_case_windows_identifiers
+    enrollment_wait_explains_an_interrupted_step
+    follow_ends_with_one_error_line_and_exit_5_when_the_runtime_stops
+    follow_refused_prints_one_error_line
+    follow_without_a_cursor_starts_from_a_plain_snapshot
+    inspect_request_and_release_by_request_ref_answer_json
+    service_status_reports_only_the_verified_connection
+    status_answers_over_a_settled_history_past_the_answer_budget
+    status_counts_only_live_approvals_in_human_output
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.02s
+
+### e2e_cli_m07 exit=0
+### e2e_consumer_m03
+
+running 7 tests
+test connect_uses_binding_endpoint_via_command_line ... ok
+test inherited_fork_after_authentication_yes_stays_in_foreground ... ok
+test run_ssh_conflicting_control_options_refused ... ok
+test run_ssh_with_f_refused_for_owned_connection ... ok
+test owned_launch_pins_fork_after_authentication_no ... ok
+test existing_access_ensure_bytes_match_base_goldens ... ok
+test connect_existing_access_pair_flow_unchanged_from_m02 ... ok
+
+successes:
+
+successes:
+    connect_existing_access_pair_flow_unchanged_from_m02
+    connect_uses_binding_endpoint_via_command_line
+    existing_access_ensure_bytes_match_base_goldens
+    inherited_fork_after_authentication_yes_stays_in_foreground
+    owned_launch_pins_fork_after_authentication_no
+    run_ssh_conflicting_control_options_refused
+    run_ssh_with_f_refused_for_owned_connection
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.91s
+
+### e2e_consumer_m03 exit=0
+### e2e_context_m05
+
+running 8 tests
+test a18_copy_clone_worktree_symlink_move_submodule ... ok
+test covered_only_creates_no_decision_when_uncovered ... ok
+test a02_trusted_week_zero_same_authority_prompts ... ok
+test a04_edits_branches_and_added_destination ... ok
+test mixed_groups_share_one_work_id_and_later_groups_are_capped ... ok
+test the_inspected_proposal_is_what_trust_workspace_accepts ... ok
+test restart_never_reprobes_an_admitted_context_request ... ok
+test equivalent_work_never_coalesces_across_contexts ... ok
+
+successes:
+
+successes:
+    a02_trusted_week_zero_same_authority_prompts
+    a04_edits_branches_and_added_destination
+    a18_copy_clone_worktree_symlink_move_submodule
+    covered_only_creates_no_decision_when_uncovered
+    equivalent_work_never_coalesces_across_contexts
+    mixed_groups_share_one_work_id_and_later_groups_are_capped
+    restart_never_reprobes_an_admitted_context_request
+    the_inspected_proposal_is_what_trust_workspace_accepts
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+
+### e2e_context_m05 exit=0
+### e2e_deadline_m03
+
+running 1 test
+test registration_failure_reasons_are_launch_failed_127 ... ok
+
+successes:
+
+successes:
+    registration_failure_reasons_are_launch_failed_127
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+### e2e_deadline_m03 exit=0
+all-tests-exit=0

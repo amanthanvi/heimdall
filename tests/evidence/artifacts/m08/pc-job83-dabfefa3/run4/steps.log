@@ -1,0 +1,32 @@
+[17:54:50] job 83 run 4 driver start
+[17:55:57] cpu gate s0t: samples=51,86,53,25,60,77 avg=58.7
+[17:55:57] rustup-init sha256 matches=True
+[17:56:03] s0t-rustup-init.txt: exit=0 secs=6
+[17:56:04] s0t-rustc-version.txt: exit=0 secs=1
+[17:57:11] cpu gate s0b: samples=40,54,60,65,79,28 avg=54.3
+[17:58:14] s0b-hook.txt: exit=0 secs=64
+[17:59:21] cpu gate s1: samples=53,82,69,63,73,51 avg=65.2
+[17:59:21] cpu gate s1: over 60, waiting 5 min
+[18:05:27] cpu gate s1: samples=84,58,52,54,87,63 avg=66.3
+[18:05:27] cpu gate s1: over 60, waiting 5 min
+[18:11:33] cpu gate s1: samples=73,63,59,70,58,58 avg=63.5
+[18:11:33] cpu gate s1: over 60, waiting 5 min
+[18:17:39] cpu gate s1: samples=54,60,58,76,50,65 avg=60.5
+[18:17:39] cpu gate s1: over 60, waiting 5 min
+[18:23:46] cpu gate s1: samples=56,52,60,57,82,57 avg=60.7
+[18:23:46] cpu gate s1: over 60, waiting 5 min
+[18:29:52] cpu gate s1: samples=40,41,48,54,67,54 avg=50.7
+[18:31:38] s1-new.txt: exit=0 secs=106
+[18:32:44] cpu gate s2: samples=69,57,35,63,67,20 avg=51.8
+[18:32:52] s2-m02.txt: exit=0 secs=8
+[18:32:52] s5-apply.txt: exit=0 secs=0
+[18:32:53] s5-diffstat.txt: exit=0 secs=0
+[18:33:59] cpu gate s5-revert-1: samples=36,54,62,15,79,71 avg=52.8
+[18:34:21] s5-revert-1.txt: exit=101 secs=22
+[18:35:27] cpu gate s5-revert-2: samples=50,30,54,54,31,76 avg=49.2
+[18:35:31] s5-revert-2.txt: exit=101 secs=3
+[18:36:37] cpu gate s5-revert-3: samples=62,69,32,10,82,37 avg=48.7
+[18:36:41] s5-revert-3.txt: exit=101 secs=3
+[18:36:41] s5-restore.txt: exit=0 secs=0
+[18:36:41] s5-status.txt: exit=0 secs=0
+[18:36:41] driver done

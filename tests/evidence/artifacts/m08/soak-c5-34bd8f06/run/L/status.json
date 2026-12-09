@@ -1,0 +1,26 @@
+{
+ "lane": "L",
+ "state": "DONE",
+ "reason": null,
+ "started_at": "2026-12-06T07:17:02Z",
+ "heartbeat_at": "2026-12-09T07:17:04Z",
+ "elapsed_s": 259201.2,
+ "planned_s": 259200,
+ "seed": 1,
+ "tick_s": 60,
+ "totals": {
+  "ticks": 4320,
+  "logins_ok": 3558,
+  "logins_failed_expected": 762,
+  "logins_failed_unexpected": 0,
+  "connects_ok": 3558,
+  "connects_failed": 762,
+  "faults": 508,
+  "unrequested_attempts": 0,
+  "min_attempt_gap_s": 0.006,
+  "recoveries_on_demand": 254,
+  "recoveries_by_explicit_start": 0
+ },
+ "last_sample": null,
+ "not_covered": "grants and expiry, stops, managed and runner lanes, update and rollback, full-volume and damaged-file faults, idle TUI, canaries"
+}

@@ -1,0 +1,2 @@
+attempt 2 start_utc=2026-12-09T07:31:40Z cmd=bash tools/benchmarks/m08/run-bench-b2.sh --stage <T stage> --id c5-34bd8f06-b2
+attempt 2 end_utc=2026-12-09T07:57:43Z exit=1

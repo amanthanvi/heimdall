@@ -1,0 +1,11 @@
+== batch-s start 2026-12-06T01:07:03Z load { 22.40 19.01 27.62 }
+inspect-exit=0
+fields(status exitcode oomkilled error startedat finishedat restartpolicy)=exited 255 false "" 2026-12-01T02:40:37.130822673Z 2026-12-04T10:29:16.600048625Z no
+hm-m08-soak-c3-e2349a2c-72h
+docker-rm-exit=0
+system-df-exit=0
+volumes matching soak|c3: 2
+VOLUME NAME                                                             LINKS     SIZE
+e1fac4fdd0a5d23d0e6c32266082cbe3a0bf2f42ad4bb54bc38ebd683ce72014        0         48.48MB
+8714e3e8bc379bc589f8cd6635aaf21cb81ab385435e74ecbf6f9f595042c387        0         49.06MB
+== batch-s end 2026-12-06T01:07:03Z load { 22.40 19.01 27.62 }

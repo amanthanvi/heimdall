@@ -1,0 +1,3 @@
+campaign pid=14176 exe=bash start_local="Sat Dec  5 19:35:32 2026" start_utc=2026-12-06T03:35:32Z log=~/hm-m08-c5/logs/fuzz-campaign.log cwd=~/hm-m08-c5/heimdall-h4 (9d4f5058) cmd=HM_FUZZ_VOLUME=hm-m08-fuzz-c5h3 HM_FUZZ_CPUS=3 setsid nohup nice -n 10 bash fuzz/run-campaign.sh campaign
+guard pid=14538 (v1, disk only): started 2026-12-06T03:36:14Z, stopped by exact PID (start time verified) 2026-12-06T03:38Z, replaced by v2
+guard pid=14665 (v2, disk + DWM) start_utc=2026-12-06T03:38:04Z script=~/hm-m08-c5/guard2.sh log=~/hm-m08-c5/logs/guard.log (every 600 s; DWM > 600 MB on 2 consecutive readings or a disk stop line: SIGTERM pid 14176 only if its start time matches; dwm=unread never stops)

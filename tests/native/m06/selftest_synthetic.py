@@ -1368,9 +1368,51 @@ class FillRunFactsTestedCommit(ScratchRepoFill, unittest.TestCase):
         (self.repo / "tests" / "x.rs").write_text("dirty\n")
         self.refused("uncommitted changes")
 
-    def test_a_platform_run_commit_is_refused_with_tested_commit(self):
+    def test_a_platform_run_commit_equal_to_the_tested_commit_is_refused(self):
         self.plat(run_commit=self.tested, run_commit_reason="r")
-        self.refused("refused with --tested-commit")
+        self.refused("is the tested commit")
+
+    # ⟨M08 C5, ruling 42⟩ A platform that ran at an ancestor of the tested commit. From `quiet`
+    # to `tested`, check A's list changed in crates/app/src/lib.rs, Cargo.toml and Cargo.lock.
+    EARLIER = ["Cargo.lock", "Cargo.toml", "crates/app/src/lib.rs"]
+
+    def test_a_run_commit_whose_drift_equals_the_allow_list_is_accepted(self):
+        self.names(self.quiet)
+        self.plat(run_commit=self.quiet, run_commit_reason="ran before the fix", run_commit_drift_allow=list(self.EARLIER))
+        new, _, _ = self.fill()
+        self.assertEqual(new["build_commit"], self.tested)
+        p = new["platforms"]["windows-controller"]
+        self.assertEqual(p["run_commit_drift"], {"range": f"{self.quiet}..{self.tested}", "count": 3, "files": self.EARLIER})
+        want = f"wc; ran at {self.quiet[:8]} (ran before the fix; product drift 3 files {self.quiet[:8]}..{self.tested[:8]})"
+        self.assertEqual(p["label"], want)
+        self.assertEqual(new["environment"]["platforms"]["windows-controller"], want)
+
+    def test_a_run_commit_drift_path_not_in_the_allow_list_is_refused(self):
+        self.names(self.quiet)
+        self.plat(run_commit=self.quiet, run_commit_reason="r", run_commit_drift_allow=["Cargo.lock", "Cargo.toml"])
+        self.refused("not in run_commit_drift_allow: crates/app/src/lib.rs")
+
+    def test_an_allowed_path_that_did_not_drift_is_refused(self):
+        self.names(self.quiet)
+        self.plat(run_commit=self.quiet, run_commit_reason="r",
+                  run_commit_drift_allow=self.EARLIER + ["fuzz/Cargo.lock"])
+        self.refused("did not change on check A's list")
+
+    def test_a_run_commit_needs_a_reason_and_must_precede_the_tested_commit(self):
+        self.names(self.quiet)
+        self.plat(run_commit=self.quiet, run_commit_drift_allow=list(self.EARLIER))
+        self.refused("run_commit_reason is missing or empty")
+        self.names(self.side)
+        self.plat(run_commit=self.side, run_commit_reason="r", run_commit_drift_allow=[])
+        self.refused("is not an ancestor of the tested commit")
+        self.names(self.head)
+        self.plat(run_commit=self.head, run_commit_reason="r")
+        self.refused("is not an ancestor of the tested commit")
+
+    def test_outputs_must_name_the_platforms_run_commit(self):
+        self.names(self.tested)
+        self.plat(run_commit=self.quiet, run_commit_reason="r", run_commit_drift_allow=list(self.EARLIER))
+        self.refused(f"not its run_commit {self.quiet}")
 
 
 class SkipTargetsAndFiles(unittest.TestCase):

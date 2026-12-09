@@ -1,0 +1,1 @@
+heimdall (T release, aarch64-unknown-linux-gnu, from the candidate archive) sha256: 30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873

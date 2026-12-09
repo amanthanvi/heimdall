@@ -1,0 +1,12 @@
+quiet check (guest) at 2026-12-09T07:31:31Z
+hm-m08 containers running: []
+all containers running: []
+guest loadavg: 0.22 0.15 0.10
+distro free bytes: 1012519542784
+noctty processes (distro, by executable name): 0
+quiet check (windows) at 2026-12-09T07:31:32Z
+windows cpu sample 1: 0%
+windows cpu sample 2: 1%
+dwm WorkingSet64 MiB: 123.6
+C: free GB (decimal): 879.6
+noctty processes (windows, by executable name): 0

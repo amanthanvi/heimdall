@@ -1,0 +1,102 @@
+   Compiling heimdall v1.0.0-rc.1 (<R>\c1\crates\heimdall)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.98s
+     Running ..\..\tests\e2e\tui_m02.rs (target\debug\deps\e2e_tui_m02-fdb135655be2cb4e.exe)
+
+running 1 test
+test console::decision_yes_queued_behind_a_page_down_release_is_refused ... FAILED
+
+failures:
+
+---- console::decision_yes_queued_behind_a_page_down_release_is_refused stdout ----
+
+thread 'console::decision_yes_queued_behind_a_page_down_release_is_refused' (51056) panicked at crates\heimdall\..\..\tests\e2e\tui_m02.rs:2864:17:
+the TUI exited (Some(101)) waiting for the refusal; the last frame:
+[4 Activity] 4/8 [!!] Needs attention
+P┌Owner decision dec_478d5fe776a2799e9┐
+>│Declared interaction: none · valid  │9
+O│until 2027-01-04T22:01:36.9239339Z  │
+ │Heimdall cannot verify that this    │a
+ │prompt was shown: a program running │
+ │as your user could imitate it.      │
+ │Tab: deny · Esc: send nothing       │
+ │Approve? Type yes to confirm [y/N]: │
+ │_                                   │
+ └ end of the content ────────────────┘
+type yes, Enter · Tab approve/deny · Esc
+
+console: 
+
+
+
+
+
+
+
+
+
+
+[1 Overview]1/8[??] Checking
+[??]Checking
+Runtime:connecting
+Staticpass:running
+s:pauseorstopaccessNotknownyet:nothingreadsofar.Enter open · s stop · ? help · q quit[1 Overview] 1/8 [??] Checking
+[??] Checking
+Runtime: connected, read not yet        
+Static pass: running
+Here: this environment · work not known 
+Access: not known (not read)
+Lock setting: not known · s stop        
+  Not known yet: nothing read so far.   
+
+
+
+Enter open · s stop · ? help · q quit   [!!] Needs attention
+[!!]Neds attentionjust nowWokspace:no workspace here (w)      
+Her: this computer · 1 running
+Aces: noe automatic       
+Lock settig: continue ·s stop     
+> [!!] decision dec_478d5fe776a2799e98e2[..]workingop_3f251e9089f7fe0e572ca7jst ow4Actity4
+Pending ecisios   
+> [!!] dec_478d5fe776a2799e98e2f48591b69Operations         
+  [..] op_3f251e9089f7fe0572ca7f21a6c1a                          
+           
+                          
+                                                                            review·? help·q quit       ┌Owner dec_478d5fe776a2799e9┐│Recorded 22:01:36Z (just now) ·     ││expires 22:16:36Z(in14min)││Exactly what approve applies to:    ││Heimdallwilltreatthiskeyas││needingnoconfirmationandwill││Tab: deny · Esc: send nothing││Approve? Type yes to confirm [y/N]: ││_│└ 15 more rows below (PgDn, End) ────┘
+Read evry row: PgDn/PgUp· Esc cancelneding no confirmation ad willlaunch non-interactve work withit.If the key in fact asks for     confirmation,h agent's dialogcanstill appear.       1still appear.       Idetity idn_b316b674c780fc8a54b8d4fa0c72c1ab (SHA256:XUg0pH5dbxZUvhosFMvMYvotwlCLh1ObOHDAKLJNJNk)         A endpoint \\.\pipe\7 more rows below (PgDn, End) ─A endpoint \\.\pipe\heimdall-hmtest-d1f3d23d6a159f5-ecoy       Declared interaction: none·validuntil 2027-01-04T22:01:36.9239339Z3Declared interacton:none·validuntil 2027-01-04T22:01:6.923339Z  Heimdallcannotverifythatthisprompt was shown: a program runnngas your user could imitate it.    end ofthe content ───────────
+typeyes, Enter· Tab aprove/deny · Esc yes refused: it was not on screen 
+scren changed:not sent; answer again  
+
+
+
+
+
+
+
+
+
+
+
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\std\src\panicking.rs:679
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\panicking.rs:80
+   2: e2e_tui_m02::console::World::wait_screen<e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure_env$3>
+             at <R>\c1\tests\e2e\tui_m02.rs:2864
+   3: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused
+             at <R>\c1\tests\e2e\tui_m02.rs:3087
+   4: e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure$0
+             at <R>\c1\tests\e2e\tui_m02.rs:3046
+   5: core::ops::function::FnOnce::call_once<e2e_tui_m02::console::decision_yes_queued_behind_a_page_down_release_is_refused::closure_env$0,tuple$<> >
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+   6: core::ops::function::FnOnce::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library\core\src\ops\function.rs:250
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    console::decision_yes_queued_behind_a_page_down_release_is_refused
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 12.70s
+
+error: test failed, to rerun pass `-p heimdall --test e2e_tui_m02`

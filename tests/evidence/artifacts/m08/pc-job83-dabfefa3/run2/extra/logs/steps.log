@@ -1,0 +1,28 @@
+[16:18:50] job 83 run 2 driver start
+[16:19:56] cpu gate s0b: samples=46,51,32,65,63,37 avg=49
+[16:21:06] s0b-hook.txt: exit=0 secs=69
+[16:22:13] cpu gate s1: samples=59,40,73,48,100,100 avg=70
+[16:22:13] cpu gate s1: over 60, waiting 5 min
+[16:28:19] cpu gate s1: samples=77,77,100,59,71,85 avg=78.2
+[16:28:19] cpu gate s1: over 60, waiting 5 min
+[16:34:25] cpu gate s1: samples=62,85,94,67,53,31 avg=65.3
+[16:34:25] cpu gate s1: over 60, waiting 5 min
+[16:40:31] cpu gate s1: samples=43,37,74,56,41,62 avg=52.2
+[16:40:53] s1-new.txt: exit=101 secs=21
+[16:41:59] cpu gate s2: samples=65,59,34,57,54,52 avg=53.5
+[16:42:01] s2-m02.txt: exit=101 secs=2
+[16:42:01] s5-apply.txt: exit=0 secs=0
+[16:42:02] s5-diffstat.txt: exit=0 secs=0
+[16:43:08] cpu gate s5-revert-1: samples=59,54,54,60,46,63 avg=56
+[16:43:35] s5-revert-1.txt: exit=101 secs=26
+[16:44:42] cpu gate s5-revert-2: samples=76,33,69,56,63,64 avg=60.2
+[16:44:42] cpu gate s5-revert-2: over 60, waiting 5 min
+[16:50:48] cpu gate s5-revert-2: samples=37,37,49,67,59,79 avg=54.7
+[16:50:50] s5-revert-2.txt: exit=101 secs=1
+[16:51:56] cpu gate s5-revert-3: samples=96,74,13,97,73,46 avg=66.5
+[16:51:56] cpu gate s5-revert-3: over 60, waiting 5 min
+[16:58:02] cpu gate s5-revert-3: samples=48,41,70,34,35,43 avg=45.2
+[16:58:05] s5-revert-3.txt: exit=101 secs=3
+[16:58:05] s5-restore.txt: exit=0 secs=0
+[16:58:06] s5-status.txt: exit=0 secs=0
+[16:58:06] driver done

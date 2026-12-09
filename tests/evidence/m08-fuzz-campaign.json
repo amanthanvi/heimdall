@@ -1,47 +1,58 @@
 {
   "case_id": "A29",
-  "status": "in_progress",
+  "status": "verified",
   "requirement_ids": [
     "R-SE-05",
     "R-SE-06"
   ],
-  "build_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
-  "artifact_digest": "sha256:09ed8d5f1c5c1ecc76279e390b0bb85352658c28e5dc7db31c9411783aa61a97",
+  "build_commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
+  "artifact_digest": "sha256:797a2192a28819b06c70665a4a5fe436f987df5201fa5e203c3759c831e91773",
   "environment": {
-    "phase": "C4 (the C3 campaign's record, 2026-12-02)",
-    "base_commit": "e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39",
-    "candidate": "C3 e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39: C2 plus the claims constants and their module tests (crates/domain/src/claims.rs), the adapter page's mirror of the bounds (docs/user/adapters.md) and the adapter test's expected record names (tests/integration/managed_adapter.rs; the orchestrator's ruling of 2026-11-30) (m08-rc-order §1)",
-    "host_cpu": "Apple M5 Max (Apple silicon, aarch64)",
-    "docker": {
-      "measured": "2026-11-30 13:35-13:36Z, by A33R (tests/evidence/artifacts/m08/a33r-af88b1a4/README.md); Docker Desktop's resource settings are not changed (m08-rc-order §3)",
-      "docker_info": "Docker Desktop, ServerVersion 29.9.3, aarch64, kernel 7.0.14-linuxkit",
-      "NCPU": 8,
-      "MemTotal_bytes": 10379169792,
-      "vm_disk_KiB": {
-        "total": 61202244,
-        "available": 32738204,
-        "how": "docker run --rm --network none hm-m08-soak:1 df -k / (the host's df does not show the VM's disk)"
-      }
+    "phase": "W-RC1 C5, the release records commit X (rows of record at T, one commit per platform: the orchestrator's ruling 44); the fuzz record keeps its per-platform run commit (rulings 36, 42 and 44)",
+    "tested_commit": "T 34bd8f061f64fccc4d158eafaee02a196c829e66 ((h7); ruling 42)",
+    "run_commit": "9d4f5058fbfb3dfe7769ccf7b46dcb02f68308c4",
+    "run_commit_label": "ran at 9d4f5058 ((h4); ruling 36)",
+    "run_commit_reason": "the campaign ran from the (h4) checkout: (h4) adds the one fuzz/Cargo.lock line (\"rustix\" in heimdall-registry's dependency list) that the fuzz build needs under --locked (ruling 36). T moved to (h7) afterwards (ruling 42), and the record states the drift from (h4) to T (ruling 42 fact 3).",
+    "run_commit_drift": {
+      "range": "9d4f5058..34bd8f06 (3 commits: (h5) b26191f1, (h6) ca8b5a1a, (h7) 34bd8f06)",
+      "rule": "the paths on release_payload check A's list (tools/packaging/release_payload.py EXECUTABLE_INPUTS: crates/, Cargo.toml, Cargo.lock, the toolchain files, .cargo/, the release build scripts, provenance.py and fuzz/) that change from the run commit to T",
+      "paths": [
+        "crates/registry/src/keys_file.rs"
+      ],
+      "count": 1,
+      "reason": "keys_file.rs changes only inside its `mod tests` under `#[cfg(all(test, unix))]` (3 added lines: a test sets its fixture file's mode explicitly; ruling 37). The fuzz targets do not compile test modules, so the fuzz build's inputs are the same at (h4) and T.",
+      "other_paths_in_the_range": "5, none on check A's list: tests/e2e/support_bundle_m08.rs, tests/native/m08/case-index.json, tests/native/m08/lifecycle/install-selftest.sh, tests/native/m08/required-inventory.json, tests/native/m08/umask002-targets.txt",
+      "how": "git diff --name-only 9d4f5058 34bd8f06, filtered by release_payload.py's executable_input(), at the records head"
     },
-    "containers": "one at a time",
-    "stop_line": "min(25 GiB, the VM's free disk - 10 GB) for the volume hm-m08-fuzz (the orchestrator's ruling of 2026-11-30): with the 32,738,204 KiB free measured on 2026-11-30, about 23.5 GB (21.9 GiB)",
-    "artifact_digest_is": "the sha256 of the campaign's results.txt (every run line, 96, each ending build=6ecb0473ed8eca49), tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/results.txt; a fuzz campaign has no release artifact",
-    "started_at_is": "the smoke run's start (frame_codec, 60 s, the same build; it counts under ruling 1); round r1 started at 2026-12-01T04:54:14Z",
-    "fuzz_build": "6ecb0473ed8eca49 linked-crates=crates/adapters,crates/app,crates/contract,crates/credential,crates/domain,crates/enroll,crates/ipc,crates/issuer,crates/localenv,crates/project,crates/registry,crates/remote,crates/runtime,crates/sshconf,crates/stategen,crates/store,crates/transport-iroh,crates/wsl toolchain-file=product-rust-toolchain.toml image=sha256:404db6bb61bcecd70bdb989ba8ff5e5e95698598e4efcbd3572d4affc88ab0a5 nightly=nightly-2026-11-15 rustc=rustc_1.102.0-nightly_(5f4effd57_2026-11-13) cargo-fuzz=0.13.2 rustflags=-Clink-arg=-fuse-ld=lld (build-id, sha256 a997cf1c33ae95e19c925051ad86a396c6be1b0e89bbf640b1f00bf60abb64ca)",
-    "fuzz_lock_sha256": "f370fe209434abef8dada8924b5adcf7a5f4ec816ae0fbce53cb4c324071969b (C3's fuzz lock plus the stategen entries and 32 pins to the root lock; setup-c3-e2349a2c/)",
-    "harness": "the ruled scratch copy (ruling (b), 2026-12-01): C3's fuzz/run-campaign.sh plus the package provisioning, sha256 6eb217044a7d25c2c53dc717f8455c547f3d8a60a9b7697cc98d7ac347e671ee (tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/harness/: the redacted copy, its diff and both digests)",
-    "container": "one at a time, the harness's: --cpus 2 --memory 4g --pids-limit 512, --network none for the runs; libFuzzer -rss_limit_mb=1024"
+    "run_commit_drift_allow": [
+      "crates/registry/src/keys_file.rs"
+    ],
+    "artifact_digest_is": "the sha256 of the campaign's results.txt (every run line, 164, each exit 0 and ending build=113c034dd6955c40), tests/evidence/artifacts/m08-fuzz/c5-h4/results.txt; a fuzz campaign has no release artifact (the C3 record's convention). T's linux x86-64 release archive is d92401723df3413c8b0c90db44a2c5c4522113658da11fc4459004682ec67307 with executable e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018; the campaign builds its targets from source and does not exercise the archive.",
+    "host": {
+      "machine": "a GMKtec NucBox K10, x86_64; Windows 11 Pro 10.0.26200 build 26200.9974, WSL2 kernel 6.18.58.1-microsoft-standard-WSL2, Ubuntu 26.04.1 LTS (tests/evidence/artifacts/m08/bench-c5-34bd8f06/host-facts.txt, the same host)",
+      "cpu": "13th Gen Intel(R) Core(TM) i9-13900HK (host-facts.txt). Hand-off 8 asks a run on a host other than the Mac to name its CPU; whether curve25519-dalek 4.1.3's AVX-512 backend (RUSTSEC-2026-0620) was compiled into this nightly x86_64 build was not checked for this record.",
+      "docker": "docker.io 29.1.3 from the Ubuntu archive inside the distro (ruling 28's packages; the NucBox agent's report, not a file in the bundle)",
+      "not_comparable": "Not comparable with C3's campaign, which ran in Docker Desktop's linux/arm64 VM on the Mac."
+    },
+    "volume": "hm-m08-fuzz-c5h3, fresh: every target started from its seeds (corpus-meta.txt origin=seed; fuzz-campaign.log 'no corpus of this build; it starts from the seeds')",
+    "fuzz_build": "113c034dd6955c40 linked-crates=crates/adapters,crates/app,crates/contract,crates/credential,crates/domain,crates/enroll,crates/ipc,crates/issuer,crates/localenv,crates/project,crates/registry,crates/remote,crates/runtime,crates/sshconf,crates/stategen,crates/store,crates/transport-iroh,crates/wsl toolchain-file=product-rust-toolchain.toml image=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 nightly=nightly-2026-11-15 rustc=rustc_1.102.0-nightly_(5f4effd57_2026-11-13) cargo-fuzz=0.13.2 rustflags=-Clink-arg=-fuse-ld=lld fuzz-image=sha256:9c3b99e337e9d1b661ac51a0847cc55bd38158bbd5b46a3e3654b2cffd7bcd2e (build-id)",
+    "fuzz_lock_sha256": "50a2845310c18b0cdc4a38b2c515fd717387ec55b3aed696356eee769eaae828 (fuzz-lock.sha256; report.txt)",
+    "harness": "fuzz/run-campaign.sh as committed at (h4), byte-identical to `git show 9d4f5058:fuzz/run-campaign.sh` (and to T's): sha256 3280560ff4e5f9edaea7ccb0450067e4f601a7cce08b2488a4588ed4101b11b8 (tests/evidence/artifacts/m08-fuzz/c5-h4/run-campaign.sh, SHA256SUMS.extra)",
+    "container": "the harness's: one campaign container hm-m08-fuzz-c5h3-14176-1, --network none, HM_FUZZ_CPUS=3, HM_FUZZ_MEMORY 5g (the default), three single-process targets at a time (one wall-clock second of a target is one CPU-second); libFuzzer -rss_limit_mb=1024, -timeout=10; remote_join with ASAN_OPTIONS quarantine_size_mb=0 (objects-fuzz-lines.txt; run-campaign.sh)",
+    "schedule": "7200:1800:28800 (the default: a first run of 7,200 s, then 1,800 s runs, to a ceiling of 28,800 s counted per target; fuzz-campaign.log's campaign start line)",
+    "guard": "guard.log: the campaign guard v2 every 600 s, 2026-12-06T03:38:04Z to 2026-12-07T23:11:05Z (262 samples); volume at most 6.491 GB; DWM 120 to 214 MiB (stop line 600 MiB on 2 consecutive readings); it never stopped the campaign. Guard v1 (disk only) ran 03:36:14Z to 03:38Z and was replaced (fuzz-run.txt).",
+    "concurrency": "the C5 soak ran beside the campaign from 2026-12-06T07:17:01Z (rulings 36 and 43)."
   },
   "provider_versions": [],
-  "started_at": "2026-12-01T03:20:49Z",
+  "started_at": "2026-12-06T03:35:32Z",
   "commands_or_harness": [
-    "fuzz/run-campaign.sh as the ruled scratch copy (ruling (b): C3's harness plus the package provisioning; sha256 6eb21704…, tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/harness/) in the Mac's Docker (linux/arm64; libFuzzer, address sanitizer; ADR-0014 §2.3), on the image sha256:404db6bb… and the fuzz lock f370fe20…: setup, the smoke run (frame_codec, 60 s, 2026-12-01T03:20:49Z), then the driver.",
-    "The driver tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/drive.sh (log progress.txt): round r1 runs every target 5400 s; rounds r2 to r5 run, 1800 s each, every target that has not met the stopping rule after the previous round's `run-campaign.sh report` (24, 24, 18, 15 and 14 targets); one container at a time; a guard samples the VM's MemAvailable every 30 s and stops below 1 GiB; a new file in any artifact directory stops the driver after the round (\"FINDING ... stop and report\").",
-    "After each round: run-campaign.sh report (round-r1.log to round-r5.log). After the campaign: results.txt and the corpus digests from the volume; the closing extracts read from the volume read-only (docker run --rm --network none -v hm-m08-fuzz:/vol:ro on the pinned debian image, grep -a).",
-    "remote_join's finding: the closure checks in tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt (the input alone; the whole-corpus replay at the harness limit; the replay with ASan quarantine off and -malloc_limit_mb=64), each in a --network none --cpus 2 --memory 4g container with the volume read-only."
+    "From the NucBox (h4) checkout at 9d4f5058 (fuzz-run.txt): HM_FUZZ_VOLUME=hm-m08-fuzz-c5h3 HM_FUZZ_CPUS=3 setsid nohup nice -n 10 bash fuzz/run-campaign.sh campaign, started 2026-12-06T03:35:32Z; after run-campaign.sh setup at (h4) (objects-fuzz-lines.txt, 03:17:35Z to 03:35:02Z).",
+    "The campaign ran all 24 targets three at a time with the default schedule, and ended at 2026-12-07T23:06:51Z ('campaign end' in fuzz-campaign.log). Its exit code was not captured; inferred 0, because no target was stopped and every run line logged exit 0 (results.txt: 164 lines, each exit 0; fuzz-campaign.log: no target stopped).",
+    "report.txt: run-campaign.sh's own `report` mode mounts the volume read-write, which the read-only brief forbade. So the `report)` case's container script was copied verbatim from the (h4) run-campaign.sh (report-case-text.sh, 55 lines, sha256 6592f04ceff75e530848ec3fffcc2ab2eff471c0eb2cbf58f7dd462b8321d3b9, = run-campaign.sh lines 467-521) and run in its own container, hm-m08-fuzz-c5h3-evid-report (2026-12-07T23:29:02Z), with the volume mounted :ro; exit 0. Its 26 lines are byte-identical to the last 26 lines of fuzz-campaign.log, the campaign's own closing report.",
+    "The other copies (results.txt, build-id, fuzz-lock.sha256, artifacts-count.txt, corpus-meta.txt, corpus-digests.txt and the 24 closing extracts) from hm-m08-fuzz-c5h3-evid-extract (2026-12-07T23:29:03Z to 23:29:47Z), volume :ro; exit 0. Both evidence containers ran --rm --network none --cpus 1 under nice. objects-fuzz-lines.txt was re-copied after the agent corrected two dates in objects.txt."
   ],
   "observed_result": {
-    "summary": "All 24 targets ran from zero on C3's build (fuzz build 6ecb0473ed8eca49), 2026-12-01T03:20:49Z (the smoke run) and 04:54:14Z (r1) to 2026-12-02T16:58:02Z (r5's end), in five rounds. 11 targets met the stopping rule (verified rows). 12 did not: the driver stopped them after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours per target, still gaining cov, with 0 findings; they are continued at C5. remote_join did not: its r5 run hit the harness's 1024 MB RSS limit at corpus load, a finding closed as a harness RSS/ASan artifact (remote_join-c3-closure.txt); it is rerun after the harness fix. Findings: 1 (remote_join, r5); 0 for every other target in every round. The record is in_progress until those 13 targets meet the stopping rule or reach the ceiling (the orchestrator's ruling RC-03 / A36-02 (W-RC1), which withdraws the 2026-12-02 rulings that stopped the campaign after r5 with no extension and set this record verified (ADR-0014 §2.3: the 8 CPU-hour ceiling; 'the ceiling is not a waiver')).",
+    "summary": "All 24 targets ran from their seeds on a fresh volume, at the run commit (h4) 9d4f5058 (fuzz build 113c034dd6955c40, lock 50a28453…), 2026-12-06T03:35:32Z to 2026-12-07T23:06:51Z. 17 met ADR-0014 §2.3's stopping rule. 7 reached the 8 CPU-hour ceiling (28,800 s counted) without meeting it: control_frame, project_manifest, runtime_config, sshconf_eval, remote_bridge, remote_join, route_ssh_g; their coverage curves are residuals under §2.3 item 5, not findings. Findings: 0, and 0 files in every target's artifact directory (artifacts-count.txt). Every one of the 164 runs exited 0. report.txt's own exit code was 0; the campaign's was not captured (inferred 0).",
     "targets": [
       "sshconf_parse",
       "gitedit_scan",
@@ -69,732 +80,334 @@
       "route_ssh_g"
     ],
     "target_count": 24,
-    "stopping_rule": "ADR-0014 §2.3: at least 2 CPU-hours, then stop when there is no new coverage in the last 30 minutes and no open finding; the ceiling is 8 CPU-hours per target per candidate, where a target still finding coverage stops anyway and its curve is a residual; the ceiling is not a waiver. As run-campaign.sh documents and judges it (ruling 1): at least 7,200 s counted, a last run of at least 1,800 s with no cov gained, and no finding; judged on cov only; frame_codec's 60 s smoke run counts.",
+    "stopping_rule": "ADR-0014 §2.3: at least 2 CPU-hours, then stop when there is no new coverage in the last 30 minutes and no open finding; the ceiling is 8 CPU-hours per target per candidate, where a target still finding coverage stops anyway and its coverage curve goes into the record as a residual; the ceiling is not a waiver (a known crash, hang or bound violation is never left open by it). As run-campaign.sh documents and judges it: at least 7,200 s counted, a last run of at least 1,800 s with no cov gained, and no finding; judged on cov only.",
     "result_counts": {
-      "stopping rule: met": 11,
-      "stopping rule: not met (stopped after r5 below the 8 CPU-hour ceiling)": 12,
-      "stopping rule: not met (finding at r5 corpus load)": 1
+      "stopping rule: met": 17,
+      "ceiling reached, stopping rule not met (a residual), 0 findings": 7,
+      "findings": 0
     },
-    "rounds": [
-      {
-        "round": "r1",
-        "window": "2026-12-01T04:54:14Z to 2026-12-01T22:54:44Z",
-        "run_s": 5400,
-        "targets": 24,
-        "exit": 0
-      },
-      {
-        "round": "r2",
-        "window": "2026-12-01T22:54:44Z to 2026-12-02T04:55:28Z",
-        "run_s": 1800,
-        "targets": 24,
-        "exit": 0
-      },
-      {
-        "round": "r3",
-        "window": "2026-12-02T04:55:28Z to 2026-12-02T09:25:53Z",
-        "run_s": 1800,
-        "targets": 18,
-        "exit": 0
-      },
-      {
-        "round": "r4",
-        "window": "2026-12-02T09:25:53Z to 2026-12-02T13:27:31Z",
-        "run_s": 1800,
-        "targets": 15,
-        "exit": 0
-      },
-      {
-        "round": "r5",
-        "window": "2026-12-02T13:27:31Z to 2026-12-02T16:58:02Z",
-        "run_s": 1800,
-        "targets": 14,
-        "exit": 1,
-        "note": "FINDING: artifacts 0 -> 1 at 16:00:41Z (remote_join); the driver finished the round, logged 'FINDING in round r5: stop and report' and exited 1"
-      }
-    ],
     "rows": [
       {
         "platform": "fuzz target sshconf_parse",
-        "counted_seconds": 10800,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T06:24:17Z",
-          "r2 1800 s, exit 0, ended 2026-12-01T23:24:46Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T05:25:30Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T09:55:55Z"
-        ],
-        "execs_total": 67207569,
-        "cov_ft_per_round": {
-          "r1": "cov 425 ft 2888 corp 887/622Kb",
-          "r2": "cov 431 ft 2926 corp 903/601Kb",
-          "r3": "cov 436 ft 2942 corp 920/471Kb",
-          "r4": "cov 436 ft 2962 corp 933/381Kb"
-        },
-        "last_run_cov": "r4: 436 -> 436 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0
-        },
-        "result": "stopping rule: met",
+        "counted_seconds": 16200,
+        "runs": "6 runs, every one exit 0: the first 7200 s (ended 2026-12-06T05:35:34Z), then 5 of 1800 s; the last ended 2026-12-06T08:05:41Z",
+        "closing": "cov 457 ft 3151 corp 1035/685Kb; the last run's execs 10520102; last run cov 457 -> 457, ft 3145 -> 3151, new units 1640",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "13526 files, 26676022 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshconf_parse.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/sshconf_parse.closing-extract.txt"
       },
       {
         "platform": "fuzz target gitedit_scan",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T06:24:17Z",
-          "r2 1800 s, exit 0, ended 2026-12-01T23:24:46Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T05:25:30Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T09:55:55Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T13:57:44Z"
-        ],
-        "execs_total": 39766599,
-        "cov_ft_per_round": {
-          "r1": "cov 796 ft 4794 corp 1492/3383Kb",
-          "r2": "cov 807 ft 4955 corp 1549/5412Kb",
-          "r3": "cov 842 ft 5175 corp 1636/5455Kb",
-          "r4": "cov 914 ft 5731 corp 1817/8140Kb",
-          "r5": "cov 914 ft 5754 corp 1807/7544Kb"
-        },
-        "last_run_cov": "r5: 910 -> 914 (+4)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/gitedit_scan.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 25200,
+        "runs": "11 runs, every one exit 0: the first 7200 s (ended 2026-12-06T05:35:34Z), then 10 of 1800 s; the last ended 2026-12-06T10:35:48Z",
+        "closing": "cov 962 ft 6112 corp 1945/4564Kb; the last run's execs 7194862; last run cov 962 -> 962, ft 6100 -> 6112, new units 2173",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "25627 files, 220036816 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/gitedit_scan.closing-extract.txt"
       },
       {
         "platform": "fuzz target agent_reply",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T07:54:19Z",
-          "r2 1800 s, exit 0, ended 2026-12-01T23:54:47Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T05:55:32Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T10:25:57Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T13:57:44Z"
-        ],
-        "execs_total": 1222167281,
-        "cov_ft_per_round": {
-          "r1": "cov 1255 ft 2915 corp 397/49Kb",
-          "r2": "cov 1319 ft 3237 corp 376/51Kb",
-          "r3": "cov 1327 ft 3247 corp 369/49Kb",
-          "r4": "cov 1336 ft 3273 corp 375/52Kb",
-          "r5": "cov 1348 ft 3666 corp 407/62Kb"
-        },
-        "last_run_cov": "r5: 1336 -> 1348 (+12)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/agent_reply.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 14400,
+        "runs": "5 runs, every one exit 0: the first 7200 s (ended 2026-12-06T05:35:34Z), then 4 of 1800 s; the last ended 2026-12-06T07:35:40Z",
+        "closing": "cov 1211 ft 3173 corp 357/60Kb; the last run's execs 139100005; last run cov 1211 -> 1211, ft 3089 -> 3173, new units 114",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "795 files, 155433 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/agent_reply.closing-extract.txt"
       },
       {
         "platform": "fuzz target control_frame",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T07:54:19Z",
-          "r2 1800 s, exit 0, ended 2026-12-01T23:54:48Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T05:55:32Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T10:25:57Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T14:27:46Z"
-        ],
-        "execs_total": 333212145,
-        "cov_ft_per_round": {
-          "r1": "cov 4545 ft 13288 corp 3841/312Kb",
-          "r2": "cov 4823 ft 13838 corp 2881/242Kb",
-          "r3": "cov 4959 ft 14095 corp 2917/245Kb",
-          "r4": "cov 5072 ft 14311 corp 2939/247Kb",
-          "r5": "cov 5323 ft 14655 corp 3038/256Kb"
-        },
-        "last_run_cov": "r5: 5072 -> 5323 (+251)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/control_frame.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 28800,
+        "runs": "13 runs, every one exit 0: the first 7200 s (ended 2026-12-06T09:35:41Z), then 12 of 1800 s; the last ended 2026-12-06T15:35:58Z",
+        "closing": "cov 3275 ft 11823 corp 2429/203Kb; the last run's execs 46005033; last run cov 3261 -> 3275, ft 11735 -> 11823, new units 279",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "7432 files, 658044 bytes (corpus-digests.txt, the whole directory)",
+        "result": "ceiling reached: 28,800 s counted (8 CPU-hours), stopping rule not met (last run cov 3261 -> 3275); a residual under ADR-0014 §2.3 item 5, with 0 findings",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/control_frame.closing-extract.txt"
       },
       {
         "platform": "fuzz target signing_request",
-        "counted_seconds": 9000,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T09:24:21Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T00:24:49Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T06:25:33Z"
-        ],
-        "execs_total": 5160338338,
-        "cov_ft_per_round": {
-          "r1": "cov 96 ft 97 corp 23/260b",
-          "r2": "cov 96 ft 98 corp 22/244b",
-          "r3": "cov 96 ft 97 corp 21/228b"
-        },
-        "last_run_cov": "r3: 96 -> 96 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0
-        },
-        "result": "stopping rule: met",
+        "counted_seconds": 10800,
+        "runs": "3 runs, every one exit 0: the first 7200 s (ended 2026-12-06T10:05:43Z), then 2 of 1800 s; the last ended 2026-12-06T11:05:46Z",
+        "closing": "cov 96 ft 97 corp 19/199b; the last run's execs 564727957; last run cov 96 -> 96, ft 97 -> 97, new units 0",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "21 files, 220 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/signing_request.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/signing_request.closing-extract.txt"
       },
       {
         "platform": "fuzz target userauth_request",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T09:24:21Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T00:24:49Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T06:25:33Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T10:55:59Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T14:27:46Z"
-        ],
-        "execs_total": 3434952252,
-        "cov_ft_per_round": {
-          "r1": "cov 679 ft 828 corp 211/11778b",
-          "r2": "cov 685 ft 841 corp 195/10617b",
-          "r3": "cov 688 ft 845 corp 192/10430b",
-          "r4": "cov 691 ft 849 corp 193/10054b",
-          "r5": "cov 699 ft 864 corp 196/10243b"
-        },
-        "last_run_cov": "r5: 691 -> 699 (+8)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/userauth_request.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 16200,
+        "runs": "6 runs, every one exit 0: the first 7200 s (ended 2026-12-06T12:35:49Z), then 5 of 1800 s; the last ended 2026-12-06T15:05:56Z",
+        "closing": "cov 735 ft 902 corp 196/10918b; the last run's execs 337837024; last run cov 735 -> 735, ft 898 -> 902, new units 54",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "509 files, 33212 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/userauth_request.closing-extract.txt"
       },
       {
         "platform": "fuzz target registry_hm1",
-        "counted_seconds": 7200,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T10:54:23Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T00:54:51Z"
-        ],
-        "execs_total": 739897487,
-        "cov_ft_per_round": {
-          "r1": "cov 585 ft 1488 corp 589/171Kb",
-          "r2": "cov 585 ft 1497 corp 491/123Kb"
-        },
-        "last_run_cov": "r2: 585 -> 585 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0
-        },
-        "result": "stopping rule: met",
+        "counted_seconds": 9000,
+        "runs": "2 runs, every one exit 0: the first 7200 s (ended 2026-12-06T13:05:47Z), then 1 of 1800 s; the last ended 2026-12-06T13:35:48Z",
+        "closing": "cov 537 ft 1321 corp 453/53Kb; the last run's execs 193649924; last run cov 537 -> 537, ft 1318 -> 1321, new units 238",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "765 files, 503548 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/registry_hm1.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/registry_hm1.closing-extract.txt"
       },
       {
         "platform": "fuzz target project_manifest",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T10:54:23Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T00:54:51Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T06:55:35Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T10:56:00Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T14:57:48Z"
-        ],
-        "execs_total": 82734509,
-        "cov_ft_per_round": {
-          "r1": "cov 5318 ft 29366 corp 8045/8800Kb",
-          "r2": "cov 5416 ft 29968 corp 6922/8319Kb",
-          "r3": "cov 5450 ft 30160 corp 7018/8398Kb",
-          "r4": "cov 5483 ft 30421 corp 7138/9251Kb",
-          "r5": "cov 5501 ft 30528 corp 7169/9009Kb"
-        },
-        "last_run_cov": "r5: 5483 -> 5501 (+18)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/project_manifest.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 28800,
+        "runs": "13 runs, every one exit 0: the first 7200 s (ended 2026-12-06T15:35:50Z), then 12 of 1800 s; the last ended 2026-12-06T21:36:07Z",
+        "closing": "cov 5710 ft 31405 corp 7435/10175Kb; the last run's execs 8457017; last run cov 5709 -> 5710, ft 31374 -> 31405, new units 2757",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "58373 files, 103400976 bytes (corpus-digests.txt, the whole directory)",
+        "result": "ceiling reached: 28,800 s counted (8 CPU-hours), stopping rule not met (last run cov 5709 -> 5710); a residual under ADR-0014 §2.3 item 5, with 0 findings",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/project_manifest.closing-extract.txt"
       },
       {
         "platform": "fuzz target runtime_config",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T12:24:25Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T01:24:52Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T06:55:35Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T11:26:02Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T14:57:48Z"
-        ],
-        "execs_total": 61949770,
-        "cov_ft_per_round": {
-          "r1": "cov 5650 ft 26435 corp 7356/5862Kb",
-          "r2": "cov 5732 ft 26943 corp 6299/7952Kb",
-          "r3": "cov 5841 ft 27234 corp 6411/8886Kb",
-          "r4": "cov 5911 ft 27508 corp 6462/9893Kb",
-          "r5": "cov 5967 ft 27752 corp 6545/10111Kb"
-        },
-        "last_run_cov": "r5: 5911 -> 5967 (+56)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/runtime_config.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 28800,
+        "runs": "13 runs, every one exit 0: the first 7200 s (ended 2026-12-06T17:05:58Z), then 12 of 1800 s; the last ended 2026-12-06T23:06:15Z",
+        "closing": "cov 6434 ft 30623 corp 7315/10208Kb; the last run's execs 5382923; last run cov 6417 -> 6434, ft 30533 -> 30623, new units 2326",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "50139 files, 101578599 bytes (corpus-digests.txt, the whole directory)",
+        "result": "ceiling reached: 28,800 s counted (8 CPU-hours), stopping rule not met (last run cov 6417 -> 6434); a residual under ADR-0014 §2.3 item 5, with 0 findings",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/runtime_config.closing-extract.txt"
       },
       {
         "platform": "fuzz target sshconf_eval",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T12:24:25Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T01:24:52Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T07:25:38Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T11:26:01Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T15:27:49Z"
-        ],
-        "execs_total": 2513361,
-        "cov_ft_per_round": {
-          "r1": "cov 1705 ft 7884 corp 1508/338Kb",
-          "r2": "cov 1705 ft 7944 corp 1338/366Kb",
-          "r3": "cov 1710 ft 8014 corp 1370/418Kb",
-          "r4": "cov 1710 ft 8029 corp 1392/425Kb",
-          "r5": "cov 1714 ft 8051 corp 1386/451Kb"
-        },
-        "last_run_cov": "r5: 1706 -> 1714 (+8)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshconf_eval.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 28800,
+        "runs": "13 runs, every one exit 0: the first 7200 s (ended 2026-12-06T17:36:00Z), then 12 of 1800 s; the last ended 2026-12-06T23:36:33Z",
+        "closing": "cov 1595 ft 6667 corp 1139/404Kb; the last run's execs 88262; last run cov 1592 -> 1595, ft 6656 -> 6667, new units 104",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "2899 files, 1216131 bytes (corpus-digests.txt, the whole directory)",
+        "result": "ceiling reached: 28,800 s counted (8 CPU-hours), stopping rule not met (last run cov 1592 -> 1595); a residual under ADR-0014 §2.3 item 5, with 0 findings",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/sshconf_eval.closing-extract.txt"
       },
       {
         "platform": "fuzz target frame_codec",
-        "counted_seconds": 7260,
-        "runs": [
-          "smoke 60 s (2026-12-01T03:20:49Z to 03:21:52Z)",
-          "r1 5400 s, exit 0, ended 2026-12-01T13:54:26Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T01:54:54Z"
-        ],
-        "execs_total": 349505066,
-        "execs_note": "excludes the 60 s smoke run's execs (the round logs do not carry them)",
-        "cov_ft_per_round": {
-          "r1": "cov 98 ft 423 corp 75/8548b",
-          "r2": "cov 98 ft 423 corp 74/7993b"
-        },
-        "last_run_cov": "r2: 98 -> 98 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0
-        },
-        "result": "stopping rule: met",
+        "counted_seconds": 10800,
+        "runs": "3 runs, every one exit 0: the first 7200 s (ended 2026-12-06T23:36:08Z), then 2 of 1800 s; the last ended 2026-12-07T00:36:11Z",
+        "closing": "cov 98 ft 423 corp 81/9353b; the last run's execs 74980920; last run cov 98 -> 98, ft 423 -> 423, new units 62",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "238 files, 142478 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/frame_codec.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/frame_codec.closing-extract.txt"
       },
       {
         "platform": "fuzz target registry_line",
-        "counted_seconds": 7200,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T13:54:26Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T01:54:54Z"
-        ],
-        "execs_total": 57357266,
-        "cov_ft_per_round": {
-          "r1": "cov 115 ft 721 corp 269/171Kb",
-          "r2": "cov 115 ft 723 corp 236/84Kb"
-        },
-        "last_run_cov": "r2: 115 -> 115 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0
-        },
-        "result": "stopping rule: met",
+        "counted_seconds": 9000,
+        "runs": "2 runs, every one exit 0: the first 7200 s (ended 2026-12-07T01:06:16Z), then 1 of 1800 s; the last ended 2026-12-07T01:36:18Z",
+        "closing": "cov 115 ft 722 corp 238/94Kb; the last run's execs 13977343; last run cov 115 -> 115, ft 721 -> 722, new units 817",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "1088 files, 1504002 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/registry_line.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/registry_line.closing-extract.txt"
       },
       {
         "platform": "fuzz target issuer_protocol",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T15:24:28Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T02:24:56Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T07:25:37Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T11:56:03Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T15:27:49Z"
-        ],
-        "execs_total": 278880672,
-        "cov_ft_per_round": {
-          "r1": "cov 3182 ft 11044 corp 3197/1490Kb",
-          "r2": "cov 3215 ft 11156 corp 2802/1437Kb",
-          "r3": "cov 3228 ft 11257 corp 2861/1606Kb",
-          "r4": "cov 3232 ft 11304 corp 2899/1367Kb",
-          "r5": "cov 3245 ft 11359 corp 2927/1314Kb"
-        },
-        "last_run_cov": "r5: 3232 -> 3245 (+13)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_protocol.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 23400,
+        "runs": "10 runs, every one exit 0: the first 7200 s (ended 2026-12-07T01:36:34Z), then 9 of 1800 s; the last ended 2026-12-07T06:06:46Z",
+        "closing": "cov 3304 ft 11558 corp 2993/1185Kb; the last run's execs 16342149; last run cov 3304 -> 3304, ft 11557 -> 11558, new units 775",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "16552 files, 55558378 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/issuer_protocol.closing-extract.txt"
       },
       {
         "platform": "fuzz target issuer_backup",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T15:24:28Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T02:24:56Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T07:55:39Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T11:56:03Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T15:57:51Z"
-        ],
-        "execs_total": 663111776,
-        "cov_ft_per_round": {
-          "r1": "cov 4946 ft 12989 corp 5762/1828Kb",
-          "r2": "cov 4959 ft 13013 corp 5090/1740Kb",
-          "r3": "cov 4963 ft 13032 corp 5223/1628Kb",
-          "r4": "cov 4965 ft 13045 corp 5307/1507Kb",
-          "r5": "cov 4966 ft 13056 corp 5388/1455Kb"
-        },
-        "last_run_cov": "r5: 4965 -> 4966 (+1)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/issuer_backup.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 19800,
+        "runs": "8 runs, every one exit 0: the first 7200 s (ended 2026-12-07T02:36:12Z), then 7 of 1800 s; the last ended 2026-12-07T06:06:22Z",
+        "closing": "cov 4994 ft 13010 corp 5557/1254Kb; the last run's execs 74383856; last run cov 4994 -> 4994, ft 13001 -> 13010, new units 1367",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "22087 files, 25272659 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/issuer_backup.closing-extract.txt"
       },
       {
         "platform": "fuzz target known_hosts_match",
-        "counted_seconds": 7200,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T16:54:30Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T02:54:58Z"
-        ],
-        "execs_total": 1034168335,
-        "cov_ft_per_round": {
-          "r1": "cov 129 ft 646 corp 244/50Kb",
-          "r2": "cov 129 ft 647 corp 206/44Kb"
-        },
-        "last_run_cov": "r2: 129 -> 129 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0
-        },
-        "result": "stopping rule: met",
+        "counted_seconds": 9000,
+        "runs": "2 runs, every one exit 0: the first 7200 s (ended 2026-12-07T03:36:19Z), then 1 of 1800 s; the last ended 2026-12-07T04:06:21Z",
+        "closing": "cov 139 ft 704 corp 226/47Kb; the last run's execs 136516505; last run cov 139 -> 139, ft 704 -> 704, new units 196",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "456 files, 683586 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/known_hosts_match.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/known_hosts_match.closing-extract.txt"
       },
       {
         "platform": "fuzz target runtime_instance",
         "counted_seconds": 9000,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T16:54:30Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T02:54:58Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T07:55:39Z"
-        ],
-        "execs_total": 1011697691,
-        "cov_ft_per_round": {
-          "r1": "cov 1870 ft 5391 corp 2194/234Kb",
-          "r2": "cov 1872 ft 5421 corp 1989/184Kb",
-          "r3": "cov 1872 ft 5428 corp 2051/177Kb"
-        },
-        "last_run_cov": "r3: 1872 -> 1872 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0
-        },
-        "result": "stopping rule: met",
+        "runs": "2 runs, every one exit 0: the first 7200 s (ended 2026-12-07T06:06:22Z), then 1 of 1800 s; the last ended 2026-12-07T06:36:23Z",
+        "closing": "cov 1853 ft 5281 corp 1905/183Kb; the last run's execs 181722619; last run cov 1853 -> 1853, ft 5257 -> 5281, new units 3647",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "5690 files, 1789751 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/runtime_instance.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/runtime_instance.closing-extract.txt"
       },
       {
         "platform": "fuzz target registry_script",
-        "counted_seconds": 7200,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T18:24:31Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T03:25:00Z"
-        ],
-        "execs_total": 1623318652,
-        "cov_ft_per_round": {
-          "r1": "cov 416 ft 1268 corp 581/112Kb",
-          "r2": "cov 416 ft 1268 corp 494/97Kb"
-        },
-        "last_run_cov": "r2: 416 -> 416 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0
-        },
-        "result": "stopping rule: met",
+        "counted_seconds": 9000,
+        "runs": "2 runs, every one exit 0: the first 7200 s (ended 2026-12-07T08:06:23Z), then 1 of 1800 s; the last ended 2026-12-07T08:36:24Z",
+        "closing": "cov 416 ft 1277 corp 476/98Kb; the last run's execs 265245645; last run cov 416 -> 416, ft 1276 -> 1277, new units 948",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "1519 files, 1686620 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/registry_script.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/registry_script.closing-extract.txt"
       },
       {
         "platform": "fuzz target remote_bridge",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T18:24:31Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T03:25:00Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T08:25:41Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T12:26:05Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T15:57:51Z"
-        ],
-        "execs_total": 89431938,
-        "cov_ft_per_round": {
-          "r1": "cov 4464 ft 12297 corp 1945/475Kb",
-          "r2": "cov 4777 ft 13344 corp 1387/535Kb",
-          "r3": "cov 4871 ft 13500 corp 1414/530Kb",
-          "r4": "cov 4992 ft 13827 corp 1450/743Kb",
-          "r5": "cov 5164 ft 14058 corp 1469/715Kb"
-        },
-        "last_run_cov": "r5: 4981 -> 5164 (+183)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/remote_bridge.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 28800,
+        "runs": "13 runs, every one exit 0: the first 7200 s (ended 2026-12-07T08:06:48Z), then 12 of 1800 s; the last ended 2026-12-07T14:07:04Z",
+        "closing": "cov 5409 ft 15188 corp 1581/1332Kb; the last run's execs 6412443; last run cov 5366 -> 5409, ft 14915 -> 15188, new units 171",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "5235 files, 4977942 bytes (corpus-digests.txt, the whole directory)",
+        "result": "ceiling reached: 28,800 s counted (8 CPU-hours), stopping rule not met (last run cov 5366 -> 5409); a residual under ADR-0014 §2.3 item 5, with 0 findings",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/remote_bridge.closing-extract.txt"
       },
       {
         "platform": "fuzz target remote_join",
-        "counted_seconds": 10800,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T19:54:33Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T03:55:02Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T08:25:41Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T12:26:05Z",
-          "r5 1800 s, exit 1, ended 2026-12-02T15:57:57Z"
-        ],
-        "execs_total": 94651333,
-        "cov_ft_per_round": {
-          "r1": "cov 8324 ft 24716 corp 7345/23Mb",
-          "r2": "cov 8603 ft 25243 corp 6762/21Mb",
-          "r3": "cov 8814 ft 26016 corp 6984/24Mb",
-          "r4": "cov 8966 ft 26553 corp 7121/26Mb",
-          "r5": "no coverage line"
-        },
-        "last_run_cov": "r5: no coverage line (the run stopped during corpus load)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 1
-        },
-        "result": "stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0)",
-        "status": "in_progress",
-        "evidence": [
-          "tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt",
-          "tests/evidence/artifacts/m08-fuzz/oom-a234859c4a10a344f9972d9519d91235f1f8e0f4"
-        ],
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/remote_join.closing-extract.txt",
-        "note": "finding closed as a harness RSS/ASan artifact, see remote_join-c3-closure.txt; rerun after the harness fix"
+        "counted_seconds": 28800,
+        "runs": "13 runs, every one exit 0: the first 7200 s (ended 2026-12-07T08:36:25Z), then 12 of 1800 s; the last ended 2026-12-07T14:36:41Z",
+        "closing": "cov 10158 ft 28774 corp 8003/35Mb; the last run's execs 15896253; last run cov 9967 -> 10158, ft 28394 -> 28774, new units 3489",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "75246 files, 469564238 bytes (corpus-digests.txt, the whole directory)",
+        "result": "ceiling reached: 28,800 s counted (8 CPU-hours), stopping rule not met (last run cov 9967 -> 10158); a residual under ADR-0014 §2.3 item 5, with 0 findings",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/remote_join.closing-extract.txt",
+        "note": "the C3 corpus-load OOM does not recur: the harness now runs remote_join with ASAN_OPTIONS quarantine_size_mb=0 (fuzz-campaign.log's campaign start line; run-campaign.sh ASAN_BY_TARGET). Its closing run loaded cleanly: INITED at cov 9967 (corp 7926/33Mb, rss 134Mb), peak_rss_mb 173, Done 15896253 runs in 1801 s, no OOM (remote_join.closing-extract.txt)."
       },
       {
         "platform": "fuzz target sshd_policy",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T19:54:33Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T03:55:02Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T08:55:43Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T12:56:07Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T16:27:53Z"
-        ],
-        "execs_total": 393383238,
-        "cov_ft_per_round": {
-          "r1": "cov 730 ft 2658 corp 834/276Kb",
-          "r2": "cov 734 ft 2674 corp 713/209Kb",
-          "r3": "cov 741 ft 2725 corp 768/182Kb",
-          "r4": "cov 743 ft 2754 corp 777/178Kb",
-          "r5": "cov 745 ft 2777 corp 805/178Kb"
-        },
-        "last_run_cov": "r5: 743 -> 745 (+2)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/sshd_policy.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 14400,
+        "runs": "5 runs, every one exit 0: the first 7200 s (ended 2026-12-07T10:36:26Z), then 4 of 1800 s; the last ended 2026-12-07T12:36:31Z",
+        "closing": "cov 726 ft 2756 corp 762/182Kb; the last run's execs 44454752; last run cov 726 -> 726, ft 2744 -> 2756, new units 1321",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "8811 files, 8605883 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/sshd_policy.closing-extract.txt"
       },
       {
         "platform": "fuzz target route_preident",
-        "counted_seconds": 7200,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T21:24:35Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T04:25:04Z"
-        ],
-        "execs_total": 25426623,
-        "cov_ft_per_round": {
-          "r1": "cov 68 ft 267 corp 93/36Kb",
-          "r2": "cov 68 ft 267 corp 79/35Kb"
-        },
-        "last_run_cov": "r2: 68 -> 68 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0
-        },
-        "result": "stopping rule: met",
+        "counted_seconds": 9000,
+        "runs": "2 runs, every one exit 0: the first 7200 s (ended 2026-12-07T14:36:33Z), then 1 of 1800 s; the last ended 2026-12-07T15:06:34Z",
+        "closing": "cov 68 ft 267 corp 73/36Kb; the last run's execs 889014; last run cov 68 -> 68, ft 267 -> 267, new units 65",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "164 files, 95776 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/route_preident.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/route_preident.closing-extract.txt"
       },
       {
         "platform": "fuzz target iroh_policy",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T21:24:35Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T04:25:04Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T08:55:42Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T12:56:07Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T16:57:54Z"
-        ],
-        "execs_total": 126182970,
-        "cov_ft_per_round": {
-          "r1": "cov 790 ft 3528 corp 1310/5974Kb",
-          "r2": "cov 796 ft 3548 corp 1064/4838Kb",
-          "r3": "cov 801 ft 3579 corp 1090/4756Kb",
-          "r4": "cov 803 ft 3593 corp 1107/4710Kb",
-          "r5": "cov 803 ft 3596 corp 1098/4634Kb"
-        },
-        "last_run_cov": "r5: 803 -> 803 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: met",
+        "counted_seconds": 9000,
+        "runs": "2 runs, every one exit 0: the first 7200 s (ended 2026-12-07T16:07:05Z), then 1 of 1800 s; the last ended 2026-12-07T16:37:07Z",
+        "closing": "cov 784 ft 3413 corp 1022/5755Kb; the last run's execs 14410128; last run cov 784 -> 784, ft 3405 -> 3413, new units 4505",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "5699 files, 23339066 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/iroh_policy.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/iroh_policy.closing-extract.txt"
       },
       {
         "platform": "fuzz target page_select",
         "counted_seconds": 9000,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T22:54:37Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T04:55:06Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T09:25:45Z"
-        ],
-        "execs_total": 502306758,
-        "cov_ft_per_round": {
-          "r1": "cov 1880 ft 6968 corp 2445/308Kb",
-          "r2": "cov 1881 ft 6984 corp 2128/290Kb",
-          "r3": "cov 1881 ft 6989 corp 2180/259Kb"
-        },
-        "last_run_cov": "r3: 1881 -> 1881 (no cov gained)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0
-        },
-        "result": "stopping rule: met",
+        "runs": "2 runs, every one exit 0: the first 7200 s (ended 2026-12-07T16:36:42Z), then 1 of 1800 s; the last ended 2026-12-07T17:06:43Z",
+        "closing": "cov 1862 ft 6902 corp 2081/161Kb; the last run's execs 72761063; last run cov 1862 -> 1862, ft 6880 -> 6902, new units 1675",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "4018 files, 784407 bytes (corpus-digests.txt, the whole directory)",
+        "result": "stopping rule: met (at least 7,200 s counted, a last run of 1,800 s with no cov gained, no finding)",
         "status": "verified",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/page_select.closing-extract.txt"
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/page_select.closing-extract.txt"
       },
       {
         "platform": "fuzz target route_ssh_g",
-        "counted_seconds": 12600,
-        "runs": [
-          "r1 5400 s, exit 0, ended 2026-12-01T22:54:37Z",
-          "r2 1800 s, exit 0, ended 2026-12-02T04:55:06Z",
-          "r3 1800 s, exit 0, ended 2026-12-02T09:25:45Z",
-          "r4 1800 s, exit 0, ended 2026-12-02T13:26:08Z",
-          "r5 1800 s, exit 0, ended 2026-12-02T16:57:54Z"
-        ],
-        "execs_total": 52065231,
-        "cov_ft_per_round": {
-          "r1": "cov 577 ft 2127 corp 813/1399Kb",
-          "r2": "cov 582 ft 2136 corp 710/1266Kb",
-          "r3": "cov 584 ft 2149 corp 712/1215Kb",
-          "r4": "cov 584 ft 2160 corp 712/1218Kb",
-          "r5": "cov 584 ft 2169 corp 705/1182Kb"
-        },
-        "last_run_cov": "r5: 582 -> 584 (+2)",
-        "findings_per_round": {
-          "r1": 0,
-          "r2": 0,
-          "r3": 0,
-          "r4": 0,
-          "r5": 0
-        },
-        "result": "stopping rule: not met (stopped after r5 at 12,600 s counted, below ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s), still gaining cov; 0 findings)",
-        "status": "in_progress",
-        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/route_ssh_g.closing-extract.txt",
-        "note": "stopped below ADR-0014's ceiling by the orchestrator's withdrawn ruling; continued at C5"
+        "counted_seconds": 28800,
+        "runs": "13 runs, every one exit 0: the first 7200 s (ended 2026-12-07T17:06:36Z), then 12 of 1800 s; the last ended 2026-12-07T23:06:51Z",
+        "closing": "cov 593 ft 2241 corp 707/1151Kb; the last run's execs 7407696; last run cov 589 -> 593, ft 2230 -> 2241, new units 654",
+        "findings": 0,
+        "artifacts": 0,
+        "corpus": "13505 files, 60964838 bytes (corpus-digests.txt, the whole directory)",
+        "result": "ceiling reached: 28,800 s counted (8 CPU-hours), stopping rule not met (last run cov 589 -> 593); a residual under ADR-0014 §2.3 item 5, with 0 findings",
+        "status": "verified",
+        "closing_extract": "tests/evidence/artifacts/m08-fuzz/c5-h4/route_ssh_g.closing-extract.txt"
       }
     ],
-    "remote_join_finding": {
-      "unit": "oom-a234859c4a10a344f9972d9519d91235f1f8e0f4",
-      "input_sha256": "945cdb8c29982c82d6462a745206d49a879c8f00f03a2a97e942e4d9e186f0b0",
-      "input_bytes": 41451,
-      "binary_sha256": "3b5e691df9aef2d3e28600c7d75778d403d99693cc84fd2a3a3735dab02535cc",
-      "result": "stopping rule: not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0)",
-      "symbolised_sites": "all in libFuzzer (main, InputCorpus::AddToCorpus via ReadAndExecuteSeedCorpora, ReadCorpora, Fuzzer::Fuzzer); none in the target or product code",
-      "second_replay_unit": "oom-a05a51f90ea753ccca59f03b58a2d4761ebc70d7 (its sha1, libFuzzer's name), discarded with the container, not archived",
-      "input_byte_scan": "count-only, before it was placed: 0 hits",
-      "residual": "per-input transient peaks were not measured one by one",
-      "disposition": "finding closed as a harness RSS/ASan artifact, see remote_join-c3-closure.txt; rerun after the harness fix",
-      "after_c3": "rerun after the harness fix, which sets the RSS/ASan parameters so that corpus load cannot trip on quarantine (the C5 fuzz plan); the input promoted to the regression corpus, as F1's (f1-closure.txt §4; worksheet post-1.0 obligation 13)"
+    "residuals": {
+      "targets": [
+        "control_frame",
+        "project_manifest",
+        "runtime_config",
+        "sshconf_eval",
+        "remote_bridge",
+        "remote_join",
+        "route_ssh_g"
+      ],
+      "what": "each reached the 28,800 s ceiling still gaining cov in its last run (rows[].closing). Under ADR-0014 §2.3 item 5 the curve is a residual and the orchestrator decides whether it buys another round; continued fuzzing beyond the ceiling, if a target still gains coverage there, is the candidate worksheet's post-1.0 obligation 13 (the orchestrator's ruling RC-03 / A36-02).",
+      "not_findings": "0 findings and 0 artifacts on each of them"
     },
-    "findings_elsewhere": "0 for every other target, in every round (round-r1.log to round-r5.log)",
-    "guard": "4,251 samples, 2026-12-01T04:53:52Z to 2026-12-02T16:57:32Z; MemAvailable min 7,372,984 KiB at 2026-12-01T12:22:16Z; the 1 GiB stop line never reached (guard-summary.txt)",
-    "host_for_the_record": "Apple M5 Max (Apple silicon, aarch64), Docker Desktop's linuxkit VM (linux/arm64): curve25519-dalek 4.1.3's AVX-512 backend (RUSTSEC-2026-0620, docs/architecture/dependencies.md) is not compiled; a run on any other host names its CPU here (hand-off 8)",
+    "corpus_digests": "corpus-digests.txt counts each target's whole corpus directory (files, bytes, a manifest digest). These counts exceed libFuzzer's in-memory `corp:` figure, which counts only the units it keeps loaded.",
+    "earlier_builds": [
+      {
+        "what": "the C3 campaign on build 6ecb0473ed8eca49 (2026-12-01 to 12-02, the Mac's linux/arm64 VM): 11 met, 12 stopped after r5 below the ceiling, remote_join's corpus-load OOM (closed as a harness RSS/ASan artifact); its record was in_progress under the orchestrator's ruling RC-03 / A36-02",
+        "artifacts": "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/README.md",
+        "standing": "history: superseded by the campaign at T's run commit (h4) (the orchestrator's ruling 44: one commit per platform)"
+      },
+      {
+        "what": "the C3 campaign's setup (the relock, the pins, the ruled scratch harness copy)",
+        "artifacts": "tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/README.md",
+        "standing": "history"
+      },
+      {
+        "what": "remote_join's C3 finding and its closure",
+        "artifacts": "tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt",
+        "standing": "history: the harness fix it called for (no ASan quarantine for remote_join) is in the (h4) harness, and remote_join's campaign at (h4) loaded and ran cleanly"
+      }
+    ],
     "supplementary_pre_candidate": [
       {
         "what": "the W1 and W2 campaign and the W2 defect hunt on build 13453c69d123f948 (17 targets then; 0 files in every target's crash directory at the second copy, 2026-11-24)",
@@ -802,32 +415,41 @@
         "standing": "supplementary, pre-candidate: sets no status of this record"
       }
     ],
-    "status_basis": "the orchestrator's ruling RC-03 / A36-02 (W-RC1), which withdraws the 2026-12-02 rulings that stopped the campaign after r5 with no extension and set this record verified (ADR-0014 §2.3: the 8 CPU-hour ceiling; 'the ceiling is not a waiver')"
+    "status_reasoning": "verified: under ADR-0014 §2.3 every target either met the stopping rule (17) or reached the 8 CPU-hour ceiling (7), with no open finding anywhere, and the ceiling is a residual, not a waiver of a finding (there is none to waive). The C3 record's ruled wording (the orchestrator's ruling RC-03 / A36-02, restated in d28337a7) kept that record in_progress 'until those 13 targets meet the stopping rule or reach the ceiling'; at (h4) every target has done one or the other. The 7 ceiling targets are recorded as residuals (observed_result.residuals); continued fuzzing past the ceiling is worksheet obligation 13. Each row is verified, so the lowest-row status is verified."
   },
   "evidence_paths": [
-    "fuzz/Cargo.toml",
-    "fuzz/accounting.txt",
-    "fuzz/run-campaign.sh",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/README.md",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/SHA256SUMS",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/SHA256SUMS.extra",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/report.txt",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/results.txt",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/build-id",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/fuzz-lock.sha256",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/artifacts-count.txt",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/corpus-digests.txt",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/corpus-meta.txt",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/fuzz-campaign.log",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/fuzz-run.txt",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/guard.log",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/objects-fuzz-lines.txt",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/report-case-text.sh",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/run-campaign.sh",
+    "tests/evidence/artifacts/m08-fuzz/c5-h4/remote_join.closing-extract.txt",
+    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/host-facts.txt",
     "tests/evidence/artifacts/m08-fuzz/README.md",
     "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/README.md",
-    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/targets.tsv",
-    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/results.txt",
-    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/round-r5.log",
-    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/progress.txt",
-    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/guard-summary.txt",
-    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/corpus-digests.txt",
-    "tests/evidence/artifacts/m08-fuzz/c3-e2349a2c/build-id",
-    "tests/evidence/artifacts/m08-fuzz/remote_join-c3-closure.txt",
-    "tests/evidence/artifacts/m08-fuzz/oom-a234859c4a10a344f9972d9519d91235f1f8e0f4",
-    "tests/evidence/artifacts/m08-fuzz/setup-c3-e2349a2c/README.md",
-    "tests/evidence/artifacts/m08/a33r-af88b1a4/README.md"
+    "tools/packaging/release_payload.py",
+    "fuzz/Cargo.toml",
+    "fuzz/run-campaign.sh",
+    "docs/release/candidate-worksheet.md"
   ],
   "limitations": [
-    "12 targets did not meet the stopping rule: gitedit_scan, agent_reply, control_frame, userauth_request, project_manifest, runtime_config, sshconf_eval, issuer_protocol, issuer_backup, remote_bridge, sshd_policy and route_ssh_g. The driver stopped them after r5 at 12,600 s counted (3.5 CPU-hours), below ADR-0014 §2.3's ceiling of 8 CPU-hours, still gaining cov, with 0 findings; each row gives its execs, cov and ft per round and its last run's cov gain. That stop followed the orchestrator's 2026-12-02 ruling, since withdrawn (the orchestrator's ruling RC-03 / A36-02 (W-RC1), which withdraws the 2026-12-02 rulings that stopped the campaign after r5 with no extension and set this record verified (ADR-0014 §2.3: the 8 CPU-hour ceiling; 'the ceiling is not a waiver')); they are continued at C5, and their rows and this record stay in_progress until then. m08-plan §7.1's passing condition (every target met the stopping rule with no open finding) holds for 11 of the 24 targets.",
-    "remote_join: stopping rule not met (finding at r5 corpus load: OOM at the harness's 1024 MB RSS limit; the input alone 2 ms, 56 MB, exit 0; whole-corpus replay at the same limit: OOM at 24,892 units, live heap 42.3 MB, quarantine 240 MB, all symbolised sites in libFuzzer; with quarantine off and -malloc_limit_mb=64: INITED, Done 25569 runs, peak_rss_mb 115, exit 0). The finding is closed as a harness RSS/ASan artifact (remote_join-c3-closure.txt); the target is rerun after the harness fix. Residual: per-input transient peaks were not measured one by one. The second replay unit was discarded with the container, not archived.",
-    "The harness is the ruled scratch copy (ruling (b)), not the committed fuzz/run-campaign.sh: C3's harness plus the package provisioning, with C3's fuzz lock plus the stategen entries and 32 pins (f370fe20). The committed harness's two defects are fixed after X, under fuzz/** (setup-c3-e2349a2c/README.md).",
-    "The campaign's host is the Mac's Linux arm64 container on an Apple M5 Max (aarch64): curve25519-dalek 4.1.3's AVX-512 backend is not compiled there (ADR-0014 §2.3; hand-off 8, RUSTSEC-2026-0620).",
-    "One container, not two: MemTotal 10,379,169,792 bytes is under 12 GiB and the VM's 32,738,204 KiB free is under 35 GB (Docker's figures, environment.docker).",
-    "frame_codec's total execs exclude its 60 s smoke run's; the closing extracts were read from the volume after the campaign, and the corpora themselves are not archived (corpus-digests.txt gives their manifest digests)."
+    "7 targets reached ADR-0014 §2.3's ceiling of 8 CPU-hours (28,800 s counted) without meeting the stopping rule, still gaining cov in their last run: control_frame, project_manifest, runtime_config, sshconf_eval, remote_bridge, remote_join, route_ssh_g. Their curves are residuals, not findings (0 findings, 0 artifacts); continued fuzzing past the ceiling is the worksheet's post-1.0 obligation 13.",
+    "The campaign ran at the run commit (h4) 9d4f5058, not at T. From (h4) to T, check A's list changes only crates/registry/src/keys_file.rs, inside a #[cfg(all(test, unix))] test module the fuzz targets do not compile (environment.run_commit_drift).",
+    "The campaign's own exit code was not captured; inferred 0, because no target was stopped and every run line logged exit 0. report.txt's exit code was 0.",
+    "report.txt was produced by run-campaign.sh's `report)` container script copied verbatim (report-case-text.sh) and run with the volume read-only, not by `run-campaign.sh report` (which mounts it read-write). Its content equals the campaign's own closing report in fuzz-campaign.log.",
+    "The host is the NucBox's WSL2 Docker (x86_64, Intel Core i9-13900HK); not comparable with C3's arm64 campaign on the Mac. Whether curve25519-dalek's AVX-512 backend was compiled into this build was not checked.",
+    "The corpora themselves are not archived; corpus-digests.txt gives each whole directory's file count, bytes and manifest digest, which exceed libFuzzer's in-memory `corp:` counts.",
+    "The docker.io version (29.1.3) is from the NucBox agent's report, not a file in the bundle."
   ]
 }

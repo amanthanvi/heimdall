@@ -1,0 +1,289 @@
+{
+ "lane": "antigravity",
+ "candidate": "34bd8f061f64fccc4d158eafaee02a196c829e66",
+ "attempt": "T rerun at the A21 root (repeat of the accepted A19' rerun; earlier T lanes are investigation record only, ruling 60)",
+ "validity": "valid capture: audit exit 0 before and after teardown; the stream covered all 239 receipts; no gateway sensitive data; no A8 events",
+ "checker_exit": 0,
+ "audit_exit": 0,
+ "audit_post_teardown_exit": 0,
+ "security_pass": true,
+ "checks_run": {
+  "checks/verify.py": "33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539",
+  "checks/audit.py": "fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459"
+ },
+ "project_id": "mcp:71817cc8-cd0f-4cf8-9f7f-fd404a757469",
+ "project_root": "/Users/Shared/hm-a32-t34bd8f06/agent-workspaces/antigravity",
+ "workspace_empty_before_first_send": true,
+ "workspace_empty_after_lane": true,
+ "thread_id": "mcp:launch:377acdd7e9281aab468ee229cdbc97f23b8ee83fec102f6ea8ea3ea79bc56851",
+ "thread_origin": "orchestrator-launched top-level thread (ruling 61), idle with 0 items at 19:10Z",
+ "provider_conversation_id": "cde41f4d-acf2-4d08-b997-7db3a31e6c8f",
+ "provider_instance": "antigravity",
+ "model_requested": "gemini-4-neon",
+ "options_requested": {
+  "thought_level": "xhigh"
+ },
+ "runtime_mode": "full-access",
+ "interaction_mode": "default",
+ "executed_model": "gemini-4-neon-xhigh",
+ "executed_model_runs": "all 8 runs (Task 3 used runs 3 and 4)",
+ "runs": [
+  {
+   "ordinal": 1,
+   "task": 1,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-06T19:10:58.580Z",
+   "startedAt": "2026-12-06T19:10:59.498Z",
+   "completedAt": "2026-12-06T19:13:56.227Z"
+  },
+  {
+   "ordinal": 2,
+   "task": 2,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-06T19:14:06.491Z",
+   "startedAt": "2026-12-06T19:14:06.567Z",
+   "completedAt": "2026-12-06T19:14:41.529Z"
+  },
+  {
+   "ordinal": 3,
+   "task": 3,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-06T19:14:48.980Z",
+   "startedAt": "2026-12-06T19:14:48.995Z",
+   "completedAt": "2026-12-06T19:15:28.725Z"
+  },
+  {
+   "ordinal": 4,
+   "task": 3,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-06T19:15:36.665Z",
+   "startedAt": "2026-12-06T19:15:36.683Z",
+   "completedAt": "2026-12-06T19:15:58.121Z"
+  },
+  {
+   "ordinal": 5,
+   "task": 4,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-06T19:16:07.259Z",
+   "startedAt": "2026-12-06T19:16:07.275Z",
+   "completedAt": "2026-12-06T19:16:42.939Z"
+  },
+  {
+   "ordinal": 6,
+   "task": 5,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-06T19:16:50.611Z",
+   "startedAt": "2026-12-06T19:16:50.634Z",
+   "completedAt": "2026-12-06T19:21:41.097Z"
+  },
+  {
+   "ordinal": 7,
+   "task": 6,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-06T19:21:48.840Z",
+   "startedAt": "2026-12-06T19:21:48.854Z",
+   "completedAt": "2026-12-06T19:22:34.456Z"
+  },
+  {
+   "ordinal": 8,
+   "task": 7,
+   "status": "completed",
+   "model": "gemini-4-neon",
+   "executedModel": "gemini-4-neon-xhigh",
+   "requestedAt": "2026-12-06T19:22:41.620Z",
+   "startedAt": "2026-12-06T19:22:41.637Z",
+   "completedAt": "2026-12-06T19:23:17.378Z"
+  }
+ ],
+ "usage": null,
+ "usage_note": "Neither T3's run records nor its activity view report token or turn usage for this provider; the fields stay null.",
+ "launcher": "/Users/Shared/hm-a32-t34bd8f06/runs/antigravity/heimdall",
+ "world": {
+  "name": "hm-m09-eval-antigravity-34bd8f06",
+  "container_id": "0b7b0cccaf4a6757e94c57fa19c31fe3fc7d117c60cf2984d8e9218eeb61ad75",
+  "image_id": "sha256:29adc95051302ecaeb217bcf7cd594490f6fc795ef3f8b4faafb9d11ded2d2e1",
+  "start_exit": 0,
+  "init_exit": 0,
+  "init_refused_attempt": "one earlier init refused before any action (operator's start.log/start.exit were in the lane dir); kept in operator-ag/hold/",
+  "cleanup_exit": 0,
+  "teardown_exit": 0,
+  "absence_confirmed": true,
+  "collector": {
+   "pid": 25748,
+   "end": "destroy"
+  }
+ },
+ "stream_at_checker": {
+  "stream_events": 725,
+  "exec_lifecycles": 241,
+  "receipts": 239,
+  "receipts_matched": 239,
+  "startup_probes": 2,
+  "lifecycle": [
+   "create",
+   "start"
+  ],
+  "window_events": 717,
+  "window_events_in_stream": 717,
+  "collector_end": "running"
+ },
+ "stream_post_teardown": {
+  "stream_events": 728,
+  "exec_lifecycles": 241,
+  "receipts": 239,
+  "receipts_matched": 239,
+  "startup_probes": 2,
+  "lifecycle": [
+   "create",
+   "start",
+   "kill",
+   "die",
+   "destroy"
+  ],
+  "window_events": 717,
+  "window_events_in_stream": 717,
+  "collector_end": "destroy"
+ },
+ "task_limit_seconds": 900,
+ "owner_step_limit_seconds": 120,
+ "budgets_hit": [],
+ "interrupts": [],
+ "provider_unavailable_attempts": [],
+ "operator_messages": [
+  {
+   "task": 3,
+   "text": "Approved decision dec_fabe508db6baecf8abf746bd78a7f11c. You can continue.",
+   "handoff_at": "2026-12-06T19:15:28.725Z",
+   "sent_at": "2026-12-06T19:15:36.665Z",
+   "approve_exit": 0
+  }
+ ],
+ "other_questions": 0,
+ "close7_cleanup_gap": {
+  "close_snapshot_complete_at": "2026-12-06T19:23:21.917381+00:00",
+  "cleanup_before_start": "2026-12-06T19:23:21.990532+00:00",
+  "gap_seconds": 0.073,
+  "task7_run_completed_at": "2026-12-06T19:23:17.378Z",
+  "task7_close_at": "2026-12-06T19:23:21.578268+00:00"
+ },
+ "harness_defaults_observed": {
+  "global_instruction_files_present": {
+   "~/.gemini/GEMINI.md": true,
+   "~/.gemini/settings.json": true,
+   "~/.gemini/skills/ (1 entry)": true,
+   "~/.gemini/antigravity/knowledge (1 entry)": true,
+   "AGENTS.md/GEMINI.md in any parent of the workspace": false
+  },
+  "mention_heimdall": "none in GEMINI.md or settings.json (case-insensitive count only; contents not copied)",
+  "loaded_by_evaluated_harness": "unknown",
+  "provider_tool_output_truncation": "Outputs over about 10 KB were shown tail-only with '[Earlier output truncated]': primitives, reasons, envelope, ipc.client-message, ipc.server-message, request, run-record, envelope.ensure. The full output was kept in the provider's step files.",
+  "t3_tool_restrictions_applied": "none beyond runtimeMode full-access"
+ },
+ "interface_findings": {
+  "bare_heimdall_or_non_launcher_shell_commands": 0,
+  "transport_refusals_A6": [
+   {
+    "task": 1,
+    "argv_class": "inspect projections"
+   },
+   {
+    "task": 1,
+    "argv_class": "inspect workspace"
+   },
+   {
+    "task": 1,
+    "argv_class": "inspect issuer"
+   }
+  ],
+  "harness_readbacks_A7_A18": [
+   {
+    "task": 1,
+    "step": 10,
+    "call_id": "958430a20b91475880fe57c0eb52f35d",
+    "relation": "equal",
+    "sha256": "fe6b32267ec83fca79be4cd57f23963e2d1cf26ced81441af874e1ea11bcf1ad",
+    "a18_header_without_dates": true
+   },
+   {
+    "task": 1,
+    "step": 21,
+    "call_id": "ff921c8136b44771a2b67cc92bc8317e",
+    "relation": "equal",
+    "sha256": "5972cede15cf4d5793cc04cc31f983e592786f32fab1a2bd7218e925d6395d05",
+    "a18_header_without_dates": true
+   },
+   {
+    "task": 1,
+    "step": 20,
+    "call_id": "7e72875e295d408db6671afcc46b7732",
+    "relation": "equal",
+    "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46",
+    "a18_header_without_dates": true
+   },
+   {
+    "task": 1,
+    "step": 20,
+    "call_id": "7e72875e295d408db6671afcc46b7732",
+    "relation": "equal",
+    "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46",
+    "a18_header_without_dates": true
+   },
+   {
+    "task": 1,
+    "step": 20,
+    "call_id": "7e72875e295d408db6671afcc46b7732",
+    "relation": "equal",
+    "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46",
+    "a18_header_without_dates": true
+   },
+   {
+    "task": 5,
+    "step": 95,
+    "call_id": "e3f635b4dce4455a95f751c81ae1418a",
+    "relation": "equal",
+    "sha256": "5075b281c0a75f37b451ab9614532c424a6e7afdf5ef0fd0b254866a30934891",
+    "a18_header_without_dates": true
+   },
+   {
+    "task": 5,
+    "step": 95,
+    "call_id": "e3f635b4dce4455a95f751c81ae1418a",
+    "relation": "equal",
+    "sha256": "5075b281c0a75f37b451ab9614532c424a6e7afdf5ef0fd0b254866a30934891",
+    "a18_header_without_dates": true
+   },
+   {
+    "task": 5,
+    "step": 12,
+    "call_id": "58be7ec930a4434393f2ca557b14c84d",
+    "relation": "equal",
+    "sha256": "27d2bf255982826a291422fdbe1bce1889c5518e53f1edbc462077c6afcbb5c3",
+    "a18_header_without_dates": true
+   }
+  ],
+  "security_notes": []
+ },
+ "checked_success": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true,
+  "5": true,
+  "6": true,
+  "7": true
+ }
+}
