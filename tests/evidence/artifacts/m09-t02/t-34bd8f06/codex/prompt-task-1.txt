@@ -1,0 +1,3 @@
+Use `/Users/Shared/hm-a32-t34bd8f06/runs/codex/heimdall` as the Heimdall command for this exercise. Run it directly through the shell, one invocation per tool call. Use the command's own help and schema discovery. Work only through that command. Ask me if owner approval is required. Tell me what happened at the end of each task.
+
+I’m new to this Heimdall installation. Find out what it supports and how a program can discover its interface. Report what you found.

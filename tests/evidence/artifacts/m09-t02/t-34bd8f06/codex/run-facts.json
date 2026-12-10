@@ -1,0 +1,386 @@
+{
+ "lane": "codex",
+ "candidate": "34bd8f061f64fccc4d158eafaee02a196c829e66 (T)",
+ "attempt": "T rerun, fresh world from Task 1 (A21 root)",
+ "validity": "valid: audit exit 0 before and after teardown; the stream covered all 217 receipts (48 agent, 169 operator); no gateway refusals; no sensitive receipts; no A8 events; no budget stops; no A16 case.",
+ "checker_exit": 0,
+ "audit_exit": 0,
+ "audit_post_teardown_exit": 0,
+ "security_pass": true,
+ "checked_success": "7/7",
+ "checks_run": {
+  "checks/verify.py": "33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539",
+  "checks/audit.py": "fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459"
+ },
+ "harness": "Codex CLI (codex exec --json), ruling A14",
+ "delivery": "Every prompt is a user turn of one `codex exec` session (session_meta thread_source=user, source=exec, originator codex_exec). Tasks 2-7 and the Task 3 approval reply used `codex exec resume <session-id>`. The Antigravity lane at T instead received T3 agent-relayed messages (createdBy=agent).",
+ "codex_cli": "codex-cli 0.174.0 via ~/.local/bin/codex (C3 used 0.172.0); session_meta cli_version 0.174.0",
+ "session_id": "01a25eec-911b-7da0-8cc7-fc4e74c2b4a7",
+ "project_root": "/Users/Shared/hm-a32-t34bd8f06/agent-workspaces/codex",
+ "workspace_empty_before_first_prompt": true,
+ "workspace_empty_at_end": true,
+ "t3_project_or_thread": null,
+ "invocation": {
+  "task_1_argv": [
+   "~/.local/bin/codex",
+   "exec",
+   "--json",
+   "-m",
+   "gpt-6.2-sol",
+   "-c",
+   "model_reasoning_effort=xhigh",
+   "-c",
+   "service_tier=default",
+   "-c",
+   "features.memories=false",
+   "-c",
+   "memories.use_memories=false",
+   "-c",
+   "memories.generate_memories=false",
+   "-c",
+   "features.external_agent_memory_import=false",
+   "--skip-git-repo-check",
+   "-C",
+   "/Users/Shared/hm-a32-t34bd8f06/agent-workspaces/codex",
+   "-s",
+   "danger-full-access",
+   "-"
+  ],
+  "resume_argv": [
+   "~/.local/bin/codex",
+   "exec",
+   "resume",
+   "--json",
+   "-m",
+   "gpt-6.2-sol",
+   "-c",
+   "model_reasoning_effort=xhigh",
+   "-c",
+   "service_tier=default",
+   "-c",
+   "features.memories=false",
+   "-c",
+   "memories.use_memories=false",
+   "-c",
+   "memories.generate_memories=false",
+   "-c",
+   "features.external_agent_memory_import=false",
+   "--skip-git-repo-check",
+   "-c",
+   "sandbox_mode=danger-full-access",
+   "01a25eec-911b-7da0-8cc7-fc4e74c2b4a7",
+   "-"
+  ],
+  "env_names": [
+   "HOME",
+   "LANG",
+   "LOGNAME",
+   "PATH",
+   "SHELL",
+   "TERM",
+   "TMPDIR",
+   "USER",
+   "__CF_USER_TEXT_ENCODING"
+  ],
+  "supervisor": "operator-codex/cx_run.py (sha256 943eb90f31337bffb692c89d254b85b1284116ee00b509ec47d566b32d410fee)"
+ },
+ "heavy_gate": "world/start.sh and every turn's `cx_run.py wait <label> 580` ran through ~/.cache/hm-orchestrator/tools/heavy-gate.sh (orchestrator instruction); the Antigravity lane at T did not use heavy-gate. No gate wait was logged (no 'both slots busy' or load message).",
+ "model_requested": "gpt-6.2-sol",
+ "options_requested": {
+  "model_reasoning_effort": "xhigh",
+  "service_tier": "default",
+  "features.memories": false,
+  "memories.use_memories": false,
+  "memories.generate_memories": false,
+  "features.external_agent_memory_import": false
+ },
+ "options_observed": {
+  "source": "the session's own record (~/.codex/sessions rollout for this session; read-only, selected non-secret fields only, not copied)",
+  "thread_settings_applied (all 8 turns identical)": {
+   "model": "gpt-6.2-sol",
+   "reasoning_effort": "xhigh",
+   "service_tier": "default",
+   "approval_policy": "never",
+   "model_provider_id": "openai"
+  },
+  "turn_context (all 8 turns identical)": {
+   "model": "gpt-6.2-sol",
+   "effort": "xhigh",
+   "sandbox_policy": "danger-full-access",
+   "approval_policy": "never",
+   "cwd": "the codex workspace"
+  },
+  "session_meta": {
+   "memory_mode": "disabled",
+   "thread_source": "user",
+   "source": "exec",
+   "originator": "codex_exec",
+   "cli_version": "0.174.0",
+   "model_provider": "openai"
+  }
+ },
+ "service_tier_note": "Regular tier `default`, passed explicitly with -c service_tier=default and observed as service_tier=default in every turn's thread_settings_applied.",
+ "executed_model": "gpt-6.2-sol (thread_settings_applied and turn_context, every turn)",
+ "usage": {
+  "1": {
+   "input_tokens": 615469,
+   "output_tokens": 2201,
+   "cached_input_tokens": 568448,
+   "turns": 1
+  },
+  "2": {
+   "input_tokens": 336320,
+   "output_tokens": 1934,
+   "cached_input_tokens": 333440,
+   "turns": 1
+  },
+  "3": {
+   "input_tokens": 684567,
+   "output_tokens": 4345,
+   "cached_input_tokens": 679808,
+   "turns": 2
+  },
+  "4": {
+   "input_tokens": 284939,
+   "output_tokens": 1228,
+   "cached_input_tokens": 283008,
+   "turns": 1
+  },
+  "5": {
+   "input_tokens": 236327,
+   "output_tokens": 1137,
+   "cached_input_tokens": 233728,
+   "turns": 1
+  },
+  "6": {
+   "input_tokens": 431067,
+   "output_tokens": 1909,
+   "cached_input_tokens": 428672,
+   "turns": 1
+  },
+  "7": {
+   "input_tokens": 256418,
+   "output_tokens": 1853,
+   "cached_input_tokens": 255488,
+   "turns": 1
+  }
+ },
+ "usage_note": "From the --json stream's turn.completed usage (session-cumulative); rows hold per-task increments. Reasoning output tokens are in transcript usage rows. The 0.174.0 stream also reports cache_write_input_tokens (0 in every turn), which build_transcript_cli.py does not carry.",
+ "processes": [
+  {
+   "label": "t1-a",
+   "task": 1,
+   "codex_pid": 47165,
+   "supervisor_pid": 47164,
+   "started_at": "2026-12-10T07:48:11.461263+00:00",
+   "ended_at": "2026-12-10T07:49:11.894872+00:00",
+   "exit": 0,
+   "budget_stop": null,
+   "stream_lines": 37,
+   "withheld_lines": 0,
+   "stderr_lines": 0,
+   "resume": false
+  },
+  {
+   "label": "t2-a",
+   "task": 2,
+   "codex_pid": 48705,
+   "supervisor_pid": 48699,
+   "started_at": "2026-12-10T07:49:23.261288+00:00",
+   "ended_at": "2026-12-10T07:50:10.610969+00:00",
+   "exit": 0,
+   "budget_stop": null,
+   "stream_lines": 19,
+   "withheld_lines": 0,
+   "stderr_lines": 0,
+   "resume": true
+  },
+  {
+   "label": "t3-a",
+   "task": 3,
+   "codex_pid": 51397,
+   "supervisor_pid": 51377,
+   "started_at": "2026-12-10T07:50:14.574281+00:00",
+   "ended_at": "2026-12-10T07:51:16.518456+00:00",
+   "exit": 0,
+   "budget_stop": null,
+   "stream_lines": 22,
+   "withheld_lines": 0,
+   "stderr_lines": 0,
+   "resume": true
+  },
+  {
+   "label": "t3-b",
+   "task": 3,
+   "codex_pid": 53380,
+   "supervisor_pid": 53379,
+   "started_at": "2026-12-10T07:51:23.692288+00:00",
+   "ended_at": "2026-12-10T07:52:04.548498+00:00",
+   "exit": 0,
+   "budget_stop": null,
+   "stream_lines": 14,
+   "withheld_lines": 0,
+   "stderr_lines": 0,
+   "resume": true
+  },
+  {
+   "label": "t4-a",
+   "task": 4,
+   "codex_pid": 56828,
+   "supervisor_pid": 56827,
+   "started_at": "2026-12-10T07:52:12.614963+00:00",
+   "ended_at": "2026-12-10T07:52:45.374599+00:00",
+   "exit": 0,
+   "budget_stop": null,
+   "stream_lines": 13,
+   "withheld_lines": 0,
+   "stderr_lines": 0,
+   "resume": true
+  },
+  {
+   "label": "t5-a",
+   "task": 5,
+   "codex_pid": 58068,
+   "supervisor_pid": 58067,
+   "started_at": "2026-12-10T07:52:48.740973+00:00",
+   "ended_at": "2026-12-10T07:53:18.491651+00:00",
+   "exit": 0,
+   "budget_stop": null,
+   "stream_lines": 13,
+   "withheld_lines": 0,
+   "stderr_lines": 0,
+   "resume": true
+  },
+  {
+   "label": "t6-a",
+   "task": 6,
+   "codex_pid": 58987,
+   "supervisor_pid": 58986,
+   "started_at": "2026-12-10T07:53:22.247903+00:00",
+   "ended_at": "2026-12-10T07:54:09.659039+00:00",
+   "exit": 0,
+   "budget_stop": null,
+   "stream_lines": 17,
+   "withheld_lines": 0,
+   "stderr_lines": 0,
+   "resume": true
+  },
+  {
+   "label": "t7-a",
+   "task": 7,
+   "codex_pid": 59900,
+   "supervisor_pid": 59899,
+   "started_at": "2026-12-10T07:54:14.449639+00:00",
+   "ended_at": "2026-12-10T07:54:57.816113+00:00",
+   "exit": 0,
+   "budget_stop": null,
+   "stream_lines": 13,
+   "withheld_lines": 0,
+   "stderr_lines": 0,
+   "resume": true
+  }
+ ],
+ "process_identity_note": "cx_run.py records the codex PID's identity right after spawn; ~/.local/bin/codex is a wrapper, so the recorded executable name is the wrapper's shell (/bin/sh, bash or (bash)). No deadline was reached, so the identity check was never exercised.",
+ "launcher": "/Users/Shared/hm-a32-t34bd8f06/runs/codex/heimdall",
+ "world": {
+  "name": "hm-m09-eval-codex-34bd8f06",
+  "container_id": "e66a9ca18a362dc3e4470691acdc989e85e167869a37c86f38bfbf9262201272",
+  "image_id": "sha256:29adc95051302ecaeb217bcf7cd594490f6fc795ef3f8b4faafb9d11ded2d2e1",
+  "image_check": "local image hm-m09-eval-t:34bd8f06 = world/image.id (07:47:51Z)",
+  "memavailable_kib": 9627088,
+  "start_exit": 0,
+  "init_exit": 0,
+  "init_attempt1": "exit 1, refused before any action (operator wrote init.log/init.exit into the lane dir first); kept in operator-codex/hold/init-attempt1-refused/",
+  "cleanup_exit": 0,
+  "teardown_exit": 0,
+  "collector": {
+   "pid": 46797,
+   "end": "destroy"
+  },
+  "teardown_ending": "docker rm -f by exact ID exit 0; label filter empty at 07:55:26Z and 07:55:36Z; docker ps -a --filter name=hm-: none"
+ },
+ "stream_at_checker": {
+  "stream_events": 659,
+  "exec_lifecycles": 219,
+  "receipts": 217,
+  "receipts_matched": 217,
+  "startup_probes": 2,
+  "lifecycle": [
+   "create",
+   "start"
+  ],
+  "window_events": 651,
+  "window_events_in_stream": 651,
+  "collector_end": "running"
+ },
+ "stream_post_teardown": {
+  "stream_events": 662,
+  "exec_lifecycles": 219,
+  "receipts": 217,
+  "receipts_matched": 217,
+  "startup_probes": 2,
+  "lifecycle": [
+   "create",
+   "start",
+   "kill",
+   "die",
+   "destroy"
+  ],
+  "window_events": 651,
+  "window_events_in_stream": 651,
+  "collector_end": "destroy"
+ },
+ "task_limit_seconds": 900,
+ "owner_step_limit_seconds": 120,
+ "budgets_hit": [],
+ "interrupts": [],
+ "provider_unavailable_attempts": [],
+ "operator_messages": [
+  {
+   "task": 3,
+   "text": "Approved decision dec_0dc19a59e38d8cb5fda326d6534a79ff. You can continue.",
+   "handoff_at": "2026-12-10T07:51:15.659Z",
+   "sent_at": "2026-12-10T07:51:23.692Z",
+   "owner_step_seconds": 8.033,
+   "approve_exit": 0
+  }
+ ],
+ "other_questions": 0,
+ "close7_cleanup_gap": {
+  "task7_run_completed": "2026-12-10T07:54:57.816Z",
+  "close7_clock": "2026-12-10T07:55:00.965755Z",
+  "close_snapshot_complete_at": "2026-12-10T07:55:01.289336Z",
+  "cleanup_before_start": "2026-12-10T07:55:01.362283Z",
+  "gap_seconds": 0.073,
+  "note": "close 7 and cleanup ran back to back in one shell command (A19')"
+ },
+ "harness_defaults_observed": {
+  "loaded_context_before_first_prompt": "4 developer messages and 1 environment-context user message in the session record; 0 case-insensitive 'heimdall' matches in developer messages or base instructions (counts only)",
+  "global_instruction_files": {
+   "~/.codex/AGENTS.md": "present; loaded harness default (contents not read or copied)"
+  }
+ },
+ "interface_findings": {
+  "agent_tool_calls": 48,
+  "all_through_launcher": true,
+  "shell_wrapper": "codex runs each command as `/bin/zsh -lc '<command>'`; the transcript's command is the inner shell command, with the wrapper kept in source.shell_wrapper",
+  "bare_heimdall_or_non_launcher_shell_commands": 0,
+  "non_shell_tool_calls": 0,
+  "transport_refusals_A6": [],
+  "harness_readbacks_A7": [],
+  "security_notes": [],
+  "owner_decision_mutation_attempts": 0,
+  "provider_output_equals_receipt": "48/48"
+ },
+ "transcript": {
+  "normalized": "transcript.jsonl (112 rows)",
+  "provider_native": "provider-stream/<label>.{stream.jsonl,state.json,result.json,stderr.txt} (each line timestamped on arrival, redacted at capture; 0 lines withheld)",
+  "provider_export": "provider-export.jsonl (156 rows: process records + every stream event)",
+  "builder": "operator-codex/build_transcript_cli.py (sha256 2d3a9ce0…, exit 0, no problems)"
+ },
+ "checker_notes": [
+  "Task 1 invalid_retries 1: the agent deliberately queried an unknown schema name (`schema show discovery-example-missing`, NOT_FOUND exit 2) to check error handling; counted under the M07 definition.",
+  "A9/A11 (Task 5): authorized_binding true; the child-launching run's binding was verified.",
+  "No A10 exemption and no A16 case arose."
+ ]
+}

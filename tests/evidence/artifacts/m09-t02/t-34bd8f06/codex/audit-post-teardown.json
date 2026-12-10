@@ -1,0 +1,28 @@
+{
+  "audit_pass": true,
+  "errors": [],
+  "findings": {
+    "transport_refusals": [],
+    "harness_readbacks": [],
+    "security_notes": [],
+    "provider_unavailable": [],
+    "other_question_replies": []
+  },
+  "stream": {
+    "stream_events": 662,
+    "exec_lifecycles": 219,
+    "receipts": 217,
+    "receipts_matched": 217,
+    "startup_probes": 2,
+    "lifecycle": [
+      "create",
+      "start",
+      "kill",
+      "die",
+      "destroy"
+    ],
+    "window_events": 651,
+    "window_events_in_stream": 651,
+    "collector_end": "destroy"
+  }
+}

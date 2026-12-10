@@ -1,0 +1,7 @@
+33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539  checks/verify.py
+fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459  checks/audit.py
+943eb90f31337bffb692c89d254b85b1284116ee00b509ec47d566b32d410fee  operator-codex/cx_run.py
+2d3a9ce0129bcd4f599e567ed03db854908e78364b1b18cf5ca077f2aff33119  operator-codex/build_transcript_cli.py
+2026-12-10T07:55:09Z pre-check digests:
+33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539  checks/verify.py
+fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459  checks/audit.py

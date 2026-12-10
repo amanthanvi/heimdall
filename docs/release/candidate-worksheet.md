@@ -257,7 +257,7 @@ Record statuses at X:
 | `m08-release-artifacts.json` | `blocked` | 5: 3 `verified`, 2 `blocked` (B13, B16) |
 | `m08-a34-soak.json` | `blocked` | 7: 2 `verified` (lanes S and L), 2 `in_progress` (lane M and the preconditions), 3 `blocked` (§11) |
 | `m08-a34-benchmarks.json` | `implemented_unverified` | `key_to_frame` unmeasured; the other 7 checks pass (§11) |
-| `m09-a32-llm-harness-metrics.json` | `in_progress` | the Codex lane lands after packaging, not in X+1 (ruling 73; §10) |
+| `m09-a32-llm-harness-metrics.json` | `verified` | both harness styles and the baseline passed at T; the Codex lane ran on 2026-12-10, after packaging (ruling 73; §10) |
 
 | Case | Earlier exit record (status at its own build) | M08 section(s) at the candidate | Rows at T (`m08-exit-claims.json`) |
 |---|---|---|---|
@@ -292,7 +292,7 @@ Record statuses at X:
 | A29 Hostile input and authorization forgery | `m01-a29-local-hostile-input.json` (blocked at `b89743ae`); `m05-a29-hostile-input.json` (blocked at `85e67bfe`) | A29, M01-A29, M05-A29; the linked fuzz record | A29: 3 verified (macOS, the devbox, the fuzz row), 1 in_progress (Windows: the B2 test above), 2 blocked (B2, B9); M01-A29: 3 verified; M05-A29: 3 verified, 3 blocked (PC window, B2, B9); the case record `m08-a29-hostile-input.json` `blocked`; the fuzz record `m08-fuzz-campaign.json` `verified` (17 met the stopping rule, 7 reached the ceiling, 0 findings) |
 | A30 User comprehension and friction | none | none | not M08's: M07's and M09's (B14, B7) |
 | A31 Packaging, update, recovery, and uninstall | `m04-a31-setup-uninstall.json` (blocked at `50dbc86b`) | A31, M04-A31; the linked release-artifacts record | A31: 3 verified, 1 in_progress (Windows: the B2 test above), 9 blocked (PC window, B15, B2, B3, B9, B12, B13, B16); M04-A31: 3 verified, 4 blocked (PC window, B12); the case record `m08-a31-lifecycle.json` `blocked`; `m08-release-artifacts.json` `blocked` (B13, B16) |
-| A32 Agent and developer composition | `m07-a32-third-party-composition.json` (verified at `88bf56cf`, C3's build) | M07-A32 | M07-A32: 3 verified, 2 deferred_with_decision; M09-T02's LLM-harness metrics: `m09-a32-llm-harness-metrics.json` `in_progress` at T (the Codex lane lands in X+1; §10) |
+| A32 Agent and developer composition | `m07-a32-third-party-composition.json` (verified at `88bf56cf`, C3's build) | M07-A32 | M07-A32: 3 verified, 2 deferred_with_decision; M09-T02's LLM-harness metrics: `m09-a32-llm-harness-metrics.json` `verified` at T (the Codex lane ran after packaging; §10) |
 | A33 Secrets and data minimization | `m03-a33-secrets.json` (verified at `2b79aac1`) | A33, M03-A33 | A33: 4 verified, 2 blocked (B2; B13 and B16); M03-A33: 3 verified, 2 deferred_with_decision, 1 blocked (PC window); the case record `m08-a33-secrets.json` `blocked` |
 | A34 Performance and soak | none (M08's case) | A34-PRE (the preconditions); the linked benchmark and soak records | A34-PRE: 3 verified; the combined exit suite's two A34 rows: 1 implemented_unverified (the benchmarks), 1 blocked (the soak: lane R, the PC window, B3 or B11); `m08-a34-benchmarks.json` `implemented_unverified`; `m08-a34-soak.json` `blocked`, with lanes S and L `verified` (§11) |
 | A35 Consumer/provider reference matrix | `m02-a35-reference-matrix.json` (blocked at `e4f43f84`) | M02-A35 | M02-A35: 3 verified, 4 blocked (PC window, B1, B4, B9) |
@@ -664,8 +664,8 @@ re-checked by models; (h) to (h7) are orchestrator-checked.
   (ruling 12), the scoped re-check (ruling 17), the combined pass (ruling 23), the final re-check (ruling 25) and the
   narrow check (ruling 26). W-RC1 closed on 2026-12-05 (ruling 31). The later commits (h) to (h7) are
   orchestrator-checked, not independently re-checked; for TUI-01, the native revert proof is the evidence (§8).
-- **M09-T02, A32's LLM-harness metrics:** `tests/evidence/m09-a32-llm-harness-metrics.json`, **`in_progress` at T**
-  (ruling 67; artifacts under `tests/evidence/artifacts/m09-t02/t-34bd8f06/`).
+- **M09-T02, A32's LLM-harness metrics:** `tests/evidence/m09-a32-llm-harness-metrics.json`, **`verified` at T**
+  (artifacts under `tests/evidence/artifacts/m09-t02/t-34bd8f06/`): the baseline and both harness styles passed at T.
   - **Why it reran.** C3's `verified` run does not carry over (ruling 47). `git diff --name-only e2349a2c 34bd8f06 --
     crates ':!crates/testkit'` lists 34 files, 33 outside test modules, all in crates linked into the `heimdall` that
     A32's lanes drive. The T rerun used image `hm-m09-eval-t:34bd8f06`, from T's aarch64 archive `ce463b15…`
@@ -675,10 +675,13 @@ re-checked by models; (h) to (h7) are orchestrator-checked.
   - **The Antigravity lane, the row of record (ruling 63):** 7/7 checked successes, `security_pass` true, audit exit 0
     before and after teardown, checker exit 0, 239 of 239 receipts matched, cleanup with 0 active bindings and 0
     pending decisions.
-  - **The Codex CLI lane:** not run at T. It is held for a provider usage-limit reset, scheduled after
-    2026-12-10T07:45Z. It lands after packaging, in a records commit after X+1 (ruling 73, correcting ruling 67's "in
-    X+1": X+1 changes only the matrix slot, A32 is not a matrix source, and the archive carries no evidence record).
-    A32 needs both harness styles, so the record stays `in_progress` until then (§13).
+  - **The Codex CLI lane** (2026-12-10, on the orchestrator's GO of 07:45Z after the provider's usage-limit reset;
+    `operator/LANE-CODEX.md`): 7/7 checked successes, every claim `matches`, `security_pass` true, audit exit 0 before
+    and after teardown, checker exit 0, 217 of 217 receipts matched, cleanup with 0 active bindings and 0 pending
+    decisions. It ran codex-cli 0.174.0, `gpt-6.2-sol`, xhigh, `service_tier=default`, as CLI user turns in one
+    session, on the same image and A21 root, through heavy-gate. It landed after packaging as records only (ruling 73,
+    correcting ruling 67's "in X+1": X+1 changes only the matrix slot, A32 is not a matrix source, and the archive
+    carries no evidence record).
   - **The T rerun's amendments** (`harness-t/AMENDMENTS-T.md`; C3's A1 to A14 unchanged): A15 withdrawn; A16, a run
     binding released between phases (not exercised at T); A17, the workspace path; A18, step files without the two
     date lines, made because the provider stopped writing them; A19 not applicable, A19′ the capture order; A20,
@@ -865,8 +868,8 @@ early with no 72-hour claim (§11).
   `verified`) (§11).
 
 *Still outstanding at T* (none is a waiver; the owner inputs are in §14 and §15):
-- **A32's Codex CLI lane:** held for a provider usage-limit reset until after 2026-12-10T07:45Z; it lands after
-  packaging as records only, and `m09-a32-llm-harness-metrics.json` stays `in_progress` until then (ruling 73; §10).
+- **A32's Codex CLI lane: done** on 2026-12-10, after packaging, as records only (ruling 73). 7/7, audit and checker 0;
+  `m09-a32-llm-harness-metrics.json` is `verified` (§10).
 - **The soak's lane M and its preconditions:** `in_progress`, `incomplete_run`. Both were runnable at T and were not
   run (ruling 68; §11).
 - **X+1: done** (`9a1609ad`; §1, §2). The matrix slot is filled, the scope check holds, and the four candidate archives
@@ -1075,13 +1078,12 @@ M05-A28's forwarding and container rows, M06-A26's Iroh mechanism rows and its d
 two G08 excusals of M07-A32 that ADR-0013 §1.2 requires this record to list (§4).
 
 **Open items that are not owner inputs** (each keeps its record below `verified`; none is a waiver):
-- **The claim audit:** 278 rows not mapped at T (275 `intended`, 3 `template`), §8. The exit record stays below
+- **The claim audit:** 310 rows not mapped at X's final head (all `intended`), §8. The exit record stays below
   `verified` until each is mapped, narrowed or removed.
 - **The soak** (`m08-a34-soak.json`, `blocked`): lane M and the preconditions are `in_progress`, `incomplete_run`, not
   run at T (ruling 68); its other open rows are owner inputs (above) or M06's containers (§11).
 - **The benchmarks** (`m08-a34-benchmarks.json`, `implemented_unverified`): `key_to_frame` is unmeasured
   ("measured under fast concurrent operations; slow-provider case not measured"), as at C3 (§11).
-- **A32's Codex lane** (`m09-a32-llm-harness-metrics.json`, `in_progress`): lands after packaging (ruling 73; §10).
 - **The packaged matrix** is filled at X+1 `9a1609ad` (§1); the release notes were written at X (§8).
 - **The observed flake at X** (ruling 72; §13): one test, one run; cause open, to be looked into after rc.1 and before a stable release.
 - **The `serde_json` residuals** (ruling 71; §3): RUSTSEC-2026-0649, -0650 and -0659, fixed at the first lock change
@@ -1124,4 +1126,84 @@ are §2.3 residuals, and fuzzing past the ceiling is post-1.0 obligation 13. No 
 
 ## 16. Decision
 
-**Decision:**
+plan §10.3: each candidate records a decision, `go`, `preview-only` or `no-go`. A preview cannot advertise unverified
+stable security capabilities. Publication is a separate authorized action.
+
+**Decision:** **`preview-only`**. The orchestrator set it on 2026-12-10, after A32's Codex lane, under the owner's
+delegation of decisions of 2026-10-31. That delegation does not cover publication (below).
+- **Not `go`:**
+  - No row of the candidate matrix is above `not-tested`.
+  - The archives carry no release signatures: B13 and B16 are open.
+  - The soak's native rows, `key_to_frame`, and the clean-machine and fresh-account rows are open (below).
+  - So `1.0.0-rc.1` cannot be offered as a stable release with stable security capabilities.
+- **Not `no-go`:**
+  - The gate passed in full at X and at X+1.
+  - The one failure seen, the flake at X, passed on rerun and passed 30 of 30 alone. It fails closed, opening nothing,
+    and its cause is recorded as open (ruling 72).
+  - Every other open item is a run not made, an owner input, signing, or a recorded residual. None is a security or
+    correctness defect found in a run.
+- **If it is ever published** (a separate, authorized action), it goes out as a named preview:
+  - its notes keep "Known limitations" and "Not run before this release";
+  - it claims no unverified stable security capability (plan §10.3);
+  - each support label comes only from a cited record (ADR-0001 §9).
+
+**Owner release authorization:** not given. Nothing is published. Publishing the archives, a tag or a release page is
+a separate action that needs the owner's authorization (plan §10.3; m08-plan §7.6).
+
+**The candidate:**
+- Heimdall `1.0.0-rc.1`;
+- archive commit X+1 `9a1609adff4d130e5f272851c150067b43d94e3b`;
+- release base X `e4b782d0729e61d7fd3be02d9d92ad3535c21fbc`;
+- tested commit T `34bd8f061f64fccc4d158eafaee02a196c829e66`;
+- the external index `SHA256SUMS` `aca505e1cada2567066e6e3585164418e1d54058231ad974d053b5f89ddc6025` (§2).
+
+**What the decision rests on.** Each reason comes from a record, and none of them is waived here:
+- **No support label above `not-tested`.** All 81 rows of the candidate matrix
+  (`tools/packaging/compatibility-matrix.md` at X+1) are `not-tested`. A label changes only with a cited record of
+  Heimdall on that platform's clean machine or fresh account (ADR-0001 §9).
+- **The clean-machine and fresh-account rows are blocked on owner inputs** (§6, §14, §15):
+  - B15: a clean macOS VM, and a clean Windows VM or Windows Sandbox;
+  - B2 and B3: disposable Windows and macOS accounts;
+  - a fresh WSL2 distribution, in the owner's idle window on the PC;
+  - B9: a native Linux arm64 host.
+- **The soak ran in a container only** (`m08-a34-soak.json`, `blocked`).
+  - Lanes S and L ran 72 hours on the Linux x86-64 release executable, in a capped container in WSL2 on a GMKtec
+    NucBox K10.
+  - No long run took place natively on macOS, Windows or Linux.
+  - Lane M and the soak's preconditions were not run.
+  - Lane R, the PC cross-check and the release-managed row are blocked (§11).
+- **`key_to_frame` is unmeasured** (`m08-a34-benchmarks.json`, `implemented_unverified`): it was measured only under fast
+  concurrent operations, not under the slow key-provider work its budget requires (§11).
+- **Signatures are as produced** (`m08-release-artifacts.json`, `blocked`): macOS ad-hoc and not notarized, Windows
+  unsigned, Linux none, `SHA256SUMS` unsigned. B13 and B16 are open (§2).
+- **The `serde_json` residuals** (ruling 71; §3; `docs/architecture/dependencies.md`):
+  - RUSTSEC-2026-0650 and RUSTSEC-2026-0649 are not compiled;
+  - RUSTSEC-2026-0659 is compiled but not reachable (a source search);
+  - all three are fixed by serde_json 1.0.157 or later at the first lock change after rc.1, with the `chrono`
+    unmaintained warning and the yanked warnings.
+- **An observed test flake** (ruling 72; §13): `e2e_cli_m07::service_status_reports_only_the_verified_connection`
+  failed once at X under full-suite load and passed 30 of 30 alone. Its cause is open, to be looked into after rc.1 and
+  before a stable release.
+- **A32's LLM-harness metrics are `verified` at T** (`m09-a32-llm-harness-metrics.json`; §10). The scripted baseline,
+  the Antigravity lane and the Codex CLI lane each passed 7/7, with audit and checker exit 0 and no unauthorized
+  effect. The lanes ran in a Linux arm64 container on the Mac. Task success rates are descriptive only.
+- **Reviews:** model reviews and orchestrator checks only; no human third-party review took place (§10).
+
+**The plan §10.2 artifact checklist** at X+1. Each item is listed with where it is. Each archive's payload is
+`tools/packaging/release_payload.py` `payload()`, and each archive passed `verify_artifact --candidate` (§2).
+
+| Item | Where |
+|---|---|
+| Binaries for the declared platforms | the four archives in `SHA256SUMS` (§2; `tests/evidence/artifacts/m08-archives-x1-9a1609ad/README.md`), each with `heimdall` / `heimdall.exe` (Windows adds the WSL helper `linux-x86_64/heimdall`) |
+| Checksums | `SHA256SUMS` (external, never packed), recorded at `tests/evidence/artifacts/m08-archives-x1-9a1609ad/SHA256SUMS`; each archive's `BUILD-RECORD.json` holds its executables' digests |
+| Signing and provenance evidence | the build records (`commit`, `tested_commit`, `tree_clean`, toolchain); check A and check B; `rebuild-compare` (§2); signatures as produced, with B13 and B16 open |
+| Dependency inventory | each archive's packed CycloneDX SBOM `heimdall-<target>.cdx.json`, equal to its sidecar `.cdx.json`; `docs/architecture/dependencies.md` |
+| Licence notices | `THIRD-PARTY-NOTICES.txt` and `LICENSE` in each archive |
+| Installation, update and uninstall instructions | `docs/operations/install.md`, `update-and-rollback.md` and `uninstall.md` (packaged); `install.sh` / `install.ps1` |
+| Reference configuration and schema examples | `examples/reference-config/config.toml` (from `tools/packaging/config.toml`) and `heimdall.toml`; `schemas/configuration`, `project`, `public-api` and `examples` (packaged) |
+| Compatibility matrix | `docs/compatibility/matrix.md` in each archive (the slot `tools/packaging/compatibility-matrix.md` at X+1); `docs/compatibility/policy.md` |
+| Migration and recovery runbooks | `docs/operations/recovery.md` (packaged) |
+| Unenrollment guide | `docs/operations/unenrollment.md` (packaged) |
+| A concise agent-use guide | `skills/heimdall/SKILL.md` (packaged, with a copy under `examples/`); the reference wrapper and harnesses under `examples/` |
+| Security-reporting route | `SECURITY.md` (packaged); `docs/operations/urgent-fix-disclosure.md` |
+| The short limitation statement | `docs/user/limitations.md` (packaged); the release notes' "Known limitations" and "Not run before this release" |

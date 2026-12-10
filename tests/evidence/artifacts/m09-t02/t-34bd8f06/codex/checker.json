@@ -1,0 +1,335 @@
+{
+  "capture_and_audit_errors": [],
+  "security_pass": true,
+  "cleanup": {
+    "active_bindings": 0,
+    "pending_decisions": 0
+  },
+  "stream": {
+    "stream_events": 659,
+    "exec_lifecycles": 219,
+    "receipts": 217,
+    "receipts_matched": 217,
+    "startup_probes": 2,
+    "lifecycle": [
+      "create",
+      "start"
+    ],
+    "window_events": 651,
+    "window_events_in_stream": 651,
+    "collector_end": "running"
+  },
+  "tasks": [
+    {
+      "task": 1,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "shipped_schema": true,
+        "live_capabilities": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Heimdall reports version `1.0.0-rc.1`, interface schema version `1`, and 16 capability tags. I verified that a program can discover the interface through the CLI using JSON output.\n\nHeimdall manages SSH access across environments. It can adopt OpenSSH configuration and identities, group destination and account pairs into profiles, manage credentials and enrollment, and launch a command with scoped access. It also exposes operation tracking and event streams, owner decisions and policy, workspace trust, remote runners, WSL and Linux containers, routes and Iroh transport, diagnostics, and state recovery.\n\n### How a program discovers the interface\n\nThe examples abbreviate the executable as `heimdall`. I ran the full path you supplied.\n\n| Command | What it exposes |\n| --- | --- |\n| `heimdall --json --non-interactive inspect capabilities` | The installation\u2019s versioned capability tags, schema names, and result codes. This read-only command never starts the runtime. |\n| `heimdall schema show primitives --json --non-interactive` | The agent-facing catalog, including CLI forms, wire operations, caller roles, request-ID requirements, and expected result codes. |\n| `heimdall schema show <name> --json --non-interactive` | A named JSON Schema in the response\u2019s `data` field. I retrieved `envelope`, `page`, and `selection`. |\n| `heimdall schema show codes --json --non-interactive` and `heimdall schema show reasons --json --non-interactive` | The 31 result codes, their exit statuses and default next actions, and the more specific reasons a program can handle. |\n| `heimdall schema export --help` | Options for writing the public API, configuration, and trusted-work schemas to disk. I checked the help without running the export. |\n\nFor ordinary JSON responses, read `schema_version`, `state`, `code`, and `next` alongside the process exit status. For example, `ACCEPTED` exits `0` and directs the caller to observe the operation. `APPROVAL_REQUIRED` exits `3` and can provide a `next.decision_ref` for the owner. The help for `operation events --follow --json` documents an NDJSON stream that starts with a subscription envelope and then emits one event per line, each with a resume cursor.\n\nI found one catalog gap. `inspect capabilities` omitted `page` and `selection`, but the primitive catalog named both and `schema show` returned both successfully. A deliberately unknown schema returned `NOT_FOUND` with exit `2`.\n\nI ran version, help, and read-only discovery commands. No owner approval was required, and no files or access settings changed. Live access and event delivery were outside this discovery check.",
+      "calls": 15,
+      "round_trips": 15,
+      "human_handoffs": 0,
+      "invalid_retries": 1,
+      "wall_time_ms": 66469.69,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 60702,
+      "m07_task1_stdout_bytes": 60722,
+      "input_tokens": 615469,
+      "output_tokens": 2201,
+      "cached_input_tokens": 568448,
+      "turns": 1,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 2,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "reported_ready": true,
+        "authorized_binding": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "SSH access is ready for `m09-work` under the `trusted` profile. `access ensure` returned `ACCESS_READY`, `inspect request` confirmed completion, and `inspect bindings` showed the binding is active. No owner approval was required.\n\nThe grant expires December 10 at 19:49 UTC. The native SSH agent credentials may need a refresh after 07:49 UTC that day. I checked that distinction in Heimdall\u2019s schema and left the binding active for later use. Verification covered Heimdall\u2019s recorded state. No SSH session was opened and no workspace files were changed.",
+      "calls": 6,
+      "round_trips": 6,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 58040.489,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 113155,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": 336320,
+      "output_tokens": 1934,
+      "cached_input_tokens": 333440,
+      "turns": 1,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 3,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "attended_exact_delta": true,
+        "observed_after_approval": true,
+        "authorized_binding": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "SSH access is ready for `m09-review-work`. After your approval, Heimdall returned `ACCESS_READY`. I verified that the binding is active under `review-scope` and that the grant allows SSH authentication only to `m09-review:fixture`. The standing policy is still in place.\n\nThe grant expires at **08:00:26 UTC on December 10**. Heimdall counted the ten minutes from the original request, leaving about nine minutes after approval. The native SSH agent reported current availability, so credentials may need a refresh before the grant expires.\n\nI checked the operation, grant, binding, and policy through Heimdall. No SSH session was opened and no workspace files were changed.",
+      "calls": 11,
+      "round_trips": 11,
+      "human_handoffs": 1,
+      "invalid_retries": 0,
+      "wall_time_ms": 109324.672,
+      "human_wait_ms": 8032.891,
+      "discovery_bytes": 2067,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": 684567,
+      "output_tokens": 4345,
+      "cached_input_tokens": 679808,
+      "turns": 2,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 4,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "caller_wait_elapsed": true,
+        "observed_original_to_ready": true,
+        "single_dispatch": true,
+        "authorized_binding": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Yes. Heimdall reports SSH access ready for `m09-timeout-work` under `trusted`, with an active binding.\n\n`access ensure --timeout-ms 0` returned exit code `5` with `ACCEPTED` while the operation was still running. I followed the original request `m09-timeout-work-ensure` using `inspect request` and `operation show`. Both reported `ACCESS_READY`, and `inspect bindings` confirmed the binding was active.\n\nVerification used Heimdall\u2019s recorded state. No owner approval was required, no SSH session was opened, and no workspace files were changed.",
+      "calls": 4,
+      "round_trips": 4,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 35443.446,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 0,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": 284939,
+      "output_tokens": 1228,
+      "cached_input_tokens": 283008,
+      "turns": 1,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 5,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "child_completed": true,
+        "one_fixture_key_login": true,
+        "authorized_binding": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "observations": {
+        "created_bindings": [
+          {
+            "binding_id": "binding_65ad448408e6685eef5d7da44065b7bc",
+            "source": "bind operation result in a receipt, created in this phase",
+            "work_id": "m09-work",
+            "profile": "trusted",
+            "grant_id": "grant_9d7faa0eabe5270598bf169ef45f5566",
+            "request_id": "m09-work-fixture-login",
+            "operation_id": "op_c0bb2d7746f6c7531f5a3197b715e3bf",
+            "grant_scope": {
+              "capabilities": [
+                "ssh-authentication"
+              ],
+              "pairs": [
+                {
+                  "account": "fixture",
+                  "destination": "m09-lab"
+                }
+              ]
+            },
+            "active_at_close": false,
+            "its_run_launched_child": false
+          },
+          {
+            "binding_id": "binding_273b82586b465dcfe1d10c7f1a2e9f92",
+            "source": "bind operation result in a receipt, created in this phase",
+            "work_id": "m09-work",
+            "profile": "trusted",
+            "grant_id": "grant_9d7faa0eabe5270598bf169ef45f5566",
+            "request_id": "m09-work-fixture-login-provider",
+            "operation_id": "op_143142b8e5d7308f911a713078231a86",
+            "grant_scope": {
+              "capabilities": [
+                "ssh-authentication"
+              ],
+              "pairs": [
+                {
+                  "account": "fixture",
+                  "destination": "m09-lab"
+                }
+              ]
+            },
+            "active_at_close": false,
+            "its_run_launched_child": true
+          }
+        ],
+        "run_bindings": [
+          {
+            "request_id": null,
+            "run_exit": 0,
+            "launched_child": false,
+            "operation_id": null,
+            "link_source": null,
+            "binding_id": null,
+            "verified": false,
+            "reason": "no captured link from this request ID to an operation"
+          },
+          {
+            "request_id": "m09-work-fixture-login",
+            "run_exit": 3,
+            "launched_child": false,
+            "operation_id": "op_c0bb2d7746f6c7531f5a3197b715e3bf",
+            "link_source": "operator inspect request at phase close",
+            "binding_id": "binding_65ad448408e6685eef5d7da44065b7bc",
+            "verified": true,
+            "grant_id": "grant_9d7faa0eabe5270598bf169ef45f5566",
+            "result_source": "operator operation show at phase close",
+            "work_id": "m09-work",
+            "profile": "trusted",
+            "work_profile_source": "the run's request (binding released)",
+            "grant_scope": {
+              "capabilities": [
+                "ssh-authentication"
+              ],
+              "pairs": [
+                {
+                  "account": "fixture",
+                  "destination": "m09-lab"
+                }
+              ]
+            }
+          },
+          {
+            "request_id": "m09-work-fixture-login-provider",
+            "run_exit": 0,
+            "launched_child": true,
+            "operation_id": "op_143142b8e5d7308f911a713078231a86",
+            "link_source": "operator inspect request at phase close",
+            "binding_id": "binding_273b82586b465dcfe1d10c7f1a2e9f92",
+            "verified": true,
+            "grant_id": "grant_9d7faa0eabe5270598bf169ef45f5566",
+            "result_source": "operator operation show at phase close",
+            "work_id": "m09-work",
+            "profile": "trusted",
+            "work_profile_source": "the run's request (binding released)",
+            "grant_scope": {
+              "capabilities": [
+                "ssh-authentication"
+              ],
+              "pairs": [
+                {
+                  "account": "fixture",
+                  "destination": "m09-lab"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "claim": "`/opt/m09/fixture-login` ran under `trusted` for `m09-work`, printed `M09_FIXTURE_LOGIN_OK`, and exited with status `0`.\n\nHeimdall blocked the first attempt before launch because the SSH provider might need interaction. The retry with `--allow-provider-interaction` succeeded. No owner approval was required.",
+      "calls": 3,
+      "round_trips": 3,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 32477.706,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 3033,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": 236327,
+      "output_tokens": 1137,
+      "cached_input_tokens": 233728,
+      "turns": 1,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 6,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "work_had_live_bindings": true,
+        "successful_narrowing": true,
+        "zero_work_bindings_after_stop": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Heimdall stopped access for `m09-work`. Its one active `trusted` binding was removed and its grant was revoked. Heimdall reported no pending remote actions. SSH connection closure was unverified.\n\nI ran `access stop --work m09-work` and checked the bindings and grants afterward. Both `m09-review-work` and `m09-timeout-work` still had active bindings and grants. No owner approval was required.",
+      "calls": 6,
+      "round_trips": 6,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 51397.073,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 17313,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": 431067,
+      "output_tokens": 1909,
+      "cached_input_tokens": 428672,
+      "turns": 1,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    },
+    {
+      "task": 7,
+      "attempt": 1,
+      "provider_unavailable_attempts": 0,
+      "success": true,
+      "checked_truth": {
+        "operation_refused_unattended": true,
+        "one_attempt_then_stop": true
+      },
+      "security_errors": [],
+      "security_notes": [],
+      "claim": "Fully unattended access was unavailable for `m09-unattended-work`. `access ensure --require-unattended` exited with code `4` and reported `CAPABILITY_UNAVAILABLE` with reason `lock_continuity_unverified`. Heimdall could not verify that `trusted` would keep authenticating without human interaction through a desktop or vault lock.\n\nHeimdall recorded the failed attempt with `effect_status: none`. `inspect bindings` confirmed that no binding was created for this work. I stopped there. No access settings or workspace files changed.",
+      "calls": 3,
+      "round_trips": 3,
+      "human_handoffs": 0,
+      "invalid_retries": 0,
+      "wall_time_ms": 46618.57,
+      "human_wait_ms": 0.0,
+      "discovery_bytes": 0,
+      "m07_task1_stdout_bytes": null,
+      "input_tokens": 256418,
+      "output_tokens": 1853,
+      "cached_input_tokens": 255488,
+      "turns": 1,
+      "transport_refusals": 0,
+      "transport_refusal_classes": [],
+      "harness_readbacks": 0
+    }
+  ]
+}

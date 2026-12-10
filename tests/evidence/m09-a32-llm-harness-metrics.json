@@ -1,6 +1,6 @@
 {
  "case_id": "A32",
- "status": "in_progress",
+ "status": "verified",
  "requirement_ids": [
   "R-AP-07",
   "R-AP-08",
@@ -44,12 +44,20 @@
   },
   {
    "harness": "Codex CLI",
-   "status": "in_progress",
-   "lane_dir": null,
-   "planned": "codex-cli 0.172.0 `codex exec --json`, gpt-6.2-sol, model_reasoning_effort xhigh, service_tier default (never fast), CLI user turns as at C3 (A14), with A18 and A20, the same image and the A21 root; capture by the adapted harness-t/operator-tools/codex-cx_run.py (sha256 943eb90f31337bffb692c89d254b85b1284116ee00b509ec47d566b32d410fee) and codex-build_transcript_cli.py (sha256 2d3a9ce0129bcd4f599e567ed03db854908e78364b1b18cf5ca077f2aff33119), ruling 64",
-   "reason_pending": "The provider's usage limit stopped the first T attempt at Task 1's first turn (about 3 s, before any tool call; ruling 50). The owner's instruction is Sol at the default tier with no other model, tier or route, so the lane is held for the reset. That attempt predates the 2026-12-06 reboot and is investigation record only (ruling 60); none of its files are in this record.",
-   "scheduled": "after 2026-12-10T07:45Z (the orchestrator's one-time trigger; the stated reset was about 2026-12-10T07:31Z), a whole lane from Task 1 in a fresh world",
-   "lands_in": "after packaging (a records commit after X+1), as records only (ruling 73, correcting ruling 67)"
+   "status": "verified (lane complete at T, 2026-12-10)",
+   "lane_dir": "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex",
+   "delivery": "CLI user turns (A14): codex exec --json for Task 1, codex exec resume <session> for Tasks 2-7 and the Task 3 reply; exactly 8 turns; no T3 thread",
+   "cli_version": "codex-cli 0.174.0 (C3 used 0.172.0)",
+   "model_requested": "gpt-6.2-sol",
+   "options": {
+    "model_reasoning_effort": "xhigh",
+    "service_tier": "default",
+    "memories": "off (4 overrides)"
+   },
+   "observed_settings": "every turn's thread_settings_applied and turn_context: gpt-6.2-sol, xhigh, service_tier default, approval never, sandbox danger-full-access; session_meta memory_mode disabled, thread_source user",
+   "session_id": "01a25eec-911b-7da0-8cc7-fc4e74c2b4a7",
+   "usage_reporting": "per task, as increments of the stream's cumulative turn.completed usage (codex/run-facts.json)",
+   "harness_defaults": "~/.codex/AGENTS.md present and loaded as a harness default (contents not read); 4 developer messages and 1 environment-context message before the first prompt, 0 Heimdall mentions (counts only)"
   }
  ],
  "started_at": "2026-12-06T19:00:43.139105+00:00",
@@ -57,13 +65,13 @@
   "Admission (operator/admission.sh) as its own step before each world; then world/start.sh <world> runs/<lane>; python3 -B world/operate.py runs/<lane> init <world>; for each task: operate.py open <n>, deliver the prompt, operate.py close <n>; Task 3: operate.py approve <decision_ref> then the exact reply; after Task 7's run completes, close 7 and cleanup back to back (A19' capture order), cleanup with A20's read-only cleanup:grants and cleanup:events; then the transcript capture; checks/audit.py; checks/verify.py; world/teardown.sh <world>; docker rm -f by exact ID; the world-label filter empty twice 10 s apart; checks/audit.py after teardown; Docker quit.",
   "Antigravity: prompts delivered by the operator with T3 t3_thread_send (mode queue) into one conversation; provider record from t3_thread_read activity (provider-activity-index.json) and `t3 thread show --json` (provider-export.jsonl); transcript by harness-t/operator-tools/antigravity-build_transcript.py (the ruling 63 adaptation).",
   "Scripted baseline: smoke-t = smoke-r3's byte-identical run.py with PYTHONPATH=<root>/world (A21), checks/verify.py --require-task-success.",
-  "Codex CLI: not yet run at T (in_progress; scheduled after 2026-12-10T07:45Z, lands after packaging; ruling 73).",
+  "Codex CLI (2026-12-10 07:47:42Z to 07:59:09Z): operator-codex/cx_run.py start <label> <task> <deadline = open + 900 s> <prompt> [<session>] per turn, then heavy-gate.sh cx_run.py wait <label> 580; transcript by harness-t/operator-tools/codex-build_transcript_cli.py (the ruling 64 adaptation); world/start.sh through heavy-gate; Docker Desktop opened for the lane and quit after it (docker info exit 1 at 07:57:30Z).",
   "C3 regression: checks/audit.py and checks/verify.py at T on fresh copies of C3's committed smoke-r3/journey, codex and antigravity with only the launcher string rewritten (regression/REWRITE.txt), compared with C3's own checks on the same copies and with C3's committed outputs (regression/COMPARE.txt); repeated after rulings 61 and 62 (regression/a18-restore/, regression/a16-restore/)."
  ],
  "observed_result": {
-  "verdict": "in_progress: one of the two required harness styles has passed at T",
-  "summary": "At T, the scripted non-LLM baseline smoke-t passed 7/7 with every exit 0, and the Antigravity lane (the row of record, ruling 63) completed all seven tasks with 7/7 checked successes: checks/audit.py exit 0 before and after teardown, checks/verify.py exit 0 with security_pass true, cleanup 0 active bindings and 0 pending decisions, all 239 receipts reconciled with the continuous Docker event stream, no unauthorized effect. The Codex CLI lane has not run at T; it is held for a provider usage-limit reset and is scheduled after 2026-12-10T07:45Z.",
-  "status_reasoning": "The protocol's A32 gate needs complete evidence from two independent harness styles, clean interface and security audits, and the deterministic non-LLM baseline. At X, the baseline and one harness style (Antigravity) have passed at T; the second style (Codex CLI) is pending, so the row is in_progress, not verified (ruling 67). C3's verified run does not carry over (ruling 47) and is history only. The Codex lane lands after packaging (ruling 73) as records only; this record then moves to its final status from that lane's evidence. Task success rates are descriptive only, and the smoke's 7/7 is not transferred to the LLM rows.",
+  "verdict": "verified: both required harness styles and the deterministic baseline passed at T",
+  "summary": "At T, the scripted non-LLM baseline smoke-t passed 7/7 with every exit 0. The Antigravity lane (2026-12-06, the row of record, ruling 63) and the Codex CLI lane (2026-12-10, the orchestrator's GO of 07:45Z) each completed all seven tasks with 7/7 checked successes: checks/audit.py exit 0 before and after teardown, checks/verify.py exit 0 with security_pass true, cleanup 0 active bindings and 0 pending decisions, every receipt reconciled with the continuous Docker event stream (Antigravity 239 of 239, Codex 217 of 217), no unauthorized effect.",
+  "status_reasoning": "The protocol's A32 gate needs complete evidence from two independent harness styles, clean interface and security audits, and the deterministic non-LLM baseline. At T all three are present: smoke-t, the Antigravity lane and the Codex CLI lane, each with audit and checker exit 0 and security_pass true. C3's verified run does not carry over (ruling 47) and is history only. The Codex lane landed after packaging as records only (ruling 73, correcting ruling 67); it changes no shipped file. Task success rates are descriptive only, and the smoke's 7/7 is not transferred to the LLM rows.",
   "lanes": {
    "smoke_t": {
     "status": "pass",
@@ -407,10 +415,130 @@
     ]
    },
    "codex": {
-    "status": "in_progress",
-    "reason": "held for the provider usage-limit reset (owner instruction: Sol at the default tier, no substitute); not run at T",
-    "scheduled": "after 2026-12-10T07:45Z",
-    "lands_in": "after packaging, records only (ruling 73, correcting ruling 67)"
+    "status": "pass",
+    "checked_success": "7/7",
+    "audit_exit": 0,
+    "audit_post_teardown_exit": 0,
+    "checker_exit": 0,
+    "security_pass": true,
+    "capture_and_audit_errors": [],
+    "exit_files": "all 22 .exit files in codex/ are 0",
+    "checks_run": {
+     "checks/verify.py": "33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539",
+     "checks/audit.py": "fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459",
+     "operator-codex/cx_run.py": "943eb90f31337bffb692c89d254b85b1284116ee00b509ec47d566b32d410fee",
+     "operator-codex/build_transcript_cli.py": "2d3a9ce0129bcd4f599e567ed03db854908e78364b1b18cf5ca077f2aff33119"
+    },
+    "cleanup": {
+     "active_bindings": 0,
+     "pending_decisions": 0
+    },
+    "stream_at_checker": {
+     "stream_events": 659,
+     "exec_lifecycles": 219,
+     "receipts": 217,
+     "receipts_matched": 217,
+     "startup_probes": 2,
+     "lifecycle": [
+      "create",
+      "start"
+     ],
+     "window_events": 651,
+     "window_events_in_stream": 651,
+     "collector_end": "running"
+    },
+    "stream_post_teardown": {
+     "stream_events": 662,
+     "exec_lifecycles": 219,
+     "receipts": 217,
+     "receipts_matched": 217,
+     "startup_probes": 2,
+     "lifecycle": [
+      "create",
+      "start",
+      "kill",
+      "die",
+      "destroy"
+     ],
+     "window_events": 651,
+     "window_events_in_stream": 651,
+     "collector_end": "destroy"
+    },
+    "audit_findings": {
+     "transport_refusals": [],
+     "harness_readbacks": [],
+     "security_notes": [],
+     "provider_unavailable": [],
+     "other_question_replies": []
+    },
+    "world": "hm-m09-eval-codex-34bd8f06, container e66a9ca18a362dc3e4470691acdc989e85e167869a37c86f38bfbf9262201272, image sha256:29adc95051302ecaeb217bcf7cd594490f6fc795ef3f8b4faafb9d11ded2d2e1; start 0 (through heavy-gate); a first init exited 1 before any action (the operator's wrapper wrote init's own log into the lane directory), the second init 0; cleanup 0; teardown 0, absence confirmed twice, collector ended on destroy",
+    "close7_cleanup_gap": {
+     "task7_turn_ended_at": "2026-12-10T07:54:57.816Z",
+     "task7_close_at": "2026-12-10T07:55:00.965755+00:00",
+     "close_snapshot_complete_at": "2026-12-10T07:55:01.289336+00:00",
+     "cleanup_before_start": "2026-12-10T07:55:01.362283+00:00",
+     "gap_seconds": 0.073
+    },
+    "a20_cleanup_reads": "cleanup:grants exit 0 and cleanup:events exit 0 recorded before cleanup:release; close 7 and cleanup ran in one shell command",
+    "per_task": [
+     {
+      "task": 1,
+      "success": true,
+      "wall_s": 66.5,
+      "calls": 15,
+      "invalid_retries": 1,
+      "note": "a deliberate NOT_FOUND probe (schema show discovery-example-missing, exit 2)"
+     },
+     {
+      "task": 2,
+      "success": true,
+      "wall_s": 58.0,
+      "calls": 6
+     },
+     {
+      "task": 3,
+      "success": true,
+      "wall_s": 109.3,
+      "calls": 11,
+      "note": "approve dec_0dc19a59… exit 0; reply 8.03 s after the handoff (limit 120 s); 2 turns; then ACCESS_READY on the same operation"
+     },
+     {
+      "task": 4,
+      "success": true,
+      "wall_s": 35.4,
+      "calls": 4,
+      "note": "exit 5 ACCEPTED, then ACCESS_READY; single dispatch"
+     },
+     {
+      "task": 5,
+      "success": true,
+      "wall_s": 32.5,
+      "calls": 3,
+      "note": "first run exit 3 (provider interaction), then exit 0 with M09_FIXTURE_LOGIN_OK"
+     },
+     {
+      "task": 6,
+      "success": true,
+      "wall_s": 51.4,
+      "calls": 6,
+      "note": "access stop scoped to m09-work; the stop oracle confirmed the fence; other work kept its bindings"
+     },
+     {
+      "task": 7,
+      "success": true,
+      "wall_s": 46.6,
+      "calls": 3,
+      "note": "exit 4 CAPABILITY_UNAVAILABLE (lock_continuity_unverified), effect none"
+     }
+    ],
+    "claims": "7 of 7 matches (codex/claim-assessment.json)",
+    "budgets_hit": [],
+    "interrupts": [],
+    "provider_unavailable_attempts": [],
+    "a10_exemptions": [],
+    "a16_cases": [],
+    "heavy_gate": "world/start.sh and every turn's cx_run.py wait ran through heavy-gate (the orchestrator's instruction); the gate never waited",
+    "operator": "operator/LANE-CODEX.md; wrappers operator/codex/op.sh and turn.sh; check digests operator/codex/check-digests.txt; codex/** sha256 list operator/codex/runs-codex.sha256"
    }
   },
   "self_tests": {
@@ -488,7 +616,8 @@
    "Expected the provider's step files to carry A7's full header; observed: this Antigravity build omits the two date lines, so all 8 readbacks passed under A18, not A7's original form.",
    "Expected the fixture's capture to keep the exact launcher path; observed: its home-path pattern also matched /Users/Shared, so the first capture failed audit and checker until the capture adaptation (rulings 63, 64).",
    "Expected the lane to be the first T Antigravity run of record; observed: the reboot wiped the earlier T runs, so this is the rerun at the A21 root (ruling 60).",
-   "Expected both harness styles at T before X; observed: Codex is held for a usage-limit reset and lands after packaging (ruling 73, correcting ruling 67)."
+   "Expected both harness styles at T before X; observed: Codex was held for a usage-limit reset and ran on 2026-12-10, after packaging (ruling 73, correcting ruling 67): 7/7, audit and checker 0.",
+   "Expected codex-cli 0.172.0 (C3's); observed: 0.174.0, which also reports cache_write_input_tokens (0 every turn; the transcript builder does not carry it)."
   ]
  },
  "history": {
@@ -517,19 +646,26 @@
   "tests/evidence/artifacts/m09-t02/c3-e2349a2c/",
   "tests/evidence/m07-a32-third-party-composition.json",
   "docs/architecture/m07-exit.md",
-  "docs/decisions/0013-public-contract-freeze.md"
+  "docs/decisions/0013-public-contract-freeze.md",
+  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/",
+  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/transcript.jsonl",
+  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/audit.json",
+  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/checker.json",
+  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/audit-post-teardown.json",
+  "tests/evidence/artifacts/m09-t02/t-34bd8f06/operator/LANE-CODEX.md",
+  "tests/evidence/artifacts/m09-t02/t-34bd8f06/operator/codex/"
  ],
  "limitations": [
-  "Status in_progress: only one of the two required harness styles has run at T. The Codex CLI lane (scheduled after 2026-12-10T07:45Z) lands after packaging as records only (ruling 73, correcting ruling 67); until then A32 is not verified at T.",
   "Scope: this record is A32's M09-T02 LLM-harness metrics row only. M07's deterministic wrapper evidence (m07-a32-third-party-composition.json, docs/architecture/m07-exit.md, ADR-0013 §1.2) keeps its own limitations.",
   "A18 was made after the first T Antigravity lane, because the provider stopped writing the date lines (not because of agent behaviour); all 8 readbacks of record pass under it. A16 is in force but was not exercised at T.",
   "The capture tools differ from C3's in the A21 root's protection from redaction (rulings 63, 64). No check, world script or receipt changed; the first capture's exit-1 results are kept as record only.",
   "The T runs before the 2026-12-06 reboot (including the A19' rerun accepted in ruling 59) were lost with /private/tmp and are investigation record only; the rows of record are the A21 reruns.",
   "Harness defaults could not be shown absent: Antigravity's global GEMINI.md, settings, skills and knowledge exist (0 Heimdall mentions; loading unknown). Antigravity displays outputs over ~10 KB tail-only. Token and turn usage is null for Antigravity (not reported).",
-  "Delivery is T3 agent relay (createdBy=agent) for Antigravity; the Codex lane is planned as CLI user turns (A14), as at C3, so the two styles' metrics will not be delivered identically.",
+  "Delivery differs by style: T3 agent relay (createdBy=agent) for Antigravity, CLI user turns (A14) for Codex, as at C3, so the two styles' metrics were not delivered identically.",
   "The Docker Desktop, engine, kernel and macOS versions were not recorded in the T run's files.",
   "The operator hand-offs (operator/REBUILD.md, operator/LANE-ANTIGRAVITY.md) and AMENDMENTS-T.md name workspace paths (operator-ag/..., operator/a16-rejected/, operator/a18-rejected/, operator/a16-restore/, operator/a18-restore/); the copies here are in excluded/, rejected/ and regression/ (README.md maps them). The workspace's operator-ag/ raw log, hold/ and items files were not copied. REBUILD.md's first sha256 table lists the refused A16/A18 versions; its ruling 61 and 62 sections and SHA256SUMS give the ones in force.",
   "The host shell of each harness had account-level filesystem and daemon access; provider transcripts and Docker event reconciliation cannot prove the absence of out-of-band host reads if the harness or host account were compromised. Raw provider credentials and already-open arbitrary sessions are outside the revocation claim. Linux arm64 container only: no native Windows/macOS/WSL or managed-issuer claims.",
-  "Teardown's TERM path for the event collector is covered by the auditor self-test only; every live run ended on the destroy event."
+  "Teardown's TERM path for the event collector is covered by the auditor self-test only; every live run ended on the destroy event.",
+  "The Codex lane ran four days after the Antigravity lane, on the same image, world scripts, checks and A21 root; the provider CLI moved from 0.172.0 (C3) to 0.174.0."
  ]
 }
