@@ -4,7 +4,7 @@ Pending decisions
 [!!] decision listing failed
   INTERNAL_ERROR
   response exceeds the frame limit
-  stale: showing the last good listing,
+  stale · last read 3 min ago
 > [!!] dec_apply1  apply_projection  exp
   [!!] dec_declare1  declare_interaction
 Operations

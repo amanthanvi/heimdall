@@ -51,6 +51,7 @@ mod m03;
 mod m05;
 mod m07;
 mod model;
+mod search;
 mod term;
 mod view;
 mod worker;
@@ -85,7 +86,7 @@ pub(crate) const SCREEN_ENV: &str = "HEIMDALL_TEST_TUI_SCREEN";
 /// How often the listings (and an open operation's events) are re-read.
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 
-/// How long the main loop waits for a key before it looks at the worker again.
+/// Maximum idle wait before checking the clock and worker. Unix events wake the poll early.
 const INPUT_WAIT: Duration = Duration::from_millis(100);
 
 /// ⟨M07; review M07-W2-R01⟩ How long a key batch waits for the worker's runtime to count
@@ -396,7 +397,11 @@ fn event_loop(
                 }
             }
         }
-        match reader.next(INPUT_WAIT)? {
+        match reader.next(
+            INPUT_WAIT,
+            #[cfg(unix)]
+            &worker.wake,
+        )? {
             term::Input::Idle => {}
             term::Input::Resize => {
                 worker.note_resize();

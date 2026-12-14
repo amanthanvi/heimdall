@@ -4938,6 +4938,53 @@ mod round2 {
         );
         assert_eq!(snap.observations, both(S::Exclusive, S::Exclusive));
     }
+
+    #[test]
+    fn destination_reports_observe_bounded_groups_and_match_by_alias() {
+        use heimdall_adapters::managed::ManagedCertificateAdapter;
+        use heimdall_adapters::managed::prepare::ManagedSourceRead;
+        use heimdall_adapters::managed::report::{
+            SelectionClass, connection_wording, current_platform,
+        };
+        use heimdall_app::operations::ConnectionWording;
+        use heimdall_contract::managed::ConnectionPolicy;
+        use heimdall_contract::provider::IdentitySelection;
+
+        struct Source(Mutex<Vec<usize>>);
+        impl ManagedSourceRead for Source {
+            fn observations(
+                &self,
+                aliases: &[String],
+            ) -> Vec<heimdall_contract::doctor::AliasObservation> {
+                self.0.lock().unwrap().push(aliases.len());
+                aliases
+                    .iter()
+                    .rev()
+                    .filter(|alias| *alias != "host-0")
+                    .map(|alias| observation(alias, Some(IdentitySelection::Exclusive)))
+                    .collect()
+            }
+        }
+
+        let source = Arc::new(Source(Mutex::default()));
+        let adapter = ManagedCertificateAdapter::new("fixture", source.clone(), None, None);
+        let policy = ConnectionPolicy::default();
+        let destinations: Vec<_> = (0..65).map(|i| (format!("host-{i}"), policy)).collect();
+        let reports = adapter.reports(&destinations);
+        assert_eq!(*source.0.lock().unwrap(), [64, 1]);
+        assert_eq!(reports.len(), destinations.len());
+        for (alias, _) in &destinations {
+            let class = if alias == "host-0" {
+                SelectionClass::Undetermined
+            } else {
+                SelectionClass::Exclusive
+            };
+            assert_eq!(
+                reports[alias].wording,
+                connection_wording(class, &policy, &current_platform())
+            );
+        }
+    }
 }
 
 // =================================================================================

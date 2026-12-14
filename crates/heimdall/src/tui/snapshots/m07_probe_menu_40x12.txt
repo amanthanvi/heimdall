@@ -1,7 +1,7 @@
-[2 Destinations] 2/8 [!!] - s stop
-2┌Probes──────────────────────────────┐
->│Explicit probes for alpha; each     │p
- │names its level:                    │n
+[2 Destinations] 2/8 [!!]
+ ┌Probes──────────────────────────────┐
+ │Explicit probes for alpha; each     │
+ │names its level:                    │
  │  agent             one             │
  │    identity-listing request to each│
  │    agent endpoint                  │

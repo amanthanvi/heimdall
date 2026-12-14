@@ -198,8 +198,8 @@ run_exit() {
 
 # own_remote_dir NAME: 0 for a staging directory name this script creates (hm-m06x-<8 hex>).
 own_remote_dir() {
-    case "$1" in hm-m06x-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) return 0 ;; esac
-    return 1
+    # Some locales include uppercase letters in [a-f].
+    [[ $1 =~ ^hm-m06x-[0123456789abcdef]{8}$ ]]
 }
 
 # keychain_services SOURCE [CA_FINGERPRINT...]: one line per macOS keychain service name the

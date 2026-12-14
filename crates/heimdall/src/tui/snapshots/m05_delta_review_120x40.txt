@@ -1,20 +1,20 @@
-[1 Overview] 2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities  8 Settings  [!!] - s stop
-[!!] ┌Owner decision dec_ext1 (widen_policy)──────────────────────────────────────────────────────────────────────┐
-Runti│Recorded 09:00:00Z (just now) · expires 09:15:00Z (in 14 min)                                               │
-Stati│Exactly what approve applies to:                                                                            │
-Works│Review: more access for a workspace you already trust                                                       │
-Envir│Policy pol-ws1                                                                                              │
-Acces│Only what would be ADDED is listed. Access the policy already allows stays as it is and is not repeated     │
-Deskt│here.                                                                                                       │
-Pause│                                                                                                            │
-> [!!│  Added pairs (destination and account):                                                                    │
-  [!!│    + beta:deploy                                                                                           │
-  [!!│  Added capabilities:                                                                                       │
-  [..│    + git-signing                                                                                           │
-  [ !│  Added lock behavior:                                                                                      │
+Heimdall [1 Overview] 2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities  8 Settings  [!!]
+     ┌Owner decision dec_ext1 (widen_policy)──────────────────────────────────────────────────────────────────────┐
+     │Recorded 09:00:00Z (just now) · expires 09:15:00Z (in 14 min)                                               │
+     │Exactly what approve applies to:                                                                            │
+     │Review: more access for a workspace you already trust                                                       │
+     │Policy pol-ws1                                                                                              │
+     │Only what would be ADDED is listed. Access the policy already allows stays as it is and is not repeated     │
+     │here.                                                                                                       │
+     │                                                                                                            │
+     │  Added pairs (destination and account):                                                                    │
+     │    + beta:deploy                                                                                           │
+     │  Added capabilities:                                                                                       │
+     │    + git-signing                                                                                           │
+     │  Added lock behavior:                                                                                      │
      │    + work continues while your desktop and password manager are locked                                     │
-  r r│                                                                                                            │
-  k k│Approving applies exactly this addition. Denying changes nothing.                                           │
+     │                                                                                                            │
+     │Approving applies exactly this addition. Denying changes nothing.                                           │
      │Heimdall cannot verify that this prompt was shown: a program running as your user could imitate it.         │
      │                                                                                                            │
      │                                                                                                            │

@@ -42,6 +42,16 @@ use std::sync::{PoisonError, RwLock, RwLockReadGuard};
 /// The guard of the module docs' "Latency isolation".
 static TEST_EXECUTION: RwLock<()> = RwLock::new(());
 
+#[cfg(any(unix, windows))]
+fn overview_ready(screen: &str, n: usize) -> bool {
+    let count = format!("{n} destination{}", if n == 1 { "" } else { "s" });
+    screen
+        .lines()
+        .any(|line| line.split(" · ").next() == Some(count.as_str()))
+        && screen.contains("Static pass:")
+        && !screen.contains("Static pass: running")
+}
+
 /// Held by a test that measures nothing: it may run beside the others, never beside a
 /// latency measurement.
 fn parallel_test() -> RwLockReadGuard<'static, ()> {
@@ -774,9 +784,8 @@ mod pty {
             self.wait_screen("the runtime's listing", LONG, |s| {
                 s.contains("Runtime: connected")
             });
-            let count = format!("; {n} destinations");
             self.wait_screen("the static pass and the listing", LONG, |s| {
-                s.contains(&count) && !s.contains("Static pass: running")
+                super::overview_ready(s, n)
             });
             p
         }
@@ -1403,7 +1412,7 @@ mod pty {
     fn assert_walk_state(w: &World, rows: usize, cols: usize, row: &str) {
         let narrow = cols < 60;
         let hints = if narrow {
-            "/ search · Enter open · ? help · q quit"
+            "Enter open · c connect · ? help · q quit"
         } else {
             "/ search · Enter detail · c connect · p probes · ? help · q quit"
         };
@@ -1508,10 +1517,12 @@ mod pty {
             selected_tab(s) == Some(7)
         });
 
-        // Search on Destinations (in memory), a detail, and back.
-        pty.write(b"2/host-00001");
+        // Find from Overview (in memory), a detail, and back.
+        pty.write(b"1/host-00001");
         w.wait_screen("the search results", LONG, |s| {
-            s.contains("Search: host-00001_  (10 of")
+            selected_tab(s) == Some(2)
+                && s.contains("Search: host-00001_  (10 of")
+                && footer(s) == "Enter keep filter · Esc clear"
         });
         pty.write(b"\r");
         w.wait_screen("the kept filter", LONG, |s| {
@@ -1725,7 +1736,7 @@ mod pty {
             !s.contains("network probe: ")
         });
 
-        // The key help, and any key closes it.
+        // The key help, and Esc closes it.
         pty.write(b"?");
         w.wait_screen("the key help", LONG, |s| s.contains("this key help"));
         pty.write(b"\x1b");
@@ -3251,9 +3262,8 @@ mod windows_console {
         wait_frame(&mut t, &screen, "the runtime's listing", |f| {
             f.contains("Runtime: connected")
         });
-        let count = format!("; {n} destinations");
         wait_frame(&mut t, &screen, "the static pass and the listing", |f| {
-            f.contains(&count) && !f.contains("Static pass: running")
+            super::overview_ready(f, n)
         });
         // Open the destination: Destinations, search, its detail.
         t.send(b"2").unwrap();

@@ -57,7 +57,7 @@ pub fn admit(
 /// # Errors
 /// A store error.
 pub fn members(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     own: &EnvironmentId,
 ) -> heimdall_store::Result<std::collections::BTreeSet<EnvironmentId>> {
     Ok(tx.managed_set(own)?.into_iter().collect())

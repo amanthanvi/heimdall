@@ -4,9 +4,9 @@
 //! **What a form reads.** Both forms run the subject's whole-read arm
 //! ([`Operations::inspect_rows`]) with the same caller, so subject authorization and
 //! visibility are the whole read's: a role selects and pages only what it could read whole.
-//! The catalog subjects with a keyset store read (destinations, profiles, identities) read
-//! only their page's `limit + 1` rows, or the selected rows by point lookup ([`Rows`]); the
-//! others still compute their whole visible list and are cut here. Either way the items are
+//! Subjects with keyset reads fetch a page and one lookahead item or just the selected
+//! rows ([`Rows`]). Reads with per-caller visibility may skip hidden rows along the way.
+//! The other subjects are cut here after the full read. Either way the items are
 //! ordered by their immutable unique ID (byte order), strictly after the token's position,
 //! so a stable item is never repeated or skipped.
 //!
@@ -86,7 +86,7 @@ impl Rows {
     /// The catalog destinations this read covers.
     pub(super) fn destinations(
         &self,
-        tx: &mut Txn<'_>,
+        tx: &Txn<'_>,
     ) -> heimdall_store::Result<Vec<DestinationRecord>> {
         match self {
             Rows::All => tx.destinations(),
@@ -113,10 +113,7 @@ impl Rows {
     }
 
     /// The current profile definitions this read covers.
-    pub(super) fn profiles(
-        &self,
-        tx: &mut Txn<'_>,
-    ) -> heimdall_store::Result<Vec<ProfileDefinition>> {
+    pub(super) fn profiles(&self, tx: &Txn<'_>) -> heimdall_store::Result<Vec<ProfileDefinition>> {
         match self {
             Rows::All => tx.profiles(),
             Rows::After { after, take } => tx.profiles_after(after.as_deref(), *take),
@@ -136,10 +133,7 @@ impl Rows {
     }
 
     /// The catalog identities this read covers.
-    pub(super) fn identities(
-        &self,
-        tx: &mut Txn<'_>,
-    ) -> heimdall_store::Result<Vec<IdentityRecord>> {
+    pub(super) fn identities(&self, tx: &Txn<'_>) -> heimdall_store::Result<Vec<IdentityRecord>> {
         match self {
             Rows::All => tx.identities(),
             Rows::After { after, take } => tx.identities_after(after.as_deref(), *take),
@@ -159,27 +153,26 @@ impl Rows {
     }
 }
 
-/// ⟨rev7; S2, ruled 2026-11-25⟩ A keyset read that keeps only some rows: `read(tx, after,
+/// ⟨rev7; S2, ruled 2026-11-25⟩ A keyset read that keeps only some rows: `read(after,
 /// take)` gives at most `take` rows after `after` by ID, and `map` turns each into its item or
 /// drops it. Chunks of `take` are read until `take` items are kept or the rows end, so a page
 /// never comes back short while rows remain, and when `map` keeps every row (the owner's
 /// reads) exactly `take` rows are read.
 pub(super) fn keyset_map<T, U>(
-    tx: &mut Txn<'_>,
     after: Option<&str>,
     take: usize,
-    mut read: impl FnMut(&mut Txn<'_>, Option<&str>, usize) -> heimdall_store::Result<Vec<T>>,
+    mut read: impl FnMut(Option<&str>, usize) -> heimdall_store::Result<Vec<T>>,
     id: impl Fn(&T) -> String,
-    mut map: impl FnMut(&mut Txn<'_>, T) -> heimdall_store::Result<Option<U>>,
+    mut map: impl FnMut(T) -> heimdall_store::Result<Option<U>>,
 ) -> heimdall_store::Result<Vec<U>> {
     let mut out = Vec::new();
     let mut position = after.map(str::to_owned);
     while out.len() < take {
-        let chunk = read(tx, position.as_deref(), take)?;
+        let chunk = read(position.as_deref(), take)?;
         let full = chunk.len() == take;
         for row in chunk {
             position = Some(id(&row));
-            if let Some(item) = map(tx, row)? {
+            if let Some(item) = map(row)? {
                 out.push(item);
                 if out.len() == take {
                     break;
@@ -197,7 +190,7 @@ impl Rows {
     /// ⟨S2⟩ The operations `inspect operations` lists (not settled) that `keep` keeps.
     pub(super) fn operations(
         &self,
-        tx: &mut Txn<'_>,
+        tx: &Txn<'_>,
         keep: impl Fn(&heimdall_domain::operation::OperationRecord) -> bool,
     ) -> heimdall_store::Result<Vec<heimdall_domain::operation::OperationRecord>> {
         match self {
@@ -208,12 +201,11 @@ impl Rows {
                 Ok(ops)
             }
             Rows::After { after, take } => keyset_map(
-                tx,
                 after.as_deref(),
                 *take,
-                |tx, after, take| tx.listed_operations_after(after, take),
+                |after, take| tx.listed_operations_after(after, take),
                 |o| o.id.to_string(),
-                |_, o| Ok(keep(&o).then_some(o)),
+                |o| Ok(keep(&o).then_some(o)),
             ),
             Rows::Pick { ids, .. } => {
                 let mut out = Vec::new();
@@ -237,7 +229,7 @@ impl Rows {
     /// ⟨S2⟩ The pending decision records.
     pub(super) fn decisions(
         &self,
-        tx: &mut Txn<'_>,
+        tx: &Txn<'_>,
     ) -> heimdall_store::Result<Vec<heimdall_domain::decision::DecisionRecord>> {
         match self {
             Rows::All => tx.pending_decisions(),
@@ -262,9 +254,8 @@ impl Rows {
     /// (which drops a row it cannot list).
     pub(super) fn connections<U>(
         &self,
-        tx: &mut Txn<'_>,
+        tx: &Txn<'_>,
         mut map: impl FnMut(
-            &mut Txn<'_>,
             heimdall_domain::managed::OwnedConnection,
         ) -> heimdall_store::Result<Option<U>>,
     ) -> heimdall_store::Result<Vec<U>> {
@@ -276,7 +267,7 @@ impl Rows {
                 let mut out = Vec::new();
                 for c in tx.owned_connections()? {
                     if live(&c)
-                        && let Some(item) = map(tx, c)?
+                        && let Some(item) = map(c)?
                     {
                         out.push(item);
                     }
@@ -284,10 +275,9 @@ impl Rows {
                 Ok(out)
             }
             Rows::After { after, take } => keyset_map(
-                tx,
                 after.as_deref(),
                 *take,
-                |tx, after, take| tx.live_owned_connections_after(after, take),
+                |after, take| tx.live_owned_connections_after(after, take),
                 |c| c.id.to_string(),
                 map,
             ),
@@ -299,7 +289,7 @@ impl Rows {
                         && seen.insert(id.clone())
                         && let Some(c) = tx.owned_connection(&id)?
                         && live(&c)
-                        && let Some(item) = map(tx, c)?
+                        && let Some(item) = map(c)?
                     {
                         out.push(item);
                     }
@@ -312,7 +302,7 @@ impl Rows {
     /// ⟨S2⟩ `environment`'s projection resources.
     pub(super) fn projections(
         &self,
-        tx: &mut Txn<'_>,
+        tx: &Txn<'_>,
         environment: &EnvironmentId,
     ) -> heimdall_store::Result<Vec<heimdall_domain::resource::ManagedResource>> {
         match self {
@@ -342,7 +332,7 @@ impl Rows {
     /// (its own reader, `enrollment_m03::enrollments_view_in`, lists them).
     pub(super) fn enrollments(
         &self,
-        tx: &mut Txn<'_>,
+        tx: &Txn<'_>,
     ) -> heimdall_store::Result<Option<Vec<heimdall_domain::enrollment::EnrollmentRecord>>> {
         match self {
             Rows::All => Ok(None),

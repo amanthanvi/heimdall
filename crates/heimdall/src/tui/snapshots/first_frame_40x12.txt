@@ -1,5 +1,4 @@
 [1 Overview] 1/8 [??] Checking
-[??] Checking
 Runtime: not running (S starts it)
 Static pass: running
 s: pause or stop access
@@ -9,4 +8,5 @@ s: pause or stop access
 
 
 
-Enter open · s stop · ? help · q quit
+
+/ find · ? help · q quit

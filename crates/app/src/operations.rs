@@ -301,6 +301,7 @@ mod runner_m06;
 // ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1, §6.2): `inspect`'s `select` and `page`, and page tokens.
 mod pages_m07;
 // ⟨rev7; M07 W10 Q7⟩ `inspect request` and `release --request-ref`'s selector.
+mod access_views;
 mod request_view_m07;
 pub use bind_connection_m03::{dedicated_at_bind, verified_client_image};
 pub use ca_issuance_m03::MANAGED_CERTIFICATE;
@@ -1189,7 +1190,7 @@ fn binding_in_use(binding: &BindingId) -> OpError {
 
 /// The recorded parent grant and the chain above it, nearest first (the shape
 /// `IssuanceCheck` wants: `parent`, then `ancestors`).
-fn ancestry(tx: &mut Txn<'_>, grant: &GrantSnapshot) -> heimdall_store::Result<Vec<GrantSnapshot>> {
+fn ancestry(tx: &Txn<'_>, grant: &GrantSnapshot) -> heimdall_store::Result<Vec<GrantSnapshot>> {
     let mut chain = Vec::new();
     let mut next = grant.parent.clone();
     while let Some(id) = next {
@@ -1805,7 +1806,7 @@ fn grant_bound(
 /// grant, even when that anchor belongs to another boot and is being replaced
 /// (ADR-0006 §10: re-anchored "with the same persisted bound"; nothing lengthens).
 fn anchor_bound(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     grant: &GrantId,
     bound: Timestamp,
 ) -> heimdall_store::Result<Timestamp> {
@@ -1821,7 +1822,7 @@ fn anchor_bound(
 /// **own** environment (ADR-0010 §9 item 1) in its recorded context (ADR-0011 §10
 /// item 1), never the runtime's environment or another context's.
 fn bound_of(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     grant: &GrantSnapshot,
     profile: Option<&ProfileId>,
 ) -> heimdall_store::Result<Timestamp> {
@@ -2919,61 +2920,6 @@ impl RoundAnswers {
                 None => self.remote_effects.push(r),
             }
         }
-    }
-}
-
-/// ⟨r2.10⟩ What `inspect grants` shows of one grant's pending remote part: its own
-/// obligations' highest attempt count (ADR-0006 §13.13 item 3), the record's last
-/// round, whether its retries stopped (the record, or every obligation of the
-/// grant at its cap) and why its obligations are still pending.
-///
-/// ⟨r2.12⟩ ADR-0006 §13.15 item 2 (review round 5 U01): a grant can be covered by
-/// several records (a delegated child is in its own root's record and in an
-/// ancestor's); its view combines all of them ([`RemoteView::combine`]).
-struct RemoteView {
-    attempts: u32,
-    last_attempt_at: Timestamp,
-    stopped: bool,
-    /// Every reason present, each once, in first-seen order.
-    reasons: Vec<RemotePendingReason>,
-}
-
-impl RemoteView {
-    /// The view of `grant` from the one record `r` that covers it.
-    fn of(r: &PendingRemoteRevocation, grant: &GrantId) -> Self {
-        let own: Vec<&RemoteObligation> =
-            r.obligations.iter().filter(|o| &o.grant == grant).collect();
-        let mut reasons = Vec::new();
-        for reason in own.iter().filter_map(|o| o.reason) {
-            if !reasons.contains(&reason) {
-                reasons.push(reason);
-            }
-        }
-        Self {
-            attempts: own
-                .iter()
-                .map(|o| r.obligation_attempts(o))
-                .max()
-                .unwrap_or(r.attempts),
-            last_attempt_at: r.last_attempt_at,
-            stopped: r.stopped || (!own.is_empty() && own.iter().all(|o| o.stopped)),
-            reasons,
-        }
-    }
-
-    /// ⟨r2.12⟩ §13.15 item 2: two records' views of one grant, combined: stopped
-    /// only if every remaining obligation of both is, every reason of either, the
-    /// highest attempt count and the latest round.
-    fn combine(mut self, other: Self) -> Self {
-        self.attempts = self.attempts.max(other.attempts);
-        self.last_attempt_at = self.last_attempt_at.max(other.last_attempt_at);
-        self.stopped = self.stopped && other.stopped;
-        for reason in other.reasons {
-            if !self.reasons.contains(&reason) {
-                self.reasons.push(reason);
-            }
-        }
-        self
     }
 }
 
@@ -5578,7 +5524,7 @@ fn current_endpoint(
 /// `tx`. With no endpoint known, no declaration can count, and the documented kinds
 /// (1Password, FIDO) still apply.
 fn fresh_eligibility(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     identity: &IdentityRecord,
     recorded: Option<&EndpointRef>,
     now: Timestamp,
@@ -5801,7 +5747,7 @@ fn time_warning_reason(u: &dtime::TimeUncertainty) -> Option<&'static str> {
 /// check compares its revision, endpoint and expiry; ADR-0007 §7). Public material
 /// only.
 fn identity_view(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     identity: &IdentityRecord,
     now: Timestamp,
 ) -> heimdall_store::Result<serde_json::Value> {
@@ -6099,36 +6045,24 @@ fn decision_view(d: &DecisionRecord, now: Timestamp) -> DecisionView {
     }
 }
 
-/// ⟨M06 W5 `w5o`; ADR-0006 §18.9 item 8⟩ A **local** widening record that reached its
-/// deadline without a verdict: settle it `expired` (a compare-and-set on `pending`; its
-/// recorded answer is `DECISION_STALE` / `approval_lapsed`), append the decision event that
-/// records the lapse, and return its view: `state: "expired"`, `expired: true` and
-/// `reason: "approval_lapsed"`. `None` for every other record (a paired record keeps its
-/// own replay rules; a record still inside its lifetime is not touched). Nothing notifies
-/// the owner before this: the lapse is found at the next decision read, a resubmission or
-/// an approval attempt, whichever comes first.
-///
-/// # Errors
-/// A store failure.
-fn lapse_local_widening(
-    tx: &mut Txn<'_>,
-    emit: &mut Emit,
+/// Only a local widening lapses on inspection. Paired records have their
+/// own replay and retention rules (ADR-0006 §18.9 item 8).
+fn lapses_on_read(d: &DecisionRecord, now: Timestamp) -> bool {
+    matches!(&d.kind, DecisionKind::RemoteWidening(w)
+        if w.origin == heimdall_domain::decision::WideningOrigin::Local && now >= d.expires_at)
+}
+
+/// Include the exact policies, delivered effects and scope an approval covers.
+fn pending_view(
+    tx: &Txn<'_>,
     d: &DecisionRecord,
     now: Timestamp,
-) -> heimdall_store::Result<Option<DecisionView>> {
-    let DecisionKind::RemoteWidening(w) = &d.kind else {
-        return Ok(None);
-    };
-    if w.origin != heimdall_domain::decision::WideningOrigin::Local || now < d.expires_at {
-        return Ok(None);
-    }
-    let answer = lapse_answer(&d.id);
-    let (settled, _) =
-        tx.settle_remote_widening(&d.id, DecisionState::Expired, now, Some(&answer))?;
-    emit.decision(tx, &settled, None)?;
-    let mut view = decision_view(&settled, now);
-    view.reason = Some(heimdall_contract::envelope::reason::APPROVAL_LAPSED.to_owned());
-    Ok(Some(view))
+) -> heimdall_store::Result<DecisionView> {
+    let mut view = decision_view(d, now);
+    view.policies = stop_m05::listed_policies(tx, d)?;
+    view.lifted_effects = stop_m05::lifted_effects(tx, d)?.unwrap_or_default();
+    view.scope = decision_scope(tx, d)?;
+    Ok(view)
 }
 
 /// The answer a widening record that reached its deadline undecided records:
@@ -6183,7 +6117,7 @@ fn lapse_expired_paired_widening_in(
 /// # Errors
 /// A store failure.
 fn decision_scope(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     d: &DecisionRecord,
 ) -> heimdall_store::Result<Option<heimdall_contract::trust::DecisionScope>> {
     let DecisionKind::WidenPolicy {
@@ -6433,6 +6367,20 @@ impl Operations {
         &self.inner.signing_gates
     }
 
+    /// A passive snapshot on the blocking pool. No write admission, commit
+    /// notifications or events. A read that authorizes a change must stay in
+    /// the same transaction as the change.
+    pub(crate) async fn read<R, F>(&self, f: F) -> Result<R, OpError>
+    where
+        R: Send + 'static,
+        F: FnOnce(&Txn<'_>) -> heimdall_store::Result<R> + Send + 'static,
+    {
+        let store = Arc::clone(&self.inner.config.store);
+        Ok(tokio::task::spawn_blocking(move || store.read(f))
+            .await
+            .map_err(join_error)??)
+    }
+
     /// Run `f` in one store transaction on the blocking pool; announce the events
     /// it appended after the commit and wake bounded waiters. ⟨§17.33 item 1⟩ From
     /// holder work, refused (`uninstall_in_progress`, nothing written) when its lease no
@@ -6461,9 +6409,7 @@ impl Operations {
         R: Send + 'static,
         F: FnOnce(&mut Txn<'_>, &mut Emit) -> heimdall_store::Result<R> + Send + 'static,
     {
-        let store = Arc::clone(&self.inner.config.store);
-        let publisher = self.inner.publisher.clone();
-        let gates = self.inner.signing_gates.clone();
+        let inner = Arc::clone(&self.inner);
         let extension = self.inner.uninstall_fence.write_extension();
         // ⟨ADR-0008 §17.33 item 1⟩ Holder work's commit re-checks its lease in the
         // closure, before the transaction begins (fence lock before the store's, as an
@@ -6486,11 +6432,11 @@ impl Operations {
             if let Some(p) = pause {
                 p.block();
             }
-            let r = store.transaction(|tx| {
+            let result = inner.config.store.transaction(|tx| {
                 let mut emit = Emit {
-                    publisher,
+                    publisher: inner.publisher.clone(),
                     events: Vec::new(),
-                    gates,
+                    gates: inner.signing_gates.clone(),
                     narrowing_set: BTreeSet::new(),
                 };
                 let r = f(tx, &mut emit)?;
@@ -6498,17 +6444,21 @@ impl Operations {
             });
             drop(admitted);
             drop(lease);
-            Ok(r)
+            // A disconnected client drops the future, but this transaction
+            // still finishes. Wake readers even if the commit was uncertain.
+            // Only a confirmed commit can publish its events.
+            inner.changed.notify_waiters();
+            Ok(result.map(|(value, events)| {
+                for event in events {
+                    inner.publisher.announce(event);
+                }
+                value
+            }))
         })
         .await
         .map_err(join_error)?
         .map_err(|LeaseLost| self.inner.uninstall_fence.refusal())?;
-        let (r, events) = joined?;
-        for e in events {
-            self.inner.publisher.announce(e);
-        }
-        self.inner.changed.notify_waiters();
-        Ok(r)
+        Ok(joined?)
     }
 
     /// `now` for narrowing actions (pause, cutoff, revoke, release, cancel): the
@@ -10019,7 +9969,7 @@ impl Operations {
                 let owner = ctx.is_owner();
                 let effects = self.container_effects();
                 let data = self
-                    .write(move |tx, _| {
+                    .read(move |tx| {
                         let record = tx.environment(&environment)?;
                         let mut data = serde_json::json!({
                             "environment_id": environment,
@@ -10078,7 +10028,7 @@ impl Operations {
                 let view = if !ctx.is_owner() {
                     ProfileListView::default()
                 } else {
-                    self.write(move |tx, _| {
+                    self.read(move |tx| {
                         let items = rows.profiles(tx)?.iter().map(profile_view).collect();
                         Ok(ProfileListView {
                             items,
@@ -10090,169 +10040,31 @@ impl Operations {
                 serde_json::to_value(view)
                     .map_err(|_| internal("the profiles could not be rendered"))?
             }
-            InspectSubject::Grants | InspectSubject::Bindings => {
-                let subject = req.subject;
-                self.write(move |tx, _| {
-                    let mut grants = Vec::new();
-                    let mut bindings = Vec::new();
-                    // ⟨r2.7⟩ ADR-0006 §13.10 item 3: a pending remote revocation stays
-                    // visible on each grant it covers. ⟨r2.9⟩ §13.12 item 2: with the
-                    // reason `adapter_unavailable` while a responsible adapter of one
-                    // of its obligations is not configured. ⟨r2.10⟩ §13.13: the retry
-                    // count and stop are the grant's own obligations' (item 3), and
-                    // a grant that ended before activation keeps its pending remote
-                    // part visible too (item 2; R-AU-04), so such a terminal grant
-                    // stays listed while it has an obligation.
-                    // ⟨r2.12⟩ §13.15 item 2: every record covering a grant counts.
-                    let mut remote: BTreeMap<GrantId, RemoteView> = BTreeMap::new();
-                    for r in tx.remote_revocations()? {
-                        for g in &r.grants {
-                            let view = RemoteView::of(&r, g);
-                            let view = match remote.remove(g) {
-                                Some(seen) => seen.combine(view),
-                                None => view,
-                            };
-                            remote.insert(g.clone(), view);
-                        }
-                    }
-                    let mut listed: Vec<(GrantSnapshot, bool)> =
-                        tx.live_grants()?.into_iter().map(|g| (g, false)).collect();
-                    for gid in remote.keys() {
-                        if let Some(g) = tx.grant(gid)?
-                            && g.state.is_terminal()
-                        {
-                            listed.push((g, true));
-                        }
-                    }
-                    // ⟨r2.17⟩ ADR-0006 §13.20 item 1: a grant whose applied effect still
-                    // waits on a cleanup intent (§13.19 item 2) stays visible, ended or
-                    // not (spec §12.3: a pending remote revocation remains visible).
-                    let cleanup_pending: std::collections::BTreeSet<GrantId> =
-                        tx.cleanup_intents()?.into_iter().map(|i| i.grant).collect();
-                    for gid in &cleanup_pending {
-                        if remote.contains_key(gid) {
-                            continue;
-                        }
-                        if let Some(g) = tx.grant(gid)?
-                            && g.state.is_terminal()
-                        {
-                            listed.push((g, true));
-                        }
-                    }
-                    for (g, ended) in listed {
-                        let refs = tx.grant_references(&g.id)?;
-                        // ⟨M06-W0-R03⟩ The grant list is an environment-level view the
-                        // owner role permits (a paired owner targets its narrowing with
-                        // it); the bindings under it stay client-scoped (`may_act_on`).
-                        let mut visible = ctx.is_owner();
-                        for r in refs {
-                            // A delegated child's reference on its parent is not a
-                            // binding of the parent.
-                            if let Some(b) = tx.binding(&r.binding)?
-                                && b.grant == g.id
-                                && may_act_on(&b, &ctx)
-                            {
-                                visible = true;
-                                if ended {
-                                    // Listed for its pending remote part only; its
-                                    // bindings are not live.
-                                    continue;
-                                }
-                                let mut item = serde_json::json!({
-                                    "binding_id": b.id,
-                                    "grant_id": b.grant,
-                                    "work_id": b.work_id,
-                                    "profile": b.profile,
-                                    "profile_revision": b.profile_revision,
-                                    "state": b.state,
-                                    "created_at": b.created_at,
-                                });
-                                // ⟨rev7; M07 W10 Q7⟩ The creating request's ID, to its exact
-                                // caller only (the idempotency namespace, role included):
-                                // shown exactly when `inspect request` finds it.
-                                if b.owner == ctx
-                                    && let Some(rid) = &b.request_id
-                                    && let serde_json::Value::Object(map) = &mut item
-                                {
-                                    map.insert("request_id".to_owned(), serde_json::json!(rid));
-                                }
-                                bindings.push(item);
-                            }
-                        }
-                        if visible {
-                            let mut view = serde_json::json!({
-                                "grant_id": g.id,
-                                "state": g.state,
-                                "expires_at": g.deadline.effective,
-                                "parent": g.parent,
-                                "scope": g.scope,
-                            });
-                            // ⟨r2.7⟩ ADR-0006 §13.10 items 2 and 3 (added fields only).
-                            if let serde_json::Value::Object(map) = &mut view {
-                                if g.state == GrantState::Degraded
-                                    && let Some(reason) = tx.grant_degradation(&g.id)?
-                                {
-                                    map.insert(
-                                        "degraded_reason".to_owned(),
-                                        serde_json::to_value(reason)?,
-                                    );
-                                }
-                                if let Some(r) = remote.get(&g.id) {
-                                    map.insert(
-                                        "remote_pending".to_owned(),
-                                        serde_json::json!(true),
-                                    );
-                                    // ⟨r2.12⟩ §13.15 item 2 / §13.16 item 1: every
-                                    // reason present, always as an array (one
-                                    // stable shape, whatever the reason count).
-                                    if !r.reasons.is_empty() {
-                                        map.insert(
-                                            "remote_pending_reasons".to_owned(),
-                                            serde_json::to_value(&r.reasons)?,
-                                        );
-                                    }
-                                    map.insert(
-                                        "remote_retries".to_owned(),
-                                        serde_json::json!({
-                                            "attempts": r.attempts,
-                                            "last_attempt_at": r.last_attempt_at,
-                                            "stopped": r.stopped,
-                                        }),
-                                    );
-                                }
-                                if cleanup_pending.contains(&g.id) {
-                                    map.insert(
-                                        "cleanup_pending".to_owned(),
-                                        serde_json::json!(true),
-                                    );
-                                }
-                            }
-                            grants.push(view);
-                        }
-                    }
-                    Ok(if subject == InspectSubject::Grants {
-                        serde_json::json!({ "grants": grants })
-                    } else {
-                        serde_json::json!({ "bindings": bindings })
-                    })
-                })
-                .await?
+            InspectSubject::Grants => {
+                self.read(move |tx| access_views::grants(tx, &ctx, rows))
+                    .await?
+            }
+            InspectSubject::Bindings => {
+                self.read(move |tx| access_views::bindings(tx, &ctx, rows))
+                    .await?
             }
             InspectSubject::Operations => {
-                self.write(move |tx, _| {
+                self.read(move |tx| {
                     // ⟨rev7; S2⟩ Only `rows` (a page's `limit + 1` visible rows by keyset).
                     let ops = rows.operations(tx, |o| visible_to(&o.key.caller, &ctx))?;
-                    let counts = tx.operation_counts()?;
-                    Ok(serde_json::json!({
-                        "operations": ops
-                            .iter()
-                            .map(operation_view)
-                            .collect::<Vec<_>>(),
-                        "counts": counts
-                            .into_iter()
-                            .map(|(s, n)| serde_json::json!({ "state": s, "count": n }))
-                            .collect::<Vec<_>>(),
-                    }))
+                    let mut view = serde_json::json!({});
+                    view["operations"] =
+                        serde_json::Value::Array(ops.iter().map(operation_view).collect());
+                    // Counts include settled history and appear only on whole reads.
+                    if matches!(rows, pages_m07::Rows::All) {
+                        view["counts"] = serde_json::Value::Array(
+                            tx.operation_counts()?
+                                .into_iter()
+                                .map(|(s, n)| serde_json::json!({ "state": s, "count": n }))
+                                .collect(),
+                        );
+                    }
+                    Ok(view)
                 })
                 .await?
             }
@@ -10263,7 +10075,7 @@ impl Operations {
                 if !ctx.is_owner() {
                     serde_json::json!({ "identities": [] })
                 } else {
-                    self.write(move |tx, _| {
+                    self.read(move |tx| {
                         let mut items = Vec::new();
                         for identity in rows.identities(tx)? {
                             items.push(identity_view(tx, &identity, now)?);
@@ -10279,7 +10091,7 @@ impl Operations {
                 if !ctx.is_owner() {
                     serde_json::json!({ "projections": [], "record": null })
                 } else {
-                    self.write(move |tx, _| {
+                    self.read(move |tx| {
                         // ⟨rev7; S2⟩ Only `rows`.
                         let resources = rows.projections(tx, &environment)?;
                         let record = tx.projection_record(&environment)?;
@@ -10295,35 +10107,7 @@ impl Operations {
                 let decisions = if !ctx.is_owner() {
                     Vec::new()
                 } else {
-                    self.write(move |tx, emit| {
-                        // ⟨rev7; S2⟩ Only `rows`.
-                        let pending = rows.decisions(tx)?;
-                        let mut decisions = Vec::with_capacity(pending.len());
-                        for d in &pending {
-                            // ⟨M06 W5 `w5o`; ADR-0006 §18.9 item 8⟩ A local widening record
-                            // past its deadline lapses at this read: settled `expired`,
-                            // the lapse recorded in the event log, and shown once more,
-                            // as expired with its reason.
-                            if let Some(lapsed) = lapse_local_widening(tx, emit, d, now)? {
-                                decisions.push(lapsed);
-                                continue;
-                            }
-                            let mut view = decision_view(d, now);
-                            // ⟨M05⟩ Revision 5.1 (§17.9 C1): a targeted widening lists
-                            // the policies it was created over.
-                            view.policies = stop_m05::listed_policies(tx, d)?;
-                            // ⟨M06 W5 `w5m` L2; rev 6.5⟩ A lift names the delivered
-                            // effects it lifts: scope, controller, when.
-                            view.lifted_effects =
-                                stop_m05::lifted_effects(tx, d)?.unwrap_or_default();
-                            // ⟨M05⟩ Revision 5.2 (§17.10 item 22): a `create` record
-                            // shows the scope its approval applies.
-                            view.scope = decision_scope(tx, d)?;
-                            decisions.push(view);
-                        }
-                        Ok(decisions)
-                    })
-                    .await?
+                    self.decisions_view(rows, now).await?
                 };
                 // ⟨rev7; D1, PC2⟩ The typed view (`inspect-decisions`).
                 serde_json::to_value(DecisionListView {
@@ -10341,7 +10125,7 @@ impl Operations {
                     heimdall_contract::enrollment::EnrollmentsView::default()
                 } else {
                     // ⟨rev7; S2⟩ Only `rows` for a page or a selection.
-                    self.write(move |tx, _| match rows.enrollments(tx)? {
+                    self.read(move |tx| match rows.enrollments(tx)? {
                         None => enrollment_m03::enrollments_view_in(tx),
                         Some(records) => enrollment_m03::enrollments_view_of(tx, records),
                     })
@@ -10384,9 +10168,9 @@ impl Operations {
                 let view = if !ctx.is_owner() {
                     ConnectionsView::default()
                 } else {
-                    self.write(move |tx, _| {
+                    self.read(move |tx| {
                         // ⟨rev7; S2⟩ Only `rows`; each row mapped to its entry, or dropped.
-                        let connections = rows.connections(tx, |tx, c| {
+                        let connections = rows.connections(tx, |c| {
                             let state = match c.state {
                                 OwnedConnectionState::Up => ConnectionState::Up,
                                 OwnedConnectionState::Closing => ConnectionState::Closing,
@@ -10483,7 +10267,7 @@ impl Operations {
                 } else {
                     let own = environment.clone();
                     // ⟨rev7; S2⟩ A page reads only its rows (`rows`).
-                    self.write(move |tx, _| trust_m05::policies_view_of(tx, &own, &rows))
+                    self.read(move |tx| trust_m05::policies_view_of(tx, &own, &rows))
                         .await?
                 };
                 // ⟨rev7; D1, PC2⟩ The typed view (`inspect-policies.full`).
@@ -10552,6 +10336,57 @@ impl Operations {
         Ok(done)
     }
 
+    /// Most inspections need only a snapshot. When a local widening has
+    /// lapsed, re-read the page inside the write transaction. A concurrent
+    /// verdict may have settled it since the first read. Only the transaction
+    /// that records the lapse shows the expired decision and emits its event.
+    async fn decisions_view(
+        &self,
+        rows: pages_m07::Rows,
+        now: Timestamp,
+    ) -> Result<Vec<DecisionView>, OpError> {
+        let snapshot = rows.clone();
+        let views = self
+            .read(move |tx| {
+                let pending = snapshot.decisions(tx)?;
+                if pending.iter().any(|d| lapses_on_read(d, now)) {
+                    return Ok(None);
+                }
+                pending
+                    .iter()
+                    .map(|d| pending_view(tx, d, now))
+                    .collect::<heimdall_store::Result<Vec<_>>>()
+                    .map(Some)
+            })
+            .await?;
+        if let Some(views) = views {
+            return Ok(views);
+        }
+        self.write(move |tx, emit| {
+            rows.decisions(tx)?
+                .iter()
+                .map(|d| {
+                    if !lapses_on_read(d, now) {
+                        return pending_view(tx, d, now);
+                    }
+                    let answer = lapse_answer(&d.id);
+                    let (settled, _) = tx.settle_remote_widening(
+                        &d.id,
+                        DecisionState::Expired,
+                        now,
+                        Some(&answer),
+                    )?;
+                    emit.decision(tx, &settled, None)?;
+                    let mut view = decision_view(&settled, now);
+                    view.reason =
+                        Some(heimdall_contract::envelope::reason::APPROVAL_LAPSED.to_owned());
+                    Ok(view)
+                })
+                .collect()
+        })
+        .await
+    }
+
     /// `inspect destinations` (owner role): every catalog destination
     /// ([`destination_view`]), read in one transaction. ⟨M03; ADR-0008 §17.25 item 19⟩ A
     /// `managed_certificate` preference covered by a standing policy also carries
@@ -10565,38 +10400,42 @@ impl Operations {
         env: EnvironmentId,
         rows: pages_m07::Rows,
     ) -> Result<heimdall_contract::views::catalog::DestinationListView, OpError> {
-        type Pending = Vec<(usize, String, heimdall_contract::managed::ConnectionPolicy)>;
+        use heimdall_contract::managed::PreferredMechanism;
+        use heimdall_domain::scope::AccessPair;
+
         let (mut items, pending) = self
-            .write(move |tx, _| {
-                let mut items: Vec<heimdall_contract::views::catalog::DestinationView> = Vec::new();
-                let mut pending: Pending = Vec::new();
-                for d in rows.destinations(tx)? {
-                    // ⟨M03⟩ U8-Q6: the managed definition's pair preference.
-                    let pair = match &d.definition {
+            .read(move |tx| {
+                let destinations = rows.destinations(tx)?;
+                let mut items = Vec::with_capacity(destinations.len());
+                let mut managed = Vec::new();
+                for d in destinations {
+                    let preference = match &d.definition {
+                        DestinationDefinition::Observed => None,
                         DestinationDefinition::Managed { account, .. } => {
-                            Some(heimdall_domain::scope::AccessPair {
+                            let pair = AccessPair {
                                 destination: d.id.clone(),
                                 account: account.clone(),
-                            })
+                            };
+                            let pref = tx.pair_preference(&pair)?;
+                            if pref.as_ref().is_some_and(|p| {
+                                p.mechanism == PreferredMechanism::ManagedCertificate
+                            }) {
+                                managed.push((d.alias.clone(), pair));
+                            }
+                            pref
                         }
-                        DestinationDefinition::Observed => None,
                     };
-                    let preference = match &pair {
-                        Some(p) => tx.pair_preference(p)?,
-                        None => None,
-                    };
-                    let managed = preference.as_ref().is_some_and(|p| {
-                        p.mechanism
-                            == heimdall_contract::managed::PreferredMechanism::ManagedCertificate
-                    });
-                    if let Some(p) = pair.as_ref().filter(|_| managed)
-                        && let Some(policy) =
-                            lock_connection_m03::pair_connection_policy(tx, &env, p)?
-                    {
-                        pending.push((items.len(), d.alias.clone(), policy));
-                    }
                     items.push(destination_view(&d, preference.as_ref())?);
                 }
+                let policies = crate::policy_context::pair_connection_policies(
+                    tx,
+                    &env,
+                    managed.iter().map(|(_, pair)| pair),
+                )?;
+                let pending = managed
+                    .into_iter()
+                    .filter_map(|(alias, pair)| Some((alias, *policies.get(&pair)?)))
+                    .collect();
                 Ok((items, pending))
             })
             .await?;
@@ -11382,14 +11221,12 @@ impl Operations {
                     tokio::pin!(notified);
                     notified.as_mut().enable();
                     let id = operation_id.clone();
-                    let ctx = caller.context.clone();
+                    // Subscribe before reading to avoid losing a concurrent change.
+                    // A write here would notify this very waiter on every iteration.
                     let op = self
-                        .write(move |tx, _| {
-                            Ok(tx
-                                .operation(&id)?
-                                .filter(|o| visible_to(&o.key.caller, &ctx)))
-                        })
+                        .read(move |tx| tx.operation(&id))
                         .await?
+                        .filter(|o| visible_to(&o.key.caller, &caller.context))
                         .ok_or_else(|| {
                             OpError::new(Code::NotFound, "unknown operation")
                                 .with_resource("operation", None)
@@ -14985,33 +14822,6 @@ mod tests {
         let u = approval_needed(false, "dec_x", "m");
         assert_eq!(u.code, Code::InteractionRequired);
         assert_eq!(u.state(), OperationState::AwaitingApproval);
-    }
-
-    /// ⟨r2.12⟩ ADR-0006 §13.15 item 2: combining the views of the records that
-    /// cover one grant is independent of their order: stopped only if both are,
-    /// every reason of either (each once), the highest count and the latest round.
-    #[test]
-    fn remote_views_combine_whatever_the_record_order() {
-        let at = |s: &str| -> Timestamp { s.parse().unwrap() };
-        let view = |attempts, last: &str, stopped, reasons: &[RemotePendingReason]| RemoteView {
-            attempts,
-            last_attempt_at: at(last),
-            stopped,
-            reasons: reasons.to_vec(),
-        };
-        let unavailable = RemotePendingReason::AdapterUnavailable;
-        let capped = || view(3, "2026-10-02T00:00:10Z", true, &[]);
-        let retryable = || view(1, "2026-10-02T00:01:00Z", false, &[unavailable]);
-        for v in [capped().combine(retryable()), retryable().combine(capped())] {
-            assert_eq!(v.attempts, 3);
-            assert_eq!(v.last_attempt_at, at("2026-10-02T00:01:00Z"));
-            assert!(!v.stopped, "one obligation remains retryable");
-            assert_eq!(v.reasons, vec![unavailable]);
-        }
-        let both = capped().combine(view(2, "2026-10-02T00:00:01Z", true, &[unavailable]));
-        assert!(both.stopped, "every obligation stopped");
-        let twice = retryable().combine(retryable());
-        assert_eq!(twice.reasons, vec![unavailable], "each reason once");
     }
 
     /// ⟨r2.14⟩ ADR-0006 §13.17: the effect of an operation is its latest attempt

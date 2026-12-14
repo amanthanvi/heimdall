@@ -74,12 +74,10 @@ isolated=${HM_SCENARIO_ISOLATED:-0}
 shells=${HM_SCENARIO_SHELLS:-"/bin/bash /bin/zsh"}
 [ "$isolated" = 1 ] || shells="/bin/bash /bin/zsh"
 
-if [ "$isolated" != 1 ]; then
-    case "${WSL_DISTRO_NAME:-}" in
-        hm-m05-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
-        *) echo "refused: not inside a disposable hm-m05-<8 hex> distribution" >&2; exit 2 ;;
-    esac
-    # Exactly 8 hex digits after the prefix (the case pattern above fixes the length).
+# Spell out the digits. Some locales include uppercase letters in [a-f].
+if [[ $isolated != 1 && ! ${WSL_DISTRO_NAME:-} =~ ^hm-m05-[0123456789abcdef]{8}$ ]]; then
+    echo "refused: not inside a disposable hm-m05-<8 hex> distribution" >&2
+    exit 2
 fi
 [ "$(id -u)" != 0 ] || { echo "refused: run as the disposable non-root user" >&2; exit 2; }
 [ -d "$B" ] || { echo "BINDIR is not a directory" >&2; exit 2; }

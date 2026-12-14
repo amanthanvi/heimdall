@@ -8,8 +8,8 @@
 //! * reads the listings with `inspect` (read-only; spec §10.2);
 //! * runs the passive doctor (the `static` level: configuration and `.pub` files,
 //!   agent sockets by `stat`, local queries that read no SSH configuration) only at
-//!   start, on an explicit refresh, after an action, or when the catalog's aliases
-//!   change; never on a search or a periodic tick;
+//!   start, on an explicit refresh, after an action, or when its catalog inputs
+//!   change. A search or an unchanged poll never starts a check.
 //! * runs an explicit probe level only on its labelled action, with the owner's typed
 //!   authorization for a real-tree level ([`Command::Probe`]);
 //! * sends `Attend` before `Decide` and before a held repair, and only for them
@@ -19,11 +19,10 @@
 //!   for the life of the process (tokio never unregisters one), which the connect
 //!   handoff relies on anyway (ADR-0007 §8).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use heimdall_contract::doctor::{DoctorReport, Finding, FindingSeverity};
 use heimdall_contract::envelope::{Envelope, NextAction, ResourceRef};
@@ -68,6 +67,23 @@ pub(crate) struct WorkerConfig {
     pub isolation: Option<Vec<OsString>>,
 }
 
+impl WorkerConfig {
+    fn local_context(&self, catalog: &Catalog) -> Option<LocalContext> {
+        let paths = self.ssh_paths.clone()?;
+        let mut local = LocalContext::new(
+            paths,
+            self.env.clone(),
+            Platform::current(),
+            ClientsConfig::default(),
+            Default::default(),
+        );
+        local.managed_file = self.config_dir.as_ref().map(|c| c.join("ssh_config"));
+        local.client_isolation = self.isolation.clone();
+        local.catalog = catalog_aliases(catalog, self.config_dir.as_deref());
+        Some(local)
+    }
+}
+
 /// One message to the main loop.
 #[derive(Debug)]
 pub(crate) enum Event {
@@ -81,11 +97,34 @@ pub(crate) enum Event {
     Resize,
 }
 
+/// Queue the complete event before waking the input loop. On Unix a
+/// nonblocking, unnamed socket pair makes the channel pollable alongside
+/// stdin. A full socket is already readable. The channel owns the events,
+/// so a missed wake costs at most one input timeout and loses no data.
+#[derive(Clone)]
+struct EventSender {
+    queue: std::sync::mpsc::Sender<Event>,
+    #[cfg(unix)]
+    wake: Arc<std::os::unix::net::UnixDatagram>,
+}
+
+impl EventSender {
+    fn send(&self, event: Event) -> Result<(), std::sync::mpsc::SendError<Event>> {
+        self.queue.send(event)?;
+        #[cfg(unix)]
+        let _ = self.wake.send(&[1]);
+        Ok(())
+    }
+}
+
 /// The handle the main loop keeps.
 pub(crate) struct Worker {
     commands: tokio::sync::mpsc::Sender<Command>,
     /// Events from the worker.
     pub events: std::sync::mpsc::Receiver<Event>,
+    /// The readable end of the event signal, never the events themselves.
+    #[cfg(unix)]
+    pub wake: std::os::unix::net::UnixDatagram,
     /// ⟨M07; review M07-W2-R01⟩ How many terminal resizes have been seen: bumped by the
     /// worker for every SIGWINCH (Unix) **before** it forwards [`Event::Resize`], and by
     /// the main loop for a console resize event (Windows). The main loop records it just
@@ -130,13 +169,31 @@ impl Worker {
     }
 }
 
+#[cfg(unix)]
+fn wake_pair() -> std::io::Result<(
+    std::os::unix::net::UnixDatagram,
+    std::os::unix::net::UnixDatagram,
+)> {
+    let (writer, reader) = std::os::unix::net::UnixDatagram::pair()?;
+    writer.set_nonblocking(true)?;
+    reader.set_nonblocking(true)?;
+    Ok((writer, reader))
+}
+
 /// Start the worker thread.
 ///
 /// # Errors
 /// The thread cannot be spawned.
 pub(crate) fn spawn(config: WorkerConfig) -> std::io::Result<Worker> {
     let (commands, rx) = tokio::sync::mpsc::channel(COMMAND_QUEUE);
-    let (tx, events) = std::sync::mpsc::channel();
+    let (queue, events) = std::sync::mpsc::channel();
+    #[cfg(unix)]
+    let (writer, wake) = wake_pair()?;
+    let tx = EventSender {
+        queue,
+        #[cfg(unix)]
+        wake: Arc::new(writer),
+    };
     let resizes = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let (settle, settle_rx) = tokio::sync::mpsc::channel(4);
     let counted = resizes.clone();
@@ -149,6 +206,8 @@ pub(crate) fn spawn(config: WorkerConfig) -> std::io::Result<Worker> {
     Ok(Worker {
         commands,
         events,
+        #[cfg(unix)]
+        wake,
         resizes,
         settle,
     })
@@ -157,7 +216,7 @@ pub(crate) fn spawn(config: WorkerConfig) -> std::io::Result<Worker> {
 fn run(
     config: WorkerConfig,
     mut rx: tokio::sync::mpsc::Receiver<Command>,
-    tx: std::sync::mpsc::Sender<Event>,
+    tx: EventSender,
     resizes: std::sync::Arc<std::sync::atomic::AtomicU64>,
     mut settle: tokio::sync::mpsc::Receiver<std::sync::mpsc::SyncSender<()>>,
 ) {
@@ -187,7 +246,17 @@ fn run(
             }
         });
         let mut state = State::new(config, tx);
-        while let Some(first) = rx.recv().await {
+        loop {
+            let first = tokio::select! {
+                Some(result) = state.checks.join_next(), if !state.checks.is_empty() => {
+                    state.finish_doctor(result);
+                    continue;
+                }
+                command = rx.recv() => match command {
+                    Some(first) => first,
+                    None => break,
+                }
+            };
             let mut batch = vec![first];
             while let Ok(more) = rx.try_recv() {
                 batch.push(more);
@@ -230,10 +299,7 @@ fn coalesce(batch: Vec<Command>) -> Vec<Command> {
 }
 
 #[cfg(unix)]
-fn forward_signals(
-    tx: &std::sync::mpsc::Sender<Event>,
-    resizes: &std::sync::Arc<std::sync::atomic::AtomicU64>,
-) {
+fn forward_signals(tx: &EventSender, resizes: &std::sync::Arc<std::sync::atomic::AtomicU64>) {
     use tokio::signal::unix::{SignalKind, signal};
     for (kind, number) in [
         (SignalKind::hangup(), 1),
@@ -272,11 +338,11 @@ struct OpEvents {
 
 struct State {
     config: WorkerConfig,
-    tx: std::sync::mpsc::Sender<Event>,
+    tx: EventSender,
     client: Option<Client>,
     allow_start: bool,
     runtime: Option<Runtime>,
-    catalog: Catalog,
+    catalog: Arc<Catalog>,
     /// ⟨M07⟩ Per [`REFRESH_SUBJECTS`] entry, the data of its last good read and when it
     /// was read; a failed read keeps it (Q4: a failed listing is never shown as empty).
     last_good: Vec<(Value, Option<Timestamp>)>,
@@ -284,8 +350,10 @@ struct State {
     m05_good: [(Value, Option<Timestamp>); 2],
     /// ⟨M07⟩ The subjects whose last read failed (into [`Catalog::failures`]).
     failures: BTreeMap<String, ListingFailure>,
-    doctored_aliases: Option<BTreeSet<String>>,
-    doctor_running: Arc<AtomicBool>,
+    /// At most one passive check runs at a time. While it runs, a new
+    /// request replaces any pending request with the latest catalog.
+    checks: tokio::task::JoinSet<Doctor>,
+    doctor_due: bool,
     op: Option<OpEvents>,
     /// ⟨M05⟩ The working directory the workspace status is read for (a same-user claim,
     /// ADR-0011 R2; `inspect` is read-only).
@@ -456,6 +524,10 @@ fn outcome(env: &Envelope<Value>) -> Outcome {
 /// placeholder identity, so every entry of its own selection is reported).
 fn catalog_aliases(catalog: &Catalog, config_dir: Option<&std::path::Path>) -> Vec<CatalogAlias> {
     use heimdall_contract::doctor::AliasDefinition;
+    let mut by_id = HashMap::with_capacity(catalog.identities.len());
+    for identity in &catalog.identities {
+        by_id.entry(identity.id.as_str()).or_insert(identity);
+    }
     catalog
         .destinations
         .iter()
@@ -463,7 +535,7 @@ fn catalog_aliases(catalog: &Catalog, config_dir: Option<&std::path::Path>) -> V
             let identity = if d.is_managed() {
                 d.identity_id
                     .as_deref()
-                    .and_then(|id| catalog.identity(id))
+                    .and_then(|id| by_id.get(id))
                     .map(|i| CatalogIdentity {
                         public_key_path: config_dir.map_or_else(PathBuf::new, |c| {
                             c.join(heimdall_localenv::materialize::key_file_path(
@@ -502,7 +574,7 @@ fn catalog_aliases(catalog: &Catalog, config_dir: Option<&std::path::Path>) -> V
 
 /// The report when the static pass cannot run at all: one problem, so the overview
 /// needs attention instead of reading as Ready over nothing (fail closed).
-fn unavailable_report() -> DoctorReport {
+fn unavailable_report(message: &str) -> DoctorReport {
     DoctorReport {
         levels_performed: BTreeSet::new(),
         levels_declined: BTreeSet::new(),
@@ -521,8 +593,7 @@ fn unavailable_report() -> DoctorReport {
             },
             level: ProbeLevel::Static,
             provenance: None,
-            message: "the account home cannot be resolved, so your SSH configuration was not read"
-                .to_owned(),
+            message: message.to_owned(),
             next: NextAction::for_code(Code::UsageError),
             reason: None,
         }],
@@ -531,19 +602,19 @@ fn unavailable_report() -> DoctorReport {
 }
 
 impl State {
-    fn new(config: WorkerConfig, tx: std::sync::mpsc::Sender<Event>) -> Self {
+    fn new(config: WorkerConfig, tx: EventSender) -> Self {
         Self {
             config,
             tx,
             client: None,
             allow_start: false,
             runtime: None,
-            catalog: Catalog::default(),
+            catalog: Arc::default(),
             last_good: vec![(Value::Null, None); REFRESH_SUBJECTS.len()],
             m05_good: [(Value::Null, None), (Value::Null, None)],
             failures: BTreeMap::new(),
-            doctored_aliases: None,
-            doctor_running: Arc::new(AtomicBool::new(false)),
+            checks: tokio::task::JoinSet::new(),
+            doctor_due: true,
             op: None,
             cwd: std::env::current_dir()
                 .ok()
@@ -560,6 +631,9 @@ impl State {
 
     fn set_runtime(&mut self, r: Runtime) {
         if self.runtime.as_ref() != Some(&r) {
+            // The refresh that connects already reads the listings. Repeat
+            // the static pass on reconnect without queuing another refresh.
+            self.doctor_due |= r == Runtime::Connected;
             self.runtime = Some(r.clone());
             self.send(Update::Runtime(r));
         }
@@ -829,16 +903,8 @@ impl State {
                 self.send(Update::OfflineChores(lines));
             }
         }
-        let aliases: BTreeSet<String> = self
-            .catalog
-            .destinations
-            .iter()
-            .map(|d| d.alias.clone())
-            .collect();
-        if doctor || self.doctored_aliases.as_ref() != Some(&aliases) {
-            self.doctored_aliases = Some(aliases);
-            self.run_doctor();
-        }
+        self.doctor_due |= doctor;
+        self.start_doctor_if_due();
     }
 
     /// ⟨M07⟩ Whether any listing has ever been read (so something stale can be on screen).
@@ -857,7 +923,7 @@ impl State {
         warnings: &[heimdall_contract::envelope::Warning],
     ) {
         let answers = &self.last_good;
-        self.catalog = Catalog::from_answers(
+        let mut catalog = Catalog::from_answers(
             &answers[0].0,
             &answers[1].0,
             &answers[2].0,
@@ -868,13 +934,16 @@ impl State {
         );
         // ⟨M03⟩ U12: the enrollments, the owned connections, the capabilities' lock
         // report, and the time warning any answer carried.
-        self.catalog.m03 =
+        catalog.m03 =
             super::m03::Listings::of(&answers[6].0, &answers[7].0, &answers[8].0, warnings);
         // ⟨M07⟩ Every environment the runtime knows, its own first.
-        self.catalog.environments = super::m07::Environments::of(&answers[9].0);
-        self.catalog.m05 = m05;
-        self.catalog.failures = self.failures.clone();
-        self.send(Update::Catalog(Box::new(self.catalog.clone())));
+        catalog.environments = super::m07::Environments::of(&answers[9].0);
+        catalog.m05 = m05;
+        catalog.failures = self.failures.clone();
+        // The passive check and the UI both read this exact snapshot.
+        self.doctor_due |= !self.catalog.same_doctor_inputs(&catalog);
+        self.catalog = Arc::new(catalog);
+        self.send(Update::Catalog(Arc::clone(&self.catalog)));
     }
 
     /// ⟨M05⟩ `inspect policies` and `inspect workspace` for the working directory. A runtime
@@ -1009,58 +1078,52 @@ impl State {
         outcome(&env)
     }
 
-    fn local_context(&self) -> Option<LocalContext> {
-        let paths = self.config.ssh_paths.clone()?;
-        let mut local = LocalContext::new(
-            paths,
-            self.config.env.clone(),
-            Platform::current(),
-            ClientsConfig::default(),
-            Default::default(),
-        );
-        local.managed_file = self
-            .config
-            .config_dir
-            .as_ref()
-            .map(|c| c.join("ssh_config"));
-        local.client_isolation = self.config.isolation.clone();
-        local.catalog = catalog_aliases(&self.catalog, self.config.config_dir.as_deref());
-        Some(local)
-    }
-
-    fn run_doctor(&self) {
-        if self.doctor_running.swap(true, Ordering::SeqCst) {
+    fn start_doctor_if_due(&mut self) {
+        if !self.doctor_due || !self.checks.is_empty() {
             return;
         }
-        let local = self.local_context();
-        let tx = self.tx.clone();
-        let running = Arc::clone(&self.doctor_running);
-        let ctx = self.config.ctx.clone();
-        tokio::task::spawn_blocking(move || {
-            // ⟨M03⟩ U12: the managed facts (free slots, managed directories) worker U's
-            // doctor reads, so the passive pass reports `slot_free` and
-            // `managed_dir_unsafe` as `heimdall doctor` does.
-            let local = local.map(|mut l| {
-                l.managed =
-                    crate::doctor_cmd::managed_facts(&ctx, crate::doctor_cmd::open_store_read_only);
-                l
-            });
+        self.doctor_due = false;
+        let config = self.config.clone();
+        let catalog = Arc::clone(&self.catalog);
+        self.checks.spawn_blocking(move || {
+            let mut local = config.local_context(&catalog);
+            if let Some(l) = &mut local {
+                l.managed = crate::doctor_cmd::managed_facts(
+                    &config.ctx,
+                    crate::doctor_cmd::open_store_read_only,
+                );
+            }
             let taken_at = Timestamp::now();
-            let report = local.map_or_else(unavailable_report, |l| {
-                heimdall_localenv::doctor::run(&l, &DoctorRequest::passive())
-            });
-            running.store(false, Ordering::SeqCst);
-            let _ = tx.send(Event::Update(Box::new(Update::Doctor(Box::new(Doctor {
-                report,
-                taken_at,
-            })))));
+            let report = match local {
+                Some(l) => heimdall_localenv::doctor::run(&l, &DoctorRequest::passive()),
+                None => unavailable_report(
+                    "the account home cannot be resolved, so your SSH configuration was not read",
+                ),
+            };
+            Doctor { report, taken_at }
         });
     }
 
+    fn finish_doctor(&mut self, result: Result<Doctor, tokio::task::JoinError>) {
+        if self.doctor_due {
+            // The old result may concern a different identity or projection.
+            // Only a check of the latest inputs can mark the new list ready.
+            self.start_doctor_if_due();
+            return;
+        }
+        let doctor = result.unwrap_or_else(|_| Doctor {
+            report: unavailable_report("the static check stopped before it finished"),
+            taken_at: Timestamp::now(),
+        });
+        self.send(Update::Doctor(Box::new(doctor)));
+    }
+
     fn prepare_probe(&self, alias: String, level: ProbeLevel) {
-        let local = self.local_context();
+        let config = self.config.clone();
+        let catalog = Arc::clone(&self.catalog);
         let tx = self.tx.clone();
         tokio::task::spawn_blocking(move || {
+            let local = config.local_context(&catalog);
             let update = match local {
                 Some(l) => {
                     let version =
@@ -1090,9 +1153,11 @@ impl State {
     }
 
     fn probe(&self, alias: String, level: ProbeLevel, allow_config_commands: bool) {
-        let local = self.local_context();
+        let config = self.config.clone();
+        let catalog = Arc::clone(&self.catalog);
         let tx = self.tx.clone();
         tokio::task::spawn_blocking(move || {
+            let local = config.local_context(&catalog);
             let report = match local {
                 Some(l) => {
                     let request = DoctorRequest {
@@ -1570,7 +1635,7 @@ mod tests {
 
     #[test]
     fn a_static_pass_that_cannot_run_needs_attention() {
-        let r = unavailable_report();
+        let r = unavailable_report("unavailable");
         assert_eq!(r.findings.len(), 1);
         assert_eq!(r.findings[0].severity, FindingSeverity::Problem);
     }
@@ -1646,22 +1711,19 @@ mod tests {
         assert_eq!(lost.unwrap().0, "SERVICE_UNAVAILABLE");
     }
 
-    /// M07-W0-R03 through the worker itself: when the runtime cannot be reached, a
-    /// refresh still publishes. What was read before is sent again with every listing
-    /// marked failed (so the views show it as stale), after the connection state. Before
-    /// this, a refresh without a session published nothing and the old listings stayed on
-    /// screen as if current. The home is a scratch directory with no runtime in it.
-    #[test]
-    fn a_refresh_without_a_runtime_publishes_what_it_has_as_stale() {
-        let t = |s: &str| -> Timestamp { s.parse().unwrap() };
-        let home = tempfile::tempdir().unwrap();
-        let (tx, rx) = std::sync::mpsc::channel();
-        let mut state = State::new(
+    fn test_worker(home: &std::path::Path) -> (State, std::sync::mpsc::Receiver<Event>) {
+        let (queue, rx) = std::sync::mpsc::channel();
+        let tx = EventSender {
+            queue,
+            #[cfg(unix)]
+            wake: Arc::new(wake_pair().unwrap().0),
+        };
+        let state = State::new(
             WorkerConfig {
                 ctx: Ctx {
                     json: false,
                     non_interactive: false,
-                    home: Some(home.path().join("hh")),
+                    home: Some(home.join("hh")),
                     stdin_tty: false,
                     request_epoch: None,
                 },
@@ -1672,6 +1734,59 @@ mod tests {
             },
             tx,
         );
+        (state, rx)
+    }
+
+    #[tokio::test]
+    async fn the_latest_catalog_gets_checked_even_when_a_pass_is_in_flight() {
+        let home = tempfile::tempdir().unwrap();
+        let (mut state, events) = test_worker(home.path());
+        state.start_doctor_if_due();
+        assert_eq!(state.checks.len(), 1);
+        // A finished task is still in the set until the worker processes its
+        // result. Change the definition under the same alias before it does.
+        for definition in ["observed", "managed"] {
+            state.last_good[0] = (
+                serde_json::json!({"items": [{
+                    "destination_id": "dst-a", "alias": "alpha", "definition": definition
+                }]}),
+                Some(Timestamp::now()),
+            );
+            state.publish(Default::default(), &[]);
+            state.start_doctor_if_due();
+            assert_eq!(state.checks.len(), 1);
+            assert!(state.doctor_due);
+        }
+        let old = state.checks.join_next().await.unwrap();
+        state.finish_doctor(old);
+        assert!(
+            !events
+                .try_iter()
+                .any(|e| matches!(e, Event::Update(u) if matches!(*u, Update::Doctor(_))))
+        );
+        let current = state.checks.join_next().await.unwrap();
+        state.finish_doctor(current);
+        assert!(
+            matches!(events.try_recv(), Ok(Event::Update(u)) if matches!(*u, Update::Doctor(_)))
+        );
+        assert!(!state.doctor_due && state.checks.is_empty());
+        state.publish(Default::default(), &[]);
+        assert!(!state.doctor_due, "an identical read does not queue work");
+        state.set_runtime(Runtime::NotRunning);
+        state.set_runtime(Runtime::Connected);
+        assert!(state.doctor_due, "a reconnect repeats the passive pass");
+    }
+
+    /// M07-W0-R03 through the worker itself: when the runtime cannot be reached, a
+    /// refresh still publishes. What was read before is sent again with every listing
+    /// marked failed (so the views show it as stale), after the connection state. Before
+    /// this, a refresh without a session published nothing and the old listings stayed on
+    /// screen as if current. The home is a scratch directory with no runtime in it.
+    #[test]
+    fn a_refresh_without_a_runtime_publishes_what_it_has_as_stale() {
+        let t = |s: &str| -> Timestamp { s.parse().unwrap() };
+        let home = tempfile::tempdir().unwrap();
+        let (mut state, rx) = test_worker(home.path());
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

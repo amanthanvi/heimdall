@@ -1,7 +1,7 @@
-[2 Destinations] 2/8 [!!] - s stop
-2┌Authorize evaluate──────────────────┐
->│The evaluate level for alpha runs   │p
- │your configuration's commands with  │n
+[2 Destinations] 2/8 [!!]
+ ┌Authorize evaluate──────────────────┐
+ │The evaluate level for alpha runs   │
+ │your configuration's commands with  │
  │whatever effects they have.         │
  │Configuration commands the static   │
  │pass found:                         │

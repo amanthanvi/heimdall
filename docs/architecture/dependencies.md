@@ -23,7 +23,7 @@ edition 2024, resolver 3. Highest MSRV in the direct set is rusqlite's 1.89.
 | Crate | Pinned | Licence | Used by | Purpose | Rejected alternatives |
 |---|---|---|---|---|---|
 | serde | 1.0.229 | MIT OR Apache-2.0 | all | (de)serialization of every wire and stored type | hand-written JSON (rejected: contract drift); `miniserde` (no derive breadth) |
-| serde_json | 1.0.154 (`float_roundtrip`, design-fix E3) | MIT OR Apache-2.0 | all | JSON for envelopes, events, stored documents; `Value` for canonicalization (`preserve_order` deliberately **off**; `float_roundtrip` so a parsed float canonicalizes back to the same text) | `simd-json` (unsafe-heavy, no need) |
+| serde_json | 1.0.157 (`float_roundtrip`, design-fix E3) | MIT OR Apache-2.0 | all | JSON for envelopes, events, stored documents; `Value` for canonicalization (`preserve_order` deliberately **off**; `float_roundtrip` so a parsed float canonicalizes back to the same text) | `simd-json` (unsafe-heavy, no need) |
 | schemars | 1.2.3 (features `derive`, `jiff02`) | MIT | contract, runtime | JSON Schema generated from the canonical Rust model (spec P10, plan §4.5) | hand-written schemas (rejected: two sources of truth); `typify` (inverse direction) |
 | toml | 1.1.8 (`parse`, `serde`, `std`; no `display` yet) | MIT OR Apache-2.0 | runtime | `config.toml` parsing (spec P10) | `toml_edit` (needed only when setup writes config, M02) |
 | jiff | 0.2.38 (`std`, `serde`, `tz-system`, `tzdb-zoneinfo`, `tzdb-bundle-platform`) | Unlicense OR MIT | contract, domain, app, runtime | `Timestamp` (UTC instant, RFC 3339 with offset), spans, time-zone disambiguation for human input (spec §6.2; `tzdb-zoneinfo` reads the system zoneinfo on Unix so named-zone input is diagnosed as ambiguous/nonexistent, design-fix E9–E11; bundled database on Windows), schemars integration | `time` 0.3.55 (no tz database or disambiguation API); `chrono` + `chrono-tz` (two crates, weaker ambiguity semantics) |
@@ -51,6 +51,10 @@ edition 2024, resolver 3. Highest MSRV in the direct set is rusqlite's 1.89.
 | ⟨M02⟩ rustix | 1.1.6 (`std`, `fs`; no default) | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | localenv (Unix only, U4 `projection::replace`) | the atomic exchange and the no-replace rename through the reviewed safe wrapper `fs::renameat_with`: Linux `renameat2` with `RENAME_EXCHANGE`/`RENAME_NOREPLACE`, macOS `renameatx_np` with `RENAME_SWAP`/`RENAME_EXCL` (checked in the 1.1.6 source: on Linux the default `linux_raw` backend issues `renameat2` directly, `backend/linux_raw/fs/{types,syscalls}.rs`; on macOS `backend/libc/fs/syscalls.rs` resolves `renameatx_np` as a weak symbol and, where it is missing, returns `ENOSYS` for any flagged call rather than falling back to a plain `rename`); also `statx` (`STATX_BTIME`) and `fstat` for birth time (ADR-0007 F25). Already in the lock through `tempfile`, so no new package. m02-plan §6 P5: a safe wrapper exists at the pinned version, so it is a normal dependency and these calls stay out of `sys.rs` | FFI to `renameat2`/`renameatx_np` through `libc` in `sys.rs` (more `unsafe` for no gain; P5's fallback); `nix` (no `renameatx_np` wrapper) |
 | proptest | 1.12.0 (dev) | MIT OR Apache-2.0 | all (dev) | property tests with reproducible seeds and committed regressions (plan §6.3) | `quickcheck` (no shrinking persistence) |
 | tempfile | 3.27.0 (dev) | MIT OR Apache-2.0 | store, ipc, runtime, testkit (dev) | temp dirs for store and socket tests | manual temp paths |
+
+The 2026-12-14 update from `serde_json` 1.0.154 to 1.0.157 fixes RUSTSEC-2026-0649,
+RUSTSEC-2026-0650 and RUSTSEC-2026-0659. The workspace and fuzz targets use the same
+patch. The JSON features and canonicalization rules are unchanged.
 
 ## 2. Not used, and why
 

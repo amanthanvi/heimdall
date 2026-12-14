@@ -275,6 +275,7 @@ pub(crate) enum Input {
 #[cfg(unix)]
 pub(crate) struct Reader {
     decoder: super::keys::Decoder,
+    wake_closed: bool,
 }
 
 #[cfg(unix)]
@@ -284,6 +285,7 @@ impl Reader {
     pub(crate) fn new() -> Self {
         Self {
             decoder: super::keys::Decoder::new(),
+            wake_closed: false,
         }
     }
 
@@ -291,7 +293,11 @@ impl Reader {
     ///
     /// # Errors
     /// `poll` or `read` fails other than by a hang-up or an interruption.
-    pub(crate) fn next(&mut self, timeout: Duration) -> io::Result<Input> {
+    pub(crate) fn next(
+        &mut self,
+        timeout: Duration,
+        wake: &std::os::unix::net::UnixDatagram,
+    ) -> io::Result<Input> {
         use rustix::event::{PollFd, PollFlags, Timespec, poll};
         use rustix::io::Errno;
         let wait = if self.decoder.has_pending() {
@@ -304,8 +310,18 @@ impl Reader {
             tv_sec: i64::try_from(wait.as_secs()).unwrap_or(1),
             tv_nsec: wait.subsec_nanos().into(),
         };
-        let mut fds = [PollFd::new(&stdin, PollFlags::IN)];
-        match poll(&mut fds, Some(&ts)) {
+        let mut fds = [
+            PollFd::new(&stdin, PollFlags::IN),
+            PollFd::new(wake, PollFlags::IN),
+        ];
+        // Resolve a pending Escape or split sequence on its original timer.
+        // Worker traffic must never keep restarting the 30 ms wait.
+        let count = if self.decoder.has_pending() || self.wake_closed {
+            1
+        } else {
+            2
+        };
+        match poll(&mut fds[..count], Some(&ts)) {
             Ok(0) => {
                 return Ok(if self.decoder.has_pending() {
                     Input::Keys(self.decoder.flush())
@@ -317,9 +333,19 @@ impl Reader {
             Err(Errno::INTR) => return Ok(Input::Idle),
             Err(e) => return Err(e.into()),
         }
+        let closed = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
         let revents = fds[0].revents();
-        if revents.intersects(PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL) {
+        if revents.intersects(closed) {
             return Ok(Input::Hangup);
+        }
+        // A dead worker must not turn the input loop into a busy poll. The
+        // event queue reports the disconnect and the user can still quit.
+        self.wake_closed |= fds[1].revents().intersects(closed);
+        if fds[1].revents().contains(PollFlags::IN) {
+            let _ = wake.recv(&mut [0]);
+        }
+        if !revents.contains(PollFlags::IN) {
+            return Ok(Input::Idle);
         }
         let mut buf = [0u8; 1024];
         match rustix::io::read(&stdin, &mut buf) {

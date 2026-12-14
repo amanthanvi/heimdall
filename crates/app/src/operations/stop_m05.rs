@@ -1337,7 +1337,7 @@ fn listed(
 /// # Errors
 /// A store failure.
 pub(super) fn lifted_effects(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     d: &DecisionRecord,
 ) -> heimdall_store::Result<Option<Vec<heimdall_contract::decision::LiftedEffect>>> {
     let DecisionKind::WidenPolicy { action } = &d.kind else {
@@ -1367,7 +1367,7 @@ pub(super) fn lifted_effects(
 }
 
 pub(super) fn listed_policies(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     d: &DecisionRecord,
 ) -> heimdall_store::Result<Option<Vec<PolicyRevisionRef>>> {
     if !matches!(d.kind, DecisionKind::WidenPolicy { .. }) {

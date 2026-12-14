@@ -1,0 +1,50 @@
+# Read performance and terminal review
+
+The independent reviewer, GPT-6.2 Sol at xhigh, reviewed the change against
+`af88b1a4` on 2026-12-14. The first pass covered the full diff, including
+57 snapshots and the sensitive boundaries in plan §6.7. It ran seven focused
+tests with existing macOS binaries. The reviewer requested three fixes.
+We accepted all three.
+
+| Finding | Change and regression |
+| --- | --- |
+| S1. Disconnecting during a cancellation could leave an observer asleep until its deadline. | The blocking transaction now owns the wakeup, including after an uncertain commit. Only a confirmed write announces events. `a_committed_cancel_wakes_observers_even_if_its_client_disconnects` drops a caller at the post-commit fault point. The observer timed out before the fix and saw the cancellation after it. |
+| S2. Aliases differing in the middle could look identical at 40 columns. | The alias takes precedence over the source and target columns. When the row must shorten it, the connect key opens the full detail first. `narrow_search_keeps_the_filter_and_distinguishes_long_names` exercises the collision, two keys in one batch and a name spanning several frames. |
+| S3. An insertion in a background tab could move the selection to another machine or profile. | Both lists now track their selection by ID across a refresh. `a_refresh_or_cleared_filter_keeps_the_selected_machine` reorders both while Overview is visible, then checks each selection. |
+
+The scoped recheck passed the three tests and closed S1 and S3. It found a
+remaining case for S2. After a user skipped part of the name, a wider frame
+could allow a connection with the name still above the viewport.
+
+We simplified the detail view under ADR-0009 §2.1. Every visit tracks the
+rows of the name actually displayed. The detail always checks this record.
+The list still connects directly when the full alias fits. Adding Page Down
+and a resize to the regression reproduced the problem before the change and
+passed after it. The integrator also exercised this sequence in a real
+no-color PTY at 40×12, 20×3 and 40×3 with an isolated client stub. No
+connection started before Home brought the name back into view.
+
+The final product review covered that simplification and ran the exact resize
+regression. Sol approved it with no open findings. The reviewer did not run
+the full platform gates. No usage figures were returned.
+
+## Native test runners
+
+The platform checks exposed two problems with staging test fixtures. The
+fourth review covered only the three affected shell scripts. The product
+code and terminal snapshots were unchanged.
+
+Sol reproduced the binary Rust sidecar in a macOS tar archive. The corrected
+command preserved the file bytes and executable mode and omitted the
+sidecar. In both the C and US English UTF-8 locales, all 33 distribution
+name cases and 20 remote directory cases passed. The reviewer also checked
+that only the documented isolated mode bypasses the distribution check and
+that cleanup still requires exclusive creation of the scratch directory.
+Sol approved the runner changes with no findings.
+
+The fifth review covered the Unix fixture correction from `33fad997`.
+Sol ran the five alias-collision tests under both 0002 and 0022 and the
+unsafe-permissions refusal under 0002. All passed. The reviewer confirmed
+that the fixture still checks for a conflict, one commit and preservation
+of the user's lines. We clarified the comment about the two permission
+checks in ADR-0007 §5.3. Sol approved the change.

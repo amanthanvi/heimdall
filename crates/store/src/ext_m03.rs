@@ -29,8 +29,8 @@ use heimdall_domain::enrollment::{
     in_foreign_subset, marker_for, transition,
 };
 use heimdall_domain::issuance::{
-    CaEvent, CredentialInstance, CredentialState, InvalidCaTransition, IssuanceEntry,
-    IssuanceState, ca_transition,
+    CaEvent, CertificateBounds, CredentialInstance, CredentialState, InvalidCaTransition,
+    IssuanceEntry, IssuanceState, ca_transition,
 };
 use heimdall_domain::managed::{
     OwnedConnection, OwnedConnectionState, SlotEvent, SlotRefusal, SlotState, slot_transition,
@@ -866,7 +866,7 @@ impl Txn<'_> {
     }
 
     /// Every registered CA, in registration order (retired ones included).
-    pub fn issuers(&mut self) -> Result<Vec<IssuerRecord>> {
+    pub fn issuers(&self) -> Result<Vec<IssuerRecord>> {
         self.docs(
             "SELECT record_json FROM issuers ORDER BY created_at, ca_fingerprint",
             [],
@@ -1216,7 +1216,7 @@ impl Txn<'_> {
     }
 
     /// An enrollment by ID.
-    pub fn enrollment(&mut self, id: &EnrollmentId) -> Result<Option<EnrollmentRecord>> {
+    pub fn enrollment(&self, id: &EnrollmentId) -> Result<Option<EnrollmentRecord>> {
         Ok(self
             .enrollment_rows(
                 "SELECT record_json, removal_origin_set, state FROM enrollments WHERE id = ?1",
@@ -1249,7 +1249,7 @@ impl Txn<'_> {
 
     /// Every enrollment under a CA, in every state, oldest first (retirement's
     /// precondition, D4 item 3, and the issuer status counts).
-    pub fn enrollments_for_ca(&mut self, ca: &CaFingerprint) -> Result<Vec<EnrollmentRecord>> {
+    pub fn enrollments_for_ca(&self, ca: &CaFingerprint) -> Result<Vec<EnrollmentRecord>> {
         let v = self.enrollment_rows(
             "SELECT record_json, removal_origin_set, state FROM enrollments
              WHERE ca_fingerprint = ?1",
@@ -1264,7 +1264,7 @@ impl Txn<'_> {
     /// oldest first (verify-doc E12: the uninstall read and restart). A database whose
     /// schema has no `enrollments` table (an older file read without migrating) has
     /// none.
-    pub fn open_enrollments(&mut self) -> Result<Vec<EnrollmentRecord>> {
+    pub fn open_enrollments(&self) -> Result<Vec<EnrollmentRecord>> {
         let present: bool = self.tx.query_row(
             "SELECT count(*) > 0 FROM sqlite_schema WHERE type = 'table' AND name = 'enrollments'",
             [],
@@ -1638,13 +1638,53 @@ impl Txn<'_> {
         )
     }
 
+    /// Visit the reserved and published certificates for a set of pairs
+    /// (ADR-0008 D7 item 4). Verification certificates have no grant.
+    /// Project the requested pairs once, so even a multi-pair page scans the
+    /// issuance log only once. Stream the entries instead of retaining history.
+    pub fn for_each_pair_issuance(
+        &self,
+        pairs: &BTreeSet<AccessPair>,
+        mut visit: impl FnMut(AccessPair, CertificateBounds, Option<GrantId>),
+    ) -> Result<()> {
+        if pairs.is_empty() {
+            return Ok(());
+        }
+        let counted = sql_in_list(&[IssuanceState::Reserved, IssuanceState::Published])?;
+        let sql = format!(
+            "WITH requested(destination, account) AS (
+                 SELECT json_extract(value, '$.destination'), json_extract(value, '$.account')
+                 FROM json_each(?1)
+             )
+             SELECT 1, record_json FROM issuance_log WHERE state IN ({counted})
+                 AND (json_extract(record_json, '$.pair.destination'),
+                      json_extract(record_json, '$.pair.account')) IN requested
+             UNION ALL
+             SELECT 0, record_json FROM verification_issuance WHERE state IN ({counted})
+                 AND (destination_id, account) IN requested"
+        );
+        let mut stmt = self.tx.prepare_cached(&sql)?;
+        let mut rows = stmt.query([codec::doc(pairs)?])?;
+        while let Some(row) = rows.next()? {
+            let text: String = row.get(1)?;
+            if row.get::<_, bool>(0)? {
+                let e: IssuanceEntry = codec::parse_doc(&text)?;
+                visit(e.pair, e.bounds, Some(e.grant));
+            } else {
+                let e: VerificationEntry = codec::parse_doc(&text)?;
+                visit(e.pair, e.bounds, None);
+            }
+        }
+        Ok(())
+    }
+
     /// The per-pair residual (ADR-0008 D7 item 4): the latest `valid_before` over the
     /// pair's `reserved` and `published` grant issuance entries **and** verification
     /// entries, under `ca` (`None`: every CA, and grant entries that name none).
     /// `None` when nothing is counted. Voided entries never count; nothing here
     /// compares with a clock.
     pub fn pair_residual(
-        &mut self,
+        &self,
         pair: &AccessPair,
         ca: Option<&CaFingerprint>,
     ) -> Result<Option<Timestamp>> {
@@ -1715,15 +1755,16 @@ impl Txn<'_> {
     }
 
     /// A pair's stored preference.
-    pub fn pair_preference(&mut self, pair: &AccessPair) -> Result<Option<PairPreference>> {
+    pub fn pair_preference(&self, pair: &AccessPair) -> Result<Option<PairPreference>> {
         let row: Option<(String, String, Option<i64>, String)> = self
             .tx
-            .query_row(
+            .prepare_cached(
                 "SELECT mechanism, projection_state, projection_generation, issuing_cas_json
                  FROM pair_preferences WHERE destination_id = ?1 AND account = ?2",
-                [pair.destination.as_str(), pair.account.as_str()],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )
+            )?
+            .query_row([pair.destination.as_str(), pair.account.as_str()], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })
             .optional()?;
         let Some((mechanism, projection_state, projection_generation, issuing)) = row else {
             return Ok(None);
@@ -2191,7 +2232,7 @@ impl Txn<'_> {
 
     /// ⟨M03 wave 4, round 2⟩ §17.21 item 11 (`inspect connections`, read-only): every
     /// owned connection, in every state, oldest first.
-    pub fn owned_connections(&mut self) -> Result<Vec<OwnedConnection>> {
+    pub fn owned_connections(&self) -> Result<Vec<OwnedConnection>> {
         self.docs(
             "SELECT record_json FROM owned_connections ORDER BY started_at, id",
             [],
@@ -2245,7 +2286,7 @@ impl Txn<'_> {
     }
 
     /// An owned connection by ID.
-    pub fn owned_connection(&mut self, id: &ConnectionId) -> Result<Option<OwnedConnection>> {
+    pub fn owned_connection(&self, id: &ConnectionId) -> Result<Option<OwnedConnection>> {
         self.one_doc(
             "SELECT record_json FROM owned_connections WHERE id = ?1",
             [id.as_str()],
@@ -2472,7 +2513,7 @@ impl Txn<'_> {
     }
 
     /// When the lock disclosure was acknowledged, if it was.
-    pub fn lock_disclosure_ack(&mut self) -> Result<Option<Timestamp>> {
+    pub fn lock_disclosure_ack(&self) -> Result<Option<Timestamp>> {
         self.meta(META_LOCK_DISCLOSURE_ACK)?
             .as_deref()
             .map(codec::parse_ts)

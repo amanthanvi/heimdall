@@ -79,7 +79,7 @@ heimdall-stategen = { path = "crates/stategen" }
 # --- serialization and schemas ---------------------------------------------
 serde = { version = "=1.0.229", features = ["derive"] }
 # float_roundtrip: canonical JSON must print a parsed float back identically (wave-1 E3).
-serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
 schemars = { version = "=1.2.3", features = ["derive", "jiff02"] }
 toml = { version = "=1.1.8", default-features = false, features = ["parse", "serde", "std"] }
 

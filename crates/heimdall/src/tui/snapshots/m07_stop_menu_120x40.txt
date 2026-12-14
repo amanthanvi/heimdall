@@ -1,20 +1,20 @@
-[1 Overview] 2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities  8 Settings  [!!] - s stop
-[!!] Needs attention
-Runtime: connected; listings read 09:00:25Z (just now)
-Static pass: 09:00:20Z (just now); 2 destinations, 1 profiles, 3 identities
-Workspace: trusted (w details · s stop · h history)
-Environment: this computer (native session) · 1 running
-Access: this computer uses dev automatically in this project; paused: dev
-Desktop lock: saved personal setting "continue" · project settings, observed effect: not known here · 8 Settings
-Pause or stop access: press s (pause automatic access, stop work, a cutoff) · 8 Settings
-> [!!] held: setup op_held1 is held for you (a file it manages changed; nothing was moved). r retry · k keep
-  [!!] decision waiting: using access automatically for a project (dec_trust1; Enter to review)
-  [!!] decision waiting: more standing access (dec_ext1; Enter to review)
-  [..┌Pause or stop access────────────────────────────────────────────────────────────────────────────────────────┐
-  [ !│Four different actions; pick one:                                                                           │
+Heimdall [1 Overview] 2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities  8 Settings  [!!]
+
+
+
+
+
+
+
+
+
+
+
+     ┌Pause or stop access────────────────────────────────────────────────────────────────────────────────────────┐
+     │Four different actions; pick one:                                                                           │
      │                                                                                                            │
-  r r│> 1. Pause automatic access                                                                                 │
-  k k│     No new work starts automatically for this workspace. Work already running continues. Resuming needs    │
+     │> 1. Pause automatic access                                                                                 │
+     │     No new work starts automatically for this workspace. Work already running continues. Resuming needs    │
      │your decision.                                                                                              │
      │  2. Stop this work                                                                                         │
      │     Ends one piece of work, named by its work ID: access only it uses ends now and the work ID cannot start│

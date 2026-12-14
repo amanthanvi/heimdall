@@ -241,6 +241,57 @@ struct Cached {
     len: usize,
 }
 
+/// Amortize parsing across a batch of independent evaluations. The parser's
+/// inputs are the source ID (embedded in every span), the bytes and the limits.
+/// Keep only a common prefix in source-ID order. On a miss the old suffix is
+/// discarded, so the cache never exceeds one evaluation's read budget.
+#[derive(Clone, Default)]
+struct ParseCache(Vec<Parsed>);
+
+#[derive(Clone)]
+struct Parsed {
+    bytes: Vec<u8>,
+    limits: Limits,
+    file: Arc<ConfigFile>,
+}
+
+impl std::fmt::Debug for ParseCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ParseCache")
+            .field("files", &self.0.len())
+            .finish()
+    }
+}
+
+impl ParseCache {
+    fn parse(
+        &mut self,
+        id: SourceId,
+        bytes: Vec<u8>,
+        limits: &Limits,
+    ) -> Result<Arc<ConfigFile>, IncludeError> {
+        let i = id.0 as usize;
+        if let Some(hit) = self.0.get(i)
+            && hit.limits == *limits
+            && hit.bytes == bytes
+        {
+            return Ok(Arc::clone(&hit.file));
+        }
+        self.0.truncate(i);
+        let file = Arc::new(parse_file(id, &bytes, limits).map_err(IncludeError::Parse)?);
+        // A rejected file consumes a source ID. Never fill the gap with a
+        // different file, whose spans would then name the wrong source.
+        if self.0.len() == i {
+            self.0.push(Parsed {
+                bytes,
+                limits: *limits,
+                file: Arc::clone(&file),
+            });
+        }
+        Ok(file)
+    }
+}
+
 /// A cache of parsed files keyed by canonical path, shared by every evaluation of one
 /// configuration tree.
 ///
@@ -260,6 +311,7 @@ pub struct ConfigSet {
     written: BTreeMap<SourceId, PathBuf>,
     /// Bytes of every cached file.
     bytes: usize,
+    parses: Option<ParseCache>,
 }
 
 impl ConfigSet {
@@ -267,6 +319,17 @@ impl ConfigSet {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Start a new evaluation in a batch. Read each file again, re-resolve
+    /// paths and reset every bound. Reuse only the pure parse of identical
+    /// input. Call once per alias, never between passes of the same query.
+    pub fn begin_evaluation(&mut self) {
+        let parses = self.parses.take().unwrap_or_default();
+        *self = Self {
+            parses: Some(parses),
+            ..Self::default()
+        };
     }
 
     /// Number of files loaded.
@@ -378,7 +441,10 @@ impl ConfigSet {
             return Err(IncludeError::BoundExceeded);
         }
         let id = self.next_source_id();
-        let file = Arc::new(parse_file(id, &read.bytes, limits).map_err(IncludeError::Parse)?);
+        let file = match &mut self.parses {
+            Some(cache) => cache.parse(id, read.bytes, limits)?,
+            None => Arc::new(parse_file(id, &read.bytes, limits).map_err(IncludeError::Parse)?),
+        };
         self.bytes += len;
         self.paths.insert(id, read.canonical.clone());
         self.written.insert(id, path.to_path_buf());
@@ -1471,6 +1537,44 @@ mod tests {
             Err(SourceError::Io(_))
         ));
         assert_eq!(src.reads(), 4);
+    }
+
+    #[test]
+    fn a_batch_reuses_parses_but_reads_each_alias_afresh() {
+        let mut src = MemSource::new("/h", "/h/.ssh", "/etc/ssh")
+            .with_file("/h/a", b"Host a\n".to_vec())
+            .with_file("/h/b", b"Host a\n".to_vec());
+        let mut set = ConfigSet::new();
+        let mut limits = Limits {
+            files: 1,
+            ..Limits::default()
+        };
+        set.begin_evaluation();
+        let (first, ..) = set.load_shared(&src, Path::new("/h/a"), &limits).unwrap();
+        set.begin_evaluation();
+        let (again, ..) = set.load_shared(&src, Path::new("/h/b"), &limits).unwrap();
+        assert!(Arc::ptr_eq(&first, &again));
+        assert_eq!(src.reads(), 2);
+        assert_eq!(set.path_of(again.source), Some(Path::new("/h/b")));
+        assert_eq!(set.written_path_of(again.source), Some(Path::new("/h/b")));
+        assert_eq!(set.loaded_bytes(), 7);
+
+        src.insert("/h/b", MemEntry::File(b"Host b\n".to_vec()));
+        set.begin_evaluation();
+        let edited = set.load(&src, Path::new("/h/b"), &limits).unwrap();
+        assert_ne!(edited, first.as_ref());
+        set.begin_evaluation();
+        limits.line_bytes = 4;
+        assert!(matches!(
+            set.load(&src, Path::new("/h/b"), &limits),
+            Err(IncludeError::Parse(_))
+        ));
+        src.remove("/h/b");
+        set.begin_evaluation();
+        assert_eq!(
+            set.load(&src, Path::new("/h/b"), &limits),
+            Err(IncludeError::Unreadable(SourceError::NotFound))
+        );
     }
 
     /// ADR-0007 §12.30 item 10: a file loaded through a link keeps the path it was

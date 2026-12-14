@@ -2026,9 +2026,21 @@ pub(crate) fn add_chores(env: &mut Envelope<serde_json::Value>, chores: &[Pendin
     }
 }
 
+/// The only store-backed chore requires an uncertain clock. The running
+/// runtime already checked that clock in `inspect operations` and status
+/// carries its warnings. Keep the independent read for any warning, refusal
+/// or stopped runtime. Opening the store also runs a full integrity check.
+fn status_needs_chore_read(env: &Envelope<serde_json::Value>) -> bool {
+    !env.code.is_success() || env.data["running"] != true || !env.warnings.is_empty()
+}
+
 /// Attach pending chores to the status envelope or its human summary.
 pub(crate) fn with_status_chores(ctx: &Ctx, mut done: crate::cli::Done) -> crate::cli::Done {
-    let chores = pending_chores(ctx);
+    let chores = if status_needs_chore_read(&done.env) {
+        pending_chores(ctx)
+    } else {
+        Vec::new()
+    };
     if ctx.json {
         add_chores(&mut done.env, &chores);
     } else if done.env.data.is_object() {
@@ -2704,6 +2716,23 @@ mod tests {
         assert!(client_trace_finding(&report(Some("OpenSSH_9.5p2"), true), true).is_none());
         assert!(client_trace_finding(&report(None, true), false).is_none());
         assert!(client_trace_finding(&report(Some("OpenSSH_9.9p1"), false), false).is_none());
+    }
+
+    #[test]
+    fn only_a_clean_running_status_skips_the_local_chore_read() {
+        let mut status = Envelope::ok(serde_json::json!({"running": true}));
+        assert!(!status_needs_chore_read(&status));
+        status.warnings.push(Warning {
+            code: "TIME_UNCERTAIN".to_owned(),
+            reason: Some(TIME_CONFIRMATION_CHORE.to_owned()),
+            message: String::new(),
+        });
+        assert!(status_needs_chore_read(&status));
+        assert!(status_needs_chore_read(&failure(
+            Code::ServiceUnavailable,
+            "no runtime is running",
+            None,
+        )));
     }
 
     /// The chores are added only when pending; an error envelope's message names the

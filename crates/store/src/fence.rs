@@ -208,7 +208,7 @@ impl Txn<'_> {
     ///
     /// # Errors
     /// [`StoreError::Corrupt`], or a database error.
-    pub fn restore_epoch(&mut self) -> Result<RestoreEpoch> {
+    pub fn restore_epoch(&self) -> Result<RestoreEpoch> {
         let text: Option<String> = self
             .tx
             .query_row(

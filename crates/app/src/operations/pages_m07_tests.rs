@@ -1717,7 +1717,7 @@ async fn a_page_reads_only_its_limit_plus_one_rows() {
 }
 
 /// ⟨S2⟩ As [`a_page_reads_only_its_limit_plus_one_rows`], for the subjects whose rows need a
-/// grant, a binding, an issuer or a projection owner: connections, projections, enrollments.
+/// grant, a binding, an issuer or a projection owner, and for grants and bindings themselves.
 #[tokio::test]
 async fn connection_projection_and_enrollment_pages_read_only_limit_plus_one_rows() {
     use heimdall_contract::GrantState;
@@ -1905,6 +1905,28 @@ async fn connection_projection_and_enrollment_pages_read_only_limit_plus_one_row
         enrollments.extend(seeded.2);
     }
     let ops = ops_on(store.clone(), env_id()).await;
+    // A paired requester owns every fifth binding and must read past hidden chunks.
+    let mut grants = vec![grant.id.to_string()];
+    let mut bindings = vec![binding.id.to_string()];
+    store
+        .transaction(|tx| {
+            for i in 0..ROWS {
+                let mut g = grant.clone();
+                g.id = GrantId::from_random_bytes(bytes(0x66, i));
+                let mut b = binding.clone();
+                b.id = BindingId::from_random_bytes(bytes(0x67, i));
+                b.grant = g.id.clone();
+                if i % 5 == 4 {
+                    b.owner = requester().context;
+                }
+                tx.insert_grant(&g)?;
+                tx.insert_binding(&b)?;
+                grants.push(g.id.to_string());
+                bindings.push(b.id.to_string());
+            }
+            Ok(())
+        })
+        .unwrap();
     let mut seen = Seen::default();
     for (subject, table, mut ids, key, id) in [
         (
@@ -1928,6 +1950,20 @@ async fn connection_projection_and_enrollment_pages_read_only_limit_plus_one_row
             "enrollments",
             "enrollment_id",
         ),
+        (
+            InspectSubject::Grants,
+            PageTable::Grants,
+            grants,
+            "grants",
+            "grant_id",
+        ),
+        (
+            InspectSubject::Bindings,
+            PageTable::Bindings,
+            bindings,
+            "bindings",
+            "binding_id",
+        ),
     ] {
         ids.sort();
         let all = inspect(&ops, &owner(), whole(subject), &mut seen)
@@ -1945,6 +1981,24 @@ async fn connection_projection_and_enrollment_pages_read_only_limit_plus_one_row
             ids,
             "{subject:?}: the pages list every row once"
         );
+        if matches!(subject, InspectSubject::Bindings | InspectSubject::Grants) {
+            let visible = traverse(&ops, &requester(), subject, Some(1), &mut seen).await;
+            let expected: Vec<_> = ids
+                .iter()
+                .take(usize::from(ROWS))
+                .skip(4)
+                .step_by(5)
+                .cloned()
+                .collect();
+            assert_eq!(ids_of(&visible, id), expected);
+            let choice = selected(subject, &[&ids[0], &ids[4]], &[]);
+            let response = inspect(&ops, &requester(), choice, &mut seen)
+                .await
+                .unwrap()
+                .data;
+            assert_eq!(response["missing"], serde_json::json!([ids[0]]));
+            assert_eq!(response["items"], visible[0]["items"]);
+        }
         let first = pages[0].clone();
         let damaged = ids[usize::try_from(LIMIT).unwrap() + 1].clone();
         assert_eq!(
@@ -1958,6 +2012,16 @@ async fn connection_projection_and_enrollment_pages_read_only_limit_plus_one_row
             .unwrap_or_else(|e| panic!("{subject:?}: the page read the damaged row: {e:?}"))
             .data;
         assert_eq!(page, first, "{subject:?}");
+        let selected = inspect(
+            &ops,
+            &owner(),
+            selected(subject, &[&ids[0]], &[]),
+            &mut seen,
+        )
+        .await
+        .unwrap()
+        .data;
+        assert_eq!(selected["items"][0], first["items"][0], "{subject:?}");
         assert!(
             inspect(&ops, &owner(), whole(subject), &mut seen)
                 .await

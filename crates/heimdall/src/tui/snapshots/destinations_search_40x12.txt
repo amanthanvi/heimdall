@@ -1,6 +1,6 @@
-[2 Destinations] 2/8 [!!] - s stop
+[2 Destinations] 2/8 [!!]
 Search: be_  (1 of 2)
-> [ !] beta         observed (defined in
+> [ !] beta                     observed
 
 
 
@@ -9,4 +9,4 @@ Search: be_  (1 of 2)
 
 
 
-/ search · Enter open · ? help · q quit
+Enter keep filter · Esc clear
