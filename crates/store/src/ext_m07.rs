@@ -1,12 +1,10 @@
 //! ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1, §6.2, §6.4; D2): the keyset reads behind `inspect`'s
 //! `page` form and the restore epoch a page token is bound to.
 //!
-//! **Keyset order.** Every read here is ordered by the record's immutable ID (SQLite's
-//! `BINARY` collation, which is byte order, the order of Rust's `str`), strictly after the
-//! previous page's last ID, and reads at most `take` rows: the caller asks for its page's
-//! `limit + 1`, so it learns whether more remain without reading them. A record inserted or
-//! deleted between two pages never moves another one across the position, so a stable record
-//! is never repeated or skipped.
+//! **Keyset order.** Each page query returns at most `take` rows in immutable ID
+//! order, strictly after the last ID on the preceding page. SQLite's `BINARY`
+//! collation uses the same byte order as Rust's `str`. Inserts and deletes cannot
+//! move another record across that position. Whole lists may have their own order.
 //!
 //! Reads only: nothing here writes, and none of them reads the clock.
 

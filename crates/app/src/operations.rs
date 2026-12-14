@@ -9861,11 +9861,9 @@ impl Operations {
         Ok(done)
     }
 
-    /// The whole read of `req`'s subject for `caller`. ⟨rev7⟩ The arms with a keyset store
-    /// read (destinations, profiles, identities; ⟨S2⟩ operations, decisions, connections,
-    /// projections, enrollments, environments, policies) read only `rows`; the other arms
-    /// (grants, bindings) still read their whole list, which a `pages/1` form cuts
-    /// ([`pages_m07`]).
+    /// Read a subject with the same visibility rules for whole lists, pages
+    /// and selections. Each list handles its own [`pages_m07::Rows`] request.
+    /// A page may skip hidden records before it has enough visible items.
     async fn inspect_rows(
         &self,
         caller: &Caller,

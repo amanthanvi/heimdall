@@ -74,3 +74,17 @@ those launch paths after the review. One runs a child with both signals
 already blocked. The other starts the service from the TUI on Linux and
 compares their live signal masks. No production code changed after
 approval. Usage figures were unavailable for all seven reviews.
+
+## Review scope
+
+Each comparison uses the same base before and after the review. Counts
+include tests, terminal snapshots and the records present at each commit.
+
+| Change | Initial review | Published candidate |
+| --- | ---: | ---: |
+| Read paths and terminal, from `af88b1a4` | 104 files, +3,795 / −1,992 | `75bf504f`, 109 files, +4,059 / −2,018 |
+| Confirmations, from `75bf504f` | 17 files, +593 / −171 | `0f02ec73`, 23 files, +1,014 / −210 |
+
+Both changes together at `0f02ec73` touched 120 files, including 57
+terminal snapshots. Sol requested fixes and reviewed them. The integrator
+made all code changes. No findings were declined.

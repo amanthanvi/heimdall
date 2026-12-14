@@ -1,14 +1,11 @@
 //! ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1, §6.2; D2, D21): `inspect`'s `select` and `page` forms
 //! and their page tokens.
 //!
-//! **What a form reads.** Both forms run the subject's whole-read arm
-//! ([`Operations::inspect_rows`]) with the same caller, so subject authorization and
-//! visibility are the whole read's: a role selects and pages only what it could read whole.
-//! Subjects with keyset reads fetch a page and one lookahead item or just the selected
-//! rows ([`Rows`]). Reads with per-caller visibility may skip hidden rows along the way.
-//! The other subjects are cut here after the full read. Either way the items are
-//! ordered by their immutable unique ID (byte order), strictly after the token's position,
-//! so a stable item is never repeated or skipped.
+//! **What a form reads.** [`Operations::inspect_rows`] applies the same caller and
+//! visibility checks to all three forms. A selection looks up the requested rows.
+//! A page asks for one extra visible item to tell whether more remain. Its immutable
+//! IDs sort in byte order, strictly after the token's position, so a stable item is
+//! never repeated or skipped.
 //!
 //! **Answers.** `select` answers `{items, missing}`; `page` answers `{items, more,
 //! next_page_token?}`, `next_page_token` present exactly when `more`, within
@@ -59,8 +56,7 @@ const MAC_CONTEXT: &[u8] = b"heimdall-page-token/1\0";
 
 type HmacSha256 = Hmac<sha2::Sha256>;
 
-/// Which rows an `inspect` arm with a keyset store read reads. Every other arm reads its
-/// whole list whatever this says, and the form cuts it.
+/// The part of a list requested by `inspect`.
 #[derive(Debug, Clone, Default)]
 pub(super) enum Rows {
     /// The whole list (a whole read).
