@@ -1464,6 +1464,7 @@ version = "0.1.0-m01"
 dependencies = [
  "async-trait",
  "clap",
+ "crossterm_winapi",
  "heimdall-adapters",
  "heimdall-app",
  "heimdall-contract",
@@ -1481,6 +1482,7 @@ dependencies = [
  "heimdall-support",
  "heimdall-testkit",
  "heimdall-wsl",
+ "libc",
  "proptest",
  "ratatui",
  "rusqlite",

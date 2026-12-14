@@ -94,6 +94,14 @@ iroh = ["heimdall-runtime/iroh"]
 # through rustix's safe wrappers (workspace-pinned), never through crossterm's event
 # source or `terminal::size()` (prototypes/rust/REPORT.md §5, §9 K16).
 rustix = { workspace = true, features = ["event", "termios"] }
+# Only tui::winch uses the signal mask, disposition and Linux wait APIs.
+libc = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+crossterm_winapi = { workspace = true }
+# PeekConsoleInputW checks for resizes behind a queued key without
+# consuming later keystrokes. The M04 handle probe also uses this pin.
+windows-sys = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
@@ -115,11 +123,6 @@ rusqlite = { workspace = true }
 # (workspace crates only, already in the production graph through `heimdall-runtime`).
 heimdall-adapters = { workspace = true }
 heimdall-credential = { workspace = true }
-
-[target.'cfg(windows)'.dev-dependencies]
-# ⟨M04 U2⟩ `e2e_platform_m04`'s `windows` module (tests only): the handle probe's three Win32 calls (`SetHandleInformation`,
-# `GetHandleInformation`, `GetFinalPathNameByHandleW`); the workspace pin, already in the lock.
-windows-sys = { workspace = true }
 
 [target.'cfg(unix)'.dev-dependencies]
 # M02-U8 `a27_ctrl_c_reaches_child_once` and `a27_resize_reaches_child`: a pty through

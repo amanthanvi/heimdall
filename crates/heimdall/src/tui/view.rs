@@ -5235,6 +5235,21 @@ mod tests {
         panic!("the end is never reached");
     }
 
+    #[test]
+    fn a_new_page_changes_the_disclosure_but_echoing_an_answer_does_not() {
+        for (kind, mut app) in tall_confirmations() {
+            draw(&app, 40, 12);
+            let first = app.disclosure().expect("first page");
+            press(&mut app, &[Key::PageDown]);
+            draw(&app, 40, 12);
+            let next = app.disclosure().expect("next page");
+            assert_ne!(first, next, "{kind}");
+            type_text(&mut app, "y");
+            draw(&app, 40, 12);
+            assert_eq!(app.disclosure(), Some(next), "{kind}");
+        }
+    }
+
     /// ⟨M07⟩ m07-plan U7 (a): in the decision, authorization and repair modals a frame
     /// that draws the last row after a gap (End before the rows between were drawn) reads
     /// none of the skipped rows: the yes is refused as unread, discarded, and the status

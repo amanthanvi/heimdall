@@ -33,6 +33,8 @@ out of the release graph.
 |---|---|---|---|---|---|---|
 | `crates/credential/src/sys.rs` | credential (production) | `#![allow]` | Unix, Windows | 43 | "memory locking of K_env and K_verify, and the process-wide mitigations applied at runtime start and in the issuer child" (overview §9 item 4; ADR-0008 D1, D2); "mitigations, not a boundary" | 2 unit tests; `integration_credential_memory`, `integration_managed_signer` |
 | `crates/enroll/src/sys.rs` | enroll (production) | `#![allow]` | Linux | 1 | "a step's `ssh` child receives `SIGKILL` when the thread of the CLI that spawned it dies (`PR_SET_PDEATHSIG`)"; one `pre_exec` closure, two async-signal-safe calls (overview §9 item 7) | no unit test; `integration_enroll_verify` runs the step runner |
+| `crates/heimdall/src/tui/console.rs` | heimdall (production) | `#![allow]` | Windows | 1 | `PeekConsoleInputW` reads at most 128 pending records into an initialized local array through the live console handle. Inspect tags only. Treat a full buffer as a possible resize. | `e2e_tui_m07` queued Enter before two resize records |
+| `crates/heimdall/src/tui/winch.rs` | heimdall (production) | `#![allow]` | Unix | 7 | Block SIGWINCH and SIGCONT before starting threads. Use synchronous signal collection on Linux and signal-only kqueue filters on macOS. Unblock both for the foreground SSH child and in the detached service child before exec. The child calls only `sigprocmask` with an immutable, prebuilt set and reads errno on failure. | `e2e_tui_m07` round-trip resizes, `e2e_tui_m02` foreground refusal and child resize |
 | `crates/ipc/src/windows.rs` | ipc (production) | `#![allow]` | Windows | 32 (37 since M07 S2-07) | "the raw security-attributes pointer passed to `create_with_security_attributes_raw`, the SDDL conversion, the impersonation/token calls, the owner query on a client handle, and the server-process query on a client handle (`GetNamedPipeServerProcessId`, `OpenProcess`, `OpenProcessToken`)" (overview §9 item 1). ⟨M07 S2-07⟩ The five new blocks: `server_process_id` (`GetNamedPipeServerProcessId`; the handle is owned by the caller's `NamedPipeClient` for the call, the PID out-pointer is a local) and `process_user_sid` (`OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`, a null result an error; the process handle owned by an `OwnedHandle` at once; `OpenProcessToken(TOKEN_QUERY)` with an out-pointer to a local, the token owned by an `OwnedHandle` at once; each closed exactly once; then the existing `TokenUser` read with its checked size). Every failure is a refusal, never a pass | 20 unit tests (native Windows); ⟨S2-07⟩ 4 more: the same-user positive, the injected read failures, the real reads' failing paths (`OpenProcess` of PID 0, `GetNamedPipeServerProcessId` on a file handle), the foreign-owner case (ignored: needs a second account, B2) |
 | `crates/issuer/src/sys.rs` | issuer (production) | `#![allow]` | macOS, Windows | 36 | "the keychain access list and item creation on macOS, DPAPI, owner-only DACLs and the console mode on Windows" (ADR-0008 D1) | no unit test; `integration_issuer_store`, `integration_issuer_release_gate` |
 | `crates/localenv/src/sys/mod.rs` | localenv (production) | `#![allow]` | Unix, Windows | 80 | "the third `unsafe` module": the account database (`getpwuid_r`, never `$HOME`), process groups and job objects, the suspended-spawn and process pin (overview §9 item 3; ADR-0007 §13) | 11 unit tests; `integration_doctor`, `integration_projection*` |
@@ -48,6 +50,7 @@ out of the release graph.
 | `crates/testkit/src/win.rs` | testkit (test only) | `#![allow]` | Windows | 21 | "Windows access-control helpers for the fixtures": owner-only DACLs, deny-read ACEs (ADR-0007 §12.47 item 8); ⟨M07 W9e⟩ "a pipe's server": `hm-pinned-ssh`'s check that a declared agent pipe is served by the test's own runtime (`GetNamedPipeServerProcessId`, `OpenProcess`, `GetProcessTimes`) | 6 unit tests (native Windows) |
 | `tests/adversarial/sshconf_block_scan.rs` | test binary | `#[allow]` on `unsafe impl GlobalAlloc` | all | 9 | "`GlobalAlloc` is an `unsafe` trait. Every method forwards its arguments unchanged to `System`" (the counting allocator of M08-W2-F1's regression) | itself |
 | `tests/e2e/run_m02.rs` | test binary (`e2e_run_m02`) | `#[allow]` on one static | Windows | 1 | "the attribute that places this function pointer in the CRT's initializer table" (`#[unsafe(link_section = ".CRT$XCU")]`) | itself (native Windows) |
+| `tests/e2e/tui_m07.rs` | test binary (`e2e_tui_m07`) | `#[allow]` on one function | Windows | 1 | `WriteConsoleInputW` queues three initialized records together on a test-owned pseudoconsole. The handle and storage stay live through the call. | itself (native Windows) |
 | `tests/e2e/windows_m04.rs` | test binary (`e2e_platform_m04`) | `#[allow]` on `mod ffi` | Windows | 3 | "three read or flag-setting calls on handles this test owns" | itself (native Windows) |
 | `tests/integration/projection.rs` | test binary | `#[allow]` on `mod win` | Windows | 4 | "an arbitrary DACL for the cases a Windows rule must refuse, the file ID and link count of an entry itself ..., Win32-OpenSSH's rule, and junctions" | itself (native Windows) |
 
@@ -70,6 +73,8 @@ file whose `unsafe` code is covered by its parent module's inner allowance).
 ```text
 crates/credential/src/sys.rs allow-module
 crates/enroll/src/sys.rs allow-module
+crates/heimdall/src/tui/console.rs allow-module
+crates/heimdall/src/tui/winch.rs allow-module
 crates/ipc/src/windows.rs allow-module
 crates/issuer/src/sys.rs allow-module
 crates/localenv/src/sys/lxss.rs under:crates/localenv/src/sys/mod.rs
@@ -85,6 +90,7 @@ crates/testkit/src/hook.rs allow-item
 crates/testkit/src/win.rs allow-module
 tests/adversarial/sshconf_block_scan.rs allow-item
 tests/e2e/run_m02.rs allow-item
+tests/e2e/tui_m07.rs allow-item
 tests/e2e/windows_m04.rs allow-item
 tests/integration/projection.rs allow-item
 ```

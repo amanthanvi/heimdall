@@ -14,10 +14,8 @@
 //!   authorization for a real-tree level ([`Command::Probe`]);
 //! * sends `Attend` before `Decide` and before a held repair, and only for them
 //!   (ADR-0006 §3.1, §13.6 item 7);
-//! * on Unix, forwards SIGHUP, SIGTERM and SIGINT (and SIGWINCH as a resize) to the main
-//!   loop, which restores the terminal before it exits. Its handlers stay registered
-//!   for the life of the process (tokio never unregisters one), which the connect
-//!   handoff relies on anyway (ADR-0007 §8).
+//! * on Unix, forwards termination signals to the main loop for terminal restoration.
+//!   Resizes are checked synchronously by the input thread (see `tui::winch`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::OsString;
@@ -92,9 +90,6 @@ pub(crate) enum Event {
     /// A termination signal (Unix): SIGHUP, SIGTERM or SIGINT.
     #[cfg_attr(windows, allow(dead_code))]
     Signal(i32),
-    /// The terminal was resized (Unix SIGWINCH).
-    #[cfg_attr(windows, allow(dead_code))]
-    Resize,
 }
 
 /// Queue the complete event before waking the input loop. On Unix a
@@ -125,14 +120,6 @@ pub(crate) struct Worker {
     /// The readable end of the event signal, never the events themselves.
     #[cfg(unix)]
     pub wake: std::os::unix::net::UnixDatagram,
-    /// ⟨M07; review M07-W2-R01⟩ How many terminal resizes have been seen: bumped by the
-    /// worker for every SIGWINCH (Unix) **before** it forwards [`Event::Resize`], and by
-    /// the main loop for a console resize event (Windows). The main loop records it just
-    /// before each draw; a key batch that finds another value acts on a screen that
-    /// changed since that frame, whatever size the terminal has now.
-    resizes: std::sync::Arc<std::sync::atomic::AtomicU64>,
-    /// ⟨M07⟩ [`Worker::settle`]'s channel.
-    settle: tokio::sync::mpsc::Sender<std::sync::mpsc::SyncSender<()>>,
 }
 
 /// Bound of the command queue (overview §4: every queue is bounded).
@@ -142,30 +129,6 @@ impl Worker {
     /// Queue a command; `false` when the queue is full or the worker is gone.
     pub(crate) fn send(&self, command: Command) -> bool {
         self.commands.try_send(command).is_ok()
-    }
-
-    /// ⟨M07; review M07-W2-R01⟩ The resize generation now.
-    #[must_use]
-    pub(crate) fn resize_generation(&self) -> u64 {
-        self.resizes.load(std::sync::atomic::Ordering::SeqCst)
-    }
-
-    /// ⟨M07⟩ Count a resize the main loop saw itself (the Windows console event).
-    pub(crate) fn note_resize(&self) {
-        self.resizes
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    }
-
-    /// ⟨M07; review M07-W2-R01⟩ Give the worker's runtime one bounded turn, so a SIGWINCH
-    /// already delivered to the process is counted before the main loop reads
-    /// [`Self::resize_generation`]: the signal reaches the generation through a task of
-    /// the worker's runtime, which may not have run yet when keys wake the main loop.
-    /// The settle task answers after yielding to the other tasks. `false` when the worker
-    /// did not answer within `bound` (it is gone or its thread is not scheduled): the
-    /// caller then cannot rule a resize out.
-    pub(crate) fn settle(&self, bound: std::time::Duration) -> bool {
-        let (ack, done) = std::sync::mpsc::sync_channel(1);
-        self.settle.try_send(ack).is_ok() && done.recv_timeout(bound).is_ok()
     }
 }
 
@@ -194,32 +157,21 @@ pub(crate) fn spawn(config: WorkerConfig) -> std::io::Result<Worker> {
         #[cfg(unix)]
         wake: Arc::new(writer),
     };
-    let resizes = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
-    let (settle, settle_rx) = tokio::sync::mpsc::channel(4);
-    let counted = resizes.clone();
     std::thread::Builder::new()
         .name("heimdall-tui-ipc".into())
         // ⟨M07 W10, job 77⟩ Control-session work: the command thread's stack, not the 2 MiB
         // default.
         .stack_size(crate::MAIN_STACK_BYTES)
-        .spawn(move || run(config, rx, tx, counted, settle_rx))?;
+        .spawn(move || run(config, rx, tx))?;
     Ok(Worker {
         commands,
         events,
         #[cfg(unix)]
         wake,
-        resizes,
-        settle,
     })
 }
 
-fn run(
-    config: WorkerConfig,
-    mut rx: tokio::sync::mpsc::Receiver<Command>,
-    tx: EventSender,
-    resizes: std::sync::Arc<std::sync::atomic::AtomicU64>,
-    mut settle: tokio::sync::mpsc::Receiver<std::sync::mpsc::SyncSender<()>>,
-) {
+fn run(config: WorkerConfig, mut rx: tokio::sync::mpsc::Receiver<Command>, tx: EventSender) {
     let Ok(rt) = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -231,20 +183,7 @@ fn run(
     };
     rt.block_on(async move {
         #[cfg(unix)]
-        forward_signals(&tx, &resizes);
-        #[cfg(not(unix))]
-        let _ = &resizes;
-        // ⟨M07; review M07-W2-R01⟩ The settle task: a task of its own, so it answers while
-        // a command is being handled; it yields first, so the signal tasks that are ready
-        // run (and count their resize) before the answer.
-        tokio::spawn(async move {
-            while let Some(ack) = settle.recv().await {
-                for _ in 0..3 {
-                    tokio::task::yield_now().await;
-                }
-                let _ = ack.send(());
-            }
-        });
+        forward_signals(&tx);
         let mut state = State::new(config, tx);
         loop {
             let first = tokio::select! {
@@ -299,29 +238,20 @@ fn coalesce(batch: Vec<Command>) -> Vec<Command> {
 }
 
 #[cfg(unix)]
-fn forward_signals(tx: &EventSender, resizes: &std::sync::Arc<std::sync::atomic::AtomicU64>) {
+fn forward_signals(tx: &EventSender) {
     use tokio::signal::unix::{SignalKind, signal};
     for (kind, number) in [
         (SignalKind::hangup(), 1),
         (SignalKind::terminate(), 15),
         (SignalKind::interrupt(), 2),
-        (SignalKind::window_change(), 28),
     ] {
         let Ok(mut stream) = signal(kind) else {
             continue;
         };
         let tx = tx.clone();
-        let resizes = resizes.clone();
         tokio::spawn(async move {
             while stream.recv().await.is_some() {
-                let event = if number == 28 {
-                    // Counted before it is forwarded (review M07-W2-R01).
-                    resizes.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                    Event::Resize
-                } else {
-                    Event::Signal(number)
-                };
-                if tx.send(event).is_err() {
+                if tx.send(Event::Signal(number)).is_err() {
                     break;
                 }
             }

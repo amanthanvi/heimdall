@@ -442,6 +442,18 @@ ADR-0006 §2.1, as amended through revision 6, is adopted as G08's IPC authentic
   - the in-tree resolution callers migrate to point lookups.
 - **A named limit of the TUI's reading guard (ruled 2026-11-22; not a wire shape):** a terminal resize away and back whose signals are both undelivered when the worker settle completes is not counted, with the live size read at action time as the backstop for any resize whose size still differs.
 
+  - **Implementation update, 2026-12-14.** The TUI now checks for resize and
+    continue signals on the input thread before drawing and again before acting.
+    It requires a foreground controlling terminal on Unix. The foreground SSH
+    child and a runtime the TUI starts get both signals unblocked. Background
+    probes with redirected streams inherit the blocked mask. Other CLI
+    commands preserve the caller's mask. On Windows the TUI enables window
+    events and checks for resizes queued behind a key. A full peek buffer
+    counts as a possible resize. A resize, resume, handoff or newly displayed
+    confirmation invalidates both a partially typed answer and input queued
+    at the frame's flush. The live size check remains in place. This supersedes the worker timing
+    limit above without changing the wire protocol.
+
 ## 11. Proposed ADR-0006 revision 7 (layered on revision 6.1; nothing applied)
 
 **Classes:**

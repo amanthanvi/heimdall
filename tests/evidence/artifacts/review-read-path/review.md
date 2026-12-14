@@ -48,3 +48,29 @@ unsafe-permissions refusal under 0002. All passed. The reviewer confirmed
 that the fixture still checks for a conflict, one commit and preservation
 of the user's lines. We clarified the comment about the two permission
 checks in ADR-0007 §5.3. Sol approved the change.
+
+## Confirmations across a redraw
+
+During the full macOS run at `75bf504f`, a queued answer to a stop
+prompt took effect after the terminal shrank and grew back to its old
+size. The fix checks for terminal changes on the input thread. It also
+ties each answer to the prompt and choice shown on the last completed
+frame.
+
+In round six Sol checked the terminal changes against plan §6.7 and ran
+four PTY tests and two unit tests. We accepted all three findings.
+
+| Finding | Change and regression |
+| --- | --- |
+| R1. Text typed before the prompt appeared could remain in the answer field until a fresh Enter. | Clear the partial word when a new disclosure or a resize invalidates it. The blocked-output PTY test separates `yes` from Enter across a redraw and checks that only fresh input can approve. |
+| R2. Windows could deliver Enter before the resize events queued behind it. | Look for pending resize records before acting on a guarded key. A full peek buffer also invalidates the answer. The ConPTY walkthrough queues Enter and two resizes together, starting with window events disabled, and checks the exact input mode on exit. |
+| R3. A normal CLI payload could lose its caller's signal mask. | Only the TUI prepares terminal signals. It releases them for a foreground SSH handoff and in a detached service child. Ordinary commands inherit the caller's mask. |
+
+Round seven checked the updated callers and all three fixes. Sol ran
+seven focused macOS tests, including foreground SSH resize delivery, and
+approved the changes. The reviewer checked Windows queue ordering and
+the two other Unix launch paths by inspection. We added direct tests for
+those launch paths after the review. One runs a child with both signals
+already blocked. The other starts the service from the TUI on Linux and
+compares their live signal masks. No production code changed after
+approval. Usage figures were unavailable for all seven reviews.

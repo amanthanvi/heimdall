@@ -161,6 +161,8 @@ libc = { version = "=0.2.191", default-features = false, features = ["std"] }
 # `pidfd_open`/`pidfd_send_signal` wrappers for the Linux owned-connection close
 # (authorized for this wave; a feature of the pinned crate, no package enters the lock).
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs", "process"] }
+# The same safe console input queue wrapper as Ratatui's Windows backend.
+crossterm_winapi = { version = "=0.9.1" }
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
     "Win32_Security",

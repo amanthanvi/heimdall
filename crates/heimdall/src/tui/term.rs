@@ -15,8 +15,8 @@
 //!   `read` on stdin, never crossterm's event source, which spins at full CPU on a
 //!   hung-up terminal. `POLLHUP`, end of file and `EIO` are a hang-up: the main loop
 //!   restores what it can and exits 129 at once.
-//! * Windows uses crossterm's console input (`ReadConsoleInput`) and raw mode, and the
-//!   console size; there is no `tput` fallback there.
+//! * Windows uses crossterm's console input (`ReadConsoleInput`) and size.
+//!   [`super::console`] enables resize events and restores the exact input mode.
 
 use std::io::{self, Write as _};
 #[cfg(unix)]
@@ -96,7 +96,7 @@ pub(crate) fn enter() -> io::Result<()> {
         tcsetattr(&stdin, OptionalActions::Now, &raw)?;
     }
     #[cfg(windows)]
-    ratatui::crossterm::terminal::enable_raw_mode()?;
+    super::console::enter()?;
     ACTIVE.store(true, Ordering::SeqCst);
     let mut out = io::stdout();
     execute!(
@@ -139,9 +139,7 @@ pub(crate) fn leave() {
         );
     }
     #[cfg(windows)]
-    {
-        let _ = ratatui::crossterm::terminal::disable_raw_mode();
-    }
+    super::console::leave();
 }
 
 /// The terminal size, without any fallback that runs a program.
@@ -168,6 +166,43 @@ pub(crate) fn size() -> io::Result<Size> {
     {
         let (width, height) = ratatui::crossterm::terminal::size()?;
         Ok(Size { width, height })
+    }
+}
+
+/// Unix only notifies the foreground job of its controlling terminal
+/// about resizes. Check both ends before entering raw mode and using input.
+#[cfg(unix)]
+pub(crate) fn foreground() -> Result<(), &'static str> {
+    let ours = rustix::process::getpgrp();
+    for group in [
+        rustix::termios::tcgetpgrp(io::stdin()),
+        rustix::termios::tcgetpgrp(io::stdout()),
+    ] {
+        match group {
+            Ok(g) if g == ours => {}
+            Err(rustix::io::Errno::NOTTY) => {
+                return Err(
+                    "the TUI needs its controlling terminal on stdin and stdout to receive resizes",
+                );
+            }
+            _ => return Err("the TUI needs to be the foreground job of its terminal (use fg)"),
+        }
+    }
+    Ok(())
+}
+
+/// Is input already waiting at a frame boundary? Ask the kernel directly.
+/// In particular a Windows key release or focus event can hide a queued
+/// Enter from a zero-timeout crossterm poll. Leave all records in order for
+/// the regular bounded input reader, including navigation and Ctrl-C.
+pub(crate) fn input_queued() -> io::Result<bool> {
+    #[cfg(unix)]
+    {
+        Ok(rustix::io::ioctl_fionread(io::stdin())? != 0)
+    }
+    #[cfg(windows)]
+    {
+        super::console::input_queued()
     }
 }
 

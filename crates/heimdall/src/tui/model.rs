@@ -602,6 +602,15 @@ pub(crate) enum Shown {
     Drawn,
 }
 
+/// What a guarded screen has actually disclosed. The draw path changes
+/// this only when it shows a prompt, more of its text, or a probe level.
+/// Typing into an unchanged prompt leaves the snapshot alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Disclosure {
+    covered: Option<(u64, usize, usize)>,
+    levels: u8,
+}
+
 /// ⟨M07⟩ Why a typed yes is refused when the last frame drew nothing of the confirmation:
 /// it says the screen changed and asks for the answer again (ruled 2026-11-22).
 pub(crate) const REFUSED_NOT_DRAWN: &str = "screen changed: not sent; answer again";
@@ -1243,6 +1252,58 @@ impl App {
     #[must_use]
     pub(crate) fn frame(&self) -> u64 {
         self.frames.get()
+    }
+
+    /// Snapshot the active guard immediately before and after a draw.
+    /// A fresh prompt has a fresh marker, even for an identical request.
+    pub(super) fn disclosure(&self) -> Option<Disclosure> {
+        let mut levels = 0;
+        let seen = match &self.modal {
+            Some(Modal::Decision(p)) => &p.seen,
+            Some(Modal::Authorization(p)) => &p.seen,
+            Some(Modal::Repair(p)) => &p.seen,
+            Some(Modal::StopMenu(m)) => &m.seen,
+            Some(Modal::ProbeMenu { alias, .. }) => {
+                levels = self.probe_sight.levels.get();
+                self.probe_sight.seen_of(alias)?
+            }
+            Some(Modal::Help(_) | Modal::Probe(_)) => return None,
+            None => match &self.screen {
+                Screen::Tab(Tab::Settings) => &self.settings.as_ref()?.seen,
+                Screen::Destination(_) => &self.destination_name,
+                Screen::Operation(id) => self.operation_sight.seen_of(id)?,
+                _ => return None,
+            },
+        };
+        (seen.shown(self.frame()) == Shown::Drawn).then(|| Disclosure {
+            covered: seen.reading.covered.get(),
+            levels,
+        })
+    }
+
+    /// Discard only text that answers a confirmation. A search, a profile
+    /// ID or another value being edited survives the same redraw.
+    pub(super) fn discard_answer(&mut self) -> bool {
+        let (seen, input) = match &mut self.modal {
+            Some(Modal::Decision(p)) => (&mut p.seen, &mut p.input),
+            Some(Modal::Authorization(p)) => (&mut p.seen, &mut p.input),
+            Some(Modal::Repair(p)) => (&mut p.seen, &mut p.input),
+            Some(Modal::StopMenu(m)) if matches!(m.phase, super::m05::StopPhase::Confirm(_)) => {
+                (&mut m.seen, &mut m.input)
+            }
+            None => match &mut self.settings {
+                Some(p) if matches!(p.phase, super::m07::SettingPhase::Confirm(_)) => {
+                    (&mut p.seen, &mut p.input)
+                }
+                _ => return false,
+            },
+            _ => return false,
+        };
+        if input.is_empty() {
+            return false;
+        }
+        seen.refuse(REFUSED_NOT_DRAWN, input);
+        true
     }
 
     /// ⟨M07⟩ U1c: the open operation detail's drawn-frame marker (the view reports to it).
@@ -2734,6 +2795,7 @@ impl App {
             Key::Tab | Key::BackTab => {
                 // ⟨M03⟩ §17.25 item 10, §17.26: a decision approved only in the CLI has
                 // one verdict here, Deny; nothing toggles to Approve.
+                let previous = p.verdict;
                 p.verdict = if self.decided_in_cli(&p.id) {
                     Verdict::Deny
                 } else {
@@ -2742,6 +2804,11 @@ impl App {
                         Verdict::Deny => Verdict::Approve,
                     }
                 };
+                if p.verdict != previous {
+                    // Keep the request's reading position. The new action
+                    // must be on screen before a typed answer can select it.
+                    p.seen.report(self.frame(), Shown::Nothing);
+                }
                 p.input.clear();
                 p.seen.reading.refused = false;
                 (Some(Modal::Decision(p)), Vec::new())
@@ -3470,6 +3537,28 @@ pub(crate) mod tests {
         read(&app);
         type_text(&mut app, "yes");
         assert!(worker(&press(&mut app, &[Key::Enter])).is_empty());
+    }
+
+    #[test]
+    fn a_queued_answer_cannot_approve_while_the_screen_still_says_deny() {
+        let mut app = populated();
+        press(&mut app, &[Key::Char('4'), Key::Enter, Key::Tab]);
+        read(&app);
+        assert!(matches!(&app.modal, Some(Modal::Decision(p)) if p.verdict == Verdict::Deny));
+        // The complete request was visible, but its new verdict was not.
+        press(&mut app, &[Key::BackTab]);
+        type_text(&mut app, "yes");
+        assert!(worker(&press(&mut app, &[Key::Enter])).is_empty());
+
+        read(&app);
+        type_text(&mut app, "yes");
+        assert_eq!(
+            worker(&press(&mut app, &[Key::Enter])),
+            [Command::Decide {
+                id: "dec_apply1".to_owned(),
+                verdict: Verdict::Approve
+            }]
+        );
     }
 
     /// m02-plan U10 `config_commands_authorization_requires_typed_yes` (model level):

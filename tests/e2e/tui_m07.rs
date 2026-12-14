@@ -524,7 +524,7 @@ mod pty {
 
     // ---- the runtime -------------------------------------------------------------------
 
-    /// One scratch root with a runtime (`heimdall service run`) serving it.
+    /// One scratch root. The harness or the TUI can start its runtime.
     struct World {
         root: tempfile::TempDir,
         home: PathBuf,
@@ -548,7 +548,7 @@ mod pty {
             World::start(&[], Some((managed, enrollments)))
         }
 
-        fn start(service_env: &[(&str, &str)], seed: Option<(usize, usize)>) -> World {
+        fn stopped() -> World {
             let root = tempfile::Builder::new()
                 .prefix("hm-m07-")
                 .tempdir()
@@ -577,14 +577,18 @@ mod pty {
             .unwrap();
             use std::os::unix::fs::PermissionsExt as _;
             std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
-            let mut w = World {
+            World {
                 root,
                 home,
                 heimdall_home,
                 ssh_home,
                 stubs,
                 service: None,
-            };
+            }
+        }
+
+        fn start(service_env: &[(&str, &str)], seed: Option<(usize, usize)>) -> World {
+            let mut w = World::stopped();
             if let Some((managed, enrollments)) = seed {
                 seed_store(&w.heimdall_home, managed, enrollments);
             }
@@ -793,11 +797,12 @@ mod pty {
 
     impl Drop for World {
         fn drop(&mut self) {
+            // Also covers a detached service started by the TUI on this home.
+            // `service stop` validates the advertised PID before signalling it.
+            let _ = self.cli(&["--json", "service", "stop"]);
             let Some(mut child) = self.service.take() else {
                 return;
             };
-            // `service stop` validates the advertised PID of this home's own runtime.
-            let _ = self.cli(&["--json", "service", "stop"]);
             let deadline = Instant::now() + Duration::from_secs(30);
             while child.try_wait().ok().flatten().is_none() && Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(50));
@@ -1022,6 +1027,41 @@ mod pty {
     }
 
     // ---- the tests ---------------------------------------------------------------------
+
+    /// Linux exposes the main thread's signal mask for both live processes.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn service_started_from_tui_does_not_inherit_its_terminal_mask() {
+        fn terminal_mask(pid: u64) -> u64 {
+            let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap();
+            let mask = status
+                .lines()
+                .find_map(|s| s.strip_prefix("SigBlk:"))
+                .unwrap();
+            u64::from_str_radix(mask.trim(), 16).unwrap() & SIGNALS
+        }
+        const SIGNALS: u64 = (1 << (libc::SIGWINCH - 1)) | (1 << (libc::SIGCONT - 1));
+        let _guard = super::parallel_test();
+        let w = World::stopped();
+        let pty = Pty::open(40, 120);
+        let tui = w.tui(&pty);
+        w.wait_screen("the start prompt", LONG, |s| {
+            s.contains("Runtime: not running")
+        });
+        assert_eq!(
+            terminal_mask(tui.child.as_ref().unwrap().id().into()),
+            SIGNALS
+        );
+        pty.write(b"S");
+        w.wait_screen("the new runtime", LONG, |s| {
+            s.contains("Runtime: connected")
+        });
+        let status = w.json(&["--json", "service", "status"]);
+        assert_eq!(terminal_mask(status["data"]["pid"].as_u64().unwrap()), 0);
+        pty.write(b"q");
+        tui.wait(LONG);
+        assert!(w.cli(&["--json", "service", "stop"]).status.success());
+    }
 
     /// m07-plan U1, probe P1: once the first frame and the runtime's listing have
     /// settled, an idle TUI writes nothing between minute ticks: the 3 s poll whose
@@ -1912,8 +1952,8 @@ mod pty {
     mod roundtrip_resize_before_redraw_triggers_nothing {
         use super::*;
 
-        /// Attempts per action. The fix waits a bounded time for the worker thread to
-        /// count the resize, so one pass proves little: a rare miss needs many.
+        /// The original asynchronous counter missed a resize on attempt 20.
+        /// Exercise both input-first and repaint-first scheduling repeatedly.
         const ATTEMPTS: usize = 20;
         const REFUSED: &str = "screen changed: not sent; answer again";
         const PROMPT: &str = "Type yes to confirm [y/N]: _";
@@ -2672,7 +2712,9 @@ mod windows_console {
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
 
+    use crossterm_winapi::{ConsoleMode, Handle};
     use heimdall_testkit::console::TerminalCommand;
+    use windows_sys::Win32::System::Console::ENABLE_WINDOW_INPUT;
 
     const ARGV: &str = "HM_M07_W_TUI_ARGV";
     const ENVS: &str = "HM_M07_W_TUI_ENV";
@@ -2686,6 +2728,44 @@ mod windows_console {
             .ok()
             .filter(|p| !p.is_empty())
             .unwrap_or_else(|| env!("CARGO_BIN_EXE_heimdall").to_owned())
+    }
+
+    /// Append Enter and both resize records together on this test's ConPTY.
+    /// The live size stays 120×40, exactly as after a round-trip resize.
+    #[allow(unsafe_code)]
+    fn enter_before_resize(input: &Handle) {
+        use windows_sys::Win32::System::Console::{
+            COORD, INPUT_RECORD, INPUT_RECORD_0, KEY_EVENT, KEY_EVENT_RECORD, KEY_EVENT_RECORD_0,
+            WINDOW_BUFFER_SIZE_EVENT, WINDOW_BUFFER_SIZE_RECORD, WriteConsoleInputW,
+        };
+        let enter = INPUT_RECORD {
+            EventType: u16::try_from(KEY_EVENT).unwrap(),
+            Event: INPUT_RECORD_0 {
+                KeyEvent: KEY_EVENT_RECORD {
+                    bKeyDown: 1,
+                    wRepeatCount: 1,
+                    wVirtualKeyCode: 0x0d,
+                    uChar: KEY_EVENT_RECORD_0 { UnicodeChar: 13 },
+                    ..Default::default()
+                },
+            },
+        };
+        let size = |x, y| INPUT_RECORD {
+            EventType: u16::try_from(WINDOW_BUFFER_SIZE_EVENT).unwrap(),
+            Event: INPUT_RECORD_0 {
+                WindowBufferSizeEvent: WINDOW_BUFFER_SIZE_RECORD {
+                    dwSize: COORD { X: x, Y: y },
+                },
+            },
+        };
+        let records = [enter, size(40, 5), size(120, 40)];
+        let mut written = 0;
+        // SAFETY: a live console handle, three initialized records of the
+        // declared types and a writable count. No addresses escape the call.
+        let ok =
+            unsafe { WriteConsoleInputW((**input).cast(), records.as_ptr(), 3, &raw mut written) };
+        assert_ne!(ok, 0, "{}", std::io::Error::last_os_error());
+        assert_eq!(written, 3);
     }
 
     /// Child-mode entry (module docs): starts the TUI on this console, samples the
@@ -2707,6 +2787,13 @@ mod windows_console {
         let envs: Vec<(String, String)> = serde_json::from_str(&envs).unwrap();
         let request = PathBuf::from(format!("{resize}.request"));
         let done = PathBuf::from(format!("{resize}.done"));
+        let roundtrip = PathBuf::from(format!("{resize}.roundtrip"));
+        let input = Handle::current_in_handle().unwrap();
+        let console = ConsoleMode::from(input.clone());
+        // Ensure the TUI enables resize events itself, then restores the
+        // original mode, including this disabled bit, on exit.
+        let initial = console.mode().unwrap() & !ENABLE_WINDOW_INPUT;
+        console.set_mode(initial).unwrap();
         let before = is_raw_mode_enabled().ok();
         let mut child = Command::new(&argv[0])
             .args(&argv[1..])
@@ -2716,11 +2803,18 @@ mod windows_console {
             .unwrap_or_else(|e| panic!("the TUI did not start: {e}"));
         let mut seen_raw = false;
         let mut resized = false;
+        let mut queued = false;
+        let mut saw_window_input = false;
         let status = loop {
             if let Some(status) = child.try_wait().unwrap() {
                 break status;
             }
             seen_raw |= is_raw_mode_enabled().unwrap_or(false);
+            saw_window_input |= console.mode().unwrap() & ENABLE_WINDOW_INPUT != 0;
+            if !queued && roundtrip.exists() {
+                queued = true;
+                enter_before_resize(&input);
+            }
             if !resized && request.exists() {
                 resized = true;
                 let result = ratatui::crossterm::execute!(std::io::stdout(), SetSize(40, 12));
@@ -2729,6 +2823,12 @@ mod windows_console {
             std::thread::sleep(Duration::from_millis(20));
         };
         let after = is_raw_mode_enabled().ok();
+        assert_eq!(
+            console.mode().unwrap(),
+            initial,
+            "restore the exact input mode"
+        );
+        assert!(saw_window_input, "the TUI must request resize records");
         let mut out = std::io::stdout();
         let _ = writeln!(
             out,
@@ -2913,6 +3013,28 @@ mod windows_console {
                 f.lines().next().is_some_and(|h| h.contains(&label))
             });
         }
+        // A press before two resize records must not commit a word
+        // entered while the prompt still fit. No service runs here.
+        t.send(b"s2\rjob-7\r").unwrap();
+        wait_frame(&mut t, &screen, "the stop confirmation", |f| {
+            f.contains("Stop work job-7") && f.contains("Type yes to confirm [y/N]: _")
+        });
+        t.send(b"yes").unwrap();
+        wait_frame(&mut t, &screen, "the stop answer", |f| {
+            f.contains("Type yes to confirm [y/N]: yes_")
+        });
+        std::fs::write(format!("{}.roundtrip", resize.display()), b"").unwrap();
+        wait_frame(&mut t, &screen, "Enter ahead of the resizes", |f| {
+            f.contains("screen changed: not sent") || !f.contains("Stop work job-7")
+        });
+        assert!(
+            frame(&screen).contains("screen changed: not sent"),
+            "Enter committed before pending resize records"
+        );
+        t.send(b"\x1b").unwrap();
+        wait_frame(&mut t, &screen, "the stop menu closed", |f| {
+            f.contains("cancelled: nothing was sent")
+        });
         // The resize (the console child resizes its console), then a key.
         std::fs::write(format!("{}.request", resize.display()), "40x12").unwrap();
         wait_frame(&mut t, &screen, "the resized frame", |f| {

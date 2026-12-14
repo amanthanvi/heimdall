@@ -1,29 +1,32 @@
 # Finding a destination and checking access
 
-Measured on macOS arm64, 2026-12-14, with debug builds and disposable data.
-Times are in milliseconds. The baseline is `af88b1a4`. These are local
-engineering measurements. They do not establish release or cross-platform
-latency.
+Measured on macOS arm64, 2026-12-14, in milliseconds. Both `af88b1a4` and
+the updated CLI used Rust 1.99.1 and the same debug build command,
+`cargo build --locked --offline -p heimdall --target aarch64-apple-darwin`.
+These local measurements do not predict release or cross-platform latency.
 
 ## Running service
 
-Use a fresh runtime, a generated 100-destination import with two aliases
-containing `build`, a version-only SSH stub and isolated fixture stores.
-Discard one warmup. Each terminal sample starts a new process on a 120×40
-PTY. Time from process launch until the debug screen file shows the requested
-frame, then check clean exit and restored terminal modes. One series waits on
-Overview. The other sends `2/build` as soon as Overview appears and requires
-both aliases and the 2-of-100 count, then presses Enter to keep the filter.
-Status times include process startup and exit.
+Each series used a fresh runtime, an identical generated 100-destination
+import with two aliases containing `build`, a version-only SSH stub and
+isolated fixture stores. We discarded one warmup per series.
+
+Each terminal sample started a new foreground session on a 120×40 PTY.
+We timed from process launch until the requested frame appeared in the
+debug screen file and checked clean exit. One series waited on Overview.
+The other sent `2/build` as soon as Overview appeared and required both
+aliases and the 2-of-100 count, then pressed Enter to keep the filter.
+Status times include process startup and exit. Separate terminal tests
+check mode restoration because macOS can revoke the slave on session exit.
 
 | Observation | Samples per build | Baseline median / p95 | Updated median / p95 |
 | --- | ---: | ---: | ---: |
-| Runtime connected | 20 | 112.61 / 115.29 | 10.86 / 11.95 |
-| Overview with destination count | 20 | 217.18 / 219.88 | 27.73 / 28.85 |
-| Overview with static pass finished | 20 | 217.21 / 219.91 | 166.41 / 190.66 |
-| Filtered destinations visible | 20 | 114.07 / 115.06 | 27.93 / 29.09 |
-| Healthy JSON status | 30 | 12.18 / 13.09 | 7.46 / 8.57 |
-| Healthy human status | 30 | 25.72 / 27.44 | 21.17 / 22.17 |
+| Runtime connected | 20 | 112.60 / 113.11 | 10.78 / 11.57 |
+| Overview with destination count | 20 | 217.46 / 218.37 | 26.46 / 28.85 |
+| Overview with static pass finished | 20 | 217.49 / 218.40 | 146.39 / 155.68 |
+| Filtered destinations visible | 20 | 113.33 / 114.84 | 26.36 / 27.78 |
+| Healthy JSON status | 30 | 9.94 / 11.23 | 6.90 / 7.24 |
+| Healthy human status | 30 | 24.68 / 26.21 | 19.58 / 20.12 |
 
 With 5,000 destinations and a slow operation in progress, the existing
 `a20_key_latency` PTY test recorded the following completed frames. Run
@@ -32,9 +35,13 @@ Each key had 40 samples per build and zero timeouts.
 
 | Key | Baseline median / p95 | Updated median / p95 |
 | --- | ---: | ---: |
-| Tab | 2.7 / 4.0 | 2.6 / 5.1 |
-| Page Down | 2.6 / 4.0 | 2.6 / 2.6 |
-| Search | 4.0 / 5.2 | 2.6 / 3.9 |
+| Tab | 2.6 / 2.6 | 2.6 / 2.6 |
+| Page Down | 2.6 / 2.6 | 2.6 / 3.9 |
+| Search | 3.9 / 3.9 | 2.6 / 2.6 |
+
+Page Down had a higher p95 by 1.3 ms with the same median. The test
+samples completed frames at intervals, so these small differences are
+sensitive to scheduling. All 240 samples completed within 4 ms.
 
 ## Isolated costs
 

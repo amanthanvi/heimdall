@@ -20,6 +20,11 @@ if needed, then press `c` again to connect. Esc goes back without connecting.
 Press `?` outside the search field for keyboard help. Use Page Up and Page Down
 to read it. Esc returns to the same place.
 
+On macOS and Linux, run the TUI in the foreground of its own terminal.
+Use `fg` to bring a suspended session back. If the terminal changes size
+or a prompt is still appearing, Heimdall may ask you to answer again.
+Read the current prompt before retyping your answer.
+
 ## How Heimdall reads a list
 
 The list commands read their whole list one page at a time and show it as one list:
