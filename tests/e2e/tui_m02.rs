@@ -121,6 +121,7 @@ mod pty {
 
     const SLAVE: &str = "HM_U10_PTY_SLAVE";
     const ARGV: &str = "HM_U10_PTY_ARGV";
+    const MODE: &str = "HM_U10_PTY_MODE";
     const LONG: Duration = Duration::from_secs(60);
 
     /// Child-mode entry of the pty cases: a new session on the pty as its controlling
@@ -132,13 +133,17 @@ mod pty {
         let (Some(slave), Some(argv)) = (std::env::var_os(SLAVE), std::env::var(ARGV).ok()) else {
             return;
         };
+        let mode = std::env::var(MODE).unwrap_or_default();
         rustix::process::setsid().unwrap();
-        let tty = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(slave)
-            .unwrap();
-        rustix::process::ioctl_tiocsctty(&tty).unwrap();
+        let tty = rustix::fs::open(
+            &slave,
+            rustix::fs::OFlags::RDWR | rustix::fs::OFlags::NOCTTY,
+            rustix::fs::Mode::empty(),
+        )
+        .unwrap();
+        if mode != "no_ctty" {
+            rustix::process::ioctl_tiocsctty(&tty).unwrap();
+        }
         rustix::stdio::dup2_stdin(&tty).unwrap();
         rustix::stdio::dup2_stdout(&tty).unwrap();
         rustix::stdio::dup2_stderr(&tty).unwrap();
@@ -147,7 +152,13 @@ mod pty {
         // The session starts with the default terminal signals, whatever the test runner
         // ignored (ADR-0007 §12.32 item 9; `heimdall_testkit::term`).
         heimdall_testkit::term::default_terminal_signals_for_exec().unwrap();
-        let err = Command::new(&argv[0]).args(&argv[1..]).exec();
+        let mut cmd = Command::new(&argv[0]);
+        cmd.args(&argv[1..]).env_remove(MODE);
+        if mode == "background" {
+            let status = cmd.process_group(0).status().unwrap();
+            std::process::exit(status.code().unwrap_or(125));
+        }
+        let err = cmd.exec();
         panic!("exec failed: {err}");
     }
 
@@ -214,11 +225,19 @@ mod pty {
                     };
                     match poll(&mut fds, Some(&ts)) {
                         Ok(n) if n > 0 && fds[0].revents().contains(PollFlags::IN) => {
+                            // A test holding the transcript can pause the drain before
+                            // the read frees any space in the PTY output queue.
+                            // Drain even if an assertion failed with the lock held.
+                            // Otherwise a dying session can wait forever for output.
+                            let mut transcript = sink.lock().unwrap_or_else(|e| e.into_inner());
                             match rustix::io::read(&reader_fd, &mut buf) {
                                 Ok(n) if n > 0 => {
-                                    sink.lock().unwrap().extend_from_slice(&buf[..n]);
+                                    transcript.extend_from_slice(&buf[..n]);
                                 }
-                                _ => std::thread::sleep(Duration::from_millis(10)),
+                                _ => {
+                                    drop(transcript);
+                                    std::thread::sleep(Duration::from_millis(10));
+                                }
                             }
                         }
                         Ok(n) if n > 0 => std::thread::sleep(Duration::from_millis(10)),
@@ -758,6 +777,32 @@ mod pty {
 
     // ---- the tests ---------------------------------------------------------------------
 
+    /// Unix only sends resizes to the foreground job of a controlling terminal.
+    #[test]
+    fn tui_refuses_a_terminal_it_does_not_control_or_a_background_start() {
+        let w = World::new();
+        for (mode, needle) in [
+            ("no_ctty", "controlling terminal"),
+            ("background", "foreground job"),
+        ] {
+            let pty = Pty::open(40, 120);
+            let tui = w.tui(&pty, &[("HM_U10_PTY_MODE", mode)]);
+            let status = tui.wait(LONG);
+            // The drain thread may still be reading the last bytes.
+            wait_for("the refusal on the terminal", LONG, || {
+                pty.transcript().contains(needle)
+            });
+            let transcript = pty.transcript();
+            assert_eq!(status.code(), Some(2), "{mode}: {transcript}");
+            assert!(
+                !transcript.contains("\u{1b}[?1049h"),
+                "{mode}: the terminal was not touched: {transcript}"
+            );
+            assert!(!w.screen_file().exists(), "{mode}: no frame was drawn");
+            assert_no_canary(&transcript);
+        }
+    }
+
     /// m02-plan U10 `search_never_probes` (FakeAgent and listener counts 0): with the
     /// decoy counting agent at `SSH_AUTH_SOCK` and the aliases pointing at a counting
     /// loopback listener, the TUI's whole session (its passive static pass included)
@@ -922,6 +967,39 @@ mod pty {
             before,
             "the terminal's mode is restored"
         );
+        assert_no_canary(&pty.transcript());
+    }
+
+    /// An interactive child must still get the terminal's resize signals.
+    #[test]
+    fn connect_handoff_child_receives_sigwinch() {
+        let w = World::new();
+        w.home
+            .write_user_config("Host alpha\n  HostName 127.0.0.1\n")
+            .unwrap();
+        w.observed("alpha");
+        w.stub_ssh(
+            r#"trap 'exit 0' WINCH
+echo ready > "$dir/ready"
+i=0
+while [ "$i" -lt 200 ]; do sleep 0.05; i=$((i+1)); done
+exit 3"#,
+        );
+        let pty = Pty::open(40, 120);
+        let tui = started(&w, &pty, &[]);
+        pty.write(b"2");
+        w.wait_screen("alpha", LONG, |s| s.contains("alpha"));
+        pty.write(b"c");
+        wait_for("the stub SSH client", LONG, || {
+            !w.read_mark("ready").is_empty()
+        });
+        pty.resize(30, 100);
+        w.wait_screen("the handoff's end", LONG, |s| {
+            s.contains("ssh alpha exited with status")
+        });
+        assert!(w.screen().contains("ssh alpha exited with status 0"));
+        pty.write(b"q");
+        assert_eq!(tui.wait(LONG).code(), Some(0));
         assert_no_canary(&pty.transcript());
     }
 
@@ -1237,6 +1315,109 @@ mod pty {
         // as it resumes: wait for it rather than read it in that window.
         wait_for("the approved declaration is recorded", LONG, || {
             declared(&w, &identity)
+        });
+        pty.write(b"q");
+        assert_eq!(tui.wait(LONG).code(), Some(0));
+        assert_no_canary(&pty.transcript());
+    }
+
+    /// Make a real redraw block while input continues flowing. The opening
+    /// Enter and the answers reach separate reads, with no resize or worker
+    /// delay. Include a third word whose Enter arrives after the redraw.
+    #[test]
+    fn answers_queued_during_a_prompt_draw_cannot_confirm_it() {
+        use rustix::fs::{Mode, OFlags, open};
+        use rustix::io::{Errno, ioctl_fionread};
+        #[cfg(target_os = "linux")]
+        use rustix::termios::{Action, tcflow};
+
+        let w = World::new();
+        w.stub_ssh("exit 0");
+        let (decision, _) = pending_declaration(&w);
+        let pty = Pty::open(40, 120);
+        let tui = started(&w, &pty, &[]);
+        pty.write(b"4");
+        w.wait_screen("the decision selected on Activity", LONG, |s| {
+            s.contains("Pending decisions") && s.contains(&decision)
+        });
+
+        let tty = open(
+            &pty.slave,
+            OFlags::RDWR | OFlags::NOCTTY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .unwrap();
+        let paused = pty.output.lock().unwrap();
+        // Linux can move buffered output to the master asynchronously,
+        // making room even with no reader. Stop transmission there too.
+        #[cfg(target_os = "linux")]
+        tcflow(&tty, Action::OOff).unwrap();
+        // Fill the output queue so the next draw has to wait for the reader.
+        let mut buffered = 0;
+        loop {
+            match rustix::io::write(&tty, &[b' '; 1024]) {
+                Err(Errno::AGAIN) => break,
+                Ok(n) if n > 0 => buffered += n,
+                other => panic!("unexpected write to the paused PTY: {other:?}"),
+            }
+            assert!(buffered <= 64 * 1024);
+        }
+        pty.write(b"\r");
+        // On Linux the PTY master write can return before the line
+        // discipline has made the input readable on the slave.
+        std::thread::sleep(Duration::from_millis(20));
+        let limit = Duration::from_secs(5);
+        wait_for("the opening key to be read", limit, || {
+            ioctl_fionread(&tty).unwrap() == 0
+        });
+        let queued = b"yes\ryes\ryes";
+        pty.write(queued);
+        wait_for("the answers queued", limit, || {
+            ioctl_fionread(&tty).unwrap() == queued.len() as u64
+        });
+        let drawn = w.screen().contains("[y/N]");
+        #[cfg(target_os = "linux")]
+        tcflow(&tty, Action::OOn).unwrap();
+        drop(paused);
+        assert!(!drawn, "the answer must precede the prompt's flush");
+        w.wait_screen("the answer", LONG, |s| {
+            s.contains("screen changed: not sent")
+                || s.contains("[y/N]: yes_")
+                || !decision_pending(&w, &decision)
+        });
+        assert!(
+            decision_pending(&w, &decision),
+            "pre-typed answers approved the decision"
+        );
+        // An Enter typed now must not approve using the last queued word.
+        pty.write(b"\r");
+        w.wait_screen("the later Enter", LONG, |s| {
+            s.contains("default No") || !decision_pending(&w, &decision)
+        });
+        assert!(
+            decision_pending(&w, &decision),
+            "a fresh Enter accepted the pre-typed word"
+        );
+
+        // A word typed against an earlier size also expires at the redraw.
+        pty.write(b"\r");
+        w.wait_screen("the prompt again", LONG, |s| s.contains("[y/N]: _"));
+        pty.write(b"yes");
+        w.wait_screen("the typed answer", LONG, |s| s.contains("[y/N]: yes_"));
+        pty.resize(35, 110);
+        w.wait_screen("the resized prompt", LONG, |s| {
+            s.lines().count() == 35 && s.contains("[y/N]: _")
+        });
+        pty.write(b"\r");
+        w.wait_screen("the default after resize", LONG, |s| {
+            s.contains("default No")
+        });
+        assert!(decision_pending(&w, &decision));
+        pty.write(b"\r");
+        w.wait_screen("the fresh prompt", LONG, |s| s.contains("[y/N]: _"));
+        pty.write(b"yes\r");
+        wait_for("a fresh answer to complete the decision", LONG, || {
+            !decision_pending(&w, &decision)
         });
         pty.write(b"q");
         assert_eq!(tui.wait(LONG).code(), Some(0));

@@ -35,7 +35,8 @@
 //!
 //! **Refusals before the terminal is touched** (usage, exit 2): `--json` (the TUI has
 //! no machine output), `--non-interactive` (the TUI is interactive), a stdin or stdout
-//! that is not a terminal, and a `HEIMDALL_TEST_*` variable in a release build.
+//! that is not a terminal, a Unix session outside its controlling terminal's
+//! foreground job, and a `HEIMDALL_TEST_*` variable in a release build.
 //!
 //! **Test configuration** (debug builds only; a release build refuses `tui` when one is
 //! set): `HEIMDALL_TEST_SSH_HOME` (scratch account home for the static pass and the
@@ -45,14 +46,19 @@
 //! (each drawn frame's text is written there, so the end-to-end suite reads the
 //! screen without parsing the terminal stream).
 
+#[cfg(windows)]
+mod console;
 mod data;
 mod keys;
 mod m03;
 mod m05;
 mod m07;
 mod model;
+mod search;
 mod term;
 mod view;
+#[cfg(unix)]
+pub(crate) mod winch;
 mod worker;
 
 use std::ffi::OsString;
@@ -85,12 +91,8 @@ pub(crate) const SCREEN_ENV: &str = "HEIMDALL_TEST_TUI_SCREEN";
 /// How often the listings (and an open operation's events) are re-read.
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 
-/// How long the main loop waits for a key before it looks at the worker again.
+/// Maximum idle wait before checking the clock and worker. Unix events wake the poll early.
 const INPUT_WAIT: Duration = Duration::from_millis(100);
-
-/// ⟨M07; review M07-W2-R01⟩ How long a key batch waits for the worker's runtime to count
-/// a resize already delivered ([`worker::Worker::settle`]).
-const SETTLE_BOUND: Duration = Duration::from_millis(25);
 
 /// After a connect handoff, a SIGINT is the child's Ctrl-C, never a request to quit.
 const INTERRUPT_GRACE: Duration = Duration::from_millis(500);
@@ -228,6 +230,10 @@ pub(crate) fn run(config: TuiConfig) -> ExitCode {
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         return usage(ctx, "the TUI needs a terminal on stdin and stdout");
     }
+    #[cfg(unix)]
+    if let Err(why) = term::foreground() {
+        return usage(ctx, why);
+    }
     // ⟨M08 W4-RF4; J74-1⟩ The worker's probes carry the scratch `-F` only under
     // `HEIMDALL_TEST_SSH_HOME` (Windows debug builds: `testcfg::inbox_client_guard`).
     if let Err(m) = crate::testcfg::inbox_client_guard(
@@ -299,6 +305,68 @@ pub(crate) fn run(config: TuiConfig) -> ExitCode {
 
 type Term = Terminal<term::TermBackend>;
 
+/// A resize can cut a prompt even when the terminal returns to its old
+/// size. A redraw can also disclose a new prompt while an answer is already
+/// queued. In both cases navigation still works, but guarded actions must
+/// wait for input that arrived after the new frame was flushed.
+#[derive(Default)]
+struct Display {
+    drawn: Option<ratatui::layout::Size>,
+    repaint: bool,
+    queued: bool,
+}
+
+impl Display {
+    fn draw(
+        &mut self,
+        terminal: &mut Term,
+        app: &mut App,
+        test: &TestHooks,
+    ) -> std::io::Result<()> {
+        if self.repaint {
+            // resize repaints every cell without querying the cursor position.
+            let size = term::size()?;
+            terminal.resize(ratatui::layout::Rect::new(0, 0, size.width, size.height))?;
+        }
+        let before = app.disclosure();
+        let mut invalidate = self.queued || self.repaint;
+        let frame = terminal.draw(|f| {
+            let size = f.area().as_size();
+            invalidate |= self.drawn.replace(size).is_some_and(|last| last != size);
+            view::render(f, app);
+            let after = app.disclosure();
+            invalidate |= before != after;
+            // A word and its Enter can arrive in different reads. A stale
+            // word must not appear on this frame or count toward an answer
+            // on the next one. Only a changed, nonempty answer needs layout
+            // again. Ratatui still flushes a single frame.
+            if (invalidate || after.is_none()) && app.discard_answer() {
+                f.buffer_mut().reset();
+                view::render(f, app);
+            }
+        })?;
+        // Check immediately after the flush and before exposing a test frame.
+        // Keep treating input as stale across bounded reads until the queue
+        // empties. A redraw that merely echoes typing never starts this check.
+        self.queued = invalidate && term::input_queued()?;
+        self.repaint = false;
+        if let Some(path) = &test.screen {
+            dump_screen(frame.buffer, path);
+        }
+        Ok(())
+    }
+
+    fn begin_batch(&mut self, terminal: &Term, app: &App) {
+        // The live size also protects against a change during a draw, or a
+        // platform that has not reported the resize yet. Fail closed on error.
+        self.repaint |= terminal.size().map_or(true, |now| Some(now) != self.drawn);
+        if self.queued || self.repaint {
+            // No action in the batch may rely on what a previous frame showed.
+            app.begin_frame();
+        }
+    }
+}
+
 fn event_loop(
     terminal: &mut Term,
     app: &mut App,
@@ -308,13 +376,9 @@ fn event_loop(
 ) -> std::io::Result<Exit> {
     let mut reader = term::Reader::new();
     let mut dirty = true;
-    // ⟨M07⟩ The size the last frame was drawn for (review M07-W1-R01).
-    let mut drawn_size: Option<(u16, u16)> = None;
-    // ⟨M07⟩ The resize generation read just before the last frame was drawn (review
-    // M07-W2-R01): a resize that went away and came back to the same size still counts.
-    let mut drawn_resizes: Option<u64> = None;
-    // ⟨M07⟩ The next frame repaints every cell (review M07-W2-R01).
-    let mut redraw_in_full = false;
+    #[cfg(unix)]
+    let monitor = winch::Monitor::new()?;
+    let mut display = Display::default();
     let mut first_frame = true;
     let mut last_poll = Instant::now();
     let mut worker_gone = false;
@@ -329,7 +393,6 @@ fn event_loop(
                     // ⟨M07⟩ Only an update that changed what the screen shows draws.
                     dirty |= app.take_changed();
                 }
-                Ok(Event::Resize) => dirty = true,
                 Ok(Event::Signal(2))
                     if ignore_interrupts_until.is_some_and(|t| Instant::now() < t) => {}
                 Ok(Event::Signal(n)) => return Ok(Exit::Signal(n)),
@@ -347,7 +410,7 @@ fn event_loop(
         }
         dirty |= !effects.is_empty();
         if let Some(exit) = perform(
-            terminal,
+            &mut display,
             app,
             worker,
             effects,
@@ -367,25 +430,12 @@ fn event_loop(
         // ⟨M07⟩ The clock draws only when the displayed minute changes or a pending
         // decision expires.
         dirty |= app.set_now(Timestamp::now());
-        if dirty {
-            // ⟨M07; review M07-W2-R01⟩ After any resize the terminal may have dropped cells
-            // of the last frame even when the size is the same again, and a frame drawn as
-            // a diff would leave them missing while counting as current. So the first
-            // frame after a resize (and after a refused stale batch) is drawn in full.
-            let resizes = worker.resize_generation();
-            if redraw_in_full || drawn_resizes.is_some_and(|g| g != resizes) {
-                // A full repaint without any terminal query (`Terminal::clear` would ask
-                // for the cursor position, which the backend refuses).
-                let area = term::size()?;
-                terminal.resize(ratatui::layout::Rect::new(0, 0, area.width, area.height))?;
-                redraw_in_full = false;
-            }
-            drawn_resizes = Some(resizes);
-            let frame = terminal.draw(|f| view::render(f, app))?;
-            drawn_size = Some((frame.area.width, frame.area.height));
-            if let Some(path) = &test.screen {
-                dump_screen(frame.buffer, path);
-            }
+        #[cfg(unix)]
+        {
+            display.repaint |= monitor.changed()?;
+        }
+        if dirty || display.repaint {
+            display.draw(terminal, app, test)?;
             dirty = false;
             if first_frame {
                 first_frame = false;
@@ -396,42 +446,42 @@ fn event_loop(
                 }
             }
         }
-        match reader.next(INPUT_WAIT)? {
-            term::Input::Idle => {}
-            term::Input::Resize => {
-                worker.note_resize();
-                dirty = true;
+        match reader.next(
+            INPUT_WAIT,
+            #[cfg(unix)]
+            &worker.wake,
+        )? {
+            term::Input::Idle => {
+                // An ignored console record (e.g. a key release) may have
+                // consumed the last queued input without producing a frame.
+                if display.queued {
+                    display.queued = term::input_queued()?;
+                }
             }
+            term::Input::Resize => display.repaint = true,
             term::Input::Hangup => return Ok(Exit::Hangup),
             term::Input::Keys(keys) => {
-                // ⟨M07; review M07-W1-R01⟩ A resize reaches this loop asynchronously (the
-                // worker forwards SIGWINCH), so keys can arrive while the terminal already
-                // has another geometry than the last frame was drawn for: what that frame
-                // showed is no longer what is on the screen. Before any key of this batch
-                // acts, compare the terminal's size now with the drawn frame's; when they
-                // differ, count a frame that drew nothing, so every guarded confirmation
-                // (`model::Seen`: Settings, the stop menu) refuses its Enter and says why,
-                // and the repaint below shows the confirmation at the new size.
-                // ⟨review M07-W2-R01⟩ The size alone misses a resize that went away and came
-                // back (a tmux zoom toggle, a tiling window manager): the frame on the
-                // screen was cut and never redrawn, yet the size equals the drawn one. So
-                // the resize generation is compared too. The worker counts a SIGWINCH in a
-                // task of its runtime, which may not have run when keys wake this loop:
-                // `settle` gives it one bounded turn first. A worker that does not answer
-                // in time cannot rule a resize out, so that counts as changed too.
-                let settled = worker.settle(SETTLE_BOUND);
-                if stale_geometry(terminal, drawn_size)
-                    || drawn_resizes != Some(worker.resize_generation())
-                    || !settled
+                #[cfg(unix)]
                 {
-                    app.begin_frame();
-                    redraw_in_full = true;
+                    if let Err(why) = term::foreground() {
+                        app.status = Some(format!("keys not used: {why}"));
+                        display.repaint = true;
+                        continue;
+                    }
+                    // Sample again after the read, before any key can act.
+                    display.repaint |= monitor.changed()?;
                 }
+                #[cfg(windows)]
+                {
+                    // A round-trip resize can be queued *behind* this key.
+                    display.repaint |= !display.queued && console::pending_resize()?;
+                }
+                display.begin_batch(terminal, app);
+                dirty = true;
                 for key in keys {
                     let effects = app.key(key);
-                    dirty = true;
                     if let Some(exit) = perform(
-                        terminal,
+                        &mut display,
                         app,
                         worker,
                         effects,
@@ -446,19 +496,9 @@ fn event_loop(
     }
 }
 
-/// ⟨M07; review M07-W1-R01⟩ Whether the terminal's size now differs from the size the
-/// last frame was drawn for (`None`: no frame yet). A size that cannot be read counts as
-/// changed: an unseen confirmation is refused, never assumed.
-fn stale_geometry(terminal: &Term, drawn: Option<(u16, u16)>) -> bool {
-    match (terminal.size(), drawn) {
-        (Ok(now), Some(drawn)) => (now.width, now.height) != drawn,
-        _ => true,
-    }
-}
-
 /// Carry out effects; `Some` ends the loop.
 fn perform(
-    terminal: &mut Term,
+    display: &mut Display,
     app: &mut App,
     worker: &Worker,
     effects: Vec<Effect>,
@@ -475,7 +515,11 @@ fn perform(
                 }
             }
             Effect::Connect(alias) => {
-                let text = connect(terminal, &alias, pinned_client)?;
+                let text = connect(&alias, pinned_client)?;
+                // SSH owned the terminal. Nothing in the rest of this batch
+                // has seen the new screen, even if its size hasn't changed.
+                display.repaint = true;
+                app.begin_frame();
                 *ignore_interrupts_until = Some(Instant::now() + INTERRUPT_GRACE);
                 queue.extend(app.handoff_ended(text));
             }
@@ -493,11 +537,7 @@ fn valid_alias(alias: &str) -> bool {
 }
 
 /// The connect action (module docs). Returns the status line describing the result.
-fn connect(
-    terminal: &mut Term,
-    alias: &str,
-    pinned_client: Option<&std::path::Path>,
-) -> std::io::Result<String> {
+fn connect(alias: &str, pinned_client: Option<&std::path::Path>) -> std::io::Result<String> {
     if !valid_alias(alias) {
         return Ok(
             "refused: the destination must be an alias (no leading '-', no spaces)".to_owned(),
@@ -541,12 +581,12 @@ fn connect(
         "heimdall: ssh {alias} through the verified client {} (sha256 {digest}); the TUI resumes when it exits",
         program.path.display()
     ));
-    let outcome = run_foreground(&program, &[OsString::from(alias)], &EnvDelta::default());
+    let run = || run_foreground(&program, &[OsString::from(alias)], &EnvDelta::default());
+    #[cfg(unix)]
+    let outcome = winch::handoff(run)?;
+    #[cfg(windows)]
+    let outcome = run();
     term::enter()?;
-    // A full repaint without any terminal query (Terminal::clear would ask for the
-    // cursor position).
-    let area = term::size()?;
-    terminal.resize(ratatui::layout::Rect::new(0, 0, area.width, area.height))?;
     Ok(match outcome {
         Ok(ChildOutcome::Exited(code)) => format!("ssh {alias} exited with status {code}"),
         Ok(ChildOutcome::Signaled(signal)) => {

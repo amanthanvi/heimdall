@@ -801,6 +801,112 @@ async fn a19_pending_approval_whose_grant_deadline_passes_fails_with_credential_
 }
 
 #[tokio::test]
+async fn an_idle_observer_only_reads_on_entry_and_timeout() {
+    #[derive(Default)]
+    struct Transactions(AtomicUsize);
+    impl FaultHook for Transactions {
+        fn at(&self, point: FaultPoint) -> FaultAction {
+            if point == FaultPoint::BeforeTransaction {
+                self.0.fetch_add(1, Ordering::Relaxed);
+            }
+            FaultAction::Continue
+        }
+    }
+    let transactions = Arc::new(Transactions::default());
+    let w = World::with(Setup {
+        faults: transactions.clone(),
+        ..Setup::default()
+    })
+    .await;
+    let caller = unattended(501);
+    let pending = err(w
+        .ops
+        .ensure(&caller, approval_req("req-wait", "work-wait"))
+        .await);
+    let id = pending.operation_id.unwrap();
+    transactions.0.store(0, Ordering::Relaxed);
+    let started = tokio::time::Instant::now();
+    let seen = observe(&w, &caller, &id, Some(50)).await;
+    assert!(started.elapsed() >= Duration::from_millis(50));
+    assert_eq!(seen.state, OperationState::AwaitingApproval);
+    let reads = transactions.0.load(Ordering::Relaxed);
+    // A slow first read can itself span the wait. A quiet store must never
+    // wake the observer merely because it read the operation.
+    assert!(
+        (1..=2).contains(&reads),
+        "{reads} transactions for one quiet wait"
+    );
+}
+
+#[tokio::test]
+async fn a_committed_cancel_wakes_observers_even_if_its_client_disconnects() {
+    struct Pause {
+        commits: AtomicUsize,
+        entered: tokio::sync::Notify,
+        resume: std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
+    }
+    impl FaultHook for Pause {
+        fn at(&self, point: FaultPoint) -> FaultAction {
+            if point == FaultPoint::AfterCommit && self.commits.fetch_add(1, Ordering::SeqCst) == 1
+            {
+                self.entered.notify_one();
+                self.resume
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(5))
+                    .unwrap();
+                // The change is durable, even though the reply will be an error.
+                return FaultAction::Fail;
+            }
+            FaultAction::Continue
+        }
+    }
+    let (resume, wait) = std::sync::mpsc::channel();
+    let pause = Arc::new(Pause {
+        commits: AtomicUsize::new(2),
+        entered: tokio::sync::Notify::new(),
+        resume: std::sync::Mutex::new(wait),
+    });
+    let w = World::with(Setup {
+        faults: pause.clone(),
+        ..Setup::default()
+    })
+    .await;
+    let caller = unattended(501);
+    let pending = err(w
+        .ops
+        .ensure(&caller, approval_req("req-drop", "work-drop"))
+        .await);
+    let id = pending.operation_id.unwrap();
+    let mut observer = Box::pin(observe(&w, &caller, &id, Some(30_000)));
+    // Let the observer subscribe and read the pending operation.
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), &mut observer)
+            .await
+            .is_err()
+    );
+
+    // Cancel checks the clock, then commits the actual cancellation.
+    pause.commits.store(0, Ordering::SeqCst);
+    let cancel = w.ops.cancel(
+        &caller,
+        CancelRequest {
+            operation_id: id.clone(),
+        },
+    );
+    tokio::select! {
+        _ = pause.entered.notified() => {} // Drop the request while the store is paused.
+        _ = cancel => panic!("cancel returned without pausing"),
+    }
+    resume.send(()).unwrap();
+    assert_eq!(w.op(&id).state, OperationState::Cancelled);
+    let seen = tokio::time::timeout(Duration::from_secs(2), observer)
+        .await
+        .expect("the committed change should wake the observer before its deadline");
+    assert_eq!(seen.state, OperationState::Cancelled);
+}
+
+#[tokio::test]
 async fn a19_caller_timeout_is_not_cancellation() {
     let w = World::new().await;
     let mut req = ensure_req("req-g", "work-g", &[("h1", "deploy")]);
@@ -1161,6 +1267,54 @@ async fn a19_uncertain_time_stops_activation_but_passive_reads_continue_with_a_w
         )
         .await);
     assert!(r.warnings.iter().any(|w| w.code == "TIME_UNCERTAIN"));
+}
+
+#[tokio::test]
+async fn reading_the_catalog_does_not_commit_or_wake_observers() {
+    use heimdall_contract::request::{InspectRequest, InspectSubject::*};
+    let faults = Armed::new(FaultPoint::BeforeCommit);
+    let w = World::with(Setup {
+        faults: faults.clone(),
+        ..Setup::default()
+    })
+    .await;
+    let caller = unattended(501);
+    let pending = err(w
+        .ops
+        .ensure(&caller, approval_req("req-list", "work-list"))
+        .await);
+    assert!(pending.next.decision_ref.is_some());
+    faults.arm();
+    for subject in [
+        Operations,
+        Destinations,
+        Profiles,
+        Identities,
+        Projections,
+        Policies,
+        Grants,
+        Bindings,
+        Connections,
+        Decisions,
+        Enrollments,
+    ] {
+        let req = InspectRequest {
+            subject,
+            preview: None,
+            cwd: None,
+            redact: false,
+            select: None,
+            page: None,
+            request_id: None,
+        };
+        let result = w.ops.inspect(&caller, req).await;
+        assert_eq!(
+            faults.fired.load(Ordering::SeqCst),
+            0,
+            "{subject:?} attempted a commit"
+        );
+        ok(result);
+    }
 }
 
 #[tokio::test]
@@ -9607,6 +9761,29 @@ async fn r1320_1_a_pending_cleanup_intent_is_visible_until_its_call_is_made() {
         serde_json::json!(true),
         "an owed cleanup call is visible: {before}"
     );
+    // An ended grant with pending work is visible on all three read paths.
+    use heimdall_contract::page::{PageRequest, Select};
+    use heimdall_contract::request::{InspectRequest, InspectSubject};
+    let request = InspectRequest {
+        subject: InspectSubject::Grants,
+        preview: None,
+        cwd: None,
+        redact: false,
+        select: None,
+        page: None,
+        request_id: None,
+    };
+    let mut page = request.clone();
+    page.page = Some(PageRequest::default());
+    let mut selection = request.clone();
+    selection.select = Some(Select {
+        ids: vec![gid.to_string()],
+        aliases: vec![],
+    });
+    for read in [page, selection] {
+        let answer = ok(w.ops.inspect(&unattended(501), read).await);
+        assert_eq!(answer.data["items"], serde_json::json!([before]));
+    }
     let sup = r1310_supervisor(&w);
     sup.scheduler_pass().await.unwrap();
     assert_eq!(
@@ -9614,21 +9791,7 @@ async fn r1320_1_a_pending_cleanup_intent_is_visible_until_its_call_is_made() {
         Some(1),
         "the supervisor made the owed call"
     );
-    let r = ok(w
-        .ops
-        .inspect(
-            &unattended(501),
-            heimdall_contract::request::InspectRequest {
-                subject: heimdall_contract::request::InspectSubject::Grants,
-                preview: None,
-                cwd: None,
-                redact: false,
-                select: None,
-                page: None,
-                request_id: None,
-            },
-        )
-        .await);
+    let r = ok(w.ops.inspect(&unattended(501), request).await);
     let after = r.data["grants"]
         .as_array()
         .unwrap()

@@ -410,19 +410,8 @@ impl Operations {
     /// workspace's policy never sets (W0-R02).
     pub(crate) async fn applicable_policies(&self) -> Result<Vec<StandingPolicy>, OpError> {
         let env = self.environment().clone();
-        self.local_write(move |tx, _| {
-            let mut out: Vec<StandingPolicy> = Vec::new();
-            for profile in tx.profiles()? {
-                for p in crate::policy_context::environment_level_policies(tx, &profile.id, &env)? {
-                    if !out.iter().any(|q| q.id == p.id) {
-                        out.push(p);
-                    }
-                }
-            }
-            out.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
-            Ok(out)
-        })
-        .await
+        self.read(move |tx| crate::policy_context::environment_level_policies(tx, &env))
+            .await
     }
 
     /// ⟨M03⟩ U9: the current lock disclosure ([`disclosure`]) with its acknowledgement,
@@ -437,8 +426,15 @@ impl Operations {
         continuity_verified: bool,
         signal: LockSignal,
     ) -> Result<LockDisclosure, OpError> {
-        let policies = self.applicable_policies().await?;
-        let acknowledged_at = self.local_write(|tx, _| tx.lock_disclosure_ack()).await?;
+        let env = self.environment().clone();
+        let (policies, acknowledged_at) = self
+            .read(move |tx| {
+                Ok((
+                    crate::policy_context::environment_level_policies(tx, &env)?,
+                    tx.lock_disclosure_ack()?,
+                ))
+            })
+            .await?;
         let mut d = disclosure(
             &policies,
             self.session_lock_floor(),

@@ -175,6 +175,34 @@ pub(crate) struct Identity {
 }
 
 impl Identity {
+    /// Compare the listing without copying strings. Rechecking identical
+    /// eligibility changes the time of the read, not the answer.
+    fn same_listing(&self, other: &Self) -> bool {
+        let Self {
+            id,
+            fingerprint,
+            key_type,
+            mechanism,
+            endpoint,
+            interaction,
+            basis,
+            declared_at,
+            declaration_expires_at,
+            noninteractive,
+            checked_at: _,
+        } = self;
+        *id == other.id
+            && *fingerprint == other.fingerprint
+            && *key_type == other.key_type
+            && *mechanism == other.mechanism
+            && *endpoint == other.endpoint
+            && *interaction == other.interaction
+            && *basis == other.basis
+            && *declared_at == other.declared_at
+            && *declaration_expires_at == other.declaration_expires_at
+            && *noninteractive == other.noninteractive
+    }
+
     fn of(v: &Value) -> Option<Self> {
         let endpoint = v.get("endpoint").and_then(|e| {
             e.get("locator")
@@ -499,6 +527,31 @@ impl Catalog {
         }
     }
 
+    /// A passive check is valid only for the definitions and adopted identities
+    /// it checked. Eligibility timestamps and unrelated activity change on polls.
+    pub(crate) fn same_doctor_inputs(&self, other: &Self) -> bool {
+        self.projection_generation == other.projection_generation
+            && self.destinations.len() == other.destinations.len()
+            && self
+                .destinations
+                .iter()
+                .zip(&other.destinations)
+                .all(|(a, b)| {
+                    a.id == b.id
+                        && a.alias == b.alias
+                        && a.revision == b.revision
+                        && a.definition == b.definition
+                        && a.identity_id == b.identity_id
+                })
+            && self.identities.len() == other.identities.len()
+            && self.identities.iter().zip(&other.identities).all(|(a, b)| {
+                a.id == b.id
+                    && a.fingerprint == b.fingerprint
+                    && a.interaction == b.interaction
+                    && a.endpoint == b.endpoint
+            })
+    }
+
     /// ⟨M07⟩ Whether `other` lists the same things: every field but the read times
     /// (`read_at`, each identity's `checked_at`): a poll whose answers change nothing
     /// draws nothing (m07-plan U1).
@@ -518,21 +571,15 @@ impl Catalog {
             environments,
             failures,
         } = self;
-        // An identity's `checked_at` is the time of the read (the runtime checks
-        // eligibility as it answers), so, like `read_at`, it is not a change.
-        let same_identities = identities.len() == other.identities.len()
-            && identities.iter().zip(&other.identities).all(|(a, b)| {
-                Identity {
-                    checked_at: None,
-                    ..a.clone()
-                } == Identity {
-                    checked_at: None,
-                    ..b.clone()
-                }
-            });
-        *destinations == other.destinations
+        // A first successful read matters even when every list is empty.
+        self.read_at.is_some() == other.read_at.is_some()
+            && *destinations == other.destinations
             && *profiles == other.profiles
-            && same_identities
+            && identities.len() == other.identities.len()
+            && identities
+                .iter()
+                .zip(&other.identities)
+                .all(|(a, b)| a.same_listing(b))
             && *operations == other.operations
             && *decisions == other.decisions
             && *projection_generation == other.projection_generation

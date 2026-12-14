@@ -829,6 +829,10 @@ pub async fn connect_as(
             args.push(h.as_os_str());
         }
         args.extend(launcher::SERVICE_ARGS.iter().map(OsStr::new));
+        #[cfg(unix)]
+        let spawned =
+            launcher::spawn_detached_with(&exe, &args, crate::tui::winch::prepare_service)?;
+        #[cfg(windows)]
         let spawned = launcher::spawn_detached(&exe, &args)?;
         if let Ok(mut held) = slot.lock() {
             *held = Some(spawned);

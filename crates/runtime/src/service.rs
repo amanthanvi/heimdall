@@ -983,10 +983,10 @@ impl Service {
         // `context`, `inspect workspace` and the workspace decisions.
         operations.set_workspace_probe(Arc::new(crate::workspace_observe::RealWorkspaceProbe));
         // ⟨M03; ADR-0008 §17.25 item 19⟩ `inspect destinations`' D8 wording: the managed
-        // adapter's own (`connection_policy_report`), so the destination view and the
+        // adapter's own, so the destination view and the
         // ensure result say the same sentence. Without the managed wiring, none.
         if let Some(a) = managed_adapter {
-            operations.set_connection_wording(Arc::new(AdapterWording(a)));
+            operations.set_connection_wording(a);
         }
         let background = StopOnDrop(shutdown.child_token());
         let relay = EventRelay::spawn(&operations, background.0.clone());
@@ -2663,30 +2663,14 @@ struct StorePairSource {
 /// is still started only for a grant whose **own** effective policy is `owned_masters`
 /// (U7's `start_context`), checked when that master starts.
 fn pair_masters_enabled(
-    tx: &mut heimdall_store::Txn<'_>,
+    tx: &heimdall_store::Txn<'_>,
     environment: &EnvironmentId,
     pair: &heimdall_domain::scope::AccessPair,
 ) -> heimdall_store::Result<bool> {
-    let mut applicable = Vec::new();
-    for profile in tx.profiles()? {
-        // ⟨M05⟩ P's ordinary aliases are environment-level: personal policies only
-        // (ADR-0011 §5.2, §10 item 1).
-        for p in
-            heimdall_app::policy_context::environment_level_policies(tx, &profile.id, environment)?
-        {
-            if p.scope.pairs.contains(pair) {
-                applicable.push(p.connection);
-            }
-        }
-    }
-    let Some((first, rest)) = applicable.split_first() else {
-        return Ok(false);
-    };
-    Ok(
-        heimdall_domain::connection::effective_connection_policy(Some(*first), rest, None)
-            .multiplexing
-            == heimdall_contract::managed::MultiplexingMode::OwnedMasters,
-    )
+    let policies = heimdall_app::policy_context::pair_connection_policies(tx, environment, [pair])?;
+    Ok(policies.get(pair).is_some_and(|policy| {
+        policy.multiplexing == heimdall_contract::managed::MultiplexingMode::OwnedMasters
+    }))
 }
 
 impl heimdall_localenv::projection::ManagedPairSource for StorePairSource {
@@ -2700,7 +2684,7 @@ impl heimdall_localenv::projection::ManagedPairSource for StorePairSource {
         };
         let (preference, masters) = self
             .store
-            .transaction(|tx| {
+            .read(|tx| {
                 let preference = tx.pair_preference(&pair)?;
                 let masters = match &preference {
                     Some(p) if p.mechanism == PreferredMechanism::ManagedCertificate => {
@@ -2787,7 +2771,7 @@ impl heimdall_localenv::projection::ManagedPairSource for StorePairSource {
             account: alias.account.clone(),
         };
         self.store
-            .transaction(|tx| tx.pair_preference(&pair))
+            .read(|tx| tx.pair_preference(&pair))
             .map(|p| {
                 p.is_some_and(|p| {
                     p.projection == heimdall_domain::enrollment::ProjectionStatus::Pending
@@ -2817,20 +2801,6 @@ pub fn store_pair_source(
         state_dir,
         runtime_dir,
     })
-}
-
-/// ⟨§17.25 item 19⟩ The runtime's [`heimdall_app::operations::ConnectionWording`]: the
-/// managed adapter's report for the alias (its observed selection, D8 wording).
-struct AdapterWording(Arc<ManagedCertificateAdapter>);
-
-impl heimdall_app::operations::ConnectionWording for AdapterWording {
-    fn report(
-        &self,
-        alias: &str,
-        policy: &heimdall_contract::managed::ConnectionPolicy,
-    ) -> Option<heimdall_contract::managed::ConnectionPolicyReport> {
-        Some(self.0.connection_policy_report(alias, policy))
-    }
 }
 
 /// ⟨M04, the Windows readiness failures⟩ The start's phases, timed: each mark is the time
@@ -3098,7 +3068,7 @@ mod sources {
             match self
                 .inner
                 .store()
-                .transaction(|tx| tx.projection_record(&environment))
+                .read(|tx| tx.projection_record(&environment))
             {
                 Ok(Some(record)) => writer.observe(&record, aliases),
                 _ => Vec::new(),
@@ -4392,6 +4362,68 @@ mod pair_source_tests {
             None,
             "a policy that does not cover the pair does not enable it"
         );
+    }
+
+    #[test]
+    fn connection_settings_are_scoped_to_current_profiles_environment_and_account() {
+        use MultiplexingMode::{Disabled, OwnedMasters};
+        use heimdall_app::policy_context::pair_connection_policies;
+        use heimdall_contract::ids::WorkspaceId;
+
+        let store = store(&[
+            ("dev", OwnedMasters, true),
+            ("ops", Disabled, true),
+            ("project", Disabled, true),
+            ("away", Disabled, true),
+            ("removed", Disabled, true),
+        ]);
+        let admin = AccessPair {
+            account: AccountName::parse("admin").unwrap(),
+            ..pair()
+        };
+        store
+            .transaction(|tx| {
+                for mut p in tx.policies()? {
+                    match p.profile.as_str() {
+                        "dev" => {
+                            p.scope.pairs.insert(admin.clone());
+                            p.connection.existing = ExistingConnectionsMode::Strict;
+                        }
+                        "ops" => {
+                            p.scope.pairs = [admin.clone()].into_iter().collect();
+                            p.pause = PauseState::Paused { since: t0() };
+                        }
+                        "project" => p.workspace = Some(WorkspaceId::from_random_bytes([1; 16])),
+                        "away" => {
+                            p.environments = [EnvironmentId::from_random_bytes([2; 16])]
+                                .into_iter()
+                                .collect()
+                        }
+                        "removed" => {
+                            tx.remove_profile(&p.profile)?;
+                            continue;
+                        }
+                        _ => unreachable!(),
+                    }
+                    p.revision = PolicyRevision(2);
+                    tx.upsert_policy(&p, false)?;
+                }
+                Ok(())
+            })
+            .unwrap();
+        let settings = store
+            .read(|tx| pair_connection_policies(tx, &env(), [&pair(), &admin]))
+            .unwrap();
+        assert_eq!(settings[&pair()].multiplexing, OwnedMasters);
+        // Even a paused policy can narrow the other account. Neither policy
+        // alone supplies both of the strictest settings.
+        assert_eq!(settings[&admin].existing, ExistingConnectionsMode::Strict);
+        assert_eq!(settings[&admin].multiplexing, Disabled);
+        let page = store
+            .read(|tx| pair_connection_policies(tx, &env(), [&pair()]))
+            .unwrap();
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[&pair()], settings[&pair()]);
     }
 
     /// The same source with a path past the socket limit (`mux_path_too_long`, D8 item

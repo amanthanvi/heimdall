@@ -299,6 +299,7 @@ pub fn observe_as(
     // ADR-0007 §12.25 item 2 (T02): the account database, never the environment
     // (`observe_under`), and never an empty name (§12.28 item 3).
     let local_user = local_user.filter(|n| !n.is_empty());
+    let mut set = ConfigSet::new();
     aliases
         .iter()
         .map(|alias| {
@@ -309,7 +310,7 @@ pub fn observe_as(
                 client_version,
                 invocation: invocation.clone(),
             };
-            let mut set = ConfigSet::new();
+            set.begin_evaluation();
             let evaluation = evaluate(&mut set, &source, &roots, &query, &limits);
             let is_managed = managed.contains(&alias.as_str());
             let behavior = behavior_of(&evaluation, config);

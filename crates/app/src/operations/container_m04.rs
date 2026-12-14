@@ -155,7 +155,7 @@ fn state_view(s: ManagedState) -> EnvironmentState {
 /// # Errors
 /// A store error (the WSL distribution record lookup).
 pub fn environment_view(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     row: &ManagedEnvironment,
     directory: Option<&std::path::Path>,
 ) -> heimdall_store::Result<EnvironmentView> {
@@ -219,7 +219,7 @@ pub fn environment_view(
 /// # Errors
 /// A store error.
 pub fn environments_view(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     own: &EnvironmentId,
     directory_of: &dyn Fn(&str) -> Option<PathBuf>,
 ) -> heimdall_store::Result<EnvironmentsView> {
@@ -251,7 +251,7 @@ pub fn environments_view(
 /// # Errors
 /// A store error.
 pub(super) fn environments_view_of(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     own: &EnvironmentId,
     directory_of: &dyn Fn(&str) -> Option<PathBuf>,
     rows: &super::pages_m07::Rows,
@@ -271,17 +271,16 @@ pub(super) fn environments_view_of(
                 }
             }
             items.extend(keyset_map(
-                tx,
                 after,
                 *take,
-                |tx, after, take| tx.mode_a_distributions_after(after, take),
+                |after, take| tx.mode_a_distributions_after(after, take),
                 |rec| {
                     rec.namespace
                         .as_ref()
                         .map(|n| n.as_str().to_owned())
                         .unwrap_or_default()
                 },
-                |_, rec| Ok(mode_a_only_item(&rec)),
+                |rec| Ok(mode_a_only_item(&rec)),
             )?);
         }
         Rows::Pick { ids, .. } => {
@@ -309,7 +308,7 @@ pub(super) fn environments_view_of(
 }
 
 /// The view's native entry: this runtime's own environment.
-fn native_entry(tx: &mut Txn<'_>, own: &EnvironmentId) -> heimdall_store::Result<EnvironmentView> {
+fn native_entry(tx: &Txn<'_>, own: &EnvironmentId) -> heimdall_store::Result<EnvironmentView> {
     let label = tx.environment(own)?.and_then(|e| e.label);
     Ok(EnvironmentView::new(
         own.clone(),
@@ -322,7 +321,7 @@ fn native_entry(tx: &mut Txn<'_>, own: &EnvironmentId) -> heimdall_store::Result
 
 /// A managed row's item, or `None` for a row another runtime manages.
 fn managed_item(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     own: &EnvironmentId,
     row: &ManagedEnvironment,
     directory_of: &dyn Fn(&str) -> Option<PathBuf>,

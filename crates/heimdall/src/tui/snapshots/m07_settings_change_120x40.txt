@@ -1,4 +1,4 @@
- 1 Overview  2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities [8 Settings] [!!] - s stop
+Heimdall  1 Overview  2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities [8 Settings] [!!]
 Default profile (a preference, never authority)
   [OK] Default profile: dev · this computer
 

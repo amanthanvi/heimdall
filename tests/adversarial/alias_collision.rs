@@ -91,6 +91,28 @@ impl Scratch {
         }
         // The system file names the managed alias too: it is not the user's, never compared.
         std::fs::write(s.system.join("ssh_config"), "Host alpha\n    Port 2222\n").unwrap();
+        // With umask 0002, new files and directories are group-writable. The writer
+        // refuses both (ADR-0007 §5.3, steps 1 and 2). Give the fixture private modes
+        // so the apply reaches the alias collision.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = |p: &std::path::Path, m: u32| {
+                std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
+            };
+            for d in [
+                s.home.join(".ssh"),
+                s.home.join(".ssh").join("conf.d"),
+                s.config_dir.clone(),
+                s.state_dir.clone(),
+            ] {
+                mode(&d, 0o700);
+            }
+            mode(&s.user_config(), 0o600);
+            for (rel, _) in files {
+                mode(&s.home.join(".ssh").join(rel), 0o600);
+            }
+        }
         s
     }
 

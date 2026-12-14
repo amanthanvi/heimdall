@@ -1,12 +1,12 @@
 [1 Overview] 1/8 [!!] Needs attention
-[┌Owner decision dec_ext1 (widen_polic┐
-R│Recorded 09:00:00Z (just now) ·     │
-S│expires 09:15:00Z (in 14 min)       │
-W│Exactly what approve applies to:    │
-H│Review: more access for a workspace │
-A│you already trust                   │
-L│Tab: deny · Esc: send nothing       │
->│Approve? Type yes to confirm [y/N]: │
- │_                                   │s
+ ┌Owner decision dec_ext1 (widen_polic┐
+ │Recorded 09:00:00Z (just now) ·     │
+ │expires 09:15:00Z (in 14 min)       │
+ │Exactly what approve applies to:    │
+ │Review: more access for a workspace │
+ │you already trust                   │
+ │Tab: deny · Esc: send nothing       │
+ │Approve? Type yes to confirm [y/N]: │
+ │_                                   │
  └ 21 more rows below (PgDn, End) ────┘
 Read every row: PgDn/PgUp · Esc cancel

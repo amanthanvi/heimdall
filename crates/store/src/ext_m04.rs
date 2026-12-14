@@ -62,10 +62,7 @@ impl Txn<'_> {
     }
 
     /// One managed environment's row, whatever its state.
-    pub fn managed_environment(
-        &mut self,
-        id: &EnvironmentId,
-    ) -> Result<Option<ManagedEnvironment>> {
+    pub fn managed_environment(&self, id: &EnvironmentId) -> Result<Option<ManagedEnvironment>> {
         self.one_doc(
             "SELECT record_json FROM managed_environments WHERE environment_id = ?1",
             [id.as_str()],
@@ -73,7 +70,7 @@ impl Txn<'_> {
     }
 
     /// Every managed environment row (any state), ordered by ID.
-    pub fn managed_environments(&mut self) -> Result<Vec<ManagedEnvironment>> {
+    pub fn managed_environments(&self) -> Result<Vec<ManagedEnvironment>> {
         self.docs(
             "SELECT record_json FROM managed_environments ORDER BY environment_id",
             [],
@@ -143,7 +140,7 @@ impl Txn<'_> {
 
     /// The environments in this runtime's managed set: `own` first, then every row it
     /// controls in an in-set state, by ID.
-    pub fn managed_set(&mut self, own: &EnvironmentId) -> Result<Vec<EnvironmentId>> {
+    pub fn managed_set(&self, own: &EnvironmentId) -> Result<Vec<EnvironmentId>> {
         let mut out = vec![own.clone()];
         for row in self.managed_environments()? {
             if row.controller == *own && row.state.in_set() {
@@ -170,7 +167,7 @@ impl Txn<'_> {
 
     /// One WSL distribution record.
     pub fn wsl_distribution(
-        &mut self,
+        &self,
         guid: &DistributionGuid,
     ) -> Result<Option<WslDistributionRecord>> {
         self.one_doc(
@@ -180,7 +177,7 @@ impl Txn<'_> {
     }
 
     /// Every WSL distribution record, by GUID.
-    pub fn wsl_distributions(&mut self) -> Result<Vec<WslDistributionRecord>> {
+    pub fn wsl_distributions(&self) -> Result<Vec<WslDistributionRecord>> {
         self.docs(
             "SELECT record_json FROM wsl_distributions ORDER BY guid",
             [],

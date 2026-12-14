@@ -15,8 +15,8 @@
 //!   `read` on stdin, never crossterm's event source, which spins at full CPU on a
 //!   hung-up terminal. `POLLHUP`, end of file and `EIO` are a hang-up: the main loop
 //!   restores what it can and exits 129 at once.
-//! * Windows uses crossterm's console input (`ReadConsoleInput`) and raw mode, and the
-//!   console size; there is no `tput` fallback there.
+//! * Windows uses crossterm's console input (`ReadConsoleInput`) and size.
+//!   [`super::console`] enables resize events and restores the exact input mode.
 
 use std::io::{self, Write as _};
 #[cfg(unix)]
@@ -96,7 +96,7 @@ pub(crate) fn enter() -> io::Result<()> {
         tcsetattr(&stdin, OptionalActions::Now, &raw)?;
     }
     #[cfg(windows)]
-    ratatui::crossterm::terminal::enable_raw_mode()?;
+    super::console::enter()?;
     ACTIVE.store(true, Ordering::SeqCst);
     let mut out = io::stdout();
     execute!(
@@ -139,9 +139,7 @@ pub(crate) fn leave() {
         );
     }
     #[cfg(windows)]
-    {
-        let _ = ratatui::crossterm::terminal::disable_raw_mode();
-    }
+    super::console::leave();
 }
 
 /// The terminal size, without any fallback that runs a program.
@@ -168,6 +166,43 @@ pub(crate) fn size() -> io::Result<Size> {
     {
         let (width, height) = ratatui::crossterm::terminal::size()?;
         Ok(Size { width, height })
+    }
+}
+
+/// Unix only notifies the foreground job of its controlling terminal
+/// about resizes. Check both ends before entering raw mode and using input.
+#[cfg(unix)]
+pub(crate) fn foreground() -> Result<(), &'static str> {
+    let ours = rustix::process::getpgrp();
+    for group in [
+        rustix::termios::tcgetpgrp(io::stdin()),
+        rustix::termios::tcgetpgrp(io::stdout()),
+    ] {
+        match group {
+            Ok(g) if g == ours => {}
+            Err(rustix::io::Errno::NOTTY) => {
+                return Err(
+                    "the TUI needs its controlling terminal on stdin and stdout to receive resizes",
+                );
+            }
+            _ => return Err("the TUI needs to be the foreground job of its terminal (use fg)"),
+        }
+    }
+    Ok(())
+}
+
+/// Is input already waiting at a frame boundary? Ask the kernel directly.
+/// In particular a Windows key release or focus event can hide a queued
+/// Enter from a zero-timeout crossterm poll. Leave all records in order for
+/// the regular bounded input reader, including navigation and Ctrl-C.
+pub(crate) fn input_queued() -> io::Result<bool> {
+    #[cfg(unix)]
+    {
+        Ok(rustix::io::ioctl_fionread(io::stdin())? != 0)
+    }
+    #[cfg(windows)]
+    {
+        super::console::input_queued()
     }
 }
 
@@ -275,6 +310,7 @@ pub(crate) enum Input {
 #[cfg(unix)]
 pub(crate) struct Reader {
     decoder: super::keys::Decoder,
+    wake_closed: bool,
 }
 
 #[cfg(unix)]
@@ -284,6 +320,7 @@ impl Reader {
     pub(crate) fn new() -> Self {
         Self {
             decoder: super::keys::Decoder::new(),
+            wake_closed: false,
         }
     }
 
@@ -291,7 +328,11 @@ impl Reader {
     ///
     /// # Errors
     /// `poll` or `read` fails other than by a hang-up or an interruption.
-    pub(crate) fn next(&mut self, timeout: Duration) -> io::Result<Input> {
+    pub(crate) fn next(
+        &mut self,
+        timeout: Duration,
+        wake: &std::os::unix::net::UnixDatagram,
+    ) -> io::Result<Input> {
         use rustix::event::{PollFd, PollFlags, Timespec, poll};
         use rustix::io::Errno;
         let wait = if self.decoder.has_pending() {
@@ -304,8 +345,18 @@ impl Reader {
             tv_sec: i64::try_from(wait.as_secs()).unwrap_or(1),
             tv_nsec: wait.subsec_nanos().into(),
         };
-        let mut fds = [PollFd::new(&stdin, PollFlags::IN)];
-        match poll(&mut fds, Some(&ts)) {
+        let mut fds = [
+            PollFd::new(&stdin, PollFlags::IN),
+            PollFd::new(wake, PollFlags::IN),
+        ];
+        // Resolve a pending Escape or split sequence on its original timer.
+        // Worker traffic must never keep restarting the 30 ms wait.
+        let count = if self.decoder.has_pending() || self.wake_closed {
+            1
+        } else {
+            2
+        };
+        match poll(&mut fds[..count], Some(&ts)) {
             Ok(0) => {
                 return Ok(if self.decoder.has_pending() {
                     Input::Keys(self.decoder.flush())
@@ -317,9 +368,19 @@ impl Reader {
             Err(Errno::INTR) => return Ok(Input::Idle),
             Err(e) => return Err(e.into()),
         }
+        let closed = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
         let revents = fds[0].revents();
-        if revents.intersects(PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL) {
+        if revents.intersects(closed) {
             return Ok(Input::Hangup);
+        }
+        // A dead worker must not turn the input loop into a busy poll. The
+        // event queue reports the disconnect and the user can still quit.
+        self.wake_closed |= fds[1].revents().intersects(closed);
+        if fds[1].revents().contains(PollFlags::IN) {
+            let _ = wake.recv(&mut [0]);
+        }
+        if !revents.contains(PollFlags::IN) {
+            return Ok(Input::Idle);
         }
         let mut buf = [0u8; 1024];
         match rustix::io::read(&stdin, &mut buf) {

@@ -1,12 +1,12 @@
 [3 Profiles] 3/8 [!!] Needs attention
 [!!] not read: profile list
-0 total · / to search (never probes)
+Catalog not read
 [!!] profile listing failed
   INTERNAL_ERROR
   response exceeds the frame limit
-  nothing listed yet: no read has succee
+  nothing listed yet · no good read
 
 
 
 
-/ search · Enter open · ? help · q quit
+/ search · ? help · q quit

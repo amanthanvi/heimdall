@@ -180,7 +180,7 @@ impl TxnGate {
     }
 
     /// Observe and assess inside `txn` (reads only).
-    fn assess(&self, txn: &mut Txn<'_>) -> heimdall_store::Result<Assessment> {
+    fn assess(&self, txn: &Txn<'_>) -> heimdall_store::Result<Assessment> {
         let previous = txn.runtime_anchor()?;
         let high_water = txn.high_water_mark()?;
         let now = self.clock.observe();
@@ -498,7 +498,7 @@ impl TimeGate {
 
     /// Last assessment without persisting anything (for `inspect` and warnings).
     pub async fn peek(&self) -> Result<TimeStatus, OpError> {
-        self.blocking(|p| Ok(p.store.transaction(|txn| p.gate.assess(txn))?.status))
+        self.blocking(|p| Ok(p.store.read(|txn| p.gate.assess(txn))?.status))
             .await
     }
 

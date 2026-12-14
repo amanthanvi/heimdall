@@ -1797,6 +1797,24 @@ pub(crate) enum Bare {
     Status,
 }
 
+/// Resolve the same explicit and bare TUI invocations as dispatch, before
+/// spawning the command thread that inherits the terminal signal mask.
+#[cfg(unix)]
+pub(crate) fn opens_tui(cli: &Cli) -> bool {
+    match &cli.command {
+        Some(Command::Tui) => true,
+        None => {
+            bare(
+                cli.json,
+                cli.non_interactive,
+                std::io::stdin().is_terminal(),
+                std::io::stdout().is_terminal(),
+            ) == Bare::Tui
+        }
+        Some(_) => false,
+    }
+}
+
 /// The reading of a bare `heimdall` for these flags and terminals.
 pub(crate) fn bare(json: bool, non_interactive: bool, stdin_tty: bool, stdout_tty: bool) -> Bare {
     if !json && !non_interactive && stdin_tty && stdout_tty {

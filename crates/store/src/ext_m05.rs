@@ -170,6 +170,27 @@ impl Txn<'_> {
         )
     }
 
+    /// Read at most the newest `limit` revisions, oldest first, and count the
+    /// whole history in this snapshot. Older documents need no decoding.
+    pub fn recent_policy_history(
+        &self,
+        policy: &PolicyId,
+        limit: usize,
+    ) -> Result<(Vec<PolicyHistoryEntry>, u64)> {
+        let limit = codec::int(u64::try_from(limit).unwrap_or(u64::MAX))?;
+        let mut entries = self.docs(
+            "SELECT record_json FROM policy_history WHERE policy_id = ?1
+             ORDER BY revision DESC LIMIT ?2",
+            rusqlite::params![policy.as_str(), limit],
+        )?;
+        entries.reverse();
+        let total = self
+            .tx
+            .prepare_cached("SELECT count(*) FROM policy_history WHERE policy_id = ?1")?
+            .query_row([policy.as_str()], |r| r.get(0))?;
+        Ok((entries, codec::uint(total)?))
+    }
+
     // --- decision cooldowns ---------------------------------------------------------
 
     /// Insert or replace a cooldown, by its key. Does not move the authority generation.
@@ -374,7 +395,7 @@ impl Txn<'_> {
     // --- ⟨M05 U2⟩ policies: listing and removal ----------------------------------------
 
     /// Every standing policy, by ID (`inspect policies`; the default-flag rule).
-    pub fn policies(&mut self) -> Result<Vec<StandingPolicy>> {
+    pub fn policies(&self) -> Result<Vec<StandingPolicy>> {
         self.docs("SELECT record_json FROM policies ORDER BY id", [])
     }
 
@@ -402,7 +423,7 @@ impl Txn<'_> {
     }
 
     /// A decision's basis, when one is recorded.
-    pub fn decision_basis(&mut self, id: &DecisionId) -> Result<Option<DecisionBasis>> {
+    pub fn decision_basis(&self, id: &DecisionId) -> Result<Option<DecisionBasis>> {
         self.meta(&basis_key(id))?
             .as_deref()
             .map(codec::parse_doc)
@@ -471,7 +492,7 @@ impl Txn<'_> {
     /// one is set. Read only by a new request that omits its profile; a binding never
     /// reads it (R-AU-03). A stored value that is not a profile ID is
     /// [`StoreError::Corrupt`].
-    pub fn default_profile(&mut self, environment: &EnvironmentId) -> Result<Option<ProfileId>> {
+    pub fn default_profile(&self, environment: &EnvironmentId) -> Result<Option<ProfileId>> {
         self.meta(&default_profile_key(environment))?
             .map(|v| {
                 ProfileId::parse(&v)

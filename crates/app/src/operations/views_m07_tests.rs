@@ -390,16 +390,23 @@ async fn with_preview_subjects_for_another_role_are_the_hand_built_literals() {
 struct FixedWording;
 
 impl crate::operations::ConnectionWording for FixedWording {
-    fn report(
+    fn reports(
         &self,
-        _alias: &str,
-        policy: &heimdall_contract::managed::ConnectionPolicy,
-    ) -> Option<heimdall_contract::managed::ConnectionPolicyReport> {
-        Some(heimdall_contract::managed::ConnectionPolicyReport {
-            existing: policy.existing,
-            multiplexing: policy.multiplexing,
-            wording: "fixture wording".to_owned(),
-        })
+        destinations: &[(String, heimdall_contract::managed::ConnectionPolicy)],
+    ) -> std::collections::HashMap<String, heimdall_contract::managed::ConnectionPolicyReport> {
+        destinations
+            .iter()
+            .map(|(alias, policy)| {
+                (
+                    alias.clone(),
+                    heimdall_contract::managed::ConnectionPolicyReport {
+                        existing: policy.existing,
+                        multiplexing: policy.multiplexing,
+                        wording: "fixture wording".to_owned(),
+                    },
+                )
+            })
+            .collect()
     }
 }
 

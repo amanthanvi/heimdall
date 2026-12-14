@@ -1,20 +1,20 @@
-[1 Overview] 2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities  8 Settings  [!!] - s stop
-[!!] ┌Owner decision dec_trust1 (trust_workspace)─────────────────────────────────────────────────────────────────┐
-Runti│Recorded 09:00:00Z (just now) · expires 09:15:00Z (in 14 min)                                               │
-Stati│Exactly what approve applies to:                                                                            │
-Works│Use dev access automatically for this project?                                                              │
-Envir│Work can continue while your desktop and password manager are locked, using your saved session limits.      │
-Acces│You can pause or remove access at any time.                                                                 │
-Deskt│                                                                                                            │
-Pause│Project label (written by the repository; quoted text only, it decides nothing):                            │
-> [!!│  "Example project"                                                                                         │
-  [!!│                                                                                                            │
-  [!!│Detail: what approving allows                                                                               │
-  [..│  Profile: dev (label "Development")                                                                        │
-  [ !│  Workspace: /work/example                                                                                  │
+Heimdall [1 Overview] 2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities  8 Settings  [!!]
+     ┌Owner decision dec_trust1 (trust_workspace)─────────────────────────────────────────────────────────────────┐
+     │Recorded 09:00:00Z (just now) · expires 09:15:00Z (in 14 min)                                               │
+     │Exactly what approve applies to:                                                                            │
+     │Use dev access automatically for this project?                                                              │
+     │Work can continue while your desktop and password manager are locked, using your saved session limits.      │
+     │You can pause or remove access at any time.                                                                 │
+     │                                                                                                            │
+     │Project label (written by the repository; quoted text only, it decides nothing):                            │
+     │  "Example project"                                                                                         │
+     │                                                                                                            │
+     │Detail: what approving allows                                                                               │
+     │  Profile: dev (label "Development")                                                                        │
+     │  Workspace: /work/example                                                                                  │
      │  Pairs (destination and account):                                                                          │
-  r r│    - alpha:fixture                                                                                         │
-  k k│  Environments:                                                                                             │
+     │    - alpha:fixture                                                                                         │
+     │  Environments:                                                                                             │
      │    - env_22222222222222222222222222222222                                                                  │
      │  Capabilities:                                                                                             │
      │    - SSH sign-in                                                                                           │

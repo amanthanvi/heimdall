@@ -279,7 +279,7 @@ impl Txn<'_> {
     // --- R1: time anchors, high-water mark, attended confirmation ----------------
 
     /// Persisted high-water mark (latest accepted wall time).
-    pub fn high_water_mark(&mut self) -> Result<Option<Timestamp>> {
+    pub fn high_water_mark(&self) -> Result<Option<Timestamp>> {
         self.meta(META_HIGH_WATER)?
             .as_deref()
             .map(codec::parse_ts)
@@ -301,7 +301,7 @@ impl Txn<'_> {
 
     /// The runtime's last accepted anchor (replaces the wave-1 `time_anchor`
     /// semantics; the old method keeps returning this record).
-    pub fn runtime_anchor(&mut self) -> Result<Option<TimeAnchor>> {
+    pub fn runtime_anchor(&self) -> Result<Option<TimeAnchor>> {
         self.meta(META_RUNTIME_ANCHOR)?
             .as_deref()
             .map(codec::parse_doc)
@@ -314,7 +314,7 @@ impl Txn<'_> {
     }
 
     /// A grant's persisted budget anchor.
-    pub fn grant_anchor(&mut self, grant: &GrantId) -> Result<Option<GrantAnchor>> {
+    pub fn grant_anchor(&self, grant: &GrantId) -> Result<Option<GrantAnchor>> {
         self.one_doc(
             "SELECT record_json FROM grant_anchors WHERE grant_id = ?1",
             [grant.as_str()],
@@ -356,7 +356,7 @@ impl Txn<'_> {
     ///
     /// The store does not know the current boot: it returns the latest stored
     /// confirmation and the caller compares its `boot_id`.
-    pub fn time_confirmation(&mut self) -> Result<Option<AttendedTimeConfirmation>> {
+    pub fn time_confirmation(&self) -> Result<Option<AttendedTimeConfirmation>> {
         self.meta(META_TIME_CONFIRMATION)?
             .as_deref()
             .map(codec::parse_doc)
@@ -511,7 +511,7 @@ impl Txn<'_> {
     }
 
     /// Load a decision.
-    pub fn decision(&mut self, id: &DecisionId) -> Result<Option<DecisionRecord>> {
+    pub fn decision(&self, id: &DecisionId) -> Result<Option<DecisionRecord>> {
         self.one_doc(
             "SELECT record_json FROM decisions WHERE id = ?1",
             [id.as_str()],
@@ -583,7 +583,7 @@ impl Txn<'_> {
     ///
     /// Oldest first; includes pending records past `expires_at` (the store reads no
     /// clock; completion refuses them).
-    pub fn pending_decisions(&mut self) -> Result<Vec<DecisionRecord>> {
+    pub fn pending_decisions(&self) -> Result<Vec<DecisionRecord>> {
         self.docs(
             "SELECT record_json FROM decisions WHERE state = ?1 ORDER BY created_at, id",
             [codec::enum_str(&DecisionState::Pending)?],
@@ -697,7 +697,7 @@ impl Txn<'_> {
     }
 
     /// Load a binding.
-    pub fn binding(&mut self, id: &BindingId) -> Result<Option<BindingRecord>> {
+    pub fn binding(&self, id: &BindingId) -> Result<Option<BindingRecord>> {
         self.one_doc(
             "SELECT record_json FROM bindings WHERE id = ?1",
             [id.as_str()],
@@ -831,7 +831,7 @@ impl Txn<'_> {
     }
 
     /// Current profile definition.
-    pub fn profile(&mut self, id: &ProfileId) -> Result<Option<ProfileDefinition>> {
+    pub fn profile(&self, id: &ProfileId) -> Result<Option<ProfileDefinition>> {
         self.one_doc(
             "SELECT record_json FROM profiles WHERE id = ?1",
             [id.as_str()],
@@ -840,7 +840,7 @@ impl Txn<'_> {
 
     /// ⟨M02⟩ ADR-0007 §12.24 item 1: every current profile definition, ordered by ID.
     /// Removed definitions are not listed; their pinned snapshots are not definitions.
-    pub fn profiles(&mut self) -> Result<Vec<ProfileDefinition>> {
+    pub fn profiles(&self) -> Result<Vec<ProfileDefinition>> {
         self.docs("SELECT record_json FROM profiles ORDER BY id", [])
     }
 
@@ -877,7 +877,7 @@ impl Txn<'_> {
 
     /// Pinned snapshot of a profile at a revision (immutable once written).
     pub fn profile_snapshot(
-        &mut self,
+        &self,
         id: &ProfileId,
         revision: u64,
     ) -> Result<Option<ProfileSnapshot>> {
@@ -906,7 +906,7 @@ impl Txn<'_> {
     }
 
     /// Load an environment record.
-    pub fn environment(&mut self, id: &EnvironmentId) -> Result<Option<EnvironmentRecord>> {
+    pub fn environment(&self, id: &EnvironmentId) -> Result<Option<EnvironmentRecord>> {
         self.one_doc(
             "SELECT record_json FROM environments WHERE id = ?1",
             [id.as_str()],
@@ -918,7 +918,7 @@ impl Txn<'_> {
     /// Ordered by policy ID; pause and cutoff are not filtered (the caller applies
     /// them).
     pub fn policies_for(
-        &mut self,
+        &self,
         profile: &ProfileId,
         environment: &EnvironmentId,
     ) -> Result<Vec<StandingPolicy>> {
@@ -1190,7 +1190,7 @@ impl Txn<'_> {
 
     /// The origin recorded with `grant` (`None` for a grant that predates schema
     /// version 4 with nothing to backfill from, and for a missing grant).
-    pub fn grant_origin(&mut self, grant: &GrantId) -> Result<Option<GrantOrigin>> {
+    pub fn grant_origin(&self, grant: &GrantId) -> Result<Option<GrantOrigin>> {
         let doc: Option<Option<String>> = self
             .tx
             .query_row(
@@ -1247,7 +1247,7 @@ impl Txn<'_> {
 
     /// Why `grant` is `degraded`, if a reason was recorded (never for a grant in
     /// another state).
-    pub fn grant_degradation(&mut self, grant: &GrantId) -> Result<Option<DegradedReason>> {
+    pub fn grant_degradation(&self, grant: &GrantId) -> Result<Option<DegradedReason>> {
         self.meta(&grant_degradation_key(grant))?
             .map(|s| codec::enum_parse(&s))
             .transpose()
@@ -1302,7 +1302,7 @@ impl Txn<'_> {
     }
 
     /// Every pending remote revocation record, ordered by root ID.
-    pub fn remote_revocations(&mut self) -> Result<Vec<PendingRemoteRevocation>> {
+    pub fn remote_revocations(&self) -> Result<Vec<PendingRemoteRevocation>> {
         self.meta_with_prefix(META_REMOTE_REVOCATION_PREFIX)?
             .iter()
             .map(|s| codec::parse_doc(s))
@@ -1372,7 +1372,7 @@ impl Txn<'_> {
     }
 
     /// ⟨r2.16⟩ Every cleanup intent, ordered by grant ID, then operation ID.
-    pub fn cleanup_intents(&mut self) -> Result<Vec<CleanupIntent>> {
+    pub fn cleanup_intents(&self) -> Result<Vec<CleanupIntent>> {
         self.meta_with_prefix(META_CLEANUP_INTENT_PREFIX)?
             .iter()
             .map(|s| codec::parse_doc(s))
@@ -1512,7 +1512,7 @@ impl Txn<'_> {
     }
 
     /// Receipts in order.
-    pub fn stage_receipts(&mut self, operation: &OperationId) -> Result<Vec<StageReceipt>> {
+    pub fn stage_receipts(&self, operation: &OperationId) -> Result<Vec<StageReceipt>> {
         self.docs(
             "SELECT record_json FROM stage_receipts WHERE operation_id = ?1 ORDER BY ordinal",
             [operation.as_str()],
@@ -1617,7 +1617,7 @@ impl Txn<'_> {
     /// Entries for a grant.
     ///
     /// Every state, in reservation order.
-    pub fn issuance_entries(&mut self, grant: &GrantId) -> Result<Vec<IssuanceEntry>> {
+    pub fn issuance_entries(&self, grant: &GrantId) -> Result<Vec<IssuanceEntry>> {
         self.docs(
             "SELECT record_json FROM issuance_log WHERE grant_id = ?1 ORDER BY reserved_at, id",
             [grant.as_str()],
@@ -1721,7 +1721,7 @@ impl Txn<'_> {
     /// by retention while unresolved.
     ///
     /// Oldest first.
-    pub fn unresolved_operations(&mut self) -> Result<Vec<OperationRecord>> {
+    pub fn unresolved_operations(&self) -> Result<Vec<OperationRecord>> {
         let sql = format!(
             "SELECT record_json FROM operations WHERE state IN ({}) ORDER BY created_at, id",
             sql_in_list(&operation_states(OperationState::is_unresolved))?
@@ -1956,7 +1956,7 @@ impl Txn<'_> {
     }
 
     /// One destination.
-    pub fn destination(&mut self, id: &DestinationId) -> Result<Option<DestinationRecord>> {
+    pub fn destination(&self, id: &DestinationId) -> Result<Option<DestinationRecord>> {
         self.one_doc(
             "SELECT record_json FROM destinations WHERE id = ?1",
             [id.as_str()],
@@ -1964,7 +1964,7 @@ impl Txn<'_> {
     }
 
     /// The destination holding `alias`, if any.
-    pub fn destination_by_alias(&mut self, alias: &str) -> Result<Option<DestinationRecord>> {
+    pub fn destination_by_alias(&self, alias: &str) -> Result<Option<DestinationRecord>> {
         self.one_doc(
             "SELECT record_json FROM destinations WHERE alias = ?1",
             [alias],
@@ -2004,7 +2004,7 @@ impl Txn<'_> {
     }
 
     /// Every destination, ordered by alias.
-    pub fn destinations(&mut self) -> Result<Vec<DestinationRecord>> {
+    pub fn destinations(&self) -> Result<Vec<DestinationRecord>> {
         self.docs(
             "SELECT record_json FROM destinations ORDER BY alias, id",
             [],
@@ -2060,7 +2060,7 @@ impl Txn<'_> {
     }
 
     /// One identity.
-    pub fn identity(&mut self, id: &IdentityId) -> Result<Option<IdentityRecord>> {
+    pub fn identity(&self, id: &IdentityId) -> Result<Option<IdentityRecord>> {
         self.one_doc(
             "SELECT record_json FROM identities WHERE id = ?1",
             [id.as_str()],
@@ -2076,7 +2076,7 @@ impl Txn<'_> {
     }
 
     /// Every identity, ordered by ID.
-    pub fn identities(&mut self) -> Result<Vec<IdentityRecord>> {
+    pub fn identities(&self) -> Result<Vec<IdentityRecord>> {
         self.docs("SELECT record_json FROM identities ORDER BY id", [])
     }
 
@@ -2107,7 +2107,7 @@ impl Txn<'_> {
     /// The declaration row of `identity`, whatever its state (expiry is computed by
     /// the reader, `heimdall_domain::catalog::eligibility`).
     pub fn interaction_declaration(
-        &mut self,
+        &self,
         identity: &IdentityId,
     ) -> Result<Option<InteractionDeclaration>> {
         self.one_doc(
@@ -2324,7 +2324,7 @@ impl Txn<'_> {
     /// The `config_projection` resources owned by the environment's projection,
     /// ordered by ID.
     pub fn projection_resources(
-        &mut self,
+        &self,
         environment: &EnvironmentId,
     ) -> Result<Vec<ManagedResource>> {
         let owner = codec::doc(&OwnerRef::Projection {
@@ -2424,7 +2424,7 @@ impl Txn<'_> {
 
     /// The environment's projection record, if an item was ever committed.
     pub fn projection_record(
-        &mut self,
+        &self,
         environment: &EnvironmentId,
     ) -> Result<Option<ProjectionRecord>> {
         self.one_doc(

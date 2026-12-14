@@ -1082,6 +1082,8 @@ async fn verification_entries_counted_in_pair_residual() {
     );
     let g = w.active_grant("r4-residual").await.grant_id;
     let grant_entry = w.ops.reserve_issuance(issuance(&g)).await.unwrap();
+    // A renewal under this grant still counts as one live grant in the listing.
+    w.ops.reserve_issuance(issuance(&g)).await.unwrap();
     assert_eq!(grant_entry.bounds.ca_fingerprint, Some(ca(53)));
     assert_eq!(
         w.ops.pair_residual(&h1(), Some(&ca(53))).await.unwrap(),
@@ -1147,6 +1149,54 @@ async fn verification_entries_counted_in_pair_residual() {
         w.ops.pair_residual(&h1(), Some(&ca(54))).await.unwrap(),
         None
     );
+
+    // The batched listing agrees with the single-pair check, also when
+    // certificates still count after the grant itself has ended.
+    use heimdall_contract::enrollment::EnrollmentsView;
+    use heimdall_contract::request::{InspectRequest, InspectSubject};
+    w.register_ca(54, CaState::Active);
+    w.seed_enrollment(&enrollment(54, 54, &h1(), EnrollmentState::Verified));
+    let other = pair("h2", "deploy");
+    w.seed_enrollment(&enrollment(55, 53, &other, EnrollmentState::Verified));
+    for ended in [false, true] {
+        if ended {
+            w.tx(|tx| {
+                let mut grant = tx.grant(&g)?.unwrap();
+                grant.state = GrantState::Expired;
+                tx.update_grant_state(&grant)
+            });
+        }
+        let data = ok(w
+            .ops
+            .inspect(
+                &unattended(),
+                InspectRequest {
+                    subject: InspectSubject::Enrollments,
+                    preview: None,
+                    cwd: None,
+                    redact: false,
+                    select: None,
+                    page: None,
+                    request_id: None,
+                },
+            )
+            .await)
+        .data;
+        let view: EnrollmentsView = serde_json::from_value(data).unwrap();
+        assert_eq!(view.enrollments.len(), 3);
+        for row in view.enrollments {
+            let same = row.enrollment_id == e.id;
+            assert_eq!(
+                row.pair_residual_until,
+                same.then_some(entry.bounds.valid_before)
+            );
+            if same && !ended {
+                assert_eq!(row.live_grants, std::slice::from_ref(&g));
+            } else {
+                assert!(row.live_grants.is_empty());
+            }
+        }
+    }
 }
 
 #[tokio::test]
