@@ -164,12 +164,15 @@ probe under `observed_result.measurements.slow_store`. Its `key_to_frame_slow_st
 row supplies `observed_result.checks.key_to_frame` (200 samples, zero errors, P95 ≤ 100 ms).
 
 The probe times three real-bus unlocks before restarting behind the relay. The baseline is
-the median of successful timings, including process start and the pseudo-terminal.
+the median of successful timings, including process start and the pseudo-terminal. The
+baseline and the samples' background unlocks are timed by the same helper
+(`slow-store-keys.py`'s `timed_unlock`) on one monotonic clock, `time.perf_counter`; the
+row's `control.clock` names it, and the analyzer requires it (C6R-03).
 `agent-delay.py --bus` logs connections and complete D-Bus method calls in `bus.requests`
 without payloads. Only calls count. The row's `control` brackets the measured keys after
 warm-up and before the background thread joins. It records `requests_before`,
 `requests_after`, `requests_delta`, `successful_unlocks`, `successful_unlock_ms`,
-`baseline_samples_ms`, `baseline_ms` and `delay_ms`. The full-loop `background_unlocks`
+`baseline_samples_ms`, `baseline_ms`, `delay_ms` and `clock`. The full-loop `background_unlocks`
 summary includes warm-up and teardown and is informational.
 
 Both collector and analyzer require a positive counter delta, at least one successful

@@ -198,15 +198,19 @@ if [ "$mode" = slow ]; then
         done
     }
     baseline=()
+    # C6R-03 (ruling 85): the baseline is timed by slow-store-keys.py's own timed_unlock, on the
+    # monotonic clock (time.perf_counter) that also times the samples' background unlocks.
+    fact unlock-clock time.perf_counter
     timed_unlock() { # timed_unlock LABEL: three unlocks, each timed end to end
-        local k t0 t1 rc code ms
+        local k rc code ms timing
         for k in 1 2 3; do
-            t0=$(date +%s%N)
-            python3 -I /src/tools/benchmarks/m08/pty-drive.py "$S/u.txt" 120 "[y/N]" yes -- "$HM" --json issuer unlock
-            rc=$?; t1=$(date +%s%N)
+            timing=$(python3 -I /src/tools/benchmarks/m08/slow-store-keys.py time-unlock --heimdall "$HM" --transcript "$S/u.txt")
+            rc=${timing%% *}; ms=${timing#* }
+            case "$rc:$ms" in
+                *[!0-9.:]*|:*|*:) rc=1; ms=0 ;;
+            esac
             code=$(jget "$S/u.txt" code)
-            ms=$(( (t1 - t0) / 1000000 ))
-            fact "unlock-$1-$k" "exit $rc, $code, $ms ms"
+            fact "unlock-$1-$k" "exit $rc, $code, $ms ms (perf_counter)"
             if [ "$1" = fast-bus ] && [ "$rc" -eq 0 ] && [ "$code" = OK ]; then
                 baseline+=("$ms")
             fi

@@ -12,6 +12,11 @@ each signature: a signature is in-memory work in the child.
 
 Usage: slow-store-keys.py --heimdall HM --out OUT --scratch DIR --delay-ms N [--samples N]
                           --request-log LOG --baseline-ms [MS ...]
+       slow-store-keys.py time-unlock --heimdall HM --transcript FILE
+         (one timed unlock, printed as "<exit> <ms>": the probe's fast-bus baseline)
+
+Every unlock, the baseline's and the samples', is timed by timed_unlock() with one monotonic
+clock, CLOCK (C6R-03, ruling 85). The row's control names it.
 """
 import argparse
 import json
@@ -23,6 +28,26 @@ import sys
 import time
 
 here = os.path.dirname(os.path.abspath(__file__))
+CLOCK = "time.perf_counter"
+
+
+def timed_unlock(heimdall, transcript):
+    """One `heimdall issuer unlock` on a pseudo-terminal, end to end: (milliseconds by CLOCK, exit)."""
+    t = time.perf_counter()
+    rc = subprocess.run([sys.executable, "-I", os.path.join(here, "pty-drive.py"), transcript, "120", "[y/N]", "yes",
+                         "--", heimdall, "--json", "issuer", "unlock"],
+                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    return (time.perf_counter() - t) * 1000, rc
+
+
+def time_unlock_main(argv):
+    p = argparse.ArgumentParser(prog="slow-store-keys.py time-unlock")
+    p.add_argument("--heimdall", required=True)
+    p.add_argument("--transcript", required=True)
+    a = p.parse_args(argv)
+    ms, rc = timed_unlock(a.heimdall, a.transcript)
+    print(f"{rc} {ms:.3f}")
+    return 0
 
 
 def request_count(path):
@@ -40,7 +65,7 @@ def main():
     p.add_argument("--scratch", required=True)
     p.add_argument("--delay-ms", type=int, required=True)
     p.add_argument("--request-log", required=True)
-    p.add_argument("--baseline-ms", type=int, nargs="*", required=True)
+    p.add_argument("--baseline-ms", type=float, nargs="*", required=True)
     p.add_argument("--samples", type=int, default=200)
     a = p.parse_args()
     if a.samples < 1:
@@ -48,18 +73,14 @@ def main():
     g = runpy.run_path(os.path.join(here, "bench.py"))
     Bench = g["Bench"]
     proven = runpy.run_path(os.path.join(here, "analyze.py"))["slow_store_proven"]
-    control = {"delay_ms": a.delay_ms, "baseline_samples_ms": a.baseline_ms,
+    control = {"clock": CLOCK, "delay_ms": a.delay_ms, "baseline_samples_ms": a.baseline_ms,
                "baseline_ms": statistics.median(a.baseline_ms) if a.baseline_ms else None}
 
     class SlowStore(Bench):
         def background(self, stop, lat):
             while not stop.is_set():
-                tr = os.path.join(a.scratch, "bg-unlock.txt")
-                t = time.perf_counter()
-                rc = subprocess.run([sys.executable, "-I", os.path.join(here, "pty-drive.py"), tr, "120", "[y/N]", "yes",
-                                     "--", a.heimdall, "--json", "issuer", "unlock"],
-                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
-                lat.append(((time.perf_counter() - t) * 1000, rc == 0))
+                ms, rc = timed_unlock(a.heimdall, os.path.join(a.scratch, "bg-unlock.txt"))
+                lat.append((ms, rc == 0))
 
         def sample_boundary(self, when, lat):
             # Only completions during measured keys count. The full-loop summary below
@@ -97,4 +118,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["time-unlock"]:
+        sys.exit(time_unlock_main(sys.argv[2:]))
     sys.exit(main())

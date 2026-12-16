@@ -101,7 +101,9 @@ def slow_store_proven(control):
     delta = control.get("requests_delta")
     baseline, fast = control.get("baseline_ms"), control.get("baseline_samples_ms")
     count, slow = control.get("successful_unlocks"), control.get("successful_unlock_ms")
-    return (control.get("delay_ms") == budget["bus_delay_ms"]
+    # C6R-03 (ruling 85): the baseline and the samples are timed on one monotonic clock, named by the probe.
+    return (control.get("clock") == "time.perf_counter"
+            and control.get("delay_ms") == budget["bus_delay_ms"]
             and type(before) is int and type(after) is int and 0 <= before < after
             and type(delta) is int and delta == after - before
             and isinstance(fast, list) and 1 <= len(fast) <= 3 and all(nonnegative(ms) and ms > 0 for ms in fast)
@@ -403,7 +405,7 @@ def benchmark_self_test():
     for name, budget in LATENCY_BUDGETS.items():
         metrics[name] = {"p50_ms": budget["max_p95_ms"] / 2, "p95_ms": budget["max_p95_ms"],
                          "samples": budget["min_samples"], "errors": 0}
-    control = {"delay_ms": 50, "baseline_samples_ms": [55, 47, 50], "baseline_ms": 50,
+    control = {"clock": "time.perf_counter", "delay_ms": 50, "baseline_samples_ms": [55, 47, 50], "baseline_ms": 50,
                "requests_before": 8, "requests_after": 19, "requests_delta": 11,
                "successful_unlocks": 2, "successful_unlock_ms": [450, 500]}
     slow_row = {**metrics["key_to_frame"], "slow_provider": True, "control": control}
@@ -443,6 +445,8 @@ def benchmark_self_test():
             "no baseline": {"baseline_samples_ms": [], "baseline_ms": None},
             "inconsistent baseline": {"baseline_ms": 1},
             "wrong bus delay": {"delay_ms": 500},
+            "a baseline on another clock": {"clock": "date +%s%N"},
+            "no clock named": {"clock": None},
         }
         cases = [
             ("budget equality and proven slow work at ten times baseline", "pass", {"key_to_frame": "pass"}),
