@@ -39,14 +39,46 @@ const REFERENCED_BINDINGS: &str = "SELECT b.record_json, r.grant_id, r.binding
     FROM bindings b JOIN grant_references r ON r.binding = b.id AND r.grant_id = b.grant_id";
 const LIVE_BINDINGS: &str = "JOIN grants g ON g.id = r.grant_id AND g.is_live = 1";
 
+/// The bindings page (`live_grant_bindings_after`). ⟨W-INT.1⟩ WINT-R02: driven from
+/// `grant_references`' key, `(binding, grant_id)`: a released binding has dropped its
+/// reference, so the seek reads the bindings that still hold one, never the released
+/// history. `CROSS JOIN` keeps that table first. One reference per binding is its direct
+/// one (`r.grant_id = b.grant_id`), so `r.binding` is a unique, `b.id`-equal order.
+pub(crate) const LIVE_GRANT_BINDINGS_AFTER_SQL: &str = "SELECT b.record_json, r.grant_id, r.binding
+    FROM grant_references r
+    CROSS JOIN bindings b ON b.id = r.binding AND b.grant_id = r.grant_id
+    CROSS JOIN grants g ON g.id = r.grant_id AND g.is_live = 1
+    WHERE r.binding > ?1 ORDER BY r.binding LIMIT ?2";
+
+/// The grants page (`listed_grants_after`). ⟨W-INT.1⟩ WINT-R02: the live grants come from
+/// the live partial index (`grants_live_deadline`, as `live_grants()` reads them), so ended
+/// history is never scanned; the ended grants named as pending are added by their IDs. A
+/// pending ID that is still live is already in the first arm (`is_live = 0` in the second
+/// keeps each grant once). The result is in one ID order, as before.
+pub(crate) const LISTED_GRANTS_AFTER_SQL: &str = "SELECT record_json FROM (
+        SELECT id, record_json FROM grants INDEXED BY grants_live_deadline
+        WHERE is_live = 1 AND id > ?1
+        UNION ALL
+        SELECT id, record_json FROM grants
+        WHERE id IN (SELECT value FROM json_each(?2)) AND is_live = 0 AND id > ?1
+    ) ORDER BY id LIMIT ?3";
+
 impl Txn<'_> {
     fn binding_rows(
         &self,
         suffix: &str,
         params: impl rusqlite::Params,
     ) -> Result<Vec<BindingRecord>> {
-        let sql = format!("{REFERENCED_BINDINGS} {suffix}");
-        let mut stmt = self.tx.prepare_cached(&sql)?;
+        self.binding_rows_sql(&format!("{REFERENCED_BINDINGS} {suffix}"), params)
+    }
+
+    /// Rows of `(record_json, grant_id, binding)`, each a binding and its direct reference.
+    fn binding_rows_sql(
+        &self,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Vec<BindingRecord>> {
+        let mut stmt = self.tx.prepare_cached(sql)?;
         let mut rows = stmt.query(params)?;
         let mut out = Vec::new();
         while let Some(row) = rows.next()? {
@@ -88,8 +120,8 @@ impl Txn<'_> {
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<BindingRecord>> {
-        self.binding_rows(
-            &format!("{LIVE_BINDINGS} WHERE b.id > ?1 ORDER BY b.id LIMIT ?2"),
+        self.binding_rows_sql(
+            LIVE_GRANT_BINDINGS_AFTER_SQL,
             rusqlite::params![after.unwrap_or_default(), limit(take)?],
         )
     }
@@ -111,9 +143,7 @@ impl Txn<'_> {
         pending: &[GrantId],
     ) -> Result<Vec<GrantSnapshot>> {
         self.docs(
-            "SELECT record_json FROM grants WHERE id > ?1
-             AND (is_live = 1 OR id IN (SELECT value FROM json_each(?2)))
-             ORDER BY id LIMIT ?3",
+            LISTED_GRANTS_AFTER_SQL,
             rusqlite::params![
                 after.unwrap_or_default(),
                 codec::doc(pending)?,

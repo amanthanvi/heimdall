@@ -14,6 +14,10 @@ use heimdall_domain::time::Deadline;
 use rusqlite::StatementStatus::{Run, VmStep};
 
 use super::*;
+use ext_m07::{LISTED_GRANTS_AFTER_SQL, LIVE_GRANT_BINDINGS_AFTER_SQL};
+use heimdall_contract::ids::{BindingId, ProfileId, WorkId};
+use heimdall_domain::binding::{BindingRecord, BindingState};
+use heimdall_domain::principal::{CallerContext, ClientRole, PrincipalRef};
 use layout::stategen::{GenerationName, Operation, Plan, RealFs, StateDir};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -207,19 +211,69 @@ fn seed_history(store: &Store, from: u128, to: u128) {
     store
         .transaction(|tx| {
             for i in from..to {
-                tx.insert_grant(&snapshot(10 + i, Expired, now()))?;
+                let grant = snapshot(10 + i, Expired, now());
+                tx.insert_grant(&grant)?;
+                // ⟨W-INT.1⟩ WINT-R02: each ended grant leaves its released binding behind.
+                tx.insert_binding(&binding(10 + i, &grant.id, BindingState::Released))?;
             }
             Ok(())
         })
         .unwrap();
 }
 
-fn counted_read(
+/// A binding numbered `n` on `grant` (IDs sort by `n`).
+fn binding(n: u128, grant: &GrantId, state: BindingState) -> BindingRecord {
+    BindingRecord {
+        id: BindingId::from_random_bytes(n.to_be_bytes()),
+        environment: environment(),
+        grant: grant.clone(),
+        work_id: WorkId::parse(&format!("work-{n}")).unwrap(),
+        owner: CallerContext {
+            principal: PrincipalRef::UnixUser { uid: 501 },
+            role: ClientRole::LimitedConsumer,
+            remote_client: None,
+        },
+        profile: ProfileId::parse("ops").unwrap(),
+        profile_revision: 1,
+        scope: Scope::empty(),
+        mechanism: "fake_agent".into(),
+        parent: None,
+        created_at: "2026-11-24T00:00:00Z".parse().unwrap(),
+        released_at: (state == BindingState::Released)
+            .then(|| "2026-11-24T01:00:00Z".parse().unwrap()),
+        state,
+        request_id: None,
+    }
+}
+
+/// ⟨W-INT.1⟩ One active binding on each live grant, in ID order.
+fn seed_live_bindings(store: &Store, live: &[GrantSnapshot]) -> Vec<BindingRecord> {
+    let mut bindings: Vec<BindingRecord> = live
+        .iter()
+        .enumerate()
+        .map(|(i, g)| binding(1 + i as u128, &g.id, BindingState::Active))
+        .collect();
+    store
+        .transaction(|tx| {
+            for b in &bindings {
+                tx.insert_binding(b)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    bindings.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
+    bindings
+}
+
+/// The page size of the page reads (an `inspect` page and its look-ahead row).
+const PAGE: usize = 51;
+
+fn counted_read<T: PartialEq + std::fmt::Debug>(
     store: &Store,
     sql: &str,
     params: impl rusqlite::Params,
-    read: impl FnOnce(&mut Txn<'_>) -> Result<Vec<GrantSnapshot>>,
-    expected: &[GrantSnapshot],
+    read: impl FnOnce(&mut Txn<'_>) -> Result<Vec<T>>,
+    expected: &[T],
 ) -> DocReads {
     store
         .transaction(|tx| {
@@ -262,6 +316,71 @@ fn counted_due(store: &Store, deadline: Timestamp, expected: &[GrantSnapshot]) -
     )
 }
 
+/// ⟨W-INT.1⟩ WINT-R02: the first page of `inspect grants`, no pending IDs.
+fn counted_grants_page(store: &Store, expected: &[GrantSnapshot]) -> DocReads {
+    let none: &[GrantId] = &[];
+    counted_read(
+        store,
+        LISTED_GRANTS_AFTER_SQL,
+        rusqlite::params!["", codec::doc(none).unwrap(), PAGE as i64],
+        |tx| tx.listed_grants_after(None, PAGE, none),
+        expected,
+    )
+}
+
+/// ⟨W-INT.1⟩ WINT-R02: the first page of `inspect bindings`.
+fn counted_bindings_page(store: &Store, expected: &[BindingRecord]) -> DocReads {
+    counted_read(
+        store,
+        LIVE_GRANT_BINDINGS_AFTER_SQL,
+        rusqlite::params!["", PAGE as i64],
+        |tx| tx.live_grant_bindings_after(None, PAGE),
+        expected,
+    )
+}
+
+/// The live grants in ID order (a page's order).
+fn by_id(live: &[GrantSnapshot]) -> Vec<GrantSnapshot> {
+    let mut v = live.to_vec();
+    v.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
+    v
+}
+
+/// ⟨W-INT.1⟩ WINT-R02: the grants and bindings pages read the same rows and do the same
+/// VM work whatever the ended history, and a pending ended grant is still listed.
+#[test]
+fn grant_and_binding_pages_ignore_terminal_history() {
+    let store = Store::open_in_memory(Arc::new(NoFaults)).unwrap();
+    let live = seed_live(&store);
+    let bindings = seed_live_bindings(&store, &live);
+    let page = by_id(&live);
+    let grants_baseline = counted_grants_page(&store, &page);
+    let bindings_baseline = counted_bindings_page(&store, &bindings);
+    seed_history(&store, 0, 5_000);
+    assert_eq!(counted_grants_page(&store, &page), grants_baseline);
+    assert_eq!(counted_bindings_page(&store, &bindings), bindings_baseline);
+    // An ended grant with pending work is listed in ID order with the live ones, once,
+    // and a pending ID that is still live is not listed twice.
+    let ended = snapshot(10 + 2_500, Expired, now());
+    let pending = [ended.id.clone(), live[0].id.clone()];
+    let mut expected = by_id(&[live.clone(), vec![ended]].concat());
+    let listed = store
+        .transaction(|tx| tx.listed_grants_after(None, PAGE, &pending))
+        .unwrap();
+    assert_eq!(listed, expected);
+    // The keyset: after the second row, the rest.
+    let after = expected[1].id.to_string();
+    let rest = store
+        .transaction(|tx| tx.listed_grants_after(Some(&after), PAGE, &pending))
+        .unwrap();
+    assert_eq!(rest, expected.split_off(2));
+    let after = bindings[0].id.to_string();
+    let rest = store
+        .transaction(|tx| tx.live_grant_bindings_after(Some(&after), PAGE))
+        .unwrap();
+    assert_eq!(rest, bindings[1..]);
+}
+
 #[test]
 fn live_and_due_grant_read_work_ignores_terminal_history_and_future_deadlines() {
     let store = Store::open_in_memory(Arc::new(NoFaults)).unwrap();
@@ -289,11 +408,16 @@ fn grant_history_growth() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(&dir.path().join("grants.sqlite"), Arc::new(NoFaults)).unwrap();
     let live = seed_live(&store);
+    let bindings = seed_live_bindings(&store, &live);
+    let page = by_id(&live);
     let deadline = now();
     let due = |tx: &mut Txn<'_>| tx.grants_due(deadline);
+    let none: &[GrantId] = &[];
     let baseline = [
         counted_live(&store, &live),
         counted_due(&store, deadline, &live[..2]),
+        counted_grants_page(&store, &page),
+        counted_bindings_page(&store, &bindings),
     ];
     let mut history = 0;
     for terminal_rows in [0, 1_000, 10_000, 100_000] {
@@ -302,10 +426,13 @@ fn grant_history_growth() {
         let reads = [
             counted_live(&store, &live),
             counted_due(&store, deadline, &live[..2]),
+            counted_grants_page(&store, &page),
+            counted_bindings_page(&store, &bindings),
         ];
-        assert_eq!(reads, baseline);
         let mut live_ns = Vec::new();
         let mut due_ns = Vec::new();
+        let mut grants_page_ns = Vec::new();
+        let mut bindings_page_ns = Vec::new();
         for _ in 0..1_000 {
             let start = Instant::now();
             let result = store.transaction(|tx| tx.live_grants()).unwrap();
@@ -316,10 +443,29 @@ fn grant_history_growth() {
             let result = store.transaction(due).unwrap();
             due_ns.push(start.elapsed().as_nanos());
             assert_eq!(result.len(), 2);
+
+            let start = Instant::now();
+            let result = store
+                .transaction(|tx| tx.listed_grants_after(None, PAGE, none))
+                .unwrap();
+            grants_page_ns.push(start.elapsed().as_nanos());
+            assert_eq!(result.len(), live.len());
+
+            let start = Instant::now();
+            let result = store
+                .transaction(|tx| tx.live_grant_bindings_after(None, PAGE))
+                .unwrap();
+            bindings_page_ns.push(start.elapsed().as_nanos());
+            assert_eq!(result.len(), bindings.len());
         }
-        for ((operation, mut times), reads) in [("live_grants", live_ns), ("grants_due", due_ns)]
-            .into_iter()
-            .zip(reads)
+        for ((operation, mut times), reads) in [
+            ("live_grants", live_ns),
+            ("grants_due", due_ns),
+            ("listed_grants_after", grants_page_ns),
+            ("live_grant_bindings_after", bindings_page_ns),
+        ]
+        .into_iter()
+        .zip(&reads)
         {
             times.sort_unstable();
             println!(
@@ -336,5 +482,7 @@ fn grant_history_growth() {
                 })
             );
         }
+        // Printed first, so a growing read shows its numbers before it fails.
+        assert_eq!(reads, baseline, "{terminal_rows} terminal grants");
     }
 }

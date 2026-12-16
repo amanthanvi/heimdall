@@ -51,8 +51,10 @@ It adds 0, 1,000, 10,000 and 100,000 terminal grants while keeping three live
 grants, two of which are due. It samples 1,000 transactions per operation at
 each history size and emits JSON lines with p50 and p95 latency in nanoseconds,
 the number of documents read and the number of SQLite VM instructions per
-operation. Compare latency across sizes on the same machine. The workload
-asserts that the row and VM counts stay constant. Timing is reported separately
+operation. The operations are `live_grants`, `grants_due`, and (W-INT.1, WINT-R02)
+the first page of `inspect grants` (`listed_grants_after`) and of `inspect bindings`
+(`live_grant_bindings_after`); each ended grant leaves a released binding behind.
+Compare latency across sizes on the same machine. The workload asserts that the row and VM counts stay constant. Timing is reported separately
 because other activity on the machine can affect it. The longer release-build
 lifecycle soak runs separately.
 
