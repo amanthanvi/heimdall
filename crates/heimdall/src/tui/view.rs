@@ -3023,8 +3023,19 @@ fn decision_modal(app: &App, p: &DecisionPrompt, width: usize, theme: Theme) -> 
         }
     }
     content.push(plain(IMITATION_TEXT));
-    // What the owner confirms is the record itself, not its age.
-    let key = fingerprint(&[&d.id, &d.kind, &d.request.to_string()]);
+    // What the owner confirms is the record itself, not its age. ⟨C6 A1, WINT1-R02⟩ And
+    // every row drawn of it except the age line (the first): text the view adds from the
+    // catalog (profile and pair labels, the lock disclosure) changes the key, so rows read
+    // before a catalog poll replaced it are not counted as read after.
+    let request = d.request.to_string();
+    let rows: Vec<String> = content
+        .iter()
+        .skip(1)
+        .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
+        .collect();
+    let mut keyed: Vec<&str> = vec![&d.id, &d.kind, &request];
+    keyed.extend(rows.iter().map(String::as_str));
+    let key = fingerprint(&keyed);
     if let Some(command) = cli_only {
         let prompt = |input: &str| {
             vec![
@@ -5286,6 +5297,65 @@ mod tests {
             read_down(&mut app, 40, 12);
             assert!(confirmed(&mut app).is_some(), "{kind}: every row was read");
         }
+    }
+
+    /// A trust decision for the populated catalog's profile `dev`, opened as the modal.
+    fn trust_decision_open() -> App {
+        let mut app = populated();
+        app.catalog_mut()
+            .decisions
+            .push(crate::tui::m05::fixtures::trust_decision(
+                "dec_trust9",
+                "/scratch/repo",
+                None,
+                false,
+                true,
+            ));
+        app.modal = Some(Modal::Decision(crate::tui::model::DecisionPrompt {
+            id: "dec_trust9".to_owned(),
+            verdict: heimdall_contract::request::Verdict::Approve,
+            input: String::new(),
+            seen: Default::default(),
+        }));
+        app
+    }
+
+    /// ⟨C6 A1⟩ WINT1-R02: a catalog poll that changes text the decision shows (here the
+    /// profile's label, same length, so the rows keep their count) after every row was read
+    /// makes those rows unread: the yes is refused until they are read again.
+    #[test]
+    fn a_catalog_label_change_under_an_open_decision_is_read_again() {
+        use crate::tui::model::REFUSED_UNREAD;
+        let mut app = trust_decision_open();
+        read_down(&mut app, 40, 12);
+        let text = draw(&app, 40, 12).0.join("\n");
+        let total = reading(&app).drawn().unwrap().total;
+        app.catalog_mut().profiles[0].label = Some("Devel0pment".to_owned());
+        draw(&app, 40, 12);
+        assert_eq!(reading(&app).drawn().unwrap().total, total, "{text}");
+        assert_eq!(
+            confirmed(&mut app),
+            None,
+            "the new label was never on screen"
+        );
+        assert_eq!(app.status.as_deref(), Some(REFUSED_UNREAD));
+        press(&mut app, &[Key::Home]);
+        read_down(&mut app, 40, 12);
+        assert!(confirmed(&mut app).is_some(), "read again from the top");
+    }
+
+    /// ⟨C6 A1⟩ The decision's age line is not part of what was read: time passing does not
+    /// change the key, so a fully read decision stays read.
+    #[test]
+    fn the_age_line_alone_does_not_change_what_was_read() {
+        let mut app = trust_decision_open();
+        read_down(&mut app, 40, 12);
+        let before = reading(&app).drawn().unwrap();
+        app.set_now(crate::tui::model::tests::t("2026-11-03T09:02:00Z"));
+        draw(&app, 40, 12);
+        assert_eq!(reading(&app).drawn().unwrap().content, before.content);
+        assert!(reading(&app).all_shown());
+        assert!(confirmed(&mut app).is_some());
     }
 
     /// ⟨W-INT.1⟩ WINT-R01: rows read at one width are not rows read at another. The top
