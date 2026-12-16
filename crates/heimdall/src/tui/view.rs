@@ -2665,7 +2665,11 @@ fn render_confirm(
     if cut {
         seen.report(number, Shown::TooSmall);
     } else {
-        seen.reading.record(parts.key, rows.len(), viewport, scroll);
+        // ⟨W-INT.1⟩ WINT-R01: the rows are the content wrapped at this width. Rows read at
+        // another width are other rows, even when their count is the same, so the width
+        // is part of the key (as the Settings, destination and operation views key it).
+        let key = fingerprint(&[&parts.key.to_string(), &inner_width.to_string()]);
+        seen.reading.record(key, rows.len(), viewport, scroll);
         seen.report(number, Shown::Drawn);
     }
     if let Some(status) = confirm_status(seen, rows.len() > viewport, rows.len() - end, theme) {
@@ -5281,6 +5285,59 @@ mod tests {
             press(&mut app, &[Key::Home]);
             read_down(&mut app, 40, 12);
             assert!(confirmed(&mut app).is_some(), "{kind}: every row was read");
+        }
+    }
+
+    /// ⟨W-INT.1⟩ WINT-R01: rows read at one width are not rows read at another. The top
+    /// window at 40×12, then End, then a wider terminal that wraps the content into the
+    /// same number of rows: the rows counted as read were laid out at the old width, so
+    /// characters of the first entry (here `d-ho` of `prod-hosts`) were never on screen.
+    /// The yes is refused, and the border says to read from the top.
+    #[test]
+    fn a_widening_resize_does_not_carry_rows_read_at_the_old_width() {
+        use crate::tui::model::REFUSED_UNREAD;
+        let mut entries = vec!["~/.ssh/conf.d/xxxxxxxxxxxxxxxxxprod-hosts.conf:12".to_owned()];
+        entries.extend(inventory(15));
+        let mut app = authorization_with(&entries);
+        draw(&app, 40, 12);
+        press(&mut app, &[Key::End]);
+        draw(&app, 40, 12);
+        let rows = draw(&app, 44, 25).0;
+        assert_eq!(
+            confirmed(&mut app),
+            None,
+            "part of the entry was never shown"
+        );
+        assert_eq!(app.status.as_deref(), Some(REFUSED_UNREAD));
+        assert!(
+            rows.join("\n").contains("read from the top (Home)"),
+            "{rows:#?}"
+        );
+        // Read from the top at the new width: then it is accepted.
+        press(&mut app, &[Key::Home]);
+        read_down(&mut app, 44, 25);
+        assert!(
+            confirmed(&mut app).is_some(),
+            "every row was read at 44 columns"
+        );
+    }
+
+    /// ⟨W-INT.1⟩ WINT-R01, the owner decision: the top window at 57×12, End, then 58 to 61
+    /// columns at 25 rows. No `Decide` is sent while characters of the plan were never on
+    /// screen.
+    #[test]
+    fn a_widening_resize_does_not_send_a_decision_read_at_the_old_width() {
+        use crate::tui::model::REFUSED_UNREAD;
+        for w in 58..=61 {
+            // The apply decision: its plan digest is one long line.
+            let mut app = populated();
+            press(&mut app, &[Key::Char('4'), Key::Enter]);
+            draw(&app, 57, 12);
+            press(&mut app, &[Key::End]);
+            draw(&app, 57, 12);
+            draw(&app, w, 25);
+            assert_eq!(confirmed(&mut app), None, "{w}x25");
+            assert_eq!(app.status.as_deref(), Some(REFUSED_UNREAD), "{w}x25");
         }
     }
 

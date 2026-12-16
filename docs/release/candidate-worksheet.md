@@ -1207,3 +1207,15 @@ a separate action that needs the owner's authorization (plan §10.3; m08-plan §
 | A concise agent-use guide | `skills/heimdall/SKILL.md` (packaged, with a copy under `examples/`); the reference wrapper and harnesses under `examples/` |
 | Security-reporting route | `SECURITY.md` (packaged); `docs/operations/urgent-fix-disclosure.md` |
 | The short limitation statement | `docs/user/limitations.md` (packaged); the release notes' "Known limitations" and "Not run before this release" |
+
+**Addendum, 2026-12-16 (after the decision; W-INT.1, ruling 77): WINT-R01.** The W-INT review
+(the merge of main into this line) found a defect that rc.1 contains.
+- **What it is.** The decision, authorization and repair confirmations count rows as read under a key that leaves out
+  the wrap width. A jump to the end, then a widening resize that keeps the row count, can count every row as read
+  while up to one line's width difference of characters was never on screen. A `yes` typed after that resize acts.
+- **Where it is.** It is present in rc.1: tested commit T `34bd8f061f64fccc4d158eafaee02a196c829e66`, and so in the
+  archives at X+1. It is also in main's redesign and at the merge base.
+- **The fix** folds the width into the key, with two regression tests. It is on `m09/int-main` and goes into the next
+  candidate.
+- **Consequence for rc.1:** rc.1 must not be published without the fix. The decision above is unchanged in every
+  other respect. Nothing has been published.
