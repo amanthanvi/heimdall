@@ -1,0 +1,85 @@
+warning: function `provenance_only_registry_is_rewritten` is never used
+    --> crates/enroll/../../tests/integration/enroll_registry.rs:2334:12
+     |
+2334 |     pub fn provenance_only_registry_is_rewritten(t: &Target) {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `provenance_with_another_attribute_or_an_acl_refused` is never used
+    --> crates/enroll/../../tests/integration/enroll_registry.rs:2376:12
+     |
+2376 |     pub fn provenance_with_another_attribute_or_an_acl_refused(t: &Target) {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `directory_acl_behind_an_attribute_refused` is never used
+    --> crates/enroll/../../tests/integration/enroll_registry.rs:2406:12
+     |
+2406 |     pub fn directory_acl_behind_an_attribute_refused(t: &Target) {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `heimdall-enroll` (test "integration_enroll_registry") generated 3 warnings
+    Finished `native-test` profile [unoptimized] target(s) in 0.17s
+== cargo test -p heimdall --features iroh --test e2e_exit_m06_iroh --no-run (exit 0)
+warning: unreachable expression
+  --> third_party/netdev-0.47.0/src/net/ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+    Finished `native-test` profile [unoptimized] target(s) in 0.22s
+== cargo test -p heimdall-runtime --features iroh --test integration_transport_supervise_m06 --no-run (exit 0)
+warning: unreachable expression
+  --> third_party/netdev-0.47.0/src/net/ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+    Finished `native-test` profile [unoptimized] target(s) in 0.20s
+== cargo test -p heimdall-transport-iroh --features iroh --lib --no-run (exit 0)
+warning: unreachable expression
+  --> third_party/netdev-0.47.0/src/net/ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+    Finished `native-test` profile [unoptimized] target(s) in 0.17s
+e2e_consumer_m03 sha256: 2e184d5a8f878ab6834bdfc8748841758b59f6dfbfe66bd174f99fb03717e1dd
+e2e_deadline_m03 sha256: d80dbb37dd5ba45439e66a9bdd4549390198af119571edae07a9a4aa5b879033
+e2e_exit_m03 sha256: bec3700db352c1f41e4a19a7b5741b5cee607f1c51cac094cc6a65b4162987cd
+e2e_managed_m03 sha256: 60a8fa230684d0112b0684260cfbc4fd451f64b2f4c999db623ff3968366b56f
+heimdall (CLI for the e2e suites, HEIMDALL_E2E_BIN) sha256: 83375b42523a3ef3c93058ad00a4098bd8493a6a9acbbe61797e715dc1c35786
+hm-fixture-hook (HM_FIXTURE_HOOK) sha256: 8e3d2686b1a0b4837029a602d47b7bb27ed12bd49fdecdb25947bae5bc5911b9
+hm-pinned-ssh (the debug pinned-client wrapper) sha256: 49c357eba5ffb44d95e7310d8acbe9198a1e1c403c8c592d86da03a44938ec39
+heimdall (iroh feature; HEIMDALL_E2E_BIN for the targets that require it) sha256: 26b43765c7c89fc2bef9c75eef6a7d1aa3a5cd1c03536ec04ab18c85cf3bc069
+toolchain: rustc 1.99.1 (58cf8f9c3 2026-10-13); zig 0.17.1; target x86_64-unknown-linux-gnu (glibc floor 2.31)

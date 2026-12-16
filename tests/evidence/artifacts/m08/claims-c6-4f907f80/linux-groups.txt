@@ -1,0 +1,15 @@
+exit 0: ssh -n <linuxhost> df -Pk $HOME before group g1: 6795308 KiB free (stop line 4194304 KiB)
+exit 101: HM_ONLY=<the 7 targets of group g1> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-g1 <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after group g1: 6804908 KiB free (start 6795308 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before group g2: 6804908 KiB free (stop line 4194304 KiB)
+exit 7: HM_ONLY=<the 9 targets of group g2> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-g2 <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after group g2: 6804896 KiB free (start 6804908 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before group g3: 6804872 KiB free (stop line 4194304 KiB)
+exit 0: HM_ONLY=<the 4 targets of group g3> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-g3 <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after group g3: 6804676 KiB free (start 6804872 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before group g2a: 6804644 KiB free (stop line 4194304 KiB)
+exit 0: HM_ONLY=<the 4 targets of group g2a> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-g2a <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after group g2a: 6804516 KiB free (start 6804644 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before group g2b: 6804516 KiB free (stop line 4194304 KiB)
+exit 101: HM_ONLY=<the 5 targets of group g2b> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-g2b <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after group g2b: 6804300 KiB free (start 6804516 KiB)

@@ -677,6 +677,27 @@ BY_CONSTRUCTION = {
                         "exit, 0 if all passed)": 101},
         },
     },
+    "4f907f8046ae4686ca075a2ae82d67a86b549e64": {
+        "ruling": "2026-12-16 (ruling 84): P's gate red by construction; T2's gate is the gate of record",
+        "cause": ("P compiles SIGNER_BUILD 1.0.0-rc.2 while the table names 1.0.0-rc.1, "
+                  "so no claim applies and the product correctly reports Unknown"),
+        "tests": {
+            "heimdall_domain-unit": ["claims::tests::real_table_applies_only_within_its_ranges"],
+            "integration_managed_adapter": [
+                "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
+                "report_with_the_real_claim_table_reports_verified_with_record",
+                "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host",
+            ],
+        },
+        "commands": {
+            "macos": {"bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; "
+                      "inherited agent, Git and Heimdall variables unset)": 1},
+            "linux": {"remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing "
+                      "binary's exit, 0 if all passed)": 101},
+            "windows": {"every test binary natively, each under its timeout (overall exit = last failing binary's "
+                        "exit, 0 if all passed)": 101},
+        },
+    },
 }
 BY_CONSTRUCTION_KEYS = {"build_commit", "ruling", "cause", "tests", "platforms"}
 # libtest exits 101 when a test fails; check.sh then exits 1, with `test` (cargo test, 101) and

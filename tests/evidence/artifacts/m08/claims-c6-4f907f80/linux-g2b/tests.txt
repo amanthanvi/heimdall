@@ -1,0 +1,508 @@
+### integration_issuer_store
+
+running 31 tests
+test bundle_lists_cas_enrollments_markers_and_instructions ... ok
+test bundle_redacts_hostnames ... ok
+test cli_store_item_deletion_deletes_exactly_the_named_locator ... ok
+test backup_out_existing_file_refused ... ok
+test backup_write_mismatch_stops_before_store ... ok
+test bundle_contains_no_private_material ... ok
+test crash_during_backup_write_leaves_no_store_item ... ok
+test crash_between_store_and_register_leaves_orphan_reported ... ok
+test linux::linux_no_session_bus_child ... ignored, child-mode entry of no_plaintext_when_store_unavailable, started by it
+test linux::linux_secret_service_child ... ignored, child-mode entry of linux_secret_service_round_trip_in_private_session, started by it
+test linux::linux_secret_service_round_trip_in_private_session ... ignored, needs dbus-run-session and gnome-keyring-daemon on the host; run with HM_SECRET_SERVICE_TESTS=1 cargo test -p heimdall-issuer --test integration_issuer_store -- --ignored linux::linux_secret_service_round_trip_in_private_session
+test linux::linux_secret_service_two_installations_child ... ignored, child-mode entry of linux_secret_service_two_installations_restore_and_retire_in_private_session, started by it
+test linux::linux_secret_service_two_installations_restore_and_retire_in_private_session ... ignored, needs dbus-run-session and gnome-keyring-daemon on the host; run with HM_SECRET_SERVICE_TESTS=1 cargo test -p heimdall-issuer --test integration_issuer_store -- --ignored linux::linux_secret_service_two_installations_restore_and_retire_in_private_session
+test no_plaintext_when_store_unavailable ... ok
+test crash_before_store_write_registers_nothing ... ok
+test init_denied_zeroizes_and_stores_nothing ... ok
+test registered_digest_is_the_written_backup ... ok
+test key_only_restore_reports_unbounded_unknown ... ok
+test replace_orphan_refuses_when_bundle_lists_live_enrollments_and_offers_restore ... ok
+test replace_orphan_deletes_exact_item_only ... ok
+test retire_refused_while_enrollment_not_final_or_abandoned ... ok
+test restore_requires_not_stolen_flag ... ok
+test retirement_deletes_only_the_recorded_item_when_two_installations_hold_the_same_ca ... ok
+test replace_orphan_without_bundle_requires_flag_and_typed_confirmation ... ok
+test scratch_store_round_trip ... ok
+test retire_deletes_store_item_and_issuer_zeroizes ... ok
+test uninstall_store_plan_keeps_item_while_enrollments_live ... ok
+test two_installations_restore_and_retire_on_a_shared_attribute_store ... ok
+test retire_resumes_after_crash_at_each_step ... ok
+test wrong_passphrase_restore_refused ... ok
+test rotate_begin_creates_pending_ca_with_its_backup ... ok
+
+successes:
+
+successes:
+    backup_out_existing_file_refused
+    backup_write_mismatch_stops_before_store
+    bundle_contains_no_private_material
+    bundle_lists_cas_enrollments_markers_and_instructions
+    bundle_redacts_hostnames
+    cli_store_item_deletion_deletes_exactly_the_named_locator
+    crash_before_store_write_registers_nothing
+    crash_between_store_and_register_leaves_orphan_reported
+    crash_during_backup_write_leaves_no_store_item
+    init_denied_zeroizes_and_stores_nothing
+    key_only_restore_reports_unbounded_unknown
+    no_plaintext_when_store_unavailable
+    registered_digest_is_the_written_backup
+    replace_orphan_deletes_exact_item_only
+    replace_orphan_refuses_when_bundle_lists_live_enrollments_and_offers_restore
+    replace_orphan_without_bundle_requires_flag_and_typed_confirmation
+    restore_requires_not_stolen_flag
+    retire_deletes_store_item_and_issuer_zeroizes
+    retire_refused_while_enrollment_not_final_or_abandoned
+    retire_resumes_after_crash_at_each_step
+    retirement_deletes_only_the_recorded_item_when_two_installations_hold_the_same_ca
+    rotate_begin_creates_pending_ca_with_its_backup
+    scratch_store_round_trip
+    two_installations_restore_and_retire_on_a_shared_attribute_store
+    uninstall_store_plan_keeps_item_while_enrollments_live
+    wrong_passphrase_restore_refused
+
+test result: ok. 26 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 10.25s
+
+### integration_issuer_store exit=0
+### integration_managed_adapter
+
+running 55 tests
+test aggregate_clock_is_the_weakest_now ... ok
+test binding_files_for_endpoint_agrees_with_connect_cmd ... ok
+test a_repeated_release_of_an_ended_managed_grant_runs_no_cleanup_again ... ok
+test activation_issues_one_certificate_per_pair_covering_grant ... ok
+test child_gets_own_key_endpoint_and_subset_certificates_bounded_by_parent ... ok
+test clearing_one_pair_keeps_the_other_pairs_listing ... ok
+test container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host ... FAILED
+test coverage_never_exceeds_the_shortest_certificate ... ok
+test evidence_invalidated_at_the_comparison_before_any_pass ... ok
+test early_removal_preview_names_grants_under_removed_ca ... ok
+test dropped_prepare_installs_nothing_after_drop ... ok
+test issuer_child::child_process_entry ... ok
+test expired_grant_never_reissued ... ok
+test managed_files_never_follow_a_planted_directory ... ok
+test issuer_unavailable_no_fallback_to_existing_identity ... ok
+test expiry_clears_slot_and_binding_files ... ok
+test managed_revoke_records_bounded_obligations_and_reaches_revoked ... ok
+test managed_revoke_with_stale_measurement_is_nominally_expired ... ok
+test mixed_mechanisms_refused ... ok
+test offline_until_beyond_bound_capability_unavailable ... ok
+test no_leftover_vault_slots_after_every_test ... ok
+test crash_at_each_prepare_step_recovers_per_table ... ok
+test pair_evidence_is_for_the_prepared_certificates_ca ... ok
+test real_claim_table_on_this_host_recorded ... ok
+test pair_not_enrolled_refused ... ok
+test preference_stays_managed_while_another_verified_ca_remains ... ok
+test projection_pending_refused_only_for_managed_only_minimums ... ok
+test reissue_never_from_process_files ... ok
+test reissue_after_process_restart_same_boot_restores_usability ... ok
+test reissue_refused_for_revoke_on_lock ... ok
+test reissue_waits_on_time_uncertain_until_confirmed ... ok
+test release_destroys_key_without_tombstone ... ok
+test renew_never_extends_deadline_or_pairs ... ok
+test removal_degrades_only_grants_under_removed_ca ... ok
+test report_for_local_managed_binding_with_empty_claim_table ... ok
+test report_with_fixture_claim_table_reports_verified_with_record ... ok
+test report_with_the_real_claim_table_reports_verified_with_record ... FAILED
+test residual_counts_reserved_and_published_excludes_voided ... ok
+test revoke_destroys_keys_under_exclusive_gate ... ok
+test revoke_cascades_to_children_destroying_their_keys ... ok
+test revoke_on_lock_grant_without_terms_never_reports_verified ... ok
+test revoke_result_lists_owned_connections_and_ordinary_note ... ok
+test slot_and_binding_files_are_generation_bound ... ok
+test revoke_with_unreachable_destination_reports_bounded_remote_effect ... ok
+test rotation_keeps_ensure_working_per_account ... ok
+test slow_server_clock_residual_bounded_by_measurement ... ok
+test slot_claim_and_clear_are_serialized ... ok
+test stale_approval_cannot_reactivate_after_revoke ... ok
+test stale_clear_never_unlists_the_current_binding ... ok
+test stale_generation_write_never_rolls_back_the_slot ... ok
+test timed_out_immediate_revoke_keeps_intent_and_retries ... ok
+test unattended_minimum_requires_claim_continue_and_no_interaction ... ok
+test unmeasured_residual_reported_nominally_expired_never_cleared ... ok
+test wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host ... FAILED
+test revoke_during_each_issuance_step ... ok
+
+successes:
+
+---- real_claim_table_on_this_host_recorded stdout ----
+m03 observation: real_claim_table linux x86_64 os_release=6.8.0-151-generic client=9.6p1 applicable=0 []
+
+
+successes:
+    a_repeated_release_of_an_ended_managed_grant_runs_no_cleanup_again
+    activation_issues_one_certificate_per_pair_covering_grant
+    aggregate_clock_is_the_weakest_now
+    binding_files_for_endpoint_agrees_with_connect_cmd
+    child_gets_own_key_endpoint_and_subset_certificates_bounded_by_parent
+    clearing_one_pair_keeps_the_other_pairs_listing
+    coverage_never_exceeds_the_shortest_certificate
+    crash_at_each_prepare_step_recovers_per_table
+    dropped_prepare_installs_nothing_after_drop
+    early_removal_preview_names_grants_under_removed_ca
+    evidence_invalidated_at_the_comparison_before_any_pass
+    expired_grant_never_reissued
+    expiry_clears_slot_and_binding_files
+    issuer_child::child_process_entry
+    issuer_unavailable_no_fallback_to_existing_identity
+    managed_files_never_follow_a_planted_directory
+    managed_revoke_records_bounded_obligations_and_reaches_revoked
+    managed_revoke_with_stale_measurement_is_nominally_expired
+    mixed_mechanisms_refused
+    no_leftover_vault_slots_after_every_test
+    offline_until_beyond_bound_capability_unavailable
+    pair_evidence_is_for_the_prepared_certificates_ca
+    pair_not_enrolled_refused
+    preference_stays_managed_while_another_verified_ca_remains
+    projection_pending_refused_only_for_managed_only_minimums
+    real_claim_table_on_this_host_recorded
+    reissue_after_process_restart_same_boot_restores_usability
+    reissue_never_from_process_files
+    reissue_refused_for_revoke_on_lock
+    reissue_waits_on_time_uncertain_until_confirmed
+    release_destroys_key_without_tombstone
+    removal_degrades_only_grants_under_removed_ca
+    renew_never_extends_deadline_or_pairs
+    report_for_local_managed_binding_with_empty_claim_table
+    report_with_fixture_claim_table_reports_verified_with_record
+    residual_counts_reserved_and_published_excludes_voided
+    revoke_cascades_to_children_destroying_their_keys
+    revoke_destroys_keys_under_exclusive_gate
+    revoke_during_each_issuance_step
+    revoke_on_lock_grant_without_terms_never_reports_verified
+    revoke_result_lists_owned_connections_and_ordinary_note
+    revoke_with_unreachable_destination_reports_bounded_remote_effect
+    rotation_keeps_ensure_working_per_account
+    slot_and_binding_files_are_generation_bound
+    slot_claim_and_clear_are_serialized
+    slow_server_clock_residual_bounded_by_measurement
+    stale_approval_cannot_reactivate_after_revoke
+    stale_clear_never_unlists_the_current_binding
+    stale_generation_write_never_rolls_back_the_slot
+    timed_out_immediate_revoke_keeps_intent_and_retries
+    unattended_minimum_requires_claim_continue_and_no_interaction
+    unmeasured_residual_reported_nominally_expired_never_cleared
+
+failures:
+
+---- container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host stdout ----
+
+thread 'container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host' (3825007) panicked at crates/adapters/../../tests/integration/managed_adapter.rs:2369:13:
+assertion `left == right` failed: the real table, ConnectionPolicy { existing: Strict, multiplexing: Disabled }
+  left: Unknown
+ right: Signer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- report_with_the_real_claim_table_reports_verified_with_record stdout ----
+
+thread 'report_with_the_real_claim_table_reports_verified_with_record' (3825143) panicked at crates/adapters/../../tests/integration/managed_adapter.rs:2179:5:
+assertion `left == right` failed
+  left: Unknown
+ right: Signer
+
+---- wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host stdout ----
+
+thread 'wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host' (3825213) panicked at crates/adapters/../../tests/integration/managed_adapter.rs:2369:13:
+assertion `left == right` failed: the real table, ConnectionPolicy { existing: Strict, multiplexing: Disabled }
+  left: Unknown
+ right: Signer
+
+
+failures:
+    container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host
+    report_with_the_real_claim_table_reports_verified_with_record
+    wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host
+
+test result: FAILED. 52 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.94s
+
+### integration_managed_adapter exit=101
+### integration_managed_signer
+
+running 40 tests
+test binding_endpoint_removed_by_generation ... ok
+test authorization_timeout_refuses ... ok
+test add_remove_lock_unlock_smartcard_extension_refused_on_real_signer ... ok
+test binding_endpoint_lists_only_its_grant ... ok
+test crash_after_install_makes_instance_lost_at_restart ... ok
+test deadline_crossed_between_capacity_and_release_check_refused ... ok
+test endpoint_refuses_other_principal_cross_account_linux ... ignored, blocked: B8 (a second Linux account on the <linuxhost>)
+test deadline_crossed_while_enqueue_blocked_nothing_released ... ok
+test endpoint_refuses_other_principal ... ok
+test environment_endpoint_requires_the_pairs_held_slot_in_the_store ... ok
+test environment_endpoint_lists_only_materialized_bindings ... ok
+test destroyed_key_makes_installed_certificate_unusable ... ok
+test forwarded_session_refused_without_agent_forwarding ... ok
+test fresh_login_through_environment_endpoint ... ok
+test no_signature_enqueued_after_revocation_acknowledged ... ok
+test precheck_before_mark_then_gate_after_mark_refused ... ok
+test release_check_refuses_when_mark_set_after_admission ... ok
+test sign_budget_overrun_expires_permit_nothing_released ... ok
+test sign_crossing_deadline_after_fresh_read_not_released ... ok
+test session_bind_observed_per_client ... ok
+test one_signature_per_login ... ok
+test sign_paused_after_precheck_then_revoke_is_refused ... ok
+test sign_paused_inside_gate_delays_revoke_and_is_enqueued_before_commit ... ok
+test signature_refused_after_tombstone_commit ... ok
+test signature_refused_after_deadline ... ok
+test signature_refused_for_mechanism_unavailable ... ok
+test signature_refused_for_revoke_on_lock_unless_unlocked ... ok
+test signature_refused_on_time_uncertain ... ok
+test signature_refused_when_wall_clock_steps_back_after_the_time_assessment ... ok
+test signer_holder_bounded_by_signing_holder_max ... ok
+test signer_overlapping_narrowings_countermodel_within_derived_bound ... ok
+test stuck_enqueue_is_cancelled_within_bound_and_revoke_proceeds ... ok
+test unix_endpoint_dirs_0700_sockets_0600 ... ok
+test signer_multi_root_countermodel_within_derived_bound ... ok
+test verification_endpoint_lists_k_verify_and_installs_two_certificates ... ok
+test verification_install_refuses_another_ca_or_another_pair ... ok
+test verification_session_opens_and_closes_its_operation_gate ... ok
+test verification_signature_refused_by_production_operations ... ok
+test identities_capped_at_64 ... ok
+test sign_during_revoke_is_linearized has been running for over 60 seconds
+test sign_during_revoke_is_linearized ... ok
+
+successes:
+
+---- session_bind_observed_per_client stdout ----
+m03 observation: session_bind client="OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024" exit=Some(0) sent=yes accepted=1 refused=0 signs_bound=1 signs_unbound=0
+
+
+successes:
+    add_remove_lock_unlock_smartcard_extension_refused_on_real_signer
+    authorization_timeout_refuses
+    binding_endpoint_lists_only_its_grant
+    binding_endpoint_removed_by_generation
+    crash_after_install_makes_instance_lost_at_restart
+    deadline_crossed_between_capacity_and_release_check_refused
+    deadline_crossed_while_enqueue_blocked_nothing_released
+    destroyed_key_makes_installed_certificate_unusable
+    endpoint_refuses_other_principal
+    environment_endpoint_lists_only_materialized_bindings
+    environment_endpoint_requires_the_pairs_held_slot_in_the_store
+    forwarded_session_refused_without_agent_forwarding
+    fresh_login_through_environment_endpoint
+    identities_capped_at_64
+    no_signature_enqueued_after_revocation_acknowledged
+    one_signature_per_login
+    precheck_before_mark_then_gate_after_mark_refused
+    release_check_refuses_when_mark_set_after_admission
+    session_bind_observed_per_client
+    sign_budget_overrun_expires_permit_nothing_released
+    sign_crossing_deadline_after_fresh_read_not_released
+    sign_during_revoke_is_linearized
+    sign_paused_after_precheck_then_revoke_is_refused
+    sign_paused_inside_gate_delays_revoke_and_is_enqueued_before_commit
+    signature_refused_after_deadline
+    signature_refused_after_tombstone_commit
+    signature_refused_for_mechanism_unavailable
+    signature_refused_for_revoke_on_lock_unless_unlocked
+    signature_refused_on_time_uncertain
+    signature_refused_when_wall_clock_steps_back_after_the_time_assessment
+    signer_holder_bounded_by_signing_holder_max
+    signer_multi_root_countermodel_within_derived_bound
+    signer_overlapping_narrowings_countermodel_within_derived_bound
+    stuck_enqueue_is_cancelled_within_bound_and_revoke_proceeds
+    unix_endpoint_dirs_0700_sockets_0600
+    verification_endpoint_lists_k_verify_and_installs_two_certificates
+    verification_install_refuses_another_ca_or_another_pair
+    verification_session_opens_and_closes_its_operation_gate
+    verification_signature_refused_by_production_operations
+
+test result: ok. 39 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 99.13s
+
+### integration_managed_signer exit=0
+### integration_projection_managed
+
+running 24 tests
+test a_native_route_without_an_approved_jump_key_is_not_ready ... ok
+test a_user_setting_that_defeats_the_pin_is_reported_and_the_helper_is_not_rendered ... ok
+test a_defeated_native_pin_is_reported_and_its_alias_is_omitted ... ok
+test a_pin_defeat_in_the_forward_only_jump_is_reported ... ok
+test an_existing_access_alias_with_routes_stays_native_and_the_preview_says_so ... ok
+test apply_preview_discloses_slot_free_ordinary_ssh ... ok
+test deadline_wording_follows_identity_selection ... ok
+test existing_access_aliases_render_byte_identical_to_m02 ... ok
+test an_unapproved_key_blocks_managed_credentials_but_leaves_fixed_identity_ready ... ok
+test an_undetermined_pin_setting_keeps_the_helper_and_the_plan_says_undetermined ... ok
+test identity_agent_references_follow_client_include_behaviour ... ok
+test inherited_identityfile_makes_selection_not_exclusive_and_noninteractive_refused ... ok
+test absent_slot_fails_closed ... ok
+test managed_selection_follows_identity_form ... ok
+test p_renders_managed_alias_with_slot_paths_and_control_none ... ok
+test p_renders_owned_master_control_path_when_enabled ... ok
+test projection_pending_until_setup_apply ... ok
+test route_helper_changes_only_the_alias_with_routes_and_shows_it_first ... ok
+test slot_paths_refuse_unsafe_destination_ids ... ok
+test windows_environment_pipe_renders_installation_token ... ok
+test ordinary_ssh_through_p_uses_environment_endpoint ... ok
+test writing_projection_config_without_state_dir_refused ... ok
+test git_scp_sftp_through_managed_alias ... ok
+test native_managed_host_pin_refuses_substitution_at_each_hop ... ok
+
+successes:
+
+successes:
+    a_defeated_native_pin_is_reported_and_its_alias_is_omitted
+    a_native_route_without_an_approved_jump_key_is_not_ready
+    a_pin_defeat_in_the_forward_only_jump_is_reported
+    a_user_setting_that_defeats_the_pin_is_reported_and_the_helper_is_not_rendered
+    absent_slot_fails_closed
+    an_existing_access_alias_with_routes_stays_native_and_the_preview_says_so
+    an_unapproved_key_blocks_managed_credentials_but_leaves_fixed_identity_ready
+    an_undetermined_pin_setting_keeps_the_helper_and_the_plan_says_undetermined
+    apply_preview_discloses_slot_free_ordinary_ssh
+    deadline_wording_follows_identity_selection
+    existing_access_aliases_render_byte_identical_to_m02
+    git_scp_sftp_through_managed_alias
+    identity_agent_references_follow_client_include_behaviour
+    inherited_identityfile_makes_selection_not_exclusive_and_noninteractive_refused
+    managed_selection_follows_identity_form
+    native_managed_host_pin_refuses_substitution_at_each_hop
+    ordinary_ssh_through_p_uses_environment_endpoint
+    p_renders_managed_alias_with_slot_paths_and_control_none
+    p_renders_owned_master_control_path_when_enabled
+    projection_pending_until_setup_apply
+    route_helper_changes_only_the_alias_with_routes_and_shows_it_first
+    slot_paths_refuse_unsafe_destination_ids
+    windows_environment_pipe_renders_installation_token
+    writing_projection_config_without_state_dir_refused
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.79s
+
+### integration_projection_managed exit=0
+### integration_runtime_m03
+
+running 61 tests
+test bounded_obligation_completes_after_measured_bound_on_safe_time ... ok
+test bounded_obligation_never_moves_on_uncertain_time ... ok
+test config_refuses_lock_behavior_and_registry_path ... ok
+test bounded_complete_only_record_removed ... ok
+test bounded_obligation_consumes_no_attempt ... ok
+test inspect_destinations_carries_pair_preference ... ok
+test installed_instances_become_lost_at_restart ... ok
+test issuer_crash::bind_endpoint_r3::existing_access_bind_result_unchanged_by_endpoint_wiring ... ok
+test capabilities_offered_after_activation ... ok
+test issuer_endpoint_kind_reserved_never_bound ... ok
+test kept_cleanup_intents_retried_with_bounded_jittered_backoff ... ok
+test issuer_crash::bind_endpoint_r3::managed_bind_result_names_live_binding_endpoint ... ok
+test issuer_crash::refused_activation_carries_issuer_store_reason ... ok
+test issuer_crash::issuer_crash_blocks_reissue_not_signing ... ok
+test lost_instance_grant_degraded_credential_reissue_pending ... ok
+test mixed_obligations_revoke_with_the_last_confirmation ... ok
+test procstat_comm_with_spaces_parentheses_and_newline ... ok
+test platform_start_time_uses_shared_parser_semantics_unchanged ... ok
+test round2::destination_reports_observe_bounded_groups_and_match_by_alias ... ok
+test round2::managed_report_selection_follows_alias_classification ... ok
+test nominally_expired_obligation_keeps_record_grant_still_revoked ... ok
+test pending_instances_destroyed_at_restart_entries_still_counted ... ok
+test retirement_resumes_at_start_from_each_state ... ok
+test round2::windows_pipe_token_stable_across_runtime_restart ... ok
+test setup_switch::r2f_r3::manual_mode_apply_counts_as_applied_with_diagnostic ... ok
+test setup_switch::r2f_r3::removed_destination_preference_returns_to_pending ... ok
+test setup_switch::r2f_r3::existing_preference_recorded_applied_when_its_rendering_commits ... ok
+test setup_switch::stale_preview_cannot_mark_pair_applied ... ok
+test step_and_reconcile_refused_for_non_owner_role ... ok
+test setup_switch::setup_rollback_or_existing_rendering_never_marks_managed_applied ... ok
+test umask_anchors::production_anchors_are_owner_only_under_umask_002 ... ok
+test umask_anchors::umask_child_entry ... ok
+test timed_out_remote_effect_intent_retried_after_backoff ... ok
+test setup_switch::r2f_r3::unchanged_apply_still_commits_generation_and_preference ... ok
+test w0_m03_requests_fail_closed_before_any_record ... ok
+test unmeasured_obligation_becomes_nominally_expired_never_cleared ... ok
+test setup_switch::setup_apply_managed_rendering_marks_only_that_pair_applied ... ok
+test w0_new_decision_kinds_refused_not_consumed ... ok
+test w0_revision_5_requests_fail_closed_before_any_record ... ok
+test w0_open_enrollment_operations_stay_unresolved_at_restart ... ok
+test wave4::a_forward_wall_step_past_a_cutoff_ends_its_grant_at_the_next_poll ... ok
+test wave4::a_preparing_grant_crossing_its_bound_after_the_tick_is_rechecked_and_ends ... ok
+test wave4::a_policy_cutoff_ends_its_grant_and_closes_its_connection_at_the_cutoff ... ok
+test wave4::connections_close_routed_for_owner_only_with_event ... ok
+test wave4::inspect_connections_lists_owned_rows_owner_only ... ok
+test w0_no_reachable_todo ... ok
+test wave4::ended_grant_held_slot_cleared_by_its_generation ... ok
+test wave4::released_binding_held_slot_cleared_after_grant_ends ... ok
+test wave4::runtime_start_without_ca_starts_no_issuer ... ok
+test wave4::runtime_start_order_issuer_before_listen ... ok
+test wave4::small_forward_wall_steps_past_a_cutoff_end_its_grant_at_the_next_poll ... ok
+test wave4::sweep_closes_ended_grants_connections_with_reason_once ... ok
+test wave4::service_stop_via_signal_fallback_still_zeroizes ... ok
+test wave4::shutdown_zeroizes_vault_and_stops_issuer ... ok
+test wave4::teardown_r3::dropped_started_service_stops_issuer_and_releases_vault ... ok
+test wave4::w4_issuer_child_entry ... ok
+test wave4::teardown_r3::failed_start_after_issuer_unwinds_and_stops_it ... ok
+test wave4::teardown_r3::failed_start_after_managed_start_unwinds_and_stops_issuer ... ok
+test wave5_r2::inspect_capabilities_reports_lock_behavior_disclosure_and_acknowledgement ... ok
+test wave5_r2::inspect_destinations_preference_connection_policy_uses_runtime_wording ... ok
+test wave4::a_slow_pass_never_runs_the_next_pass_straight_after_it ... ok
+
+successes:
+
+successes:
+    bounded_complete_only_record_removed
+    bounded_obligation_completes_after_measured_bound_on_safe_time
+    bounded_obligation_consumes_no_attempt
+    bounded_obligation_never_moves_on_uncertain_time
+    capabilities_offered_after_activation
+    config_refuses_lock_behavior_and_registry_path
+    inspect_destinations_carries_pair_preference
+    installed_instances_become_lost_at_restart
+    issuer_crash::bind_endpoint_r3::existing_access_bind_result_unchanged_by_endpoint_wiring
+    issuer_crash::bind_endpoint_r3::managed_bind_result_names_live_binding_endpoint
+    issuer_crash::issuer_crash_blocks_reissue_not_signing
+    issuer_crash::refused_activation_carries_issuer_store_reason
+    issuer_endpoint_kind_reserved_never_bound
+    kept_cleanup_intents_retried_with_bounded_jittered_backoff
+    lost_instance_grant_degraded_credential_reissue_pending
+    mixed_obligations_revoke_with_the_last_confirmation
+    nominally_expired_obligation_keeps_record_grant_still_revoked
+    pending_instances_destroyed_at_restart_entries_still_counted
+    platform_start_time_uses_shared_parser_semantics_unchanged
+    procstat_comm_with_spaces_parentheses_and_newline
+    retirement_resumes_at_start_from_each_state
+    round2::destination_reports_observe_bounded_groups_and_match_by_alias
+    round2::managed_report_selection_follows_alias_classification
+    round2::windows_pipe_token_stable_across_runtime_restart
+    setup_switch::r2f_r3::existing_preference_recorded_applied_when_its_rendering_commits
+    setup_switch::r2f_r3::manual_mode_apply_counts_as_applied_with_diagnostic
+    setup_switch::r2f_r3::removed_destination_preference_returns_to_pending
+    setup_switch::r2f_r3::unchanged_apply_still_commits_generation_and_preference
+    setup_switch::setup_apply_managed_rendering_marks_only_that_pair_applied
+    setup_switch::setup_rollback_or_existing_rendering_never_marks_managed_applied
+    setup_switch::stale_preview_cannot_mark_pair_applied
+    step_and_reconcile_refused_for_non_owner_role
+    timed_out_remote_effect_intent_retried_after_backoff
+    umask_anchors::production_anchors_are_owner_only_under_umask_002
+    umask_anchors::umask_child_entry
+    unmeasured_obligation_becomes_nominally_expired_never_cleared
+    w0_m03_requests_fail_closed_before_any_record
+    w0_new_decision_kinds_refused_not_consumed
+    w0_no_reachable_todo
+    w0_open_enrollment_operations_stay_unresolved_at_restart
+    w0_revision_5_requests_fail_closed_before_any_record
+    wave4::a_forward_wall_step_past_a_cutoff_ends_its_grant_at_the_next_poll
+    wave4::a_policy_cutoff_ends_its_grant_and_closes_its_connection_at_the_cutoff
+    wave4::a_preparing_grant_crossing_its_bound_after_the_tick_is_rechecked_and_ends
+    wave4::a_slow_pass_never_runs_the_next_pass_straight_after_it
+    wave4::connections_close_routed_for_owner_only_with_event
+    wave4::ended_grant_held_slot_cleared_by_its_generation
+    wave4::inspect_connections_lists_owned_rows_owner_only
+    wave4::released_binding_held_slot_cleared_after_grant_ends
+    wave4::runtime_start_order_issuer_before_listen
+    wave4::runtime_start_without_ca_starts_no_issuer
+    wave4::service_stop_via_signal_fallback_still_zeroizes
+    wave4::shutdown_zeroizes_vault_and_stops_issuer
+    wave4::small_forward_wall_steps_past_a_cutoff_end_its_grant_at_the_next_poll
+    wave4::sweep_closes_ended_grants_connections_with_reason_once
+    wave4::teardown_r3::dropped_started_service_stops_issuer_and_releases_vault
+    wave4::teardown_r3::failed_start_after_issuer_unwinds_and_stops_it
+    wave4::teardown_r3::failed_start_after_managed_start_unwinds_and_stops_issuer
+    wave4::w4_issuer_child_entry
+    wave5_r2::inspect_capabilities_reports_lock_behavior_disclosure_and_acknowledgement
+    wave5_r2::inspect_destinations_preference_connection_policy_uses_runtime_wording
+
+test result: ok. 61 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.90s
+
+### integration_runtime_m03 exit=0
+all-tests-exit=101

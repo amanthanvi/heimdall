@@ -1,0 +1,175 @@
+{
+  "$comment": "C6 P+1 (rulings 84 and 86): the claims runs at P 4f907f80 (1.0.0-rc.2, the code freeze) imported into tests/evidence/m08-claims-a07-a23.json (case M08-CLAIMS) by tests/native/m08/m08-evidence.py --write. Identity fields filled by tests/native/m06/fill-run-facts.py at P. Every logs, commands_logs and facts path is relative to artifacts_root.",
+  "case_index": "tests/evidence/artifacts/m08/claims-c6-4f907f80/case-index.json",
+  "required_inventory": "tests/evidence/artifacts/m08/claims-c6-4f907f80/required-inventory.json",
+  "summary_out": "tests/evidence/artifacts/m08/claims-c6-4f907f80/case-summary.json",
+  "artifacts_root": "tests/evidence/artifacts/m08/claims-c6-4f907f80",
+  "build_commit": "4f907f8046ae4686ca075a2ae82d67a86b549e64",
+  "artifact_digest": "34b3b90dbe6535f6879fb49ee5901c405427d3cd16157e98ec40ab23a2d6080d",
+  "started_at": "2026-12-16T08:38:38-05:00",
+  "environment": {
+    "build_host": {
+      "uname": "Darwin 27.2.0 arm64",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "zig": "0.17.1"
+    },
+    "platforms": {
+      "macos": "macos-arm64 (build host)",
+      "linux": "linux-x86_64 (devbox; headless)",
+      "windows": "windows-11-x86_64 (native msvc, local mode)"
+    }
+  },
+  "commands": [
+    "the required inventory at P: HM_HARNESS_DIR=<a directory whose runs.json names the claims-only index> HM_EVIDENCE=m08-evidence.py HM_FEATURE=iroh HM_FEATURE_UNIT=heimdall-transport-iroh heavy-gate.sh bash tests/native/m02/refresh-inventory.sh (the host listing, the Linux and Windows cross-builds and scans; README.md)",
+    "macOS, the build host: CARGO_BUILD_JOBS=4 TMPDIR=/tmp heavy-gate.sh bash tests/native/m08/run-macos.sh <artifacts_root>/.. at P (HM_HARNESS_DIR=tests/native/m08, HM_FEATURE=iroh: tools/validation/check.sh with every workspace test, the observation pass, the iroh-feature targets), with cargo-audit 0.22.1 checked present first (ruling 84)",
+    "the devbox: HM_ONLY=<the group's targets> HM_STAGE_MAX_KB=1258291 heavy-gate.sh bash tests/native/m08/run-linux.sh <artifacts_root>/linux-<group> <devbox> at P, in four sequential groups over the claims section's 20 Linux targets (g1: the model targets and heimdall_domain-unit; g2a: heimdall-unit, heimdall_adapters-unit, integration_connections and integration_ipc_signing_m03; g2b: the other five integration targets; g3: the four e2e targets). The first g2, the nine targets of g2a and g2b together, was refused by the harness before anything was copied (staged set 1258324 KiB over the 1258291 KiB cap, exit 7, free space unchanged); it was split with the orchestrator's approval, its output deleted (linux-groups.txt keeps the refusal). The devbox's free space is recorded before and after each group (linux-groups.txt, the groups' runner log; a 4 GiB stop line and a 0.2 GiB leak line per group)",
+    "the PC, job C6-CL (PC-M09-C6-CLAIMS): tests/native/m02/run-windows-local.ps1 -Commit 4f907f8046ae4686ca075a2ae82d67a86b549e64, every test binary, default features; imported with tests/native/m02/import-windows-bundle.py --commit 4f907f8046ae4686ca075a2ae82d67a86b549e64",
+    "python3 -I tests/native/m06/fill-run-facts.py --config <artifacts_root>/runs.json --started-at <RFC 3339> --commit 4f907f8046ae4686ca075a2ae82d67a86b549e64 --bin macos:heimdall=<the run's target/debug/heimdall>",
+    "python3 -I tests/native/m08/m08-evidence.py --config <artifacts_root>/runs.json --write (P+1's generator: P's plus exactly one BY_CONSTRUCTION entry, bound to P and ruling 84)",
+    "python3 -I tools/validation/validate-records.py"
+  ],
+  "evidence_paths": [
+    "tests/native/m08/case-index.json",
+    "tests/native/m08/m08-evidence.py",
+    "tests/native/m08/refresh-inventory.sh",
+    "tests/native/m08/run-macos.sh",
+    "tests/native/m08/run-linux.sh",
+    "tests/native/m02/run-linux.sh",
+    "tests/native/m02/run-windows-local.ps1",
+    "tests/native/m02/import-windows-bundle.py",
+    "tests/native/m06/fill-run-facts.py",
+    "tests/native/m07/m07-evidence.py",
+    "tests/native/m06/m06-evidence.py",
+    "tests/native/m05/m05-evidence.py",
+    "tests/native/m02/platform-tests.py",
+    "tests/native/m02/refresh-inventory.sh",
+    "tests/native/m02/m02-evidence.py",
+    "tests/native/m03/case-index.json",
+    "tools/validation/claims_table.py",
+    "tests/evidence/artifacts/m08/claims-c6-4f907f80/README.md",
+    "tests/evidence/artifacts/m08/claims-c6-4f907f80/required-inventory.json",
+    "tests/evidence/artifacts/m08/claims-c6-4f907f80/linux-groups.txt",
+    "tests/evidence/artifacts/m08/claims-c6-4f907f80/digests.txt",
+    "tests/evidence/artifacts/m08/claims-c6-4f907f80/runs.json"
+  ],
+  "common_limitations": [
+    "A claims-only import at P 4f907f80 (1.0.0-rc.2), not the M08 exit suite. The case index is the CLAIMS-A07-A23 section of tests/native/m08/case-index.json at P, unchanged, with the index's own guard entries for its targets (tests/evidence/artifacts/m08/claims-c6-4f907f80/case-index.json). The required inventory was generated from that index at P by tests/native/m02/refresh-inventory.sh with the M08 wrapper's settings (the M08 generator, the iroh feature), its sources_sha256 the P .rs files' (tests/evidence/artifacts/m08/claims-c6-4f907f80/required-inventory.json; tests/evidence/artifacts/m08/claims-c6-4f907f80/README.md). The full suite runs at the candidate.",
+    "Status discipline (m08-plan §7.6, M01 rule E15): verified rows mean the required tests ran and passed on that platform in this run; not an independent review. The lowest-row rule applies: a row blocked on a named owner input keeps its record blocked, and no claim is widened to cover it.",
+    "Earlier milestones' groups are reused by reference (m08-plan rule 7): their tests, platforms and rows are read from their own case indexes at this commit (tests/native/m08/m08-evidence.py). A regression row at this build says those tests passed here; the earlier record stays the record of its own build.",
+    "Debug test-configured builds on the developer machines (macOS, the devbox, the PC) are mechanism evidence for release claims (ADR-0008 D12 item 3): the release rows are the release-container, clean-wsl and owner-input rows, and the linked release-artifacts, benchmark and soak records.",
+    "Linux binaries are cross-built on the macOS host with zig and run natively on the devbox; Windows binaries are built and run natively on the PC. Tests that read the repository at its compile-time path read it through HM_REPO_ROOT, which the harnesses set.",
+    "Every fixture is disposable: per-run keys, the loopback fixture sshd (AllowAgentForwarding no), disposable ssh-agents with a scratch HOME, scratch configuration and Heimdall homes, fixture key stores; the owner's keys, agents, keychains, ~/.ssh and Git configuration are never test material."
+  ],
+  "platforms": {
+    "macos": {
+      "label": "macos-arm64 (build host)",
+      "account": "developer",
+      "logs": [
+        "macos/check.txt",
+        "macos/observations.txt",
+        "macos/features.txt"
+      ],
+      "commands_logs": [
+        "macos/commands.txt"
+      ],
+      "facts": [
+        "macos/host.txt"
+      ],
+      "artifact_digest": "42ec226c8df5cd9c94278b9c2a0a82e8fe86b4827a8b1311a716d8ec6885e896",
+      "run_commit": "4f907f8046ae4686ca075a2ae82d67a86b549e64"
+    },
+    "linux": {
+      "label": "linux-x86_64 (devbox; headless)",
+      "account": "developer",
+      "logs": [
+        "linux-g1/tests.txt",
+        "linux-g2a/tests.txt",
+        "linux-g2b/tests.txt",
+        "linux-g3/tests.txt"
+      ],
+      "commands_logs": [
+        "linux-g1/commands.txt",
+        "linux-g2a/commands.txt",
+        "linux-g2b/commands.txt",
+        "linux-g3/commands.txt"
+      ],
+      "facts": [
+        "linux-g1/host.txt",
+        "linux-g2a/host.txt",
+        "linux-g2b/host.txt",
+        "linux-g3/host.txt"
+      ],
+      "artifact_digest": "b13a49a170501a36b1a330a58916e659a82987f9f00702580a3f463d466671a3",
+      "run_commit": "4f907f8046ae4686ca075a2ae82d67a86b549e64"
+    },
+    "windows": {
+      "label": "windows-11-x86_64 (native msvc, local mode)",
+      "account": "developer",
+      "logs": [
+        "windows/tests.txt"
+      ],
+      "commands_logs": [
+        "windows/commands.txt"
+      ],
+      "facts": [
+        "windows/host.txt"
+      ],
+      "artifact_digest": "09be130f187b73320e8152a31ec97216ad7d0c57e3486ea5f5fed76f0533cf60",
+      "run_commit": "4f907f8046ae4686ca075a2ae82d67a86b549e64"
+    }
+  },
+  "extra_rows": {},
+  "failures_by_construction": {
+    "build_commit": "4f907f8046ae4686ca075a2ae82d67a86b549e64",
+    "ruling": "2026-12-16 (ruling 84): P's gate red by construction; T2's gate is the gate of record",
+    "cause": "P compiles SIGNER_BUILD 1.0.0-rc.2 while the table names 1.0.0-rc.1, so no claim applies and the product correctly reports Unknown",
+    "tests": {
+      "heimdall_domain-unit": [
+        "claims::tests::real_table_applies_only_within_its_ranges"
+      ],
+      "integration_managed_adapter": [
+        "container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host",
+        "report_with_the_real_claim_table_reports_verified_with_record",
+        "wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host"
+      ]
+    },
+    "platforms": {
+      "macos": {
+        "commands": {
+          "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; inherited agent, Git and Heimdall variables unset)": 1
+        }
+      },
+      "linux": {
+        "commands": {
+          "remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing binary's exit, 0 if all passed)": 101
+        }
+      },
+      "windows": {
+        "commands": {
+          "every test binary natively, each under its timeout (overall exit = last failing binary's exit, 0 if all passed)": 101
+        }
+      }
+    }
+  },
+  "records": {
+    "CLAIMS-A07-A23": {
+      "case_id": "M08-CLAIMS",
+      "path": "tests/evidence/m08-claims-a07-a23.json",
+      "requirement_ids": [
+        "R-AU-04",
+        "R-SE-07",
+        "R-AU-05"
+      ],
+      "summary": "The claimed fields' tests (M03's A07 and A23 groups) at P 4f907f80, version 1.0.0-rc.2 (the C6 code freeze), on each claim platform, with the host facts the claims table's bounds must equal (claims_table.py; rulings 84 and 86).",
+      "limitations": [
+        "The claims evidence comes from P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze; ruling 86). The tested commit T2 differs from it in crates/ only by the claims constants in crates/domain/src/claims.rs and their test literals; the orchestrator checks P..T2 for executable inputs before accepting T2 (ruling 84). The record commit P+1 between them changes tests/evidence and tests/native/m08 only. A07 and A23 are rerun on T2's build on all three platforms as the confirmation (macOS run-macos.sh, the devbox, the PC's C6-T job), and all of them must pass there, the four below included.",
+        "P's gate red by construction; T2's gate is the gate of record (ruling 84, as rc.1's C1 under the ruling of 2026-11-30). In every run at P (macOS check.sh's test step, the devbox's g1 and g2b, the PC's harness) exactly four tests failed, and no other: heimdall_domain-unit's claims::tests::real_table_applies_only_within_its_ranges, and integration_managed_adapter's report_with_the_real_claim_table_reports_verified_with_record, container_binding_reads_every_claim_field_unknown_on_a_qualifying_linux_host and wsl_mode_b_binding_reads_every_claim_field_unknown_on_a_qualifying_windows_host. The cause: P compiles SIGNER_BUILD 1.0.0-rc.2 while the table names 1.0.0-rc.1, so no claim applies and the product correctly reports Unknown; this record is what lets T2 pin the entries to 1.0.0-rc.2. None of the four is a required test of this record's section. The runs' configuration declares them (failures_by_construction), and the generator accepted the declaration only because the four and nothing else failed, and only the commands that run them exited nonzero (the test binaries 101, check.sh 1 with only its test and overall steps nonzero; its audit step passed). Each row carries failed_commands_by_construction.",
+        "The record was written by P+1's tests/native/m08/m08-evidence.py: P's, plus exactly one BY_CONSTRUCTION entry bound to P and ruling 84 (no other harness change). fill-run-facts.py filled the facts at P with the tracked tree clean, before that entry was added.",
+        "The macOS run is tests/native/m08/run-macos.sh at P (HM_HARNESS_DIR tests/native/m08, HM_FEATURE=iroh, TMPDIR=/tmp, CARGO_BUILD_JOBS=4) through heavy-gate. Its observation pass read the observation targets of P's tests/native/m08/case-index.json, which lists them (rc.1's C1 needed a filled-in copy; P does not).",
+        "The devbox row ran as four HM_ONLY groups (g1, g2a, g2b, g3) over exactly the section's 20 Linux targets. The first attempt at g2 (the nine targets of g2a and g2b together) was refused by run-linux.sh before anything was copied, its staged set 1258324 KiB being over the 1258291 KiB cap (exit 7; the devbox's free space unchanged); with the orchestrator's approval it was split into g2a and g2b with the same targets and cap, and its output was deleted, so no command of the record comes from it. linux-groups.txt, the groups' runner log, keeps the refusal.",
+        "Debug test-configured runs: no custody field is claimed (lock_continuity stays not_verified, F03)."
+      ]
+    }
+  }
+}
