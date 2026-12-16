@@ -45,7 +45,9 @@ LATENCY_BUDGETS = {
     "inspect_warm": {"max_p95_ms": 100, "min_samples": 200},
     "ensure_warm": {"max_p95_ms": 250, "min_samples": 200},
     "tui_first_useful_frame": {"max_p95_ms": 750, "min_samples": 50},
-    "key_to_frame": {"max_p95_ms": 100, "min_samples": 200, "slow_provider": True},
+    "key_to_frame": {"max_p95_ms": 100, "min_samples": 200, "slow_provider": True,
+                     "measurement": "slow_store.key_to_frame_slow_store",
+                     "bus_delay_ms": 50, "min_unlock_multiple": 10},
 }
 BENCH_BUDGETS = {
     "destinations": 100, **LATENCY_BUDGETS, "max_errors_per_latency_metric": 0,
@@ -90,13 +92,40 @@ def nonnegative(value):
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
 
+def slow_store_proven(control):
+    """Shared by the probe and the evidence writer. Never trust a slow_provider flag alone."""
+    if not isinstance(control, dict):
+        return False
+    budget = LATENCY_BUDGETS["key_to_frame"]
+    before, after = control.get("requests_before"), control.get("requests_after")
+    delta = control.get("requests_delta")
+    baseline, fast = control.get("baseline_ms"), control.get("baseline_samples_ms")
+    count, slow = control.get("successful_unlocks"), control.get("successful_unlock_ms")
+    return (control.get("delay_ms") == budget["bus_delay_ms"]
+            and type(before) is int and type(after) is int and 0 <= before < after
+            and type(delta) is int and delta == after - before
+            and isinstance(fast, list) and 1 <= len(fast) <= 3 and all(nonnegative(ms) and ms > 0 for ms in fast)
+            and nonnegative(baseline) and baseline == statistics.median(fast)
+            and type(count) is int and isinstance(slow, list) and count == len(slow) > 0
+            and all(nonnegative(ms) for ms in slow)
+            and max(slow) >= budget["min_unlock_multiple"] * baseline)
+
+
 def judge_benchmark(metrics):
     destinations = metrics.get("destinations")
     checks = {"destinations": "unmeasured" if destinations is None else
               "pass" if destinations == BENCH_BUDGETS["destinations"] else "fail"}
     for name, budget in LATENCY_BUDGETS.items():
         row = metrics.get(name, {})
-        if not row or (budget.get("slow_provider") and row.get("slow_provider") is not True):
+        if budget.get("slow_provider"):
+            # bench.json's fast ensures and quiet row are informational, even at the candidate.
+            probe = metrics.get("slow_store")
+            row = probe.get("key_to_frame_slow_store") if isinstance(probe, dict) else None
+            if (not isinstance(row, dict) or row.get("slow_provider") is not True
+                    or not slow_store_proven(row.get("control"))):
+                checks[name] = "unmeasured"
+                continue
+        if not row:
             checks[name] = "unmeasured"
             continue
         p50, p95 = row.get("p50_ms"), row.get("p95_ms")
@@ -150,12 +179,26 @@ def benchmark_evidence(out):
     run_path, bench_path = out / "run.json", out / "bench" / "bench.json"
     run = read_json(run_path) if run_path.is_file() else {}
     metrics = read_json(bench_path) if bench_path.is_file() else {}
-    checks = judge_benchmark(metrics)
     checked_binary = run.get("binary_sha256") == build["binary_sha256"]
+    metrics.pop("slow_store", None)
+    # Only the separate Secret Service probe can supply this row. Bind it to the same
+    # staged binary and architecture and require the probe itself to have finished.
+    probe = out / "slow-store"
+    probe_paths = ("slow-store/run.json", "slow-store/end.json", "slow-store/slow-store.json")
+    has_probe = all((out / path).is_file() for path in probe_paths)
+    if checked_binary and has_probe:
+        source = read_json(probe / "run.json")
+        code = read_json(probe / "end.json").get("exit")
+        if (type(code) is int and code == 0 and source.get("binary_sha256") == build["binary_sha256"]
+                and source.get("arch") == run.get("arch") == build["target"].split("-")[0]):
+            metrics["slow_store"] = read_json(probe / "slow-store.json")
+    checks = judge_benchmark(metrics)
     passed = checked_binary and container_end["container_exit"] == 0 and all(v == "pass" for v in checks.values())
     limitations = ["Container benchmark only; the native platform rows and soak require separate evidence."]
+    if build["target"] == "aarch64-unknown-linux-gnu":
+        limitations.append("Arm64 rehearsal only. The candidate measurement requires the Linux x86-64 release archive.")
     if checks["key_to_frame"] == "unmeasured":
-        limitations.append("Key latency under real slow provider work was not measured.")
+        limitations.append("No matching successful Secret Service probe with proven slow unlocks during key samples.")
     if checks["idle_polling"] == "unmeasured":
         limitations.append("The fixture sshd and every adopted agent's proxy did not all report idle polling counts, an adopted agent was not proxied, or a counter's positive control failed or did not move it.")
     if not checked_binary:
@@ -170,13 +213,14 @@ def benchmark_evidence(out):
                         "container": {key: run.get(key) for key in ("arch", "kernel", "cpus_seen", "mem_total_kib")}},
         "provider_versions": [],
         "started_at": metrics.get("started_at") or host["host_started_at"],
-        "commands_or_harness": "tools/benchmarks/m08/run-bench.sh and analyze.py --benchmark",
+        "commands_or_harness": ("tools/benchmarks/m08/run-secret-service-probe.sh --mode slow and "
+                                if has_probe else "") + "tools/benchmarks/m08/run-bench.sh and analyze.py --benchmark",
         "observed_result": {
             "result": "pass" if passed else "fail", "container_exit": container_end["container_exit"],
             "budgets": BENCH_BUDGETS, "measurements": metrics, "checks": checks, "build": build,
         },
         "evidence_paths": [path for path in ("host.json", "host-end.json", "build.json",
-                                            "run.json", "bench/bench.json", "host-load.ndjson")
+                                            "run.json", "bench/bench.json", "host-load.ndjson", *probe_paths)
                            if (out / path).is_file()],
         "limitations": limitations,
     }
@@ -197,7 +241,8 @@ def benchmark_main(argv):
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         print(f"benchmark analysis: could not read or write evidence ({type(exc).__name__})", file=sys.stderr)
         return 2
-    print(f"benchmark analysis: {evidence['observed_result']['result']} (evidence.json)")
+    result = evidence["observed_result"]
+    print(f"benchmark analysis: {result['result']} (evidence.json), key_to_frame: {result['checks']['key_to_frame']}")
     return 0 if evidence["observed_result"]["result"] == "pass" else 1
 
 
@@ -303,8 +348,26 @@ def judge(samples, events, status, lane, tick):
     return fails, notes
 
 
+def soak_duration(samples, status):
+    """Return the duration in seconds and whether this lane completed a full soak."""
+    tick = status.get("tick_s", 60)
+    planned = status.get("planned_s")
+    # workload.py samples inside the tick, then sleeps even after the last sample.
+    # Match its tick count so an early stop cannot inherit the planned duration.
+    observed = samples[-1]["t"] + tick if samples else 0
+    complete = status.get("state") == "DONE"
+    if planned is not None:
+        expected = max(1, planned // tick)
+        complete = (complete and len(samples) >= expected
+                    and status.get("totals", {}).get("ticks", len(samples)) >= expected)
+    duration = planned if complete and planned is not None else observed
+    return duration, complete and duration >= 72 * 3600
+
+
 def analyze(run_dir, lanes="SL"):
     bad = 0
+    run_path = Path(run_dir) / "run.json"
+    run = read_json(run_path) if run_path.is_file() else {}
     for lane in lanes:
         d = os.path.join(run_dir, lane)
         try:
@@ -317,9 +380,12 @@ def analyze(run_dir, lanes="SL"):
             print(f"lane {lane}: FAIL no output")
             bad += 1
             continue
+        # The lane records its own configuration. entry.sh also records it in run.json.
+        status = {**run, **status}
         fails, notes = judge(samples, events, status, lane, status.get("tick_s", 60))
-        hours = (samples[-1]["t"] / 3600) if samples else 0
-        kind = "soak" if hours >= 72 else "REHEARSAL (not an A34 result)"
+        seconds, full_soak = soak_duration(samples, status)
+        hours = seconds / 3600
+        kind = "soak" if full_soak else "REHEARSAL (not an A34 result)"
         print(f"lane {lane}: {'FAIL' if fails else 'pass'} | {kind}, {hours:.2f} h, {len(samples)} samples | totals {json.dumps(status.get('totals'))}")
         for n in notes:
             print(f"  note: {n}")
@@ -337,7 +403,12 @@ def benchmark_self_test():
     for name, budget in LATENCY_BUDGETS.items():
         metrics[name] = {"p50_ms": budget["max_p95_ms"] / 2, "p95_ms": budget["max_p95_ms"],
                          "samples": budget["min_samples"], "errors": 0}
-    metrics["key_to_frame"]["slow_provider"] = True
+    control = {"delay_ms": 50, "baseline_samples_ms": [55, 47, 50], "baseline_ms": 50,
+               "requests_before": 8, "requests_after": 19, "requests_delta": 11,
+               "successful_unlocks": 2, "successful_unlock_ms": [450, 500]}
+    slow_row = {**metrics["key_to_frame"], "slow_provider": True, "control": control}
+    # A miss here must have no effect on the budget. Only the probe's row counts.
+    metrics["key_to_frame"]["p95_ms"] = 101
     metrics["idle"] = {"settle_s": 600, "windows": [
         {"seconds": 300, "cpu_percent_of_one_core": 0.49, "rss_mib": 150} for _ in range(3)
     ], "unrequested_polls": {"sshd": 0, "agent_proxy_agent": 0, "agent_proxy_slow": 0},
@@ -362,20 +433,48 @@ def benchmark_self_test():
         write_json(out / "host-end.json", {"container_exit": 0})
         write_json(out / "run.json", {"binary_sha256": digest, "arch": "aarch64"})
         bench_path = out / "bench/bench.json"
-        for name, expected, checks in (
-                ("budget equality allowed", "pass", {}),
-                ("strict CPU bound and latency miss", "fail", {"idle_cpu": "fail", "ensure_warm": "fail"}),
-                ("fast-work and missing polls", "fail", {"key_to_frame": "unmeasured", "idle_polling": "unmeasured"}),
-                ("a blind counter is unmeasured, never a pass", "fail", {"idle_polling": "unmeasured"}),
-                ("an unrequested poll fails", "fail", {"idle_polling": "fail"}),
-                ("an unrequested poll on agent.sock fails", "fail", {"idle_polling": "fail"}),
-                ("C3's world: agent.sock not proxied, only slow.sock monitored", "fail", {"idle_polling": "unmeasured"}),
-                ("agent.sock not declared as proxied", "fail", {"idle_polling": "unmeasured"}),
-                ("a positive control that exited non-zero", "fail", {"idle_polling": "unmeasured"}),
-                ("a positive control with connections_delta 0", "fail", {"idle_polling": "unmeasured"}),
-                ("digest mismatch", "fail", {}),
-                ("container failure without metrics", "fail", {"inspect_warm": "unmeasured"})):
+        probe = out / "slow-store"
+        probe.mkdir()
+        unmeasured = {"key_to_frame": "unmeasured"}
+        invalid_controls = {
+            "no bus requests during samples": {"requests_after": 8, "requests_delta": 0},
+            "no successful unlock during samples": {"successful_unlocks": 0, "successful_unlock_ms": []},
+            "unlock below ten times baseline": {"successful_unlock_ms": [450, 499.99]},
+            "no baseline": {"baseline_samples_ms": [], "baseline_ms": None},
+            "inconsistent baseline": {"baseline_ms": 1},
+            "wrong bus delay": {"delay_ms": 500},
+        }
+        cases = [
+            ("budget equality and proven slow work at ten times baseline", "pass", {"key_to_frame": "pass"}),
+            *((name, "fail", unmeasured) for name in invalid_controls),
+            ("a slow-store latency miss", "fail", {"key_to_frame": "fail"}),
+            ("probe reports no slow work", "fail", unmeasured),
+            ("probe digest mismatch", "fail", unmeasured),
+            ("probe failed", "fail", unmeasured),
+            ("strict CPU bound and latency miss", "fail", {"idle_cpu": "fail", "ensure_warm": "fail"}),
+            ("fast-work and missing polls", "fail", {"key_to_frame": "unmeasured", "idle_polling": "unmeasured"}),
+            ("a blind counter is unmeasured, never a pass", "fail", {"idle_polling": "unmeasured"}),
+            ("an unrequested poll fails", "fail", {"idle_polling": "fail"}),
+            ("an unrequested poll on agent.sock fails", "fail", {"idle_polling": "fail"}),
+            ("C3's world: agent.sock not proxied, only slow.sock monitored", "fail", {"idle_polling": "unmeasured"}),
+            ("agent.sock not declared as proxied", "fail", {"idle_polling": "unmeasured"}),
+            ("a positive control that exited non-zero", "fail", {"idle_polling": "unmeasured"}),
+            ("a positive control with connections_delta 0", "fail", {"idle_polling": "unmeasured"}),
+            ("digest mismatch", "fail", {}),
+            ("container failure without metrics", "fail", {"inspect_warm": "unmeasured"}),
+        ]
+        for name, expected, checks in cases:
             write_json(bench_path, metrics)
+            write_json(probe / "run.json", {"binary_sha256": "b" * 64 if name == "probe digest mismatch" else digest,
+                                           "arch": "aarch64"})
+            write_json(probe / "end.json", {"exit": 1 if name == "probe failed" else 0})
+            # Keep slow_provider true even with invalid proof: the analyzer must check it.
+            row = {**slow_row, "control": {**control, **invalid_controls.get(name, {})}}
+            if name == "a slow-store latency miss":
+                row["p95_ms"] = 100.01
+            if name == "probe reports no slow work":
+                row["slow_provider"] = False
+            write_json(probe / "slow-store.json", {"key_to_frame_slow_store": row})
             if name == "strict CPU bound and latency miss":
                 metrics["idle"]["windows"][0]["cpu_percent_of_one_core"] = 0.5
                 metrics["ensure_warm"]["p95_ms"] = 250.01
@@ -383,10 +482,9 @@ def benchmark_self_test():
                 metrics["idle"]["windows"][0]["cpu_percent_of_one_core"] = 0.49
                 metrics["ensure_warm"]["p95_ms"] = 250
             if name == "fast-work and missing polls":
-                metrics["key_to_frame"]["slow_provider"] = False
+                (probe / "slow-store.json").unlink()
                 metrics["idle"].pop("unrequested_polls")
                 write_json(bench_path, metrics)
-                metrics["key_to_frame"]["slow_provider"] = True
             if name == "a blind counter is unmeasured, never a pass":
                 metrics["idle"]["positive_control"]["agent_proxy_slow"]["delta"] = 0
                 write_json(bench_path, metrics)
@@ -429,7 +527,7 @@ def benchmark_self_test():
                     or any(result["checks"][row] != value for row, value in checks.items())):
                 bad += 1
                 print(f"self-test FAILED: benchmark {name}")
-    return 12, bad
+    return len(cases), bad
 
 
 def self_test():
@@ -469,9 +567,23 @@ def self_test():
     if not any("gap of" in n for n in notes):
         bad += 1
         print("self-test FAILED: a gap is not reported")
+    full = series(4320, lambda i: 40000)
+    planned = {**done, "planned_s": 72 * 3600}
+    duration_cases = [
+        ("72 hours at 60 s ticks", full, planned, True),
+        ("last tick included without a plan", full, done, True),
+        ("one tick short without a plan", full[:-1], done, False),
+        ("one tick short of the plan", full[:-1], planned, False),
+        ("last sleep interrupted", full, {**planned, "state": "RUNNING"}, False),
+        ("a short plan with clock drift", full, {**done, "planned_s": 259199}, False),
+    ]
+    for name, samples, status, expected in duration_cases:
+        if soak_duration(samples, status)[1] != expected:
+            bad += 1
+            print(f"self-test FAILED: soak duration: {name}")
     bench_cases, bench_bad = benchmark_self_test()
     bad += bench_bad
-    print(f"analyze self-test: {len(cases) + 2 + bench_cases} cases, {bad} failed")
+    print(f"analyze self-test: {len(cases) + 2 + len(duration_cases) + bench_cases} cases, {bad} failed")
     return 1 if bad else 0
 
 

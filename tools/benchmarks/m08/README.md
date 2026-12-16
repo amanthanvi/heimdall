@@ -1,9 +1,8 @@
 # Benchmark and soak harness (M08 U5a)
 
 Runs a **release archive** in a container with no network and measures it from outside
-(m08-plan §6; ADR-0014 §6). **Provisional, to be integrated:** version 2 covers part of the
-soak's workload (it adds per-kind file sizes and lane selection to version 1) and no
-dedicated benchmark yet.
+(m08-plan §6; ADR-0014 §6). The soak and the [A34 benchmarks](#the-a34-benchmark-harness-w2-3)
+use separate runs.
 
 | File | What it does |
 |---|---|
@@ -12,7 +11,7 @@ dedicated benchmark yet.
 | `entry.sh` | Container entry: starts one process per lane account, and a root-side sampler for descriptor counts (the runtime is non-dumpable, so its own account cannot list them) |
 | `lane.sh` | Builds a lane's world as `tests/native/m02/scenario-ordinary-ssh.sh` does: a disposable key, a provider agent, a decoy agent, the fixture sshd on 127.0.0.1, `identity adopt`, `destination add`, `setup apply` with a typed yes. No test variable is set |
 | `workload.py` | Per tick: `status`, `inspect capabilities`, an ordinary `ssh` login, a `heimdall connect`; samples the runtime and the account's files; applies the seeded fault schedule; writes the heartbeat; stops itself on its thresholds |
-| `analyze.py` | Judges the samples against ADR-0014 §6.2, with windows scaled to the run's length. A run shorter than 72 hours is reported as a rehearsal, never as an A34 result |
+| `analyze.py` | Judges the samples against ADR-0014 §6.2, with windows scaled to the run's length. The soak label requires a completed lane with at least 72 hours planned and all configured ticks recorded. Without a recorded plan, duration is the last sample time plus one tick |
 
 **Lanes:** S (steady: the fixture sshd down, the provider agent down) and L (lifecycle: the
 same, plus `service stop` and a `SIGKILL` of the runtime). While the sshd is down, a
@@ -135,20 +134,59 @@ an agent it believed stopped was still running.
 
 ## The A34 benchmark harness (W2-3)
 
-`bash tools/benchmarks/m08/run-bench.sh --stage <staged Linux archive dir> [--id NAME]` runs the
-benchmarks of spec §15.1 on a release archive in the same container (network none, 2 CPUs,
-2 GiB), one capped container at a time, and writes `target/m08-bench/<id>/` (never committed).
+Run the slow Secret Service probe alone before the benchmark, soak and fuzz runs.
+For the candidate use the staged Linux x86-64 release archive. Linux arm64 on the Mac
+is a rehearsal only. Use fresh IDs and the same stage for both commands.
+
+```bash
+bash tools/benchmarks/m08/run-secret-service-probe.sh --stage "$stage" --id "$id" --mode slow --delay-ms 50
+bash tools/benchmarks/m08/run-bench.sh --stage "$stage" --id "$id" --slow-store "target/m08-probe/$id"
+```
+
+The first command writes `target/m08-probe/<id>/`. The second runs the remaining
+benchmarks of spec §15.1 (network none, 2 CPUs, 2 GiB), one capped container at a time,
+and writes `target/m08-bench/<id>/` (never committed).
 The stage must include `BUILD-RECORD.json` and its recorded Linux executable. The runner
 checks the digest before starting the container. After the container exits, `analyze.py`
 writes `evidence.json` against `tests/evidence/record.schema.json`. It records the build,
 platform, ADR-0014 §6.1 budgets, measurements, and the verdict for each metric. Re-run
 `python3 -I tools/benchmarks/m08/analyze.py --benchmark <run-dir>` to regenerate the record.
-An incomplete or failing benchmark exits 1. The current fast-work key timings are retained
-as measurements, while the real slow-provider row remains unmeasured.
-The world: 100 loopback fixture destinations, the projection applied, a profile `bench`, a
+An incomplete or failing benchmark exits 1.
+
+**The key-handling budget.** The row of record measures "key handling while the runtime's issuer child reloads its CA from a slow Secret Service (50 ms per bus request)".
+The scope ruling states that "signing latency from a slow agent has no product path: the runtime never waits on an adopted agent (ADR-0014 §6.1 as ruled; m08-w3-plan W3-6)".
+
+`--slow-store DIR` copies the probe's `slow-store.json`, `run.json` and `end.json` into
+`<run-dir>/slow-store/`. The analyzer uses `slow-store/slow-store.json` only when the
+probe exited 0 and its executable digest and architecture match the benchmark and build.
+The combined record keeps the fast and quiet rows from `bench/bench.json` and puts the
+probe under `observed_result.measurements.slow_store`. Its `key_to_frame_slow_store`
+row supplies `observed_result.checks.key_to_frame` (200 samples, zero errors, P95 ≤ 100 ms).
+
+The probe times three real-bus unlocks before restarting behind the relay. The baseline is
+the median of successful timings, including process start and the pseudo-terminal.
+`agent-delay.py --bus` logs connections and complete D-Bus method calls in `bus.requests`
+without payloads. Only calls count. The row's `control` brackets the measured keys after
+warm-up and before the background thread joins. It records `requests_before`,
+`requests_after`, `requests_delta`, `successful_unlocks`, `successful_unlock_ms`,
+`baseline_samples_ms`, `baseline_ms` and `delay_ms`. The full-loop `background_unlocks`
+summary includes warm-up and teardown and is informational.
+
+Both collector and analyzer require a positive counter delta, at least one successful
+unlock completed during the samples and at least one of those latencies ≥ 10× the
+same run's positive baseline. A missing probe, a different delay, a false `slow_provider`
+or insufficient proof leaves the row `unmeasured`.
+
+The benchmark sets up 100 loopback fixture destinations, applies the projection and creates a profile `bench`, a
 standing personal policy for it (`heimdall access allow --profile bench`, one attended `yes` on
 a pty), and a trusted fixture project for the informational hook row. The host's model, CPU,
 memory, OS build and power source are recorded, and its load is sampled every 30 s.
+
+Run `bash tools/benchmarks/m08/run-bench.sh --host-facts` to print just the host facts
+without staging an archive or starting Docker. Linux reports the distribution and kernel.
+On WSL the collector also queries the Windows build and hardware model through interop,
+with a five-second timeout per command. Unavailable facts read `unknown`. The collector
+omits host and account names.
 
 | Metric | Definition (ruled 2026-11-23 where marked) |
 |---|---|
@@ -158,16 +196,17 @@ memory, OS build and power source are recorded, and its load is sampled every 30
 | `ensure_replay` | informational: the approved request ID replayed (answered from its record) |
 | `activate_covered` | informational: `heimdall activate --hook --cwd <trusted project>` end to end, including process start |
 | `cli_status`, `cli_inspect` | informational: the CLI end to end, including process start |
-| `tui_first_useful_frame` | **the spec row** (ruled): spawn of `heimdall tui` on a 120x40 pty to the first screen showing the catalog counts (`<N> destinations,`) |
-| `tui_first_runtime_frame` | informational: spawn to the first screen showing "listings read" |
-| `key_to_frame` | in one TUI, a view key (`2`, then `1`, in turn) to the last byte before 20 ms of quiet (ruled), timed only once the reconstructed screen shows the key's effect, the selected view's title in the header (`[2 Destinations]`, `[1 Overview]`; review M08-W2-R07): output that does not show it never ends a sample, and no effect within 2 s is an error; a key whose title is already on screen before it is written is dropped (review M08-W2-RC04); both kinds are counted in `errors` and reported under `missed`; measured under **fast concurrent operations**: a second session keeps policy-covered ensures in flight for profile `slow`. They do not contact the provider (observed: P50 about 11 ms), so `agent-delay.py` is not in their path and this is **not** the slow-provider case. That case is the candidate's benchmark of record, with the managed recipe where the runtime itself signs and a slow component in its path (ruled 2026-11-23); until it exists, the go/no-go draft says "measured under fast concurrent operations; slow-provider case not measured" |
+| `tui_first_useful_frame` | **the spec row** (ruled): spawn of `heimdall tui` on a 120x40 pty to the first screen showing the catalog counts (`<N> destinations ·`, previously `<N> destinations,`) |
+| `tui_first_runtime_frame` | informational: spawn to the first screen showing "lists read" (previously "listings read") |
+| `key_to_frame_slow_store` | **the budget row** in the separate probe. In one TUI, time alternating view keys (`2`, `1`) to the last byte before 20 ms of quiet. The selected title (`[2 Destinations]` or `[1 Overview]`) must be absent before the key and visible within 2 s. An already-visible title or a missing effect counts in `errors` and `missed` (M08-W2-R07, M08-W2-RC04). Background `issuer unlock` calls reload the CA through the delayed bus |
+| `key_to_frame` | informational in `bench.json`. Same timing under fast concurrent operations. Policy-covered ensures on a second session for profile `slow` do not contact the provider |
 | `key_to_frame_quiet` | the same with no background work, for comparison |
 | `idle` | after a settle (600 s), three 300 s windows: the runtime's CPU time as a share of one core, and its RSS. **The runtime process alone**, as the spec's rows say ("Idle runtime CPU \| < 0.5% of one logical core over a five-minute idle sample"; "Idle runtime memory \| Target ≤ 150 MiB RSS/working set; report platform measurement method", spec §15.1): its children at each window's end are named in the record (`children_not_measured`), not measured |
 | `idle_polling` | over the same idle windows only (after the settle): the connections the fixture sshd accepted (`Connection from` in its LogLevel VERBOSE log) and, for **every adopted agent**, the connections and requests its proxy relayed (`agent-delay.py`'s request log): `agent.sock` (0 ms proxy in front of the primary agent; `hmb000`..`hmb099`, profile `bench`) and `slow.sock` (the `BG_DELAY_MS` proxy; `hmbslow`, profile `slow`) (review M09 RC-02), written as `idle.unrequested_polls = {"sshd": n, "agent_proxy_agent": m, "agent_proxy_slow": k}` with the proxied sockets under `idle.agent_proxies` (spec §15.1 "no unrequested active credential/network probe"). Then the **positive control** (ruled 2026-12-01): one requested ssh login (`ssh hmb000 true`) and one requested signature through each proxy (`ssh-keygen -Y sign` with that agent's key), each counter's `exit`, `delta` and `connections_delta` recorded under `idle.positive_control`. `analyze.py` passes the row only when every count is 0, both agents are recorded as proxied, **and** every control exited 0 with positive `delta` and `connections_delta`: a counter that did not move on its control may be blind, so the row is `unmeasured`, never `pass`. The decoy agent is not adopted and holds no key; it is not monitored. C3's run (before this change) monitored only `slow.sock` |
 
 The TUI and key rows read a reconstructed screen (`Screen` in `bench.py`: cursor position and forward,
 erase, CR, LF, text), never raw bytes: the TUI redraws only changed cells and moves the cursor
-over the rest, so a raw byte search misses whole words (`listings\x1b[3;30Hread`).
+over the rest, so a raw byte search misses whole words (`lists\x1b[3;30Hread`).
 
 Every latency metric has at least 200 samples (a floor) except the two informational CLI rows,
 `cli_status` and `cli_inspect`, which take 50. Each reports P50 and P95. A run on any

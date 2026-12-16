@@ -5,7 +5,7 @@
 # run-secret-service-probe.sh. Output: one JSON line per fact in OUT/facts.ndjson (codes,
 # reasons, states and counts only; never a passphrase, a key or a path outside the container).
 #
-# Usage: secret-service-probe.sh HEIMDALL OUT
+# Usage: secret-service-probe.sh HEIMDALL OUT [fresh|prereq|slow]
 set -u
 in_container() { [ -f /.dockerenv ] || [ -f /run/.containerenv ] || grep -qE '(docker|containerd|kubepods|libpod)' /proc/1/cgroup 2>/dev/null; }
 in_container || { echo "refused: this runs only inside the M08 container (no container was detected)" >&2; exit 2; }
@@ -45,7 +45,11 @@ eval "$(gnome-keyring-daemon --start --components=secrets 2>/dev/null)"
 sleep 1
 printf 'probe-value' | secret-tool store --label='hm-m08 probe item' hm-m08-probe item >/dev/null 2>&1
 fact secret-tool-store "exit $?"
-[ "$(secret-tool lookup hm-m08-probe item 2>/dev/null)" = probe-value ] && fact secret-tool-lookup ok || fact secret-tool-lookup failed
+if [ "$(secret-tool lookup hm-m08-probe item 2>/dev/null)" = probe-value ]; then
+    fact secret-tool-lookup ok
+else
+    fact secret-tool-lookup failed
+fi
 secret-tool clear hm-m08-probe item >/dev/null 2>&1
 
 # 2. The release build's CA ceremony on a pseudo-terminal: the transcript holds the backup
@@ -185,7 +189,7 @@ if [ "$mode" = slow ]; then
         unix:path=*) bus=${DBUS_SESSION_BUS_ADDRESS#unix:path=}; bus=${bus%%,*} ;;
         *) fact slow-bus "the session bus is not a path address ($(printf '%s' "${DBUS_SESSION_BUS_ADDRESS:-none}" | cut -d= -f1))"; exit 1 ;;
     esac
-    delay=${SLOW_BUS_DELAY_MS:-500}
+    delay=${SLOW_BUS_DELAY_MS:-50}
     fact slow-bus-delay-ms "$delay"
     start_runtime() { # start_runtime BUS_ADDRESS LOG
         DBUS_SESSION_BUS_ADDRESS="$1" "$HM" service run --detach </dev/null >"$2" 2>&1 &
@@ -193,29 +197,38 @@ if [ "$mode" = slow ]; then
             i=$((i + 1)); [ $i -lt 100 ] || return 1; sleep 0.2
         done
     }
+    baseline=()
     timed_unlock() { # timed_unlock LABEL: three unlocks, each timed end to end
-        local k t0 t1 rc
+        local k t0 t1 rc code ms
         for k in 1 2 3; do
             t0=$(date +%s%N)
             python3 -I /src/tools/benchmarks/m08/pty-drive.py "$S/u.txt" 120 "[y/N]" yes -- "$HM" --json issuer unlock
             rc=$?; t1=$(date +%s%N)
-            fact "unlock-$1-$k" "exit $rc, $(jget "$S/u.txt" code), $(( (t1 - t0) / 1000000 )) ms"
+            code=$(jget "$S/u.txt" code)
+            ms=$(( (t1 - t0) / 1000000 ))
+            fact "unlock-$1-$k" "exit $rc, $code, $ms ms"
+            if [ "$1" = fast-bus ] && [ "$rc" -eq 0 ] && [ "$code" = OK ]; then
+                baseline+=("$ms")
+            fi
         done
     }
     start_runtime "$DBUS_SESSION_BUS_ADDRESS" "$S/service-fast.log" || { fact runtime-fast "did not come up"; exit 1; }
     timed_unlock fast-bus
     hmcli "$S/stopf.json" service stop
-    python3 -I /src/tools/benchmarks/m08/agent-delay.py "$S/slowbus" "$bus" "$delay" "$(dirname "$bus")" </dev/null >"$S/relay.err" 2>&1 &
+    python3 -I /src/tools/benchmarks/m08/agent-delay.py --bus "$S/slowbus" "$bus" "$delay" "$(dirname "$bus")" \
+        "$out/bus.requests" </dev/null >"$S/relay.err" 2>&1 &
     relay=$!
     i=0; while [ $i -lt 100 ] && [ ! -S "$S/slowbus" ]; do sleep 0.1; i=$((i + 1)); done
-    [ -S "$S/slowbus" ] || { fact relay "did not start: $(head -c 200 "$S/relay.err")"; exit 1; }
+    [ -S "$S/slowbus" ] || { fact relay "did not start"; exit 1; }
     fact relay started
     start_runtime "unix:path=$S/slowbus" "$S/service-slow.log" || { fact runtime-slow "did not come up"; kill "$relay"; exit 1; }
     timed_unlock slow-bus
-    python3 -I /src/tools/benchmarks/m08/slow-store-keys.py --heimdall "$HM" --out "$out" --scratch "$S" --delay-ms "$delay" >"$S/keys.log" 2>&1
-    fact slow-store-keys "exit $?"
+    python3 -I /src/tools/benchmarks/m08/slow-store-keys.py --heimdall "$HM" --out "$out" --scratch "$S" --delay-ms "$delay" \
+        --request-log "$out/bus.requests" --baseline-ms "${baseline[@]}" >"$S/keys.log" 2>&1
+    keys_exit=$?
+    fact slow-store-keys "exit $keys_exit"
     hmcli "$S/stops.json" service stop
     kill "$relay" 2>/dev/null; wait "$relay" 2>/dev/null
 fi
 rm -f "$S"/ca-backup-*.key
-exit 0
+exit "${keys_exit:-0}"

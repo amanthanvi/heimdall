@@ -27,9 +27,9 @@ What it measures, each with at least SAMPLES samples (a floor) and P50/P95:
   cli_status, cli_inspect   `heimdall --json status` and `--json inspect destinations` end to
                      end, including process start: printed beside, for information only.
   tui_first_runtime_frame   (informational) from spawn of `heimdall tui` on a 120x40 pty to
-                     the first screen showing "listings read" (runtime data has arrived).
+                     the first screen showing "lists read" (runtime data has arrived).
   tui_first_useful_frame    THE spec row: from spawn to the first screen showing the catalog
-                     counts ("<N> destinations,"), runtime data a user can act on. Both read
+                     counts ("<N> destinations ·"), runtime data a user can act on. Both read
                      the reconstructed screen (Screen), not raw bytes: the TUI moves the cursor
                      over unchanged cells, so a raw byte search misses whole words.
   key_to_frame       in one TUI, from writing a view key ("2" Destinations, "1" Overview, in
@@ -43,10 +43,10 @@ What it measures, each with at least SAMPLES samples (a floor) and P50/P95:
                      "missed" and counted in "errors".
                      under FAST CONCURRENT OPERATIONS (ruled 2026-11-23, W2): a second session
                      keeps policy-covered ensures in flight for profile `slow`. Those ensures
-                     do not contact the provider, so its delaying proxy is not in their path,
-                     and this is NOT the slow-provider case; that one is measured at the
-                     candidate with the managed recipe, where the runtime itself signs. The
-                     record gives the background ensures' count and latency.
+                     do not contact the provider. This row is informational. The budget uses
+                     slow-store-keys.py's separate measurement while the issuer reloads its
+                     CA from Secret Service.
+                     The record gives the background ensures' count and latency.
                      key_to_frame_quiet is the same with no background work, for comparison.
   idle               after SETTLE seconds, IDLE_WINDOWS windows of IDLE_WINDOW seconds: the
                      runtime's CPU time as a share of one core, and its resident set size.
@@ -64,9 +64,11 @@ The output is OUT/bench.json. A sample that errors is counted as an error, never
 silently.
 """
 import argparse
+import codecs
 import json
 import os
 import pty
+import re
 import runpy
 import select
 import signal
@@ -77,6 +79,10 @@ import time
 import fcntl
 
 WARMUP = 20
+# Current Overview and W3's older wording. Avoid matching "reading lists" or a
+# grouped finding ("100 destinations: ...") before the catalog counts appear.
+RUNTIME_READY = re.compile(r"\b(?:lists|listings) read\b")
+CATALOG_READY = re.compile(r"\b\d+ destinations(?:,| ·)")
 
 
 class Screen:
@@ -90,10 +96,10 @@ class Screen:
         self.cells = [[" "] * cols for _ in range(rows)]
         self.r = self.c = 0
         self.pending = ""
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
 
     def feed(self, data):
-        import re
-        text = self.pending + data.decode("utf-8", "replace")
+        text = self.pending + self.decoder.decode(data)
         self.pending = ""
         i = 0
         while i < len(text):
@@ -265,8 +271,6 @@ class Bench:
             wait = 0
 
     def tui_first_frame(self):
-        import re
-        useful = re.compile(r"\d+ destinations,")
         runtime_ms, useful_ms, e_runtime, e_useful = [], [], 0, 0
         for _ in range(self.a.samples):
             t = time.perf_counter()
@@ -287,9 +291,9 @@ class Bench:
                 screen.feed(b)
                 now = (time.perf_counter() - t) * 1000
                 txt = screen.text()
-                if got_runtime is None and "listings read" in txt:
+                if got_runtime is None and RUNTIME_READY.search(txt):
                     got_runtime = now
-                if useful.search(txt):
+                if CATALOG_READY.search(txt):
                     got_useful = now
             if got_runtime is None:
                 e_runtime += 1
@@ -303,7 +307,7 @@ class Bench:
             else:
                 useful_ms.append(got_useful)
             self.stop_tui(pid, fd)
-        self.result["tui_first_runtime_frame"] = summary(runtime_ms, e_runtime, "informational: spawn to the first screen showing 'listings read'; 120x40 pty; the screen reconstructed")
+        self.result["tui_first_runtime_frame"] = summary(runtime_ms, e_runtime, "informational: spawn to the first screen showing 'lists read' or 'listings read'; 120x40 pty; the screen reconstructed")
         self.result["tui_first_useful_frame"] = summary(useful_ms, e_useful, "THE spec row: spawn to the first screen showing the catalog counts ('<N> destinations,'); 120x40 pty; the screen reconstructed")
 
     def background(self, stop, lat):
@@ -319,14 +323,14 @@ class Bench:
         except Exception as e:  # recorded, never hidden
             lat.append((None, repr(e)[:200]))
 
-    def key_to_frame(self, name="key_to_frame", loaded=True):
+    def key_to_frame(self, name="key_to_frame", loaded=True, sample_boundary=None):
         import threading
         stop, lat = threading.Event(), []
         bg = threading.Thread(target=self.background, args=(stop, lat), daemon=True) if loaded else None
         pid, fd = self.spawn_tui()
         screen = Screen()
         deadline = time.monotonic() + 10
-        while "listings read" not in screen.text() and time.monotonic() < deadline:
+        while not RUNTIME_READY.search(screen.text()) and time.monotonic() < deadline:
             screen.feed(self.drain(fd, 0.5))
         screen.feed(self.drain(fd, 0.5))
         if bg:
@@ -344,6 +348,8 @@ class Bench:
         first, frame, errors = [], [], 0
         missed = {"title_already_shown": 0, "no_effect_within_2s": 0}
         for i in range(WARMUP + self.a.samples):
+            if sample_boundary and i == WARMUP:
+                sample_boundary("before", lat)
             key, title = (b"2", "[2 Destinations]") if i % 2 == 0 else (b"1", "[1 Overview]")
             if title in screen.text():
                 if i >= WARMUP:
@@ -389,6 +395,9 @@ class Bench:
             if i >= WARMUP:
                 first.append((t_first - t) * 1000)
                 frame.append((t_last - t) * 1000)
+        # Bracket only measured keys, excluding warm-up and the final background join.
+        if sample_boundary:
+            sample_boundary("after", lat)
         if bg:
             stop.set()
             bg.join(timeout=30)
@@ -396,9 +405,7 @@ class Bench:
         if loaded:
             cond = (f"one TUI on a 120x40 pty, view keys 2 and 1 in turn; measured under FAST CONCURRENT OPERATIONS: "
                     f"policy-covered ensures of profile '{self.a.slow_profile}' kept in flight on a second session "
-                    f"(they do not contact the provider, so the {self.a.bg_delay_ms} ms delaying proxy is not in their path); "
-                    f"NOT measured under slow provider work (ruled 2026-11-23: that case is the candidate's benchmark of record, "
-                    f"with the managed recipe)")
+                    f"(they do not contact the provider, so the {self.a.bg_delay_ms} ms delaying proxy is not in their path)")
             ok = [m for m, good in lat if m is not None and good is True]
             self.result["background_ensures"] = {
                 "count": len(lat), "succeeded": len(ok),
@@ -592,7 +599,6 @@ class Bench:
         with open(os.path.join(self.a.out, "tui-capture.ndjson"), "w", encoding="utf-8") as fh:
             for t, b in chunks:
                 fh.write(json.dumps({"t_s": round(t, 4), "bytes": b.decode("utf-8", "replace")}) + "\n")
-        import re
         for sec in (1, 2, 5, 10):
             raw = b"".join(b for t, b in chunks if t <= sec)
             text = re.sub(rb"\x1b\[[0-9;?]*[A-Za-z]", b" ", raw)

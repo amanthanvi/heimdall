@@ -3,6 +3,7 @@
 "responsive key handling under background operations"). Standard library only.
 
 Usage: agent-delay.py LISTEN_SOCKET UPSTREAM_SOCKET DELAY_MS ALLOWED_DIR [REQUEST_LOG]
+       agent-delay.py --bus LISTEN_SOCKET UPSTREAM_SOCKET DELAY_MS ALLOWED_DIR REQUEST_LOG
        agent-delay.py self-test
 
 Listens on LISTEN_SOCKET (mode 0600) and relays every connection to the real agent at
@@ -19,6 +20,9 @@ With REQUEST_LOG, every connection it accepts and every request message a client
 agent protocol's length-prefixed frames, counted by their type byte) is appended there as one
 line, "<unix time> conn" or "<unix time> req <type>": the benchmark's idle-polling counter
 (spec section 15.1 "no unrequested active credential/network probe").
+
+With --bus the upstream is the fixture's session bus. Delay each client authentication line
+and each D-Bus message. Log only connections and complete method calls ("<unix time> bus-request").
 """
 import os
 import socket
@@ -120,10 +124,42 @@ class Frames:
         return types
 
 
-def relay(client, upstream, delay, log=None):
+class BusFrames:
+    """Separate the D-Bus authentication dialogue and binary messages across socket reads."""
+
+    def __init__(self):
+        self.buf = b""
+        self.auth = True
+
+    def feed(self, data):
+        self.buf += data
+        while self.buf:
+            if self.auth:
+                end = self.buf.find(b"\r\n")
+                if end < 0:
+                    return
+                size = end + 2
+                self.auth = self.buf[:end].lstrip(b"\0") != b"BEGIN"
+                request = False
+            else:
+                if len(self.buf) < 16:
+                    return
+                # D-Bus fixed header: byte order, type, flags, version, body length,
+                # serial, header fields length. The body starts on an 8-byte boundary.
+                order = "little" if self.buf[:1] == b"l" else "big"
+                fields = int.from_bytes(self.buf[12:16], order)
+                size = 16 + ((fields + 7) & ~7) + int.from_bytes(self.buf[4:8], order)
+                if len(self.buf) < size:
+                    return
+                request = self.buf[1] == 1  # METHOD_CALL
+            frame, self.buf = self.buf[:size], self.buf[size:]
+            yield frame, request
+
+
+def relay(client, upstream, delay, log=None, bus=False):
     log = log or RequestLog(None)
     log.note("conn")
-    frames = Frames()
+    frames = BusFrames() if bus else Frames()
     try:
         up = upstream.open()
     except OSError:
@@ -148,6 +184,13 @@ def relay(client, upstream, delay, log=None):
             data = client.recv(65536)
             if not data:
                 break
+            if bus:
+                for message, request in frames.feed(data):
+                    if request:
+                        log.note("bus-request")
+                    time.sleep(delay)
+                    up.sendall(message)
+                continue
             for kind in frames.feed(data):
                 log.note(f"req {kind}")
             time.sleep(delay)
@@ -177,25 +220,26 @@ def upstream_refusal(upstream, allowed_dir):
 
 def self_test():
     bad = []
-    with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+    # Keep the socket paths below macOS's limit even with a worktree-local TMPDIR.
+    with tempfile.TemporaryDirectory(prefix="") as a, tempfile.TemporaryDirectory(prefix="") as b:
         socks = []
         for d in (a, b):
             sk = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            sk.bind(os.path.join(d, "agent.sock"))
+            sk.bind(os.path.join(d, "a"))
             socks.append(sk)
         with open(os.path.join(a, "plain"), "w") as fh:
             fh.write("x")
-        os.symlink(os.path.join(b, "agent.sock"), os.path.join(a, "link.sock"))
+        os.symlink(os.path.join(b, "a"), os.path.join(a, "link.sock"))
         os.makedirs(a + "-sibling", exist_ok=True)
         try:
             cases = [
-                ("this run's socket is accepted", os.path.join(a, "agent.sock"), True),
-                ("another directory's socket is refused", os.path.join(b, "agent.sock"), False),
+                ("this run's socket is accepted", os.path.join(a, "a"), True),
+                ("another directory's socket is refused", os.path.join(b, "a"), False),
                 ("a link inside to a socket outside is refused", os.path.join(a, "link.sock"), False),
-                ("a path climbing out is refused", os.path.join(a, "..", os.path.basename(b), "agent.sock"), False),
+                ("a path climbing out is refused", os.path.join(a, "..", os.path.basename(b), "a"), False),
                 ("a regular file is refused", os.path.join(a, "plain"), False),
                 ("a missing path is refused", os.path.join(a, "none.sock"), False),
-                ("a sibling sharing the prefix is refused", os.path.join(a + "-sibling", "agent.sock"), False),
+                ("a sibling sharing the prefix is refused", os.path.join(a + "-sibling", "a"), False),
             ]
             for name, path, ok in cases:
                 if (upstream_refusal(path, a) is None) != ok:
@@ -206,12 +250,12 @@ def self_test():
                 sk.listen(8)
                 sk.setblocking(False)
             inner = os.path.join(a, "inner.sock")
-            os.symlink(os.path.join(a, "agent.sock"), inner)
+            os.symlink(os.path.join(a, "a"), inner)
             if upstream_refusal(inner, a) is not None:
                 bad.append("a link inside to this run's socket is accepted")
             checked = Upstream(inner)
             os.unlink(inner)
-            os.symlink(os.path.join(b, "agent.sock"), inner)
+            os.symlink(os.path.join(b, "a"), inner)
             conn = checked.open()
             got = []
             for d, sk in zip((a, b), socks):
@@ -228,11 +272,11 @@ def self_test():
             # is refused at connect time.
             import subprocess
             socks[0].close()
-            os.unlink(os.path.join(a, "agent.sock"))
+            os.unlink(os.path.join(a, "a"))
             child = subprocess.Popen([sys.executable, "-I", "-c",
                                       "import socket,sys,time; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); "
                                       "s.listen(4); print('ready', flush=True); time.sleep(30)",
-                                      os.path.join(a, "agent.sock")], stdout=subprocess.PIPE, text=True)
+                                      os.path.join(a, "a")], stdout=subprocess.PIPE, text=True)
             try:
                 child.stdout.readline()
                 try:
@@ -268,24 +312,37 @@ def self_test():
             lines = [line.split(" ", 1)[1].strip() for line in fh]
         if lines != ["conn", "req 11"]:
             bad.append("the request log holds one line per connection and per request")
+    # A split auth line, a split call with a padded header, a signal and a big-endian call.
+    bus = BusFrames()
+    auth = b"\0AUTH EXTERNAL\r\nBEGIN\r\n"
+    call = b"l\x01\0\x01" + (3).to_bytes(4, "little") + b"\x01\0\0\0" * 2 + bytes(8) + b"abc"
+    signal = b"l\x04\0\x01" + bytes(12)
+    other = b"B\x01\0\x01" + (1).to_bytes(4, "big") + bytes(8) + b"x"
+    start = list(bus.feed(auth[:-1])) + list(bus.feed(auth[-1:] + call[:-1]))
+    end = list(bus.feed(call[-1:] + signal + other))
+    if (any(req for _, req in start) or end != [(call, True), (signal, False), (other, True)]
+            or b"".join(frame for frame, _ in start) != auth):
+        bad.append("D-Bus framing and method count")
     # Not covered here: a socket owned by another account (making one needs a second account).
-    print(f"agent-delay self-test: {len(bad)} failed of 12")
+    print(f"agent-delay self-test: {len(bad)} failed of 13")
     return 1 if bad else 0
 
 
 def main():
     if sys.argv[1:] == ["self-test"]:
         return self_test()
-    if len(sys.argv) not in (5, 6):
+    bus = sys.argv[1:2] == ["--bus"]
+    args = sys.argv[2:] if bus else sys.argv[1:]
+    if len(args) not in (4, 5) or (bus and len(args) != 5):
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2
-    listen, upstream, delay, allowed = sys.argv[1], sys.argv[2], int(sys.argv[3]) / 1000, sys.argv[4]
+    listen, upstream, delay, allowed = args[0], args[1], int(args[2]) / 1000, args[3]
     why = upstream_refusal(upstream, allowed)
     if why:
         print(f"agent-delay: refused: {why}", file=sys.stderr)
         return 2
     checked = Upstream(upstream)
-    log = RequestLog(sys.argv[5] if len(sys.argv) == 6 else None)
+    log = RequestLog(args[4] if len(args) == 5 else None)
     if os.path.exists(listen):
         os.unlink(listen)
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -295,7 +352,7 @@ def main():
     srv.listen(16)
     while True:
         c, _ = srv.accept()
-        threading.Thread(target=relay, args=(c, checked, delay, log), daemon=True).start()
+        threading.Thread(target=relay, args=(c, checked, delay, log, bus), daemon=True).start()
 
 
 if __name__ == "__main__":
