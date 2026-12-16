@@ -467,6 +467,13 @@ fixes it, and (h2) `dabfefa3` makes the test hook `HEIMDALL_TEST_TUI_DRAIN_AWAIT
 native revert proof is the evidence. At T the Windows harness and the standalone TUI section ran over the fix
 (M07-TUI-standalone, `verified` on Windows).
 
+**WINT-R01, unresolved in rc.1, fixed after it** (found 2026-12-16 by the W-INT review, after §16's decision; ruling
+77). The decision, authorization and repair confirmations count rows as read under a key without the wrap width, so a
+jump to the end and then a widening resize that keeps the row count can let a `yes` act while up to one line's width
+difference of characters was never on screen: a consent-display defect of blocking class. It is present in rc.1 (T
+`34bd8f06`, so in the X+1 archives). It is fixed on `m09/int-main` at `87c4cad7` (the width is part of the key; two
+regression tests fail with the fix reverted) and goes into the next candidate. See §16's addendum and revision.
+
 **Residuals from the W-RC1 reviews** (the orchestrator's rulings 25 and 26 of 2026-12-04 on the final re-check and the
 narrow check). None has a consent effect:
 - **R4, a Linux PTY master passes the TUI's foreground check** (LIM-253). `TIOCGPGRP` on a master returns the paired slave's
@@ -1128,6 +1135,12 @@ are §2.3 residuals, and fuzzing past the ceiling is post-1.0 obligation 13. No 
 
 plan §10.3: each candidate records a decision, `go`, `preview-only` or `no-go`. A preview cannot advertise unverified
 stable security capabilities. Publication is a separate authorized action.
+
+**Revised 2026-12-16 (ruling 78): `no-go` for rc.1 as built.** WINT-R01, a consent-display defect of blocking class
+(§8), was found in rc.1 after the decision below, so "none is a security or correctness defect found in a run" no
+longer holds, and the addendum's condition (not published without the fix) needs a new build. The fixed build is the
+next candidate. Nothing was published. The 2026-12-10 decision and its reasoning below are kept as history; the
+details are in the addendum at the end of this section.
 
 **Decision:** **`preview-only`**. The orchestrator set it on 2026-12-10, after A32's Codex lane, under the owner's
 delegation of decisions of 2026-10-31. That delegation does not cover publication (below).
