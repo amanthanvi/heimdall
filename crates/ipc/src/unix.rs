@@ -109,9 +109,15 @@ impl Listener {
             Err(e) if e.kind() == io::ErrorKind::NotFound => None,
             Err(e) => return Err(e),
         };
-        match classify_existing(existing, uid, || {
-            std::os::unix::net::UnixStream::connect(path).map(drop)
-        }) {
+        // ⟨C6 A3, ruling 72⟩ What the probe saw, for the LiveOurs refusal: a stale socket that
+        // reads as live under load is diagnosable only from its error kind and errno.
+        let mut probed = None;
+        let class = classify_existing(existing, uid, || {
+            let r = std::os::unix::net::UnixStream::connect(path).map(drop);
+            probed = Some(probe_detail(&r));
+            r
+        });
+        match class {
             Existing::Absent => {}
             Existing::DeadOurs => match fs::remove_file(path) {
                 Ok(()) => {}
@@ -121,7 +127,10 @@ impl Listener {
             Existing::LiveOurs => {
                 return Err(io::Error::new(
                     io::ErrorKind::AddrInUse,
-                    "a live endpoint is already listening at this path",
+                    format!(
+                        "a live endpoint is already listening at this path (probe: {})",
+                        probed.as_deref().unwrap_or("not run")
+                    ),
                 ));
             }
             Existing::ForeignOwner => {
@@ -515,6 +524,20 @@ pub enum Existing {
     NotASocket,
 }
 
+/// ⟨C6 A3, ruling 72⟩ The liveness probe's outcome in words: a connection, or the error's
+/// kind and raw OS error number. No path or peer data.
+#[doc(hidden)]
+#[must_use]
+pub fn probe_detail(probe: &io::Result<()>) -> String {
+    match probe {
+        Ok(()) => "a listener accepted the connection".to_owned(),
+        Err(e) => match e.raw_os_error() {
+            Some(errno) => format!("{:?}, os error {errno}", e.kind()),
+            None => format!("{:?}, no os error", e.kind()),
+        },
+    }
+}
+
 /// Pure stale-socket rule. `probe` connects to the path; it is called only for a
 /// socket we own.
 #[doc(hidden)]
@@ -552,6 +575,39 @@ pub fn classify_existing(
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    /// ⟨C6 A3, ruling 72⟩ A LiveOurs refusal names what the probe saw: a live listener
+    /// reads "accepted", and an error reads as its kind and errno, never as nothing.
+    #[test]
+    fn a_live_refusal_names_the_probe_outcome() {
+        assert_eq!(probe_detail(&Ok(())), "a listener accepted the connection");
+        let e = io::Error::from_raw_os_error(35);
+        let kind = e.kind();
+        assert_eq!(probe_detail(&Err(e)), format!("{kind:?}, os error 35"));
+        let e = io::Error::new(io::ErrorKind::TimedOut, "t");
+        assert_eq!(probe_detail(&Err(e)), "TimedOut, no os error");
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut perms = fs::metadata(dir.path()).unwrap().permissions();
+        perms.set_mode(0o700);
+        fs::set_permissions(dir.path(), perms).unwrap();
+        let path = dir.path().join("control.sock");
+        let _live = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let err = rt
+            .block_on(async { Listener::bind(&path, EndpointKind::Control) })
+            .err()
+            .unwrap();
+        assert_eq!(err.kind(), io::ErrorKind::AddrInUse);
+        assert!(
+            err.to_string()
+                .ends_with("(probe: a listener accepted the connection)"),
+            "{err}"
+        );
+    }
 
     /// ⟨M07 S2-07⟩ A PID the platform does not report, zero or negative is a refusal.
     #[test]
