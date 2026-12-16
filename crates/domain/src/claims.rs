@@ -125,13 +125,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "10.5p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "revocation.remote",
@@ -146,13 +146,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "10.5p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "enforcement.revocation",
@@ -167,13 +167,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "9.6p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "revocation.remote",
@@ -188,13 +188,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "9.6p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "enforcement.revocation",
@@ -203,19 +203,19 @@ pub const CLAIMS: &[Claim] = &[
             os: "windows",
             arch: "x86_64",
         },
-        os_floor: "10.0.26300.10075",
+        os_floor: "10.0.26300.10253",
         client_versions: VersionRange {
             min: "9.5p2",
             max: "9.5p2",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "revocation.remote",
@@ -224,19 +224,19 @@ pub const CLAIMS: &[Claim] = &[
             os: "windows",
             arch: "x86_64",
         },
-        os_floor: "10.0.26300.10075",
+        os_floor: "10.0.26300.10253",
         client_versions: VersionRange {
             min: "9.5p2",
             max: "9.5p2",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "new_signing_expiry",
@@ -251,13 +251,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "10.5p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "new_authentication_expiry",
@@ -272,13 +272,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "10.5p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "existing_connections",
@@ -293,13 +293,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "10.5p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "existing_connections",
@@ -314,13 +314,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "10.5p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "owned_multiplexing",
@@ -335,13 +335,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "10.5p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "new_signing_expiry",
@@ -356,13 +356,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "9.6p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "new_authentication_expiry",
@@ -377,13 +377,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "9.6p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "existing_connections",
@@ -398,13 +398,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "9.6p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "existing_connections",
@@ -419,13 +419,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "9.6p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "owned_multiplexing",
@@ -440,13 +440,13 @@ pub const CLAIMS: &[Claim] = &[
             max: "9.6p1",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "new_signing_expiry",
@@ -455,19 +455,19 @@ pub const CLAIMS: &[Claim] = &[
             os: "windows",
             arch: "x86_64",
         },
-        os_floor: "10.0.26300.10075",
+        os_floor: "10.0.26300.10253",
         client_versions: VersionRange {
             min: "9.5p2",
             max: "9.5p2",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "new_authentication_expiry",
@@ -476,19 +476,19 @@ pub const CLAIMS: &[Claim] = &[
             os: "windows",
             arch: "x86_64",
         },
-        os_floor: "10.0.26300.10075",
+        os_floor: "10.0.26300.10253",
         client_versions: VersionRange {
             min: "9.5p2",
             max: "9.5p2",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
     Claim {
         field: "existing_connections",
@@ -497,19 +497,19 @@ pub const CLAIMS: &[Claim] = &[
             os: "windows",
             arch: "x86_64",
         },
-        os_floor: "10.0.26300.10075",
+        os_floor: "10.0.26300.10253",
         client_versions: VersionRange {
             min: "9.5p2",
             max: "9.5p2",
         },
         signer_builds: VersionRange {
-            min: "1.0.0-rc.1",
-            max: "1.0.0-rc.1",
+            min: "1.0.0-rc.2",
+            max: "1.0.0-rc.2",
         },
         build_profile: BuildProfile::Debug,
         store_kind: None,
         record: "tests/evidence/m08-claims-a07-a23.json",
-        record_commit: "4b1cf159be4c2fe98337e958225e98cdcc486776",
+        record_commit: "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
     },
 ];
 
@@ -1171,7 +1171,7 @@ mod tests {
         ];
         let mac = host("macos", "aarch64", "27.2.1", "10.5p1");
         let linux = host("linux", "x86_64", "6.8.0-151-generic", "9.6p1");
-        let windows = host("windows", "x86_64", "10.0.26300.10075", "9.5p2");
+        let windows = host("windows", "x86_64", "10.0.26300.10253", "9.5p2");
         assert_eq!(fields(&mac), a07_a23);
         assert_eq!(fields(&linux), a07_a23);
         assert_eq!(
@@ -1192,7 +1192,7 @@ mod tests {
             a07_a23
         );
         assert_eq!(
-            fields(&host("windows", "x86_64", "10.0.26300.10076", "9.5p2")).len(),
+            fields(&host("windows", "x86_64", "10.0.26300.10254", "9.5p2")).len(),
             5
         );
         for (what, h) in [
@@ -1235,7 +1235,7 @@ mod tests {
             ),
             (
                 "an older UBR of the Windows build",
-                host("windows", "x86_64", "10.0.26300.10074", "9.5p2"),
+                host("windows", "x86_64", "10.0.26300.10252", "9.5p2"),
             ),
             (
                 "a Windows release without its UBR",

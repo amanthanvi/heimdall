@@ -4780,7 +4780,7 @@
   {
    "key": "enforcement.revocation=bounded_by_credential_expiry@macos-aarch64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4791,12 +4791,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "revocation.remote=bounded_by_credential_expiry@macos-aarch64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4807,12 +4807,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "enforcement.revocation=bounded_by_credential_expiry@linux-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4823,12 +4823,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "revocation.remote=bounded_by_credential_expiry@linux-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4839,12 +4839,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "enforcement.revocation=bounded_by_credential_expiry@windows-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4855,12 +4855,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "revocation.remote=bounded_by_credential_expiry@windows-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4871,12 +4871,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "new_signing_expiry=signer@macos-aarch64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4887,12 +4887,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "new_authentication_expiry=credential_and_signer@macos-aarch64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4903,12 +4903,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "existing_connections=strict_disconnect@macos-aarch64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4919,12 +4919,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "existing_connections=graceful_dedicated_connections@macos-aarch64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4935,12 +4935,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "owned_multiplexing=closed_at_deadline@macos-aarch64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4951,12 +4951,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "new_signing_expiry=signer@linux-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4967,12 +4967,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "new_authentication_expiry=credential_and_signer@linux-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4983,12 +4983,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "existing_connections=strict_disconnect@linux-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -4999,12 +4999,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "existing_connections=graceful_dedicated_connections@linux-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -5015,12 +5015,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "owned_multiplexing=closed_at_deadline@linux-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -5031,12 +5031,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "new_signing_expiry=signer@windows-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -5047,12 +5047,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "new_authentication_expiry=credential_and_signer@windows-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -5063,12 +5063,12 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   },
   {
    "key": "existing_connections=strict_disconnect@windows-x86_64",
    "record_now": "tests/evidence/m08-claims-a07-a23.json",
-   "record_commit_now": "4b1cf159be4c2fe98337e958225e98cdcc486776",
+   "record_commit_now": "58ffa1eb05445c0dbb9a5f00c36dc32b1366ded8",
    "intended_record": "tests/evidence/m08-claims-a07-a23.json",
    "basis": [
     {
@@ -5079,7 +5079,7 @@
     }
    ],
    "state": "intended",
-   "note": "Q1 (m08-rc-order §1): C3's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at C2 (4b1cf159), which holds the A07 and A23 runs on C1's build (8ea666d7, version 1.0.0-rc.1) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.1. C3 (e2349a2c) changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and tests/integration/managed_adapter.rs (the expected record names; the orchestrator's ruling of 2026-11-30); in crates/ it differs from C1 only by claims.rs (the freeze check). The C4 confirmation reruns A07 and A23 on C3's build on all three platforms; it must pass, and maps this row."
+   "note": "Rulings 84 and 86 (rc.1's Q1 sequence, m08-rc-order §1): T2's claims.rs cites tests/evidence/m08-claims-a07-a23.json as committed at P+1 (58ffa1eb), which holds the A07 and A23 runs on P's build (4f907f80, version 1.0.0-rc.2, the C6 code freeze) on the claim's platform. Its os_floor and client_versions are that record's host facts for the platform (claims_table.py's normalization), its signer_builds 1.0.0-rc.2. T2 changes crates/domain/src/claims.rs (the claims constants and their module tests), docs/user/adapters.md (the adapter page's mirror of the bounds) and these audit rows; in crates/ it differs from P only by claims.rs. T2's native runs rerun A07 and A23 on T2's build on all three platforms as the confirmation; they must pass, and map this row. rc.1's record stays at C2 (4b1cf159)."
   }
  ],
  "residuals": [
