@@ -389,6 +389,18 @@
       ],
       "rationale": "macOS-only registry row (#[cfg(target_os = \"macos\")] in native_sh): ACL indicators and the boot-identity timestamp are macOS shell facts; the module is Unix-only (#[cfg(all(unix, debug_assertions))]) and Windows runs the scripts as the client against the WSL fixture (m03-plan §4.2)"
     },
+    "integration_enroll_registry::native_sh::provenance_only_registry_is_rewritten": {
+      "platforms": [
+        "macos"
+      ],
+      "rationale": "macOS-only registry row (#[cfg(target_os = \"macos\")] in native_sh; C6 A2, ADR-0005 revised 2026-12-16, rulings 80 and 81): com.apple.provenance, ls -ld@e and the @ indicator are macOS shell facts; the module is Unix-only (#[cfg(all(unix, debug_assertions))]) and Windows runs the scripts as the client against the WSL fixture (m03-plan §4.2)"
+    },
+    "integration_enroll_registry::native_sh::provenance_with_another_attribute_or_an_acl_refused": {
+      "platforms": [
+        "macos"
+      ],
+      "rationale": "macOS-only registry row (#[cfg(target_os = \"macos\")] in native_sh; C6 A2, ADR-0005 revised 2026-12-16, rulings 80 and 81): com.apple.provenance, ls -ld@e and the @ indicator are macOS shell facts; the module is Unix-only (#[cfg(all(unix, debug_assertions))]) and Windows runs the scripts as the client against the WSL fixture (m03-plan §4.2)"
+    },
     "integration_enroll_registry::native_sh::timestamp_boot_identity_difference_alone_never_proves_gone": {
       "platforms": [
         "macos"

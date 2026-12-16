@@ -591,6 +591,44 @@
    "state": "intended"
   },
   {
+   "id": "LIM-256",
+   "doc": "docs/user/limitations.md",
+   "text": "On macOS, removing Heimdall's line from `authorized_keys` does not keep the file's `com.apple.provenance` attribute.",
+   "kind": "limit",
+   "basis": [
+    {
+     "section": "M03-A09",
+     "tests": [
+      "integration_enroll_registry::native_sh::provenance_only_registry_is_rewritten"
+     ]
+    },
+    {
+     "decision": "the orchestrator's C6 rulings 80 and 81 of 2026-12-16 (A2): ADR-0005 §3.3 revised; the allowlist is exactly com.apple.provenance; a rename does not reproduce it (HM1 xattrs_not_reproduced)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
+   "id": "LIM-257",
+   "doc": "docs/user/limitations.md",
+   "text": "Heimdall accepts that one attribute, which macOS adds to files that some programs write, and refuses a file with any other extended attribute or an access control list, with manual instructions.",
+   "kind": "behaviour",
+   "basis": [
+    {
+     "section": "M03-A09",
+     "tests": [
+      "integration_enroll_registry::native_sh::provenance_only_registry_is_rewritten",
+      "integration_enroll_registry::native_sh::provenance_with_another_attribute_or_an_acl_refused",
+      "integration_enroll_registry::native_sh::acl_indicator_refused"
+     ]
+    },
+    {
+     "decision": "the orchestrator's C6 rulings 80 and 81 of 2026-12-16 (A2): ADR-0005 §3.3 revised; the allowlist is exactly com.apple.provenance; a rename does not reproduce it (HM1 xattrs_not_reproduced)"
+    }
+   ],
+   "state": "intended"
+  },
+  {
    "id": "LIM-173",
    "doc": "docs/user/limitations.md",
    "text": "A Heimdall line in `authorized_keys` that has lost its marker is held for repair, never removed.",

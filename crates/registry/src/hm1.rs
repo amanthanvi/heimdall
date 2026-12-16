@@ -70,6 +70,9 @@ pub enum ValueShape {
     HolderRecord,
     /// The signals `fence` sent: empty, `TERM` or `TERM,KILL`.
     Signals,
+    /// ⟨C6 A2, ruling 81⟩ Extended-attribute names, comma-separated, each nonempty and
+    /// `[A-Za-z0-9._-]` (`com.apple.provenance`).
+    Names,
 }
 
 /// The tokens of [`Hm1Key::Dir`].
@@ -114,6 +117,12 @@ impl ValueShape {
                         .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'z' | b'-'))
             }
             ValueShape::Signals => SIGNAL_VALUES.contains(&value),
+            ValueShape::Names => value.split(',').all(|name| {
+                !name.is_empty()
+                    && name
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+            }),
         }
     }
 }
@@ -175,11 +184,15 @@ pub enum Hm1Key {
     GroupListed,
     /// `fence_signals`: the signals already sent (empty, `TERM`, `TERM,KILL`).
     FenceSignals,
+    /// ⟨C6 A2; ADR-0005 rev. 2026-12-16, rulings 80 and 81⟩ `xattrs_not_reproduced`: the
+    /// allowlisted extended attributes the registry carried before a rename (`remove`,
+    /// a rollback) that the renamed file no longer carries. Absent otherwise.
+    XattrsNotReproduced,
 }
 
 impl Hm1Key {
     /// Every key, in the order of m03-plan §5 item 21.
-    pub const ALL: [Hm1Key; 26] = [
+    pub const ALL: [Hm1Key; 27] = [
         Hm1Key::V,
         Hm1Key::PathHex,
         Hm1Key::Dir,
@@ -206,6 +219,7 @@ impl Hm1Key {
         Hm1Key::GroupProbe,
         Hm1Key::GroupListed,
         Hm1Key::FenceSignals,
+        Hm1Key::XattrsNotReproduced,
     ];
 
     /// The wire name.
@@ -238,6 +252,7 @@ impl Hm1Key {
             Hm1Key::GroupProbe => "group_probe",
             Hm1Key::GroupListed => "group_listed",
             Hm1Key::FenceSignals => "fence_signals",
+            Hm1Key::XattrsNotReproduced => "xattrs_not_reproduced",
         }
     }
 
@@ -274,6 +289,7 @@ impl Hm1Key {
             Hm1Key::Status | Hm1Key::Reason => ValueShape::Word,
             Hm1Key::LockHolder => ValueShape::HolderRecord,
             Hm1Key::FenceSignals => ValueShape::Signals,
+            Hm1Key::XattrsNotReproduced => ValueShape::Names,
         }
     }
 }
@@ -582,6 +598,7 @@ mod tests {
                 "group_probe",
                 "group_listed",
                 "fence_signals",
+                "xattrs_not_reproduced",
             ]
         );
         let unique: BTreeSet<&str> = names.iter().copied().collect();
@@ -634,6 +651,15 @@ mod tests {
         assert!(!Hm1Key::LockHolder.shape().accepts("hm1-0F"));
         assert!(Hm1Key::Reason.shape().accepts("registry_unsupported"));
         assert!(!Hm1Key::Reason.shape().accepts("bad reason"));
+        assert!(
+            Hm1Key::XattrsNotReproduced
+                .shape()
+                .accepts("com.apple.provenance")
+        );
+        assert!(Hm1Key::XattrsNotReproduced.shape().accepts("a.b,c-d_e"));
+        for bad in ["", ",", "a,", "a b", "a;b", "com.apple.provenance\t11"] {
+            assert!(!Hm1Key::XattrsNotReproduced.shape().accepts(bad), "{bad:?}");
+        }
     }
 
     #[test]

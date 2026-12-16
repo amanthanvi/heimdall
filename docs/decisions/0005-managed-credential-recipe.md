@@ -135,6 +135,16 @@ cert-authority,principals="hm:<destination-id>:<account>" <K_ca public key> heim
     command, it re-checks the preimage's hash, size and mtime. If any differ it does not rename and
     starts again. A registry that is a symlink, has more than one link, or carries ACLs or labels
     Heimdall cannot reproduce is not rewritten; the owner gets exact manual instructions instead.
+    **Revised 2026-12-16 (C6 A2; decided by the orchestrator under the owner's delegation of
+    2026-10-31, rulings 80 and 81):** "labels" no longer covers extended attributes that carry no
+    access or label meaning. The allowlist is exactly `com.apple.provenance` (the download-provenance
+    marker macOS adds to files written by some processes). A registry whose `ls -ld@e` listing names
+    only allowlisted attributes and no ACL entry is accepted; a rename does not reproduce those
+    attributes, and the removal's HM1 output (`xattrs_not_reproduced`) names them, which the
+    operation's journal keeps. Any ACL is still refused (decided on `ls -ld@e`'s entries, since
+    macOS `ls -l` shows `@` before `+`), and so is any other attribute name (for example
+    `com.apple.quarantine`, `com.apple.macl`, `com.apple.ResourceFork` or `security.*`). Linux
+    indicators are unchanged.
   - **Disclosed limitation:** an administrator write that lands between the final check and the
     rename is lost. The window is the gap between two system calls in one remote command [I], not
     zero. Removal cannot detect such a loss afterwards.

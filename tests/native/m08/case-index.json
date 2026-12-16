@@ -471,6 +471,13 @@
    ],
    "rationale": "#[cfg(all(test, unix))] (crates/registry/src/keys_file.rs:818): Unix mode bits and group ownership of the registry file, which Windows does not have (a runner is headless Linux, ADR-0012 §4 item 1; the orchestrator's ruling 70)"
   },
+  "heimdall_registry-unit::script::tests::the_xattr_rule_accepts_only_the_allowlist": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/registry/src/script.rs; C6 A2): the test runs the registry script's xattr rule under this host's /bin/sh, which Windows lacks; the scripts run only on Unix runners (m03-plan §4.2)"
+  },
   "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_hold_names_the_file_not_the_line": {
    "platforms": [
     "macos",

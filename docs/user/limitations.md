@@ -54,6 +54,7 @@ Short, and meant to be read once.
   (`~/.ssh/authorized_keys`), it checks the `.ssh` directory itself and not the directories
   above it. Heimdall refuses a registry directory that shows an access control list; the
   directories above it are checked by owner and mode only, as sshd's `StrictModes` does.
+- **On macOS, removing Heimdall's line from `authorized_keys` does not keep the file's `com.apple.provenance` attribute.** Heimdall accepts that one attribute, which macOS adds to files that some programs write, and refuses a file with any other extended attribute or an access control list, with manual instructions.
 - **A Heimdall line in `authorized_keys` that has lost its marker is held for repair, never
   removed.** If a write to `authorized_keys` is cut short (disk full, quota, or a network file
   system error), the file can keep Heimdall's `cert-authority` line without its

@@ -2326,6 +2326,65 @@ mod rows {
         clean(&r);
     }
 
+    /// ⟨C6 A2; ADR-0005 rev. 2026-12-16, rulings 80 and 81⟩ (macOS) A registry whose only
+    /// extended attribute is `com.apple.provenance` (set here with `xattr -w`, the same
+    /// attribute a provenance-tracked writer leaves) is inspected and appended to in place,
+    /// and a removal renames it: the new file no longer carries the attribute, and the
+    /// removal's output says so (`xattrs_not_reproduced`). Inspect and append never do.
+    pub fn provenance_only_registry_is_rewritten(t: &Target) {
+        let m = marker();
+        let r = t.reg();
+        r.seed(b"# owner\n");
+        t.sh_ok("xattr -w com.apple.provenance hm-test \"$1\"", &[&r.path]);
+        assert!(t.mode(&r.path).ends_with('@'), "{}", t.mode(&r.path));
+        let o = r.inspect(&m);
+        o.expect(0, "ok");
+        assert_eq!(o.get("xattrs_not_reproduced"), None);
+        let l = line(&m);
+        let o = r.append(&m, &l, far());
+        o.expect(0, "written");
+        assert_eq!(o.get("xattrs_not_reproduced"), None);
+        assert!(t.mode(&r.path).ends_with('@'), "append writes in place");
+        let with = [&b"# owner\n"[..], &nl(&l)].concat();
+        let o = r.remove(&m, far(), &with, b"# owner\n");
+        o.expect(0, "renamed");
+        assert_eq!(o.get("xattrs_not_reproduced"), Some("com.apple.provenance"));
+        let mode = t.mode(&r.path);
+        assert!(
+            !mode.ends_with('@'),
+            "the renamed file carries no attribute: {mode}"
+        );
+        assert_eq!(r.bytes().unwrap(), b"# owner\n");
+        clean(&r);
+    }
+
+    /// ⟨C6 A2⟩ (macOS) Provenance with any other attribute, or with an ACL, is refused:
+    /// the allowlist covers only attributes that carry no access or label meaning.
+    pub fn provenance_with_another_attribute_or_an_acl_refused(t: &Target) {
+        let m = marker();
+        for (other, cmd) in [
+            ("quarantine", "xattr -w com.apple.quarantine 0081 \"$1\""),
+            ("unknown", "xattr -w org.example.hm-test 1 \"$1\""),
+            ("acl", "chmod +a 'everyone deny delete' \"$1\""),
+        ] {
+            let r = t.reg();
+            r.seed(b"# both\n");
+            t.sh_ok("xattr -w com.apple.provenance hm-test \"$1\"", &[&r.path]);
+            t.sh_ok(cmd, &[&r.path]);
+            assert!(t.mode(&r.path).ends_with('@'), "{other}");
+            r.inspect(&m).refused("registry_acl_or_label");
+            r.append(&m, &line(&m), far())
+                .refused("registry_acl_or_label");
+            r.remove(&m, far(), b"# both\n", b"")
+                .refused("registry_acl_or_label");
+            assert_eq!(r.bytes().unwrap(), b"# both\n", "{other}");
+            if other == "acl" {
+                t.sh_ok("chmod -N \"$1\"", &[&r.path]);
+            }
+            clean(&r);
+        }
+    }
+
     pub fn hardlinked_registry_refused(t: &Target) {
         let m = marker();
         let r = t.reg();
@@ -2353,7 +2412,13 @@ mod rows {
             t.sh_ok("chmod +a 'everyone deny delete' \"$1\"", &[&r.path]);
         }
         let mode = t.mode(&r.path);
-        assert!(mode.ends_with('+'), "no ACL indicator: {mode}");
+        // ⟨C6 A2⟩ macOS `ls` shows `@` instead of `+` when the file also carries an
+        // extended attribute (a writer started from a provenance-tracked program tags it):
+        // the ACL is then found by `ls -ld@e`'s entries, and refused all the same.
+        assert!(
+            mode.ends_with('+') || (!t.is_linux() && mode.ends_with('@')),
+            "no ACL indicator: {mode}"
+        );
         let o = r.inspect(&m);
         o.refused("registry_acl_or_label");
         assert_eq!(o.get("mode"), Some(mode.as_str()));
@@ -4241,6 +4306,10 @@ mod native_sh {
     rows_for!(native make; procstat_fixtures_rust_and_awk_agree);
     #[cfg(target_os = "macos")]
     rows_for!(native make; acl_indicator_refused);
+    #[cfg(target_os = "macos")]
+    rows_for!(native make; provenance_only_registry_is_rewritten);
+    #[cfg(target_os = "macos")]
+    rows_for!(native make; provenance_with_another_attribute_or_an_acl_refused);
     #[cfg(target_os = "macos")]
     rows_for!(native make; timestamp_boot_identity_difference_alone_never_proves_gone);
     #[cfg(target_os = "linux")]

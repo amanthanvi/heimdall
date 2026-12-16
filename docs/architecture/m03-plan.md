@@ -2943,7 +2943,10 @@ pair `{"t":"unload","ca_fingerprint":…}` → `{"t":"unloaded","ca_fingerprint"
 * ⟨r4⟩ the group proof (ADR-0008 D5 §6.3; §17.7 item 1): the control `kill -s 0 -- -$$`, the probe
   `kill -s 0 -- -PGID`, and the listing `ps -A -o pgid=` (with the shell's own group as its control);
   "empty" and "live" only when the methods agree; HM1 keys `group_control`, `group_probe`,
-  `group_listed`, and `fence` gains `unproven`; ⟨r5⟩ `fence_signals` (empty, `TERM` or `TERM,KILL`); the
+  `group_listed`, and `fence` gains `unproven`; ⟨r5⟩ `fence_signals` (empty, `TERM` or `TERM,KILL`);
+  ⟨C6 A2, 2026-12-16, rulings 80 and 81⟩ `xattrs_not_reproduced` (comma-separated allowlisted
+  extended-attribute names; only `remove` emits it, after a rename whose new file no longer carries
+  them; ADR-0005 §3.3 as revised 2026-12-16); the
   process group and the start time are read on Linux by ⟨r6⟩ the shared `/proc/<pid>/stat` parser's `awk`
   text (last `)`, token 3, token 20, validated; Q29; §17.13 item 2);
 * ⟨r3⟩ the fence: `ln -s "hm1-<token>-<pid>-<start hex>-<boot hex>-<not_after>"

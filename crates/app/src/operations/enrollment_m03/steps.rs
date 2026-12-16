@@ -1388,6 +1388,14 @@ struct Recording<'a> {
     busy_retries: u32,
 }
 
+/// ⟨C6 A2, ruling 81⟩ The names of a step's `xattrs_not_reproduced` (HM1), if it
+/// reported any: what a rename did not carry over to the new registry file.
+fn xattrs_not_reproduced(stdout: &str) -> Option<Vec<String>> {
+    let record = hm1::parse(stdout.as_bytes()).ok()?;
+    let value = record.single(hm1::Hm1Key::XattrsNotReproduced).ok()??;
+    Some(value.split(',').map(str::to_owned).collect())
+}
+
 /// Record one step result with its transition (one transaction). Returns whether
 /// the initial verification runs next.
 fn record_result(
@@ -1411,6 +1419,14 @@ fn record_result(
             r.retention,
         )?;
         return Ok(false);
+    }
+    // ⟨C6 A2; ADR-0005 rev. 2026-12-16, rulings 80 and 81⟩ A rename (a removal, or a
+    // reconcile's rollback) that did not carry the registry's allowlisted extended
+    // attributes says so; the journal (this operation's receipts) keeps the names.
+    if r.issued.stage == RemoteStage::Remove
+        && let Some(names) = xattrs_not_reproduced(r.stdout)
+    {
+        ctx.journal.xattrs_not_reproduced = names;
     }
     if ctx.journal.reconcile.is_some() {
         return record_reconcile(tx, emit, ctx, r);
@@ -2605,5 +2621,32 @@ mod tests {
         ));
         let err = not_rewritable_error();
         assert_eq!(err.reason.as_deref(), Some(reason::REGISTRY_NOT_REWRITABLE));
+    }
+
+    /// ⟨C6 A2, ruling 81⟩ A removal's `xattrs_not_reproduced` names reach the journal;
+    /// a step without the key leaves nothing, and a malformed stdout is no report.
+    #[test]
+    fn a_rename_s_unreproduced_attributes_are_read_from_its_output() {
+        let out = "HM1 ready\nHM1 v=1\nHM1 xattrs_not_reproduced=com.apple.provenance\nHM1 status=renamed\n";
+        assert_eq!(
+            xattrs_not_reproduced(out),
+            Some(vec!["com.apple.provenance".to_owned()])
+        );
+        assert_eq!(
+            xattrs_not_reproduced("HM1 ready\nHM1 v=1\nHM1 status=renamed\n"),
+            None
+        );
+        assert_eq!(xattrs_not_reproduced("garbage"), None);
+        let journal = crate::enrollment::Journal {
+            xattrs_not_reproduced: vec!["com.apple.provenance".to_owned()],
+            ..Default::default()
+        };
+        let text = serde_json::to_string(&journal).unwrap();
+        assert!(text.contains("\"xattrs_not_reproduced\":[\"com.apple.provenance\"]"));
+        let back: crate::enrollment::Journal = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, journal);
+        // An older journal without the field reads as empty.
+        let old: crate::enrollment::Journal = serde_json::from_str("{}").unwrap();
+        assert!(old.xattrs_not_reproduced.is_empty());
     }
 }

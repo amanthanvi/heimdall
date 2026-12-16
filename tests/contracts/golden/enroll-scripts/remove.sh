@@ -220,6 +220,39 @@ hm_main() {
       *) return 1 ;;
     esac
   }
+  hm_xattr_rule() {
+    HM_XATTRS=
+    HM_XA_TAB=$(printf '\t')
+    HM_XA_FIRST=yes
+    HM_XA_BAD=
+    while IFS= read -r HM_XA_LINE; do
+      if [ "$HM_XA_FIRST" = yes ]; then
+        HM_XA_FIRST=no
+        continue
+      fi
+      if [ -z "$HM_XA_LINE" ]; then
+        continue
+      fi
+      HM_XA_NAME=
+      case "$HM_XA_LINE" in
+        "$HM_XA_TAB"*"$HM_XA_TAB"*)
+          HM_XA_NAME=${HM_XA_LINE#"$HM_XA_TAB"}
+          HM_XA_NAME=${HM_XA_NAME%%"$HM_XA_TAB"*}
+          ;;
+      esac
+      case "$HM_XA_NAME" in
+        com.apple.provenance) HM_XATTRS=${HM_XATTRS:+$HM_XATTRS,}com.apple.provenance ;;
+        *) HM_XA_BAD=yes ;;
+      esac
+    done <<HM_XA_EOF
+$1
+HM_XA_EOF
+    if [ "$HM_XA_FIRST" = yes ] || [ -n "$HM_XA_BAD" ] || [ -z "$HM_XATTRS" ]; then
+      HM_XATTRS=
+      return 1
+    fi
+    return 0
+  }
   hm_check_dir() {
     if hm_ls "$HM_DIR"; then
       hm_out dir present
@@ -305,7 +338,12 @@ hm_main() {
       if [ "$HM_LS_UID" != "$HM_UID" ]; then
         hm_refuse registry_owner_foreign
       fi
-      if [ -n "$HM_MODE_IND" ]; then
+      HM_XATTRS=
+      if [ "$HM_MODE_IND" = @ ]; then
+        if ! hm_xattr_rule "$(ls -ld@e "$HM_REG" 2>/dev/null)"; then
+          hm_refuse registry_acl_or_label
+        fi
+      elif [ -n "$HM_MODE_IND" ]; then
         hm_refuse registry_acl_or_label
       fi
     else
@@ -563,6 +601,13 @@ HM_HEX_POST
   fi
   rm -f "$HM_PRE"
   HM_PRE_MADE=no
+  if [ -n "${HM_XATTRS-}" ]; then
+    HM_XA_AFTER=$(ls -ldn "$HM_REG" 2>/dev/null)
+    case "${HM_XA_AFTER%% *}" in
+      *@) ;;
+      *) hm_out xattrs_not_reproduced "$HM_XATTRS" ;;
+    esac
+  fi
   if ! hm_sync "$HM_REG"; then
     hm_content keep
     hm_end 30 refused write_failed

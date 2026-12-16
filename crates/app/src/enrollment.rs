@@ -587,6 +587,11 @@ pub struct Journal {
     /// The generated paths' tag.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
+    /// ⟨C6 A2; ADR-0005 rev. 2026-12-16, rulings 80 and 81⟩ The allowlisted extended
+    /// attributes (`com.apple.provenance`) the registry carried that a rename did not
+    /// reproduce, as the removal's or rollback's HM1 `xattrs_not_reproduced` named them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub xattrs_not_reproduced: Vec<String>,
 }
 
 impl Journal {

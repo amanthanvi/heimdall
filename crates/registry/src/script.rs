@@ -901,9 +901,56 @@ const SYNC_HELPERS: &str = r#"  hm_sync_mode() {
   }
 "#;
 
+/// ⟨C6 A2; ADR-0005 rev. 2026-12-16, rulings 80 and 81⟩ The extended attributes a
+/// registry may carry and still be rewritten: names that carry no access or label meaning,
+/// which a rename does not reproduce (the receipt says so: `xattrs_not_reproduced`).
+pub const XATTRS_NOT_REPRODUCED: &[&str] = &["com.apple.provenance"];
+
+/// `hm_xattr_rule LISTING`: `LISTING` is `ls -ld@e`'s output for one file (BSD/macOS): the
+/// mode line, then one `<TAB><name><TAB><size>` line per extended attribute and one
+/// ` <n>: <entry>` line per ACL entry. Status 0 when every attribute is in
+/// [`XATTRS_NOT_REPRODUCED`] and there is at least one and no ACL entry (`HM_XATTRS` then
+/// holds the names, comma-separated); 1 otherwise, an empty listing included. Rendered
+/// into the scripts and run on its own by the registry tests with injected listings.
+#[doc(hidden)]
+pub const XATTR_RULE: &str = r#"  hm_xattr_rule() {
+    HM_XATTRS=
+    HM_XA_TAB=$(printf '\t')
+    HM_XA_FIRST=yes
+    HM_XA_BAD=
+    while IFS= read -r HM_XA_LINE; do
+      if [ "$HM_XA_FIRST" = yes ]; then
+        HM_XA_FIRST=no
+        continue
+      fi
+      if [ -z "$HM_XA_LINE" ]; then
+        continue
+      fi
+      HM_XA_NAME=
+      case "$HM_XA_LINE" in
+        "$HM_XA_TAB"*"$HM_XA_TAB"*)
+          HM_XA_NAME=${HM_XA_LINE#"$HM_XA_TAB"}
+          HM_XA_NAME=${HM_XA_NAME%%"$HM_XA_TAB"*}
+          ;;
+      esac
+      case "$HM_XA_NAME" in
+@@XATTR_CASES@@
+        *) HM_XA_BAD=yes ;;
+      esac
+    done <<HM_XA_EOF
+$1
+HM_XA_EOF
+    if [ "$HM_XA_FIRST" = yes ] || [ -n "$HM_XA_BAD" ] || [ -z "$HM_XATTRS" ]; then
+      HM_XATTRS=
+      return 1
+    fi
+    return 0
+  }
+"#;
+
 /// The directory, file and content reports and checks (`inspect`, `append`,
 /// `remove`). `hm_refuse` ends a mutating script; `inspect` keeps the first reason.
-const FILE_HELPERS: &str = r#"  hm_check_dir() {
+const FILE_HELPERS: &str = r#"@@XATTR_RULE@@  hm_check_dir() {
     if hm_ls "$HM_DIR"; then
       hm_out dir present
       hm_out dir_mode "$HM_LS_MODE"
@@ -988,7 +1035,12 @@ const FILE_HELPERS: &str = r#"  hm_check_dir() {
       if [ "$HM_LS_UID" != "$HM_UID" ]; then
         hm_refuse registry_owner_foreign
       fi
-      if [ -n "$HM_MODE_IND" ]; then
+      HM_XATTRS=
+      if [ "$HM_MODE_IND" = @ ]; then
+        if ! hm_xattr_rule "$(ls -ld@e "$HM_REG" 2>/dev/null)"; then
+          hm_refuse registry_acl_or_label
+        fi
+      elif [ -n "$HM_MODE_IND" ]; then
         hm_refuse registry_acl_or_label
       fi
     else
@@ -1425,6 +1477,13 @@ HM_HEX_POST
   fi
   rm -f "$HM_PRE"
   HM_PRE_MADE=no
+  if [ -n "${HM_XATTRS-}" ]; then
+    HM_XA_AFTER=$(ls -ldn "$HM_REG" 2>/dev/null)
+    case "${HM_XA_AFTER%% *}" in
+      *@) ;;
+      *) hm_out xattrs_not_reproduced "$HM_XATTRS" ;;
+    esac
+  fi
   if ! hm_sync "$HM_REG"; then
     hm_content keep
     hm_end 30 refused write_failed
@@ -1753,8 +1812,27 @@ pub mod test_form {
 /// no `@@` and no `'`).
 fn expand(fragment: &str) -> String {
     fragment
+        .replace("@@XATTR_RULE@@", &xattr_rule())
         .replace("@@PROCSTAT@@", PROCSTAT_AWK)
         .replace("@@CLOCK@@", REMOTE_CLOCK_COMMAND)
+}
+
+/// [`XATTR_RULE`] with one `case` arm per [`XATTRS_NOT_REPRODUCED`] name: the shell
+/// function as the scripts carry it (and as the registry tests run it on its own).
+#[doc(hidden)]
+#[must_use]
+pub fn xattr_rule() -> String {
+    let cases: String = XATTRS_NOT_REPRODUCED
+        .iter()
+        .map(|name| {
+            debug_assert!(
+                name.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-')
+            );
+            format!("        {name}) HM_XATTRS=${{HM_XATTRS:+$HM_XATTRS,}}{name} ;;\n")
+        })
+        .collect();
+    XATTR_RULE.replace("@@XATTR_CASES@@\n", &cases)
 }
 
 #[cfg(test)]
@@ -1806,6 +1884,57 @@ mod tests {
                 terminate: true,
             }),
         ]
+    }
+
+    /// ⟨C6 A2; rulings 80 and 81⟩ The xattr rule on injected `ls -ld@e` listings, run by
+    /// this host's `/bin/sh`: provenance alone is accepted and named; provenance with
+    /// another name, with an ACL entry, or any other name alone is refused; so is a
+    /// listing with no attribute line or no line at all.
+    #[cfg(unix)]
+    #[test]
+    fn the_xattr_rule_accepts_only_the_allowlist() {
+        let run = |listing: &str| -> String {
+            let program = format!(
+                "{}hm_xattr_rule \"$1\"; s=$?; printf '%s|%s' \"$s\" \"$HM_XATTRS\"",
+                xattr_rule()
+            );
+            let out = std::process::Command::new("/bin/sh")
+                .args(["-c", &program, "sh", listing])
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+            String::from_utf8(out.stdout).unwrap()
+        };
+        let head = "-rw-------@ 1 501 20 6 Dec 16 06:20 ./authorized_keys\n";
+        let prov = "\tcom.apple.provenance\t11 \n";
+        assert_eq!(run(&format!("{head}{prov}")), "0|com.apple.provenance");
+        for (case, listing) in [
+            (
+                "with quarantine",
+                format!("{head}{prov}\tcom.apple.quarantine\t21 \n"),
+            ),
+            (
+                "with an ACL entry",
+                format!("{head}{prov} 0: group:everyone deny delete\n"),
+            ),
+            (
+                "an ACL entry alone",
+                format!("{head} 0: user:other allow write\n"),
+            ),
+            ("an unknown name", format!("{head}\torg.example.x\t1 \n")),
+            (
+                "a near name",
+                format!("{head}\tcom.apple.provenance2\t1 \n"),
+            ),
+            (
+                "a name without its tab",
+                format!("{head}com.apple.provenance\t11 \n"),
+            ),
+            ("no attribute line", head.to_owned()),
+            ("no listing", String::new()),
+        ] {
+            assert_eq!(run(&listing), "1|", "{case}");
+        }
     }
 
     #[test]
