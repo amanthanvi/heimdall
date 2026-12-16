@@ -1798,7 +1798,10 @@ pub(crate) enum Bare {
 }
 
 /// ⟨TUI-01⟩ Whether [`dispatch`] will run the TUI for `cli`: `tui`, or a bare `heimdall`
-/// that [`bare`] reads as the TUI (the same terminal checks `dispatch` makes).
+/// that [`bare`] reads as the TUI (the same terminal checks `dispatch` makes). Resolved
+/// before the command thread is spawned, so it inherits the TUI's signal mask
+/// (`tui::winch`).
+#[cfg(unix)]
 pub(crate) fn opens_tui(cli: &Cli) -> bool {
     match &cli.command {
         Some(Command::Tui) => true,

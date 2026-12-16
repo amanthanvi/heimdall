@@ -79,7 +79,7 @@ heimdall-stategen = { path = "crates/stategen" }
 # --- serialization and schemas ---------------------------------------------
 serde = { version = "=1.0.229", features = ["derive"] }
 # float_roundtrip: canonical JSON must print a parsed float back identically (wave-1 E3).
-serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
 schemars = { version = "=1.2.3", features = ["derive", "jiff02"] }
 toml = { version = "=1.1.8", default-features = false, features = ["parse", "serde", "std"] }
 
@@ -161,6 +161,8 @@ libc = { version = "=0.2.191", default-features = false, features = ["std"] }
 # `pidfd_open`/`pidfd_send_signal` wrappers for the Linux owned-connection close
 # (authorized for this wave; a feature of the pinned crate, no package enters the lock).
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs", "process"] }
+# The same safe console input queue wrapper as Ratatui's Windows backend.
+crossterm_winapi = { version = "=0.9.1" }
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
     "Win32_Security",

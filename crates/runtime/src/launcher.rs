@@ -185,9 +185,21 @@ pub async fn ensure_running_with(
 /// Windows variant below.
 #[cfg(unix)]
 pub fn spawn_detached(program: &Path, args: &[&OsStr]) -> std::io::Result<std::process::Child> {
+    spawn_detached_with(program, args, |_| {})
+}
+
+/// Like [`spawn_detached`], with a setup step for callers such as the TUI
+/// that must restore the child's signal mask before exec.
+#[cfg(unix)]
+pub fn spawn_detached_with(
+    program: &Path,
+    args: &[&OsStr],
+    prepare: impl FnOnce(&mut std::process::Command),
+) -> std::io::Result<std::process::Child> {
     use std::os::unix::process::CommandExt as _;
     use std::process::{Command, Stdio};
     let mut cmd = Command::new(program);
+    prepare(&mut cmd);
     cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

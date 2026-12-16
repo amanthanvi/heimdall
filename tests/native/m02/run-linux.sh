@@ -235,7 +235,9 @@ if [ -n "$stage_max_kb" ]; then
     m02_record "$commands" "staged set ${staged_kb} KiB (HM_STAGE_MAX_KB cap ${stage_max_kb} KiB)" 0
 fi
 set +e
-tar -C "$shim/stage" -chf - . | gzip -1 | rssh "tar -xzf - -C \"\$HOME/$scratch\""
+# macOS tar can add binary AppleDouble files named ._*.rs beside the sources.
+# Linux extracts them as ordinary files, which the source scanners then read.
+COPYFILE_DISABLE=1 tar -C "$shim/stage" -chf - . | gzip -1 | rssh "tar -xzf - -C \"\$HOME/$scratch\""
 rc=$?
 set -e
 m02_record "$commands" "tar stream of $(wc -l <"$shim/run.tsv" | tr -d ' ') test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir" "$rc"

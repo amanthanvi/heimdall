@@ -9,4 +9,4 @@ env_22222222222222222222222222222222
   [OK] active: new work under this
 policy starts automatically within your
 saved limits
-s stop · Esc back
+Up/Down scroll · s stop menu · Esc back

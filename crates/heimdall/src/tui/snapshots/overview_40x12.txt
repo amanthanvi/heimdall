@@ -1,12 +1,12 @@
 [1 Overview] 1/8 [!!] Needs attention
-[!!] Needs attention
-Runtime: connected, read just now
+2 destinations · 1 profile · 1 identity
+Runtime: connected · read just now
 Static pass: just now
 Here: this environment · 1 running
 Access: not listed
 Lock setting: not reported · s stop
 > [!!] held op_held1: r retry · k keep
-  [!!] decision dec_apply1: a change to
-  [!!] decision dec_declare1: how a key
-  [..] working op_run1: access request r
-Enter open · s stop · ? help · q quit
+  [!!] decision dec_apply1: a change to…
+  [!!] decision dec_declare1: how a key…
+  [..] working op_run1: access request …
+/ find · Enter open · ? help · q quit

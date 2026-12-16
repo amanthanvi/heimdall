@@ -1,7 +1,7 @@
 [2 Destinations] 2/8 [!!] - s stop
 2 total · / to search (never probes)
-> [OK] alpha        managed  alpha.examp
-  [ !] beta         observed (defined in
+> [OK] alpha                    managed
+  [ !] beta                     observed
 
 
 
@@ -9,4 +9,4 @@
 
 
 
-/ search · Enter open · ? help · q quit
+Enter open · c connect · ? help · q quit

@@ -306,11 +306,19 @@ mod pty {
                     };
                     match poll(&mut fds, Some(&ts)) {
                         Ok(n) if n > 0 && fds[0].revents().contains(PollFlags::IN) => {
+                            // A test holding the transcript can pause the drain before
+                            // the read frees any space in the PTY output queue.
+                            // Drain even if an assertion failed with the lock held.
+                            // Otherwise a dying session can wait forever for output.
+                            let mut transcript = sink.lock().unwrap_or_else(|e| e.into_inner());
                             match rustix::io::read(&reader_fd, &mut buf) {
                                 Ok(n) if n > 0 => {
-                                    sink.lock().unwrap().extend_from_slice(&buf[..n]);
+                                    transcript.extend_from_slice(&buf[..n]);
                                 }
-                                _ => std::thread::sleep(Duration::from_millis(10)),
+                                _ => {
+                                    drop(transcript);
+                                    std::thread::sleep(Duration::from_millis(10));
+                                }
                             }
                         }
                         Ok(n) if n > 0 => std::thread::sleep(Duration::from_millis(10)),
@@ -1729,6 +1737,109 @@ if [ -e "$dir/winch" ]; then exit 0; else exit 3; fi"#,
         assert!(threads >= 2, "the main loop's thread and the worker's");
         pty.write(b"q");
         assert_eq!(tui.wait(LONG).code(), Some(0), "{}", pty.transcript());
+        assert_no_canary(&pty.transcript());
+    }
+
+    /// Make a real redraw block while input continues flowing. The opening
+    /// Enter and the answers reach separate reads, with no resize or worker
+    /// delay. Include a third word whose Enter arrives after the redraw.
+    #[test]
+    fn answers_queued_during_a_prompt_draw_cannot_confirm_it() {
+        use rustix::fs::{Mode, OFlags, open};
+        use rustix::io::{Errno, ioctl_fionread};
+        #[cfg(target_os = "linux")]
+        use rustix::termios::{Action, tcflow};
+
+        let w = World::new();
+        w.stub_ssh("exit 0");
+        let (decision, _) = pending_declaration(&w);
+        let pty = Pty::open(40, 120);
+        let tui = started(&w, &pty, &[]);
+        pty.write(b"4");
+        w.wait_screen("the decision selected on Activity", LONG, |s| {
+            s.contains("Pending decisions") && s.contains(&decision)
+        });
+
+        let tty = open(
+            &pty.slave,
+            OFlags::RDWR | OFlags::NOCTTY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .unwrap();
+        let paused = pty.output.lock().unwrap();
+        // Linux can move buffered output to the master asynchronously,
+        // making room even with no reader. Stop transmission there too.
+        #[cfg(target_os = "linux")]
+        tcflow(&tty, Action::OOff).unwrap();
+        // Fill the output queue so the next draw has to wait for the reader.
+        let mut buffered = 0;
+        loop {
+            match rustix::io::write(&tty, &[b' '; 1024]) {
+                Err(Errno::AGAIN) => break,
+                Ok(n) if n > 0 => buffered += n,
+                other => panic!("unexpected write to the paused PTY: {other:?}"),
+            }
+            assert!(buffered <= 64 * 1024);
+        }
+        pty.write(b"\r");
+        // On Linux the PTY master write can return before the line
+        // discipline has made the input readable on the slave.
+        std::thread::sleep(Duration::from_millis(20));
+        let limit = Duration::from_secs(5);
+        wait_for("the opening key to be read", limit, || {
+            ioctl_fionread(&tty).unwrap() == 0
+        });
+        let queued = b"yes\ryes\ryes";
+        pty.write(queued);
+        wait_for("the answers queued", limit, || {
+            ioctl_fionread(&tty).unwrap() == queued.len() as u64
+        });
+        let drawn = w.screen().contains("[y/N]");
+        #[cfg(target_os = "linux")]
+        tcflow(&tty, Action::OOn).unwrap();
+        drop(paused);
+        assert!(!drawn, "the answer must precede the prompt's flush");
+        w.wait_screen("the answer", LONG, |s| {
+            s.contains("screen changed: not sent")
+                || s.contains("[y/N]: yes_")
+                || !decision_pending(&w, &decision)
+        });
+        assert!(
+            decision_pending(&w, &decision),
+            "pre-typed answers approved the decision"
+        );
+        // An Enter typed now must not approve using the last queued word.
+        pty.write(b"\r");
+        w.wait_screen("the later Enter", LONG, |s| {
+            s.contains("default No") || !decision_pending(&w, &decision)
+        });
+        assert!(
+            decision_pending(&w, &decision),
+            "a fresh Enter accepted the pre-typed word"
+        );
+
+        // A word typed against an earlier size also expires at the redraw.
+        pty.write(b"\r");
+        w.wait_screen("the prompt again", LONG, |s| s.contains("[y/N]: _"));
+        pty.write(b"yes");
+        w.wait_screen("the typed answer", LONG, |s| s.contains("[y/N]: yes_"));
+        pty.resize(35, 110);
+        w.wait_screen("the resized prompt", LONG, |s| {
+            s.lines().count() == 35 && s.contains("[y/N]: _")
+        });
+        pty.write(b"\r");
+        w.wait_screen("the default after resize", LONG, |s| {
+            s.contains("default No")
+        });
+        assert!(decision_pending(&w, &decision));
+        pty.write(b"\r");
+        w.wait_screen("the fresh prompt", LONG, |s| s.contains("[y/N]: _"));
+        pty.write(b"yes\r");
+        wait_for("a fresh answer to complete the decision", LONG, || {
+            !decision_pending(&w, &decision)
+        });
+        pty.write(b"q");
+        assert_eq!(tui.wait(LONG).code(), Some(0));
         assert_no_canary(&pty.transcript());
     }
 

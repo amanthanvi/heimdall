@@ -37,6 +37,8 @@
 //! principal and raw snake_case codes stay in detail views; the overview, first trust and
 //! the stop menu say what happens in plain words ([`kind_words`], [`state_words`]).
 
+use std::collections::HashSet;
+
 use heimdall_contract::Timestamp;
 use heimdall_contract::catalog::CatalogRequest;
 use heimdall_contract::ids::{PolicyId, ProfileId, RequestId};
@@ -555,139 +557,218 @@ fn policy_state_words(p: &super::m05::Policy) -> String {
     }
 }
 
-/// The overview's environment line: the runtime's own environment and the active work
-/// the listings carry (open operations, owned connections that are up).
-///
-/// ⟨M07⟩ M07-W0-R03: "no work running" and the counts are claims of the operation and
-/// connection lists. When one of them was never read the line says the work is not known;
-/// when its latest read failed the counts are marked stale.
-#[must_use]
-pub(crate) fn environment_line(catalog: &Catalog, narrow: bool) -> String {
-    let envs = &catalog.environments;
-    let name = envs.own_environment().map_or_else(
-        || "this environment".to_owned(),
-        |e| match e.kind.as_str() {
-            "native_session" if !narrow => format!("{} (native session)", e.name(true)),
-            _ => e.name(true),
-        },
-    );
-    let running = catalog.operations.iter().filter(|o| o.is_active()).count();
-    let connections = catalog.m03.connections.len();
-    let known = catalog.known(&[subject::OPERATIONS, subject::CONNECTIONS]);
-    let work = match (known, running, connections) {
-        (Known::Unread, _, _) if narrow => "work not known".to_owned(),
-        (Known::Unread, _, _) => {
-            "what is running is not known (the lists could not be read)".to_owned()
-        }
-        (_, 0, 0) => "no work running".to_owned(),
-        (_, r, 0) => format!("{r} running"),
-        (_, 0, c) => format!("{c} connection(s) open"),
-        (_, r, c) => format!("{r} running, {c} connection(s) open"),
-    };
-    let label = if narrow { "Here" } else { "Environment" };
-    let line = format!("{label}: {name} · {work}{}", known.suffix());
-    if narrow && line.chars().count() > 40 {
-        // The stale mark is never the part that is cut.
-        return format!("{label}: {name} · work stale");
-    }
-    line
+/// Counts and policy positions belong to the same snapshot as the other
+/// derived rows. Walking the lists again on every draw makes navigation
+/// depend on the number of policies, even when only a summary fits.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct OverviewFacts {
+    running: usize,
+    automatic: Vec<usize>,
+    paused: Vec<usize>,
+    personal: usize,
+    pub next_cutoff: Option<Timestamp>,
 }
 
-/// The overview's configured access, with project policies scoped to their projects.
-/// Unread and stale listings are disclosed separately from the access summary.
-#[must_use]
-pub(crate) fn access_line(catalog: &Catalog, now: Timestamp, narrow: bool) -> String {
-    let envs = &catalog.environments;
-    let who = envs
-        .own_environment()
-        .map_or_else(|| "this environment".to_owned(), |e| e.name(true));
-    let known = catalog.known(&[subject::POLICIES]);
-    let Some(policies) = &catalog.m05.policies else {
-        return match (known, narrow) {
-            (Known::Unread, true) => "Access: not known (not read)".to_owned(),
-            (Known::Unread, false) => {
-                format!("Access: {who}'s standing access is not known (it could not be read)")
+impl OverviewFacts {
+    pub fn new(catalog: &Catalog, now: Timestamp) -> Self {
+        let mut facts = Self {
+            running: catalog.operations.iter().filter(|o| o.is_active()).count(),
+            ..Self::default()
+        };
+        let Some(policies) = &catalog.m05.policies else {
+            return facts;
+        };
+        let Some(own) = catalog.environments.own.as_deref() else {
+            return facts;
+        };
+        for (i, p) in policies.iter().enumerate() {
+            if !p.environments.iter().any(|e| e == own) {
+                continue;
             }
-            (_, true) => "Access: not listed".to_owned(),
-            (_, false) => {
-                format!("Access: {who}'s standing access is not listed by this runtime")
+            if policy_paused(p, now) {
+                facts.paused.push(i);
+            } else {
+                facts.automatic.push(i);
+                if let Some(at) = p.cutoff_at {
+                    facts.next_cutoff = Some(facts.next_cutoff.map_or(at, |prev| prev.min(at)));
+                }
+            }
+        }
+        // Keep the first occurrence of each profile in each project. An
+        // automatic policy takes precedence over a paused one in that scope.
+        let mut seen = HashSet::with_capacity(facts.automatic.len() + facts.paused.len());
+        for group in [&mut facts.automatic, &mut facts.paused] {
+            group.retain(|&i| {
+                let p = &policies[i];
+                seen.insert((&p.profile, &p.workspace_id))
+            });
+        }
+        facts.personal = seen.iter().filter(|(_, project)| project.is_none()).count();
+        facts
+    }
+
+    /// The overview's environment line: the runtime's own environment and the active work
+    /// the listings carry (open operations, owned connections that are up).
+    ///
+    /// ⟨M07⟩ M07-W0-R03: "no work running" and the counts are claims of the operation and
+    /// connection lists. When one of them was never read the line says the work is not known;
+    /// when its latest read failed the counts are marked stale.
+    #[must_use]
+    pub fn environment_line(&self, catalog: &Catalog, width: u16) -> String {
+        let narrow = width < 60;
+        let envs = &catalog.environments;
+        let name = envs.own_environment().map_or_else(
+            || "this environment".to_owned(),
+            |e| match e.kind.as_str() {
+                "native_session" if !narrow => format!("{} (native session)", e.name(true)),
+                _ => e.name(true),
+            },
+        );
+        let running = self.running;
+        let connections = catalog.m03.connections.len();
+        let known = catalog.known(&[subject::OPERATIONS, subject::CONNECTIONS]);
+        let work = match (known, running, connections) {
+            (Known::Unread, _, _) if narrow => "work not known".to_owned(),
+            (Known::Unread, _, _) => {
+                "what is running is not known (the lists could not be read)".to_owned()
+            }
+            (_, 0, 0) => "no work running".to_owned(),
+            (_, r, 0) => format!("{r} running"),
+            (_, r, c) => {
+                let plural = if c == 1 { "" } else { "s" };
+                let open = format!("{c} connection{plural} open");
+                if r == 0 {
+                    open
+                } else {
+                    format!("{r} running, {open}")
+                }
             }
         };
-    };
-    let current_project = catalog
-        .m05
-        .workspace
-        .as_ref()
-        .filter(|w| {
-            matches!(
-                w.matched,
-                super::m05::Match::Trusted | super::m05::Match::Member
-            )
-        })
-        .and_then(|w| w.workspace_id.as_deref());
-    let scope = |project: Option<&str>| match project {
-        Some(id) if Some(id) == current_project => " in this project".to_owned(),
-        Some(id) => format!(" in project {id}"),
-        None => String::new(),
-    };
-    let mut automatic = Vec::new();
-    let mut paused = Vec::new();
-    for p in policies.iter().filter(|p| {
-        envs.own
-            .as_deref()
-            .is_none_or(|own| p.environments.iter().any(|e| e == own))
-    }) {
-        let list = if policy_paused(p, now) {
-            &mut paused
+        let label = if narrow { "Here" } else { "Environment" };
+        let line = format!("{label}: {name} · {work}{}", known.suffix());
+        if Line::raw(line.as_str()).width() <= usize::from(width) {
+            return line;
+        }
+        // A long environment name says nothing about the freshness of the counts.
+        // Keep that distinction visible even when the name has to move to Environments.
+        match known {
+            Known::Unread => "Here: work not known".to_owned(),
+            Known::Stale => "Here: work stale".to_owned(),
+            Known::Fresh if connections > 0 && running > 0 => {
+                format!("Here: {running} running, {connections} open")
+            }
+            Known::Fresh => format!("Here: {work}"),
+        }
+    }
+
+    /// The overview's configured access, with project policies scoped to their projects.
+    /// Unread and stale listings are disclosed separately from the access summary.
+    #[must_use]
+    pub fn access_line(&self, catalog: &Catalog, width: u16) -> String {
+        let narrow = width < 60;
+        let envs = &catalog.environments;
+        let who = envs
+            .own_environment()
+            .map_or_else(|| "this environment".to_owned(), |e| e.name(true));
+        let known = catalog.known(&[subject::POLICIES]);
+        let Some(policies) = &catalog.m05.policies else {
+            return match (known, narrow) {
+                (Known::Unread, true) => "Access: not known (not read)".to_owned(),
+                (Known::Unread, false) => {
+                    format!("Access: {who}'s standing access is not known (it could not be read)")
+                }
+                (_, true) => "Access: not listed".to_owned(),
+                (_, false) => {
+                    format!("Access: {who}'s standing access is not listed by this runtime")
+                }
+            };
+        };
+        let known = catalog.known(&[subject::POLICIES, subject::ENVIRONMENTS]);
+        if envs.own.is_none() || known == Known::Unread {
+            return "Access: environment not known".to_owned();
+        }
+        let current_project = catalog
+            .m05
+            .workspace
+            .as_ref()
+            .filter(|_| catalog.known(&[subject::WORKSPACE]) == Known::Fresh)
+            .filter(|w| {
+                matches!(
+                    w.matched,
+                    super::m05::Match::Trusted | super::m05::Match::Member
+                )
+            })
+            .and_then(|w| w.workspace_id.as_deref());
+        let scope = |project: Option<&str>| match project {
+            Some(id) if Some(id) == current_project && narrow => " this project".to_owned(),
+            Some(id) if Some(id) == current_project => " in this project".to_owned(),
+            Some(id) => format!(" in project {id}"),
+            None => String::new(),
+        };
+        let automatic = &self.automatic;
+        let paused = &self.paused;
+        let total = automatic.len() + paused.len();
+        let summary = || {
+            if known == Known::Stale {
+                return "Access: stale (not read again)".to_owned();
+            }
+            if !paused.is_empty() {
+                let mut counts =
+                    format!("Access: {} auto, {} paused", automatic.len(), paused.len());
+                if counts.len() + 12 <= usize::from(width) {
+                    counts.push_str(" · 8 details");
+                }
+                return counts;
+            }
+            let personal = self.personal;
+            let projects = total - personal;
+            format!("Access: {personal} personal, {projects} project")
+        };
+        // Even the separators alone would not fit. Skip formatting all the names.
+        if total > usize::from(width) {
+            return summary();
+        }
+        let paused_words = if paused.is_empty() {
+            String::new()
         } else {
-            &mut automatic
+            let names: Vec<_> = paused
+                .iter()
+                .map(|&i| {
+                    let p = &policies[i];
+                    format!("{}{}", p.profile, scope(p.workspace_id.as_deref()))
+                })
+                .collect();
+            format!("; paused: {}", names.join(", "))
         };
-        let entry = (p.profile.as_str(), p.workspace_id.as_deref());
-        if !list.contains(&entry) {
-            list.push(entry);
-        }
-    }
-    paused.retain(|p| !automatic.contains(p));
-    let paused_words = if paused.is_empty() {
-        String::new()
-    } else {
-        let names: Vec<_> = paused
+        let auto = if narrow { "auto" } else { "automatically" };
+        let configured: Vec<_> = automatic
             .iter()
-            .map(|(profile, project)| format!("{profile}{}", scope(*project)))
+            .map(|&i| {
+                let p = &policies[i];
+                format!("{} {auto}{}", p.profile, scope(p.workspace_id.as_deref()))
+            })
             .collect();
-        format!("; paused: {}", names.join(", "))
-    };
-    let auto = if narrow { "auto" } else { "automatically" };
-    let configured: Vec<_> = automatic
-        .iter()
-        .map(|(profile, project)| format!("{profile} {auto}{}", scope(*project)))
-        .collect();
-    let line = match (automatic.is_empty(), narrow) {
-        (false, false) => format!("Access: {who} uses {}", configured.join(", ")),
-        (false, true) => format!("Access: {}", configured.join(", ")),
-        (true, false) if paused.is_empty() => {
-            format!("Access: {who} has no standing access; each request asks you")
+        let line = match (automatic.is_empty(), narrow) {
+            (false, false) => format!("Access: {who} uses {}", configured.join(", ")),
+            (false, true) => format!("Access: {}", configured.join(", ")),
+            (true, false) if paused.is_empty() => {
+                format!("Access: {who} has no standing access; each request asks you")
+            }
+            (true, false) => format!("Access: {who} has no automatic access now"),
+            (true, true) => "Access: none automatic".to_owned(),
+        };
+        let full = format!("{line}{paused_words}{}", known.suffix());
+        if Line::raw(full.as_str()).width() <= usize::from(width) {
+            return full;
         }
-        (true, false) => format!("Access: {who} has no automatic access now"),
-        (true, true) => "Access: none automatic".to_owned(),
-    };
-    let full = format!("{line}{paused_words}{}", known.suffix());
-    if !narrow || Line::raw(full.as_str()).width() <= 40 {
-        return full;
+        if known == Known::Fresh && !paused.is_empty() {
+            let compact = format!("{line} · {} paused", paused.len());
+            if Line::raw(compact.as_str()).width() <= usize::from(width) {
+                return compact;
+            }
+        }
+        summary()
     }
-    if known == Known::Stale {
-        return "Access: stale (not read again)".to_owned();
-    }
-    if !automatic.is_empty() && Line::raw(line.as_str()).width() <= 40 {
-        return line;
-    }
-    let personal = automatic
-        .iter()
-        .chain(&paused)
-        .filter(|(_, project)| project.is_none())
-        .count();
-    let projects = automatic.len() + paused.len() - personal;
-    format!("Access: {personal} personal, {projects} project")
 }
 
 /// ⟨M07⟩ The saved lock setting's name as the runtime's own disclosure writes it
@@ -2407,7 +2488,7 @@ mod tests {
         // A frame that drew a modal over the confirmation showed none of it.
         let mut app = settings_on(1);
         press(&mut app, &[Key::Enter, Key::Enter]);
-        app.modal = Some(Modal::Help);
+        app.modal = Some(Modal::Help(Default::default()));
         let screen = draw_once(&app, 120, 40).join("\n");
         assert!(screen.contains("Keys"), "{screen}");
         assert_eq!(prompt(&app).unseen(app.frame()), Some(REFUSED_NOT_DRAWN));
@@ -2417,7 +2498,7 @@ mod tests {
         // And a decision the runtime just issued never opens over an open prompt.
         app.open_when_listed = Some("dec_trust1".to_owned());
         let listed = app.catalog().clone();
-        app.apply(Update::Catalog(Box::new(listed)));
+        app.apply(Update::Catalog(listed.into()));
         assert!(app.modal.is_none(), "{:?}", app.modal);
         assert!(app.settings.is_some());
 
@@ -2430,7 +2511,7 @@ mod tests {
         let mut changed = app.catalog().clone();
         changed.m05.policies.as_mut().unwrap()[0].paused_since =
             Some(crate::tui::model::tests::t("2026-11-03T09:00:00Z"));
-        app.apply(Update::Catalog(Box::new(changed)));
+        app.apply(Update::Catalog(changed.into()));
         let screen = draw_once(&app, 120, 40).join("\n");
         assert!(screen.contains("Now: paused since"), "{screen}");
         assert_eq!(
@@ -2584,7 +2665,7 @@ mod tests {
         );
         d.expires_at = Some(crate::tui::model::tests::t("2026-11-03T09:30:00Z"));
         listed.decisions.push(d);
-        app.apply(Update::Catalog(Box::new(listed)));
+        app.apply(Update::Catalog(listed.into()));
         assert!(
             matches!(&app.modal, Some(Modal::Decision(p)) if p.id == "dec_resume1"),
             "{:?}",
@@ -2615,14 +2696,35 @@ mod tests {
         // The overview's environment and access lines read the same listings.
         let c = app.catalog();
         assert_eq!(
-            environment_line(c, false),
+            app.derived().overview.environment_line(c, 120),
             "Environment: this computer (native session) · 1 running"
         );
         assert_eq!(
-            access_line(c, app.now(), false),
+            app.derived().overview.access_line(c, 120),
             "Access: this computer uses dev automatically in this project; paused: dev"
         );
         let _ = CWD;
+    }
+
+    #[test]
+    fn a_short_access_line_preserves_pauses_and_requires_an_environment() {
+        let mut app = fixtures::app();
+        let now = app.now();
+        let c = app.catalog_mut();
+        assert_eq!(
+            OverviewFacts::new(c, now).access_line(c, 40),
+            "Access: dev auto this project · 1 paused"
+        );
+        c.m05.workspace = None;
+        assert_eq!(
+            OverviewFacts::new(c, now).access_line(c, 40),
+            "Access: 1 auto, 1 paused · 8 details"
+        );
+        c.environments.own = None;
+        assert_eq!(
+            OverviewFacts::new(c, now).access_line(c, 40),
+            "Access: environment not known"
+        );
     }
 
     #[test]
@@ -2637,7 +2739,7 @@ mod tests {
         let policies = catalog.m05.policies.as_mut().unwrap();
         policies[1].paused_since = None;
         assert_eq!(
-            access_line(catalog, now, false),
+            OverviewFacts::new(catalog, now).access_line(catalog, 120),
             format!(
                 "Access: this computer uses dev automatically in project {workspace}, dev automatically"
             )
@@ -2646,11 +2748,11 @@ mod tests {
         let policies = catalog.m05.policies.as_mut().unwrap();
         policies.truncate(1);
         assert_eq!(
-            access_line(catalog, now, false),
+            OverviewFacts::new(catalog, now).access_line(catalog, 120),
             format!("Access: this computer uses dev automatically in project {workspace}")
         );
         assert_eq!(
-            access_line(catalog, now, true),
+            OverviewFacts::new(catalog, now).access_line(catalog, 40),
             "Access: 0 personal, 1 project"
         );
 

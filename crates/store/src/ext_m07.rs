@@ -1,18 +1,18 @@
 //! ⟨rev7⟩ m07-plan U3 (ADR-0013 §6.1, §6.2, §6.4; D2): the keyset reads behind `inspect`'s
 //! `page` form and the restore epoch a page token is bound to.
 //!
-//! **Keyset order.** Every read here is ordered by the record's immutable ID (SQLite's
-//! `BINARY` collation, which is byte order, the order of Rust's `str`), strictly after the
-//! previous page's last ID, and reads at most `take` rows: the caller asks for its page's
-//! `limit + 1`, so it learns whether more remain without reading them. A record inserted or
-//! deleted between two pages never moves another one across the position, so a stable record
-//! is never repeated or skipped.
+//! **Keyset order.** Each page query returns at most `take` rows in immutable ID
+//! order, strictly after the last ID on the preceding page. SQLite's `BINARY`
+//! collation uses the same byte order as Rust's `str`. Inserts and deletes cannot
+//! move another record across that position. Whole lists may have their own order.
 //!
 //! Reads only: nothing here writes, and none of them reads the clock.
 
-use heimdall_contract::ids::{EnrollmentId, EnvironmentId};
+use heimdall_contract::ids::{EnrollmentId, EnvironmentId, GrantId};
+use heimdall_domain::binding::BindingRecord;
 use heimdall_domain::catalog::{DestinationRecord, IdentityRecord};
 use heimdall_domain::decision::{DecisionRecord, DecisionState};
+use heimdall_domain::grant::GrantSnapshot;
 use heimdall_domain::managed::{OwnedConnection, OwnedConnectionState};
 use heimdall_domain::operation::OperationRecord;
 use heimdall_domain::profile::ProfileDefinition;
@@ -27,32 +27,125 @@ fn limit(take: usize) -> Result<i64> {
     codec::int(u64::try_from(take).unwrap_or(u64::MAX))
 }
 
+// IDs are nonempty. Use the empty string for the first page so every
+// query can seek to its lower bound. An OR with "parameter IS NULL"
+// makes SQLite scan the index from the beginning on every page.
+const DESTINATIONS_AFTER_SQL: &str =
+    "SELECT record_json FROM destinations WHERE id > ?1 ORDER BY id LIMIT ?2";
+
+// A child binding can hold a reference on its parent grant as well. Only
+// the direct reference belongs in the binding list or grants it can see.
+const REFERENCED_BINDINGS: &str = "SELECT b.record_json, r.grant_id, r.binding
+    FROM bindings b JOIN grant_references r ON r.binding = b.id AND r.grant_id = b.grant_id";
+const LIVE_BINDINGS: &str = "JOIN grants g ON g.id = r.grant_id AND g.is_live = 1";
+
 impl Txn<'_> {
+    fn binding_rows(
+        &self,
+        suffix: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Vec<BindingRecord>> {
+        let sql = format!("{REFERENCED_BINDINGS} {suffix}");
+        let mut stmt = self.tx.prepare_cached(&sql)?;
+        let mut rows = stmt.query(params)?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next()? {
+            let binding: BindingRecord = codec::parse_doc(&row.get::<_, String>(0)?)?;
+            if binding.grant.as_str() != row.get::<_, String>(1)?
+                || binding.id.as_str() != row.get::<_, String>(2)?
+            {
+                return Err(StoreError::Corrupt(
+                    "a binding and its grant reference disagree".to_owned(),
+                ));
+            }
+            out.push(binding);
+        }
+        Ok(out)
+    }
+
+    /// Include direct references on ended grants when checking whether a
+    /// limited caller can see their pending revocations.
+    pub fn referenced_bindings(&self, grants: &[&GrantId]) -> Result<Vec<BindingRecord>> {
+        self.binding_rows(
+            "WHERE b.grant_id IN (SELECT value FROM json_each(?1))",
+            [codec::doc(grants)?],
+        )
+    }
+
+    /// Preserve the whole read's order by grant, then acquisition time.
+    pub fn live_grant_bindings(&self) -> Result<Vec<BindingRecord>> {
+        self.binding_rows(
+            &format!(
+                "{LIVE_BINDINGS} ORDER BY g.deadline_effective, g.id, r.acquired_at, r.binding"
+            ),
+            [],
+        )
+    }
+
+    /// Direct bindings on live grants, in binding ID order.
+    pub fn live_grant_bindings_after(
+        &self,
+        after: Option<&str>,
+        take: usize,
+    ) -> Result<Vec<BindingRecord>> {
+        self.binding_rows(
+            &format!("{LIVE_BINDINGS} WHERE b.id > ?1 ORDER BY b.id LIMIT ?2"),
+            rusqlite::params![after.unwrap_or_default(), limit(take)?],
+        )
+    }
+
+    /// Direct bindings on live grants named in a selection.
+    pub fn selected_live_grant_bindings(&self, ids: &[String]) -> Result<Vec<BindingRecord>> {
+        self.binding_rows(
+            &format!("{LIVE_BINDINGS} WHERE b.id IN (SELECT value FROM json_each(?1))"),
+            [codec::doc(ids)?],
+        )
+    }
+
+    /// Live grants and any ended grants with pending cleanup or revocation,
+    /// in a single ID order so an ended grant cannot be skipped at a page edge.
+    pub fn listed_grants_after(
+        &self,
+        after: Option<&str>,
+        take: usize,
+        pending: &[GrantId],
+    ) -> Result<Vec<GrantSnapshot>> {
+        self.docs(
+            "SELECT record_json FROM grants WHERE id > ?1
+             AND (is_live = 1 OR id IN (SELECT value FROM json_each(?2)))
+             ORDER BY id LIMIT ?3",
+            rusqlite::params![
+                after.unwrap_or_default(),
+                codec::doc(pending)?,
+                limit(take)?
+            ],
+        )
+    }
+
     /// ⟨rev7⟩ At most `take` catalog destinations whose ID sorts after `after` (every one
     /// when `None`), ordered by ID.
     pub fn destinations_after(
-        &mut self,
+        &self,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<DestinationRecord>> {
         self.docs(
-            "SELECT record_json FROM destinations WHERE ?1 IS NULL OR id > ?1
-             ORDER BY id LIMIT ?2",
-            rusqlite::params![after, limit(take)?],
+            DESTINATIONS_AFTER_SQL,
+            rusqlite::params![after.unwrap_or_default(), limit(take)?],
         )
     }
 
     /// ⟨rev7⟩ At most `take` current profile definitions whose ID sorts after `after`,
     /// ordered by ID. Removed definitions are not listed, as in [`Txn::profiles`].
     pub fn profiles_after(
-        &mut self,
+        &self,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<ProfileDefinition>> {
         self.docs(
-            "SELECT record_json FROM profiles WHERE ?1 IS NULL OR id > ?1
+            "SELECT record_json FROM profiles WHERE id > ?1
              ORDER BY id LIMIT ?2",
-            rusqlite::params![after, limit(take)?],
+            rusqlite::params![after.unwrap_or_default(), limit(take)?],
         )
     }
 
@@ -97,31 +190,34 @@ impl Txn<'_> {
     /// [`Txn::open_operations`] and [`Txn::unresolved_operations`] together) whose ID sorts after
     /// `after`, ordered by ID.
     pub fn listed_operations_after(
-        &mut self,
+        &self,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<OperationRecord>> {
         let sql = format!(
-            "SELECT record_json FROM operations WHERE state IN ({}) AND (?1 IS NULL OR id > ?1)
+            "SELECT record_json FROM operations WHERE state IN ({}) AND id > ?1
              ORDER BY id LIMIT ?2",
             sql_in_list(&operation_states(|s| !s.is_settled()))?
         );
-        self.docs(&sql, rusqlite::params![after, limit(take)?])
+        self.docs(
+            &sql,
+            rusqlite::params![after.unwrap_or_default(), limit(take)?],
+        )
     }
 
     /// ⟨rev7; S2⟩ At most `take` pending decision records (as [`Txn::pending_decisions`]) whose
     /// ID sorts after `after`, ordered by ID.
     pub fn pending_decisions_after(
-        &mut self,
+        &self,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<DecisionRecord>> {
         self.docs(
-            "SELECT record_json FROM decisions WHERE state = ?1 AND (?2 IS NULL OR id > ?2)
+            "SELECT record_json FROM decisions WHERE state = ?1 AND id > ?2
              ORDER BY id LIMIT ?3",
             rusqlite::params![
                 codec::enum_str(&DecisionState::Pending)?,
-                after,
+                after.unwrap_or_default(),
                 limit(take)?
             ],
         )
@@ -130,18 +226,18 @@ impl Txn<'_> {
     /// ⟨rev7; S2⟩ At most `take` live owned connections (`up` or `closing`: the rows `inspect
     /// connections` lists) whose ID sorts after `after`, ordered by ID.
     pub fn live_owned_connections_after(
-        &mut self,
+        &self,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<OwnedConnection>> {
         self.docs(
             "SELECT record_json FROM owned_connections WHERE state IN (?1, ?2)
-               AND (?3 IS NULL OR id > ?3)
+               AND id > ?3
              ORDER BY id LIMIT ?4",
             rusqlite::params![
                 codec::enum_str(&OwnedConnectionState::Up)?,
                 codec::enum_str(&OwnedConnectionState::Closing)?,
-                after,
+                after.unwrap_or_default(),
                 limit(take)?
             ],
         )
@@ -150,7 +246,7 @@ impl Txn<'_> {
     /// ⟨rev7; S2⟩ At most `take` of `environment`'s projection resources (as
     /// [`Txn::projection_resources`]) whose ID sorts after `after`, ordered by ID.
     pub fn projection_resources_after(
-        &mut self,
+        &self,
         environment: &EnvironmentId,
         after: Option<&str>,
         take: usize,
@@ -160,12 +256,12 @@ impl Txn<'_> {
         })?;
         self.docs(
             "SELECT record_json FROM resources WHERE kind = ?1 AND owner_json = ?2
-               AND (?3 IS NULL OR id > ?3)
+               AND id > ?3
              ORDER BY id LIMIT ?4",
             rusqlite::params![
                 codec::enum_str(&ResourceKind::ConfigProjection)?,
                 owner,
-                after,
+                after.unwrap_or_default(),
                 limit(take)?
             ],
         )
@@ -175,17 +271,18 @@ impl Txn<'_> {
     /// ordered by ID: the IDs by keyset, each record then read by [`Txn::enrollment`] (its
     /// row checked against its document there).
     pub fn enrollments_after(
-        &mut self,
+        &self,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<heimdall_domain::enrollment::EnrollmentRecord>> {
         let ids: Vec<String> = {
-            let mut stmt = self.tx.prepare(
-                "SELECT id FROM enrollments WHERE ?1 IS NULL OR id > ?1 ORDER BY id LIMIT ?2",
+            let mut stmt = self
+                .tx
+                .prepare("SELECT id FROM enrollments WHERE id > ?1 ORDER BY id LIMIT ?2")?;
+            let rows = stmt.query_map(
+                rusqlite::params![after.unwrap_or_default(), limit(take)?],
+                |r| r.get::<_, String>(0),
             )?;
-            let rows = stmt.query_map(rusqlite::params![after, limit(take)?], |r| {
-                r.get::<_, String>(0)
-            })?;
             rows.collect::<std::result::Result<_, _>>()?
         };
         let mut out = Vec::with_capacity(ids.len());
@@ -203,16 +300,16 @@ impl Txn<'_> {
     /// `inspect environments` lists for the owner, as [`Txn::managed_environments`] filtered by
     /// controller) whose ID sorts after `after`, ordered by ID, every state.
     pub fn managed_environments_after(
-        &mut self,
+        &self,
         controller: &EnvironmentId,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<heimdall_domain::environment::ManagedEnvironment>> {
         self.docs(
             "SELECT record_json FROM managed_environments
-              WHERE controller = ?1 AND (?2 IS NULL OR environment_id > ?2)
+              WHERE controller = ?1 AND environment_id > ?2
              ORDER BY environment_id LIMIT ?3",
-            rusqlite::params![controller.as_str(), after, limit(take)?],
+            rusqlite::params![controller.as_str(), after.unwrap_or_default(), limit(take)?],
         )
     }
 
@@ -222,7 +319,7 @@ impl Txn<'_> {
     /// environments` lists by namespace (`heimdall_app`'s `environments_view`, which applies
     /// the same test to what it reads).
     pub fn mode_a_distributions_after(
-        &mut self,
+        &self,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<heimdall_domain::environment::WslDistributionRecord>> {
@@ -241,7 +338,7 @@ impl Txn<'_> {
     /// ⟨rev7; S2⟩ The WSL distribution records whose projection namespace is `namespace` (a
     /// `select` of an `inspect environments` item by its ID), by GUID.
     pub fn distributions_with_namespace(
-        &mut self,
+        &self,
         namespace: &str,
     ) -> Result<Vec<heimdall_domain::environment::WslDistributionRecord>> {
         self.docs(
@@ -254,27 +351,27 @@ impl Txn<'_> {
     /// ⟨rev7; S2⟩ At most `take` standing policies (as [`Txn::policies`]) whose ID sorts after
     /// `after`, ordered by ID.
     pub fn policies_after(
-        &mut self,
+        &self,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<heimdall_domain::policy::StandingPolicy>> {
         self.docs(
-            "SELECT record_json FROM policies WHERE ?1 IS NULL OR id > ?1
+            "SELECT record_json FROM policies WHERE id > ?1
              ORDER BY id LIMIT ?2",
-            rusqlite::params![after, limit(take)?],
+            rusqlite::params![after.unwrap_or_default(), limit(take)?],
         )
     }
 
     /// ⟨rev7⟩ At most `take` catalog identities whose ID sorts after `after`, ordered by ID.
     pub fn identities_after(
-        &mut self,
+        &self,
         after: Option<&str>,
         take: usize,
     ) -> Result<Vec<IdentityRecord>> {
         self.docs(
-            "SELECT record_json FROM identities WHERE ?1 IS NULL OR id > ?1
+            "SELECT record_json FROM identities WHERE id > ?1
              ORDER BY id LIMIT ?2",
-            rusqlite::params![after, limit(take)?],
+            rusqlite::params![after.unwrap_or_default(), limit(take)?],
         )
     }
 }
@@ -450,6 +547,10 @@ pub enum PageTable {
     Operations,
     /// `decisions`.
     Decisions,
+    /// `bindings`.
+    Bindings,
+    /// `grants`.
+    Grants,
     /// `owned_connections`.
     OwnedConnections,
     /// `resources`.
@@ -477,6 +578,8 @@ impl Txn<'_> {
             PageTable::Identities => ("identities", "id"),
             PageTable::Operations => ("operations", "id"),
             PageTable::Decisions => ("decisions", "id"),
+            PageTable::Bindings => ("bindings", "id"),
+            PageTable::Grants => ("grants", "id"),
             PageTable::OwnedConnections => ("owned_connections", "id"),
             PageTable::Resources => ("resources", "id"),
             PageTable::Enrollments => ("enrollments", "id"),
@@ -696,6 +799,59 @@ mod tests {
                 rows: Vec::new(),
                 bytes: 0
             }
+        );
+    }
+
+    #[test]
+    fn a_late_page_seeks_past_earlier_destinations() {
+        use heimdall_contract::ids::DestinationId;
+        use heimdall_domain::catalog::{DestinationDefinition, DestinationRecord};
+        use rusqlite::StatementStatus::{Run, VmStep};
+
+        let store = Store::open_in_memory(Arc::new(NoFaults)).unwrap();
+        let destination = |name: &str| DestinationRecord {
+            id: DestinationId::parse(name).unwrap(),
+            alias: name.to_owned(),
+            revision: 1,
+            definition: DestinationDefinition::Observed,
+            label: None,
+            updated_at: heimdall_contract::Timestamp::UNIX_EPOCH,
+        };
+        let last = destination("last");
+        let steps = || {
+            store
+                .read(|tx| {
+                    {
+                        let stmt = tx.tx.prepare_cached(super::DESTINATIONS_AFTER_SQL)?;
+                        stmt.reset_status(Run);
+                        stmt.reset_status(VmStep);
+                    }
+                    assert_eq!(
+                        tx.destinations_after(Some("k"), 1)?,
+                        std::slice::from_ref(&last)
+                    );
+                    let stmt = tx.tx.prepare_cached(super::DESTINATIONS_AFTER_SQL)?;
+                    assert_eq!(stmt.get_status(Run), 1);
+                    Ok(stmt.get_status(VmStep))
+                })
+                .unwrap()
+        };
+        store
+            .transaction(|tx| tx.upsert_destination(&last))
+            .unwrap();
+        let small = steps();
+        store
+            .transaction(|tx| {
+                for i in 0..1024 {
+                    tx.upsert_destination(&destination(&format!("host-{i:04}")))?;
+                }
+                Ok(())
+            })
+            .unwrap();
+        let large = steps();
+        assert!(
+            large <= 2 * small,
+            "late page grew from {small} to {large} VM steps"
         );
     }
 

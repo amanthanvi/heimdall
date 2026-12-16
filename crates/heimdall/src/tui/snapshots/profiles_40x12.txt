@@ -1,6 +1,6 @@
 [3 Profiles] 3/8 [!!] Needs attention
 1 total · / to search (never probes)
-> dev          Development  1 pair(s)  r
+> dev         Development         1 pair
 
 
 

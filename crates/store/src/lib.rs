@@ -870,19 +870,26 @@ impl Store {
         Ok(out)
     }
 
+    /// Read one consistent snapshot without reserving the SQLite writer.
+    /// Only shared methods on [`Txn`] are available. A read that decides a
+    /// later write belongs inside [`Self::transaction`] with that write.
+    pub fn read<R>(&self, f: impl FnOnce(&Txn<'_>) -> Result<R>) -> Result<R> {
+        fire(self.faults.as_ref(), FaultPoint::BeforeTransaction)?;
+        let mut conn = self.lock();
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)
+            .map_err(codec::classify)?;
+        // Dropping the snapshot ends the read without a commit or commit hooks.
+        f(&Txn { tx }).map_err(codec::reclassify)
+    }
+
     /// ⟨rev7⟩ ADR-0013 §6.2 (m07-plan U3, ruled 2026-11-25): the page tokens' MAC key and the
     /// restore epoch, read together in one **read** (deferred) transaction, which takes no
     /// write lock. The key is `None` until the first page creates it
     /// ([`Txn::page_token_key`], under the write lock, which re-checks). A malformed key or
     /// epoch is [`StoreError::Corrupt`].
     pub fn read_page_token_key(&self) -> Result<(Option<PageTokenKey>, u64)> {
-        fire(self.faults.as_ref(), FaultPoint::BeforeTransaction)?;
-        let mut conn = self.lock();
-        let tx = conn
-            .transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)
-            .map_err(codec::classify)?;
-        let mut txn = Txn { tx };
-        let read = (|| {
+        self.read(|txn| {
             let key = txn
                 .meta(META_PAGE_TOKEN_KEY)?
                 .map(|text| {
@@ -892,11 +899,7 @@ impl Store {
                 })
                 .transpose()?;
             Ok((key, txn.restore_epoch()?.0))
-        })()
-        .map_err(codec::reclassify)?;
-        // A read writes nothing: the transaction ends without a commit.
-        drop(txn);
-        Ok(read)
+        })
     }
 
     /// Schema version on disk.
@@ -1333,7 +1336,11 @@ impl Txn<'_> {
         params: impl rusqlite::Params,
     ) -> Result<Option<T>> {
         use rusqlite::OptionalExtension as _;
-        let s: Option<String> = self.tx.query_row(sql, params, |r| r.get(0)).optional()?;
+        let s: Option<String> = self
+            .tx
+            .prepare_cached(sql)?
+            .query_row(params, |r| r.get(0))
+            .optional()?;
         s.as_deref().map(codec::parse_doc).transpose()
     }
 
@@ -1450,7 +1457,7 @@ impl Txn<'_> {
     }
 
     /// Load an operation.
-    pub fn operation(&mut self, id: &OperationId) -> Result<Option<OperationRecord>> {
+    pub fn operation(&self, id: &OperationId) -> Result<Option<OperationRecord>> {
         self.one_doc(
             "SELECT record_json FROM operations WHERE id = ?1",
             [id.as_str()],
@@ -1513,7 +1520,7 @@ impl Txn<'_> {
     /// running, awaiting approval), oldest first, for restart recovery (spec
     /// §13.3). `outcome_unknown` operations are quiescent and listed by
     /// [`Txn::unresolved_operations`] instead.
-    pub fn open_operations(&mut self) -> Result<Vec<OperationRecord>> {
+    pub fn open_operations(&self) -> Result<Vec<OperationRecord>> {
         let sql = format!(
             "SELECT record_json FROM operations WHERE state IN ({}) ORDER BY created_at, id",
             sql_in_list(&operation_states(|s| !s.is_quiescent()))?
@@ -1610,7 +1617,7 @@ impl Txn<'_> {
     }
 
     /// Load a grant.
-    pub fn grant(&mut self, id: &GrantId) -> Result<Option<GrantSnapshot>> {
+    pub fn grant(&self, id: &GrantId) -> Result<Option<GrantSnapshot>> {
         self.one_doc(
             "SELECT record_json FROM grants WHERE id = ?1",
             [id.as_str()],
@@ -1657,7 +1664,7 @@ impl Txn<'_> {
 
     /// Nonterminal grants in deadline and ID order, regardless of deadline passage.
     /// This includes pending grants and grants in the process of revocation.
-    pub fn live_grants(&mut self) -> Result<Vec<GrantSnapshot>> {
+    pub fn live_grants(&self) -> Result<Vec<GrantSnapshot>> {
         self.docs(LIVE_GRANTS_SQL, [])
     }
 
@@ -1808,7 +1815,7 @@ impl Txn<'_> {
     }
 
     /// Load a policy.
-    pub fn policy(&mut self, id: &PolicyId) -> Result<Option<StandingPolicy>> {
+    pub fn policy(&self, id: &PolicyId) -> Result<Option<StandingPolicy>> {
         self.one_doc(
             "SELECT record_json FROM policies WHERE id = ?1",
             [id.as_str()],
@@ -1956,7 +1963,7 @@ impl Txn<'_> {
     }
 
     /// Load a resource.
-    pub fn resource(&mut self, id: &ResourceId) -> Result<Option<ManagedResource>> {
+    pub fn resource(&self, id: &ResourceId) -> Result<Option<ManagedResource>> {
         self.one_doc(
             "SELECT record_json FROM resources WHERE id = ?1",
             [id.as_str()],
@@ -2127,7 +2134,7 @@ impl Txn<'_> {
     }
 
     /// Count of operations by state (status/inspect).
-    pub fn operation_counts(&mut self) -> Result<Vec<(OperationState, u64)>> {
+    pub fn operation_counts(&self) -> Result<Vec<(OperationState, u64)>> {
         let mut stmt = self.tx.prepare_cached(
             "SELECT state, count(*) FROM operations GROUP BY state ORDER BY state",
         )?;
@@ -2247,6 +2254,30 @@ mod tests {
                 FaultAction::Continue
             }
         }
+    }
+
+    #[test]
+    fn a_passive_snapshot_neither_reserves_the_writer_nor_runs_commit_hooks() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.sqlite3");
+        let writer = Store::open(&db, Arc::new(NoFaults)).unwrap();
+        let reader = Store::open(&db, Arc::new(FailAt(FaultPoint::BeforeCommit))).unwrap();
+        writer
+            .transaction(|tx| tx.set_meta("sample", "before"))
+            .unwrap();
+
+        reader
+            .read(|snapshot| {
+                assert_eq!(snapshot.meta("sample")?.as_deref(), Some("before"));
+                writer.transaction(|tx| tx.set_meta("sample", "after"))?;
+                assert_eq!(snapshot.meta("sample")?.as_deref(), Some("before"));
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(
+            reader.read(|tx| tx.meta("sample")).unwrap().as_deref(),
+            Some("after")
+        );
     }
 
     #[test]

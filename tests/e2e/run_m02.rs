@@ -622,6 +622,38 @@ fn a27_not_executable_exits_126() {
     }
 }
 
+/// A caller may already have blocked terminal signals. Only the TUI owns a
+/// private resize monitor. An ordinary run must leave the caller's mask alone.
+#[cfg(unix)]
+#[test]
+fn run_preserves_the_callers_terminal_signal_mask() {
+    let rig = Rig::new();
+    let ssh_home = rig.file("sshhome");
+    std::fs::create_dir_all(ssh_home.join("etc-ssh")).unwrap();
+    let python = heimdall_testkit::home::find_program("python3").expect("python3");
+    let block_then_exec = "import os, signal, sys
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGCONT, signal.SIGWINCH})
+os.execv(sys.argv[1], sys.argv[1:])";
+    let check_child = "import signal, sys
+blocked = signal.pthread_sigmask(signal.SIG_BLOCK, set())
+sys.exit(0 if {signal.SIGCONT, signal.SIGWINCH} <= blocked else 1)";
+    let out = rig
+        .command_of(
+            python.as_os_str(),
+            &[],
+            &[("HEIMDALL_TEST_SSH_HOME", ssh_home.as_os_str())],
+        )
+        .args(["-I", "-S", "-c", block_then_exec])
+        .arg(bin())
+        .args(["--json", "run", "--profile", "ops", "--"])
+        .arg(&python)
+        .args(["-I", "-S", "-c", check_child])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(finish(out).code(), Some(0));
+}
+
 /// m02-plan U8 `a27_child_exit_codes_0_to_255_preserved`: after launch the status is
 /// the child's, every value 0–255, and nothing Heimdall prints reaches stdout.
 #[test]

@@ -1,11 +1,13 @@
 [1 Overview] 2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities  8 Settings  [!!] - s stop
 [!!] Needs attention
-Runtime: connected; listings read 09:00:25Z (just now)
-Static pass: 09:00:20Z (just now); 2 destinations, 1 profiles, 1 identities
+2 destinations · 1 profile · 1 identity
+Runtime: connected · lists read 09:00:25Z (just now)    Static pass: 09:00:20Z (just now)
+
 Environment: this environment · 1 running
 Access: this environment's standing access is not listed by this runtime
 Desktop lock: not reported by the runtime
 Pause or stop access: press s (pause automatic access, stop work, a cutoff) · 8 Settings
+
 > [!!] held: setup op_held1 is held for you (a file it manages changed; nothing was moved). r retry · k keep
   [!!] decision waiting: a change to your SSH configuration (dec_apply1; Enter to review)
   [!!] decision waiting: how a key asks for confirmation (dec_declare1; Enter to review)
@@ -35,6 +37,4 @@ Pause or stop access: press s (pause automatic access, stop work, a cutoff) · 8
 
 
 
-
-
-Enter open · r retry · k keep · s pause or stop · R refresh · 1-8 views · ? help · q quit
+/ find destination · Enter open · r retry · k keep · s pause or stop · R refresh · 1-8 views · ? help · q quit

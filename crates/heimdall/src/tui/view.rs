@@ -26,6 +26,9 @@
 //! what was drawn: `x` and a probe that contacts something act only on what was on
 //! screen.
 
+mod catalog;
+mod help;
+
 use heimdall_contract::Timestamp;
 use heimdall_contract::doctor::{
     AliasDefinition, ConfigFileRole, DirectiveCertainty, DoctorReport, ProbeOutcome,
@@ -159,6 +162,8 @@ pub(crate) fn render(frame: &mut Frame<'_>, app: &App) {
         frame.render_widget(Paragraph::new("terminal too small"), area);
         return;
     }
+    // Two cells for the cursor and five for the finding marker and space.
+    app.alias_room.set(usize::from(area.width) - 7);
     // ⟨M07⟩ M07-W0-R03: a failed or stale read is said in a row of its own under the
     // header, outside every list, so no scrolling hides it.
     let notice = stale_notice(app, area.width < 60).filter(|_| area.height >= 5);
@@ -169,7 +174,7 @@ pub(crate) fn render(frame: &mut Frame<'_>, app: &App) {
         Constraint::Length(1),
     ])
     .areas(area);
-    render_header(frame, app, header, theme);
+    let health_named = render_header(frame, app, header, theme);
     if let Some(text) = notice {
         frame.render_widget(
             Paragraph::new(Line::styled(
@@ -179,10 +184,30 @@ pub(crate) fn render(frame: &mut Frame<'_>, app: &App) {
             notice_area,
         );
     }
+    // A modal owns the body. Don't draw pieces of the previous screen
+    // around it or count a covered prompt as seen in this frame.
+    if let Some(modal) = &app.modal {
+        render_modal(frame, app, number, modal, body, theme);
+    } else {
+        render_screen(frame, app, number, body, theme, health_named);
+    }
+    // Hints read what the frame just recorded.
+    render_footer(frame, app, footer, theme);
+}
+
+fn render_screen(
+    frame: &mut Frame<'_>,
+    app: &App,
+    number: u64,
+    body: Rect,
+    theme: Theme,
+    health_named: bool,
+) {
     match &app.screen {
-        Screen::Tab(Tab::Overview) => render_overview(frame, app, body, theme),
-        Screen::Tab(Tab::Destinations) => render_destinations(frame, app, body, theme),
-        Screen::Tab(Tab::Profiles) => render_profiles(frame, app, body, theme),
+        Screen::Tab(Tab::Overview) => render_overview(frame, app, body, theme, health_named),
+        Screen::Tab(tab @ (Tab::Destinations | Tab::Profiles)) => {
+            catalog::render(frame, app, *tab, body, theme)
+        }
         Screen::Tab(Tab::Activity) => render_activity(frame, app, body, theme),
         // ⟨M07⟩ The new views.
         Screen::Tab(Tab::Projects) => render_scrolled(
@@ -224,11 +249,13 @@ pub(crate) fn render(frame: &mut Frame<'_>, app: &App) {
             render_scrolled(
                 frame,
                 body,
-                destination_lines(app, alias, theme),
+                destination_lines(app, alias, body, theme),
                 app.scroll,
             );
         }
-        Screen::Profile(id) => render_scrolled(frame, body, profile_lines(app, id), app.scroll),
+        Screen::Profile(id) => {
+            render_scrolled(frame, body, profile_lines(app, id, body.height), app.scroll)
+        }
         Screen::Operation(id) => render_operation(frame, app, number, id, body, theme),
         Screen::Enrollment(id) => render_scrolled(
             frame,
@@ -250,40 +277,30 @@ pub(crate) fn render(frame: &mut Frame<'_>, app: &App) {
             app.scroll,
         ),
     }
-    match &app.modal {
-        // ⟨M07⟩ The stop menu's confirmation is drawn behind the reading guard, as a
-        // Settings change is (M07-W0-R01); the shared modal dispatch draws the rest.
-        Some(Modal::StopMenu(menu)) if let super::m05::StopPhase::Confirm(action) = &menu.phase => {
-            render_stop_confirm(frame, number, body, menu, action, theme);
-        }
-        // ⟨M07⟩ U1c: so is the probe menu, whose Enter can contact an agent or the host.
-        Some(Modal::ProbeMenu { alias, selected }) => {
-            render_probe_menu(frame, app, number, body, alias, *selected, theme);
-        }
-        Some(modal) => render_modal(frame, app, number, modal, body, theme),
-        None => {}
-    }
-    // After the modal: its footer hint reads what the modal's frame has just recorded.
-    render_footer(frame, app, footer, theme);
 }
 
 /// The header: every tab when they fit (the current one bracketed), else ⟨M07⟩ the current
 /// tab and its place among the eight (`[2 Destinations] 2/8`); then the health marker, and,
 /// as room allows, how to pause or stop, the health in words and the name.
-fn render_header(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
+/// Returns whether the header had room to spell out the health state.
+fn render_header(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) -> bool {
     let width = usize::from(area.width);
     let health = app.health();
     let words = format!(" {}", health.words());
     const STOP: &str = " - s stop";
     const NAME: &str = "Heimdall ";
     let marker = health.marker().len();
+    let navigating = app.modal.is_none()
+        && app.settings.is_none()
+        && !app.search(app.tab).is_some_and(|s| s.editing);
     let tabs_width: usize = Tab::ALL.iter().map(|t| t.title().len() + 4).sum();
     let mut spans = Vec::new();
+    let show_words;
     if tabs_width + 1 + marker <= width {
         let mut used = tabs_width + 1 + marker;
-        let stop = used + STOP.len() <= width;
+        let stop = navigating && used + STOP.len() <= width;
         used += if stop { STOP.len() } else { 0 };
-        let show_words = used + words.len() <= width;
+        show_words = used + words.len() <= width;
         used += if show_words { words.len() } else { 0 };
         if used + NAME.len() <= width {
             spans.push(Span::styled(NAME, theme.bold()));
@@ -302,7 +319,7 @@ fn render_header(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
             spans.push(Span::styled(words, theme.health(health)));
         }
         if stop {
-            spans.push(Span::styled(STOP, theme.dim()));
+            spans.push(Span::raw(STOP));
         }
     } else {
         let n = app.tab.index() + 1;
@@ -313,13 +330,23 @@ fn render_header(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
         spans.push(Span::raw(place));
         spans.push(Span::raw(" "));
         spans.push(Span::styled(health.marker(), theme.health(health)));
-        if used + words.len() <= width {
-            spans.push(Span::styled(words, theme.health(health)));
-        } else if used + STOP.len() <= width {
-            spans.push(Span::styled(STOP, theme.dim()));
+        show_words = used + words.len() <= width;
+        let used = if show_words {
+            spans.push(Span::styled(words.as_str(), theme.health(health)));
+            used + words.len()
+        } else {
+            used
+        };
+        if navigating && (!show_words || width >= 60) && used + STOP.len() <= width {
+            spans.push(Span::raw(STOP));
+        }
+        const NAV: &str = " · Tab next · 1-8 views";
+        if navigating && used + STOP.len() + cells(NAV) <= width {
+            spans.push(Span::raw(NAV));
         }
     }
     frame.render_widget(Paragraph::new(Line::from(spans)), area);
+    show_words
 }
 
 /// ⟨M07⟩ M07-W0-R03: the compact indicator of a failed or stale read, or `None` when
@@ -409,12 +436,20 @@ fn read_when(app: &App) -> String {
 }
 
 fn render_footer(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
-    let text = match (&app.status, &app.modal) {
-        (_, Some(_)) => modal_hint(app).to_owned(),
-        (Some(s), None) => clean(s),
-        (None, None) => footer_text(&screen_hints(app), area.width < 60),
+    let line = match (&app.status, &app.modal) {
+        (_, Some(_)) => Line::raw(modal_hint(app)),
+        (Some(s), None) => Line::raw(clean(s)),
+        (None, None) => {
+            let hints = screen_hints(app);
+            let wide = footer_line(&hints, false, theme);
+            if wide.width() <= usize::from(area.width) {
+                wide
+            } else {
+                footer_line(&hints, true, theme)
+            }
+        }
     };
-    frame.render_widget(Paragraph::new(Span::styled(text, theme.dim())), area);
+    frame.render_widget(Paragraph::new(line), area);
 }
 
 /// ⟨M07⟩ One key hint of a footer: the keys it names and its words, wide and (when it is
@@ -487,6 +522,14 @@ pub(crate) fn screen_hints(app: &App) -> Vec<Hint> {
             }
         };
     }
+    if let Screen::Tab(tab) = app.screen
+        && app.search(tab).is_some_and(|s| s.editing)
+    {
+        return vec![
+            hint(&[Key::Enter], "Enter keep filter", Some("Enter keep")),
+            hint(&[Key::Esc], "Esc clear", Some("Esc clear")),
+        ];
+    }
     let waiting = || super::m05::pending_decision(app.catalog(), app.now()).is_some();
     match &app.screen {
         Screen::Tab(Tab::Overview) => {
@@ -495,13 +538,20 @@ pub(crate) fn screen_hints(app: &App) -> Vec<Hint> {
                     .and_then(|i| app.overview_items().get(i)),
                 Some(Item::Held { .. })
             );
-            let mut out = vec![hint(&[Key::Enter], "Enter open", Some("Enter open"))];
+            let mut out = vec![hint(
+                &[Key::Char('/')],
+                "/ find destination",
+                Some("/ find"),
+            )];
+            if app.selection(Tab::Overview).is_some() {
+                out.push(hint(&[Key::Enter], "Enter open", Some("Enter open")));
+            }
             if held {
                 out.push(hint(&[Key::Char('r')], "r retry", None));
                 out.push(hint(&[Key::Char('k')], "k keep", None));
             }
             out.extend([
-                hint(&[Key::Char('s')], "s pause or stop", Some("s stop")),
+                hint(&[Key::Char('s')], "s pause or stop", None),
                 hint(&[Key::Char('R')], "R refresh", None),
                 hint(DIGITS, "1-8 views", None),
                 HELP,
@@ -509,35 +559,40 @@ pub(crate) fn screen_hints(app: &App) -> Vec<Hint> {
             ]);
             out
         }
-        Screen::Tab(Tab::Destinations) => {
-            // ⟨M07⟩ M07-W0-R11: scoped to a grouped finding's destinations, the way out
-            // is named (and the narrow footer drops the search hint to keep `q`).
-            let scoped = app.scope().is_some();
-            let mut out = vec![
-                if scoped {
-                    hint(&[Key::Char('/')], "/ search", None)
-                } else {
-                    SEARCH
-                },
-                hint(&[Key::Enter], "Enter detail", Some("Enter open")),
-            ];
+        Screen::Tab(tab @ (Tab::Destinations | Tab::Profiles)) => {
+            let scoped = *tab == Tab::Destinations && app.scope().is_some();
+            let selected = app.selection(*tab).is_some();
+            let can_connect = *tab == Tab::Destinations && selected;
+            let mut out = vec![if scoped || can_connect {
+                hint(&[Key::Char('/')], "/ search", None)
+            } else {
+                SEARCH
+            }];
+            if selected {
+                out.push(hint(&[Key::Enter], "Enter detail", Some("Enter open")));
+            }
             if scoped {
                 out.push(hint(&[Key::Esc], "Esc all", Some("Esc all")));
             }
-            out.extend([
-                hint(&[Key::Char('c')], "c connect", None),
-                hint(&[Key::Char('p')], "p probes", None),
-                HELP,
-                QUIT,
-            ]);
+            if can_connect {
+                let shortened = app
+                    .selection(*tab)
+                    .and_then(|i| app.visible_destination(i))
+                    .is_some_and(|d| cells(&d.alias) > app.alias_room.get());
+                let label = if shortened { "c review" } else { "c connect" };
+                out.push(hint(&[Key::Char('c')], label, Some(label)));
+                out.push(hint(&[Key::Char('p')], "p probes", None));
+            }
+            if scoped && can_connect {
+                out.extend([
+                    hint(HELP.keys, HELP.wide, Some("?")),
+                    hint(QUIT.keys, QUIT.wide, None),
+                ]);
+            } else {
+                out.extend([HELP, QUIT]);
+            }
             out
         }
-        Screen::Tab(Tab::Profiles) => vec![
-            SEARCH,
-            hint(&[Key::Enter], "Enter detail", Some("Enter open")),
-            HELP,
-            QUIT,
-        ],
         Screen::Tab(Tab::Activity) => vec![
             hint(&[Key::Enter], "Enter review", Some("Enter review")),
             HELP,
@@ -642,13 +697,22 @@ pub(crate) fn screen_hints(app: &App) -> Vec<Hint> {
     }
 }
 
-/// The footer's text: the hints joined, wide or narrow.
-pub(crate) fn footer_text(hints: &[Hint], narrow: bool) -> String {
-    hints
-        .iter()
-        .filter_map(|h| if narrow { h.narrow } else { Some(h.wide) })
-        .collect::<Vec<_>>()
-        .join(" · ")
+/// Use the terminal's foreground for the words, and weight for the keys.
+/// Both remain legible with a light theme or NO_COLOR.
+fn footer_line(hints: &[Hint], narrow: bool, theme: Theme) -> Line<'static> {
+    let mut spans = Vec::new();
+    for hint in hints {
+        let Some(text) = (if narrow { hint.narrow } else { Some(hint.wide) }) else {
+            continue;
+        };
+        if !spans.is_empty() {
+            spans.push(Span::raw(" · "));
+        }
+        let key_end = text.find(' ').unwrap_or(text.len());
+        spans.push(Span::styled(&text[..key_end], theme.bold()));
+        spans.push(Span::raw(&text[key_end..]));
+    }
+    Line::from(spans)
 }
 
 /// The footer while a modal is open. A confirmation whose content does not fit says that
@@ -704,7 +768,8 @@ fn modal_hint(app: &App) -> &'static str {
                 None => "type yes, Enter · Esc cancel",
             },
         },
-        Some(Modal::Help) | None => "any key closes",
+        Some(Modal::Help(reading)) if reading.scrollable() => "Up/Down · PgUp/PgDn · Esc close",
+        Some(Modal::Help(_)) | None => "Esc close",
     }
 }
 
@@ -759,27 +824,85 @@ fn row(selected: bool, theme: Theme, mut spans: Vec<Span<'static>>) -> Line<'sta
 
 // ---- overview ------------------------------------------------------------------------
 
-fn runtime_line(app: &App) -> String {
-    match app.runtime() {
-        Runtime::Connecting => "Runtime: connecting".to_owned(),
-        // ⟨M07⟩ M07-W0-R03: a refresh whose reads failed did not read the listings.
-        Runtime::Connected if !app.catalog().failures.is_empty() => format!(
-            "Runtime: connected; {} of its lists could not be read at the last refresh, {}",
-            app.catalog().failures.len(),
-            when(app.now(), app.catalog().read_at)
+/// Count only current listings. A failed first read is not evidence of zero
+/// destinations, and old values are still available on the marked list.
+fn catalog_counts(app: &App, width: usize) -> String {
+    use super::data::{Known, subject};
+    let c = app.catalog();
+    let mut counts = String::new();
+    for (subject, size, one, many) in [
+        (
+            subject::DESTINATIONS,
+            c.destinations.len(),
+            "destination",
+            "destinations",
         ),
-        Runtime::Connected if app.catalog().read_at.is_none() => {
-            "Runtime: connected; reading its lists".to_owned()
-        }
-        Runtime::Connected => format!(
-            "Runtime: connected; listings read {}",
-            when(app.now(), app.catalog().read_at)
+        (subject::PROFILES, c.profiles.len(), "profile", "profiles"),
+        (
+            subject::IDENTITIES,
+            c.identities.len(),
+            "identity",
+            "identities",
         ),
-        Runtime::NotRunning => {
-            "Runtime: not running (ordinary ssh still works; S starts it)".to_owned()
+    ] {
+        if c.known(&[subject]) != Known::Fresh {
+            continue;
         }
-        Runtime::Failed(m) => format!("Runtime: unavailable: {}", clean(m)),
+        let name = if size == 1 { one } else { many };
+        let sep = if counts.is_empty() { "" } else { " · " };
+        let field = format!("{sep}{size} {name}");
+        if cells(&counts) + cells(&field) > width {
+            break;
+        }
+        counts.push_str(&field);
     }
+    counts
+}
+
+fn status_lines(app: &App, width: usize, theme: Theme) -> Vec<Line<'static>> {
+    let c = app.catalog();
+    let compact = width < 90;
+    let mut lines = Vec::new();
+    if app.runtime() == &Runtime::Connected {
+        let counts = catalog_counts(app, width);
+        if !counts.is_empty() {
+            lines.push(Line::styled(counts, theme.bold()));
+        }
+    }
+    let runtime = match app.runtime() {
+        Runtime::Connecting => "Runtime: connecting".to_owned(),
+        Runtime::Connected if !c.failures.is_empty() => {
+            let n = c.failures.len();
+            let noun = if n == 1 { "list" } else { "lists" };
+            format!("Runtime: connected · {n} {noun} unread")
+        }
+        Runtime::Connected => match c.read_at {
+            None => "Runtime: connected · reading lists".to_owned(),
+            Some(t) if compact => format!("Runtime: connected · read {}", age(app.now(), t)),
+            Some(t) => format!(
+                "Runtime: connected · lists read {}",
+                when(app.now(), Some(t))
+            ),
+        },
+        Runtime::NotRunning if compact => "Runtime: not running (S starts it)".to_owned(),
+        Runtime::NotRunning => {
+            "Runtime: not running · S starts it · ordinary ssh still works".to_owned()
+        }
+        Runtime::Failed(_) if compact => "Runtime: unavailable (S retries)".to_owned(),
+        Runtime::Failed(m) => format!("Runtime: unavailable: {}", clean(m)),
+    };
+    let check = match app.doctor() {
+        Some(d) if compact => format!("Static pass: {}", age(app.now(), d.taken_at)),
+        Some(d) => format!("Static pass: {}", when(app.now(), Some(d.taken_at))),
+        None if compact => "Static pass: running".to_owned(),
+        None => "Static pass: running (reads configuration without executing it)".to_owned(),
+    };
+    if cells(&runtime) + 4 + cells(&check) <= width {
+        lines.push(plain(format!("{runtime}    {check}")));
+    } else {
+        lines.extend([plain(runtime), plain(check)]);
+    }
+    lines
 }
 
 fn item_marker(item: &Item) -> &'static str {
@@ -920,51 +1043,27 @@ fn item_style(item: &Item, theme: Theme) -> Style {
     }
 }
 
-fn render_overview(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
-    let health = app.health();
+fn render_overview(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme, health_named: bool) {
     let items = app.overview_items();
-    let narrow = area.width < 60;
-    let mut lines = vec![Line::from(vec![
-        Span::styled(
-            health.marker(),
-            theme.health(health).add_modifier(Modifier::BOLD),
-        ),
-        Span::raw(" "),
-        Span::styled(health.words(), theme.bold()),
-    ])];
-    lines.push(plain(if narrow {
-        match app.runtime() {
-            Runtime::Connected if !app.catalog().failures.is_empty() => format!(
-                "Runtime: connected, {} list(s) unread",
-                app.catalog().failures.len()
+    let width = usize::from(area.width);
+    let narrow = width < 60;
+    let roomy = area.height >= 16;
+    let mut lines = Vec::new();
+    if !health_named {
+        let health = app.health();
+        lines.push(Line::from(vec![
+            Span::styled(
+                health.marker(),
+                theme.health(health).add_modifier(Modifier::BOLD),
             ),
-            Runtime::Connected => format!(
-                "Runtime: connected, read {}",
-                app.catalog()
-                    .read_at
-                    .map_or_else(|| "not yet".to_owned(), |t| age(app.now(), t))
-            ),
-            Runtime::Connecting => "Runtime: connecting".to_owned(),
-            Runtime::NotRunning => "Runtime: not running (S starts it)".to_owned(),
-            Runtime::Failed(_) => "Runtime: unavailable (S retries)".to_owned(),
-        }
-    } else {
-        runtime_line(app)
-    }));
-    lines.push(plain(match (app.doctor(), narrow) {
-        (Some(d), true) => format!("Static pass: {}", age(app.now(), d.taken_at)),
-        (Some(d), false) => format!(
-            "Static pass: {}; {} destinations, {} profiles, {} identities",
-            when(app.now(), Some(d.taken_at)),
-            app.catalog().destinations.len(),
-            app.catalog().profiles.len(),
-            app.catalog().identities.len()
-        ),
-        (None, true) => "Static pass: running".to_owned(),
-        (None, false) => {
-            "Static pass: running (reads your configuration; executes nothing)".to_owned()
-        }
-    }));
+            Span::raw(" "),
+            Span::styled(health.words(), theme.bold()),
+        ]));
+    }
+    lines.extend(status_lines(app, width, theme));
+    if roomy {
+        lines.push(Line::default());
+    }
     // ⟨M05⟩ The working directory's workspace, when the runtime serves it.
     // ⟨M07⟩ M07-W0-R03: marked stale when its latest read failed.
     if let Some(line) = super::m05::overview_line(app.catalog(), narrow) {
@@ -973,17 +1072,25 @@ fn render_overview(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
     }
     // ⟨M07⟩ Spec §12.1 and A30: this environment and its active work, which environment
     // has access, whether work continues while the desktop is locked, how to pause or stop.
+    let mut stop_in_lock = false;
     if app.runtime() == &Runtime::Connected {
-        lines.push(plain(super::m07::environment_line(app.catalog(), narrow)));
-        lines.push(plain(super::m07::access_line(
-            app.catalog(),
-            app.now(),
-            narrow,
-        )));
-        lines.push(plain(super::m07::lock_line(app.catalog(), narrow)));
+        let overview = &app.derived().overview;
+        lines.push(plain(overview.environment_line(app.catalog(), area.width)));
+        lines.push(plain(overview.access_line(app.catalog(), area.width)));
+        let lock = super::m07::lock_line(app.catalog(), false);
+        stop_in_lock = narrow || cells(&lock) > width;
+        lines.push(plain(if stop_in_lock {
+            super::m07::lock_line(app.catalog(), true)
+        } else {
+            lock
+        }));
     }
-    if !narrow || app.runtime() != &Runtime::Connected {
-        lines.push(plain(super::m07::stop_line(narrow)));
+    if !stop_in_lock {
+        let compact = cells(super::m07::stop_line(false)) > width;
+        lines.push(plain(super::m07::stop_line(compact)));
+    }
+    if roomy {
+        lines.push(Line::default());
     }
     let selected = app.selection(Tab::Overview);
     if items.is_empty() {
@@ -1023,54 +1130,25 @@ fn render_overview(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
         let Some(item) = items.get(i) else {
             return Line::default();
         };
+        let text = if narrow {
+            item_text_narrow(item)
+        } else {
+            item_text(item)
+        };
+        let room = width.saturating_sub(7);
         row(
             selected == Some(i),
             theme,
             vec![
                 Span::styled(item_marker(item), item_style(item, theme)),
                 Span::raw(" "),
-                Span::raw(if narrow {
-                    item_text_narrow(item)
-                } else {
-                    item_text(item)
-                }),
+                Span::raw(elide(&text, room, room)),
             ],
         )
     });
 }
 
 // ---- lists ---------------------------------------------------------------------------
-
-fn search_line(app: &App, tab: Tab, shown: usize, total: usize, stale: bool) -> Line<'static> {
-    let total = if stale {
-        format!("{total} (stale)")
-    } else {
-        total.to_string()
-    };
-    // ⟨M07⟩ M07-W0-R11: scoped to one grouped finding's destinations (counts and the way
-    // out first, so a narrow row keeps them).
-    if tab == Tab::Destinations
-        && let Some(scope) = app.scope()
-    {
-        let search = match app.search(tab) {
-            Some(s) if s.editing => format!(" · search: {}_", s.text),
-            Some(s) if !s.text.is_empty() => format!(" · filter: {}", s.text),
-            _ => String::new(),
-        };
-        return plain(format!(
-            "Finding: {shown} of {total} · Esc all{search} · {}",
-            scope.label
-        ));
-    }
-    match app.search(tab) {
-        Some(s) if s.editing => plain(format!("Search: {}_  ({shown} of {total})", s.text)),
-        Some(s) if !s.text.is_empty() => plain(format!(
-            "Filter: {}  ({shown} of {total}; / edits, Esc in search clears)",
-            s.text
-        )),
-        _ => plain(format!("{total} total · / to search (never probes)")),
-    }
-}
 
 /// ⟨M07⟩ The error state of a listing whose last read failed (Q4): its code and message,
 /// and whether what is shown is the last good data (stale) or nothing was ever read.
@@ -1098,6 +1176,8 @@ fn failure_lines(
     lines.extend([
         plain(format!("  {}", f.message)),
         plain(match f.stale_from {
+            Some(t) if width < 60 => format!("  stale · last read {}", age(app.now(), t)),
+            None if width < 60 => "  nothing listed yet · no good read".to_owned(),
             Some(t) => format!(
                 "  stale: showing the last good listing, read {}; failing since {}",
                 when(app.now(), Some(t)),
@@ -1110,101 +1190,6 @@ fn failure_lines(
         }),
     ]);
     lines
-}
-
-fn render_destinations(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
-    let failure = app.catalog().failure(super::data::subject::DESTINATIONS);
-    let shown = app.shown(Tab::Destinations);
-    let mut header = vec![search_line(
-        app,
-        Tab::Destinations,
-        shown,
-        app.catalog().destinations.len(),
-        failure.is_some_and(|f| f.stale_from.is_some()),
-    )];
-    if let Some(f) = failure {
-        header.extend(failure_lines(app, "destination", f, area.width, theme));
-    } else if app.catalog().destinations.is_empty() {
-        header.push(plain(match app.runtime() {
-            Runtime::Connected => "  No catalog destinations.",
-            _ => "  The catalog is read from the runtime (S starts it).",
-        }));
-    }
-    let selected = app.selection(Tab::Destinations);
-    render_window(frame, area, header, shown, selected, |i| {
-        let Some(d) = app.visible_destination(i) else {
-            return Line::default();
-        };
-        let (problems, warnings) = app.alias_findings(&d.alias);
-        let marker = if problems > 0 {
-            "[!!]"
-        } else if warnings > 0 {
-            "[ !]"
-        } else {
-            "[OK]"
-        };
-        let target = if d.is_managed() {
-            format!(
-                "managed  {}:{} as {}",
-                d.hostname.as_deref().unwrap_or("?"),
-                d.port.as_deref().unwrap_or("22"),
-                d.account.as_deref().unwrap_or("?")
-            )
-        } else {
-            "observed (defined in your configuration)".to_owned()
-        };
-        row(
-            selected == Some(i),
-            theme,
-            vec![
-                Span::styled(
-                    marker,
-                    theme.fg(if problems > 0 {
-                        Color::Red
-                    } else if warnings > 0 {
-                        Color::Magenta
-                    } else {
-                        Color::Green
-                    }),
-                ),
-                Span::raw(format!(" {:<12} {target}", d.alias)),
-            ],
-        )
-    });
-}
-
-fn render_profiles(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
-    let failure = app.catalog().failure(super::data::subject::PROFILES);
-    let shown = app.shown(Tab::Profiles);
-    let mut header = vec![search_line(
-        app,
-        Tab::Profiles,
-        shown,
-        app.catalog().profiles.len(),
-        failure.is_some_and(|f| f.stale_from.is_some()),
-    )];
-    if let Some(f) = failure {
-        header.extend(failure_lines(app, "profile", f, area.width, theme));
-    } else if app.catalog().profiles.is_empty() {
-        header.push(plain("  No profiles."));
-    }
-    let selected = app.selection(Tab::Profiles);
-    render_window(frame, area, header, shown, selected, |i| {
-        let Some(p) = app.visible_profile(i) else {
-            return Line::default();
-        };
-        row(
-            selected == Some(i),
-            theme,
-            vec![Span::raw(format!(
-                "{:<12} {}  {} pair(s)  rev {}",
-                p.id,
-                p.label.as_deref().unwrap_or(""),
-                p.pairs.len(),
-                p.revision.as_deref().unwrap_or("?")
-            ))],
-        )
-    });
 }
 
 /// ⟨M07⟩ One section of a sectioned list: its heading lines, then `rows` rows.
@@ -1539,7 +1524,6 @@ fn render_settings(frame: &mut Frame<'_>, app: &App, number: u64, area: Rect, th
                 ask: super::m07::confirm_ask(&prompt.input),
                 ask_full: super::m07::confirm_ask(&full_answer()),
                 seen: &prompt.seen,
-                covered: app.modal.is_some(),
                 too_small: SETTING_TOO_SMALL,
                 width: area.width,
             };
@@ -1621,8 +1605,6 @@ struct Guarded<'a> {
     ask_full: Line<'static>,
     /// The confirmation's drawn-frame marker, which this frame reports to.
     seen: &'a Seen,
-    /// Whether this frame draws a modal over the confirmation.
-    covered: bool,
     /// What the frame says instead when it has no room for the confirmation.
     too_small: &'static str,
     /// The outer width of the box.
@@ -1639,8 +1621,7 @@ struct Guarded<'a> {
 /// * a frame with no room in `area` for the prompt and one content row draws a notice
 ///   instead and reports `TooSmall` (nothing can be confirmed until the terminal is
 ///   larger);
-/// * a frame that draws a modal over the confirmation reports `Nothing` and records no
-///   rows;
+/// * a modal takes the whole body, so a covered confirmation never reaches this function;
 /// * the content's fingerprint includes the width it was wrapped to and everything the
 ///   lines say, so a resize or a listing that changes the target must be read again.
 ///
@@ -1660,11 +1641,10 @@ fn render_guarded_confirm(
         ask,
         ask_full,
         seen,
-        covered,
         too_small,
         width,
     } = confirm;
-    let report = |shown: Shown| seen.report(number, if covered { Shown::Nothing } else { shown });
+    let report = |shown| seen.report(number, shown);
     let inner_width = usize::from(width.saturating_sub(2)).max(1);
     let rows = wrap_lines(&content, inner_width);
     let ask = wrap_lines(&[ask], inner_width);
@@ -1703,7 +1683,7 @@ fn render_guarded_confirm(
     let cut = viewport == 0
         || usize::from(ask_area.height) < ask.len()
         || usize::from(inner.width) < inner_width;
-    if covered || cut {
+    if cut {
         report(Shown::TooSmall);
     } else {
         seen.reading
@@ -1728,7 +1708,7 @@ fn render_guarded_confirm(
             ),
             theme.dim(),
         ))
-    } else if rows.len() > viewport && !covered && !seen.reading.all_shown() {
+    } else if rows.len() > viewport && !seen.reading.all_shown() {
         // At the end with rows above not drawn yet (a jump, or a re-wrap).
         Some(Line::styled(" read from the top (Home) ", theme.dim()))
     } else {
@@ -1763,7 +1743,6 @@ fn render_stop_confirm(
         ask: super::m05::stop_confirm_ask(&menu.input),
         ask_full: super::m05::stop_confirm_ask(&full_answer()),
         seen: &menu.seen,
-        covered: false,
         too_small: STOP_TOO_SMALL,
         width,
     };
@@ -1940,7 +1919,7 @@ fn provenance_class(
     }
 }
 
-fn destination_lines(app: &App, alias: &str, theme: Theme) -> Vec<Line<'static>> {
+fn destination_lines(app: &App, alias: &str, body: Rect, theme: Theme) -> Vec<Line<'static>> {
     let mut lines = Vec::new();
     let dest = app.catalog().destination(alias);
     let observation = app.doctor_alias(alias);
@@ -1950,7 +1929,26 @@ fn destination_lines(app: &App, alias: &str, theme: Theme) -> Vec<Line<'static>>
         (None, Some(_)) => "in your configuration only (not in the catalog)",
         (None, None) => "unknown",
     };
-    lines.push(Line::styled(format!("{alias}: {kind}"), theme.bold()));
+    let name_rows = if cells(alias) <= app.alias_room.get() {
+        lines.push(Line::styled(format!("{alias}: {kind}"), theme.bold()));
+        1
+    } else {
+        for row in wrap_text(alias, usize::from(body.width)) {
+            lines.push(Line::styled(row, theme.bold()));
+        }
+        let count = lines.len();
+        lines.push(plain(kind));
+        count
+    };
+    // The name starts on the first row. A resize changes the wrapping
+    // and cannot turn skipped rows into a name the user has seen.
+    app.destination_name.reading.record(
+        fingerprint(&[alias, &body.width.to_string()]),
+        name_rows,
+        usize::from(body.height),
+        usize::from(app.scroll),
+    );
+    app.destination_name.report(app.frame(), Shown::Drawn);
     if let Some(d) = dest {
         lines.push(plain(format!(
             "Catalog: {} rev {}, updated {}; listing read {}",
@@ -2196,7 +2194,7 @@ fn identity_lines(app: &App, alias: &str, lines: &mut Vec<Line<'static>>, theme:
     )));
 }
 
-fn profile_lines(app: &App, id: &str) -> Vec<Line<'static>> {
+fn profile_lines(app: &App, id: &str, height: u16) -> Vec<Line<'static>> {
     let Some(p) = app.catalog().profiles.iter().find(|p| p.id == id) else {
         return vec![plain(format!("{id}: not in the latest listing"))];
     };
@@ -2208,13 +2206,14 @@ fn profile_lines(app: &App, id: &str) -> Vec<Line<'static>> {
         when(app.now(), app.catalog().read_at)
     ))];
     lines.push(plain("Pairs:"));
-    for pair in &p.pairs {
+    // Each pair takes at least one wrapped row. Later pairs cannot be visible.
+    let through = usize::from(app.scroll) + usize::from(height);
+    for pair in p.pairs.iter().take(through) {
         let alias = app
-            .catalog()
-            .destinations
-            .iter()
-            .find(|d| d.id == pair.destination)
-            .map_or("(not in the catalog)", |d| d.alias.as_str());
+            .derived()
+            .alias_by_id
+            .get(&pair.destination)
+            .map_or("(not in the catalog)", String::as_str);
         lines.push(plain(format!(
             "  {} as {}  alias {alias}",
             pair.destination, pair.account
@@ -2364,7 +2363,7 @@ fn render_operation(
     let Some(seen) = app.operation_sight().seen_of(id) else {
         return;
     };
-    if !parts.cancellable || app.modal.is_some() {
+    if !parts.cancellable {
         seen.report(number, Shown::Nothing);
         return;
     }
@@ -2378,7 +2377,7 @@ fn render_operation(
 
 // ---- modals --------------------------------------------------------------------------
 
-/// A plain modal's parts (key help, the probe menu, a probe's result): title, content
+/// A plain modal's parts (the stop menu or a probe's result): title, content
 /// and the content's scroll offset. Confirmations are [`ConfirmParts`].
 struct ModalParts {
     title: String,
@@ -2405,8 +2404,36 @@ fn wrapped_rows(lines: &[Line<'static>], width: u16) -> u16 {
 // latest frame drew the modal and the frames have drawn every row (`Seen`).
 
 /// Display width of `s` in terminal cells.
-fn cells(s: &str) -> usize {
+pub(super) fn cells(s: &str) -> usize {
     Span::raw(s).width()
+}
+
+/// Leave both ends of long names recognizable. Use terminal graphemes so
+/// the ellipsis never bisects a combining sequence or a double-width cell.
+fn elide(text: &str, width: usize, leading: usize) -> String {
+    let span = Span::raw(text);
+    let length = span.width();
+    if length <= width {
+        return text.to_owned();
+    }
+    if width == 0 {
+        return String::new();
+    }
+    let left = leading.min(width - 1);
+    let right = length - (width - left - 1);
+    let mut out = String::new();
+    let mut used = 0;
+    for g in span.styled_graphemes(Style::default()) {
+        let end = used + cells(g.symbol);
+        if used <= left && end > left {
+            out.push('…');
+        }
+        if end <= left || used >= right {
+            out.push_str(g.symbol);
+        }
+        used = end;
+    }
+    out
 }
 
 /// Display width of one character.
@@ -2677,27 +2704,17 @@ fn render_modal(
             render_confirm(frame, number, body, repair_parts(p), &p.seen, theme);
             return;
         }
-        Modal::Help => ModalParts {
-            title: "Keys".to_owned(),
-            content: help_lines(),
-            scroll: 0,
-        },
+        Modal::Help(reading) => {
+            help::render(frame, body, reading, theme);
+            return;
+        }
         Modal::ProbeMenu { alias, selected } => {
-            let mut content = vec![plain(format!(
-                "Explicit probes for {alias}; each names its level:"
-            ))];
-            for (i, (_, name, label)) in PROBE_LEVELS.iter().enumerate() {
-                content.push(row(
-                    i == *selected,
-                    theme,
-                    vec![Span::raw(format!("{name:<17} {label}"))],
-                ));
-            }
-            ModalParts {
-                title: "Probes".to_owned(),
-                content,
-                scroll: 0,
-            }
+            render_probe_menu(frame, app, number, body, alias, *selected, theme);
+            return;
+        }
+        Modal::StopMenu(menu) if let super::m05::StopPhase::Confirm(action) = &menu.phase => {
+            render_stop_confirm(frame, number, body, menu, action, theme);
+            return;
         }
         Modal::Probe(v) => ModalParts {
             title: format!("{} probe: {}", level_name(v.level), v.alias),
@@ -2742,80 +2759,6 @@ fn render_modal(
             .scroll((parts.scroll, 0)),
         inner,
     );
-}
-
-/// ⟨M07⟩ The key help: each line's keys (what `every_footer_and_help_key_is_bound`
-/// presses) and its text.
-pub(crate) const HELP_LINES: [(&[Key], &str); 16] = [
-    (
-        &[Key::Char('1'), Key::Tab, Key::BackTab],
-        "1-8, Tab, Shift-Tab   switch view: 1 Overview 2 Destinations 3 Profiles 4 Activity",
-    ),
-    (
-        &[],
-        "                      5 Projects 6 Environments 7 Identities 8 Settings",
-    ),
-    (
-        &[
-            Key::Up,
-            Key::Down,
-            Key::PageUp,
-            Key::PageDown,
-            Key::Home,
-            Key::End,
-        ],
-        "Up/Down, PgUp/PgDn    move or scroll; Home/End go to the first and last row",
-    ),
-    (
-        &[Key::Enter],
-        "Enter                 open the selected item; on Settings, change it",
-    ),
-    (
-        &[Key::Char('/')],
-        "/                     search Destinations or Profiles (in memory; never probes)",
-    ),
-    (
-        &[Key::Char('c')],
-        "c                     connect: hand the terminal to ssh <alias> (Destinations)",
-    ),
-    (
-        &[Key::Char('p')],
-        "p                     explicit probes, each labelled by its level (Destinations)",
-    ),
-    (
-        &[Key::Char('r'), Key::Char('k')],
-        "r / k                 retry or keep a held setup operation",
-    ),
-    (
-        &[Key::Char('x')],
-        "x                     cancel the open operation",
-    ),
-    (
-        &[Key::Char('w'), Key::Char('h'), Key::Char('s')],
-        "w / h / s             project status, policy history, pause or stop access",
-    ),
-    (
-        &[Key::Char('R')],
-        "R                     refresh, re-running the passive static pass",
-    ),
-    (
-        &[Key::Char('S')],
-        "S                     start the runtime (the TUI never starts it itself)",
-    ),
-    (
-        &[Key::Esc, Key::Char('q'), Key::CtrlC],
-        "Esc, q                back; q on a view quits; Ctrl-C quits",
-    ),
-    (&[Key::Char('?')], "?                     this key help"),
-    (
-        &[],
-        "Confirmations need a typed yes once every row has been on screen;",
-    ),
-    (&[], "anything else is No and sends nothing."),
-];
-
-fn help_lines() -> Vec<Line<'static>> {
-    HELP_LINES.iter().map(|(_, text)| plain(*text)).collect()
 }
 
 fn prompt_line(verb: &str, input: &str) -> Line<'static> {
@@ -3479,7 +3422,7 @@ mod tests {
                 },
             );
         }
-        app.apply(Update::Catalog(Box::new(stale)));
+        app.apply(Update::Catalog(stale.into()));
         app
     }
 
@@ -3647,6 +3590,122 @@ mod tests {
                     "{name} {w}x{h}: text differs under NO_COLOR"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn narrow_search_keeps_the_filter_and_distinguishes_long_names() {
+        use crate::tui::model::Effect;
+        let mut app = grouped_app(100);
+        press(&mut app, &[Key::Char('/')]);
+        type_text(&mut app, "host-");
+        let editing = draw(&app, 40, 12).0;
+        assert_eq!(editing[11], "Enter keep filter · Esc clear");
+        press(&mut app, &[Key::Enter, Key::End]);
+        let last = draw(&app, 40, 12).0;
+        assert!(last[1].starts_with("Filter: host-  (100 of 100)"));
+        assert!(last[10].starts_with("> [ !] host-000099"));
+        press(&mut app, &[Key::Char('/')]);
+        type_text(&mut app, &"界".repeat(29));
+        type_text(&mut app, "east");
+        let none = draw(&app, 40, 12).0;
+        assert!(none[1].starts_with("Search: …") && none[1].ends_with("east_  (0 of 100)"));
+        assert!(none[2].contains("No matches") && none[2].contains("Esc"));
+        press(&mut app, &[Key::Enter]);
+        assert_eq!(draw(&app, 120, 12).0[11], "/ search · ? help · q quit");
+        press(&mut app, &[Key::Esc]);
+
+        let first = "prod-build-blue-east-01-ci";
+        let other = "prod-build-gold-east-01-ci";
+        app.catalog_mut().destinations = [first, other]
+            .map(|alias| crate::tui::model::tests::destination(alias, true))
+            .to_vec();
+        let rows = draw(&app, 40, 12).0;
+        assert!(rows[2].contains(first) && rows[3].contains(other));
+        assert_eq!(
+            press(&mut app, &[Key::Char('c')]),
+            [Effect::Connect(first.into())]
+        );
+        let small = draw(&app, 20, 8).0;
+        assert!(small[2].contains('…') && small[2].ends_with("-01-ci"));
+        // Both shortcuts in one input batch must not connect to a shortened name.
+        assert!(press(&mut app, &[Key::Char('c'), Key::Char('c')]).is_empty());
+        assert_eq!(app.screen, Screen::Destination(first.to_owned()));
+        let head = draw(&app, 20, 3).0;
+        assert!(press(&mut app, &[Key::Char('c')]).is_empty());
+        // Widening the terminal cannot make a skipped name count as read.
+        press(&mut app, &[Key::PageDown]);
+        let scrolled = draw(&app, 40, 3).0;
+        assert!(!scrolled.join("").contains(first));
+        assert!(press(&mut app, &[Key::Char('c')]).is_empty());
+        press(&mut app, &[Key::Home]);
+        draw(&app, 20, 3);
+        press(&mut app, &[Key::Down]);
+        let tail = draw(&app, 20, 3).0;
+        assert_eq!(format!("{}{}", head[1], tail[1]), first);
+        assert_eq!(
+            press(&mut app, &[Key::Char('c')]),
+            [Effect::Connect(first.into())]
+        );
+    }
+
+    #[test]
+    fn help_scrolls_to_the_end_without_moving_or_operating_the_screen_behind_it() {
+        let mut app = populated();
+        press(&mut app, &[Key::Char('2'), Key::Enter, Key::Down]);
+        let screen = app.screen.clone();
+        press(&mut app, &[Key::Char('?')]);
+        let top = draw(&app, 40, 12).0;
+        assert!(top[1].starts_with("Keys   1–"));
+        assert!(top[11].contains("PgUp/PgDn"));
+        press(&mut app, &[Key::PageDown]);
+        let middle = draw(&app, 40, 12).0;
+        assert!(middle[1].starts_with("Keys   9–"));
+        assert!(middle.join(" ").contains("Keep / clear a search"));
+        press(&mut app, &[Key::End]);
+        let bottom = draw(&app, 40, 12).0;
+        assert!(bottom.join(" ").contains("sends nothing."));
+        press(&mut app, &[Key::Down]);
+        assert_eq!(draw(&app, 40, 12).0, bottom);
+        press(&mut app, &[Key::Home]);
+        assert_eq!(draw(&app, 40, 12).0, top);
+        assert!(press(&mut app, &[Key::Char('c')]).is_empty());
+        assert!(app.modal.is_none());
+        assert_eq!(app.screen, screen);
+        assert_eq!(app.scroll, 1);
+    }
+
+    #[test]
+    fn compact_work_counts_preserve_freshness_and_access_expires_between_minute_ticks() {
+        use crate::tui::m03::Connection;
+        use crate::tui::model::tests::t;
+        let mut app = crate::tui::m07::fixtures::app();
+        let catalog = app.catalog_mut();
+        catalog.m03.connections.push(Connection {
+            kind: "dedicated".into(),
+            destination: "dst-alpha".into(),
+            existing: String::new(),
+            multiplexing: String::new(),
+            closes_at: None,
+            state: "up".into(),
+        });
+        let cutoff = t("2026-11-03T09:00:45Z");
+        catalog.m05.policies.as_mut().unwrap()[0].cutoff_at = Some(cutoff);
+        let compact = |app: &App| draw(app, 40, 12).0.join("\n");
+        let before = compact(&app);
+        assert!(
+            before.contains("1 running, 1 open") && before.contains("dev auto"),
+            "{before}"
+        );
+        assert!(app.set_now(cutoff));
+        assert!(!compact(&app).contains("dev auto"));
+        app.catalog_mut().environments.items[0].label = Some("界".repeat(50));
+        assert!(compact(&app).contains("1 running, 1 open"));
+        for (stale, expected) in [(true, "work stale"), (false, "work not known")] {
+            app.catalog_mut()
+                .failures
+                .insert("operations".into(), frame_limit_failure(stale));
+            assert!(compact(&app).contains(expected));
         }
     }
 
@@ -3910,18 +3969,12 @@ mod tests {
                 }
             }
             // Both footers fit their widths, so the hints are readable.
-            assert!(
-                footer_text(&hints, true).chars().count() <= 40,
-                "{name}: {}",
-                footer_text(&hints, true)
-            );
-            assert!(
-                footer_text(&hints, false).chars().count() <= 120,
-                "{name}: {}",
-                footer_text(&hints, false)
-            );
+            for (narrow, width) in [(true, 40), (false, 120)] {
+                let line = footer_line(&hints, narrow, Theme { color: false });
+                assert!(line.width() <= width, "{name}: {line}");
+            }
         }
-        for (keys, text) in HELP_LINES {
+        for &(keys, _, text) in help::SHORTCUTS {
             for key in keys {
                 assert!(
                     screens.iter().any(|(_, a)| reacts(a, *key)),
@@ -3930,9 +3983,9 @@ mod tests {
             }
         }
         // The help names every footer key.
-        let help: Vec<Key> = HELP_LINES
+        let help: Vec<Key> = help::SHORTCUTS
             .iter()
-            .flat_map(|(k, _)| k.iter().copied())
+            .flat_map(|(k, _, _)| k.iter().copied())
             .collect();
         for (name, app) in &screens {
             if app.settings.is_some() {
@@ -5182,6 +5235,21 @@ mod tests {
         panic!("the end is never reached");
     }
 
+    #[test]
+    fn a_new_page_changes_the_disclosure_but_echoing_an_answer_does_not() {
+        for (kind, mut app) in tall_confirmations() {
+            draw(&app, 40, 12);
+            let first = app.disclosure().expect("first page");
+            press(&mut app, &[Key::PageDown]);
+            draw(&app, 40, 12);
+            let next = app.disclosure().expect("next page");
+            assert_ne!(first, next, "{kind}");
+            type_text(&mut app, "y");
+            draw(&app, 40, 12);
+            assert_eq!(app.disclosure(), Some(next), "{kind}");
+        }
+    }
+
     /// ⟨M07⟩ m07-plan U7 (a): in the decision, authorization and repair modals a frame
     /// that draws the last row after a gap (End before the rows between were drawn) reads
     /// none of the skipped rows: the yes is refused as unread, discarded, and the status
@@ -5338,6 +5406,7 @@ mod tests {
     /// shows the empty-state text.
     #[test]
     fn listing_failure_is_shown_not_empty() {
+        use crate::tui::data::Catalog;
         use crate::tui::model::Update;
         let flat = |rows: &[String]| rows.join("\n");
         // A good read, then a failed one: the worker keeps the last good rows.
@@ -5347,7 +5416,7 @@ mod tests {
         failed
             .failures
             .insert("destinations".to_owned(), frame_limit_failure(true));
-        app.apply(Update::Catalog(Box::new(failed)));
+        app.apply(Update::Catalog(failed.into()));
         assert!(app.take_changed(), "a new failure is a change");
         press(&mut app, &[Key::Char('2')]);
         for (w, h) in [(120, 40), (40, 12)] {
@@ -5395,7 +5464,7 @@ mod tests {
         never
             .failures
             .insert("decisions".to_owned(), frame_limit_failure(false));
-        fresh.apply(Update::Catalog(Box::new(never)));
+        fresh.apply(Update::Catalog(never.into()));
         for (tab, empty, what) in [
             ('2', "No catalog destinations.", "destination"),
             ('3', "No profiles.", "profile"),
@@ -5423,7 +5492,13 @@ mod tests {
         assert!(!text.contains("Pending decisions\n  none"), "{text}");
         // A successful read that returned nothing: the empty-state text.
         let mut empty = fresh.clone();
-        empty.apply(Update::Catalog(Box::default()));
+        empty.apply(Update::Catalog(
+            Catalog {
+                read_at: Some(now()),
+                ..Catalog::default()
+            }
+            .into(),
+        ));
         press(&mut empty, &[Key::Char('2')]);
         let text = flat(&draw(&empty, 120, 40).0);
         assert!(text.contains("No catalog destinations."), "{text}");
@@ -5508,7 +5583,7 @@ mod tests {
         back.apply(Update::Runtime(Runtime::Connected));
         let mut fresh = back.catalog().clone();
         fresh.failures.clear();
-        back.apply(Update::Catalog(Box::new(fresh)));
+        back.apply(Update::Catalog(fresh.into()));
         assert_eq!(back.health(), Health::Ready);
         assert!(!draw(&back, 120, 40).0[1].starts_with("[!!]"));
 
@@ -5537,7 +5612,7 @@ mod tests {
                 .failures
                 .insert(name.to_owned(), never("INTERNAL_ERROR"));
         }
-        first.apply(Update::Catalog(Box::new(unread)));
+        first.apply(Update::Catalog(unread.into()));
         assert_eq!(
             first.health(),
             Health::Unknown,
@@ -5622,8 +5697,8 @@ mod tests {
         let text = flat(&rows);
         assert!(text.contains("> [ !] host-000050"), "{text}");
         assert!(
-            !text.contains("listing failed") && !text.contains("(stale) total"),
-            "the list's own error has scrolled away: {text}"
+            !text.contains("listing failed") && rows[2].contains("(stale) total"),
+            "the detailed error scrolls away but the stale count stays visible: {text}"
         );
         assert_eq!(
             rows[1], "[!!] stale: destination list",
@@ -5740,9 +5815,10 @@ mod tests {
             rows[1],
             "Finding: 100 of 101 · Esc all · ssh may offer other identities than the adopted key for this alias"
         );
-        assert_eq!(
-            rows[2],
-            "> [ !] host-000000  observed (defined in your configuration)"
+        assert!(
+            rows[2].starts_with("> [ !] host-000000 ") && rows[2].ends_with("observed"),
+            "{}",
+            rows[2]
         );
         assert!(rows.last().unwrap().contains("Esc all"), "{rows:#?}");
         let narrow = draw(&app, 40, 12).0;

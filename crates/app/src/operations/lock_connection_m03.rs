@@ -21,13 +21,15 @@
 //! `disabled`) is recorded as absent, so an M01/M02 origin stays byte-identical; the
 //! effective value is always the strictest of the origin and the current policies.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use heimdall_contract::Code;
 use heimdall_contract::envelope::{EffectStatus, reason};
 use heimdall_contract::ids::EnvironmentId;
 use heimdall_contract::managed::{
-    ConnectionPolicy, ExistingConnectionsMode, LockBehavior, MultiplexingMode,
+    ConnectionPolicy, ConnectionPolicyReport, ExistingConnectionsMode, LockBehavior,
+    MultiplexingMode,
 };
 use heimdall_contract::request::{PolicyAction, Request};
 use heimdall_domain::grant::GrantOrigin;
@@ -155,41 +157,13 @@ pub(super) fn with_lock_and_connection(
 /// depend on), so the runtime wires it ([`Operations::set_connection_wording`]). `None`:
 /// not computable here, and the caller reports nothing (fail closed).
 pub trait ConnectionWording: Send + Sync {
-    /// The report for `alias` under `policy`. May read the alias's static observation
-    /// (files): never called inside a store transaction, and called on the blocking pool.
-    fn report(
+    /// Return reports by exact alias. Missing reports stay absent. This may
+    /// read configuration files, so it runs outside the transaction, on the
+    /// blocking pool.
+    fn reports(
         &self,
-        alias: &str,
-        policy: &ConnectionPolicy,
-    ) -> Option<heimdall_contract::managed::ConnectionPolicyReport>;
-}
-
-/// ⟨§17.25 item 19⟩ A pair's connection policy as `inspect destinations` reports it: the
-/// strictest (`effective_connection_policy`, D8 item 1's fail-closed merge) over every
-/// current standing policy covering the pair (its profile's, applicable in `env`, its
-/// scope naming the pair), as the runtime's pair-level mux rendering merges them. No
-/// covering policy: `None` (nothing to report).
-pub(super) fn pair_connection_policy(
-    tx: &mut Txn<'_>,
-    env: &EnvironmentId,
-    pair: &heimdall_domain::scope::AccessPair,
-) -> heimdall_store::Result<Option<ConnectionPolicy>> {
-    let mut applicable: Vec<ConnectionPolicy> = Vec::new();
-    for profile in tx.profiles()? {
-        // ⟨M05⟩ Pair-level (ordinary-alias) rendering is environment-level: personal
-        // policies only (ADR-0011 §5.2, §10 item 1).
-        for p in crate::policy_context::environment_level_policies(tx, &profile.id, env)? {
-            if p.scope.pairs.contains(pair) {
-                applicable.push(p.connection);
-            }
-        }
-    }
-    let Some((first, rest)) = applicable.split_first() else {
-        return Ok(None);
-    };
-    Ok(Some(
-        heimdall_domain::connection::effective_connection_policy(Some(*first), rest, None),
-    ))
+        destinations: &[(String, ConnectionPolicy)],
+    ) -> HashMap<String, ConnectionPolicyReport>;
 }
 
 impl Operations {
@@ -205,14 +179,11 @@ impl Operations {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(wording);
     }
 
-    /// ⟨§17.25 item 19⟩ Insert `preference.connection_policy` into each `items[index]`
-    /// of `pending` (index, alias, the pair's policy) whose report the wired source
-    /// computes; any other item is left as it is (the key absent). ⟨rev7; D1, PC2⟩ On the
-    /// typed items (`DestinationView`): an item without a `preference` takes none.
+    /// Add the adapter's reports to managed destinations with a policy.
     pub(super) async fn add_connection_policies(
         &self,
         items: &mut [heimdall_contract::views::catalog::DestinationView],
-        pending: Vec<(usize, String, ConnectionPolicy)>,
+        pending: Vec<(String, ConnectionPolicy)>,
     ) {
         if pending.is_empty() {
             return;
@@ -227,17 +198,12 @@ impl Operations {
         else {
             return;
         };
-        let reports = tokio::task::spawn_blocking(move || {
-            pending
-                .into_iter()
-                .filter_map(|(i, alias, policy)| wording.report(&alias, &policy).map(|r| (i, r)))
-                .collect::<Vec<_>>()
-        })
-        .await
-        .unwrap_or_default();
-        for (i, report) in reports {
-            if let Some(pref) = items.get_mut(i).and_then(|item| item.preference.as_mut()) {
-                pref.connection_policy = Some(report);
+        let mut reports = tokio::task::spawn_blocking(move || wording.reports(&pending))
+            .await
+            .unwrap_or_default();
+        for item in items {
+            if let Some(pref) = &mut item.preference {
+                pref.connection_policy = reports.remove(&item.alias);
             }
         }
     }

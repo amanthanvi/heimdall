@@ -1,12 +1,14 @@
 [1 Overview] 2 Destinations  3 Profiles  4 Activity  5 Projects  6 Environments  7 Identities  8 Settings  [!!] - s stop
 [!!] Needs attention
-Runtime: connected; listings read 09:00:25Z (just now)
-Static pass: 09:00:20Z (just now); 2 destinations, 1 profiles, 1 identities
+2 destinations · 1 profile · 1 identity
+Runtime: connected · lists read 09:00:25Z (just now)    Static pass: 09:00:20Z (just now)
+
 Environment: this environment · 1 running
 Access: this environment's standing access is not listed by this runtime
 Desktop lock: not reported by the runtime
 Pause or stop access: press s (pause automatic access, stop work, a cutoff) · 8 Settings
-> [!!] time_confirmation_after_reboot: run `heimdall time confirm` (safe time cannot be established; activation is stopp
+
+> [!!] time_confirmation_after_reboot: run `heimdall time confirm` (safe time cannot be established; activation is stop…
   [!!] held: setup op_held1 is held for you (a file it manages changed; nothing was moved). r retry · k keep
   [!!] decision waiting: setting up managed access on a machine (dec_enroll1; Enter to review)
   [!!] decision waiting: a changed machine address (dec_target1; Enter to review)
@@ -15,7 +17,7 @@ Pause or stop access: press s (pause automatic access, stop work, a cutoff) · 8
   [ !] enrollment enr_02020202020202020202020202020202 may have a late write (Enter for the residual and its command)
   [ !] alpha: run `heimdall setup apply` (its managed setup is not applied yet)
   [ !] beta: ssh may offer other identities than the adopted key for this alias
-  [ i] alpha: hold the slot with `heimdall run --profile <profile> -- ssh alpha` (ordinary `ssh alpha` needs a held slot
+  [ i] alpha: hold the slot with `heimdall run --profile <profile> -- ssh alpha` (ordinary `ssh alpha` needs a held slo…
 
 
 
@@ -35,6 +37,4 @@ Pause or stop access: press s (pause automatic access, stop work, a cutoff) · 8
 
 
 
-
-
-Enter open · s pause or stop · R refresh · 1-8 views · ? help · q quit
+/ find destination · Enter open · s pause or stop · R refresh · 1-8 views · ? help · q quit

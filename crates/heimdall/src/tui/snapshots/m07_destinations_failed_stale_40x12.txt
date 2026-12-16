@@ -1,12 +1,12 @@
 [2 Destinations] 2/8 [!!] - s stop
 [!!] stale: destination list
-2 (stale) total · / to search (never pro
+2 (stale) total · / to search
 [!!] destination listing failed
   INTERNAL_ERROR
   response exceeds the frame limit
-  stale: showing the last good listing,
-> [OK] alpha        managed  alpha.examp
-  [ !] beta         observed (defined in
+  stale · last read 3 min ago
+> [OK] alpha                    managed
+  [ !] beta                     observed
 
 
-/ search · Enter open · ? help · q quit
+Enter open · c connect · ? help · q quit

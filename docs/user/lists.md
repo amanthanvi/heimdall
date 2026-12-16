@@ -1,5 +1,32 @@
 # Reading lists
 
+## Find a machine in the terminal
+
+Press `/` on Overview or Destinations and type part of an alias, host name, label
+or definition. In Profiles, `/` searches profile IDs and labels. Search ignores
+case and filters the list already on screen. It never starts a probe.
+
+Press Enter to keep the filter, then use the arrow keys to select a result.
+Press Enter again to see the full name and details. Esc goes back to the list.
+On the list, Esc clears the filter. The same machine or profile stays selected
+when the list refreshes or you clear a filter, as long as it still appears.
+If you opened a group of findings, Esc while typing clears the query within
+that group. A second Esc shows all destinations.
+
+Press `c` to connect to the selected machine. When the alias is too long for
+the list, `c` opens its details first. Check the full alias, scrolling down
+if needed, then press `c` again to connect. Esc goes back without connecting.
+
+Press `?` outside the search field for keyboard help. Use Page Up and Page Down
+to read it. Esc returns to the same place.
+
+On macOS and Linux, run the TUI in the foreground of its own terminal.
+Use `fg` to bring a suspended session back. If the terminal changes size
+or a prompt is still appearing, Heimdall may ask you to answer again.
+Read the current prompt before retyping your answer.
+
+## How Heimdall reads a list
+
 The list commands read their whole list one page at a time and show it as one list:
 `heimdall destination list`, `profile list`, `identity list`, `decision list`,
 `connections`, `enroll status`, `status` and `wsl status`. So does the TUI. Each

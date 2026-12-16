@@ -1,9 +1,9 @@
 [4 Activity] 4/8 [!!] Needs attention
-P┌Owner decision dec_declare1 (declare┐
- │Recorded 09:00:00Z (just now) ·     │p
->│expires 09:15:00Z (in 14 min)       │n
-O│Exactly what approve applies to:    │
- │Heimdall will treat this key as     │n
+ ┌Owner decision dec_declare1 (declare┐
+ │Recorded 09:00:00Z (just now) ·     │
+ │expires 09:15:00Z (in 14 min)       │
+ │Exactly what approve applies to:    │
+ │Heimdall will treat this key as     │
  │needing no confirmation and will    │
  │Tab: deny · Esc: send nothing       │
  │Approve? Type yes to confirm [y/N]: │

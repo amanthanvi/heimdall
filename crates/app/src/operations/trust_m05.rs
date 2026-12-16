@@ -2272,7 +2272,7 @@ pub(super) fn pin_binding_context(
 /// rendered as in the whole read. A form answers `items` alone, so the managed set's
 /// `default_profiles` are read only by the whole read.
 pub(super) fn policies_view_of(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     own: &heimdall_contract::ids::EnvironmentId,
     rows: &super::pages_m07::Rows,
 ) -> heimdall_store::Result<PoliciesView> {
@@ -2298,11 +2298,10 @@ pub(super) fn policies_view_of(
         // ⟨rev7; PC17; W10A-02⟩ The newest `POLICY_HISTORY_LISTED` revisions, oldest first, with
         // the total and whether older ones are left out, so the item stays within the list
         // item bound however often the policy changes.
-        let mut recorded = tx.policy_history(&p.id)?;
-        let history_total = recorded.len();
-        let skip = history_total.saturating_sub(POLICY_HISTORY_LISTED);
+        let (recorded, history_total) = tx.recent_policy_history(&p.id, POLICY_HISTORY_LISTED)?;
+        let history_truncated = history_total > recorded.len() as u64;
         let history = recorded
-            .drain(skip..)
+            .into_iter()
             .map(|h| {
                 let (cause, decision_id) = match h.cause {
                     PolicyChangeCause::Decision { decision } => ("decision", Some(decision)),
@@ -2329,8 +2328,8 @@ pub(super) fn policies_view_of(
             },
             cutoff_at: p.cutoff_at,
             history,
-            history_total: u64::try_from(history_total).unwrap_or(u64::MAX),
-            history_truncated: skip > 0,
+            history_total,
+            history_truncated,
         });
     }
     if !matches!(rows, Rows::All) {

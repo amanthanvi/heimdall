@@ -21,7 +21,7 @@
 //! verification factory or runner, the [`EnrollmentHost`]) refuses with
 //! `CAPABILITY_UNAVAILABLE`, reason `driver_unavailable`, before any write.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use heimdall_contract::enrollment::{
@@ -921,19 +921,10 @@ pub(super) fn move_record(
 
 /// The open enrollment operation of `enrollment`, with its journal.
 pub(super) fn open_operation_of(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     enrollment: &EnrollmentId,
 ) -> heimdall_store::Result<Option<(OperationRecord, Journal)>> {
-    let mut ops = tx.open_operations()?;
-    for o in tx.unresolved_operations()? {
-        if ops.iter().all(|x| x.id != o.id) {
-            ops.push(o);
-        }
-    }
-    for op in ops {
-        if !op.kind.is_enrollment() || op.state.is_settled() {
-            continue;
-        }
+    for op in pending_enrollment_operations(tx)? {
         let receipts = tx.stage_receipts(&op.id)?;
         if let Some(j) = journal_of(&receipts)
             && j.enrollment.as_ref() == Some(enrollment)
@@ -942,6 +933,18 @@ pub(super) fn open_operation_of(
         }
     }
     Ok(None)
+}
+
+// The two state sets are disjoint. Preserve the order used by open_operation_of:
+// open operations first, then unresolved ones, oldest first within each set.
+fn pending_enrollment_operations(
+    tx: &Txn<'_>,
+) -> heimdall_store::Result<impl Iterator<Item = OperationRecord>> {
+    Ok(tx
+        .open_operations()?
+        .into_iter()
+        .chain(tx.unresolved_operations()?)
+        .filter(|op| op.kind.is_enrollment() && !op.state.is_settled()))
 }
 
 /// The open `enrollment.remove` operations of `enrollment` (a manual removal waiting
@@ -1085,29 +1088,36 @@ pub(super) fn ca_public_key(
     Ok(tx.issuer(ca)?.map(|i| i.public_key))
 }
 
+fn issuing_grants(tx: &Txn<'_>) -> heimdall_store::Result<impl Iterator<Item = GrantId>> {
+    Ok(tx
+        .live_grants()?
+        .into_iter()
+        .filter(|g| {
+            matches!(
+                g.state,
+                GrantState::Active | GrantState::Degraded | GrantState::Preparing
+            )
+        })
+        .map(|g| g.id))
+}
+
 /// The live managed grants with a `reserved` or `published` certificate for `pair`
 /// under `ca` (D5 §6.8 "which live grants are degraded"; the set of
 /// `heimdall_adapters::managed::report::grants_under_ca`, read from the store).
 pub(super) fn affected_grants(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     ca: &CaFingerprint,
     pair: &AccessPair,
 ) -> heimdall_store::Result<Vec<GrantId>> {
     let mut out = Vec::new();
-    for g in tx.live_grants()? {
-        if !matches!(
-            g.state,
-            GrantState::Active | GrantState::Degraded | GrantState::Preparing
-        ) {
-            continue;
-        }
-        let under = tx.issuance_entries(&g.id)?.into_iter().any(|e| {
+    for id in issuing_grants(tx)? {
+        let under = tx.issuance_entries(&id)?.into_iter().any(|e| {
             e.pair == *pair
                 && e.bounds.ca_fingerprint.as_ref() == Some(ca)
                 && matches!(e.state, IssuanceState::Reserved | IssuanceState::Published)
         });
         if under {
-            out.push(g.id);
+            out.push(id);
         }
     }
     Ok(out)
@@ -1153,7 +1163,7 @@ pub(super) fn record_preference(
 /// `inspect enrollments`: every enrollment record as
 /// `EnrollmentView`s (m03-plan §5 item 3), with the open operation, the live grants
 /// under its CA for the pair and the `late_write` residual.
-pub(super) fn enrollments_view_in(tx: &mut Txn<'_>) -> heimdall_store::Result<EnrollmentsView> {
+pub(super) fn enrollments_view_in(tx: &Txn<'_>) -> heimdall_store::Result<EnrollmentsView> {
     let mut records = tx.open_enrollments()?;
     // Final records too: every record of every pair this installation knows.
     let mut seen: BTreeSet<EnrollmentId> = records.iter().map(|r| r.id.clone()).collect();
@@ -1167,18 +1177,71 @@ pub(super) fn enrollments_view_in(tx: &mut Txn<'_>) -> heimdall_store::Result<En
     enrollments_view_of(tx, records)
 }
 
+#[derive(Default)]
+struct PairActivity {
+    residual: Option<Timestamp>,
+    // One slot per grant in live_grants' deadline and ID order.
+    grants: BTreeMap<usize, GrantId>,
+}
+
+/// One pass over each source for the page. Every counted certificate contributes
+/// to the residual, including verification and ended grants. Only a live issuing
+/// grant appears in the list, once even if its certificate was renewed.
+fn pair_activity(
+    tx: &Txn<'_>,
+    records: &[EnrollmentRecord],
+) -> heimdall_store::Result<BTreeMap<(AccessPair, CaFingerprint), PairActivity>> {
+    let mut activity: BTreeMap<_, _> = records
+        .iter()
+        .map(|r| {
+            (
+                (pair_of(r), r.ca_fingerprint.clone()),
+                PairActivity::default(),
+            )
+        })
+        .collect();
+    let pairs = activity.keys().map(|(p, _)| p.clone()).collect();
+    let rank: HashMap<_, _> = issuing_grants(tx)?
+        .enumerate()
+        .map(|(i, id)| (id, i))
+        .collect();
+    tx.for_each_pair_issuance(&pairs, |pair, bounds, grant| {
+        let Some(ca) = bounds.ca_fingerprint else {
+            return;
+        };
+        let Some(row) = activity.get_mut(&(pair, ca)) else {
+            return;
+        };
+        row.residual = row.residual.max(Some(bounds.valid_before));
+        if let Some(id) = grant
+            && let Some(&index) = rank.get(&id)
+        {
+            row.grants.insert(index, id);
+        }
+    })?;
+    Ok(activity)
+}
+
 /// ⟨rev7; S2⟩ The `inspect enrollments` view of `records` alone (a page's `limit + 1`
 /// records by keyset, or a selection's), each item as [`enrollments_view_in`] builds it.
 pub(super) fn enrollments_view_of(
-    tx: &mut Txn<'_>,
+    tx: &Txn<'_>,
     records: Vec<EnrollmentRecord>,
 ) -> heimdall_store::Result<EnrollmentsView> {
-    let mut out = Vec::new();
+    if records.is_empty() {
+        return Ok(EnrollmentsView::default());
+    }
+    let activity = pair_activity(tx, &records)?;
+    let mut pending = BTreeMap::new();
+    for op in pending_enrollment_operations(tx)? {
+        if let Some(id) = journal_of(&tx.stage_receipts(&op.id)?).and_then(|j| j.enrollment) {
+            pending.entry(id).or_insert(op.id);
+        }
+    }
+    let mut out = Vec::with_capacity(records.len());
     for r in records {
-        let pair = pair_of(&r);
-        let live_grants = affected_grants(tx, &r.ca_fingerprint, &pair)?;
-        let open = open_operation_of(tx, &r.id)?.map(|(o, _)| o.id);
-        let residual = tx.pair_residual(&pair, Some(&r.ca_fingerprint))?;
+        let row = &activity[&(pair_of(&r), r.ca_fingerprint.clone())];
+        let open = pending.get(&r.id).cloned();
         let hold = hold_view(&r, open.as_ref());
         out.push(EnrollmentView {
             enrollment_id: r.id.clone(),
@@ -1191,7 +1254,7 @@ pub(super) fn enrollments_view_of(
             registry: r.registry.clone(),
             verified_at: r.verified_at,
             evidence_fresh_until: r.evidence.as_ref().map(|e| e.fresh_until),
-            pair_residual_until: residual,
+            pair_residual_until: row.residual,
             destination_clock: heimdall_contract::managed::DestinationClock::default(),
             residual_status: None,
             approved_target: TargetSummary {
@@ -1201,7 +1264,7 @@ pub(super) fn enrollments_view_of(
                 host_key_fingerprint: r.target.host_key.fingerprint.clone(),
             },
             removal_purpose: r.removal_purpose(),
-            live_grants,
+            live_grants: row.grants.values().cloned().collect(),
             open_operation_id: open,
             possible_late_write: r.late_write.is_some(),
             hold,

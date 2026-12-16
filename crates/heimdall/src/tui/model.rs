@@ -50,6 +50,7 @@
 
 use std::cell::{Cell, OnceCell};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use heimdall_contract::Timestamp;
 use heimdall_contract::doctor::{DoctorReport, FindingSeverity};
@@ -58,6 +59,7 @@ use heimdall_contract::request::Verdict;
 
 use super::data::{Catalog, Doctor, OperationDetail, Runtime};
 use super::keys::Key;
+use super::search::{Search, contains};
 
 /// The top-level views.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -315,7 +317,7 @@ pub(crate) enum Update {
     /// The runtime connection changed.
     Runtime(Runtime),
     /// Fresh listings.
-    Catalog(Box<Catalog>),
+    Catalog(Arc<Catalog>),
     /// A fresh passive doctor report.
     Doctor(Box<Doctor>),
     /// An operation and its events.
@@ -627,6 +629,15 @@ pub(crate) enum Shown {
     Drawn,
 }
 
+/// What a guarded screen has actually disclosed. The draw path changes
+/// this only when it shows a prompt, more of its text, or a probe level.
+/// Typing into an unchanged prompt leaves the snapshot alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Disclosure {
+    covered: Option<(u64, usize, usize)>,
+    levels: u8,
+}
+
 /// ⟨M07⟩ Why a typed yes is refused when the last frame drew nothing of the confirmation:
 /// it says the screen changed and asks for the answer again (ruled 2026-11-22).
 pub(crate) const REFUSED_NOT_DRAWN: &str = "screen changed: not sent; answer again";
@@ -897,8 +908,8 @@ pub(crate) struct ProbeView {
 /// A window over the main screen.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Modal {
-    /// Key help.
-    Help,
+    /// Keyboard reference with a scroll position independent of the view behind it.
+    Help(Reading),
     /// A pending decision.
     Decision(DecisionPrompt),
     /// The labelled probe levels for an alias.
@@ -916,15 +927,6 @@ pub(crate) enum Modal {
     Probe(ProbeView),
     /// ⟨M05⟩ The stop menu: pause, stop this work, stop all for a profile, cutoff.
     StopMenu(super::m05::StopMenu),
-}
-
-/// The immediate search of a list view.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Search {
-    /// Typing goes to the search field.
-    pub editing: bool,
-    /// The filter text.
-    pub text: String,
 }
 
 /// Overall state (spec §12.1: "Ready" or "Working", not a list of alarms).
@@ -1135,7 +1137,7 @@ pub(crate) struct App {
     /// shared decision-modal dispatch reads `&app.catalog`, so M06's one-line addition
     /// there keeps its shape); every change goes through [`App::apply`] or
     /// [`App::catalog_mut`], never this field.
-    pub(super) catalog: Catalog,
+    pub(super) catalog: Arc<Catalog>,
     /// The latest passive doctor report.
     doctor: Option<Doctor>,
     /// The open operation detail.
@@ -1147,7 +1149,8 @@ pub(crate) struct App {
     /// Selected row per tab.
     pub selected: [usize; 8],
     /// Searches of Destinations and Profiles.
-    searches: [Search; 2],
+    destination_search: Search,
+    profile_search: Search,
     /// Scroll offset of a detail screen.
     pub scroll: u16,
     /// The open modal.
@@ -1170,11 +1173,6 @@ pub(crate) struct App {
     pub settings: Option<super::m07::SettingPrompt>,
     /// ⟨M07⟩ The derived overview data, computed once per change.
     derived: OnceCell<Derived>,
-    /// ⟨M07⟩ The indices of the destinations the search keeps, computed once per change
-    /// of the destinations or of the search text.
-    destination_filter: OnceCell<Vec<usize>>,
-    /// ⟨M07⟩ The same for the profiles.
-    profile_filter: OnceCell<Vec<usize>>,
     /// ⟨M07⟩ Whether an update changed what the screen shows since the main loop last
     /// asked ([`App::take_changed`]).
     changed: bool,
@@ -1188,6 +1186,11 @@ pub(crate) struct App {
     /// ⟨M07⟩ How many frames the draw path has drawn ([`App::begin_frame`]): the clock
     /// the confirmations outside the decision modal are checked against ([`Seen`]).
     frames: Cell<u64>,
+    /// Space for the alias on a list row at the last drawn size. A longer
+    /// name has to be read in the destination detail before connecting.
+    pub(super) alias_room: Cell<usize>,
+    /// Rows of the name shown on this visit to the destination detail.
+    pub(super) destination_name: Seen,
     /// ⟨M07⟩ U1c: what the frames drew of the open operation's detail: `x` cancels only
     /// an operation the latest frame showed (a fresh marker each time one is opened).
     operation_sight: Sight,
@@ -1210,8 +1213,9 @@ pub(crate) struct Derived {
     pub findings_by_alias: HashMap<String, (usize, usize)>,
     /// Destination ID to alias.
     pub alias_by_id: HashMap<String, String>,
-    /// The earliest expiry of a pending decision the overview lists: once the clock
-    /// passes it, the overview changes.
+    /// Work and standing access in this environment.
+    pub overview: super::m07::OverviewFacts,
+    /// The next decision expiry or policy cutoff that changes the overview.
     pub next_expiry: Option<Timestamp>,
 }
 
@@ -1243,13 +1247,14 @@ impl App {
     pub(crate) fn new(now: Timestamp, no_color: bool) -> Self {
         Self {
             runtime: Runtime::Connecting,
-            catalog: Catalog::default(),
+            catalog: Arc::default(),
             doctor: None,
             operation: None,
             screen: Screen::Tab(Tab::Overview),
             tab: Tab::Overview,
             selected: [0; 8],
-            searches: [Search::default(), Search::default()],
+            destination_search: Search::default(),
+            profile_search: Search::default(),
             scroll: 0,
             modal: None,
             status: None,
@@ -1259,13 +1264,13 @@ impl App {
             offline_chores: Vec::new(),
             settings: None,
             derived: OnceCell::new(),
-            destination_filter: OnceCell::new(),
-            profile_filter: OnceCell::new(),
             changed: false,
             setting_rows: OnceCell::new(),
             scope: None,
             origins: Vec::new(),
             frames: Cell::new(0),
+            alias_room: Cell::new(0),
+            destination_name: Seen::default(),
             operation_sight: Sight::default(),
             probe_sight: Sight::default(),
         }
@@ -1275,6 +1280,7 @@ impl App {
     /// anything (also before it gives up on a terminal too small for any view). Returns
     /// the frame's number, counted from 1.
     pub(crate) fn begin_frame(&self) -> u64 {
+        self.alias_room.set(0);
         let n = self.frames.get().saturating_add(1);
         self.frames.set(n);
         n
@@ -1284,6 +1290,58 @@ impl App {
     #[must_use]
     pub(crate) fn frame(&self) -> u64 {
         self.frames.get()
+    }
+
+    /// Snapshot the active guard immediately before and after a draw.
+    /// A fresh prompt has a fresh marker, even for an identical request.
+    pub(super) fn disclosure(&self) -> Option<Disclosure> {
+        let mut levels = 0;
+        let seen = match &self.modal {
+            Some(Modal::Decision(p)) => &p.seen,
+            Some(Modal::Authorization(p)) => &p.seen,
+            Some(Modal::Repair(p)) => &p.seen,
+            Some(Modal::StopMenu(m)) => &m.seen,
+            Some(Modal::ProbeMenu { alias, .. }) => {
+                levels = self.probe_sight.levels.get();
+                self.probe_sight.seen_of(alias)?
+            }
+            Some(Modal::Help(_) | Modal::Probe(_)) => return None,
+            None => match &self.screen {
+                Screen::Tab(Tab::Settings) => &self.settings.as_ref()?.seen,
+                Screen::Destination(_) => &self.destination_name,
+                Screen::Operation(id) => self.operation_sight.seen_of(id)?,
+                _ => return None,
+            },
+        };
+        (seen.shown(self.frame()) == Shown::Drawn).then(|| Disclosure {
+            covered: seen.reading.covered.get(),
+            levels,
+        })
+    }
+
+    /// Discard only text that answers a confirmation. A search, a profile
+    /// ID or another value being edited survives the same redraw.
+    pub(super) fn discard_answer(&mut self) -> bool {
+        let (seen, input) = match &mut self.modal {
+            Some(Modal::Decision(p)) => (&mut p.seen, &mut p.input),
+            Some(Modal::Authorization(p)) => (&mut p.seen, &mut p.input),
+            Some(Modal::Repair(p)) => (&mut p.seen, &mut p.input),
+            Some(Modal::StopMenu(m)) if matches!(m.phase, super::m05::StopPhase::Confirm(_)) => {
+                (&mut m.seen, &mut m.input)
+            }
+            None => match &mut self.settings {
+                Some(p) if matches!(p.phase, super::m07::SettingPhase::Confirm(_)) => {
+                    (&mut p.seen, &mut p.input)
+                }
+                _ => return false,
+            },
+            _ => return false,
+        };
+        if input.is_empty() {
+            return false;
+        }
+        seen.refuse(REFUSED_NOT_DRAWN, input);
+        true
     }
 
     /// ⟨M07⟩ U1c: the open operation detail's drawn-frame marker (the view reports to it).
@@ -1328,7 +1386,7 @@ impl App {
     #[cfg(test)]
     pub(crate) fn catalog_mut(&mut self) -> &mut Catalog {
         self.invalidate_all();
-        &mut self.catalog
+        Arc::make_mut(&mut self.catalog)
     }
 
     /// The doctor report, to change in place: the overview data is dropped.
@@ -1351,7 +1409,7 @@ impl App {
             .derived
             .get()
             .is_some_and(|d| d.next_expiry.is_some_and(|e| now >= e));
-        let due = minute(now) != minute(self.now) || expired;
+        let due = now < self.now || minute(now) != minute(self.now) || expired;
         if due {
             self.derived = OnceCell::new();
         }
@@ -1367,8 +1425,8 @@ impl App {
     #[cfg(test)]
     fn invalidate_all(&mut self) {
         self.derived = OnceCell::new();
-        self.destination_filter = OnceCell::new();
-        self.profile_filter = OnceCell::new();
+        self.destination_search.invalidate();
+        self.profile_search.invalidate();
         self.setting_rows = OnceCell::new();
     }
 
@@ -1391,7 +1449,7 @@ impl App {
     fn set_scope(&mut self, scope: Option<Scope>) {
         if self.scope != scope {
             self.scope = scope;
-            self.destination_filter = OnceCell::new();
+            self.destination_search.invalidate();
             self.selected[Tab::Destinations.index()] = 0;
         }
     }
@@ -1438,6 +1496,7 @@ impl App {
         } else {
             Health::Ready
         };
+        let overview = super::m07::OverviewFacts::new(&self.catalog, self.now);
         let next_expiry = self
             .catalog
             .decisions
@@ -1445,8 +1504,10 @@ impl App {
             .filter(|d| !d.expired)
             .filter_map(|d| d.expires_at)
             .filter(|t| *t > self.now)
+            .chain(overview.next_cutoff)
             .min();
         Derived {
+            overview,
             items,
             health,
             findings_by_alias,
@@ -1663,30 +1724,21 @@ impl App {
 
     /// The catalog indices of the destinations the search keeps (cached).
     fn destination_indices(&self) -> &[usize] {
-        self.destination_filter.get_or_init(|| {
-            let needle = self.searches[0].text.to_lowercase();
-            let scope = self.scope.as_ref();
-            self.catalog
-                .destinations
-                .iter()
-                .enumerate()
-                // ⟨M07⟩ M07-W0-R11: within the grouped finding's destinations, if scoped.
-                .filter(|(_, d)| scope.is_none_or(|s| s.aliases.contains(&d.alias)))
-                .filter(|(_, d)| {
-                    needle.is_empty()
-                        || [
-                            Some(d.alias.as_str()),
-                            d.label.as_deref(),
-                            d.hostname.as_deref(),
-                            Some(d.definition.as_str()),
-                        ]
-                        .into_iter()
-                        .flatten()
-                        .any(|t| t.to_lowercase().contains(&needle))
-                })
-                .map(|(i, _)| i)
-                .collect()
-        })
+        self.destination_search
+            .indices(&self.catalog.destinations, |d, needle| {
+                self.scope
+                    .as_ref()
+                    .is_none_or(|s| s.aliases.contains(&d.alias))
+                    && (needle.is_empty()
+                        || contains(&d.alias, needle)
+                        || d.label
+                            .as_deref()
+                            .is_some_and(|label| contains(label, needle))
+                        || d.hostname
+                            .as_deref()
+                            .is_some_and(|host| contains(host, needle))
+                        || contains(&d.definition, needle))
+            })
     }
 
     /// The profiles the search keeps (⟨M07⟩ filtered once per change).
@@ -1709,22 +1761,14 @@ impl App {
 
     /// The catalog indices of the profiles the search keeps (cached).
     fn profile_indices(&self) -> &[usize] {
-        self.profile_filter.get_or_init(|| {
-            let needle = self.searches[1].text.to_lowercase();
-            self.catalog
-                .profiles
-                .iter()
-                .enumerate()
-                .filter(|(_, p)| {
-                    needle.is_empty()
-                        || p.id.to_lowercase().contains(&needle)
-                        || p.label
-                            .as_deref()
-                            .is_some_and(|l| l.to_lowercase().contains(&needle))
-                })
-                .map(|(i, _)| i)
-                .collect()
-        })
+        self.profile_search
+            .indices(&self.catalog.profiles, |p, needle| {
+                needle.is_empty()
+                    || contains(&p.id, needle)
+                    || p.label
+                        .as_deref()
+                        .is_some_and(|label| contains(label, needle))
+            })
     }
 
     /// The Activity row at position `i`: pending decisions, then open and unresolved
@@ -1791,20 +1835,55 @@ impl App {
         (n > 0).then(|| self.selected[tab.index()].min(n - 1))
     }
 
+    // Row numbers can change when the catalog refreshes or a filter clears.
+    // Keep the highlighted destination or profile if it is still in the list.
+    fn list_id(&self, tab: Tab, row: usize) -> Option<&str> {
+        match tab {
+            Tab::Destinations => self.visible_destination(row).map(|d| d.id.as_str()),
+            Tab::Profiles => self.visible_profile(row).map(|p| p.id.as_str()),
+            _ => None,
+        }
+    }
+
+    fn current_list_id(&self, tab: Tab) -> Option<String> {
+        let id = self.list_id(tab, self.selection(tab)?)?;
+        (!id.is_empty()).then(|| id.to_owned())
+    }
+
+    fn keep_list_selection(&mut self, tab: Tab, id: Option<String>) {
+        let Some(id) = id else { return };
+        // Most tabs are unfiltered. Restoring their position only needs
+        // the catalog itself, even when the search index is still cold.
+        let row = match tab {
+            Tab::Destinations
+                if self.scope.is_none() && self.destination_search.text.is_empty() =>
+            {
+                self.catalog.destinations.iter().position(|d| d.id == id)
+            }
+            Tab::Profiles if self.profile_search.text.is_empty() => {
+                self.catalog.profiles.iter().position(|p| p.id == id)
+            }
+            _ => (0..self.shown(tab)).find(|&i| self.list_id(tab, i) == Some(id.as_str())),
+        };
+        if let Some(row) = row {
+            self.selected[tab.index()] = row;
+        }
+    }
+
     /// The search of a list tab.
     #[must_use]
     pub(crate) fn search(&self, tab: Tab) -> Option<&Search> {
         match tab {
-            Tab::Destinations => Some(&self.searches[0]),
-            Tab::Profiles => Some(&self.searches[1]),
+            Tab::Destinations => Some(&self.destination_search),
+            Tab::Profiles => Some(&self.profile_search),
             _ => None,
         }
     }
 
     fn search_mut(&mut self, tab: Tab) -> Option<&mut Search> {
         match tab {
-            Tab::Destinations => Some(&mut self.searches[0]),
-            Tab::Profiles => Some(&mut self.searches[1]),
+            Tab::Destinations => Some(&mut self.destination_search),
+            Tab::Profiles => Some(&mut self.profile_search),
             _ => None,
         }
     }
@@ -1832,9 +1911,6 @@ impl App {
         let mut changed = true;
         match update {
             Update::Runtime(r) => {
-                if r == Runtime::Connected && self.runtime != Runtime::Connected {
-                    effects.push(Effect::Worker(Command::Refresh { doctor: true }));
-                }
                 if r == self.runtime {
                     changed = false;
                 } else {
@@ -1842,25 +1918,28 @@ impl App {
                 }
             }
             Update::Catalog(c) => {
-                if self.catalog.same_listings(&c) {
-                    // The same answers, read again: only the read times move, which a
-                    // later frame shows; nothing derived changes and nothing is drawn.
-                    let c = *c;
-                    self.catalog.read_at = c.read_at;
-                    self.catalog.identities = c.identities;
-                    changed = false;
-                } else {
-                    // Only what the change touches is derived again.
+                changed = !self.catalog.same_listings(&c);
+                let mut destination = None;
+                let mut profile = None;
+                if changed {
+                    if !self.catalog.same_doctor_inputs(&c) {
+                        self.doctor = None;
+                    }
                     if self.catalog.destinations != c.destinations {
-                        self.destination_filter = OnceCell::new();
+                        destination = self.current_list_id(Tab::Destinations);
+                        self.destination_search.invalidate();
                     }
                     if self.catalog.profiles != c.profiles {
-                        self.profile_filter = OnceCell::new();
+                        profile = self.current_list_id(Tab::Profiles);
+                        self.profile_search.invalidate();
                     }
-                    self.derived = OnceCell::new();
-                    self.setting_rows = OnceCell::new();
-                    self.catalog = *c;
+                    self.derived.take();
+                    self.setting_rows.take();
                 }
+                // Even an otherwise identical poll advances the read times.
+                self.catalog = c;
+                self.keep_list_selection(Tab::Destinations, destination);
+                self.keep_list_selection(Tab::Profiles, profile);
                 // ⟨M07⟩ Never over an open Settings prompt (it would cover a confirmation
                 // being read): the decision opens once the prompt has closed.
                 if let Some(id) = self.open_when_listed.clone()
@@ -2087,7 +2166,7 @@ impl App {
         if let Some(prompt) = self.settings.take() {
             return self.setting_prompt_key(prompt, key);
         }
-        if let Screen::Tab(tab) = self.screen.clone()
+        if let Screen::Tab(tab) = self.screen
             && self.search(tab).is_some_and(|s| s.editing)
         {
             return self.search_key(tab, key);
@@ -2095,7 +2174,7 @@ impl App {
         match key {
             Key::CtrlC => return vec![Effect::Quit],
             Key::Char('?') => {
-                self.modal = Some(Modal::Help);
+                self.modal = Some(Modal::Help(Reading::default()));
                 return Vec::new();
             }
             // ⟨M05⟩ The trusted-work views: workspace status, policy history, the stop menu.
@@ -2301,15 +2380,32 @@ impl App {
         if key == Key::Char('q') {
             return vec![Effect::Quit];
         }
-        if key == Key::Char('/')
-            && let Some(s) = self.search_mut(tab)
-        {
-            s.editing = true;
+        if key == Key::Char('/') {
+            if tab == Tab::Overview {
+                self.set_scope(None);
+                self.destination_search = Search::default();
+                self.selected[Tab::Destinations.index()] = 0;
+                self.go_tab(Tab::Destinations);
+            }
+            if let Some(search) = self.search_mut(self.tab) {
+                search.editing = true;
+            }
             return Vec::new();
         }
-        // ⟨M07⟩ M07-W0-R11: Esc leaves a grouped finding's scope (every destination again).
-        if key == Key::Esc && tab == Tab::Destinations && self.scope.is_some() {
-            self.set_scope(None);
+        // In the editor Esc only clears the query. Outside it, "Esc all"
+        // removes both the finding and any filter kept within that finding.
+        if key == Key::Esc
+            && (self.search(tab).is_some_and(|s| !s.text.is_empty())
+                || (tab == Tab::Destinations && self.scope().is_some()))
+        {
+            let keep = self.current_list_id(tab);
+            if tab == Tab::Destinations {
+                self.set_scope(None);
+            }
+            if let Some(search) = self.search_mut(tab) {
+                search.edit(key);
+            }
+            self.keep_list_selection(tab, keep);
             return Vec::new();
         }
         let sel = self.selection(tab);
@@ -2362,8 +2458,7 @@ impl App {
                                 self.open_destination(a.clone());
                             }
                             _ => {
-                                self.searches[0] = Search::default();
-                                self.destination_filter = OnceCell::new();
+                                self.destination_search = Search::default();
                                 self.set_scope(Some(Scope {
                                     label: super::view::finding_words(&item),
                                     aliases: aliases.iter().cloned().collect(),
@@ -2493,38 +2588,14 @@ impl App {
         let Some(s) = self.search_mut(tab) else {
             return Vec::new();
         };
-        let before_len = s.text.len();
-        match key {
-            Key::Char(c) => {
-                if s.text.chars().count() < 64 {
-                    s.text.push(c);
-                }
-            }
-            Key::Backspace => {
-                s.text.pop();
-            }
-            Key::Enter | Key::Down | Key::Tab => s.editing = false,
-            Key::Esc | Key::CtrlC => {
-                s.editing = false;
-                s.text.clear();
-            }
-            _ => {}
-        }
-        // ⟨M07⟩ A changed text drops only its own list's filter (every edit here
-        // changes the length when it changes the text).
-        if s.text.len() != before_len {
-            match tab {
-                Tab::Destinations => self.destination_filter = OnceCell::new(),
-                Tab::Profiles => self.profile_filter = OnceCell::new(),
-                _ => {}
-            }
-        }
+        s.edit(key);
         self.selected[i] = 0;
         // Search is immediate and in memory: no effect, ever (spec §12.1).
         Vec::new()
     }
 
     fn open_destination(&mut self, alias: String) {
+        self.destination_name = Seen::default();
         self.tab = Tab::Destinations;
         self.screen = Screen::Destination(alias);
         self.scroll = 0;
@@ -2586,6 +2657,16 @@ impl App {
             self.status = Some(format!(
                 "{alias}: unknown destination (not a managed or observed catalog destination)"
             ));
+            return Vec::new();
+        }
+        if matches!(self.screen, Screen::Destination(_)) {
+            if self.destination_name.unseen(self.frame()).is_some() {
+                self.status = Some("Read the full alias · Home then ↓".into());
+                return Vec::new();
+            }
+        } else if super::view::cells(&alias) > self.alias_room.get() {
+            self.open_destination(alias);
+            self.status = Some("Check the full alias · c connect".into());
             return Vec::new();
         }
         vec![Effect::Connect(alias)]
@@ -2676,7 +2757,10 @@ impl App {
             return Vec::new();
         };
         let (keep, effects) = match modal {
-            Modal::Help => (None, Vec::new()),
+            Modal::Help(mut reading) => {
+                let keep = reading.scroll_key(key).then_some(Modal::Help(reading));
+                (keep, Vec::new())
+            }
             Modal::Decision(p) => self.decision_key(p, key),
             Modal::ProbeMenu { alias, selected } => self.probe_menu_key(alias, selected, key),
             Modal::Authorization(p) => self.authorization_key(p, key),
@@ -2749,6 +2833,7 @@ impl App {
             Key::Tab | Key::BackTab => {
                 // ⟨M03⟩ §17.25 item 10, §17.26: a decision approved only in the CLI has
                 // one verdict here, Deny; nothing toggles to Approve.
+                let previous = p.verdict;
                 p.verdict = if self.decided_in_cli(&p.id) {
                     Verdict::Deny
                 } else {
@@ -2757,6 +2842,11 @@ impl App {
                         Verdict::Deny => Verdict::Approve,
                     }
                 };
+                if p.verdict != previous {
+                    // Keep the request's reading position. The new action
+                    // must be on screen before a typed answer can select it.
+                    p.seen.report(self.frame(), Shown::Nothing);
+                }
                 p.input.clear();
                 p.seen.reading.refused = false;
                 (Some(Modal::Decision(p)), Vec::new())
@@ -3487,6 +3577,28 @@ pub(crate) mod tests {
         assert!(worker(&press(&mut app, &[Key::Enter])).is_empty());
     }
 
+    #[test]
+    fn a_queued_answer_cannot_approve_while_the_screen_still_says_deny() {
+        let mut app = populated();
+        press(&mut app, &[Key::Char('4'), Key::Enter, Key::Tab]);
+        read(&app);
+        assert!(matches!(&app.modal, Some(Modal::Decision(p)) if p.verdict == Verdict::Deny));
+        // The complete request was visible, but its new verdict was not.
+        press(&mut app, &[Key::BackTab]);
+        type_text(&mut app, "yes");
+        assert!(worker(&press(&mut app, &[Key::Enter])).is_empty());
+
+        read(&app);
+        type_text(&mut app, "yes");
+        assert_eq!(
+            worker(&press(&mut app, &[Key::Enter])),
+            [Command::Decide {
+                id: "dec_apply1".to_owned(),
+                verdict: Verdict::Approve
+            }]
+        );
+    }
+
     /// m02-plan U10 `config_commands_authorization_requires_typed_yes` (model level):
     /// every real-tree level shows the authorization and runs only after a typed yes,
     /// even when the static pass found nothing; a tree it could not fully read is
@@ -4019,13 +4131,38 @@ pub(crate) mod tests {
         assert!(fits.end_shown() && !fits.scrollable());
     }
 
+    #[test]
+    fn a_connection_does_not_requeue_its_own_refresh_and_the_first_empty_read_draws() {
+        let mut app = App::new(now(), false);
+        assert!(app.apply(Update::Runtime(Runtime::Connected)).is_empty());
+        assert!(app.take_changed());
+        let empty = Arc::new(Catalog {
+            read_at: Some(now()),
+            ..Catalog::default()
+        });
+        app.apply(Update::Catalog(Arc::clone(&empty)));
+        assert!(
+            app.take_changed(),
+            "the first read replaces the loading state"
+        );
+        assert!(Arc::ptr_eq(&empty, &app.catalog));
+        for outage in [
+            Runtime::NotRunning,
+            Runtime::Failed("disconnected".to_owned()),
+        ] {
+            app.apply(Update::Runtime(outage));
+            assert!(app.apply(Update::Runtime(Runtime::Connected)).is_empty());
+        }
+    }
+
     /// m02-plan U10 `search_never_probes` (model level; end to end with a counting
     /// agent and listener in `tests/e2e/tui_m02.rs`): search is immediate and in
     /// memory, so no key typed into it produces any effect.
     #[test]
     fn search_is_immediate_and_produces_no_effect() {
         let mut app = populated();
-        let mut effects = press(&mut app, &[Key::Char('2'), Key::Char('/')]);
+        let mut effects = press(&mut app, &[Key::Char('/')]);
+        assert_eq!(app.screen, Screen::Tab(Tab::Destinations));
         effects.extend(type_text(&mut app, "bet"));
         assert_eq!(app.visible_destinations().len(), 1);
         assert_eq!(app.visible_destinations()[0].alias, "beta");
@@ -4039,16 +4176,54 @@ pub(crate) mod tests {
         // Keys that are actions elsewhere are text here.
         effects.extend(type_text(&mut app, "cpqRS?1"));
         effects.extend(press(&mut app, &[Key::Esc]));
-        assert!(app.searches[0].text.is_empty());
+        assert!(app.destination_search.text.is_empty());
         assert!(effects.is_empty(), "{effects:?}");
         // Leaving the search with Enter keeps the filter; profiles search the same way.
         press(&mut app, &[Key::Char('/')]);
         type_text(&mut app, "zzz");
         press(&mut app, &[Key::Enter]);
         assert!(app.visible_destinations().is_empty());
+        assert!(press(&mut app, &[Key::Esc]).is_empty());
+        assert_eq!(app.visible_destinations().len(), 2);
         press(&mut app, &[Key::Char('3'), Key::Char('/')]);
         assert!(type_text(&mut app, "devel").is_empty());
         assert_eq!(app.visible_profiles().len(), 1);
+    }
+
+    #[test]
+    fn a_refresh_or_cleared_filter_keeps_the_selected_machine() {
+        let mut app = populated();
+        read(&app);
+        press(&mut app, &[Key::Char('/')]);
+        type_text(&mut app, "bet");
+        press(&mut app, &[Key::Enter]);
+        let mut next = app.catalog().clone();
+        next.destinations
+            .insert(0, destination("beta-archive", false));
+        assert!(app.apply(Update::Catalog(next.into())).is_empty());
+        let connect = [Effect::Connect("beta".to_owned())];
+        assert_eq!(press(&mut app, &[Key::Char('c')]), connect);
+        assert_eq!(press(&mut app, &[Key::Esc, Key::Char('c')]), connect);
+        assert_eq!(app.shown(Tab::Destinations), 3);
+
+        // Both lists can change while the user is reading another tab.
+        press(&mut app, &[Key::Char('3'), Key::Char('1')]);
+        let mut next = app.catalog().clone();
+        next.destinations.insert(0, destination("archive", true));
+        let mut profile = next.profiles[0].clone();
+        profile.id = "build".into();
+        next.profiles.insert(0, profile);
+        app.apply(Update::Catalog(next.into()));
+        assert_eq!(press(&mut app, &[Key::Char('2'), Key::Char('c')]), connect);
+        press(&mut app, &[Key::Char('3'), Key::Enter]);
+        assert_eq!(app.screen, Screen::Profile("dev".into()));
+        press(&mut app, &[Key::Esc, Key::Char('2')]);
+
+        press(&mut app, &[Key::Char('/')]);
+        type_text(&mut app, "alpha");
+        press(&mut app, &[Key::Enter, Key::Char('1'), Key::Char('/')]);
+        assert!(app.destination_search.text.is_empty());
+        assert_eq!(app.shown(Tab::Destinations), 4);
     }
 
     /// m02-plan U10 "keyboard-only navigation of every M02 action": each action is
@@ -4070,7 +4245,7 @@ pub(crate) mod tests {
         }
         // Help, refresh, quit.
         press(&mut app, &[Key::Char('?')]);
-        assert_eq!(app.modal, Some(Modal::Help));
+        assert_eq!(app.modal, Some(Modal::Help(Reading::default())));
         press(&mut app, &[Key::Esc]);
         assert_eq!(
             worker(&press(&mut app, &[Key::Char('R')])),
@@ -4080,6 +4255,7 @@ pub(crate) mod tests {
         assert_eq!(press(&mut app, &[Key::CtrlC]), [Effect::Quit]);
         // Destination detail, scroll, back; connect from the list and from the detail.
         press(&mut app, &[Key::Char('2'), Key::Enter]);
+        read(&app);
         assert_eq!(app.screen, Screen::Destination("alpha".to_owned()));
         press(&mut app, &[Key::Down, Key::Down]);
         assert_eq!(app.scroll, 2);
@@ -4169,6 +4345,7 @@ pub(crate) mod tests {
     #[test]
     fn connect_refuses_an_alias_the_catalog_does_not_list() {
         let mut app = populated();
+        read(&app);
         assert_eq!(
             app.connect("alpha".to_owned()),
             [Effect::Connect("alpha".to_owned())]
@@ -4207,6 +4384,7 @@ pub(crate) mod tests {
             "{:?}",
             app.catalog.destinations
         );
+        read(&app);
         assert!(app.connect("lab-inner".to_owned()).is_empty());
         assert!(
             app.status
@@ -4237,8 +4415,8 @@ pub(crate) mod tests {
         let cached = |app: &App| {
             (
                 app.derived.get().is_some(),
-                app.destination_filter.get().is_some(),
-                app.profile_filter.get().is_some(),
+                app.destination_search.cached(),
+                app.profile_search.cached(),
             )
         };
         assert_eq!(cached(&app), (true, true, true));
@@ -4247,7 +4425,7 @@ pub(crate) mod tests {
         same.read_at = Some(t("2026-11-03T09:00:28Z"));
         same.identities[0].checked_at = Some(t("2026-11-03T09:00:28Z"));
         let before = app.derived().clone();
-        app.apply(Update::Catalog(Box::new(same)));
+        app.apply(Update::Catalog(same.into()));
         assert!(!app.take_changed(), "an identical poll draws nothing");
         assert_eq!(cached(&app), (true, true, true), "nothing is derived again");
         assert_eq!(*app.derived(), before);
@@ -4268,7 +4446,7 @@ pub(crate) mod tests {
         // An operation that changed: the overview is derived again, the lists are not.
         let mut ops = app.catalog().clone();
         ops.operations.retain(|o| !o.is_held());
-        app.apply(Update::Catalog(Box::new(ops)));
+        app.apply(Update::Catalog(ops.into()));
         assert!(app.take_changed());
         assert_eq!(cached(&app), (false, true, true));
         assert_eq!(app.health(), Health::Attention, "the decisions still wait");
@@ -4276,7 +4454,7 @@ pub(crate) mod tests {
         derive_all(&app);
         let mut more = app.catalog().clone();
         more.destinations.push(destination("gamma", false));
-        app.apply(Update::Catalog(Box::new(more)));
+        app.apply(Update::Catalog(more.into()));
         assert!(app.take_changed());
         assert_eq!(cached(&app), (false, false, true));
         // A search keystroke recomputes only its own list.
@@ -4354,11 +4532,11 @@ pub(crate) mod tests {
         // A poll with the same answers keeps them; a changed listing builds them again.
         let mut same = app.catalog().clone();
         same.read_at = Some(t("2026-11-03T09:00:28Z"));
-        app.apply(Update::Catalog(Box::new(same)));
+        app.apply(Update::Catalog(same.into()));
         assert!(app.setting_rows.get().is_some());
         let mut fewer = app.catalog().clone();
         fewer.destinations.truncate(10);
-        app.apply(Update::Catalog(Box::new(fewer)));
+        app.apply(Update::Catalog(fewer.into()));
         assert!(app.setting_rows.get().is_none(), "dropped with the listing");
         assert_eq!(app.shown(Tab::Settings), 4 + 10);
         // Activity: decisions, then operations, then enrollment records, by position.
@@ -4400,9 +4578,9 @@ pub(crate) mod tests {
         });
         assert_eq!(worker(&effects), [Command::Refresh { doctor: true }]);
         assert!(app.modal.is_none());
-        let mut c = app.catalog.clone();
+        let mut c = app.catalog().clone();
         c.decisions = decisions;
-        app.apply(Update::Catalog(Box::new(c)));
+        app.apply(Update::Catalog(c.into()));
         assert!(matches!(&app.modal, Some(Modal::Decision(p)) if p.id == "dec_apply1"));
     }
 
@@ -4480,11 +4658,11 @@ pub(crate) mod tests {
         press(&mut app, &[Key::Esc]);
         // The requester's retry lists the new version; it does not open by itself, and
         // when the owner opens it the confirmation starts empty: Enter is default No.
-        let mut c = app.catalog.clone();
+        let mut c = app.catalog().clone();
         let mut renewed = apply_decision();
         renewed.id = "dec_apply2".to_owned();
         c.decisions = vec![renewed, declare_decision()];
-        app.apply(Update::Catalog(Box::new(c)));
+        app.apply(Update::Catalog(c.into()));
         assert!(app.modal.is_none());
         press(&mut app, &[Key::Char('4'), Key::Home, Key::Enter]);
         let Some(Modal::Decision(p)) = &app.modal else {
@@ -4543,7 +4721,7 @@ pub(crate) mod tests {
         );
         d.expires_at = Some(t("2026-11-03T09:30:00Z"));
         c.decisions.push(d);
-        Update::Catalog(Box::new(c))
+        Update::Catalog(c.into())
     }
 
     /// Read the open decision to its end and answer yes; what was sent.
@@ -4725,6 +4903,6 @@ pub(crate) mod tests {
         let mut app = populated();
         press(&mut app, &[Key::Char('?')]);
         app.apply(stale("dec_apply1", None));
-        assert_eq!(app.modal, Some(Modal::Help));
+        assert_eq!(app.modal, Some(Modal::Help(Reading::default())));
     }
 }

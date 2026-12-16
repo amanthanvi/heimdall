@@ -1,10 +1,10 @@
- 1 Overview  2 Destinations  3 Profiles [4 Activity] 5 Projects  6 Environments  7 Identities  8 Settings  [!!] - s stop
-Pendi┌Owner decision dec_declare1 (declare_interaction)───────────────────────────────────────────────────────────┐
-  [!!│Recorded 09:00:00Z (just now) · expires 09:15:00Z (in 14 min)                                               │
-> [!!│Exactly what approve applies to:                                                                            │
-Opera│Heimdall will treat this key as needing no confirmation and will launch non-interactive work with it. If the│
-  [!!│key in fact asks for confirmation, the agent's dialog can still appear.                                     │
-  [..│Identity idn_alpha (SHA256:fixtureAlphaKey)                                                                 │
+Heimdall  1 Overview  2 Destinations  3 Profiles [4 Activity] 5 Projects  6 Environments  7 Identities  8 Settings  [!!]
+     ┌Owner decision dec_declare1 (declare_interaction)───────────────────────────────────────────────────────────┐
+     │Recorded 09:00:00Z (just now) · expires 09:15:00Z (in 14 min)                                               │
+     │Exactly what approve applies to:                                                                            │
+     │Heimdall will treat this key as needing no confirmation and will launch non-interactive work with it. If the│
+     │key in fact asks for confirmation, the agent's dialog can still appear.                                     │
+     │Identity idn_alpha (SHA256:fixtureAlphaKey)                                                                 │
      │At endpoint /scratch/agent.sock                                                                             │
      │Declared interaction: none · valid until 2026-12-03T09:00:00Z                                               │
      │Heimdall cannot verify that this prompt was shown: a program running as your user could imitate it.         │

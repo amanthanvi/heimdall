@@ -58,27 +58,39 @@
 //! flush first waits, once, until the console input holds at least `<records>` records, so every
 //! record a test wrote with the key that drew the frame is queued before the drain reads).
 //!
-//! **Input written before a frame** (TUI-01, rulings 23 F1 and 25): a flush is
-//! *invalidating* when, since the previous flush, (a) a resize was taken, (b) a continue was
-//! taken (SIGCONT: while the TUI was stopped another job may have owned the terminal and
-//! received its resizes; [`winch`]), or (c) the frame showed more of a guarded prompt than
-//! the frame before ([`model::coverage_growths`]: a confirmation newly drawn, rows of its
-//! content never drawn before, a probe level newly drawn). Every key byte readable once
-//! such a frame is flushed was written before it; those bytes act as a batch judged stale
-//! (every guarded confirmation or key in it refuses with the usual notice, navigation acts),
-//! never as answers to that frame. A redraw that only echoes typing or updates a status is
-//! not invalidating, so a `yes` typed at any speed after the frame works.
+//! **Input written before a frame** (TUI-01, rulings 23 F1 and 25; the owner's redesign,
+//! "terminal confirmations tied to the last fully displayed prompt"): a key batch never acts
+//! on a confirmation that was not the last fully displayed prompt. A flush is *invalidating*
+//! when, since the previous flush, (a) a resize was taken, (b) a continue was taken
+//! (SIGCONT: while the TUI was stopped another job may have owned the terminal and received
+//! its resizes; [`winch`]), or (c) the frame showed more of a guarded prompt than the frame
+//! before ([`model::coverage_growths`]: a confirmation newly drawn, rows of its content never
+//! drawn before, a probe level newly drawn) or changed what the active guard discloses
+//! (`App::disclosure`: a new page, a new verdict, a prompt gone); and also when the frame
+//! has another size than the last one, or a batch judged stale acted since. Every key byte
+//! readable once such a frame is flushed was written before it; those bytes act as a batch
+//! judged stale (every guarded confirmation or key in it refuses with the usual notice,
+//! navigation acts), never as answers to that frame, and so does input still queued after
+//! that read (`term::input_queued`). An invalidating frame, and any frame that does not show
+//! the active guard, discards a typed answer before it is flushed (`App::discard_answer`), so
+//! a word typed against an earlier frame never counts toward an answer. A key batch is also
+//! stale when a resize or continue was taken just before it acts (on Windows, one still
+//! queued behind its key). A redraw that only echoes typing or updates a status is not
+//! invalidating, so a `yes` typed at any speed after the frame works.
 //!
 //! **Foreground only** (Unix; TUI-01, ruling 23 F2): the TUI starts only as the foreground
 //! job of its controlling terminal (usage, exit 2), and drops a key batch with a notice when
 //! it is not, so every resize reaches it as SIGWINCH.
 
+#[cfg(windows)]
+mod console;
 mod data;
 mod keys;
 mod m03;
 mod m05;
 mod m07;
 mod model;
+mod search;
 mod term;
 mod view;
 // ⟨TUI-01, ruling 18⟩ SIGWINCH, blocked in every thread and taken by the main loop.
@@ -145,7 +157,7 @@ const DRAIN_AWAIT_LIMIT: Duration = Duration::from_secs(10);
 /// How often the listings (and an open operation's events) are re-read.
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 
-/// How long the main loop waits for a key before it looks at the worker again.
+/// Maximum idle wait before checking the clock and worker. Unix events wake the poll early.
 const INPUT_WAIT: Duration = Duration::from_millis(100);
 
 /// After a connect handoff, a SIGINT is the child's Ctrl-C, never a request to quit.
@@ -463,6 +475,131 @@ pub(crate) fn run(config: TuiConfig) -> ExitCode {
 
 type Term = Terminal<term::TermBackend>;
 
+/// ⟨TUI-01, rulings 16–30; the owner's redesign 0f02ec73⟩ The frame on the screen, and what
+/// makes a key batch stale against it (module docs, **Input written before a frame**). A
+/// resize can cut a prompt even when the terminal returns to its old size, and a redraw can
+/// disclose a prompt while an answer to it is already written. Navigation still acts on a
+/// stale batch, but no guarded action does, and a typed answer it left is discarded before
+/// a frame shows it.
+#[derive(Default)]
+struct Display {
+    /// ⟨M07; review M07-W1-R01⟩ The size the last frame was drawn for.
+    drawn_size: Option<ratatui::layout::Size>,
+    /// ⟨M07; review M07-W2-R01⟩ The resize generation read just before the last frame was
+    /// drawn: a resize that went away and came back to the same size still counts.
+    drawn_resizes: Option<u64>,
+    /// ⟨M07; review M07-W2-R01⟩ The next frame repaints every cell (after a stale batch).
+    repaint: bool,
+    /// A key batch judged stale has acted since the last flush (or the TUI could not judge
+    /// one): the next flush is invalidating, so an answer the batch typed is discarded before
+    /// that frame shows it, and input written meanwhile is stale too.
+    stale_acted: bool,
+    /// Input was still queued after the drain that followed the last invalidating flush
+    /// ([`term::input_queued`]): it was written before that frame too, so the next key batch
+    /// read is stale as well, until a draw or an idle read finds the queue empty.
+    queued: bool,
+}
+
+impl Display {
+    /// Draw and flush a frame (in full after a resize, a continue or a stale batch).
+    /// Returns whether the flush is **invalidating** (the one predicate; rulings 23 F1 and
+    /// 25, widened by the redesign), and the frame's buffer when `keep_buffer` (the test
+    /// screen, written by the caller after its drain). The flush is invalidating when, since
+    /// the previous one:
+    /// * (a) a resize or (b) a continue was taken or noted (the generation changed);
+    /// * (c) the frame showed more of a guarded prompt ([`model::coverage_growths`]), or what
+    ///   the active guard has disclosed changed at all ([`App::disclosure`]: a new prompt, a
+    ///   new page, a new verdict, a prompt gone);
+    /// * the frame has another size than the last one; or
+    /// * a key batch judged stale acted ([`Display::stale_acted`]), or input written before
+    ///   the last frame is still queued ([`Display::queued`]): the drain after this flush
+    ///   reads it as stale.
+    ///
+    /// On an invalidating frame, and on any frame that does not show the active guard, a
+    /// typed answer is discarded before the frame is flushed ([`App::discard_answer`]): a
+    /// word typed against an earlier frame never appears on this one or counts toward an
+    /// answer on the next. A redraw that only echoes typing is not invalidating.
+    fn draw(
+        &mut self,
+        terminal: &mut Term,
+        app: &mut App,
+        resizes: &winch::Resizes,
+        keep_buffer: bool,
+    ) -> std::io::Result<(bool, Option<ratatui::buffer::Buffer>)> {
+        let generation = resizes.generation();
+        let taken = self.drawn_resizes.is_some_and(|g| g != generation);
+        if self.repaint || taken {
+            // ⟨M07; review M07-W2-R01⟩ After any resize the terminal may have dropped cells
+            // of the last frame even when the size is the same again, and a frame drawn as
+            // a diff would leave them missing while counting as current. A full repaint
+            // without any terminal query (`Terminal::clear` would ask for the cursor
+            // position, which the backend refuses).
+            let area = term::size()?;
+            terminal.resize(ratatui::layout::Rect::new(0, 0, area.width, area.height))?;
+        }
+        self.drawn_resizes = Some(generation);
+        let growths = model::coverage_growths();
+        let before = app.disclosure();
+        let last_size = self.drawn_size;
+        let mut invalidating = taken || self.stale_acted || self.queued;
+        // `draw` flushes the frame to the terminal before it returns.
+        let frame = terminal.draw(|f| {
+            let size = f.area().as_size();
+            invalidating |= last_size.is_some_and(|last| last != size);
+            view::render(f, app);
+            let after = app.disclosure();
+            invalidating |= model::coverage_growths() != growths || before != after;
+            // A word and its Enter can arrive in different reads. A stale word must not
+            // appear on this frame or count toward an answer on the next one. Only a
+            // changed, nonempty answer needs layout again; ratatui still flushes one frame.
+            if (invalidating || after.is_none()) && app.discard_answer() {
+                f.buffer_mut().reset();
+                view::render(f, app);
+            }
+        })?;
+        self.drawn_size = Some(frame.area.as_size());
+        self.repaint = false;
+        self.stale_acted = false;
+        Ok((invalidating, keep_buffer.then(|| frame.buffer.clone())))
+    }
+
+    /// Before a key batch acts, judge it against the frame on the screen. A stale batch acts
+    /// as if that frame drew nothing ([`App::begin_frame`]), so every guarded confirmation
+    /// in it refuses with the usual notice (`model::Seen`), not only the first. A batch is
+    /// stale when the terminal's size now differs from the drawn frame's (a size
+    /// that cannot be read counts as changed), when a resize or a continue was taken or
+    /// noted since that frame (`resizes`, after the caller's own take), when it was written
+    /// before that frame (`before_frame`: read by the drain after an invalidating flush), or
+    /// when input was still queued after that drain ([`Display::queued`]).
+    fn begin_batch(
+        &mut self,
+        terminal: &Term,
+        app: &App,
+        resizes: &winch::Resizes,
+        before_frame: bool,
+    ) {
+        let resized = terminal
+            .size()
+            .map_or(true, |now| Some(now) != self.drawn_size)
+            || self.drawn_resizes != Some(resizes.generation());
+        if resized {
+            self.repaint = true;
+        }
+        if resized || before_frame || self.queued {
+            app.begin_frame();
+            self.stale_acted = true;
+        }
+    }
+
+    /// The frame on the screen can no longer be judged (a key batch dropped outside the
+    /// foreground, Unix): the next frame is repainted in full and invalidating.
+    #[cfg(unix)]
+    fn invalidate(&mut self) {
+        self.repaint = true;
+        self.stale_acted = true;
+    }
+}
+
 fn event_loop(
     terminal: &mut Term,
     app: &mut App,
@@ -473,13 +610,7 @@ fn event_loop(
 ) -> std::io::Result<Exit> {
     let mut reader = term::Reader::new(test.one_key_per_read);
     let mut dirty = true;
-    // ⟨M07⟩ The size the last frame was drawn for (review M07-W1-R01).
-    let mut drawn_size: Option<(u16, u16)> = None;
-    // ⟨M07⟩ The resize generation read just before the last frame was drawn (review
-    // M07-W2-R01): a resize that went away and came back to the same size still counts.
-    let mut drawn_resizes: Option<u64> = None;
-    // ⟨M07⟩ The next frame repaints every cell (review M07-W2-R01).
-    let mut redraw_in_full = false;
+    let mut display = Display::default();
     let mut first_frame = true;
     let mut last_poll = Instant::now();
     let mut worker_gone = false;
@@ -519,7 +650,6 @@ fn event_loop(
         }
         dirty |= !effects.is_empty();
         if let Some(exit) = perform(
-            terminal,
             app,
             worker,
             resizes,
@@ -544,55 +674,39 @@ fn event_loop(
         // redraw (in full) on this pass: SIGWINCH and SIGCONT do not wake the loop, so one is
         // drawn within one `INPUT_WAIT`. The hold (`HOLD_RESIZE_ENV`) leaves them to the key
         // batch's take.
-        if !test.hold_resize && resizes.take() {
+        if !test.hold_resize && resizes.take()? {
             dirty = true;
         }
         if dirty {
-            // ⟨M07; review M07-W2-R01⟩ After any resize the terminal may have dropped cells
-            // of the last frame even when the size is the same again, and a frame drawn as
-            // a diff would leave them missing while counting as current. So the first
-            // frame after a resize or a continue (and after a refused stale batch) is drawn
-            // in full.
-            let generation = resizes.generation();
-            // (a) and (b): a resize or a continue taken since the last flush.
-            let taken = drawn_resizes.is_some_and(|g| g != generation);
-            let full = redraw_in_full || taken;
-            if full {
-                // A full repaint without any terminal query (`Terminal::clear` would ask
-                // for the cursor position, which the backend refuses).
-                let area = term::size()?;
-                terminal.resize(ratatui::layout::Rect::new(0, 0, area.width, area.height))?;
-                redraw_in_full = false;
-            }
-            drawn_resizes = Some(generation);
-            let growths = model::coverage_growths();
-            // `draw` flushes the frame to the terminal before it returns.
-            let frame = terminal.draw(|f| view::render(f, app))?;
-            drawn_size = Some((frame.area.width, frame.area.height));
-            let screen = test.screen.as_ref().map(|_| frame.buffer.clone());
+            let (invalidating_flush, screen) =
+                display.draw(terminal, app, resizes, test.screen.is_some())?;
             dirty = false;
-            // ⟨TUI-01, rulings 23 F1 and 25⟩ The one predicate: this flush is invalidating
-            // when (a) a resize or (b) a continue was taken since the last flush, or (c) this
-            // frame showed more of a guarded prompt than the last one (module docs). Keys
-            // can have been written on the last frame after the last read: every byte
-            // readable now, after the flush, was written before this frame, so none of it
-            // may answer it. It is read now, without waiting, and acts below as a stale
-            // batch. Only bytes read after this point are judged against this frame. (The
-            // test screen is written after this read, so a test that types on seeing the
-            // frame types after it.)
-            let invalidating_flush = taken || model::coverage_growths() != growths;
-            if invalidating_flush
-                && let Some(hold) = drain_await
-                && keys_taken >= hold.keys
-            {
-                drain_await = None;
-                await_console_records(hold.records)?;
-            }
-            if invalidating_flush
-                && let Some(exit) =
-                    drain(&mut reader, resizes, &mut dirty, &mut written_before_frame)?
-            {
-                return Ok(exit);
+            // ⟨TUI-01, rulings 23 F1 and 25⟩ Keys can have been written on the last frame
+            // after the last read: every byte readable now, after an invalidating flush, was
+            // written before this frame, so none of it may answer it. It is read now, without
+            // waiting, and acts below as a stale batch. Only bytes read after this point are
+            // judged against this frame. (The test screen is written after this read, so a
+            // test that types on seeing the frame types after it.)
+            if invalidating_flush {
+                if let Some(hold) = drain_await
+                    && keys_taken >= hold.keys
+                {
+                    drain_await = None;
+                    await_console_records(hold.records)?;
+                }
+                if let Some(exit) = drain(
+                    &mut reader,
+                    #[cfg(unix)]
+                    &worker.wake,
+                    resizes,
+                    &mut dirty,
+                    &mut written_before_frame,
+                )? {
+                    return Ok(exit);
+                }
+                // Input the drain did not read (`term::input_queued`) was written before
+                // this frame too: the next batch read is stale as well.
+                display.queued = term::input_queued()?;
             }
             if let (Some(path), Some(buffer)) = (&test.screen, screen) {
                 dump_screen(&buffer, path);
@@ -612,13 +726,23 @@ fn event_loop(
             } else {
                 INPUT_WAIT
             };
-            (reader.next(wait)?, false)
+            let input = reader.next(
+                wait,
+                #[cfg(unix)]
+                &worker.wake,
+            )?;
+            (input, false)
         } else {
             let keys = std::mem::take(&mut written_before_frame);
             (term::Input::Keys(keys), true)
         };
         match input {
             term::Input::Idle => {
+                // An ignored console record (e.g. one crossterm consumes without an event)
+                // may have taken the last queued input without producing a frame.
+                if display.queued {
+                    display.queued = term::input_queued()?;
+                }
                 if test.idle_gap {
                     std::thread::sleep(INPUT_WAIT);
                 }
@@ -630,49 +754,39 @@ fn event_loop(
             term::Input::Hangup => return Ok(Exit::Hangup),
             term::Input::Keys(keys) => {
                 keys_taken += u64::try_from(keys.len()).unwrap_or(u64::MAX);
+                dirty = true;
                 // ⟨TUI-01, ruling 23 F2⟩ Not the foreground job of the controlling terminal
                 // (moved to the background since the start check): a resize may not have
-                // reached this process, so no key of the batch acts.
+                // reached this process, so no key of the batch acts, and the frame on the
+                // screen is no longer judged current.
                 #[cfg(unix)]
                 if let Err(why) = term::foreground() {
                     app.status = Some(format!("keys not used: {why}"));
-                    dirty = true;
+                    display.invalidate();
                     continue;
                 }
                 // ⟨M07; review M07-W1-R01⟩ A resize reaches this loop asynchronously (a
-                // SIGWINCH is taken between passes), so keys can arrive while the terminal already
-                // has another geometry than the last frame was drawn for: what that frame
-                // showed is no longer what is on the screen. Before any key of this batch
-                // acts, compare the terminal's size now with the drawn frame's; when they
-                // differ, count a frame that drew nothing, so every guarded confirmation
-                // (`model::Seen`: Settings, the stop menu) refuses its Enter and says why,
-                // and the repaint below shows the confirmation at the new size.
-                // ⟨review M07-W2-R01⟩ The size alone misses a resize that went away and came
-                // back (a tmux zoom toggle, a tiling window manager): the frame on the
-                // screen was cut and never redrawn, yet the size equals the drawn one. So
-                // the resize generation is compared too. ⟨TUI-01, ruling 18⟩ SIGWINCH is
+                // SIGWINCH is taken between passes), so keys can arrive while the terminal
+                // already has another geometry than the last frame was drawn for: what that
+                // frame showed is no longer what is on the screen. ⟨review M07-W2-R01⟩ The
+                // size alone misses a resize that went away and came back (a tmux zoom
+                // toggle, a tiling window manager), so the resize generation is compared too
+                // (`Display::begin_batch`). ⟨TUI-01, ruling 18⟩ SIGWINCH and SIGCONT are
                 // blocked in every thread, so every one posted before these keys were read is
                 // still pending (or, on macOS, recorded by the kqueue): this take counts it
-                // before any key acts. (Windows: console resizes arrive in the input queue,
-                // in order with the keys, and were noted above.)
-                // ⟨TUI-01, rulings 23 F1 and 25⟩ A batch written before the frame on the screen
-                // (`before_frame`, read right after an invalidating flush of that frame)
-                // refuses the same way: every guarded key of it, not only the first. The
-                // frame needs no new full repaint for it.
-                resizes.take();
-                let stale = stale_geometry(terminal, drawn_size)
-                    || drawn_resizes != Some(resizes.generation());
-                if stale || before_frame {
-                    app.begin_frame();
+                // before any key acts.
+                resizes.take()?;
+                // Windows: console resizes arrive in the input queue in order with the keys,
+                // and a round-trip resize can be queued *behind* this key. A batch already
+                // stale needs no look.
+                #[cfg(windows)]
+                if !before_frame && !display.queued && console::pending_resize()? {
+                    resizes.note();
                 }
-                if stale {
-                    redraw_in_full = true;
-                }
+                display.begin_batch(terminal, app, resizes, before_frame);
                 for key in keys {
                     let effects = app.key(key);
-                    dirty = true;
                     if let Some(exit) = perform(
-                        terminal,
                         app,
                         worker,
                         resizes,
@@ -693,12 +807,17 @@ fn event_loop(
 /// `Some` ends the loop (a hang-up).
 fn drain(
     reader: &mut term::Reader,
+    #[cfg(unix)] wake: &std::os::unix::net::UnixDatagram,
     resizes: &mut winch::Resizes,
     dirty: &mut bool,
     keys: &mut Vec<keys::Key>,
 ) -> std::io::Result<Option<Exit>> {
     loop {
-        match reader.next(Duration::ZERO)? {
+        match reader.next(
+            Duration::ZERO,
+            #[cfg(unix)]
+            wake,
+        )? {
             term::Input::Idle => return Ok(None),
             term::Input::Hangup => return Ok(Some(Exit::Hangup)),
             term::Input::Resize => {
@@ -710,19 +829,8 @@ fn drain(
     }
 }
 
-/// ⟨M07; review M07-W1-R01⟩ Whether the terminal's size now differs from the size the
-/// last frame was drawn for (`None`: no frame yet). A size that cannot be read counts as
-/// changed: an unseen confirmation is refused, never assumed.
-fn stale_geometry(terminal: &Term, drawn: Option<(u16, u16)>) -> bool {
-    match (terminal.size(), drawn) {
-        (Ok(now), Some(drawn)) => (now.width, now.height) != drawn,
-        _ => true,
-    }
-}
-
 /// Carry out effects; `Some` ends the loop.
 fn perform(
-    terminal: &mut Term,
     app: &mut App,
     worker: &Worker,
     resizes: &mut winch::Resizes,
@@ -740,11 +848,13 @@ fn perform(
                 }
             }
             Effect::Connect(alias) => {
-                let text = connect(terminal, &alias, pinned_client)?;
-                // ⟨TUI-01⟩ The terminal was left and re-entered, and a resize during the
-                // handoff reached the no-op handler uncounted (`winch::unblocked_for_child`):
-                // the next frame is a new one.
+                let text = connect(&alias, pinned_client)?;
+                // ⟨TUI-01⟩ `ssh` owned the terminal, and a resize during the handoff reached
+                // the no-op handler uncounted (`winch::handoff`): the next frame is a new one,
+                // drawn in full. Nothing in the rest of this batch has seen it, even if the
+                // size has not changed.
                 resizes.note();
+                app.begin_frame();
                 *ignore_interrupts_until = Some(Instant::now() + INTERRUPT_GRACE);
                 queue.extend(app.handoff_ended(text));
             }
@@ -762,11 +872,7 @@ fn valid_alias(alias: &str) -> bool {
 }
 
 /// The connect action (module docs). Returns the status line describing the result.
-fn connect(
-    terminal: &mut Term,
-    alias: &str,
-    pinned_client: Option<&std::path::Path>,
-) -> std::io::Result<String> {
+fn connect(alias: &str, pinned_client: Option<&std::path::Path>) -> std::io::Result<String> {
     if !valid_alias(alias) {
         return Ok(
             "refused: the destination must be an alias (no leading '-', no spaces)".to_owned(),
@@ -810,17 +916,14 @@ fn connect(
         "heimdall: ssh {alias} through the verified client {} (sha256 {digest}); the TUI resumes when it exits",
         program.path.display()
     ));
-    // ⟨TUI-01⟩ The child inherits this thread's signal mask: SIGWINCH unblocked for it, so
-    // `ssh` follows the terminal's size (`winch` module docs).
-    let outcome = {
-        let _unblocked = winch::unblocked_for_child();
-        run_foreground(&program, &[OsString::from(alias)], &EnvDelta::default())
-    };
+    // ⟨TUI-01⟩ The child inherits this thread's signal mask: SIGWINCH and SIGCONT unblocked
+    // for it, so `ssh` follows the terminal's size (`winch` module docs).
+    let run = || run_foreground(&program, &[OsString::from(alias)], &EnvDelta::default());
+    #[cfg(unix)]
+    let outcome = winch::handoff(run)?;
+    #[cfg(windows)]
+    let outcome = run();
     term::enter()?;
-    // A full repaint without any terminal query (Terminal::clear would ask for the
-    // cursor position).
-    let area = term::size()?;
-    terminal.resize(ratatui::layout::Rect::new(0, 0, area.width, area.height))?;
     Ok(match outcome {
         Ok(ChildOutcome::Exited(code)) => format!("ssh {alias} exited with status {code}"),
         Ok(ChildOutcome::Signaled(signal)) => {

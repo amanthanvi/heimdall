@@ -1,10 +1,10 @@
- 1 Overview  2 Destinations  3 Profiles [4 Activity] 5 Projects  6 Environments  7 Identities  8 Settings  [!!] - s stop
-Pendi┌Owner decision dec_trust1 (trust_workspace)─────────────────────────────────────────────────────────────────┐
-> [!!│Recorded 09:00:00Z (just now) · expires 09:15:00Z (in 14 min)                                               │
-  [!!│Exactly what approve applies to:                                                                            │
-Opera│Use dev access automatically for this project?                                                              │
-  [!!│Work can continue while your desktop and password manager are locked, using your saved session limits.      │
-  [..│You can pause or remove access at any time.                                                                 │
+Heimdall  1 Overview  2 Destinations  3 Profiles [4 Activity] 5 Projects  6 Environments  7 Identities  8 Settings  [!!]
+     ┌Owner decision dec_trust1 (trust_workspace)─────────────────────────────────────────────────────────────────┐
+     │Recorded 09:00:00Z (just now) · expires 09:15:00Z (in 14 min)                                               │
+     │Exactly what approve applies to:                                                                            │
+     │Use dev access automatically for this project?                                                              │
+     │Work can continue while your desktop and password manager are locked, using your saved session limits.      │
+     │You can pause or remove access at any time.                                                                 │
      │                                                                                                            │
      │Project label (written by the repository; quoted text only, it decides nothing):                            │
      │  "Example project"                                                                                         │

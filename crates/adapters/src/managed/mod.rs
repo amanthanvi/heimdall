@@ -43,7 +43,7 @@ pub mod reissue;
 pub mod report;
 pub mod route;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -56,7 +56,9 @@ use heimdall_app::ports::{
 };
 use heimdall_contract::Timestamp;
 use heimdall_contract::ids::{DestinationId, GrantId};
-use heimdall_contract::managed::{LockBehavior, ResidualStatus};
+use heimdall_contract::managed::{
+    ConnectionPolicy, ConnectionPolicyReport, LockBehavior, ResidualStatus,
+};
 use heimdall_contract::request::{
     Capability, DestinationScopeEnforcement, Enforcement, ExistingConnectionsPolicy,
     NewAuthenticationExpiry, RevocationStatus, WorkloadIsolation,
@@ -293,27 +295,6 @@ impl ManagedCertificateAdapter {
             .map(|v| v.valid_after)
     }
 
-    /// ⟨§17.25 item 19⟩ The `connection_policy` this adapter's report would carry for
-    /// the managed `alias` under `policy`: the alias's identity selection from its
-    /// current static observation (D10 item 6; [`prepare::alias_selection`],
-    /// `undetermined` when unobserved) and [`report::connection_wording`] on this
-    /// adapter's platform. The runtime wires it as `inspect destinations`' source
-    /// (`heimdall_app::operations::ConnectionWording`). Reads the observation only.
-    #[must_use]
-    pub fn connection_policy_report(
-        &self,
-        alias: &str,
-        policy: &heimdall_contract::managed::ConnectionPolicy,
-    ) -> heimdall_contract::managed::ConnectionPolicyReport {
-        let observations = self.sources.observations(&[alias.to_owned()]);
-        let selection = prepare::alias_selection(alias, &observations);
-        heimdall_contract::managed::ConnectionPolicyReport {
-            existing: policy.existing,
-            multiplexing: policy.multiplexing,
-            wording: report::connection_wording(selection, policy, &self.platform),
-        }
-    }
-
     /// D6 item 4's re-issue outcome: refused unless [`reissue::eligible`] holds for
     /// the **stored** grant and the request names exactly its pairs and deadline
     /// ([`reissue::same_grant`]); then the outcome is computed from `sources` (the
@@ -436,6 +417,35 @@ fn renew_precheck(req: &PrepareRequest<'_>) -> Result<(), AdapterError> {
         return Err(AdapterError::CapabilityUnavailable);
     }
     Ok(())
+}
+
+/// ADR-0008 §17.25 item 19. A listing uses the same selection and platform
+/// wording as preparation. Bound temporary observations even on a whole read:
+/// each alias can carry directive values and provenance for three profiles.
+impl heimdall_app::operations::ConnectionWording for ManagedCertificateAdapter {
+    fn reports(
+        &self,
+        destinations: &[(String, ConnectionPolicy)],
+    ) -> HashMap<String, ConnectionPolicyReport> {
+        const BATCH: usize = 64;
+        let mut reports = HashMap::with_capacity(destinations.len());
+        for batch in destinations.chunks(BATCH) {
+            let aliases: Vec<_> = batch.iter().map(|(alias, _)| alias.clone()).collect();
+            let observations = self.sources.observations(&aliases);
+            for (alias, policy) in batch {
+                let selection = prepare::alias_selection(alias, &observations);
+                reports.insert(
+                    alias.clone(),
+                    ConnectionPolicyReport {
+                        existing: policy.existing,
+                        multiplexing: policy.multiplexing,
+                        wording: report::connection_wording(selection, policy, &self.platform),
+                    },
+                );
+            }
+        }
+        reports
+    }
 }
 
 #[async_trait]

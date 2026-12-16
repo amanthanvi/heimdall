@@ -23,7 +23,7 @@
 //! constructs the static pass found **before** the run; they are never described as
 //! complete, and [`INVENTORY_WORDING`] is the text every rendering uses.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -550,11 +550,13 @@ pub fn alias_profiles(ctx: &LocalContext, alias: &str) -> Vec<(String, AliasObse
         findings: Vec::new(),
         probes: Vec::new(),
     };
+    let mut set = ConfigSet::new();
+    let catalog = ctx.catalog_alias(alias);
     Invocation::consent_profiles()
         .into_iter()
         .map(|invocation| {
             let name = invocation.profile_name();
-            let (observation, _) = d.alias(alias, None, invocation);
+            let (observation, _) = d.alias(&mut set, alias, catalog, None, invocation);
             (name, observation)
         })
         .collect()
@@ -580,13 +582,44 @@ pub fn run(ctx: &LocalContext, request: &DoctorRequest) -> DoctorReport {
     let projection = d.projection();
     let agents = detect_agents(&ctx.env, &ctx.paths, ctx.platform);
     let providers = d.providers(&agents);
-    let aliases_to_check = d.alias_list(&config_aliases);
-    let mut aliases = Vec::new();
-    let mut evaluations: BTreeMap<String, Evaluation> = BTreeMap::new();
-    for alias in &aliases_to_check {
-        let (obs, evaluation) = d.alias(alias, ssh_version, Invocation::Shell);
+    // Keep the catalog's iteration order and the first definition of each
+    // alias, as in LocalContext::catalog_alias. Build the lookup once per pass.
+    let mut catalog = HashMap::with_capacity(ctx.catalog.len());
+    for entry in &ctx.catalog {
+        catalog.entry(entry.alias.as_str()).or_insert(entry);
+    }
+    let aliases_to_check = match &request.aliases {
+        Some(list) => list.iter().map(String::as_str).collect(),
+        None => {
+            let mut names: Vec<_> = ctx.catalog.iter().map(|c| c.alias.as_str()).collect();
+            let limit = MAX_ALIASES.saturating_sub(names.len());
+            names.extend(
+                config_aliases
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|alias| !catalog.contains_key(*alias))
+                    .take(limit),
+            );
+            names
+        }
+    };
+    let mut aliases = Vec::with_capacity(aliases_to_check.len());
+    // Only the explicit network probe needs an evaluation after this loop.
+    let network = request.levels.contains(&ProbeLevel::Network);
+    let mut evaluations = HashMap::new();
+    let mut set = ConfigSet::new();
+    for &alias in &aliases_to_check {
+        let (obs, evaluation) = d.alias(
+            &mut set,
+            alias,
+            catalog.get(alias).copied(),
+            ssh_version,
+            Invocation::Shell,
+        );
         aliases.push(obs);
-        evaluations.insert(alias.clone(), evaluation);
+        if network {
+            evaluations.insert(alias, evaluation);
+        }
     }
     let git = d.git(&inventory, &agents);
     d.slot_free(&aliases);
@@ -918,6 +951,7 @@ impl Doctor<'_> {
         let mut files: Vec<ConfigFileObservation> = Vec::new();
         let mut seen = BTreeSet::new();
         let mut aliases: Vec<String> = Vec::new();
+        let mut seen_aliases = HashSet::new();
         for visit in &record.visits {
             if !seen.insert(visit.canonical.clone()) {
                 continue;
@@ -970,10 +1004,10 @@ impl Doctor<'_> {
                             && matches!(dir.keyword, Keyword::Known(KnownKeyword::Host))
                         {
                             for pat in &dir.args {
-                                if !pat.contains(['*', '?', '!', '%'])
+                                if aliases.len() < MAX_ALIASES
+                                    && !pat.contains(['*', '?', '!', '%'])
                                     && probe::alias_is_usable(pat)
-                                    && !aliases.contains(pat)
-                                    && aliases.len() < MAX_ALIASES
+                                    && seen_aliases.insert(pat.as_str())
                                 {
                                     aliases.push(pat.clone());
                                 }
@@ -1266,19 +1300,6 @@ impl Doctor<'_> {
         out
     }
 
-    fn alias_list(&self, config_aliases: &[String]) -> Vec<String> {
-        if let Some(list) = &self.request.aliases {
-            return list.clone();
-        }
-        let mut out: Vec<String> = self.ctx.catalog.iter().map(|c| c.alias.clone()).collect();
-        for a in config_aliases {
-            if !out.contains(a) && out.len() < MAX_ALIASES {
-                out.push(a.clone());
-            }
-        }
-        out
-    }
-
     fn observe(
         &self,
         set: &ConfigSet,
@@ -1446,7 +1467,9 @@ impl Doctor<'_> {
     /// its `identity_selection_undetermined` finding.
     fn alias(
         &mut self,
+        set: &mut ConfigSet,
         alias: &str,
+        catalog: Option<&CatalogAlias>,
         version: Option<OpenSshVersion>,
         invocation: Invocation,
     ) -> (AliasObservation, Evaluation) {
@@ -1454,14 +1477,13 @@ impl Doctor<'_> {
         let source = ctx.source();
         let roots = ctx.roots();
         let query = probe::query_with(ctx, alias, version, invocation);
-        let mut set = ConfigSet::new();
-        let evaluation = evaluate(&mut set, &source, &roots, &query, &ctx.limits);
-        let account_unknown = query.local_user.is_none() && reads_local_account(&set, &evaluation);
+        set.begin_evaluation();
+        let evaluation = evaluate(set, &source, &roots, &query, &ctx.limits);
+        let account_unknown = query.local_user.is_none() && reads_local_account(set, &evaluation);
         let behavior = relevant(&evaluation);
-        let catalog = ctx.catalog_alias(alias).cloned();
         let subj = || subject("destination", Some(alias));
         for u in &evaluation.unresolved {
-            let prov = probe::provenance_in(ctx, &set, &evaluation, &roots, u.span);
+            let prov = probe::provenance_in(ctx, set, &evaluation, &roots, u.span);
             match &u.reason {
                 UnresolvedReason::MatchExec | UnresolvedReason::MatchLocalNetwork => self.add(
                     finding::DYNAMIC_MATCH_UNRESOLVED,
@@ -1500,7 +1522,7 @@ impl Doctor<'_> {
             if match_exec.contains(&span) {
                 continue;
             }
-            let prov = probe::provenance_in(ctx, &set, &evaluation, &roots, span);
+            let prov = probe::provenance_in(ctx, set, &evaluation, &roots, span);
             self.add(
                 finding::EXECUTABLE_DIRECTIVE_PRESENT,
                 FindingSeverity::Info,
@@ -1513,7 +1535,7 @@ impl Doctor<'_> {
             );
         }
         for inv in &evaluation.invalid {
-            let prov = probe::provenance_in(ctx, &set, &evaluation, &roots, inv.span);
+            let prov = probe::provenance_in(ctx, set, &evaluation, &roots, inv.span);
             let code = if inv.reason == "byte_order_mark" {
                 finding::UNSUPPORTED_ENCODING
             } else {
@@ -1535,7 +1557,7 @@ impl Doctor<'_> {
                 matches!(a.to_ascii_lowercase().as_str(), "no" | "off" | "accept-new")
             })
         {
-            let prov = probe::provenance_in(ctx, &set, &evaluation, &roots, v.span);
+            let prov = probe::provenance_in(ctx, set, &evaluation, &roots, v.span);
             self.add(
                 finding::STRICT_HOST_KEY_CHECKING_WEAK,
                 FindingSeverity::Warning,
@@ -1553,9 +1575,7 @@ impl Doctor<'_> {
         // with `ssh -G` before every connection.
         let projected = projected_pin(ctx.managed_file.as_deref(), alias).or_else(|| {
             (ctx.managed_file.is_some()
-                && catalog
-                    .as_ref()
-                    .is_some_and(|a| a.definition == AliasDefinition::Managed))
+                && catalog.is_some_and(|a| a.definition == AliasDefinition::Managed))
             .then_some(ProjectedPin::Native {
                 jump: None,
                 key_alias: None,
@@ -1577,7 +1597,7 @@ impl Doctor<'_> {
                     invocation: Invocation::ForwardOnly,
                     ..query.clone()
                 };
-                evaluate(&mut set, &source, &roots, &jump_query, &ctx.limits)
+                evaluate(set, &source, &roots, &jump_query, &ctx.limits)
             });
             match status {
                 StaticPin::Holds => {}
@@ -1632,7 +1652,7 @@ impl Doctor<'_> {
             );
         }
         let mut identity_report = None;
-        if let Some(identity) = catalog.as_ref().and_then(|c| c.identity.as_ref()) {
+        if let Some(identity) = catalog.and_then(|c| c.identity.as_ref()) {
             let (mut report, spans) =
                 identity_selection_with_spans(&evaluation, &identity.public_key_path, &source);
             for (entry, span) in report.entries.iter_mut().zip(spans) {
@@ -1640,7 +1660,7 @@ impl Doctor<'_> {
                     && let Some(span) = span
                 {
                     entry.provenance =
-                        Some(probe::provenance_in(ctx, &set, &evaluation, &roots, span));
+                        Some(probe::provenance_in(ctx, set, &evaluation, &roots, span));
                 }
             }
             match report.selection {
@@ -1709,7 +1729,7 @@ impl Doctor<'_> {
                     .and_then(|a| crate::agents::expand_agent_value(a, &source, &ctx.env))
                     .and_then(|s| crate::agents::locator_for(&s, ctx.platform));
                 if expanded.as_ref() != Some(endpoint) {
-                    let prov = probe::provenance_in(ctx, &set, &evaluation, &roots, v.span);
+                    let prov = probe::provenance_in(ctx, set, &evaluation, &roots, v.span);
                     self.add(
                         finding::IDENTITY_AGENT_OVERRIDDEN,
                         FindingSeverity::Warning,
@@ -1728,7 +1748,7 @@ impl Doctor<'_> {
         let mut obs = AliasObservation {
             alias: alias.to_owned(),
             definition: catalog.map_or(AliasDefinition::UserOnly, |c| c.definition),
-            behavior: self.behavior(&set, &evaluation, &roots, &behavior),
+            behavior: self.behavior(set, &evaluation, &roots, &behavior),
             identity_selection: identity_report,
         };
         redisplay_observation(&mut obs, &ctx.paths.account_home);
@@ -1961,8 +1981,8 @@ impl Doctor<'_> {
 
     fn explicit_levels(
         &mut self,
-        aliases: &[String],
-        evaluations: &BTreeMap<String, Evaluation>,
+        aliases: &[&str],
+        evaluations: &HashMap<&str, Evaluation>,
         agents: &[AgentEndpoint],
         inventory: &ClientInventory,
     ) {

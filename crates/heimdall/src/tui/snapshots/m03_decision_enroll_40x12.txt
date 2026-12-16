@@ -1,12 +1,12 @@
 [1 Overview] 1/8 [!!] Needs attention
-[┌Owner decision dec_enroll1 (enroll_a┐
-R│Recorded 09:00:00Z (just now) ·     │
-S│expires 09:15:00Z (in 14 min)       │
-H│Exactly what deny applies to:       │
-A│Plan: enroll fixture at alpha       │
-L│Approve in the CLI: run `heimdall   │
->│enroll alpha` · Esc: send nothing   │r
+ ┌Owner decision dec_enroll1 (enroll_a┐
+ │Recorded 09:00:00Z (just now) ·     │
+ │expires 09:15:00Z (in 14 min)       │
+ │Exactly what deny applies to:       │
+ │Plan: enroll fixture at alpha       │
+ │Approve in the CLI: run `heimdall   │
+ │enroll alpha` · Esc: send nothing   │
  │Deny? Type yes to confirm [y/N]: _  │
  │                                    │
- └ 42 more rows below (PgDn, End) ────┘m
+ └ 42 more rows below (PgDn, End) ────┘
 Read every row: PgDn/PgUp · Esc cancel
