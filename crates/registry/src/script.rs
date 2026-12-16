@@ -908,7 +908,10 @@ pub const XATTRS_NOT_REPRODUCED: &[&str] = &["com.apple.provenance"];
 
 /// `hm_xattr_rule LISTING`: `LISTING` is `ls -ld@e`'s output for one file (BSD/macOS): the
 /// mode line, then one `<TAB><name><TAB><size>` line per extended attribute and one
-/// ` <n>: <entry>` line per ACL entry. Status 0 when every attribute is in
+/// ` <n>: <entry>` line per ACL entry. An attribute line counts only with exactly two tabs, a
+/// name exactly on the allowlist and a size of digits, with spaces around it allowed (`ls`
+/// right-aligns the size to the width of the file's own size column): a name with a
+/// tab in it has three tabs and is refused (C6R-02). Status 0 when every attribute is in
 /// [`XATTRS_NOT_REPRODUCED`] and there is at least one and no ACL entry (`HM_XATTRS` then
 /// holds the names, comma-separated); 1 otherwise, an empty listing included. Rendered
 /// into the scripts and run on its own by the registry tests with injected listings.
@@ -927,11 +930,21 @@ pub const XATTR_RULE: &str = r#"  hm_xattr_rule() {
         continue
       fi
       HM_XA_NAME=
+      HM_XA_SIZE=
       case "$HM_XA_LINE" in
         "$HM_XA_TAB"*"$HM_XA_TAB"*)
-          HM_XA_NAME=${HM_XA_LINE#"$HM_XA_TAB"}
-          HM_XA_NAME=${HM_XA_NAME%%"$HM_XA_TAB"*}
+          HM_XA_REST=${HM_XA_LINE#"$HM_XA_TAB"}
+          HM_XA_NAME=${HM_XA_REST%%"$HM_XA_TAB"*}
+          HM_XA_SIZE=${HM_XA_REST#*"$HM_XA_TAB"}
           ;;
+      esac
+      case "$HM_XA_SIZE" in
+        *"$HM_XA_TAB"*) HM_XA_NAME= ;;
+      esac
+      HM_XA_SIZE=${HM_XA_SIZE#"${HM_XA_SIZE%%[! ]*}"}
+      HM_XA_SIZE=${HM_XA_SIZE%"${HM_XA_SIZE##*[! ]}"}
+      case "$HM_XA_SIZE" in
+        ''|*[!0-9]*) HM_XA_NAME= ;;
       esac
       case "$HM_XA_NAME" in
 @@XATTR_CASES@@
@@ -948,9 +961,43 @@ HM_XA_EOF
   }
 "#;
 
+/// ⟨C6R-01, ruling 85⟩ `hm_dir_acl_seen LISTING`: `LISTING` is `ls -ld@e`'s output for one
+/// directory (BSD/macOS). Status 0 (an ACL is there, or cannot be ruled out) when the listing
+/// is empty or any line after the mode line is neither empty nor an extended-attribute line
+/// (one starting with a tab): macOS prints each ACL entry as ` <n>: <entry>`, and its `ls -l`
+/// shows `@` rather than `+` when the directory also has an extended attribute. Status 1
+/// otherwise. The directory's extended attributes themselves are not judged. Rendered into
+/// the scripts and run on its own by the registry tests with injected listings.
+#[doc(hidden)]
+pub const DIR_ACL_RULE: &str = r#"  hm_dir_acl_seen() {
+    if [ -z "$1" ]; then
+      return 0
+    fi
+    HM_DA_TAB=$(printf '\t')
+    HM_DA_FIRST=yes
+    HM_DA_SEEN=
+    while IFS= read -r HM_DA_LINE; do
+      if [ "$HM_DA_FIRST" = yes ]; then
+        HM_DA_FIRST=no
+        continue
+      fi
+      case "$HM_DA_LINE" in
+        ''|"$HM_DA_TAB"*) ;;
+        *) HM_DA_SEEN=yes ;;
+      esac
+    done <<HM_DA_EOF
+$1
+HM_DA_EOF
+    if [ -n "$HM_DA_SEEN" ]; then
+      return 0
+    fi
+    return 1
+  }
+"#;
+
 /// The directory, file and content reports and checks (`inspect`, `append`,
 /// `remove`). `hm_refuse` ends a mutating script; `inspect` keeps the first reason.
-const FILE_HELPERS: &str = r#"@@XATTR_RULE@@  hm_check_dir() {
+const FILE_HELPERS: &str = r#"@@XATTR_RULE@@@@DIR_ACL_RULE@@  hm_check_dir() {
     if hm_ls "$HM_DIR"; then
       hm_out dir present
       hm_out dir_mode "$HM_LS_MODE"
@@ -964,7 +1011,7 @@ const FILE_HELPERS: &str = r#"@@XATTR_RULE@@  hm_check_dir() {
       hm_refuse dir_unreadable
       return 0
     fi
-    hm_dir_rules
+    hm_dir_rules "$HM_DIR"
   }
   hm_dir_rules() {
     case "$HM_MODE10" in
@@ -978,6 +1025,8 @@ const FILE_HELPERS: &str = r#"@@XATTR_RULE@@  hm_check_dir() {
       ?????w????|????????w?) hm_refuse dir_writable_by_others ;;
     esac
     if [ "$HM_MODE_IND" = + ]; then
+      hm_refuse dir_acl
+    elif [ "$(uname -s 2>/dev/null)" = Darwin ] && hm_dir_acl_seen "$(ls -ld@e "$1" 2>/dev/null)"; then
       hm_refuse dir_acl
     fi
   }
@@ -998,7 +1047,7 @@ const FILE_HELPERS: &str = r#"@@XATTR_RULE@@  hm_check_dir() {
       hm_refuse dir_unreadable
       return 0
     fi
-    hm_dir_rules
+    hm_dir_rules .
     HM_REG="./$HM_NAME"
     HM_LOCK="./.hm-lock.$HM_NAME"
     HM_PRE="./.hm-pre.${HM_TOKEN-}"
@@ -1813,6 +1862,7 @@ pub mod test_form {
 fn expand(fragment: &str) -> String {
     fragment
         .replace("@@XATTR_RULE@@", &xattr_rule())
+        .replace("@@DIR_ACL_RULE@@", DIR_ACL_RULE)
         .replace("@@PROCSTAT@@", PROCSTAT_AWK)
         .replace("@@CLOCK@@", REMOTE_CLOCK_COMMAND)
 }
@@ -1908,6 +1958,11 @@ mod tests {
         let head = "-rw-------@ 1 501 20 6 Dec 16 06:20 ./authorized_keys\n";
         let prov = "\tcom.apple.provenance\t11 \n";
         assert_eq!(run(&format!("{head}{prov}")), "0|com.apple.provenance");
+        // `ls` pads the size to the file size column's width (a 173-byte file: "  7").
+        assert_eq!(
+            run(&format!("{head}\tcom.apple.provenance\t  7 \n")),
+            "0|com.apple.provenance"
+        );
         for (case, listing) in [
             (
                 "with quarantine",
@@ -1932,9 +1987,56 @@ mod tests {
             ),
             ("no attribute line", head.to_owned()),
             ("no listing", String::new()),
+            (
+                "a tab inside the name (C6R-02)",
+                format!("{head}\tcom.apple.provenance\tHIDDEN\t1\n"),
+            ),
+            (
+                "a size that is not a number (C6R-02)",
+                format!("{head}\tcom.apple.provenance\tx \n"),
+            ),
+            (
+                "no size (C6R-02)",
+                format!("{head}\tcom.apple.provenance\t \n"),
+            ),
         ] {
             assert_eq!(run(&listing), "1|", "{case}");
         }
+    }
+
+    /// ⟨C6R-01, ruling 85⟩ The directory ACL rule on injected `ls -ld@e` listings: an ACL
+    /// entry is seen whatever else the listing holds (the `@` indicator hides the `+`); a
+    /// listing of attributes alone, or none, has no ACL; an empty listing cannot rule one out.
+    #[cfg(unix)]
+    #[test]
+    fn the_directory_acl_rule_reads_the_entries() {
+        let run = |listing: &str| -> bool {
+            let program = format!("{DIR_ACL_RULE}hm_dir_acl_seen \"$1\"");
+            let out = std::process::Command::new("/bin/sh")
+                .args(["-c", &program, "sh", listing])
+                .output()
+                .unwrap();
+            match out.status.code() {
+                Some(0) => true,
+                Some(1) => false,
+                _ => panic!("{out:?}"),
+            }
+        };
+        let head = "drwx------@ 3 501 20 96 Dec 16 06:20 .\n";
+        let prov = "\tcom.apple.provenance\t11 \n";
+        let acl = " 0: group:everyone allow delete_child,add_file\n";
+        assert!(run(&format!("{head}{prov}{acl}")), "provenance and an ACL");
+        assert!(
+            run(&format!("drwx------+ 3 501 20 96 Dec 16 06:20 .\n{acl}")),
+            "ACL alone"
+        );
+        assert!(run(""), "no listing");
+        assert!(!run(&format!("{head}{prov}")), "provenance alone");
+        assert!(
+            !run(&format!("{head}{prov}\tcom.apple.quarantine\t21 \n")),
+            "two attributes"
+        );
+        assert!(!run("drwx------ 3 501 20 96 Dec 16 06:20 .\n"), "nothing");
     }
 
     #[test]

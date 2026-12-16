@@ -2358,6 +2358,19 @@ mod rows {
         clean(&r);
     }
 
+    /// ⟨C6R-04, C6R-01⟩ (macOS) Clears every ACL entry on `path` when dropped: on every exit
+    /// of the row, a failed assertion included, so no "deny delete" (which binds the owner)
+    /// or "allow" entry is left in scratch.
+    struct AclCleared<'a> {
+        t: &'a Target,
+        path: String,
+    }
+    impl Drop for AclCleared<'_> {
+        fn drop(&mut self) {
+            let _ = self.t.sh("chmod -N \"$1\"", &[&self.path]);
+        }
+    }
+
     /// ⟨C6 A2⟩ (macOS) Provenance with any other attribute, or with an ACL, is refused:
     /// the allowlist covers only attributes that carry no access or label meaning.
     pub fn provenance_with_another_attribute_or_an_acl_refused(t: &Target) {
@@ -2369,6 +2382,10 @@ mod rows {
         ] {
             let r = t.reg();
             r.seed(b"# both\n");
+            let _acl = AclCleared {
+                t,
+                path: r.path.clone(),
+            };
             t.sh_ok("xattr -w com.apple.provenance hm-test \"$1\"", &[&r.path]);
             t.sh_ok(cmd, &[&r.path]);
             assert!(t.mode(&r.path).ends_with('@'), "{other}");
@@ -2378,11 +2395,42 @@ mod rows {
             r.remove(&m, far(), b"# both\n", b"")
                 .refused("registry_acl_or_label");
             assert_eq!(r.bytes().unwrap(), b"# both\n", "{other}");
-            if other == "acl" {
-                t.sh_ok("chmod -N \"$1\"", &[&r.path]);
-            }
             clean(&r);
         }
+    }
+
+    /// ⟨C6R-01, ruling 85⟩ (macOS) A registry directory with an ACL is refused even when it
+    /// also carries an extended attribute, so that `ls -l` shows `@` and not `+`: the
+    /// directory rule reads `ls -ld@e`'s ACL entries. An entry letting another account add
+    /// and delete entries could otherwise replace `authorized_keys`.
+    pub fn directory_acl_behind_an_attribute_refused(t: &Target) {
+        let m = marker();
+        let r = t.reg();
+        r.seed(b"# dir\n");
+        let _acl = AclCleared {
+            t,
+            path: r.dir.clone(),
+        };
+        t.sh_ok("xattr -w com.apple.provenance hm-test \"$1\"", &[&r.dir]);
+        t.sh_ok(
+            "chmod +a 'everyone allow delete_child,add_file' \"$1\"",
+            &[&r.dir],
+        );
+        let mode = t.mode(&r.dir);
+        assert!(
+            mode.ends_with('@'),
+            "the attribute hides the ACL indicator: {mode}"
+        );
+        let file_mode = t.mode(&r.path);
+        assert!(
+            !file_mode.ends_with(['@', '+']),
+            "the file itself is plain: {file_mode}"
+        );
+        r.inspect(&m).refused("dir_acl");
+        r.append(&m, &line(&m), far()).refused("dir_acl");
+        r.remove(&m, far(), b"# dir\n", b"").refused("dir_acl");
+        assert_eq!(r.bytes().unwrap(), b"# dir\n");
+        clean(&r);
     }
 
     pub fn hardlinked_registry_refused(t: &Target) {
@@ -2406,6 +2454,12 @@ mod rows {
         let m = marker();
         let r = t.reg();
         r.seed(b"# acl\n");
+        // Drop the ACL on every exit, so the scratch can be removed ("deny delete" binds
+        // the owner); `chmod -N` is macOS's, and a no-op failure elsewhere is ignored.
+        let _acl = (!t.is_linux()).then(|| AclCleared {
+            t,
+            path: r.path.clone(),
+        });
         if t.is_linux() {
             t.sh_ok("setfacl -m u:2000:r \"$1\"", &[&r.path]);
         } else {
@@ -2428,10 +2482,6 @@ mod rows {
             .refused("registry_acl_or_label");
         assert_eq!(r.bytes().unwrap(), b"# acl\n");
         clean(&r);
-        // Drop the ACL, so the scratch can be removed ("deny delete" binds the owner).
-        if !t.is_linux() {
-            t.sh_ok("chmod -N \"$1\"", &[&r.path]);
-        }
     }
 
     pub fn foreign_owned_registry_refused(t: &Target) {
@@ -4310,6 +4360,8 @@ mod native_sh {
     rows_for!(native make; provenance_only_registry_is_rewritten);
     #[cfg(target_os = "macos")]
     rows_for!(native make; provenance_with_another_attribute_or_an_acl_refused);
+    #[cfg(target_os = "macos")]
+    rows_for!(native make; directory_acl_behind_an_attribute_refused);
     #[cfg(target_os = "macos")]
     rows_for!(native make; timestamp_boot_identity_difference_alone_never_proves_gone);
     #[cfg(target_os = "linux")]

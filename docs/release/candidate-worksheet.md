@@ -474,6 +474,12 @@ difference of characters was never on screen: a consent-display defect of blocki
 `34bd8f06`, so in the X+1 archives). It is fixed on `m09/int-main` at `87c4cad7` (the width is part of the key; two
 regression tests fail with the fix reverted) and goes into the next candidate. See §16's addendum and revision.
 
+**C6R-01, present in rc.1, fixed after it** (found 2026-12-16 by the C6 phase-A review; ruling 85). On macOS, the
+registry directory check refused an ACL only behind `ls`'s `+` indicator. A directory that also carries an extended
+attribute shows `@` instead, so an owner-only directory whose ACL let another account add and delete entries was
+accepted. It is fixed on `m09/c6` (the check reads `ls -ld@e`'s ACL entries; a native row fails with the fix reverted)
+and goes into the next candidate. §16 is unchanged.
+
 **Residuals from the W-RC1 reviews** (the orchestrator's rulings 25 and 26 of 2026-12-04 on the final re-check and the
 narrow check). None has a consent effect:
 - **R4, a Linux PTY master passes the TUI's foreground check** (LIM-253). `TIOCGPGRP` on a master returns the paired slave's

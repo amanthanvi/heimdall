@@ -232,11 +232,21 @@ hm_main() {
         continue
       fi
       HM_XA_NAME=
+      HM_XA_SIZE=
       case "$HM_XA_LINE" in
         "$HM_XA_TAB"*"$HM_XA_TAB"*)
-          HM_XA_NAME=${HM_XA_LINE#"$HM_XA_TAB"}
-          HM_XA_NAME=${HM_XA_NAME%%"$HM_XA_TAB"*}
+          HM_XA_REST=${HM_XA_LINE#"$HM_XA_TAB"}
+          HM_XA_NAME=${HM_XA_REST%%"$HM_XA_TAB"*}
+          HM_XA_SIZE=${HM_XA_REST#*"$HM_XA_TAB"}
           ;;
+      esac
+      case "$HM_XA_SIZE" in
+        *"$HM_XA_TAB"*) HM_XA_NAME= ;;
+      esac
+      HM_XA_SIZE=${HM_XA_SIZE#"${HM_XA_SIZE%%[! ]*}"}
+      HM_XA_SIZE=${HM_XA_SIZE%"${HM_XA_SIZE##*[! ]}"}
+      case "$HM_XA_SIZE" in
+        ''|*[!0-9]*) HM_XA_NAME= ;;
       esac
       case "$HM_XA_NAME" in
         com.apple.provenance) HM_XATTRS=${HM_XATTRS:+$HM_XATTRS,}com.apple.provenance ;;
@@ -250,6 +260,30 @@ HM_XA_EOF
       return 1
     fi
     return 0
+  }
+  hm_dir_acl_seen() {
+    if [ -z "$1" ]; then
+      return 0
+    fi
+    HM_DA_TAB=$(printf '\t')
+    HM_DA_FIRST=yes
+    HM_DA_SEEN=
+    while IFS= read -r HM_DA_LINE; do
+      if [ "$HM_DA_FIRST" = yes ]; then
+        HM_DA_FIRST=no
+        continue
+      fi
+      case "$HM_DA_LINE" in
+        ''|"$HM_DA_TAB"*) ;;
+        *) HM_DA_SEEN=yes ;;
+      esac
+    done <<HM_DA_EOF
+$1
+HM_DA_EOF
+    if [ -n "$HM_DA_SEEN" ]; then
+      return 0
+    fi
+    return 1
   }
   hm_check_dir() {
     if hm_ls "$HM_DIR"; then
@@ -265,7 +299,7 @@ HM_XA_EOF
       hm_refuse dir_unreadable
       return 0
     fi
-    hm_dir_rules
+    hm_dir_rules "$HM_DIR"
   }
   hm_dir_rules() {
     case "$HM_MODE10" in
@@ -279,6 +313,8 @@ HM_XA_EOF
       ?????w????|????????w?) hm_refuse dir_writable_by_others ;;
     esac
     if [ "$HM_MODE_IND" = + ]; then
+      hm_refuse dir_acl
+    elif [ "$(uname -s 2>/dev/null)" = Darwin ] && hm_dir_acl_seen "$(ls -ld@e "$1" 2>/dev/null)"; then
       hm_refuse dir_acl
     fi
   }
@@ -299,7 +335,7 @@ HM_XA_EOF
       hm_refuse dir_unreadable
       return 0
     fi
-    hm_dir_rules
+    hm_dir_rules .
     HM_REG="./$HM_NAME"
     HM_LOCK="./.hm-lock.$HM_NAME"
     HM_PRE="./.hm-pre.${HM_TOKEN-}"

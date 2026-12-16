@@ -478,6 +478,13 @@
    ],
    "rationale": "#[cfg(unix)] (crates/registry/src/script.rs; C6 A2): the test runs the registry script's xattr rule under this host's /bin/sh, which Windows lacks; the scripts run only on Unix runners (m03-plan §4.2)"
   },
+  "heimdall_registry-unit::script::tests::the_directory_acl_rule_reads_the_entries": {
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "rationale": "#[cfg(unix)] (crates/registry/src/script.rs; C6R-01, ruling 85): the test runs the registry script's directory ACL rule under this host's /bin/sh, which Windows lacks; the scripts run only on Unix runners (m03-plan §4.2)"
+  },
   "heimdall_runtime-unit::paired_lines::tests::an_unmarked_copy_hold_names_the_file_not_the_line": {
    "platforms": [
     "macos",

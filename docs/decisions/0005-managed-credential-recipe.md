@@ -143,8 +143,12 @@ cert-authority,principals="hm:<destination-id>:<account>" <K_ca public key> heim
     attributes, and the removal's HM1 output (`xattrs_not_reproduced`) names them, which the
     operation's journal keeps. Any ACL is still refused (decided on `ls -ld@e`'s entries, since
     macOS `ls -l` shows `@` before `+`), and so is any other attribute name (for example
-    `com.apple.quarantine`, `com.apple.macl`, `com.apple.ResourceFork` or `security.*`). Linux
-    indicators are unchanged.
+    `com.apple.quarantine`, `com.apple.macl`, `com.apple.ResourceFork` or `security.*`). An
+    attribute line counts only in `ls`'s exact form, a tab, the name, a tab and the size (ruling
+    85, C6R-02). The same ACL rule covers the registry directory (ruling 85, C6R-01): on macOS
+    the directory check reads `ls -ld@e`'s ACL entries whatever the indicator, so an ACL behind
+    an `@` is refused like one behind a `+`. The directory's extended attributes themselves are
+    not judged, as before. Linux indicators are unchanged.
   - **Disclosed limitation:** an administrator write that lands between the final check and the
     rename is lost. The window is the gap between two system calls in one remote command [I], not
     zero. Removal cannot detect such a loss afterwards.
