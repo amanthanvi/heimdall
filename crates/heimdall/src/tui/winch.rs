@@ -122,6 +122,14 @@ pub(crate) fn prepare_process() -> io::Result<()> {
     Ok(())
 }
 
+/// ⟨W-INT.1⟩ WINT-R03: whether [`prepare_process`] put the TUI's blocked set in place.
+/// `tui::run` refuses without it, so a TUI never runs on a mask it did not set, whatever
+/// `cli::opens_tui` decided before the command thread started.
+#[cfg(unix)]
+pub(crate) fn prepared() -> bool {
+    BLOCKED.get().is_some()
+}
+
 /// A runtime launched by the TUI must not inherit its private mask: unblock both signals in
 /// the child only, before `exec`. Unblocking the worker's thread around the spawn could
 /// collect a pending resize before the main loop sees it. Does nothing outside a TUI

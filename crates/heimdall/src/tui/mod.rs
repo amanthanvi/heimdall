@@ -382,6 +382,16 @@ pub(crate) fn run(config: TuiConfig) -> ExitCode {
             "the TUI is interactive; --non-interactive cannot be honoured",
         );
     }
+    // ⟨W-INT.1⟩ WINT-R03: the signal mask is set in `main` before any thread exists, when
+    // `cli::opens_tui` says the TUI will run. If `dispatch` reached the TUI anyway, its
+    // resizes could be taken by another thread: refuse, before any thread or terminal change.
+    #[cfg(unix)]
+    if !winch::prepared() {
+        output::diagnostic(
+            "heimdall: the TUI's terminal signals were not prepared before it started",
+        );
+        return ExitCode::Internal;
+    }
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         return usage(ctx, "the TUI needs a terminal on stdin and stdout");
     }
@@ -937,6 +947,27 @@ fn connect(alias: &str, pinned_client: Option<&std::path::Path>) -> std::io::Res
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    /// ⟨W-INT.1⟩ WINT-R03: no test in this process runs `winch::prepare_process`, so the
+    /// TUI's blocked set is not in place and `run` refuses before it checks the terminal,
+    /// starts its worker or touches the terminal.
+    #[cfg(unix)]
+    #[test]
+    fn run_refuses_without_the_prepared_signal_mask() {
+        assert!(!winch::prepared());
+        let ctx = Ctx {
+            json: false,
+            non_interactive: false,
+            home: None,
+            stdin_tty: true,
+            request_epoch: None,
+        };
+        let config = TuiConfig {
+            ctx,
+            no_color: true,
+        };
+        assert_eq!(run(config), ExitCode::Internal);
+    }
 
     #[test]
     fn connect_takes_only_an_alias() {
