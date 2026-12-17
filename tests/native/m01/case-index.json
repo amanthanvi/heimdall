@@ -218,7 +218,7 @@
           "revocation::tests::r1319_a_cleanup_intent_round_trips"
         ],
         "heimdall_app-unit": [
-          "operations::tests::remote_views_combine_whatever_the_record_order",
+          "operations::access_views::tests::remote_views_combine_whatever_the_record_order",
           "operations::tests::applied_effect_is_the_latest_attempt_and_whether_it_was_confirmed",
           "operations::tests::an_applied_effect_rearms_a_covering_record_at_most_once_per_effect",
           "operations::tests::r1318_4_one_grants_rearm_never_bounds_another_grants_effect",
