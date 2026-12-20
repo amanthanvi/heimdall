@@ -130,3 +130,11 @@ at the records head, exit 0: A29, A31, A33 and the exit record `blocked`, `m08-c
 From P to T2 the only change to an executable input is `crates/domain/src/claims.rs`: 19 `record_commit` values, 19
 min/max version pairs moved from rc.1 to rc.2, and 5 `os_floor` values (65 lines changed each way). `--write` now
 records A07 and A23 at T2 from T2's own runs.
+
+## The audit refresh (after X 3 of 3)
+
+X 3 of 3 `5af44036` wrote the rc.2 release notes and their claim-audit rows. `--write` was then run again on the clean tree at
+`5af44036`, exit 0, so that the exit record embeds the claim audit as it stands at X's final head. The only change to any
+record is `m08-exit-claims.json`'s `observed_result.claim_audit` and `claim_audit_gate`: 306 sentences (291 before),
+327 rows not mapped (0 `template`), 0 check problems (2 before: the release-artifacts and claims records not yet at
+T2). The rows, statuses and every other field are unchanged, and `validate-records.py` exits 0.

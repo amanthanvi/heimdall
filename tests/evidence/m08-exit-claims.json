@@ -16302,12 +16302,12 @@
         "docs/release-notes/v1-candidate.md",
         "docs/release-notes/m03-macos-ca-key-access.md"
       ],
-      "sentences": 291,
+      "sentences": 306,
       "sentences_by_kind": {
         "pointer": 12,
-        "behaviour": 120,
-        "decision": 13,
-        "limit": 111,
+        "behaviour": 136,
+        "decision": 15,
+        "limit": 108,
         "openssh": 4,
         "procedure": 31
       },
@@ -17187,7 +17187,7 @@
           "state": "intended"
         },
         {
-          "id": "RN-021",
+          "id": "RN-063",
           "state": "intended"
         },
         {
@@ -17199,7 +17199,7 @@
           "state": "intended"
         },
         {
-          "id": "RN-024",
+          "id": "RN-064",
           "state": "intended"
         },
         {
@@ -17208,6 +17208,34 @@
         },
         {
           "id": "RN-006",
+          "state": "intended"
+        },
+        {
+          "id": "RN-065",
+          "state": "intended"
+        },
+        {
+          "id": "RN-066",
+          "state": "intended"
+        },
+        {
+          "id": "RN-067",
+          "state": "intended"
+        },
+        {
+          "id": "RN-068",
+          "state": "intended"
+        },
+        {
+          "id": "RN-069",
+          "state": "intended"
+        },
+        {
+          "id": "RN-070",
+          "state": "intended"
+        },
+        {
+          "id": "RN-071",
           "state": "intended"
         },
         {
@@ -17255,7 +17283,11 @@
           "state": "intended"
         },
         {
-          "id": "RN-033",
+          "id": "RN-072",
+          "state": "intended"
+        },
+        {
+          "id": "RN-073",
           "state": "intended"
         },
         {
@@ -17271,19 +17303,27 @@
           "state": "intended"
         },
         {
-          "id": "RN-037",
+          "id": "RN-074",
           "state": "intended"
         },
         {
-          "id": "RN-060",
+          "id": "RN-075",
           "state": "intended"
         },
         {
-          "id": "RN-039",
+          "id": "RN-076",
           "state": "intended"
         },
         {
-          "id": "RN-061",
+          "id": "RN-077",
+          "state": "intended"
+        },
+        {
+          "id": "RN-078",
+          "state": "intended"
+        },
+        {
+          "id": "RN-079",
           "state": "intended"
         },
         {
@@ -17291,19 +17331,15 @@
           "state": "intended"
         },
         {
-          "id": "RN-042",
+          "id": "RN-080",
           "state": "intended"
         },
         {
-          "id": "RN-043",
+          "id": "RN-081",
           "state": "intended"
         },
         {
-          "id": "RN-062",
-          "state": "intended"
-        },
-        {
-          "id": "RN-044",
+          "id": "RN-082",
           "state": "intended"
         },
         {
@@ -17311,19 +17347,43 @@
           "state": "intended"
         },
         {
-          "id": "RN-045",
+          "id": "RN-083",
           "state": "intended"
         },
         {
-          "id": "RN-046",
+          "id": "RN-084",
           "state": "intended"
         },
         {
-          "id": "RN-047",
+          "id": "RN-085",
           "state": "intended"
         },
         {
-          "id": "RN-048",
+          "id": "RN-086",
+          "state": "intended"
+        },
+        {
+          "id": "RN-087",
+          "state": "intended"
+        },
+        {
+          "id": "RN-088",
+          "state": "intended"
+        },
+        {
+          "id": "RN-089",
+          "state": "intended"
+        },
+        {
+          "id": "RN-090",
+          "state": "intended"
+        },
+        {
+          "id": "RN-091",
+          "state": "intended"
+        },
+        {
+          "id": "RN-092",
           "state": "intended"
         },
         {
@@ -17563,10 +17623,7 @@
           "state": "intended"
         }
       ],
-      "check_problems": [
-        "tests/evidence/m08-claims-a07-a23.json: build_commit 4f907f8046ae4686ca075a2ae82d67a86b549e64 is not the candidate 89ac7ffc23052fd560471ab88340e43fc613a676",
-        "tests/evidence/m08-exit-claims.json: build_commit 34bd8f061f64fccc4d158eafaee02a196c829e66 is not the candidate 89ac7ffc23052fd560471ab88340e43fc613a676"
-      ]
+      "check_problems": []
     },
     "gate_ledger": [
       {
@@ -17618,7 +17675,7 @@
         "open": "A G09 question none of the three answers is recorded as open, not closed by the ruling; none is recorded at phase B"
       }
     ],
-    "claim_audit_gate": "312 audit row(s) not mapped and 2 check problem(s) at this build: the exit record stays below verified until each is mapped, narrowed or removed"
+    "claim_audit_gate": "327 audit row(s) not mapped and 0 check problem(s) at this build: the exit record stays below verified until each is mapped, narrowed or removed"
   },
   "evidence_paths": [
     "tests/native/m08/case-index.json",
