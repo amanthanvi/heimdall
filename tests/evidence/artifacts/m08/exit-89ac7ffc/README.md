@@ -86,7 +86,7 @@ console.
   drift T2..H `tools/benchmarks/m08/Dockerfile.secret-service` only, per each bundle's `run-commit.txt`);
 - fuzz: `../../m08-fuzz/c6-t2/` (run commit H, build `c527f0ece3d2f478`; registry_hm1 and registry_script met the
   stopping rule, sshconf_eval reached the ceiling as a residual, 21 targets ran 1,800 s from seeds; 0 findings,
-  0 artifacts), `m08-fuzz-campaign.json` (`in_progress`; its status is open for the orchestrator);
+  0 artifacts), `m08-fuzz-campaign.json` (`verified`, ruling 115: ruling 87's no-corpus case applied);
 - A32: `../../m09-t02/t2-89ac7ffc/`, `m09-a32-llm-harness-metrics.json` (rulings 89, 90, 99).
 
 ## The write
