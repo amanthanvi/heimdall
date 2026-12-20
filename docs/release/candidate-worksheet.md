@@ -242,7 +242,7 @@ new test (ruling 89).
 **Every review of this release was done by AI models** (independent model reviews and orchestrator checks). **No human
 third-party review took place.**
 - **The C6 review** (ruling 85): C6R-01 (blocking, pre-existing in rc.1), C6R-02 and C6R-04 fixed in `8a1ac172`; C6R-03
-  in `4f907f80`. <<X: the C6 re-check's record and any open finding>>.
+  in `4f907f80`. The scoped re-check (Grok 4.7 xhigh over `30a3b0c3..4f907f80`, ruling 86; `tests/evidence/artifacts/review-c6/RECHECK.md`, the review in `REVIEW.md`) closed C6R-01..04 with evidence (native rows and golden reproductions run) and found nothing new: open blocking 0. The wave's single review cycle is complete (ADR-0009).
 - **M09-T02, A32's LLM-harness metrics:** `tests/evidence/m09-a32-llm-harness-metrics.json`, **`in_progress` at T2**
   (rulings 90, 99 and 103; lowest-row rule). The scripted baseline (smoke-t) passed 7 of 7. The Antigravity lane
   (ruling 99) passed 7 of 7, audit and checker clean. The Codex CLI lane is `invalid`, not closed (ruling 90).
