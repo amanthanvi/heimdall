@@ -1,0 +1,14 @@
+start: dwm_ws_mb=419.4 owner_cpu_pct=4 cm=178 heimdall_like=0 cfree_gb=246.9 hkcu_heimdalltest=False
+s0t-download-start: dwm_ws_mb=418.6 owner_cpu_pct=2 cm=178 heimdall_like=0 cfree_gb=246.9 hkcu_heimdalltest=False
+s0t-download-end: dwm_ws_mb=418.6 owner_cpu_pct=2 cm=178 heimdall_like=0 cfree_gb=246.9 hkcu_heimdalltest=False
+s0t-rustup-init-start: dwm_ws_mb=418.6 owner_cpu_pct=2 cm=178 heimdall_like=0 cfree_gb=246.9 hkcu_heimdalltest=False
+s0t-rustup-init-end: dwm_ws_mb=418.6 owner_cpu_pct=4 cm=178 heimdall_like=0 cfree_gb=246.3 hkcu_heimdalltest=False
+s0t-rustc-version-start: dwm_ws_mb=418.6 owner_cpu_pct=3 cm=178 heimdall_like=0 cfree_gb=246.3 hkcu_heimdalltest=False
+s0t-rustc-version-end: dwm_ws_mb=418.6 owner_cpu_pct=2 cm=178 heimdall_like=0 cfree_gb=246.2 hkcu_heimdalltest=False
+s2a-start: dwm_ws_mb=418.6 owner_cpu_pct=9 cm=178 heimdall_like=0 cfree_gb=246.2 hkcu_heimdalltest=False
+s2a-end: dwm_ws_mb=418.6 owner_cpu_pct=7 cm=178 heimdall_like=0 cfree_gb=245.9 hkcu_heimdalltest=False
+s2c-start: dwm_ws_mb=418.6 owner_cpu_pct=3 cm=178 heimdall_like=0 cfree_gb=245.9 hkcu_heimdalltest=False
+s2c-end: dwm_ws_mb=418.6 owner_cpu_pct=3 cm=178 heimdall_like=0 cfree_gb=244.9 hkcu_heimdalltest=False
+s2e-start: dwm_ws_mb=418.6 owner_cpu_pct=8 cm=178 heimdall_like=0 cfree_gb=244.9 hkcu_heimdalltest=False
+s2e-end: dwm_ws_mb=418.6 owner_cpu_pct=1 cm=178 heimdall_like=0 cfree_gb=244.9 hkcu_heimdalltest=False
+end: dwm_ws_mb=418.6 owner_cpu_pct=2 cm=178 heimdall_like=0 cfree_gb=244.8 hkcu_heimdalltest=False

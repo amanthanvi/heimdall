@@ -1,0 +1,25 @@
+provenance: x86_64-unknown-linux-gnu: no test-only crate in the release graph (13 reach the debug graph only through the test kit)
+provenance: x86_64-unknown-linux-gnu: no iroh feature requested and no iroh crate in the selected graph
+== build-release: x86_64-unknown-linux-gnu at 3d1f34261830 (tree clean: yes)
+   Compiling libsqlite3-sys v0.39.1
+   Compiling rusqlite v0.41.1
+   Compiling heimdall-store v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/store)
+   Compiling heimdall-app v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/app)
+   Compiling heimdall-localenv v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/localenv)
+   Compiling heimdall-credential v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/credential)
+   Compiling heimdall-remote v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/remote)
+   Compiling heimdall-issuer v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/issuer)
+   Compiling heimdall-wsl v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/wsl)
+   Compiling heimdall-adapters v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/adapters)
+   Compiling heimdall-enroll v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/enroll)
+   Compiling heimdall-launch v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/launch)
+   Compiling heimdall-runtime v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/runtime)
+   Compiling heimdall v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/heimdall)
+    Finished `release` profile [optimized] target(s) in 2m 21s
+provenance: staged the executable the build reported (sha256 4644616346c6…)
+provenance: sbom for x86_64-unknown-linux-gnu: 261 components; 18 removed as unselected; compiled set checked: yes
+verify_artifact: PASS (0 failure(s))
+verify_artifact: PASS (0 failure(s))
+== archive: target/release-artifacts/heimdall-1.0.0-rc.2-x86_64-unknown-linux-gnu.tar.gz
+== sha256:  ba3c9825fc281b2e86c3dd96d38f8cd353b7ada65d3f453f32ef3fc5c1e8f3a1
+== index:   target/release-artifacts/SHA256SUMS (external; commit it, never pack it)

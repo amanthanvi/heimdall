@@ -53,7 +53,7 @@ afterwards.
 | `x86_64-unknown-linux-gnu` | 14:50:22Z to 14:57:08Z | **identical**: both `a14b9762…caeff` (12,649,309 bytes), both builds exit 0; the tool's record (`rebuild/`) says `verified` |
 | `aarch64-unknown-linux-gnu` | 14:57:08Z to 15:04:11Z | **identical**: both `92545920…36ce` (12,394,247 bytes), exit 0 and 0; `verified` |
 | `aarch64-apple-darwin` | 15:04:11Z to 15:10:31Z | **identical**: both `1e289fe0…2624` (10,683,865 bytes), exit 0 and 0; `verified` |
-| `x86_64-pc-windows-msvc` | not run on the Mac | <<X+1: whether the PC's X+1 zip reproduces `windows_exe_t2` `2d0b9895…` (two independent builds of T2's inputs)>>. C3's two-checkout comparison (`../m08-archives-c3/windows-job81/`) is history only. |
+| `x86_64-pc-windows-msvc` | not run on the Mac | **reproduced**: the PC's X+1 zip (job C6-X1, ruling 123) holds `heimdall.exe` `2d0b9895…` and the helper `46446163…`, equal to `windows_exe_t2` (two independent builds of T2's inputs; `../m08-archives-x1-3d1f3426/README.md`). C3's two-checkout comparison (`../m08-archives-c3/windows-job81/`) is history only. |
 
 Each rebuild also equals T2's rehearsal archive in `SHA256SUMS` above. That is a separate statement, not the pass
 condition.

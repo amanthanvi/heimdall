@@ -1,0 +1,8 @@
+== start 2026-12-20T09:45:06Z at 3d1f34261830984dbc861bfbdb21527b4ad47317 load { 1.65 1.97 2.44 } free 508958268KiB
+== rebuild x86_64-unknown-linux-gnu start 2026-12-20T09:53:08Z load { 2.69 2.38 2.46 }
+== rebuild x86_64-unknown-linux-gnu exit 0 2026-12-20T09:59:11Z
+== rebuild aarch64-unknown-linux-gnu start 2026-12-20T09:59:11Z load { 2.42 2.53 2.51 }
+== rebuild aarch64-unknown-linux-gnu exit 0 2026-12-20T10:05:34Z
+== rebuild aarch64-apple-darwin start 2026-12-20T10:05:34Z load { 2.16 2.32 2.43 }
+== rebuild aarch64-apple-darwin exit 0 2026-12-20T10:11:18Z
+== end 2026-12-20T10:11:18Z verify 0 rebuild 0

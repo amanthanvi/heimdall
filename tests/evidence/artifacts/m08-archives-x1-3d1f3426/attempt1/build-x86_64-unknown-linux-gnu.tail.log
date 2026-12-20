@@ -1,0 +1,8 @@
+   Compiling heimdall-support v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/support)
+   Compiling heimdall v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/heimdall)
+    Finished `release` profile [optimized] target(s) in 2m 38s
+provenance: staged the executable the build reported (sha256 4644616346c6…)
+provenance: sbom for x86_64-unknown-linux-gnu: 261 components; 18 removed as unselected; compiled set checked: yes
+FAIL the build commit 02a452d9034dfb3d58a5ba0d14e7c7e3cc7b2f2f changes more than the matrix slot (tools/packaging/compatibility-matrix.md) since its first parent
+verify_artifact: FAIL (1 failure(s))
+build-release: the staged tree failed verification; no archive written

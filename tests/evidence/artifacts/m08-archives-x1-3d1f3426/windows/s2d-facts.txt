@@ -1,0 +1,14 @@
+zip sha256=0caa81a05b12c6435990372319f3852c307b3562829872fa32399f13c23b9616 size=25194265
+SHA256SUMS line: 0caa81a05b12c6435990372319f3852c307b3562829872fa32399f13c23b9616  heimdall-1.0.0-rc.2-x86_64-pc-windows-msvc.zip
+SHA256SUMS zip line equals zip sha256=True
+heimdall-1.0.0-rc.2-x86_64-pc-windows-msvc.build-record.json sha256=234d40b32d7933da65028604f5bbd93884f6822ce68623c096dcae3aadb06af5 size=2036
+heimdall-1.0.0-rc.2-x86_64-pc-windows-msvc.cdx.json sha256=9d5251d8e0aff3b25b3e1ce8b8f59374871adbf22c5b65c173ced24d9601993f size=154630
+record commit=3d1f34261830984dbc861bfbdb21527b4ad47317 is_X+1=True
+record tested_commit=89ac7ffc23052fd560471ab88340e43fc613a676 is_T2=True
+record tree_clean=True
+record output path=heimdall.exe sha256=2d0b9895ac2ada34d10b3659384e97a0082768e2667824c91e73b7326690790e
+record output path=linux-x86_64/heimdall sha256=4644616346c610e607fbd7ddefce3c062e8507c55388f485b5692e524bb5a4b1
+helper receipt sha256=4644616346c610e607fbd7ddefce3c062e8507c55388f485b5692e524bb5a4b1 archive_sha256=ba3c9825fc281b2e86c3dd96d38f8cd353b7ada65d3f453f32ef3fc5c1e8f3a1 archive_matches_staged=True
+helper receipt (compact)={"archive_sha256":"ba3c9825fc281b2e86c3dd96d38f8cd353b7ada65d3f453f32ef3fc5c1e8f3a1","commit":"3d1f34261830984dbc861bfbdb21527b4ad47317","features":"--no-default-features","sha256":"4644616346c610e607fbd7ddefce3c062e8507c55388f485b5692e524bb5a4b1","target":"x86_64-unknown-linux-gnu"}
+executables_equal_t=True
+check_B=True

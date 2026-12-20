@@ -1,0 +1,43 @@
+{
+  "artifact_digest": "ccff991158196b6ebb9cc8fd3696c2c0e7a4261edc502aee85df8a7fbb8220f0",
+  "build_commit": "3d1f34261830984dbc861bfbdb21527b4ad47317",
+  "case_id": "M08-U4b-same-host-rebuild",
+  "commands_or_harness": "tools/packaging/rebuild-compare.sh via tools/packaging/build-release.sh",
+  "environment": {
+    "architecture": "arm64",
+    "os": "Darwin",
+    "os_release": "27.2.1",
+    "target": "aarch64-apple-darwin"
+  },
+  "evidence_paths": [
+    "target/rebuild-compare/aarch64-apple-darwin-3d1f34261830984dbc861bfbdb21527b4ad47317.json"
+  ],
+  "limitations": [
+    "Two checkout paths on one host",
+    "Static archive comparison; no release executable ran"
+  ],
+  "observed_result": {
+    "archive": "heimdall-1.0.0-rc.2-aarch64-apple-darwin.tar.gz",
+    "archive_bytes": [
+      10685444,
+      10685444
+    ],
+    "build_exits": [
+      0,
+      0
+    ],
+    "finished_at": "2026-12-20T10:11:13+00:00",
+    "identical": true,
+    "result": "pass",
+    "sha256": [
+      "ccff991158196b6ebb9cc8fd3696c2c0e7a4261edc502aee85df8a7fbb8220f0",
+      "ccff991158196b6ebb9cc8fd3696c2c0e7a4261edc502aee85df8a7fbb8220f0"
+    ]
+  },
+  "provider_versions": [],
+  "requirement_ids": [
+    "R-DI-05"
+  ],
+  "started_at": "2026-12-20T10:05:34Z",
+  "status": "verified"
+}

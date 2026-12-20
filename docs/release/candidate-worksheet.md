@@ -1,8 +1,7 @@
 # Candidate worksheet: Heimdall 1.0.0-rc.2
 
 plan §10.3; m08-plan §2 U8 and §12. **Written at X for the C6 candidate (2026-12-20).** M09-T04 audits this worksheet
-against the requirements and cases, and M09-T05 records the decision. The decision field at the end stays empty.
-Nothing here decides go, preview-only or no-go.
+against the requirements and cases, and M09-T05 records the decision. **The decision is in §16, recorded at X+2 (ruling 125).**
 
 **The commits.**
 - Tested commit T2: `89ac7ffc23052fd560471ab88340e43fc613a676` (1.0.0-rc.2; every T2 record's `build_commit`).
@@ -12,7 +11,9 @@ Nothing here decides go, preview-only or no-go.
   artifacts), the records step `6f5795b815bad5eba6d229dff09c8612a6e287ee` (`claims_table` at `c04eba8e`, exit 0; the
   exit record's `records_commit`), X 2 of 2 `1c6c193bdcb92518d0113a790fc04f5b6ad9295f` (`fill-run-facts`, `--write`, the
   draft matrix slot), then X 3 of 3 (these release notes, their claim-audit rows and this worksheet).
-- Archive commit X+1: <<X+1>> (`matrix.py --write --candidate 89ac7ffc…` only).
+- Archive commit X+1: `3d1f34261830984dbc861bfbdb21527b4ad47317` (`matrix.py --write --candidate 89ac7ffc…` only), the
+  child of X+1a `20049118b2d1b97c1d752b09d991b33c4fa0d745` (records only: X's draft slot restored on top of the
+  superseded build attempt `02a452d9`, which carried the C6 review records with the slot; ruling 121, §13).
 - The order: P → P+1 → T2 → X → X+1 (ruling 84). Harness commits on top of T2, none on check A's executable-input list:
   H `fda98c542fd9f84605ab4719f8b5d3903bb559bf` (ruling 94: `tools/benchmarks/m08/Dockerfile.secret-service` only), H2
   `029320645b6687c7d0f71103d7c3730a6e58d9df` (ruling 105: `tests/native/m08/case-index.json:221` only) and H3 `dc0380bb`
@@ -35,7 +36,7 @@ supplementary, pre-candidate, and it sets nothing.
 |---|---|---|
 | Version | `1.0.0-rc.2` | A0 `802f8970` (ruling 79); T2's build records name `1.0.0-rc.2` (`m08-release-artifacts.json`) |
 | Tested commit | `89ac7ffc` | T2, the records' `build_commit` |
-| Archive commit | <<X+1>> | X+1 |
+| Archive commit | `3d1f3426` | X+1 `3d1f34261830984dbc861bfbdb21527b4ad47317`, X+1a `20049118`'s child, made by `matrix.py --write --candidate 89ac7ffc…` only (rulings 103(3) and 121): `git diff --name-only 20049118 3d1f3426` is exactly `tools/packaging/compatibility-matrix.md`; `matrix.py --check` exit 0 (81 rows, candidate); `check.sh` at X+1 exit 0 (2026-12-20 10:11:51Z–10:41:01Z). X+1a restores X `70ac770b`'s draft slot on top of `02a452d9`, a superseded build attempt that changed the slot and three record files (§13); check A from T2 to X+1a: 0 executable inputs. The candidate archives are built from X+1 (§2) |
 | Date | 2026-12-16 to 2026-12-20 (T2's runs) | `m08-release-artifacts.json` `started_at` 2026-12-16T15:19:59Z (the first Mac build); `m08-exit-claims.json` 2026-12-16T15:21:01Z (the devbox run); the soak's end 2026-12-20T07:29:32Z (`soak-c6-89ac7ffc/docker-inspect.txt`) |
 | Stable or a named preview | not decided here | M09-T05 (m08-plan §7.6) |
 
@@ -47,7 +48,23 @@ C6R-02, C6R-04) and `4f907f80` (C6R-03), P+1 `58ffa1eb`, T2 `89ac7ffc`. WINT-R01
 
 ## 2. Build digests
 
-**The candidate archives:** <<X+1: `m08-release-artifacts.json` and the final `SHA256SUMS`>>.
+**The candidate archives at X+1** (rulings 103(3), 121 and 123; `tests/evidence/m08-release-artifacts.json`
+`candidate_archives_x1`, its `artifact_digest` now the final index; `tests/evidence/artifacts/m08-archives-x1-3d1f3426/README.md`).
+These are the release's; the T2 builds below are X's.
+
+| Target | Built on | Archive sha256 (bytes) | Executables (equal to T2's: check B) |
+|---|---|---|---|
+| `aarch64-apple-darwin` | the Mac, `build-release.sh --candidate` | `ccff9911…` (10,685,444) | `48c063f0…` |
+| `x86_64-unknown-linux-gnu` | the Mac, `--candidate` (zig) | `ba3c9825…` (12,651,139) | `46446163…` |
+| `aarch64-unknown-linux-gnu` | the Mac, `--candidate` (zig) | `7dc8b9f0…` (12,395,972) | `2be4262a…` |
+| `x86_64-pc-windows-msvc` | the PC, job C6-X1 s2c, `build-release.ps1 -Candidate` | `0caa81a0…` (25,194,265) | `heimdall.exe` `2d0b9895…`; the WSL helper `46446163…` |
+| `SHA256SUMS` | the release's external index: 4 archives, 4 build records, 4 SBOMs | `fe4341a5…` | unsigned (B16) |
+
+- Each build record names commit X+1, `tested_commit` T2 and `tree_clean` true.
+- `verify_artifact.py --candidate --index <the final SHA256SUMS>`, run on the Mac from the clean X+1 worktree: exit 0
+  for all four. Each build's own two verifies also passed, and the Windows zip passed against the PC's own index.
+- `rebuild-compare --candidate` at X+1: the three Mac targets are `verified` (identical from two clean checkouts).
+- PC job C6-X1 ran no test and started no `heimdall.exe`; every step exited 0, and its scans were 0.
 
 **The T2 builds at X** (`m08-release-artifacts.json`; `tests/evidence/artifacts/m08-archives-t2-89ac7ffc/`):
 
@@ -60,13 +77,14 @@ C6R-02, C6R-04) and `4f907f80` (C6R-03), P+1 `58ffa1eb`, T2 `89ac7ffc`. WINT-R01
 
 - Each archive holds `LICENSE`, `SECURITY.md`, `THIRD-PARTY-NOTICES.txt`, its build record and a CycloneDX SBOM equal to
   its sidecar (the record's `license_and_security_packaged` and `packed_sbom_equals_sidecar`).
-- `artifact_digest` at X is the Mac T2 index's sha256, `2bd422e4…`; X+1 replaces it with the X+1 index, as C5's
-  `b4e0cda6` did.
+- `artifact_digest` at X was the Mac T2 index's sha256, `2bd422e4…`; X+2 replaced it with the final X+1 index
+  `fe4341a5…`, as C5's `b4e0cda6` did.
 - Each build record names commit T2; its `tested_commit` field reads `34bd8f06`, rc.1's T, because the field is set from
   the last committed records (ruling 102).
 - **Reproducibility at T2** (rulings 106 and 107): `rebuild-compare.sh` on the three Mac targets, 2026-12-17
   14:50:22Z–15:10:31Z, each identical across two checkout paths and equal to the T2 archive. The Windows zip's
-  reproduction is the PC's X+1 zip reproducing `2d0b9895…` (<<X+1: the PC X+1 zip>>).
+  reproduction is the PC's X+1 zip reproducing `2d0b9895…`: **reproduced** (PC job C6-X1, ruling 123; its
+  `heimdall.exe` is `2d0b9895…` and its helper `46446163…`, equal to PC job C6-T's T2 build; R-DI-05).
 
 ## 3. Stack and dependency versions
 
@@ -120,7 +138,7 @@ Record statuses at X:
 | `m08-a33-secrets.json` | `blocked` | 6: 4 `verified`, 2 `blocked` |
 | `m08-claims-a07-a23.json` | `verified` | 3: macOS 213, the devbox 213, Windows 179 passed, 0 failed |
 | `m08-fuzz-campaign.json` | `verified` | 24 targets, 0 findings, 0 artifacts (§11; ruling 115) |
-| `m08-release-artifacts.json` | `blocked` | 5: 3 `verified`, 2 `blocked` (B13, B16) |
+| `m08-release-artifacts.json` | `blocked` | 5: 3 `verified`, 2 `blocked` (B13, B16); at X+2, 6: 4 `verified` (the candidate archives at X+1 added), 2 `blocked` |
 | `m08-a34-soak.json` | `blocked` | 7: 3 `verified` (lanes S and L, the preconditions), 1 `in_progress` (lane M), 3 `blocked` (§11) |
 | `m08-a34-benchmarks.json` | `verified` | 8 of 8 checks pass (§11) |
 | `m09-a32-llm-harness-metrics.json` | `in_progress` | smoke-t pass, Antigravity verified, Codex invalid and not closed (§10) |
@@ -131,7 +149,8 @@ now `verified`); the soak's preconditions row moved from `in_progress` to `verif
 ## 6. Platform coverage
 
 Source: `tests/evidence/artifacts/m08/exit-89ac7ffc/runs.json` and the README beside it; at the candidate, the
-relabelled compatibility matrix: <<X+1: the matrix>>.
+relabelled compatibility matrix: `tools/packaging/compatibility-matrix.md` at X+1 `3d1f3426`, 81 rows, all
+`not-tested`.
 
 | Platform | Account kind | At T2 |
 |---|---|---|
@@ -327,9 +346,19 @@ The release container at T2 (ruling 102), from a harness checkout at H: `run-jou
   matching H2's index line); `test_m01_evidence.py` at H3: 25 OK. The gate of record is the single check.sh at the X 3
   of 3 head (ruling 116).
 
+**X+1 and the candidate archives** (rulings 119 to 124):
+- **The superseded build attempt `02a452d9`** (ruling 121). It changed the slot, the C6 review copies and one line of
+  this worksheet, so `verify_artifact` refused it as a build commit (binding rule 1, `tools/packaging/release_payload.py`
+  `candidate_binding`: the diff from a build commit's first parent touches only the slot). The Mac lane stopped at its
+  first target, 2026-12-20 09:39:59Z–09:42:45Z, exit 1, no archive written; its executable was `46446163…`, T2's
+  (`m08-archives-x1-3d1f3426/attempt1/`). The miss was shared: ruling 119 asked for the review fill with the matrix
+  commit. The fix rewrote no history: X+1a `20049118` restores X's draft slot (records only), and X+1 `3d1f3426`
+  writes the candidate slot again, byte-equal to `02a452d9`'s. Nothing from the attempt is reused.
+- **X+1: done** (`3d1f3426`; §1, §2). The slot is filled, `check.sh` at X+1 exit 0, and the four candidate archives
+  are built, verified with `--candidate` and equal to T2's executables; the Windows zip reproduces `2d0b9895…`.
+- **X+2** (records only): the X+1 records, `m08-release-artifacts.json` at X+1 and the decision (§16).
+
 **Still to do:**
-- X+1: the matrix slot for T2 (`matrix.py --write --candidate 89ac7ffc…`), the final archives and `SHA256SUMS`,
-  `m08-release-artifacts.json` at X+1, and the PC X+1 zip (<<X+1>>).
 - A32's Codex style: not closable at rc.2 (ruling 90).
 - The other rows: as rc.1's §13, owner-gated unless a record says otherwise: the B inputs, clean machines, fresh
   accounts, lane R, the PC cross-check and the release-managed soak row.
@@ -347,6 +376,8 @@ and the fuzz campaign passed.
   input for the Mode B lock row, and the M06 inputs (a disposable Linux lifecycle environment, a native Linux arm64
   runner host, an operator-installed `sshd` drop-in, the authorization of the n0-public capture, and the owner at the
   Windows console for a firewall prompt).
+- The devbox account's `authorized_keys` line for the NucBox relay key (the owner keeps or removes it; nothing of
+  Heimdall's uses it after C6).
 - The owner's release authorization: M09-T06. Publication is a separate authorized action (plan §10.3).
 
 ## 16. Decision
@@ -354,4 +385,100 @@ and the fuzz campaign passed.
 plan §10.3: each candidate records a decision, `go`, `preview-only` or `no-go`. A preview cannot advertise unverified
 stable security capabilities. Publication is a separate authorized action.
 
-Empty until the go/no-go.
+**Decision:** **`preview-only`** for `1.0.0-rc.2`. The orchestrator set it on 2026-12-20 (ruling 125), after the X+1
+packaging, under the owner's delegation of decisions of 2026-10-31. That delegation does not cover publication (below).
+It was conditioned on three results, each recorded: `check.sh` at X+1 `3d1f3426` exit 0 (§1), the final
+`verify_artifact --candidate` exit 0 for all four archives (§2), and `check.sh` at X+2 exit 0 (the X+2 commit's
+message; ruling 124).
+- **Not `go`:**
+  - All 81 rows of the candidate matrix are `not-tested`.
+  - The archives carry no release signatures: B13 (Developer ID and notarization) and B16 (Authenticode, and a signing
+    key for `SHA256SUMS` and the Linux archives) are open.
+  - These rows are still open, each blocked on an owner input or hardware: the B15 clean-machine rows and the B2 and B3
+    fresh-account rows, including the Windows local-mode cross-user rows (rulings 107 and 117; §7); B9, Linux arm64
+    native; the owner's idle window on the PC for WSL and the 6-hour PC cross-check; the soak's lane R and its
+    release-managed row (§11).
+  - A32 is `in_progress`: its Codex lane is `invalid` and not closed (ruling 90; §10).
+  - The owner has not authorized publication.
+  - So `1.0.0-rc.2` cannot be offered as a stable release with stable security capabilities.
+- **Not `no-go`:**
+  - The gate passed in full: at X `70ac770b` (ruling 119), at X+1 `3d1f3426`, and at X+2.
+  - Every evidence row run at T2 passed: the claims runs on three platforms (macOS 213, the devbox 213, Windows 179;
+    0 failed), the benchmarks (8 of 8, with P's slow-provider row), the soak's lanes S and L for 72 hours, the fuzz
+    campaign (24 targets, 0 findings, `verified`), A33's defaults audit and artifact scan, and A32's Antigravity lane
+    (7/7) with the scripted baseline (7/7).
+  - All four candidate archives reproduce T2's executables, Windows included (ruling 123; §2).
+  - C6R-01 (blocking, present in rc.1) and WINT-R01 are fixed in rc.2, each with a regression row that fails with the
+    fix reverted (§8).
+  - Every remaining open item is a run not made, an owner input, signing, or a recorded residual. None is a security or
+    correctness defect found in a run.
+- **If it is ever published** (a separate, authorized action), it goes out as a named preview:
+  - its notes keep "Known limitations" and "Not run before this release";
+  - it claims no unverified stable security capability (plan §10.3);
+  - each support label comes only from a cited record (ADR-0001 §9).
+
+**rc.1 stays `no-go` as built** (ruling 78; the rc.1 worksheet's §16 at `f6562dbb`). rc.2 supersedes it as the
+candidate.
+
+**Owner release authorization:** not given. Nothing is published, and no tag is created. Publishing the archives, a
+tag or a release page is a separate action that needs the owner's authorization (plan §10.3; m08-plan §7.6).
+
+**The candidate:**
+- Heimdall `1.0.0-rc.2`;
+- archive commit X+1 `3d1f34261830984dbc861bfbdb21527b4ad47317` (first parent X+1a
+  `20049118b2d1b97c1d752b09d991b33c4fa0d745`);
+- release base X `70ac770bb33a3515ce2d1f902c94833c488d2d88`;
+- tested commit T2 `89ac7ffc23052fd560471ab88340e43fc613a676`;
+- the external index `SHA256SUMS` `fe4341a57852e2814af51517a06166c6af229406402cd780f9ba07906392a945` (§2).
+
+**What the decision rests on.** Each reason comes from a record, and none of them is waived here:
+- **No support label above `not-tested`.** All 81 rows of the candidate matrix
+  (`tools/packaging/compatibility-matrix.md` at X+1) are `not-tested`. A label changes only with a cited record of
+  Heimdall on that platform's clean machine or fresh account (ADR-0001 §9).
+- **The clean-machine and fresh-account rows are blocked on owner inputs** (§6, §7, §14, §15):
+  - B15: a clean macOS VM, and a clean Windows VM or Windows Sandbox;
+  - B2 and B3: disposable Windows and macOS accounts; B2 also holds the Windows local-mode cross-user test, which keeps
+    the Windows local-mode sections of A29, A31 and M04-A14 at `in_progress` (ruling 107);
+  - a fresh WSL2 distribution, in the owner's idle window on the PC;
+  - B9: a native Linux arm64 host.
+- **The soak ran in a container only** (`m08-a34-soak.json`, `blocked`).
+  - Lanes S and L ran 72 hours on the Linux x86-64 release executable, in a capped container in WSL2 on a GMKtec
+    NucBox K10.
+  - No long run took place natively on macOS, Windows or Linux.
+  - Lane M has no harness (ruling 88). Lane R, the 6-hour PC cross-check and the release-managed row are blocked (§11).
+- **The benchmarks are `verified`** (`m08-a34-benchmarks.json`): 8 of 8, and `key_to_frame` was measured under a slow
+  Secret Service (P's row, ruling 95). Their limits: P's watch and the load in B's measurement windows were unmeasured
+  (rulings 93 and 96; §11).
+- **Signatures are as produced** (`m08-release-artifacts.json`, `blocked`): macOS ad-hoc and not notarized, Windows
+  unsigned, Linux none, `SHA256SUMS` unsigned. B13 and B16 are open (§2).
+- **A32's LLM-harness metrics are `in_progress`** (`m09-a32-llm-harness-metrics.json`; §10): the scripted baseline and
+  the Antigravity lane passed 7/7; the Codex CLI lane is `invalid`, not closed (ruling 90). Its open items (a) to (c)
+  carry to the next candidate: `--meta-fd` with an fd redirect, the capture gap for non-shell tool calls, and the
+  exit-3 `interaction_unknown` guidance (§8).
+- **Open, non-blocking:** the stale-socket flake (no recurrence at T2; 560 stress runs, 0 failures; the bounded-retry
+  condition of ruling 82); the rc.1 W-RC1 residuals (14 `RESIDUALS` entries, each with its claim-audit row); the
+  harness residual in M01's required inventory (§8).
+- **Reviews:** model reviews and orchestrator checks only; no human third-party review took place (§10).
+
+**The owner inputs** (§15): B13 and B16 (signing); B15; B2 and B3; B9; the owner's idle window on the PC, with the
+6-hour PC cross-check; the soak's lane R; the devbox account's `authorized_keys` line for the NucBox relay key; and the
+owner's release authorization (M09-T06).
+
+**The plan §10.2 artifact checklist** at X+1. Each item is listed with where it is. Each archive's payload is
+`tools/packaging/release_payload.py` `payload()`, and each archive passed `verify_artifact --candidate` (§2).
+
+| Item | Where |
+|---|---|
+| Binaries for the declared platforms | the four archives in `SHA256SUMS` (§2; `tests/evidence/artifacts/m08-archives-x1-3d1f3426/README.md`), each with `heimdall` / `heimdall.exe` (Windows adds the WSL helper `linux-x86_64/heimdall`) |
+| Checksums | `SHA256SUMS` (external, never packed), recorded at `tests/evidence/artifacts/m08-archives-x1-3d1f3426/SHA256SUMS`; each archive's `BUILD-RECORD.json` holds its executables' digests |
+| Signing and provenance evidence | the build records (`commit`, `tested_commit`, `tree_clean`, toolchain); check A and check B; `rebuild-compare` and the Windows reproduction (§2); signatures as produced, with B13 and B16 open |
+| Dependency inventory | each archive's packed CycloneDX SBOM `heimdall-<target>.cdx.json`, equal to its sidecar `.cdx.json`; `docs/architecture/dependencies.md` |
+| Licence notices | `THIRD-PARTY-NOTICES.txt` and `LICENSE` in each archive |
+| Installation, update and uninstall instructions | `docs/operations/install.md`, `update-and-rollback.md` and `uninstall.md` (packaged); `install.sh` / `install.ps1` |
+| Reference configuration and schema examples | `examples/reference-config/config.toml` (from `tools/packaging/config.toml`) and `heimdall.toml`; `schemas/configuration`, `project`, `public-api` and `examples` (packaged) |
+| Compatibility matrix | `docs/compatibility/matrix.md` in each archive (the slot `tools/packaging/compatibility-matrix.md` at X+1); `docs/compatibility/policy.md` |
+| Migration and recovery runbooks | `docs/operations/recovery.md` (packaged) |
+| Unenrollment guide | `docs/operations/unenrollment.md` (packaged) |
+| A concise agent-use guide | `skills/heimdall/SKILL.md` (packaged, with a copy under `examples/`); the reference wrapper and harnesses under `examples/` |
+| Security-reporting route | `SECURITY.md` (packaged); `docs/operations/urgent-fix-disclosure.md` |
+| The short limitation statement | `docs/user/limitations.md` (packaged); the release notes' "Known limitations" and "Not run before this release" |

@@ -1,0 +1,4 @@
+job\PC-M09-C6-X1.md sha256=19adff33fd1a88a48c5075af252d2495ab769b9219b95f70ab2f1cb68d8e387a match=True
+in\linux\heimdall-1.0.0-rc.2-x86_64-unknown-linux-gnu.tar.gz sha256=ba3c9825fc281b2e86c3dd96d38f8cd353b7ada65d3f453f32ef3fc5c1e8f3a1 match=True
+in\linux\SHA256SUMS sha256=2e8f03838b0db30a9569726df42594fcaff5d10af1e693ae2fcc3569bc50866e match=True
+stage_ok=True

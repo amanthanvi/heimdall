@@ -1,0 +1,3 @@
+== start 2026-12-20T09:39:59Z at 02a452d9034dfb3d58a5ba0d14e7c7e3cc7b2f2f load { 1.76 2.22 2.67 } free 509655524KiB
+== x86_64-unknown-linux-gnu candidate start 2026-12-20T09:39:59Z load { 1.76 2.22 2.67 } free 509655516KiB
+== x86_64-unknown-linux-gnu candidate exit 1 2026-12-20T09:42:45Z load { 1.86 2.21 2.60 }
