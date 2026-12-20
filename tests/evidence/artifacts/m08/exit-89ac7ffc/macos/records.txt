@@ -1,0 +1,2 @@
+### m08-packaging-macos
+test claims_table ... ok
