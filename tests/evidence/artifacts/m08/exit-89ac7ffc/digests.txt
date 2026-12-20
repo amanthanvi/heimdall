@@ -255,7 +255,7 @@ linux linux-b15b/hm-fixture-hook (HM_FIXTURE_HOOK) sha256: 8e3d2686b1a0b4837029a
 linux linux-b15b/hm-pinned-ssh (the debug pinned-client wrapper) sha256: 49c357eba5ffb44d95e7310d8acbe9198a1e1c403c8c592d86da03a44938ec39
 linux linux-b15b/integration_request_epoch sha256: 9af9485482162437705a72292d53de2e976cc0552cb23c72a9829e834e7ced8d
 linux linux-b15b/integration_runner_history_m08 sha256: 3eefcebd2c12399700725612b372c5bac7f73df5a844899d9b86b1de23d4bfdd
-macos macos heimdall (default features, test-config; deps/heimdall-05638127949c139a, modified 2026-12-16T15:07:04Z, before this run started at 15:25:33Z: built by check.sh at T2 (B1, 14:41:25-15:17:48Z) and not rebuilt in this run, so the run's check.sh steps used it unchanged) sha256: 177f207d325ed2530cc02464d8afbe4a11d802a773fadb8a81ab2e79f91e8517
+macos macos heimdall (default features, test-config; deps/heimdall-05638127949c139a, read from the run's worktree after the run, modified 2026-12-16T15:07:04Z, before this run started at 15:25:33Z; which of the run's steps ran it: not recorded) sha256: 177f207d325ed2530cc02464d8afbe4a11d802a773fadb8a81ab2e79f91e8517
 macos macos heimdall (iroh feature; the run-macos.sh iroh-feature pass, deps/heimdall-dd61d7eceed380a5, target/debug/heimdall at the end of the run (the run's own heimdall-debug.sha256), 2026-12-16T16:10:59Z) sha256: becc9b2c639fc35f08f33516ea7c46ce8a12a12ad78ecafea16e130748a60d20
 release-container heimdall (T2 release, aarch64-unknown-linux-gnu, from the candidate archive) sha256: 2be4262ac0ee035f92610f3591cbff89c8e54a4a7bbb5f002658b8c966f9ab1a
 runner-crosshost e2e_windows_controller_m06 (macOS fixture driver) sha256: f15d09b7c540ef2db82cd083724347dcd7cded8ceb3a4b557ba78da886ba4749

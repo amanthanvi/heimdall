@@ -28,9 +28,9 @@
       "release-container": "linux-arm64 release archive in a capped container on the Mac (supplementary; the native row is B9's)",
       "clean-wsl": "linux-x86_64 clean machine: a fresh disposable WSL2 distribution (stock Ubuntu 24.04 root file system) on the PC"
     },
-    "records_commit": "fda98c542fd9f84605ab4719f8b5d3903bb559bf",
+    "records_commit": "6f5795b815bad5eba6d229dff09c8612a6e287ee",
     "tested_commit_drift": {
-      "range": "89ac7ffc23052fd560471ab88340e43fc613a676..fda98c542fd9f84605ab4719f8b5d3903bb559bf",
+      "range": "89ac7ffc23052fd560471ab88340e43fc613a676..6f5795b815bad5eba6d229dff09c8612a6e287ee",
       "count": 0,
       "files": []
     }
@@ -503,11 +503,11 @@
     }
   },
   "build_commit": "89ac7ffc23052fd560471ab88340e43fc613a676",
-  "artifact_digest": "9ff32d1071649676d5aac31bd9d5df78d23415018981a726015d7a32661b04be",
+  "artifact_digest": "6d25dd423c5438932f268eae452604677510501b814e9bf13113a756cadd8f1b",
   "started_at": "2026-12-16T15:21:01Z",
-  "records_commit": "fda98c542fd9f84605ab4719f8b5d3903bb559bf",
+  "records_commit": "6f5795b815bad5eba6d229dff09c8612a6e287ee",
   "tested_commit_drift": {
-    "range": "89ac7ffc23052fd560471ab88340e43fc613a676..fda98c542fd9f84605ab4719f8b5d3903bb559bf",
+    "range": "89ac7ffc23052fd560471ab88340e43fc613a676..6f5795b815bad5eba6d229dff09c8612a6e287ee",
     "count": 0,
     "files": []
   }

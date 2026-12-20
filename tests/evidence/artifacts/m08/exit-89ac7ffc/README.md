@@ -48,8 +48,8 @@ row ran T2's archive from a harness checkout at H (ruling 102); every other row 
 
   `python3 -I tests/native/m06/fill-run-facts.py --config tests/evidence/artifacts/m08/exit-89ac7ffc/runs.json --started-at 2026-12-16T15:21:01Z --tested-commit 89ac7ffc23052fd560471ab88340e43fc613a676`
 
-  The draft ran it on the scratch checkout at H (tracked tree clean, this directory untracked): exit 0, 426 digests,
-  drift 0 over check A's list from T2 to H. `records_commit` must be X's: <<X: run again at the records commit>>.
+  At X it ran at the records head `6f5795b8` (X 1 of 2 plus the records step, tracked tree clean): exit 0, 426
+  digests (`digests.txt`), `records_commit` `6f5795b815bad5eba6d229dff09c8612a6e287ee`.
 - **`started_at`** is the earliest row source's start: the devbox run, `devbox/run.info`, 2026-12-16T15:21:01Z.
 
 ## The row sources (all at T2)
@@ -117,3 +117,16 @@ in each claim's cross-user row. This is unchanged since rc.1 (C5's records show 
 of 2, a clean tree), exit 0. Its output is `macos/records-steps/claims_table.log`. `macos/records-steps.tsv` goes
 through `steps-to-log.py` into `macos/records.txt` and `macos/records-commands.txt` ("1 step(s) written, 0 failed").
 `matrix_check_candidate` and `claim_audit` are steps of the gate, not of this suite (as at C5).
+
+## X 2 of 2: `--write`
+
+`python3 -I tests/native/m08/m08-evidence.py --config tests/evidence/artifacts/m08/exit-89ac7ffc/runs.json --write`
+at the records head, exit 0: A29, A31, A33 and the exit record `blocked`, `m08-claims-a07-a23.json` `verified`.
+`validate-records.py`: 170 records, 0 invalid. `tools/release/matrix.py --write` (no `--candidate`): the draft slot,
+81 rows, which X+1 fills for T2 (ruling 103). `adapter_page_check.py --candidate` T2: OK. `claim_audit.py --check
+--build` T2: 0 problems.
+
+**The claims record moves from P to T2** (ruling 103 item 4, ruling 106). P+1 recorded it at P `4f907f80` (ruling 84).
+From P to T2 the only change to an executable input is `crates/domain/src/claims.rs`: 19 `record_commit` values, 19
+min/max version pairs moved from rc.1 to rc.2, and 5 `os_floor` values (65 lines changed each way). `--write` now
+records A07 and A23 at T2 from T2's own runs.

@@ -10,8 +10,8 @@
     "R-RT-03",
     "R-AP-08"
   ],
-  "build_commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
-  "artifact_digest": "daca0e03c06b6a344b648d39332c9cc9a2e1b60148cf2565489db0770a7c81a6",
+  "build_commit": "89ac7ffc23052fd560471ab88340e43fc613a676",
+  "artifact_digest": "6d25dd423c5438932f268eae452604677510501b814e9bf13113a756cadd8f1b",
   "environment": {
     "build_host": {
       "uname": "Darwin 27.2.0 arm64",
@@ -35,9 +35,9 @@
       "release-container": "linux-arm64 release archive in a capped container on the Mac (supplementary; the native row is B9's)",
       "clean-wsl": "linux-x86_64 clean machine: a fresh disposable WSL2 distribution (stock Ubuntu 24.04 root file system) on the PC"
     },
-    "records_commit": "ad844341e2fde0ae7742a56d948960513ed8189d",
+    "records_commit": "6f5795b815bad5eba6d229dff09c8612a6e287ee",
     "tested_commit_drift": {
-      "range": "34bd8f061f64fccc4d158eafaee02a196c829e66..ad844341e2fde0ae7742a56d948960513ed8189d",
+      "range": "89ac7ffc23052fd560471ab88340e43fc613a676..6f5795b815bad5eba6d229dff09c8612a6e287ee",
       "count": 0,
       "files": []
     },
@@ -55,14 +55,14 @@
         "fixture-sshd-preflight": "listening on 127.0.0.1 (non-root, per-run host key)",
         "feature-targets": "iroh: e2e_exit_m06_iroh integration_transport_supervise_m06",
         "leftover-test-processes": "0",
-        "build-commit": "34bd8f061f64fccc4d158eafaee02a196c829e66"
+        "build-commit": "89ac7ffc23052fd560471ab88340e43fc613a676"
       },
       "linux": {
         "inherited-ssh-auth-sock": "unset (unset for the run)",
         "inherited-git-variables": "0 (unset for the run)",
         "inherited-heimdall-variables": "0 (unset for the run)",
         "os": "Linux 6.8.0-151-generic x86_64",
-        "glibc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39",
+        "glibc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.13) 2.39",
         "nproc": "4",
         "script": "script from util-linux 2.39.3",
         "scratch-fs": "ext4",
@@ -76,7 +76,7 @@
         "leftover-test-processes": "0"
       },
       "windows": {
-        "os": "Microsoft Windows [Version 10.0.26300.10075]",
+        "os": "Microsoft Windows [Version 10.0.26300.10253]",
         "integrity": "Medium Mandatory Level",
         "mode": "local (run on the PC by an agent; no remote route into WSL, ADR-0007 §12.32 item 15)",
         "build-target": "x86_64-pc-windows-msvc (native build and run)",
@@ -85,7 +85,7 @@
         "ssh-V-inbox": "OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2",
         "ssh-V-path-first": "OpenSSH_for_Windows_10.0p2 Win32-OpenSSH-GitHub, LibreSSL 4.2.0 (candidate, not selected)",
         "git-version-windows": "git version 2.55.0.windows.3",
-        "build-commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
+        "build-commit": "89ac7ffc23052fd560471ab88340e43fc613a676",
         "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
         "toolchain-msvc": "18.11.2 (Visual Studio Build Tools, read only)",
         "feature-targets": "iroh: e2e_exit_m06_iroh heimdall_transport_iroh-unit integration_transport_supervise_m06",
@@ -117,12 +117,12 @@
         "fixture-sshd-reachable-on-loopback": "true"
       },
       "release-container": {
-        "image-tag": "hm-m08-soak:1 (the journeys' and A33H's image, as at C3)",
-        "container-platform": "linux/arm64 in Docker Desktop 29.9.3 on the Mac (NCPU 8, MemTotal 10379169792)",
+        "image-tag": "hm-m08-soak:1 (the journeys' and A33H's image, as at C3 and C5) = sha256:f937cb22fd56b2b8f905b016142b94bef78dfa84d2e421c2809a52838f722751, created 2026-12-16T11:42:33Z by the C6 A6 rehearsal's run-bench build-if-absent; the soak Dockerfile is unchanged since C5 (C5's image was 880a9260...)",
+        "container-platform": "linux/arm64 in Docker Desktop on the Mac (server version 29.9.3, NCPU 8, MemTotal 10379169792)",
         "container-product": "--init, 2 CPUs, 2 GiB, 512 processes, Docker's default capabilities, not privileged, no published port; journeys --network none",
         "archive-old": "heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz (3716ae1f) sha256 09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df, executable sha256 c547026e253660b5d7138e2e200f6d12ef2448eeb8aa0e2d2aa1d3f375fafbed",
-        "archive-new": "heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz (T 34bd8f06) sha256 ce463b1530fab8e70dc91a965cfd590824571cadc96e76f81f96058345249219, executable sha256 30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873",
-        "archive-scanned": "the T archives aarch64-apple-darwin 30619784, aarch64-unknown-linux-gnu ce463b15, x86_64-unknown-linux-gnu d9240172, x86_64-pc-windows-msvc b5cd9c0d (PC job C5-T), and the older 09336a4a"
+        "archive-new": "heimdall-1.0.0-rc.2-aarch64-unknown-linux-gnu.tar.gz (T2 89ac7ffc) sha256 925459208009eb4427b969aaf415731a4a94302b067fee91e6d2e83e167836ce, executable sha256 2be4262ac0ee035f92610f3591cbff89c8e54a4a7bbb5f002658b8c966f9ab1a",
+        "archive-scanned": "the T2 archives aarch64-apple-darwin 1e289fe0, aarch64-unknown-linux-gnu 92545920, x86_64-unknown-linux-gnu a14b9762, x86_64-pc-windows-msvc 82c17a11 (PC job C6-T), and the older 09336a4a"
       }
     }
   },
@@ -144,7 +144,7 @@
     "windows-controller ssh-V-wsl: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024",
     "windows-controller sshd-V-wsl: OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024"
   ],
-  "started_at": "2026-12-06T07:15:51Z",
+  "started_at": "2026-12-16T15:21:01Z",
   "commands_or_harness": [
     "tests/native/m08/refresh-inventory.sh with this case index, at a commit whose .rs files are the candidate's (the Linux scan with the iroh-feature targets, the Windows scan)",
     "macOS, the build host, at C3: tests/native/m08/run-macos.sh (tools/validation/check.sh with every workspace test through heavy-gate, the observation pass over the index's observation_targets, the iroh-feature targets with --show-output), then the m08-packaging-macos commands through tests/native/m08/steps-to-log.py",
@@ -157,12 +157,12 @@
     "python3 -I tools/validation/validate-records.py"
   ],
   "observed_result": {
-    "indexed_tests": 1227,
+    "indexed_tests": 1230,
     "rows": [
       {
         "platform": "macos-arm64 (build host)",
         "status": "verified",
-        "passed": 1227,
+        "passed": 1230,
         "failed": [],
         "ignored": [],
         "not_run_on_this_platform": [],
@@ -185,7 +185,7 @@
           "python3 -I tools/packaging/payload-install-selftest.py --shell bash": 0,
           "sh -c 'python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py'": 0,
           "python3 -I tools/validation/skill_lint.py --heimdall target/debug/heimdall": 0,
-          "bash tools/packaging/deny-selftest.sh (attempt 2, the pinned cargo-deny 0.22.0 1379ccac… placed in target/tools/bin and CARGO_HOME set to the account's cargo home, as C3 attempt 2; attempt 1 exit 2: the pinned tool was missing in the fresh worktree)": 0,
+          "bash tools/packaging/deny-selftest.sh (attempt 2, the pinned cargo-deny 0.22.0 1379ccac… placed in target/tools/bin and CARGO_HOME set to the account's cargo home, as C5 attempt 2; attempt 1 exit 2: the pinned tool was missing in the worktree)": 0,
           "python3 -I tools/validation/claims_table.py": 0,
           "tests/fixtures/ssh/up.sh (M00-T03 Docker fixtures, 127.0.0.1 only)": 0,
           "HM_DOCKER_TESTS=1 cargo test -p heimdall-testkit --features fixtures,managed --test integration_testkit_m03 -- --ignored docker_ shell_containers_ --show-output": 0,
@@ -196,7 +196,7 @@
           "canary-prefix scan over the saved macOS artifacts, values masked in place (count = 0)": 0,
           "leak scan over macos/ after the Docker phase (0)": 0
         },
-        "artifact_digest": "bf55ad41664b8f066d5187c076d76c7f4af9cfcc0057a77f2b1c68a0d81cbdbd",
+        "artifact_digest": "6a095cbbaa020d606e8d37eceb1ada44a7c2a18d34b292594db6e8bcc18c1498",
         "logs": [
           "macos/check.txt",
           "macos/observations.txt",
@@ -294,7 +294,7 @@
       {
         "platform": "linux-x86_64 (devbox; headless)",
         "status": "verified",
-        "passed": 1224,
+        "passed": 1227,
         "failed": [],
         "ignored": [],
         "not_run_on_this_platform": [],
@@ -305,48 +305,48 @@
           "cargo test --target x86_64-unknown-linux-gnu --profile native-test -p <package> --features iroh --test <each target that requires it> --no-run --locked, and --lib for the unit tests of heimdall-transport-iroh (3 targets built)": 0,
           "run plan from case-index.json build_host_paths": 0,
           "ssh <linuxhost> mkdir (exclusive) ~/hm-m08-<random> and its tmp": 0,
-          "stage the repository files the tests read (HM_REPO_ROOT: 1211 files)": 0,
-          "staged set 1101992 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "stage the repository files the tests read (HM_REPO_ROOT: 1216 files)": 0,
+          "staged set 1104168 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
           "tar stream of 12 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
           "remote: every test binary under timeout 1800 and nice -n 10 (overall exit = last failing binary's exit, 0 if all passed)": 0,
           "host ~/.ssh and Git configuration metadata unchanged by the run": 0,
           "canary-prefix scan over saved output (count = 0)": 0,
           "leak scan: saved files still naming the host, user or a home (0)": 0,
           "ssh <linuxhost> rm -rf the run's scratch dir, then check it is absent": 0,
-          "staged set 1056096 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 709452 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 1058212 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 710860 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
           "tar stream of 7 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
-          "staged set 1002560 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 914500 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 1004048 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 915888 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
           "tar stream of 6 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
-          "staged set 932572 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 819872 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 1054372 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 768816 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 934260 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 821412 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 1056712 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 769852 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
           "tar stream of 5 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
-          "staged set 790192 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 1074840 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 791764 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 1076216 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
           "tar stream of 8 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
-          "staged set 968408 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 930440 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 726252 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 927504 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 858500 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 979344 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 931672 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 727884 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 929524 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 860296 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
           "tar stream of 4 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
-          "staged set 811536 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 741060 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 986932 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 881580 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 1075456 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 719512 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 813244 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 742384 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 988884 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 883700 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 1078152 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 720772 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
           "tar stream of 3 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0,
-          "staged set 656756 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 694596 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 646608 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
-          "staged set 757028 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 657752 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 695824 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 647828 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
+          "staged set 758432 KiB (HM_STAGE_MAX_KB cap 1258291 KiB)": 0,
           "tar stream of 2 test binaries, heimdall, hm-fixture-hook and the repository files into the scratch dir": 0
         },
-        "artifact_digest": "dfd4ae041d04cad33a7fea337ce6a34ef6f01e9a7f6ec6ad074535a5858ce0c5",
+        "artifact_digest": "7765b82ebb9c849822fb8411c706e34cc45c0e25c763e364d6aca900ca7a5a26",
         "logs": [
           "linux-b01/tests.txt",
           "linux-b02/tests.txt",
@@ -388,7 +388,7 @@
             "m03 observation: a10 linux ca_key_listed 0 (agent endpoints listed: 2 from the test, 2 from the worker; control: the worker's binding endpoint lists exactly its grant's certificate, key ID and serial)",
             "m03 observation: a10 linux issuer_pipe_descriptors 0 (the bound worker holds no pipe but the stdout and stderr this test gave it, so none of the issuer's; 0 other runtime children, not comparable; the issuer pipes' identities are unobservable here: /proc/<pid>/fd is root's for a non-dumpable process (harden_process))",
             "m03 observation: a10 linux secret_service_item_reading unobservable: no disposable Secret Service on this run (B11)",
-            "m03 observation: a10 linux k_ca_bytes 0 (outputs=14 files=29 crash_files=0 process_argv=3 process_environ=1; control: the CA public blob found in 3 Heimdall-home files)",
+            "m03 observation: a10 linux k_ca_bytes 0 (outputs=14 files=29 crash_files=0 process_argv=3 process_environ=1; control: the CA public blob found in 1 Heimdall-home files)",
             "m03 observation: a10 linux k_ca_bytes unobservable: environment of the issuer child process: /proc/<pid>/environ is root's for a non-dumpable process (harden_process)",
             "m03 observation: a10 linux k_ca_bytes unobservable: environment of the runtime process: /proc/<pid>/environ is root's for a non-dumpable process (harden_process)",
             "m03 observation: a10 linux k_ca_bytes unobservable: system core dumps: core_pattern pipes to a handler whose dumps only root reads",
@@ -469,7 +469,7 @@
       {
         "platform": "windows-11-x86_64 (native msvc, local mode)",
         "status": "in_progress",
-        "passed": 1172,
+        "passed": 1175,
         "failed": [],
         "ignored": [
           "heimdall_ipc-unit::windows::tests::connect_with_owner_verified_refuses_a_foreign_server"
@@ -518,7 +518,7 @@
           "cargo test --locked -p heimdall-app --lib -- --ignored --exact routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing": 0,
           "cargo test --locked -p heimdall-app --lib -- --ignored --exact routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing": 0
         },
-        "artifact_digest": "5aabc668d1ac5ca94847508d987945a74f115839c4d3aac2932f16def4240fd4",
+        "artifact_digest": "15c4d2724c14bb9e9dc1579c108a792cea17133fa12a5ebe296244ded90b7191",
         "logs": [
           "windows/tests.txt",
           "windows/packaging.txt",
@@ -568,7 +568,7 @@
             "m03 observation: a10 windows ca_key_listed 0 (agent endpoints listed: 2 from the test, 2 from the worker; control: the worker's binding endpoint lists exactly its grant's certificate, key ID and serial)",
             "m03 observation: a10 windows issuer_pipe_descriptors unobservable: the descriptor check is Unix-only (m03-plan U13); another process's handles are not listed without privilege",
             "m03 observation: a10 windows worker_reads_ca_dpapi_item yes (control: the worker read a scratch DPAPI test item)",
-            "m03 observation: a10 windows k_ca_bytes 0 (outputs=14 files=30 crash_files=0 process_argv=3 process_environ=0; control: the CA public blob found in 3 Heimdall-home files)",
+            "m03 observation: a10 windows k_ca_bytes 0 (outputs=14 files=30 crash_files=0 process_argv=3 process_environ=0; control: the CA public blob found in 1 Heimdall-home files)",
             "m03 observation: a10 windows k_ca_bytes unobservable: environment of the issuer child process: Windows has no documented unprivileged reading of another process's environment",
             "m03 observation: a10 windows k_ca_bytes unobservable: environment of the runtime process: Windows has no documented unprivileged reading of another process's environment",
             "m03 observation: a10 windows k_ca_bytes unobservable: environment of the worker process: Windows has no documented unprivileged reading of another process's environment",
@@ -612,7 +612,7 @@
       {
         "platform": "fuzz campaign of record (libFuzzer in a Linux arm64 container on the Mac; m08-plan U1a, W3-5)",
         "linked_record": "tests/evidence/m08-fuzz-campaign.json",
-        "linked_build_commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
+        "linked_build_commit": "89ac7ffc23052fd560471ab88340e43fc613a676",
         "status": "verified"
       }
     ],
@@ -662,8 +662,10 @@
     "tests/native/m02/m02-evidence.py",
     "tests/evidence/artifacts/m08/exit-34bd8f06/digests.txt",
     "tests/evidence/artifacts/m08/exit-34bd8f06/runs.json",
+    "tests/evidence/artifacts/m08/exit-89ac7ffc/digests.txt",
+    "tests/evidence/artifacts/m08/exit-89ac7ffc/runs.json",
     "tests/native/m08/case-index.json",
-    "tests/evidence/artifacts/m08/exit-34bd8f06/case-summary.json"
+    "tests/evidence/artifacts/m08/exit-89ac7ffc/case-summary.json"
   ],
   "limitations": [
     "The fuzz row is the fuzz campaign's own record, at this build or not counted (linked).",
