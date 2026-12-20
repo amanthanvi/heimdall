@@ -1,0 +1,10 @@
+#2	INITED cov: 28 ft: 29 corp: 1/1b exec/s: 0 rss: 53Mb
+#268435456	pulse  cov: 96 ft: 97 corp: 21/228b lim: 266240 exec/s: 318051 rss: 553Mb
+#536870912	pulse  cov: 96 ft: 97 corp: 21/228b lim: 266240 exec/s: 313776 rss: 553Mb
+#564282187	DONE   cov: 96 ft: 97 corp: 21/228b lim: 266240 exec/s: 313316 rss: 553Mb
+Done 564282187 runs in 1801 second(s)
+stat::number_of_executed_units: 564282187
+stat::average_exec_per_sec:     313316
+stat::new_units_added:          27
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              553

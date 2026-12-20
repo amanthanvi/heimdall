@@ -1,0 +1,10 @@
+#2	INITED cov: 43 ft: 44 corp: 1/1b exec/s: 0 rss: 53Mb
+#355320379	REDUCE cov: 566 ft: 698 corp: 180/10004b lim: 70000 exec/s: 200973 rss: 184Mb L: 28/281 MS: 2 CopyPart-EraseBytes-
+#357356846	NEW    cov: 568 ft: 700 corp: 181/10066b lim: 70000 exec/s: 200875 rss: 184Mb L: 62/281 MS: 2 ShuffleBytes-PersAutoDict- DE: " \000\000\000\000\000\000\000"-
+#361749876	DONE   cov: 568 ft: 700 corp: 181/10066b lim: 70000 exec/s: 200860 rss: 184Mb
+Done 361749876 runs in 1801 second(s)
+stat::number_of_executed_units: 361749876
+stat::average_exec_per_sec:     200860
+stat::new_units_added:          385
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              184

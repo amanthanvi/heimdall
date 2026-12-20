@@ -1,0 +1,11 @@
+# processes of ours at 2026-12-17T07:11:42Z (pid ppid lstart comm), descendants of the bench wrapper and watcher
+ 501616  501589 Wed Dec 16 23:01:41 2026 bash
+ 501618  501616 Wed Dec 16 23:01:41 2026 bash
+ 501792  501589 Wed Dec 16 23:01:42 2026 bash
+ 502995  501618 Wed Dec 16 23:01:56 2026 bash
+ 502996  501618 Wed Dec 16 23:01:56 2026 docker
+ 506094  501792 Wed Dec 16 23:07:43 2026 sleep
+ 506378  502995 Wed Dec 16 23:11:28 2026 sleep
+# build of hm-m08-soak:1: from run-bench.sh (docker image inspect || docker build -q); bench.log first line:
+run-bench: started hm-m08-bench-c6-89ac7ffc; output in target/m08-bench/c6-89ac7ffc
+# image created: 2026-12-16T23:01:51.882632406-08:00

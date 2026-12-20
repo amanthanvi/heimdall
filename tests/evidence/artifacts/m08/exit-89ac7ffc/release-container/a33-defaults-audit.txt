@@ -1,0 +1,32 @@
+defaults-audit: run 1: product container exit 0, observer exit 0
+defaults-audit: run 2: product container exit 0, observer exit 0
+### a33-defaults-audit
+test a33_defaults_run1_no_network_containers_unprivileged_no_published_port ... ok
+test a33_defaults_run1_no_network_first_journey_completes ... ok
+test a33_defaults_run1_no_network_observer_complete ... ok
+test a33_defaults_run2_internal_network_containers_unprivileged_no_published_port ... ok
+test a33_defaults_run2_internal_network_first_journey_completes ... ok
+test a33_defaults_run2_internal_network_observer_complete ... ok
+test a33_defaults_run2_no_packet_leaves_loopback ... ok
+test a33_defaults_no_listening_tcp_or_udp_socket ... ok
+test a33_defaults_no_heimdall_network_socket ... ok
+test a33_defaults_loopback_traffic_explained ... ok
+test a33_defaults_control_endpoint_is_per_user ... ok
+test a33_defaults_store_and_logs_hold_no_session_content ... ok
+test a33_defaults_account_files_hold_no_canary ... ok
+test a33_defaults_transport_off_until_asked_for ... ok
+test a33_defaults_no_bundle_until_asked_for ... ok
+test a33_defaults_no_extension_loads ... ok
+test a33_defaults_no_self_update ... ok
+test a33_defaults_local_history_is_owner_only ... ok
+test a33_privacy_usage_data_telemetry ... ok
+test a33_privacy_network_connections_made_by_heimdall_itself ... ok
+test a33_privacy_listening_network_ports ... ok
+test a33_privacy_recording_of_commands_output_or_keystrokes ... ok
+test a33_privacy_reachability_through_a_relay_or_peer_to_peer_transport ... ok
+test a33_privacy_plug_ins_helpers_or_skills_installed_or_loaded_automatically ... ok
+test a33_privacy_update_checks_and_self_update ... ok
+test a33_privacy_local_history ... ok
+test a33_privacy_support_bundles ... ok
+test a33_privacy_rows_all_mapped ... ok
+defaults-audit: PASS

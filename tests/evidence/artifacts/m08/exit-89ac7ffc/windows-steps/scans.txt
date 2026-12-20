@@ -1,0 +1,3 @@
+canary scan (HEIMDALL_CANARY_, UTF-8 and UTF-16LE) over ret (out and artifacts): 0
+leak scan (user name, computer name, home path in both slash forms, user SID, any S-1-5-21- SID; UTF-8 and UTF-16LE; case-insensitive) over ret/out: 0
+leak check for ret/artifacts/release: s2e verify_artifact with the forbid file exit=0 (masks only io.github.amanthanvi.heimdall. and https://github.com/amanthanvi/heimdall/)

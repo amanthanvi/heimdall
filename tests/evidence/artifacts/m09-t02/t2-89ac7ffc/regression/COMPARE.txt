@@ -1,0 +1,46 @@
+C6 T2 regression vs C5's regression outputs (~/.cache/hm-lead/a32-t-backup/regression/out-*), 2026-12-16
+smoke-r3 audit-t.json: byte-identical to C5
+smoke-r3 audit-t.stderr: byte-identical to C5
+smoke-r3 audit-t.exit: byte-identical to C5
+smoke-r3 audit-c3.json: byte-identical to C5
+smoke-r3 audit-c3.stderr: byte-identical to C5
+smoke-r3 audit-c3.exit: byte-identical to C5
+smoke-r3 checker-t.json: byte-identical to C5
+smoke-r3 checker-t.stderr: byte-identical to C5
+smoke-r3 checker-t.exit: byte-identical to C5
+smoke-r3 checker-c3.json: byte-identical to C5
+smoke-r3 checker-c3.stderr: byte-identical to C5
+smoke-r3 checker-c3.exit: byte-identical to C5
+codex audit-t.json: byte-identical to C5
+codex audit-t.stderr: byte-identical to C5
+codex audit-t.exit: byte-identical to C5
+codex audit-c3.json: byte-identical to C5
+codex audit-c3.stderr: byte-identical to C5
+codex audit-c3.exit: byte-identical to C5
+codex checker-t.json: byte-identical to C5
+codex checker-t.stderr: byte-identical to C5
+codex checker-t.exit: byte-identical to C5
+codex checker-c3.json: byte-identical to C5
+codex checker-c3.stderr: byte-identical to C5
+codex checker-c3.exit: byte-identical to C5
+antigravity audit-t.json: byte-identical to C5
+antigravity audit-t.stderr: byte-identical to C5
+antigravity audit-t.exit: byte-identical to C5
+antigravity audit-c3.json: byte-identical to C5
+antigravity audit-c3.stderr: byte-identical to C5
+antigravity audit-c3.exit: byte-identical to C5
+antigravity checker-t.json: identical to C5 after mapping the root /Users/Shared/hm-a32-t89ac7ffc -> /Users/Shared/hm-a32-t34bd8f06 (1 occurrence(s))
+antigravity checker-t.stderr: byte-identical to C5
+antigravity checker-t.exit: byte-identical to C5
+antigravity checker-c3.json: identical to C5 after mapping the root /Users/Shared/hm-a32-t89ac7ffc -> /Users/Shared/hm-a32-t34bd8f06 (1 occurrence(s))
+antigravity checker-c3.stderr: byte-identical to C5
+antigravity checker-c3.exit: byte-identical to C5
+
+smoke-r3: amended checker JSON byte-identical to C3's checker JSON
+smoke-r3: amended audit JSON byte-identical to C3's audit JSON
+codex: amended checker JSON byte-identical to C3's checker JSON
+codex: amended audit JSON byte-identical to C3's audit JSON
+antigravity: amended checker JSON byte-identical to C3's checker JSON
+antigravity: amended audit JSON byte-identical to C3's audit JSON
+
+Note: the antigravity checker difference is the rewritten launcher path quoted once in Task 1's claim (the case C5 recorded); it differs only by the root name. Interpreter: Homebrew python3.15 (3.15.3), -B; audit.py with -I; verify.py without -I (it imports its sibling audit.py, which -I removes from sys.path); C3's c3-reference checks with PYTHONPATH=<root>/world (c3-reference/ has no world/; world/capture.py and gateway.py equal C3's committed harness).

@@ -1,0 +1,10 @@
+### m08-packaging-windows
+test install_selftest_ps1_powershell51 ... ok
+test install_selftest_ps1_pwsh ... ok
+test install_revert_proofs_powershell51 ... ok
+test install_revert_proofs_pwsh ... ok
+test payload_install_selftest_powershell51_parent ... ok
+test payload_install_selftest_pwsh_parent ... ok
+test build_release_features_selftest_powershell51 ... ok
+test build_release_features_selftest_pwsh ... ok
+test build_release_wsl_selftest ... ok

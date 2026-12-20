@@ -65,3 +65,12 @@ at its per-platform run commit (h4) `9d4f5058` on the NucBox's WSL2 Docker (x86_
 Its README gives each file's source and digest, and the ruled result: 17 targets met the stopping rule, and 7 reached
 the 8 CPU-hour ceiling as residuals. There were 0 findings and 0 artifacts. The C3 campaign above is superseded by it.
 The record is `tests/evidence/m08-fuzz-campaign.json`.
+
+**The campaign for T2 (from 2026-12-17, added at C6's X).** `c6-t2/` holds the campaign of record for T2 `89ac7ffc`
+on the NucBox's WSL2 Docker (x86_64), on a fresh volume `hm-m08-fuzz-c6t2`: full campaigns for `sshconf_eval`,
+`registry_script` and `registry_hm1`, and a 30 CPU-minute campaign from seeds for the other 21 targets (C5's corpora no
+longer exist). It ran at the run commit H `fda98c54` (T2..H changes no fuzz input), on build `c527f0ece3d2f478`
+(lock `f37e340b…`), 2026-12-17T07:48:24Z to 19:19:54Z. `registry_hm1` and `registry_script` met the stopping rule at
+9,000 s; `sshconf_eval` reached the 28,800 s ceiling as a residual (post-1.0 obligation 13); each of the 21 ran 1,800 s.
+There were 0 findings and 0 artifacts on all 24 targets. Its README gives each file's source and digest. The C5 campaign
+above is superseded by it. The record is `tests/evidence/m08-fuzz-campaign.json`.

@@ -1,0 +1,69 @@
+check-lock: 230 shared names, 245 entries checked, 0 not equal to the root lock; fuzz-only names (4): heimdall-fuzz arbitrary libfuzzer-sys jobserver
+run-campaign: agent_reply: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: gitedit_scan: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: sshconf_parse: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: agent_reply: corpus origin: seed
+run-campaign: gitedit_scan: corpus origin: seed
+run-campaign: sshconf_parse: corpus origin: seed
+run-campaign: control_frame: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: control_frame: corpus origin: seed
+run-campaign: signing_request: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: signing_request: corpus origin: seed
+run-campaign: userauth_request: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: userauth_request: corpus origin: seed
+run-campaign: project_manifest: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: project_manifest: corpus origin: seed
+run-campaign: runtime_config: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: runtime_config: corpus origin: seed
+run-campaign: frame_codec: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: frame_codec: corpus origin: seed
+run-campaign: registry_line: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: registry_line: corpus origin: seed
+run-campaign: issuer_protocol: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: issuer_protocol: corpus origin: seed
+run-campaign: issuer_backup: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: issuer_backup: corpus origin: seed
+run-campaign: known_hosts_match: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: known_hosts_match: corpus origin: seed
+run-campaign: runtime_instance: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: runtime_instance: corpus origin: seed
+run-campaign: remote_bridge: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: remote_bridge: corpus origin: seed
+run-campaign: remote_join: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: remote_join: corpus origin: seed
+run-campaign: sshd_policy: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: sshd_policy: corpus origin: seed
+run-campaign: route_preident: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: route_preident: corpus origin: seed
+run-campaign: iroh_policy: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: iroh_policy: corpus origin: seed
+run-campaign: page_select: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: page_select: corpus origin: seed
+run-campaign: route_ssh_g: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: route_ssh_g: corpus origin: seed
+sshconf_parse: exit 0 2026-12-17T16:19:43Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 432 ft: 2929 corp: 1025/467Kb | execs 8681942 | last new input at #8679952 | last run cov 152 -> 432, ft 239 -> 2929, new units 14231 | findings 0 | stopping rule: not met
+gitedit_scan: exit 0 2026-12-17T16:19:43Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 754 ft: 4510 corp: 1590/1726Kb | execs 19272324 | last new input at #19265289 | last run cov 269 -> 754, ft 270 -> 4510, new units 18542 | findings 0 | stopping rule: not met
+agent_reply: exit 0 2026-12-17T16:19:42Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 960 ft: 2337 corp: 308/32Kb | execs 232398490 | last new input at #232347605 | last run cov 27 -> 960, ft 28 -> 2337, new units 1346 | findings 0 | stopping rule: not met
+control_frame: exit 0 2026-12-17T16:49:44Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 2742 ft: 9531 corp: 2718/146Kb | execs 51702872 | last new input at #51674907 | last run cov 333 -> 2742, ft 334 -> 9531, new units 11986 | findings 0 | stopping rule: not met
+signing_request: exit 0 2026-12-17T16:49:44Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 96 ft: 97 corp: 21/228b | execs 564282187 | last new input at #6699312 | last run cov 28 -> 96, ft 29 -> 97, new units 27 | findings 0 | stopping rule: not met
+userauth_request: exit 0 2026-12-17T16:49:44Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 568 ft: 700 corp: 181/10066b | execs 361749876 | last new input at #357356846 | last run cov 43 -> 568, ft 44 -> 700, new units 385 | findings 0 | stopping rule: not met
+registry_hm1: exit 0 2026-12-17T10:18:29Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 554 ft: 1436 corp: 506/100Kb | execs 85753539 | last new input at #85675759 | last run cov 554 -> 554, ft 1423 -> 1436, new units 1372 | findings 0 | stopping rule: met
+project_manifest: exit 0 2026-12-17T17:19:45Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 5240 ft: 27516 corp: 7391/3749Kb | execs 18675090 | last new input at #18674830 | last run cov 1120 -> 5240, ft 1121 -> 27516, new units 64273 | findings 0 | stopping rule: not met
+runtime_config: exit 0 2026-12-17T17:19:45Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 5307 ft: 25214 corp: 6783/3743Kb | execs 14408372 | last new input at #14408002 | last run cov 842 -> 5307, ft 843 -> 25214, new units 47670 | findings 0 | stopping rule: not met
+sshconf_eval: exit 0 2026-12-17T15:49:19Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 28800s (this build 28800s, declared earlier 0s; all runs 28800s) | cov: 1603 ft: 6680 corp: 1146/412Kb | execs 100464 | last new input at #99979 | last run cov 1600 -> 1603, ft 6668 -> 6680, new units 84 | findings 0 | stopping rule: not met
+frame_codec: exit 0 2026-12-17T17:19:45Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 98 ft: 417 corp: 81/7794b | execs 114049069 | last new input at #111398284 | last run cov 36 -> 98, ft 37 -> 417, new units 442 | findings 0 | stopping rule: not met
+registry_line: exit 0 2026-12-17T17:49:47Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 115 ft: 721 corp: 274/132Kb | execs 12220537 | last new input at #12215947 | last run cov 44 -> 115, ft 45 -> 721, new units 4565 | findings 0 | stopping rule: not met
+issuer_protocol: exit 0 2026-12-17T17:49:47Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 2690 ft: 9950 corp: 2814/918Kb | execs 40542644 | last new input at #40531239 | last run cov 88 -> 2690, ft 89 -> 9950, new units 27696 | findings 0 | stopping rule: not met
+issuer_backup: exit 0 2026-12-17T17:49:47Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 4642 ft: 11904 corp: 5100/1795Kb | execs 70380840 | last new input at #70380790 | last run cov 87 -> 4642, ft 88 -> 11904, new units 46398 | findings 0 | stopping rule: not met
+known_hosts_match: exit 0 2026-12-17T18:19:49Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 139 ft: 704 corp: 259/50Kb | execs 140264218 | last new input at #140261683 | last run cov 50 -> 139, ft 51 -> 704, new units 3996 | findings 0 | stopping rule: not met
+runtime_instance: exit 0 2026-12-17T18:19:48Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 1852 ft: 5266 corp: 2146/431Kb | execs 85564682 | last new input at #85531832 | last run cov 46 -> 1852, ft 47 -> 5266, new units 20406 | findings 0 | stopping rule: not met
+registry_script: exit 0 2026-12-17T10:18:29Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 416 ft: 1277 corp: 481/98Kb | execs 275971957 | last new input at #275750027 | last run cov 416 -> 416, ft 1276 -> 1277, new units 1202 | findings 0 | stopping rule: met
+remote_bridge: exit 0 2026-12-17T18:19:48Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 4294 ft: 10202 corp: 1755/295Kb | execs 16375082 | last new input at #16346447 | last run cov 2558 -> 4294, ft 3290 -> 10202, new units 10714 | findings 0 | stopping rule: not met
+remote_join: exit 0 2026-12-17T18:49:50Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 7973 ft: 23495 corp: 6771/13233Kb | execs 34715290 | last new input at #34715155 | last run cov 803 -> 7973, ft 881 -> 23495, new units 45509 | findings 0 | stopping rule: not met
+sshd_policy: exit 0 2026-12-17T18:49:50Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 722 ft: 2705 corp: 860/278Kb | execs 28712531 | last new input at #28709226 | last run cov 376 -> 722, ft 431 -> 2705, new units 11762 | findings 0 | stopping rule: not met
+route_preident: exit 0 2026-12-17T18:49:51Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 68 ft: 267 corp: 93/62Kb | execs 299152 | last new input at #295847 | last run cov 61 -> 68, ft 89 -> 267, new units 666 | findings 0 | stopping rule: not met
+iroh_policy: exit 0 2026-12-17T19:19:51Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 801 ft: 3453 corp: 1265/6354Kb | execs 25758875 | last new input at #25756840 | last run cov 323 -> 801, ft 403 -> 3453, new units 15480 | findings 0 | stopping rule: not met
+page_select: exit 0 2026-12-17T19:19:52Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 1855 ft: 6835 corp: 2382/453Kb | execs 44823959 | last new input at #44775759 | last run cov 423 -> 1855, ft 614 -> 6835, new units 17794 | findings 0 | stopping rule: not met
+route_ssh_g: exit 0 2026-12-17T19:19:52Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 1800s (this build 1800s, declared earlier 0s; all runs 1800s) | cov: 585 ft: 2156 corp: 817/1112Kb | execs 6206520 | last new input at #6205465 | last run cov 316 -> 585, ft 331 -> 2156, new units 6961 | findings 0 | stopping rule: not met
+fuzz lock sha256: f37e340be930d0e93a81b001c94981f24fe772bf725ce6518b6607460846a8fe
+build: c527f0ece3d2f478 linked-crates=crates/adapters,crates/app,crates/contract,crates/credential,crates/domain,crates/enroll,crates/ipc,crates/issuer,crates/localenv,crates/project,crates/registry,crates/remote,crates/runtime,crates/sshconf,crates/stategen,crates/store,crates/transport-iroh,crates/wsl toolchain-file=product-rust-toolchain.toml image=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 nightly=nightly-2026-11-15 rustc=rustc_1.102.0-nightly_(5f4effd57_2026-11-13) cargo-fuzz=0.13.2 rustflags=-Clink-arg=-fuse-ld=lld fuzz-image=sha256:45b50376c03d24119174b5e29f43a20f6823b4c9b0304f0632846992930eb951

@@ -1,0 +1,10 @@
+#2	INITED cov: 27 ft: 28 corp: 1/1b exec/s: 0 rss: 53Mb
+#232297098	REDUCE cov: 960 ft: 2337 corp: 308/32Kb lim: 266240 exec/s: 129053 rss: 278Mb L: 171/871 MS: 1 EraseBytes-
+#232347605	REDUCE cov: 960 ft: 2337 corp: 308/32Kb lim: 266240 exec/s: 129082 rss: 278Mb L: 139/871 MS: 2 ChangeASCIIInt-EraseBytes-
+#232398490	DONE   cov: 960 ft: 2337 corp: 308/32Kb lim: 266240 exec/s: 129038 rss: 278Mb
+Done 232398490 runs in 1801 second(s)
+stat::number_of_executed_units: 232398490
+stat::average_exec_per_sec:     129038
+stat::new_units_added:          1346
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              278

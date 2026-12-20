@@ -1,0 +1,6 @@
+2026-12-16T16:18:43Z load5=8.97 (<=36) memory_free=91% (>=25) disk_avail=516 GiB (>=100) admitted=yes
+2026-12-16T16:24:12Z load5=4.86 (<=36) memory_free=91% (>=25) disk_avail=515 GiB (>=100) admitted=yes
+# attempt 2 (codex lane, ruling 89) admission follows
+2026-12-16T16:42:28Z load5=9.66 (<=36) memory_free=91% (>=25) disk_avail=515 GiB (>=100) admitted=yes
+# antigravity lane T2 (ruling 98) admission follows
+2026-12-17T13:14:41Z load5=3.49 (<=36) memory_free=91% (>=25) disk_avail=533 GiB (>=100) admitted=yes

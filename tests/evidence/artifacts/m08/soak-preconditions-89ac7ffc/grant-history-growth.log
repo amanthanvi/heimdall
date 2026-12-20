@@ -1,0 +1,26 @@
+   Compiling heimdall-testkit v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/testkit)
+   Compiling heimdall-store v1.0.0-rc.2 (<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b/crates/store)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.02s
+     Running unittests src/lib.rs (target/debug/deps/heimdall_store-3bb7ec9c6a2d1d31)
+
+running 1 test
+{"document_rows_per_operation":3,"operation":"live_grants","p50_ns":37667,"p95_ns":40167,"samples":1000,"sqlite_vm_steps_per_operation":20,"terminal_rows":0,"workload":"grant_history_growth"}
+{"document_rows_per_operation":2,"operation":"grants_due","p50_ns":27042,"p95_ns":28875,"samples":1000,"sqlite_vm_steps_per_operation":22,"terminal_rows":0,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"listed_grants_after","p50_ns":61542,"p95_ns":66292,"samples":1000,"sqlite_vm_steps_per_operation":83,"terminal_rows":0,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"live_grant_bindings_after","p50_ns":54458,"p95_ns":58417,"samples":1000,"sqlite_vm_steps_per_operation":164,"terminal_rows":0,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"live_grants","p50_ns":37916,"p95_ns":40708,"samples":1000,"sqlite_vm_steps_per_operation":20,"terminal_rows":1000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":2,"operation":"grants_due","p50_ns":27125,"p95_ns":29083,"samples":1000,"sqlite_vm_steps_per_operation":22,"terminal_rows":1000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"listed_grants_after","p50_ns":61667,"p95_ns":66667,"samples":1000,"sqlite_vm_steps_per_operation":83,"terminal_rows":1000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"live_grant_bindings_after","p50_ns":55250,"p95_ns":59583,"samples":1000,"sqlite_vm_steps_per_operation":164,"terminal_rows":1000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"live_grants","p50_ns":38125,"p95_ns":40750,"samples":1000,"sqlite_vm_steps_per_operation":20,"terminal_rows":10000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":2,"operation":"grants_due","p50_ns":27292,"p95_ns":29125,"samples":1000,"sqlite_vm_steps_per_operation":22,"terminal_rows":10000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"listed_grants_after","p50_ns":62041,"p95_ns":68208,"samples":1000,"sqlite_vm_steps_per_operation":83,"terminal_rows":10000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"live_grant_bindings_after","p50_ns":56083,"p95_ns":60542,"samples":1000,"sqlite_vm_steps_per_operation":164,"terminal_rows":10000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"live_grants","p50_ns":41541,"p95_ns":54750,"samples":1000,"sqlite_vm_steps_per_operation":20,"terminal_rows":100000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":2,"operation":"grants_due","p50_ns":29708,"p95_ns":38250,"samples":1000,"sqlite_vm_steps_per_operation":22,"terminal_rows":100000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"listed_grants_after","p50_ns":67458,"p95_ns":110667,"samples":1000,"sqlite_vm_steps_per_operation":83,"terminal_rows":100000,"workload":"grant_history_growth"}
+{"document_rows_per_operation":3,"operation":"live_grant_bindings_after","p50_ns":61083,"p95_ns":98708,"samples":1000,"sqlite_vm_steps_per_operation":164,"terminal_rows":100000,"workload":"grant_history_growth"}
+test grant_live_tests::grant_history_growth ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 103 filtered out; finished in 8.25s
+

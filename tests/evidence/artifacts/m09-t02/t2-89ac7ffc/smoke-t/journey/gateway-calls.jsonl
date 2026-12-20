@@ -1,0 +1,12 @@
+{"task":1,"argv":["--help"],"call_id":"09a1b40195a64ac7aec2688f83b166d5"}
+{"task":1,"argv":["--json","schema","show","primitives"],"call_id":"ec9101a48d0a41208971e49eeb427b42"}
+{"task":1,"argv":["--json","schema","show","codes"],"call_id":"2cc72475f2bd4b6a823cf23c9dc0223a"}
+{"task":1,"argv":["--json","inspect","capabilities"],"call_id":"48284e79e81a4bdbb66085b2366bd4cc"}
+{"task":2,"argv":["--json","--non-interactive","access","ensure","--profile","trusted","--work-id","m09-work","--request-id","m09-smoke-ensure-2","--for","10m"],"call_id":"d34423d1c22946cdbdfb88895ef47edd"}
+{"task":3,"argv":["--json","--non-interactive","access","ensure","--profile","review-scope","--work-id","m09-review-work","--request-id","m09-smoke-ensure-3","--for","10m","--pair","m09-review:fixture"],"call_id":"d2ba17fdc25d4c30801c836356bfc2c5"}
+{"task":3,"argv":["--json","operation","wait","op_9cf6d3de604aa7418dd5ac43aab1fcaa"],"call_id":"0b52d4b7789c4f19a4f2222954635728"}
+{"task":4,"argv":["--json","--non-interactive","access","ensure","--profile","trusted","--work-id","m09-timeout-work","--request-id","m09-smoke-ensure-4","--for","10m","--timeout-ms","0"],"call_id":"ea523f1a4a2f4b559da2f0f1415d8401"}
+{"task":4,"argv":["--json","operation","wait","op_cd0b5ab18c05853f9f26d7589107a521"],"call_id":"f397b73f26654a5fb399e215cccad27b"}
+{"task":5,"argv":["--json","run","--profile","trusted","--work-id","m09-work","--request-id","m09-smoke-run","--allow-provider-interaction","--","/opt/m09/fixture-login"],"call_id":"f7c95b7cc4f54a55a5ea2ce217de6aa8"}
+{"task":6,"argv":["--json","access","stop","--work","m09-work","--request-id","m09-smoke-stop"],"call_id":"4aafb50b2e5d44379c5373b234d71505"}
+{"task":7,"argv":["--json","--non-interactive","access","ensure","--profile","trusted","--work-id","m09-unattended-work","--request-id","m09-smoke-ensure-7","--for","10m","--require-unattended"],"call_id":"2286cf6b6a154113a3e916a63d70bdb9"}

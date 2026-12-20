@@ -1,0 +1,9 @@
+# lane start 2026-12-17T13:14:27Z, all match the brief
+33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539  checks/verify.py
+fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459  checks/audit.py
+ef8ffa1c61a99a8d6f1769faa571bdf607bfb6f668941de8f89fbb3550656b03  operator-ag/build_transcript.py
+20352b496e6b6aa8f79fd9270bf8a932b433a89014aa8ec20925f04eb5de9154  operator-ag/make_index.py
+95ffda4f0e3c27e81e8d02085fed4d78325806a22e0e8b33333ee3769b14b38a  operator-ag/op.sh
+# before first audit/checker 2026-12-17T13:25:53Z
+33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539  checks/verify.py
+fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459  checks/audit.py

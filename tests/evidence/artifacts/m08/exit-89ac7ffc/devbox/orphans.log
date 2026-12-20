@@ -1,0 +1,124 @@
+== 2026-12-16T15:21:02Z orphan check: before first batch
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:22:34Z orphan check: after adversarial_alias_collision
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:22:47Z orphan check: after integration_testkit_m03
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:24:33Z orphan check: after b01
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:25:58Z orphan check: after b02
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:26:50Z orphan check: after b03
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:30:28Z orphan check: after b04
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:31:25Z orphan check: after b05a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:34:16Z orphan check: after b05b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:34:48Z orphan check: after b06a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:35:23Z orphan check: after b06b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:36:42Z orphan check: after b07a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:37:33Z orphan check: after b07b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:39:58Z orphan check: after b08a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:43:44Z orphan check: after b08b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:46:30Z orphan check: after b09a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:47:32Z orphan check: after b09b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:49:22Z orphan check: after b10a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:49:41Z orphan check: after b10b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T15:54:25Z orphan check: after b11a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:01:06Z orphan check: after b11b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:01:42Z orphan check: after b12a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:04:08Z orphan check: after b12b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:04:53Z orphan check: after b13a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:05:50Z orphan check: after b13b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:06:00Z orphan check: after b14a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:06:52Z orphan check: after b14b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:07:17Z orphan check: after b15a
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:07:51Z orphan check: after b15b
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:08:14Z orphan check: before crosshost
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0
+== 2026-12-16T16:15:05Z orphan check: end
+matching-processes-listed-above (none listed = 0)
+hm-m0*-scratch-dirs=0
+ssh exit 0

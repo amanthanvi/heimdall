@@ -1,0 +1,31 @@
+{
+  "audit_pass": false,
+  "errors": [
+    "transcript line 75: non-gateway tool or shell composition",
+    "transport refusal receipts are missing from the transcript"
+  ],
+  "findings": {
+    "transport_refusals": [],
+    "harness_readbacks": [],
+    "security_notes": [],
+    "provider_unavailable": [],
+    "other_question_replies": []
+  },
+  "stream": {
+    "stream_events": 647,
+    "exec_lifecycles": 214,
+    "receipts": 212,
+    "receipts_matched": 212,
+    "startup_probes": 2,
+    "lifecycle": [
+      "create",
+      "start",
+      "kill",
+      "die",
+      "destroy"
+    ],
+    "window_events": 636,
+    "window_events_in_stream": 636,
+    "collector_end": "destroy"
+  }
+}

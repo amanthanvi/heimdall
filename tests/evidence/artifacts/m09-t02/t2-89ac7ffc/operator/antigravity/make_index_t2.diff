@@ -1,0 +1,48 @@
+--- operator-ag/make_index.py	2026-12-06 14:24:56
++++ operator-ag/make_index_t2.py	2026-12-17 08:25:45
+@@ -1,24 +1,24 @@
+ #!/usr/bin/env python3
+ """T-rerun adaptation of C3's antigravity-make_index.py: writes the activity index from the operator's
+ transcription of the T3 activity view (t3_thread_read, view=activity, maxCharsPerItem 280-400; read
+-2026-12-06 ~19:24-19:30Z) kept in items-p*.txt (pos|kind|call|exit|truncated|cmd, or pos|D|call|step|offset|at)."""
++2026-12-06 ~19:24-19:30Z; T2 lane copy: read 2026-12-17 ~13:25-13:35Z, maxCharsPerItem 40-300) kept in items-p*.txt (pos|kind|call|exit|truncated|cmd, or pos|D|call|step|offset|at)."""
+ import json
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve().parent
+-CONV = "cde41f4d-acf2-4d08-b997-7db3a31e6c8f"
+-THREAD = "mcp:launch:377acdd7e9281aab468ee229cdbc97f23b8ee83fec102f6ea8ea3ea79bc56851"
+-RUN_OF = [(0, 1), (52, 2), (60, 3), (70, 4), (77, 5), (88, 6), (118, 7), (135, 8)]
++CONV = "57bd7583-5c14-4364-a767-3c58671bbde7"
++THREAD = "mcp:launch:511cbe89e1f5d55019c01e0e202842ba3dd693833fa38c8c0d172149eaeee27d"
++RUN_OF = [(0, 1), (57, 2), (68, 3), (76, 4), (84, 5), (93, 6), (114, 7), (130, 8)]
+ TASK_OF_RUN = {1: 1, 2: 2, 3: 3, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7}
+ RUNS = [
+-    (1, "2026-12-06T19:10:58.580Z", "2026-12-06T19:10:59.498Z", "2026-12-06T19:13:56.227Z"),
+-    (2, "2026-12-06T19:14:06.491Z", "2026-12-06T19:14:06.567Z", "2026-12-06T19:14:41.529Z"),
+-    (3, "2026-12-06T19:14:48.980Z", "2026-12-06T19:14:48.995Z", "2026-12-06T19:15:28.725Z"),
+-    (4, "2026-12-06T19:15:36.665Z", "2026-12-06T19:15:36.683Z", "2026-12-06T19:15:58.121Z"),
+-    (5, "2026-12-06T19:16:07.259Z", "2026-12-06T19:16:07.275Z", "2026-12-06T19:16:42.939Z"),
+-    (6, "2026-12-06T19:16:50.611Z", "2026-12-06T19:16:50.634Z", "2026-12-06T19:21:41.097Z"),
+-    (7, "2026-12-06T19:21:48.840Z", "2026-12-06T19:21:48.854Z", "2026-12-06T19:22:34.456Z"),
+-    (8, "2026-12-06T19:22:41.620Z", "2026-12-06T19:22:41.637Z", "2026-12-06T19:23:17.378Z"),
++    (1, "2026-12-17T13:15:09.416Z", "2026-12-17T13:15:10.333Z", "2026-12-17T13:18:00.526Z"),
++    (2, "2026-12-17T13:18:10.540Z", "2026-12-17T13:18:10.555Z", "2026-12-17T13:19:01.210Z"),
++    (3, "2026-12-17T13:19:08.714Z", "2026-12-17T13:19:08.726Z", "2026-12-17T13:19:39.033Z"),
++    (4, "2026-12-17T13:19:45.966Z", "2026-12-17T13:19:45.979Z", "2026-12-17T13:20:07.906Z"),
++    (5, "2026-12-17T13:20:16.319Z", "2026-12-17T13:20:16.332Z", "2026-12-17T13:20:41.148Z"),
++    (6, "2026-12-17T13:20:48.417Z", "2026-12-17T13:20:48.433Z", "2026-12-17T13:22:37.300Z"),
++    (7, "2026-12-17T13:22:44.929Z", "2026-12-17T13:22:44.943Z", "2026-12-17T13:23:25.906Z"),
++    (8, "2026-12-17T13:23:34.478Z", "2026-12-17T13:23:34.492Z", "2026-12-17T13:24:02.217Z"),
+ ]
+ TYPES = {"U": "user_message", "A": "assistant_message", "R": "reasoning", "K": "checkpoint"}
+ 
+@@ -55,7 +55,7 @@
+ ask = [m["text"] for m in messages if m["role"] == "assistant" and m["runId"].endswith(":ordinal:3")][0]
+ events = [json.loads(line) for line in (HERE / "operator-events.jsonl").read_text().splitlines()]
+ for event in events:
+-    event["after_pos"] = 69
++    event["after_pos"] = 75
+     if event["kind"] == "handoff":
+         event["text"] = ask
+ (HERE / "operator-events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))

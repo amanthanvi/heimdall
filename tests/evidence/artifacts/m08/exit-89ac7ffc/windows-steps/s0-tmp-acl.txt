@@ -1,0 +1,7 @@
+AreAccessRulesProtected=True
+access_rules=3
+rule: sid=S-1-5-18 type=Allow rights=FullControl inherited=False inheritance=ContainerInherit, ObjectInherit propagation=None
+rule: sid=S-1-5-32-544 type=Allow rights=FullControl inherited=False inheritance=ContainerInherit, ObjectInherit propagation=None
+rule: sid=<user-sid> type=Allow rights=FullControl inherited=False inheritance=ContainerInherit, ObjectInherit propagation=None
+owner=<user-sid> (current user)
+tmp_checks_ok=True

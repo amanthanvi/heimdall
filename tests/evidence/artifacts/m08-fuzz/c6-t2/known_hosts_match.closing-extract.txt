@@ -1,0 +1,10 @@
+#2	INITED cov: 50 ft: 51 corp: 1/1b exec/s: 0 rss: 53Mb
+#140002977	REDUCE cov: 139 ft: 704 corp: 259/50Kb lim: 70000 exec/s: 77865 rss: 604Mb L: 1388/6812 MS: 4 CopyPart-CrossOver-InsertRepeatedBytes-EraseBytes-
+#140261683	REDUCE cov: 139 ft: 704 corp: 259/50Kb lim: 70000 exec/s: 77923 rss: 604Mb L: 114/6812 MS: 1 EraseBytes-
+#140264218	DONE   cov: 139 ft: 704 corp: 259/50Kb lim: 70000 exec/s: 77881 rss: 604Mb
+Done 140264218 runs in 1801 second(s)
+stat::number_of_executed_units: 140264218
+stat::average_exec_per_sec:     77881
+stat::new_units_added:          3996
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              604

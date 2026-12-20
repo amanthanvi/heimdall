@@ -1,0 +1,48 @@
+fc17e4d404b365311a2573350d58e40ecf9229e6ad7c80c6dd040f7e388f948c  evid.sh
+439dcb0aa39bf920d3102efc1ea94cee487379b0c0044341043bfb96f72eca9c  evid2.sh
+0db2c694a5d554c5e6b8d3bed208b581a12dd4931c729281a7c9d683c2646eab  evid-c6.sh
+--- evid.sh	2026-12-17 23:42:52.735012566 -0800
++++ evid-c6.sh	2026-12-17 23:43:12.396210791 -0800
+@@ -1,9 +1,9 @@
+ #!/usr/bin/env bash
+ # C5 fuzz evidence copy-out (read-only on the volume). Orchestrator-side driver, not part of the checkout.
+ set -u
+-B=$HOME/hm-m08-c5; R=$B/heimdall-h4; L=$B/logs
+-W=<home>/AppData/Local/hm-m08-c5; OUT=$B/fuzz-c5-h4
+-IMG=hm-m08-fuzz-c5h3-image:9c13111ebbcd; VOL=hm-m08-fuzz-c5h3
++B=$HOME/hm-m08-c6; R=$B/heimdall-t2; L=$B/logs
++W=$B/records; OUT=$B/bundles/fuzz-c6t2-c5form
++IMG=sha256:45b50376c03d24119174b5e29f43a20f6823b4c9b0304f0632846992930eb951; VOL=hm-m08-fuzz-c6t2
+ [ ! -e "$OUT" ] || { echo "exists: $OUT"; exit 2; }
+ mkdir -p "$OUT"
+ log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$B/evid-cmd.log"; }
+@@ -12,14 +12,14 @@
+ eval "$(sed -n '/^TARGETS="/,/"$/p' "$R/fuzz/run-campaign.sh")"
+ log "report script extracted: $(wc -l <"$B/report-script.sh") lines, sha256 $(sha256sum "$B/report-script.sh" | cut -c1-64); run-campaign.sh sha256 $(sha256sum "$R/fuzz/run-campaign.sh" | cut -c1-64)"
+ # 1. report: the script's own report logic, in a container with the volume read-only (in_container would mount it rw).
+-n1=hm-m08-fuzz-c5h3-evid-report
++n1=hm-m08-fuzz-c6t2-evid-report
+ log "start container $n1"
+ nice -n 10 docker run --rm --name $n1 --network none --cpus 1 --memory 1g --pids-limit 256 \
+   -v "$R":/src:ro -v $VOL:/vol:ro -v "$B/report-script.sh":/report.sh:ro -e TARGETS="$TARGETS" \
+   $IMG bash -euo pipefail /report.sh campaign >"$OUT/report.txt" 2>"$B/report.stderr"
+ c=$?; log "end container $n1 exit=$c (report stdout -> report.txt, stderr $(wc -c <"$B/report.stderr") bytes)"
+ # 2-6: one extraction container, volume read-only, output to a bind mount of $OUT.
+-n2=hm-m08-fuzz-c5h3-evid-extract
++n2=hm-m08-fuzz-c6t2-evid-extract
+ log "start container $n2"
+ nice -n 10 docker run --rm --name $n2 --network none --cpus 1 --memory 1g --pids-limit 256 \
+   -v $VOL:/vol:ro -v "$OUT":/out -e TARGETS="$TARGETS" $IMG bash -euo pipefail -c '
+@@ -42,8 +42,10 @@
+   done'
+ c=$?; log "end container $n2 exit=$c"
+ # 7. byte copies from staging
+-cp "$L/fuzz-campaign.log" "$OUT/fuzz-campaign.log"
+-cp "$W/fuzz-run.txt" "$OUT/fuzz-run.txt"
++cp "$L/fuzz-campaign.log" "$OUT/fuzz-campaign-phase1.log"
++cp "$L/fuzz-run1800.log" "$OUT/fuzz-campaign-phase2.log"
++cp "$L/chain.log" "$OUT/chain.log"
+ cp "$L/guard.log" "$OUT/guard.log"
++cp "$L/guard-soak.log" "$OUT/guard-soak.log"
+ grep -E "fuzz" "$W/objects.txt" >"$OUT/objects-fuzz-lines.txt"
+ log "byte copies done"

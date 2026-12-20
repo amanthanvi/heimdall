@@ -5,74 +5,79 @@
     "R-QU-04",
     "R-RT-06"
   ],
-  "build_commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
-  "artifact_digest": "d92401723df3413c8b0c90db44a2c5c4522113658da11fc4459004682ec67307",
+  "build_commit": "89ac7ffc23052fd560471ab88340e43fc613a676",
+  "artifact_digest": "a14b976265c1c411ddbee4a2e8c7ec60077eb8b6f9984b2978e2f88fce7caeff",
   "environment": {
-    "phase": "W-RC1 C5, the release records commit X (rows of record at T, one commit per platform: the orchestrator's ruling 44); the soak of record under ruling 65",
-    "tested_commit": "T 34bd8f061f64fccc4d158eafaee02a196c829e66 ((h7); ruling 42)",
-    "artifact_digest_is": "the sha256 of T's Linux x86-64 release archive heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.tar.gz (d92401723df3413c8b0c90db44a2c5c4522113658da11fc4459004682ec67307, tests/evidence/artifacts/m08-archives-t-34bd8f06/SHA256SUMS); its executable `heimdall` is e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018 (run/run.json binary_sha256; soak-run.txt: the staged executable's sha256, MANIFEST.sha256 218/218 OK, verify_artifact PASS)",
+    "phase": "C6, the release records commit X (rows of record at T2); the 72-hour soak of record S (B6a) on the NucBox",
+    "tested_commit": "T2 89ac7ffc23052fd560471ab88340e43fc613a676 (1.0.0-rc.2; rulings 84, 86)",
+    "artifact_digest_is": "the sha256 of T2's Linux x86-64 release archive heimdall-1.0.0-rc.2-x86_64-unknown-linux-gnu.tar.gz (a14b976265c1c411ddbee4a2e8c7ec60077eb8b6f9984b2978e2f88fce7caeff, tests/evidence/artifacts/m08-archives-t2-89ac7ffc/SHA256SUMS); its executable `heimdall` is 4644616346c610e607fbd7ddefce3c062e8507c55388f485b5692e524bb5a4b1 (tests/evidence/artifacts/m08-archives-t2-89ac7ffc/x86_64-unknown-linux-gnu.BUILD-RECORD.json; equal to the runs' run.json binary_sha256)",
+    "run_commit": "fda98c542fd9f84605ab4719f8b5d3903bb559bf",
+    "run_commit_label": "ran at fda98c54 (H; ruling 94)",
+    "run_commit_reason": "the NucBox checkout moved from T2 to H after P's attempt 1, whose secret-service image build failed at apt (exit 100, no measurement) on Debian's dbus security update; H pins dbus 1.16.6-0+deb13u1 in tools/benchmarks/m08/Dockerfile.secret-service (ruling 94). The binary under test is T2's x86_64 archive executable (run.json binary_sha256 4644616346c610e607fbd7ddefce3c062e8507c55388f485b5692e524bb5a4b1).",
+    "run_commit_drift": {
+      "range": "89ac7ffc..fda98c54 (1 commit: H)",
+      "rule": "the paths that change from the tested commit to the run commit, and whether any is on release_payload check A's list (tools/packaging/release_payload.py EXECUTABLE_INPUTS)",
+      "paths": [
+        "tools/benchmarks/m08/Dockerfile.secret-service"
+      ],
+      "count": 1,
+      "on_check_a_list": 0,
+      "reason": "the secret-service probe image's dbus package pins only; not an executable input, not compiled into the release executable, and the staged binary is T2's archive executable (verified by its sha256 in the run)",
+      "how": "git diff --name-only 89ac7ffc fda98c54 (1 path); release_payload.executable_input() is false for it (checked in the scratch worktree for this draft); the bundles' run-commit.txt files state the same drift"
+    },
+    "run_commit_drift_allow": [
+      "tools/benchmarks/m08/Dockerfile.secret-service"
+    ],
+    "run_commit_validation": "no tool validates run_commit for these records: m08-evidence.py's linked_row compares only build_commit (T2) and status, and fill-run-facts.py reads runs.json platforms only (RUN-COMMIT.md)",
     "target": "x86_64-unknown-linux-gnu",
     "host": {
-      "machine": "a GMKtec NucBox K10 (the benchmark bundle's host-facts.txt; the same host)",
-      "cpu": "13th Gen Intel(R) Core(TM) i9-13900HK (x86_64; ../bench-c5-34bd8f06/host-facts.txt)",
-      "windows": "Microsoft Windows 11 Pro 10.0.26200 build 26200.9974 (../bench-c5-34bd8f06/host-facts.txt)",
-      "wsl_kernel": "6.18.58.1-microsoft-standard-WSL2 (run/run.json)",
-      "distro": "Ubuntu 26.04.1 LTS in WSL2 (../bench-c5-34bd8f06/host-facts.txt)",
-      "docker": "docker.io 29.1.3 from the Ubuntu archive inside the distro (ruling 28's packages; the NucBox agent's report, not a file in the bundle)",
+      "machine": "a GMKtec NucBox K10 (host_model \"NucBox K10\", tests/evidence/artifacts/m08/bench-c6-89ac7ffc/bench-c6-89ac7ffc/host.json; the maker as at C5, ../bench-c5-34bd8f06/host-facts.txt)",
+      "cpu": "13th Gen Intel(R) Core(TM) i9-13900HK (host.json)",
+      "windows": "Windows build 10.0.26200.9974 (host.json host_windows_build)",
+      "wsl_kernel": "6.18.58.1-microsoft-standard-WSL2 (host.json; the probe's and the soak's run.json)",
+      "distro": "Ubuntu 26.04.1 LTS in WSL2 (host.json host_os)",
+      "docker": "docker ServerVersion 29.1.3 (the NucBox records bundle's records/prechecks-distro.txt, 2026-12-17T06:07:40Z; that bundle is not copied into the repository)",
       "host_json": {
-        "host_started_at": "2026-12-06T07:17:01Z",
-        "container": "hm-m08-soak-c5-34bd8f06-72h",
+        "host_started_at": "2026-12-17T07:29:29Z",
+        "container": "hm-m08-soak-c6-89ac7ffc-72h",
         "image": "hm-m08-soak:1",
         "limits": "network none, 2 CPUs, 2 GiB, 512 pids",
         "host_os": "Linux x86_64"
-      },
-      "not_comparable": "These figures are not comparable with C3's runs, which were Linux arm64 in Docker Desktop's VM on the Mac (Apple M5 Max)."
+      }
     },
     "container": {
-      "name": "hm-m08-soak-c5-34bd8f06-72h",
-      "image": "hm-m08-soak:1 sha256:b270b1dfd6e7666c3efb827f6381d2de6660d6bdecd6da7aa34da77717db7359 (soak-run.txt, objects-soak-lines.txt)",
-      "limits": "--network none, 2 CPUs, 2 GiB, 512 pids, --init (objects-soak-lines.txt; run/host.json)",
-      "docker_inspect": "state=exited ExitCode=0 StartedAt=2026-12-06T07:17:01.754002995Z FinishedAt=2026-12-09T07:17:04.050974209Z OOMKilled=false RestartCount=0",
+      "name": "hm-m08-soak-c6-89ac7ffc-72h",
+      "id": "434b4d6158e307684cce25032ab75f8cf6f3c24b903ab58df14c70217740d1ee",
+      "image": "hm-m08-soak:1 sha256:9e1c4ab168237c11a97496659848b50845d9f7f8029187c3bdec0fc470158e6f (docker-inspect.txt; soak-run.txt)",
+      "limits": "network none, 2 CPUs, 2 GiB, 512 pids (run/host.json)",
+      "docker_inspect": "Status=exited ExitCode=0 StartedAt=2026-12-17T07:29:29.917593737Z FinishedAt=2026-12-20T07:29:32.324198577Z OOMKilled=False RestartCount=0 (docker-inspect.txt)",
       "seed": 1,
       "tick_s": 60,
       "planned_s": 259200
     },
-    "shared_host": {
-      "windows": [
-        "2026-12-07 about 23:31Z to 2026-12-08T01:31Z",
-        "2026-12-08T02:55:18Z to 2026-12-08T10:58:01Z"
-      ],
-      "what": "another project's tool (noctty) shared the NucBox in these two windows: light interactive-desktop work, with no WSL or Docker use. The windows and the description are from the orchestrator's brief and the NucBox agent's reports, not from a file in the bundle.",
-      "host_load_in_the_windows": {
-        "window_1": "1-minute load mean 0.12, max 0.44; 5-minute peak 0.25 (241 samples, 2026-12-07T23:31:26Z to 2026-12-08T01:31:42Z)",
-        "window_2": "1-minute load mean 0.14, max 0.51; 5-minute peak 0.28 (964 samples, 2026-12-08T02:55:22Z to 2026-12-08T10:57:51Z)"
-      },
-      "standing": "the run/host-load.ndjson lines in these windows are shared-host readings. The soak's acceptance (ADR-0014 §6.2) does not depend on a quiet host. The +48 h checkpoint read (2026-12-08T07:21Z) falls inside window 2."
-    },
     "host_load": {
-      "whole_run": "1-minute load mean 1.59, max 3.50; 5-minute peak 3.25 (8620 samples, 2026-12-06T07:17:39Z to 2026-12-09T07:16:43Z)",
-      "while_the_fuzz_campaign_ran": "1-minute load mean 2.76, max 3.50; 5-minute peak 3.25 (4767 samples, 2026-12-06T07:17:39Z to 2026-12-07T23:06:22Z); the C5 fuzz campaign (3 CPUs) ran beside the soak until its end at 2026-12-07T23:06:51Z (rulings 36 and 43; guard-soak.log fuzz=running)",
-      "after_the_fuzz_campaign": "1-minute load mean 0.14, max 1.12; 5-minute peak 1.06 (3853 samples, 2026-12-07T23:06:52Z to 2026-12-09T07:16:43Z)",
-      "gap": "no host-load line from 2026-12-06T07:17:01Z to 07:17:39Z: run-soak.sh's own sampler subshell ended with the wsl.exe session that started it, and the same loop was restarted detached (soak-sampler.sh) at 07:17:39Z (README.txt, soak-run.txt). Detached mode (no --block) wrote no host-end.json."
+      "whole_run": "1-minute load mean 0.45, max 3.53; 5-minute peak 3.31 (8607 samples, 2026-12-17T07:29:30Z to 2026-12-20T07:29:06Z)",
+      "while_the_fuzz_campaign_ran": "1-minute load mean 2.13, max 3.53; 5-minute peak 3.31 (1379 samples, 2026-12-17T07:48:32Z to 2026-12-17T19:19:46Z); the C6 fuzz campaign (3 CPUs) ran beside the soak from 2026-12-17T07:48:24Z to 19:19:54Z (fuzz-run.txt; rulings 36 and 43, as at C5)",
+      "after_the_fuzz_campaign": "1-minute load mean 0.13, max 2.01; 5-minute peak 2.81 (7190 samples, 2026-12-17T19:20:16Z to 2026-12-20T07:29:06Z)",
+      "gaps": "no gap over 60 s; the longest gap between host-load lines is 45 s (2026-12-20T06:26:21Z to 2026-12-20T06:27:06Z, run/host-load.ndjson lines 8483-8484). sampler-note.txt says: \"host-load sampler: run-soak.sh's own sampler wrote c6-89ac7ffc-72h/host-load.ndjson for the whole run (no gap over 60 s; longest 35 s at the 48 h check); soak-sampler.sh was not needed and never started.\" Its 'longest 35 s' was the longest at the 48 h check, when the note was written, not the final value; no restart was needed either way. Detached mode wrote no host-end.json."
     },
-    "guard": "guard-soak.log: the soak guard, every 300 s from 2026-12-06T07:17:39Z to 2026-12-09T07:21:44Z (866 state lines); it never stopped the run. DWM working set 120 to 125 MiB (the stop line is 600 MiB on consecutive readings); C: and distro free space stayed far above their stop lines (100 GB and 10 GB)."
+    "guard": "guard-soak.log: the soak guard every 300 s, 864 state lines from 2026-12-17T07:48:27Z to 2026-12-20T07:34:18Z; phase 1 pid 521555 (lstart Wed Dec 16 23:48:27 2026 PST = 2026-12-17T07:48:27Z), stopped by the chain with SIGTERM at 15:49:44Z; phase 2 pid 575796 (lstart Thu Dec 17 07:49:42 2026 PST = 2026-12-17T15:49:42Z), exited on its own at 2026-12-20T07:34:18Z (\"container no longer running (exited); guard exits\") (fuzz-run.txt lines 16 and 18; chain.log). It never stopped the soak: DWM 85 to 285 MB (dwm_over600_streak 0 throughout), C: free 722 to 307 GB, distro free 884 to 823 GB (stop lines 100 GB and 10 GB). All guards ran through the keep-alive session's WSL_INTEROP (accepted, ruling 96). No guard line exists from the soak's start (07:29:29Z) to 07:48:27Z."
   },
   "provider_versions": [],
-  "started_at": "2026-12-06T07:17:01Z",
+  "started_at": "2026-12-17T07:29:29Z",
   "commands_or_harness": [
-    "From the NucBox T checkout at 34bd8f06 (soak-run.txt): bash tools/benchmarks/m08/run-soak.sh --stage <T's x86_64 archive, staged> --seconds 259200 --id c5-34bd8f06-72h --lanes SL (exit 0), detached and supervising itself (ADR-0014 §6.6), one container, --network none, 2 CPUs, 2 GiB, 512 pids, --init.",
-    "Lane S (steady) and lane L (lifecycle: planned runtime kills and service stops with on-demand recovery) on T's release executable; seed 1, one tick a minute. Lane M and the preconditions were not run; lane R is blocked.",
-    "The soak guard (guard-soak.log) and the host-load sampler restarted detached (soak-sampler.sh), both from 07:17:39Z.",
-    "After the container ended: python3 -I tools/benchmarks/m08/analyze.py <run dir> from the T checkout, exit 0, stderr empty (analysis.txt).",
-    "For this record: analyze.py's own lane S computation re-done on run/S/samples.ndjson and run/S/root-samples.ndjson (the medians, the slope with analyze.py's slope_per_hour over t >= D/6, the descriptor and thread maxima), and L's samples with no resident-memory reading counted by fault kind."
+    "From the NucBox checkout at H (tests/evidence/artifacts/m08/soak-c6-89ac7ffc/soak-run.txt line 1): bash tools/benchmarks/m08/run-soak.sh --stage <T2's x86_64 archive, staged> --seconds 259200 --id c6-89ac7ffc-72h --lanes SL; launch_utc=2026-12-17T07:29:29Z exit=0 end=2026-12-17T07:29:30Z (soak-run.txt line 2; soak-start.exit), detached and supervising itself (ADR-0014 §6.6).",
+    "Lane S (steady) and lane L (lifecycle: planned runtime kills and service stops with on-demand recovery) on T2's release executable; seed 1, one tick a minute.",
+    "The preconditions (B6b, on the Mac at T2, a clean tree): cargo test grant_history_growth (2026-12-16T16:12:19Z-16:12:30Z, exit 0) and authority_history_growth (16:12:30Z-16:12:44Z, exit 0) (soak-preconditions-89ac7ffc/run.log).",
+    "After the container ended: python3 -I tools/benchmarks/m08/analyze.py <run dir> from the NucBox checkout (HEAD H; git-status-after.txt at 2026-12-17T07:29:20Z and the records bundle's git-status-final.txt at 2026-12-20T07:47:12Z both read HEAD fda98c54, 0 porcelain lines); analyze_exit=0 (analysis.exit), stdout analysis.txt."
   ],
   "observed_result": {
-    "summary": "The C5 soak at T is A34's 72-hour soak of record (the orchestrator's ruling 65). The container ran from 2026-12-06T07:17:01.754Z to 2026-12-09T07:17:04.051Z (72 h 0 min 3 s), exit 0, OOMKilled false, 0 restarts (docker-inspect.txt). Lanes S and L both ended DONE at 4320/4320 and 4320/4320 ticks (run/S/status.json, run/L/status.json); end.json has lane_S_exit 0 and lane_L_exit 0. analyze.py exited 0 and passed both lanes, with 0 unexpected login failures and 0 unrequested attempts in either lane. Rows: lane S verified; lane L verified; lane M in_progress (incomplete_run: not run at T; ruling 68); the preconditions in_progress (incomplete_run: not run at T; ruling 68); lane R blocked (M06's containers); the 6-hour PC cross-check blocked (the owner's idle window); the release-managed row blocked (B3 or B11). By the lowest-row rule the C3 records use (tests/native/m02/m02-evidence.py `lowest`: blocked < not_started < in_progress < implemented_unverified < verified), the record's status is `blocked`, not `verified`: the soak rows that ran are verified, and the rows that did not run keep their own status.",
+    "summary": "The C6 soak at T2 is A34's 72-hour soak of record. The container ran from 2026-12-17T07:29:29.917593737Z to 2026-12-20T07:29:32.324198577Z (72 h 0 min 2 s), exit 0, OOMKilled false, 0 restarts (docker-inspect.txt). Lanes S and L both ended DONE at 4320/4320 ticks (run/S/status.json, run/L/status.json); end.json has lane_S_exit 0 and lane_L_exit 0. analyze.py exited 0 and passed both lanes at the 72-hour label (\"soak, 72.00 h\"), with 0 unexpected login failures and 0 unrequested attempts in either lane. Rows: lane S verified; lane L verified; lane M in_progress (incomplete_run; rulings 68, 88); the preconditions verified (B6b at T2); lane R, the PC cross-check and the release-managed row blocked. By the lowest-row rule the record is blocked.",
     "rows": [
       {
         "platform": "lane S (steady), linux-x86_64 release executable in the capped container in WSL2 on the NucBox",
         "status": "verified",
-        "analyzer_line": "lane S: pass | REHEARSAL (not an A34 result), 71.98 h, 4320 samples | totals {\"ticks\": 4320, \"logins_ok\": 3240, \"logins_failed_expected\": 1080, \"logins_failed_unexpected\": 0, \"connects_ok\": 3240, \"connects_failed\": 1080, \"faults\": 360, \"unrequested_attempts\": 0, \"min_attempt_gap_s\": 0.006, \"recoveries_on_demand\": 0, \"recoveries_by_explicit_start\": 0}",
+        "analyzer_line": "lane S: pass | soak, 72.00 h, 4320 samples | totals {\"ticks\": 4320, \"logins_ok\": 3240, \"logins_failed_expected\": 1080, \"logins_failed_unexpected\": 0, \"connects_ok\": 3240, \"connects_failed\": 1080, \"faults\": 360, \"unrequested_attempts\": 0, \"min_attempt_gap_s\": 0.006, \"recoveries_on_demand\": 0, \"recoveries_by_explicit_start\": 0}",
         "totals": {
           "ticks": 4320,
           "logins_ok": 3240,
@@ -87,20 +92,27 @@
           "recoveries_by_explicit_start": 0
         },
         "a34_values": {
-          "duration": "the container ran 72 h 0 min 3 s; the lane's elapsed_s 259201.2 of planned_s 259200; the last sample at t = 259141.14 s (71.98 h); no sample gap above 3 ticks (analyze.py prints none)",
-          "memory_median": "median resident memory 31.46 MiB over hours 6-12 (360 samples) and 29.35 MiB over the final 6 hours (360 samples); the limit is 31.46 x 1.10 + 4 = 38.61 MiB (ADR-0014 §6.2 item 2): pass",
-          "memory_slope": "-0.057 MiB/h over 59.99 h by analyze.py (its fitted span, D/6 to D); -58.04 KiB/h with n = 3600 samples, a change of -3.40 MiB over 59.98 h (the first to the last fitted sample), by the same slope_per_hour; the limit is 0.1 MiB/h: pass",
-          "memory_peak": "31.5 MiB (limit 150 MiB): pass",
-          "descriptors_and_threads": "descriptors: final 6 hours' maximum 16, hours 6-12 maximum 16 (limit +4); threads: final maximum 7, hours 6-12 maximum 5 (limit +2, met exactly): pass",
-          "files_and_state": "home file count 22 at the end against 22 at a third of the run (limit +8); every kind of file reached its ceiling (analysis.txt: db 716800 -> 745472 bytes, wal 824032 -> 4120032, log 3008 -> 3008)",
-          "retries": "0 unrequested attempts; analyze.py found no sshd outage with attempts under 1 s apart or more than 12",
-          "panics": "no panic line in a Heimdall log (no FAIL line)"
+          "duration": "elapsed_s 259201.5 of planned_s 259200; analyze.py labels it soak, 72.00 h",
+          "memory_peak": "resident memory peak 30.8 MiB over 4320 samples",
+          "memory_median": "resident memory median early 21.4 MiB, final 21.5 MiB",
+          "memory_slope": "memory slope 0.016 MiB/h over 59.99 h",
+          "analyzer_notes": [
+            "resident memory peak 30.8 MiB over 4320 samples",
+            "resident memory median early 21.4 MiB, final 21.5 MiB",
+            "memory slope 0.016 MiB/h over 59.99 h",
+            "backups: 114 -> 114 bytes, peak 114, slope 0.0 KiB/h, ceiling reached",
+            "db: 716800 -> 745472 bytes, peak 745472, slope 0.0 KiB/h, ceiling reached",
+            "log: 3006 -> 3006 bytes, peak 3006, slope 0.0 KiB/h, ceiling reached",
+            "other: 6520 -> 6520 bytes, peak 6520, slope 0.0 KiB/h, ceiling reached",
+            "shm: 32768 -> 32768 bytes, peak 32768, slope 0.0 KiB/h, ceiling reached",
+            "wal: 824032 -> 4120032 bytes, peak 4120032, slope 0.8 KiB/h, ceiling reached"
+          ]
         }
       },
       {
         "platform": "lane L (lifecycle), linux-x86_64 release executable in the same container",
         "status": "verified",
-        "analyzer_line": "lane L: pass | REHEARSAL (not an A34 result), 71.98 h, 4320 samples | totals {\"ticks\": 4320, \"logins_ok\": 3558, \"logins_failed_expected\": 762, \"logins_failed_unexpected\": 0, \"connects_ok\": 3558, \"connects_failed\": 762, \"faults\": 508, \"unrequested_attempts\": 0, \"min_attempt_gap_s\": 0.006, \"recoveries_on_demand\": 254, \"recoveries_by_explicit_start\": 0}",
+        "analyzer_line": "lane L: pass | soak, 72.00 h, 4320 samples | totals {\"ticks\": 4320, \"logins_ok\": 3558, \"logins_failed_expected\": 762, \"logins_failed_unexpected\": 0, \"connects_ok\": 3558, \"connects_failed\": 762, \"faults\": 508, \"unrequested_attempts\": 0, \"min_attempt_gap_s\": 0.006, \"recoveries_on_demand\": 254, \"recoveries_by_explicit_start\": 0}",
         "totals": {
           "ticks": 4320,
           "logins_ok": 3558,
@@ -115,23 +127,31 @@
           "recoveries_by_explicit_start": 0
         },
         "a34_values": {
-          "duration": "elapsed_s 259201.2; the last sample at t = 259141.11 s",
-          "rss_gaps": "4066 of 4320 samples carry a resident-memory reading; the 254 without one each fall in a planned fault: 127 runtime_kill and 127 service_stop, matching the 254 on-demand recoveries (run/L/samples.ndjson; run/L/status.json)",
-          "memory_peak": "31.2 MiB",
-          "recovery": "254 recoveries on demand, 0 by explicit start; 0 unexpected login failures"
+          "duration": "elapsed_s 259201.4 of planned_s 259200",
+          "memory_peak": "resident memory peak 30.8 MiB over 4066 samples",
+          "rss_gaps": "4066 of 4320 samples carry a resident-memory reading; the 254 without one: 127 with runtime_kill; 127 with service_stop (run/L/samples.ndjson `faults`), matching the 254 on-demand recoveries",
+          "recovery": "254 recoveries on demand (= C5's 254), 0 by explicit start; 0 unexpected login failures",
+          "analyzer_notes": [
+            "resident memory peak 30.8 MiB over 4066 samples",
+            "backups: 114 -> 114 bytes, peak 114, slope 0.0 KiB/h, ceiling reached",
+            "db: 716800 -> 888832 bytes, peak 888832, slope 2.0 KiB/h, ceiling reached",
+            "log: 3006 -> 227051 bytes, peak 227051, slope 3.0 KiB/h, ceiling reached",
+            "other: 6521 -> 6525 bytes, peak 6525, slope 0.0 KiB/h, ceiling reached",
+            "shm: 32768 -> 32768 bytes, peak 32768, slope 0.0 KiB/h, ceiling reached",
+            "wal: 824032 -> 2900512 bytes, peak 4120032, slope 1.3 KiB/h, ceiling reached"
+          ]
         }
       },
       {
         "platform": "lane M, a debug build on the scratch store (mechanism evidence; ADR-0014 §6.4)",
         "status": "in_progress",
-        "note": "not run at T: run-soak.sh ran with --lanes SL (soak-run.txt); a debug build on the scratch store was runnable in the same container (ruling 68). No earlier commit ran lane M (the 6 h rehearsal and the C3 soak hold S/ and L/ only). Mechanism evidence only: it never closes the release-managed row (m08-plan §A34).",
-        "reason": "incomplete_run"
+        "reason": "incomplete_run",
+        "note": "no harness at T2: run-soak.sh has no lane M, and m08-w3-plan W3-4 admits it only as the release build without test hooks (rulings 68 and 88, option (a)). Mechanism evidence only: it never closes the release-managed row."
       },
       {
         "platform": "the soak's preconditions (--grant-history-growth and --authority-history-growth, the A34-PRE section's child entries)",
-        "status": "in_progress",
-        "note": "not run at T (ruling 68): --grant-history-growth and --authority-history-growth were runnable and were not run; no earlier commit's run of them is recorded.",
-        "reason": "incomplete_run"
+        "status": "verified",
+        "note": "B6b at T2 on the Mac (accepted by the orchestrator): grant_history_growth 1 passed, its SQLite VM steps per operation the same at 0 and at 100,000 terminal rows (listed_grants_after 83, live_grant_bindings_after 164); authority_history_growth 1 passed, through day 119, tombstones 257, store and WAL 5,529,824 B; each exit 0 (soak-preconditions-89ac7ffc/)."
       },
       {
         "platform": "lane R, the runner lane",
@@ -149,78 +169,48 @@
         "blocked_on": "B3 (a disposable macOS standard account) or B11 (a Linux desktop host with a secret service)"
       }
     ],
-    "rehearsal_label": "analysis.txt labels both lanes \"REHEARSAL (not an A34 result), 71.98 h\". analyze.py:322 labels a run `soak` only when hours >= 72, where hours is the last sample's t (the run's duration less one tick: here 259,141 s, 71.98 h), so a complete 72-hour run can never print `soak`. analysis.txt stays as printed; the orchestrator's ruling 65 makes this run the soak of record despite the label. The threshold fix (the configured duration, or the last t plus one tick) is post-1.0, not in X.",
-    "interim_checks": {
-      "source": "the NucBox agent's interim check reports (not a file in the bundle); the guard-soak.log lines at those times agree (S=RUNNING L=RUNNING, dwm 120-123 MiB)",
-      "+24h": "2026-12-07T07:21Z: nothing fired, nothing changed, the guards clean, DWM about 121-124 MiB",
-      "+48h": "2026-12-08T07:21Z (inside shared-host window 2): nothing fired, nothing changed, the guards clean, DWM about 121-124 MiB"
-    },
-    "not_covered": "grants and expiry, stops, managed and runner lanes, update and rollback, full-volume and damaged-file faults, idle TUI, canaries (run/S/status.json and run/L/status.json `not_covered`): ADR-0014 §6.2 items 6 (authority) and 7 (recovery after stops and kills beyond the on-demand recoveries), the full-volume fault and item 8's canary scan are not judged by this run",
+    "label": "analysis.txt prints \"soak, 72.00 h\" for both lanes: A4's label from the planned duration (C5's run printed REHEARSAL, 71.98 h, before that fix).",
+    "not_covered": "grants and expiry, stops, managed and runner lanes, update and rollback, full-volume and damaged-file faults, idle TUI, canaries (run/S/status.json not_covered)",
     "earlier_builds": [
       {
-        "what": "the soak on C3 e2349a2c's Linux arm64 archive in Docker Desktop on the Mac: 69.83 h of 72, ended by an external stop (Docker Desktop's backend killed during a host overload); not an A34 result (the orchestrator's ruling 11)",
-        "artifacts": "tests/evidence/artifacts/m08/soak-c3-e2349a2c/README.md",
-        "standing": "history: superseded by the soak at T (the orchestrator's ruling 44: one commit per platform; ruling 65)"
+        "what": "the C5 soak at T 34bd8f06 (2026-12-06 to 12-09; lanes S and L verified, record blocked)",
+        "artifacts": "tests/evidence/artifacts/m08/soak-c5-34bd8f06/README.md",
+        "standing": "history: superseded by this run at T2 (ruling 44: one commit per platform)"
       }
     ],
-    "supplementary_pre_candidate": [
-      {
-        "what": "the six-hour soak rehearsal on the Linux arm64 release archive of 76595543 (2026-11-24): both lanes passed by tools/benchmarks/m08/analyze.py",
-        "artifacts": "tests/evidence/artifacts/m08/soak-rehearsal-6h/README.md",
-        "standing": "supplementary, pre-candidate: sets no status of this record"
-      },
-      {
-        "what": "the secret-service probe, step (i), on the Linux arm64 release archive of 605f7286 (a release managed recipe in a container)",
-        "artifacts": "tests/evidence/artifacts/m08/secret-service-probe/README.md",
-        "standing": "supplementary, pre-candidate: sets no status of this record"
-      },
-      {
-        "what": "A33R's rebuild of lane L's previous build (2026-11-30): 3716ae1f's Linux arm64 archive, sha256 09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df, byte-identical to A33H's build",
-        "artifacts": "tests/evidence/artifacts/m08/a33r-af88b1a4/README.md",
-        "standing": "supplementary, pre-candidate: sets no status of this record"
-      }
-    ],
-    "status_reasoning": "Lowest-row rule (blocked < not_started < in_progress < implemented_unverified < verified): lanes S and L are verified; lane M and the preconditions are in_progress (incomplete_run: runnable, not run at T; the orchestrator's ruling 68); lane R, the PC cross-check and the release-managed row are blocked on their inputs, so the record is blocked. This is the rule's result, stated as it is, not an override of the verified soak rows."
+    "status_reasoning": "Lowest-row rule (blocked < not_started < in_progress < implemented_unverified < verified): lanes S and L are verified; lane M is in_progress (incomplete_run); the preconditions are verified; lane R, the PC cross-check and the release-managed row are blocked on their inputs, so the record is blocked. No bundle closes any of the three blocked rows."
   },
   "evidence_paths": [
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/README.md",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/README.txt",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/SHA256SUMS",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/analysis.txt",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/docker-inspect.txt",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/guard-soak.log",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/objects-soak-lines.txt",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/soak-run.txt",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/soak-sampler.sh",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/run.json",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/host.json",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/end.json",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/host-load.ndjson",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/S/status.json",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/S/samples.ndjson",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/S/root-samples.ndjson",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/S/events.ndjson",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/L/status.json",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/L/samples.ndjson",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/L/root-samples.ndjson",
-    "tests/evidence/artifacts/m08/soak-c5-34bd8f06/run/L/events.ndjson",
-    "tests/evidence/artifacts/m08/bench-c5-34bd8f06/host-facts.txt",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/SHA256SUMS",
-    "tests/evidence/artifacts/m08/soak-c3-e2349a2c/README.md",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/README.md",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/SHA256SUMS",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/analysis.txt",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/analysis.exit",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/docker-inspect.txt",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/soak-run.txt",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/guard-soak.log",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/sampler-note.txt",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/run/run.json",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/run/host.json",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/run/end.json",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/run/host-load.ndjson",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/run/S/status.json",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/run/S/samples.ndjson",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/run/L/status.json",
+    "tests/evidence/artifacts/m08/soak-c6-89ac7ffc/run/L/samples.ndjson",
+    "tests/evidence/artifacts/m08/soak-preconditions-89ac7ffc/README.md",
+    "tests/evidence/artifacts/m08/soak-preconditions-89ac7ffc/run.log",
+    "tests/evidence/artifacts/m08/bench-c6-89ac7ffc/host-facts.txt",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/SHA256SUMS",
     "tools/benchmarks/m08/run-soak.sh",
-    "tools/benchmarks/m08/analyze.py",
-    "tools/benchmarks/m08/README.md"
+    "tools/benchmarks/m08/analyze.py"
   ],
   "limitations": [
-    "The platform, named exactly: Linux x86-64 (T's release executable) in one capped Docker container (docker.io) inside an Ubuntu 26.04.1 WSL2 distribution on a Windows 11 Pro host (NucBox K10, Intel Core i9-13900HK). ADR-0014 §6.4 names a Linux arm64 container on a macOS host; this run replaces it as the soak of record (the orchestrator's rulings 44 and 65). No native macOS or Windows long run exists, and architecture independence of the result is not claimed.",
-    "The figures are not comparable with C3's arm64 runs on the Mac.",
-    "analysis.txt labels each lane REHEARSAL because analyze.py:322 compares the last sample's t (71.98 h) with 72; the run is the soak of record by ruling 65. The threshold fix is post-1.0.",
-    "Lanes S and L only. Lane M and the preconditions did not run at T. Lane R is blocked on M06's containers; the 6-hour PC cross-check on the owner's idle window; the release-managed row on B3 or B11.",
-    "Not covered by lanes S and L (run/S/status.json `not_covered`): grants and expiry, stops, the managed and runner lanes, update and rollback, full-volume and damaged-file faults, the idle TUI, canaries.",
-    "The host was shared with another project's tool (noctty) in two windows (2026-12-07 about 23:31Z to 12-08T01:31Z; 12-08T02:55:18Z to 10:58:01Z), and with the C5 fuzz campaign until 2026-12-07T23:06:51Z. Their host-load lines are shared-host readings; the soak's acceptance does not depend on a quiet host. The windows come from the orchestrator's brief, not a bundle file.",
-    "run/host-load.ndjson has no line from 07:17:01Z to 07:17:39Z on 2026-12-06 (the sampler restarted), and detached mode wrote no host-end.json.",
-    "The +24 h and +48 h interim checks are from the NucBox agent's reports, not files in the bundle.",
-    "The lane S slope in KiB/h and the change in MiB, the medians to two decimals and the limit were recomputed for this record from run/S/samples.ndjson with analyze.py's own definitions; analysis.txt prints them rounded (31.5, 29.3, -0.057)."
+    "The platform, named exactly: Linux x86-64 (T2's release executable) in one capped Docker container (network none, 2 CPUs, 2 GiB, 512 pids) inside an Ubuntu 26.04.1 LTS WSL2 distribution on a Windows host (build 10.0.26200.9974; a GMKtec NucBox K10, 13th Gen Intel(R) Core(TM) i9-13900HK). ADR-0014 §6.4 names a Linux arm64 container on a macOS host; this run is the soak of record as at C5 (rulings 44 and 65). Architecture independence is not claimed.",
+    "Lanes S and L only. Lane M has no harness at T2 (ruling 88 option (a)); an open item for the rc.2 worksheet. Lane R, the PC cross-check and the release-managed row stay blocked.",
+    "The preconditions ran on the Mac (macOS arm64, debug test build) at T2, not in the soak container.",
+    "The C6 fuzz campaign shared the host until 2026-12-17T19:19:54Z; those host-load lines are shared-host readings. The soak's acceptance (ADR-0014 §6.2) does not depend on a quiet host.",
+    "The soak guard's log starts at 2026-12-17T07:48:27Z, 19 minutes after the container started.",
+    "Not covered by lanes S and L: grants and expiry, stops, managed and runner lanes, update and rollback, full-volume and damaged-file faults, idle TUI, canaries."
   ],
   "blocked_on": "lane R: M06's containers; the 6-hour PC cross-check: the owner's idle window on the PC; the release-managed row: B3 (a disposable macOS standard account) or B11 (a Linux desktop host with a secret service)"
 }

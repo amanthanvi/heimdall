@@ -1,0 +1,29 @@
+--- operator-tools/codex-cx_run.py	2026-12-04 08:10:42
++++ operator-codex/cx_run.py	2026-12-06 14:33:04
+@@ -23,14 +23,24 @@
+ from datetime import datetime, timezone
+ from pathlib import Path
+ 
+-BASE = Path("/private/tmp/hm-w3/m09-t02")
++BASE = Path("/Users/Shared/hm-a32-t34bd8f06")  # T rerun: A21 root
+ OPS = BASE / "operator-codex"
+ STREAMS = OPS / "streams"
+ WORKSPACE = BASE / "agent-workspaces/codex"
+ CODEX = str(Path.home() / ".local/bin/codex")
+ sys.path.insert(0, str(BASE / "world"))
+-from capture import sanitize  # noqa: E402
++from capture import sanitize as _fixture_sanitize  # noqa: E402
+ 
++ROOT_TOKEN = "\x00a21-root\x00"
++
++
++def sanitize(value):
++    """T rerun (A21, ruling 63): sanitize()'s home-path pattern also matches /Users/Shared. Keep the exact A21 root
++    literal (no account name) so the launcher stays exact; everything else, the owner's home included, is still
++    redacted, and the sensitive-marker check runs on the same text."""
++    text, bad = _fixture_sanitize(value.replace(str(BASE), ROOT_TOKEN))
++    return text.replace(ROOT_TOKEN, str(BASE)), bad
++
+ COMMON = [
+     "--json", "-m", "gpt-6.2-sol",
+     "-c", "model_reasoning_effort=xhigh",

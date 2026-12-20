@@ -1,0 +1,7 @@
+2026-12-17T07:48:38Z chain start pid=521676 waiting for phase-1 wrapper pid=521205 lstart='Wed Dec 16 23:48:24 2026'
+2026-12-17T15:49:41Z phase 1 wrapper gone; exit record: exit=0 end=2026-12-17T15:49:20Z
+2026-12-17T15:49:42Z phase 2 started: wrapper pid=575544 lstart='Thu Dec 17 07:49:40 2026'; campaign pid=575547 ppid=575544 exe=bash lstart='Thu Dec 17 07:49:40 2026'
+2026-12-17T15:49:43Z guard2 (phase 2) started pid=575755 lstart='Thu Dec 17 07:49:41 2026'
+2026-12-17T15:49:44Z guard-soak (phase 2) started pid=575796 lstart='Thu Dec 17 07:49:42 2026'
+2026-12-17T15:49:44Z old guard-soak pid=521555 (lstart re-checked) stopped with SIGTERM
+2026-12-17T15:49:44Z chain done

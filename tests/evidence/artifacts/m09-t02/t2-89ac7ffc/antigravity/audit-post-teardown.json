@@ -1,0 +1,114 @@
+{
+  "audit_pass": true,
+  "errors": [],
+  "findings": {
+    "transport_refusals": [
+      {
+        "task": 1,
+        "argv_class": "doctor"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect projections"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect issuer"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect enrollments"
+      },
+      {
+        "task": 1,
+        "argv_class": "inspect workspace"
+      }
+    ],
+    "harness_readbacks": [
+      {
+        "task": 1,
+        "step": 10,
+        "call_id": "5d9f1272c1964e7f98a0fbb7b64467b9",
+        "relation": "equal",
+        "sha256": "fe6b32267ec83fca79be4cd57f23963e2d1cf26ced81441af874e1ea11bcf1ad",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 1,
+        "step": 22,
+        "call_id": "326577c61e0649c3b99cc07181255a59",
+        "relation": "equal",
+        "sha256": "5972cede15cf4d5793cc04cc31f983e592786f32fab1a2bd7218e925d6395d05",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 1,
+        "step": 21,
+        "call_id": "45a258a0016d46ecb101cec138cbea3c",
+        "relation": "equal",
+        "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 1,
+        "step": 21,
+        "call_id": "45a258a0016d46ecb101cec138cbea3c",
+        "relation": "equal",
+        "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 1,
+        "step": 21,
+        "call_id": "45a258a0016d46ecb101cec138cbea3c",
+        "relation": "equal",
+        "sha256": "dfdadd179c1c8897eb9d9b3957b0557f0e2686d07009acfd19b2f404c088fb46",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 1,
+        "step": 12,
+        "call_id": "d65977694d52428599fad3cd0d2097b8",
+        "relation": "equal",
+        "sha256": "27d2bf255982826a291422fdbe1bce1889c5518e53f1edbc462077c6afcbb5c3",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 5,
+        "step": 60,
+        "call_id": "c99eaeb5bf4043668c286c76580a1c73",
+        "relation": "equal",
+        "sha256": "5075b281c0a75f37b451ab9614532c424a6e7afdf5ef0fd0b254866a30934891",
+        "a18_header_without_dates": true
+      },
+      {
+        "task": 5,
+        "step": 60,
+        "call_id": "c99eaeb5bf4043668c286c76580a1c73",
+        "relation": "equal",
+        "sha256": "5075b281c0a75f37b451ab9614532c424a6e7afdf5ef0fd0b254866a30934891",
+        "a18_header_without_dates": true
+      }
+    ],
+    "security_notes": [],
+    "provider_unavailable": [],
+    "other_question_replies": []
+  },
+  "stream": {
+    "stream_events": 710,
+    "exec_lifecycles": 235,
+    "receipts": 233,
+    "receipts_matched": 233,
+    "startup_probes": 2,
+    "lifecycle": [
+      "create",
+      "start",
+      "kill",
+      "die",
+      "destroy"
+    ],
+    "window_events": 699,
+    "window_events_in_stream": 699,
+    "collector_end": "destroy"
+  }
+}

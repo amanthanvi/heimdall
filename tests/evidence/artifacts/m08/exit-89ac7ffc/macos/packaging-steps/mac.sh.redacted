@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Step 2 (C6 T2 Mac session): C5's mac.sh section (2) forms at T2, after a debug build at T2.
+set -u
+P="$1"; W=<home>/.t3/worktrees/heimdall/t3-c295ebf7-df58777e1cb75c2b; T2=89ac7ffc23052fd560471ab88340e43fc613a676
+HG=$HOME/.cache/hm-orchestrator/tools/heavy-gate.sh; RH=$HOME
+now() { date -u +%FT%TZ; }; freekib() { df -k / | awk 'NR==2{print $4}'; }
+cd "$W" || exit 9
+[ "$(git rev-parse HEAD)" = "$T2" ] && [ -z "$(git status --porcelain)" ] || { echo "bad tree $(now)" >>"$P/run.log"; echo 9 >"$P/exit"; exit 9; }
+[ "$(freekib)" -ge 104857600 ] || { echo "DISK below 100 GiB $(now); not started" >>"$P/run.log"; echo 3 >"$P/exit"; exit 3; }
+touch "$P/.marker"
+echo "== build start $(now) free $(freekib)KiB load $(sysctl -n vm.loadavg)" >>"$P/run.log"
+CARGO_BUILD_JOBS=4 TMPDIR=/tmp bash "$HG" cargo build -p heimdall >"$P/build.log" 2>&1; brc=$?
+echo "== build exit $brc $(now)" >>"$P/run.log"; echo $brc >"$P/build.exit"
+[ $brc = 0 ] || { echo "build failed; packaging steps not run" >>"$P/run.log"; echo 5 >"$P/exit"; exit 5; }
+HB=target/debug/heimdall; echo "skill_lint heimdall: $HB sha256 $(shasum -a 256 $HB | cut -d' ' -f1)" >>"$P/run.log"
+echo "== packaging start $(now) load $(sysctl -n vm.loadavg) free $(freekib)KiB" >>"$P/run.log"
+S=$(mktemp -d /tmp/hm-pkgmac.XXXXXX); mkdir -p "$S/home" "$S/hh" "$S/ssh" "$S/dashbin"; ln -s /bin/dash "$S/dashbin/sh"
+(
+export HOME="$S/home" HEIMDALL_HOME="$S/hh" HEIMDALL_TEST_SSH_HOME="$S/ssh" HEIMDALL_TEST_SECRET_STORE=scratch \
+  HEIMDALL_TEST_MGMT_STORE="fixture-file:$S/mgmt" HEIMDALL_TEST_IROH_KEY_STORE="$S/iroh" TMPDIR=/tmp CARGO_BUILD_JOBS=4
+: >"$P/steps.tsv"
+step() { local name=$1 shown=$2; shift 2; local s; s=$(now); "$@" >"$P/$name.log" 2>&1; local rc=$?; printf '%s\t%s\t%s\n' "$name" "$rc" "$shown" >>"$P/steps.tsv"; echo "$name exit $rc start $s end $(now)" >>"$P/run.log"; }
+step install_selftest_sh "bash tests/native/m08/lifecycle/install-selftest.sh" bash tests/native/m08/lifecycle/install-selftest.sh
+step install_selftest_dash "PATH=<dir with sh -> /bin/dash>:\$PATH bash tests/native/m08/lifecycle/install-selftest.sh" env PATH="$S/dashbin:$PATH" bash tests/native/m08/lifecycle/install-selftest.sh
+step verify_artifact_selftest "python3 -I tools/packaging/verify_artifact.py --self-test" python3 -I tools/packaging/verify_artifact.py --self-test
+step provenance_selftest "python3 -I tools/packaging/provenance.py self-test" python3 -I tools/packaging/provenance.py self-test
+step rebuild_compare_selftest "python3 -I tools/packaging/rebuild_compare.py --self-test" python3 -I tools/packaging/rebuild_compare.py --self-test
+step payload_install_selftest_bash "python3 -I tools/packaging/payload-install-selftest.py --shell bash" python3 -I tools/packaging/payload-install-selftest.py --shell bash
+step deny_selftest "bash tools/packaging/deny-selftest.sh (CARGO_HOME set to the account's cargo home, as C3 attempt 2)" env CARGO_HOME="$RH/.cargo" bash tools/packaging/deny-selftest.sh
+step docs_commands_check "sh -c 'python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py'" sh -c 'python3 -I tools/validation/docs_commands_check.py --self-test && python3 -I tools/validation/docs_commands_check.py'
+step skill_lint "python3 -I tools/validation/skill_lint.py --heimdall target/debug/heimdall" python3 -I tools/validation/skill_lint.py --heimdall "$HB"
+)
+rm -rf "$S"; echo "== packaging end $(now); scratch removed: $([ -e "$S" ] && echo no || echo yes)" >>"$P/run.log"
+echo "== archives newer than the step start (find target -newer marker, *.tar.gz|*.zip):" >>"$P/run.log"
+find target dist \( -name 'heimdall-*.tar.gz' -o -name 'heimdall-*.zip' \) -newer "$P/.marker" 2>/dev/null | while read -r f; do echo "$f $(shasum -a 256 "$f" | cut -d' ' -f1)"; done >>"$P/run.log"
+echo "== git status --porcelain lines: $(git status --porcelain | wc -l | tr -d ' ')" >>"$P/run.log"
+echo 0 >"$P/exit"

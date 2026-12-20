@@ -1,0 +1,27 @@
+== %LOCALAPPDATA%
+owner_class=me
+principal=other:<host>\CodexSandboxUsers type=Allow rights=0x001200A9 write=False inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=S-1-5-18 type=Allow rights=0x001F01FF write=True inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=S-1-5-32-544 type=Allow rights=0x001F01FF write=True inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=me type=Allow rights=0x001F01FF write=True inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+installer_verdict=ok
+== %USERPROFILE%\AppData
+owner_class=me
+principal=other:<host>\CodexSandboxUsers type=Allow rights=0x001200A9 write=False inherited=False inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=S-1-5-18 type=Allow rights=0x001F01FF write=True inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=S-1-5-32-544 type=Allow rights=0x001F01FF write=True inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=me type=Allow rights=0x001F01FF write=True inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+installer_verdict=ok
+== <R>
+owner_class=me
+principal=other:<host>\CodexSandboxUsers type=Allow rights=0x001200A9 write=False inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=S-1-5-18 type=Allow rights=0x001F01FF write=True inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=S-1-5-32-544 type=Allow rights=0x001F01FF write=True inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=me type=Allow rights=0x001F01FF write=True inherited=True inheritance=ContainerInherit, ObjectInherit propagation=None
+installer_verdict=ok
+== %LOCALAPPDATA%\Programs
+owner_class=me
+principal=S-1-5-18 type=Allow rights=0x001F01FF write=True inherited=False inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=S-1-5-32-544 type=Allow rights=0x001F01FF write=True inherited=False inheritance=ContainerInherit, ObjectInherit propagation=None
+principal=me type=Allow rights=0x001F01FF write=True inherited=False inheritance=ContainerInherit, ObjectInherit propagation=None
+installer_verdict=ok

@@ -1,0 +1,234 @@
+{
+ "activate_covered": {
+  "conditions": "end to end including process start: the trusted project's hook, covered by its standing authority",
+  "errors": 0,
+  "max_ms": 27.41,
+  "min_ms": 15.2,
+  "p50_ms": 17.85,
+  "p95_ms": 23.0,
+  "samples": 200
+ },
+ "background_ensures": {
+  "count": 566,
+  "errors": [],
+  "min_ms": 7.42,
+  "p50_ms": 11.4,
+  "succeeded": 566
+ },
+ "cli_inspect": {
+  "conditions": "end to end including process start; for information, not the budget",
+  "errors": 0,
+  "max_ms": 5.42,
+  "min_ms": 2.49,
+  "p50_ms": 2.8,
+  "p95_ms": 3.88,
+  "samples": 50
+ },
+ "cli_status": {
+  "conditions": "end to end including process start; for information, not the budget",
+  "errors": 0,
+  "max_ms": 3.54,
+  "min_ms": 2.15,
+  "p50_ms": 2.39,
+  "p95_ms": 3.02,
+  "samples": 50
+ },
+ "destinations": 100,
+ "ensure_replay": {
+  "conditions": "one open control session; the approved request ID replayed (answered from its record); 20 warm-up requests first",
+  "errors": 0,
+  "max_ms": 3.77,
+  "min_ms": 1.27,
+  "p50_ms": 1.68,
+  "p95_ms": 2.24,
+  "samples": 200
+ },
+ "ensure_warm": {
+  "conditions": "THE spec 15.1 row: one open control session; the profile covered by a standing personal policy (access allow); a new request ID each time; 20 warm-up requests first",
+  "errors": 0,
+  "max_ms": 15.71,
+  "min_ms": 7.52,
+  "p50_ms": 9.19,
+  "p95_ms": 11.77,
+  "samples": 200
+ },
+ "finished_at": "2026-12-17T07:27:25Z",
+ "idle": {
+  "agent_proxies": {
+   "agent_proxy_agent": "agent.sock",
+   "agent_proxy_slow": "slow.sock"
+  },
+  "cpu_method": "utime+stime ticks of the runtime process over the window (a child's time is not included)",
+  "memory_method": "VmRSS of the runtime process (/proc/<pid>/status)",
+  "polling_method": "over the idle windows only (after the settle): connections the fixture sshd accepted ('Connection from' lines in its LogLevel VERBOSE log) and, for every adopted agent, the requests and connections its proxy relayed (its request log); then one requested event per counter, whose exit must be 0 and whose request and connection deltas must be positive for the row to be measured",
+  "positive_control": {
+   "agent_proxy_agent": {
+    "connections_delta": 1,
+    "delta": 2,
+    "exit": 0,
+    "operation": "ssh-keygen -Y sign through the agent agent's proxy (requested)",
+    "socket": "agent.sock"
+   },
+   "agent_proxy_slow": {
+    "connections_delta": 1,
+    "delta": 2,
+    "exit": 0,
+    "operation": "ssh-keygen -Y sign through the slow agent's proxy (requested)",
+    "socket": "slow.sock"
+   },
+   "sshd": {
+    "connections_delta": 1,
+    "delta": 1,
+    "exit": 0,
+    "operation": "ssh -o BatchMode=yes hmb000 true (requested)"
+   }
+  },
+  "scope": "the runtime process alone (spec section 15.1 'Idle runtime CPU' and 'Idle runtime memory'); its children at each window's end are named, not measured",
+  "settle_s": 600,
+  "unrequested_polls": {
+   "agent_proxy_agent": 0,
+   "agent_proxy_slow": 0,
+   "sshd": 0
+  },
+  "unrequested_polls_detail": {
+   "agent_proxy_agent_connections": 0,
+   "agent_proxy_slow_connections": 0
+  },
+  "windows": [
+   {
+    "children_not_measured": [],
+    "cpu_percent_of_one_core": 0.1,
+    "rss_mib": 29.8,
+    "seconds": 300.0,
+    "threads": 5,
+    "unrequested": {
+     "agent_proxy_agent": 0,
+     "agent_proxy_agent_connections": 0,
+     "agent_proxy_slow": 0,
+     "agent_proxy_slow_connections": 0,
+     "sshd": 0
+    }
+   },
+   {
+    "children_not_measured": [],
+    "cpu_percent_of_one_core": 0.107,
+    "rss_mib": 29.8,
+    "seconds": 300.0,
+    "threads": 5,
+    "unrequested": {
+     "agent_proxy_agent": 0,
+     "agent_proxy_agent_connections": 0,
+     "agent_proxy_slow": 0,
+     "agent_proxy_slow_connections": 0,
+     "sshd": 0
+    }
+   },
+   {
+    "children_not_measured": [],
+    "cpu_percent_of_one_core": 0.103,
+    "rss_mib": 29.8,
+    "seconds": 300.0,
+    "threads": 5,
+    "unrequested": {
+     "agent_proxy_agent": 0,
+     "agent_proxy_agent_connections": 0,
+     "agent_proxy_slow": 0,
+     "agent_proxy_slow_connections": 0,
+     "sshd": 0
+    }
+   }
+  ]
+ },
+ "inspect_first": {
+  "conditions": "the first wrapper request after the world was built, on a new session (one sample)",
+  "errors": 0,
+  "max_ms": 1.5,
+  "min_ms": 1.5,
+  "p50_ms": 1.5,
+  "p95_ms": 1.5,
+  "samples": 1
+ },
+ "inspect_session": {
+  "conditions": "a new control session per sample (connect, hello, request); the runtime warm",
+  "errors": 0,
+  "max_ms": 1.99,
+  "min_ms": 0.7,
+  "p50_ms": 0.87,
+  "p95_ms": 1.24,
+  "samples": 200
+ },
+ "inspect_warm": {
+  "conditions": "one open control session, 20 warm-up requests first; process start excluded",
+  "errors": 0,
+  "max_ms": 1.26,
+  "min_ms": 0.59,
+  "p50_ms": 0.72,
+  "p95_ms": 1.0,
+  "samples": 200
+ },
+ "key_to_first_byte": {
+  "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; measured under FAST CONCURRENT OPERATIONS: policy-covered ensures of profile 'slow' kept in flight on a second session (they do not contact the provider, so the 500 ms delaying proxy is not in their path)",
+  "errors": 0,
+  "max_ms": 1.03,
+  "min_ms": 0.35,
+  "p50_ms": 0.5,
+  "p95_ms": 0.75,
+  "samples": 200
+ },
+ "key_to_first_byte_quiet": {
+  "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; no background work (for comparison)",
+  "errors": 0,
+  "max_ms": 1.07,
+  "min_ms": 0.3,
+  "p50_ms": 0.48,
+  "p95_ms": 0.73,
+  "samples": 200
+ },
+ "key_to_frame": {
+  "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; measured under FAST CONCURRENT OPERATIONS: policy-covered ensures of profile 'slow' kept in flight on a second session (they do not contact the provider, so the 500 ms delaying proxy is not in their path); timed only once the reconstructed screen shows the selected view's title, absent before the key; the frame ends at the last byte before 20 ms of quiet",
+  "errors": 0,
+  "max_ms": 4.41,
+  "min_ms": 0.83,
+  "missed": {
+   "no_effect_within_2s": 0,
+   "title_already_shown": 0
+  },
+  "p50_ms": 1.13,
+  "p95_ms": 1.8,
+  "samples": 200
+ },
+ "key_to_frame_quiet": {
+  "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; no background work (for comparison); timed only once the reconstructed screen shows the selected view's title, absent before the key; the frame ends at the last byte before 20 ms of quiet",
+  "errors": 0,
+  "max_ms": 2.75,
+  "min_ms": 0.78,
+  "missed": {
+   "no_effect_within_2s": 0,
+   "title_already_shown": 0
+  },
+  "p50_ms": 1.09,
+  "p95_ms": 1.69,
+  "samples": 200
+ },
+ "sample_floor": 200,
+ "schema": "heimdall-m08-bench/1",
+ "started_at": "2026-12-17T07:02:00Z",
+ "tui_first_runtime_frame": {
+  "conditions": "informational: spawn to the first screen showing 'lists read' or 'listings read'; 120x40 pty; the screen reconstructed",
+  "errors": 0,
+  "max_ms": 19.63,
+  "min_ms": 13.02,
+  "p50_ms": 14.43,
+  "p95_ms": 16.03,
+  "samples": 200
+ },
+ "tui_first_useful_frame": {
+  "conditions": "THE spec row: spawn to the first screen showing the catalog counts ('<N> destinations,'); 120x40 pty; the screen reconstructed",
+  "errors": 0,
+  "max_ms": 19.63,
+  "min_ms": 13.02,
+  "p50_ms": 14.43,
+  "p95_ms": 16.03,
+  "samples": 200
+ }
+}

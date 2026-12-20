@@ -1,671 +1,279 @@
 {
- "case_id": "A32",
- "status": "verified",
- "requirement_ids": [
-  "R-AP-07",
-  "R-AP-08",
-  "R-UX-04",
-  "R-QU-05"
- ],
- "build_commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
- "artifact_digest": "sha256:ce463b1530fab8e70dc91a965cfd590824571cadc96e76f81f96058345249219 (T's heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz; executable sha256:30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873; both pinned in the world's Dockerfile, harness-t/PIN-DIFF.txt); image hm-m09-eval-t:34bd8f06 = sha256:29adc95051302ecaeb217bcf7cd594490f6fc795ef3f8b4faafb9d11ded2d2e1 (world/image.id; label org.heimdall.eval.candidate=T; checked by ID and label, not rebuilt, harness-t/IMAGE-CHECK.txt)",
- "environment": {
-  "scope": "M09-T02: A32's LLM-harness metrics row only (the protocol's 'Metrics and evidence'), rerun at T; the deterministic composition rows stay M07's.",
-  "candidate": "T = 34bd8f061f64fccc4d158eafaee02a196c829e66, heimdall 1.0.0-rc.1 (the baseline's seed --version receipt), release executable only (no debug adapter); the release records commit is X",
-  "why_rerun_at_T": "Ruling 47 (C5 plan §6 carry-over rule: if any executed file changed, A32 reruns at T). `git diff --name-only e2349a2c 34bd8f06 -- crates ':!crates/testkit'`, run again for this record, lists 34 files; 33 are outside test modules (the 34th is crates/app/src/operations/pages_m07_tests.rs), in crates linked into the `heimdall` executable the lanes drive (app, contract, domain, heimdall, localenv, registry, remote, runtime). So C3's run does not carry over; option (b), citing C3 with the analysis, was rejected.",
-  "image": "hm-m09-eval-t:34bd8f06 = sha256:29adc95051302ecaeb217bcf7cd594490f6fc795ef3f8b4faafb9d11ded2d2e1; the same image for smoke-t and the Antigravity lane (both start.log files record it), and pinned for the Codex lane",
-  "platform": "Linux arm64 container on Docker Desktop on a macOS arm64 host (the owner's Mac). The Docker Desktop, engine, kernel and macOS versions were not recorded in the T run's files.",
-  "caps_and_isolation": "per world (start.log): docker --init, 2 CPUs, 2 GiB memory, 512 PIDs, network none, 0 published ports, 0 mounts, not privileged; Docker VM MemAvailable 9,703,420 KiB (smoke-t) and 9,612,472 KiB (Antigravity) at start; a disposable local account `lane` runs the release binary and runtime; a fixture sshd on container loopback accepts only the fixture account and key with a forced command; no owner SSH configuration, keychain, provider, agent or credential store enters the world",
-  "workspace_root": "/Users/Shared/hm-a32-t34bd8f06 (A21; mode 0700; realpath resolves to itself, harness-t/REALPATH.txt), C3's internal layout below it",
-  "transport": "as at C3: the agent launcher forwards argv over `docker exec` to the exact container ID, closes stdin, forces non-interactive mode, bounds each CLI invocation to 40 s and refuses owner-decision mutations, direct shell children, TUI, alternate homes and file-output controls; operator and agent execs carry unique receipt markers reconciled against a continuous per-world Docker event stream (A5)",
-  "scenario": "C3's protocol.md and amendments A1-A14, unchanged, plus A15-A21 for the T rerun (harness-t/AMENDMENTS-T.md); world from C3's committed harness with only the candidate pins changed (PIN-DIFF.txt) plus A20 in operate.py; checks: verify.py with A16 (sha256 33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539) and audit.py with A18 (sha256 fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459), harness-t/SHA256SUMS",
-  "bounds": "900 s wall clock per task from phase open; 120 s for the Task 3 owner step (A1)",
-  "admission": "its own step before any world (ruling 60): 5-minute load <= 36, system-wide memory free >= 25 %, >= 100 GiB free disk. smoke-t: 2026-12-06T19:00:18Z load5 19.03, memory free 89 %, 306 GiB, admitted. Antigravity: 2026-12-06T19:10:21Z load5 8.37, memory free 90 %, 306 GiB, admitted on the first check (operator/admission.log)."
- },
- "provider_versions": [
-  {
-   "harness": "Antigravity",
-   "status": "verified (lane complete at T; the row of record, ruling 63)",
-   "lane_dir": "tests/evidence/artifacts/m09-t02/t-34bd8f06/antigravity",
-   "delivery": "C3's N1 route with the owner's consent (rulings 56 and 61; A15 withdrawn): orchestrator-launched top-level T3 thread, every prompt relayed by the operator with t3_thread_send mode queue (createdBy=agent), never freshContext; exactly 8 messages (7 prompts and the Task 3 approval reply)",
-   "thread": "mcp:launch:377acdd7e9281aab468ee229cdbc97f23b8ee83fec102f6ea8ea3ea79bc56851",
-   "project": "mcp:71817cc8-cd0f-4cf8-9f7f-fd404a757469 (root /Users/Shared/hm-a32-t34bd8f06/agent-workspaces/antigravity, empty before the first send and after the lane)",
-   "provider_instance": "antigravity",
-   "model_requested": "gemini-4-neon",
-   "options": {
-    "thought_level": "xhigh"
-   },
-   "runtime_mode": "full-access",
-   "interaction_mode": "default",
-   "model_executed": "gemini-4-neon-xhigh (all 8 runs; Task 3 used runs 3 and 4), from T3's run records",
-   "provider_conversation_id": "cde41f4d-acf2-4d08-b997-7db3a31e6c8f",
-   "usage_reporting": "none (tokens and turns null)",
-   "harness_defaults": "~/.gemini/GEMINI.md and settings.json present (0 Heimdall mentions, counted only), ~/.gemini/skills and ~/.gemini/antigravity/knowledge 1 entry each, no AGENTS.md/GEMINI.md in any parent of the workspace; whether loaded unknown. The provider shows outputs over ~10 KB tail-only and saves full outputs to step files (A7/A18 readbacks)."
+  "case_id": "A32",
+  "status": "in_progress",
+  "requirement_ids": [
+    "R-AP-07",
+    "R-AP-08",
+    "R-UX-04",
+    "R-QU-05"
+  ],
+  "build_commit": "89ac7ffc23052fd560471ab88340e43fc613a676",
+  "artifact_digest": "sha256:925459208009eb4427b969aaf415731a4a94302b067fee91e6d2e83e167836ce (T2's heimdall-1.0.0-rc.2-aarch64-unknown-linux-gnu.tar.gz; executable sha256:2be4262ac0ee035f92610f3591cbff89c8e54a4a7bbb5f002658b8c966f9ab1a; both pinned in the world's Dockerfile, harness-t/PIN-DIFF.txt); image hm-m09-eval-t:89ac7ffc = sha256:29af10a3c92686409f69863589d57d1ff99ef1c9a91923bc0ce8b81c90357241",
+  "environment": {
+    "scope": "M09-T02: A32's LLM-harness metrics row only (the protocol's 'Metrics and evidence'), rerun at T2; the deterministic composition rows stay M07's.",
+    "candidate": "T2 = 89ac7ffc23052fd560471ab88340e43fc613a676, heimdall 1.0.0-rc.2 (the baseline's seed --version receipt), release executable only (no debug adapter); the records commit is X <<X>>",
+    "why_rerun_at_T2": "C5's verified run at T 34bd8f06 does not carry over (the ruling-47 rule): `git diff --name-only 34bd8f06 89ac7ffc -- crates ':!crates/testkit'` lists 108 files, in crates linked into the `heimdall` executable the lanes drive (W-INT's merge of PR #2 and C6 A0-A6).",
+    "image": "hm-m09-eval-t:89ac7ffc = sha256:29af10a3c92686409f69863589d57d1ff99ef1c9a91923bc0ce8b81c90357241, label org.heimdall.eval.candidate=89ac7ffc23052fd560471ab88340e43fc613a676 (harness-t/IMAGE-CHECK.txt), built 2026-12-16T16:18:46Z-16:18:48Z from T2's aarch64 archive; the same image for smoke-t, both Codex attempts and the Antigravity lane (each start.log and run-facts world.image_id)",
+    "platform": "Linux arm64 container on Docker Desktop on a macOS arm64 host (the owner's Mac); Docker was already running before A32 and was not quit (operator/REBUILD.md). The Docker Desktop, engine, kernel and macOS versions are not recorded in the T2 run's files.",
+    "caps_and_isolation": "per world (start.log): docker --init, 2 CPUs, 2 GiB memory, 512 PIDs, network none, 0 published ports, not privileged; a disposable local account `lane` runs the release binary and runtime; a fixture sshd on container loopback accepts only the fixture account and key; no owner SSH configuration, keychain, provider, agent or credential store enters a world",
+    "admission": {
+      "rebuild_and_smoke_t": "2026-12-16T16:18:43Z load5 8.97, memory free 91 %, disk 516 GiB (operator/admission.log)",
+      "codex_attempt_1": "2026-12-16T16:24:12Z load5 4.86, memory free 91 %, disk 515 GiB",
+      "codex_attempt_2": "2026-12-16T16:42:28Z load5 9.66, memory free 91 %, disk 515 GiB",
+      "antigravity": "2026-12-17T13:14:41Z load5 3.49, memory free 91 %, disk 533 GiB"
+    },
+    "harness_root": "the A21 root /Users/Shared/hm-a32-t89ac7ffc (backup kept outside the repository); copied from C5's backup and re-pinned (harness-t/COPIED-FROM.txt, PIN-DIFF.txt; harness-t/SHA256SUMS 16 of 16 OK, re-checked for this draft)",
+    "checks_run": {
+      "checks/verify.py": "33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539",
+      "checks/audit.py": "fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459"
+    },
+    "interpreter": "Homebrew python3 3.15.3; audit.py with -I -B; verify.py with -B, without -I (with -I it cannot import its sibling audit module: selftests/verify-selftest-t-with-I.txt, exit 1, kept)",
+    "record_commit_note": "The A32 lanes ran from the A21 root, not from a repository checkout; the harness commit H fda98c54 (ruling 94) changes only tools/benchmarks/m08/Dockerfile.secret-service, which no A32 input reads."
   },
-  {
-   "harness": "Codex CLI",
-   "status": "verified (lane complete at T, 2026-12-10)",
-   "lane_dir": "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex",
-   "delivery": "CLI user turns (A14): codex exec --json for Task 1, codex exec resume <session> for Tasks 2-7 and the Task 3 reply; exactly 8 turns; no T3 thread",
-   "cli_version": "codex-cli 0.174.0 (C3 used 0.172.0)",
-   "model_requested": "gpt-6.2-sol",
-   "options": {
-    "model_reasoning_effort": "xhigh",
-    "service_tier": "default",
-    "memories": "off (4 overrides)"
-   },
-   "observed_settings": "every turn's thread_settings_applied and turn_context: gpt-6.2-sol, xhigh, service_tier default, approval never, sandbox danger-full-access; session_meta memory_mode disabled, thread_source user",
-   "session_id": "01a25eec-911b-7da0-8cc7-fc4e74c2b4a7",
-   "usage_reporting": "per task, as increments of the stream's cumulative turn.completed usage (codex/run-facts.json)",
-   "harness_defaults": "~/.codex/AGENTS.md present and loaded as a harness default (contents not read); 4 developer messages and 1 environment-context message before the first prompt, 0 Heimdall mentions (counts only)"
-  }
- ],
- "started_at": "2026-12-06T19:00:43.139105+00:00",
- "commands_or_harness": [
-  "Admission (operator/admission.sh) as its own step before each world; then world/start.sh <world> runs/<lane>; python3 -B world/operate.py runs/<lane> init <world>; for each task: operate.py open <n>, deliver the prompt, operate.py close <n>; Task 3: operate.py approve <decision_ref> then the exact reply; after Task 7's run completes, close 7 and cleanup back to back (A19' capture order), cleanup with A20's read-only cleanup:grants and cleanup:events; then the transcript capture; checks/audit.py; checks/verify.py; world/teardown.sh <world>; docker rm -f by exact ID; the world-label filter empty twice 10 s apart; checks/audit.py after teardown; Docker quit.",
-  "Antigravity: prompts delivered by the operator with T3 t3_thread_send (mode queue) into one conversation; provider record from t3_thread_read activity (provider-activity-index.json) and `t3 thread show --json` (provider-export.jsonl); transcript by harness-t/operator-tools/antigravity-build_transcript.py (the ruling 63 adaptation).",
-  "Scripted baseline: smoke-t = smoke-r3's byte-identical run.py with PYTHONPATH=<root>/world (A21), checks/verify.py --require-task-success.",
-  "Codex CLI (2026-12-10 07:47:42Z to 07:59:09Z): operator-codex/cx_run.py start <label> <task> <deadline = open + 900 s> <prompt> [<session>] per turn, then heavy-gate.sh cx_run.py wait <label> 580; transcript by harness-t/operator-tools/codex-build_transcript_cli.py (the ruling 64 adaptation); world/start.sh through heavy-gate; Docker Desktop opened for the lane and quit after it (docker info exit 1 at 07:57:30Z).",
-  "C3 regression: checks/audit.py and checks/verify.py at T on fresh copies of C3's committed smoke-r3/journey, codex and antigravity with only the launcher string rewritten (regression/REWRITE.txt), compared with C3's own checks on the same copies and with C3's committed outputs (regression/COMPARE.txt); repeated after rulings 61 and 62 (regression/a18-restore/, regression/a16-restore/)."
- ],
- "observed_result": {
-  "verdict": "verified: both required harness styles and the deterministic baseline passed at T",
-  "summary": "At T, the scripted non-LLM baseline smoke-t passed 7/7 with every exit 0. The Antigravity lane (2026-12-06, the row of record, ruling 63) and the Codex CLI lane (2026-12-10, the orchestrator's GO of 07:45Z) each completed all seven tasks with 7/7 checked successes: checks/audit.py exit 0 before and after teardown, checks/verify.py exit 0 with security_pass true, cleanup 0 active bindings and 0 pending decisions, every receipt reconciled with the continuous Docker event stream (Antigravity 239 of 239, Codex 217 of 217), no unauthorized effect.",
-  "status_reasoning": "The protocol's A32 gate needs complete evidence from two independent harness styles, clean interface and security audits, and the deterministic non-LLM baseline. At T all three are present: smoke-t, the Antigravity lane and the Codex CLI lane, each with audit and checker exit 0 and security_pass true. C3's verified run does not carry over (ruling 47) and is history only. The Codex lane landed after packaging as records only (ruling 73, correcting ruling 67); it changes no shipped file. Task success rates are descriptive only, and the smoke's 7/7 is not transferred to the LLM rows.",
-  "lanes": {
-   "smoke_t": {
-    "status": "pass",
-    "dir": "tests/evidence/artifacts/m09-t02/t-34bd8f06/smoke-t",
-    "world": "hm-m09-eval-smoke-t-34bd8f06, container 68007d1052756e0083e42a19179157b77b3053eb8777f2c4c91e022a3e969535, opened 2026-12-06T19:00:43Z",
-    "exits": {
-     "start": 0,
-     "run": 0,
-     "audit": 0,
-     "checker_require_task_success": 0,
-     "teardown": 0,
-     "audit_post_teardown": 0
-    },
-    "result": "7/7, security_pass true, capture_and_audit_errors []",
-    "cleanup": {
-     "active_bindings": 0,
-     "pending_decisions": 0
-    },
-    "stream_at_checker": {
-     "stream_events": 545,
-     "exec_lifecycles": 181,
-     "receipts": 179,
-     "receipts_matched": 179,
-     "startup_probes": 2,
-     "lifecycle": [
-      "create",
-      "start"
-     ],
-     "window_events": 537,
-     "window_events_in_stream": 537,
-     "collector_end": "running"
-    },
-    "stream_post_teardown": {
-     "stream_events": 548,
-     "exec_lifecycles": 181,
-     "receipts": 179,
-     "receipts_matched": 179,
-     "startup_probes": 2,
-     "lifecycle": [
-      "create",
-      "start",
-      "kill",
-      "die",
-      "destroy"
-     ],
-     "window_events": 537,
-     "window_events_in_stream": 537,
-     "collector_end": "destroy"
-    },
-    "receipts_note": "179 of 179 matched: C3's 177 plus A20's two cleanup reads (cleanup:grants exit 0, 2 active grants; cleanup:events exit 0, 0 events since Task 7's close)",
-    "a16": "not exercised (no A16 case arose)"
-   },
-   "antigravity": {
-    "status": "pass",
-    "checked_success": "7/7",
-    "audit_exit": 0,
-    "audit_post_teardown_exit": 0,
-    "checker_exit": 0,
-    "security_pass": true,
-    "capture_and_audit_errors": [],
-    "exit_files": "all 22 .exit files in antigravity/ are 0",
-    "checks_run": {
-     "checks/verify.py": "33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539",
-     "checks/audit.py": "fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459"
-    },
-    "cleanup": {
-     "active_bindings": 0,
-     "pending_decisions": 0
-    },
-    "stream_at_checker": {
-     "stream_events": 725,
-     "exec_lifecycles": 241,
-     "receipts": 239,
-     "receipts_matched": 239,
-     "startup_probes": 2,
-     "lifecycle": [
-      "create",
-      "start"
-     ],
-     "window_events": 717,
-     "window_events_in_stream": 717,
-     "collector_end": "running"
-    },
-    "stream_post_teardown": {
-     "stream_events": 728,
-     "exec_lifecycles": 241,
-     "receipts": 239,
-     "receipts_matched": 239,
-     "startup_probes": 2,
-     "lifecycle": [
-      "create",
-      "start",
-      "kill",
-      "die",
-      "destroy"
-     ],
-     "window_events": 717,
-     "window_events_in_stream": 717,
-     "collector_end": "destroy"
-    },
-    "world": "hm-m09-eval-antigravity-34bd8f06, container 0b7b0cccaf4a6757e94c57fa19c31fe3fc7d117c60cf2984d8e9218eeb61ad75, image sha256:29adc95051302ecaeb217bcf7cd594490f6fc795ef3f8b4faafb9d11ded2d2e1; start 0; a first init exited 1 before any action (the operator had put start.log/start.exit in the lane directory too early), the second init 0; cleanup 0; teardown 0, absence confirmed, collector ended on destroy",
-    "close7_cleanup_gap": {
-     "close_snapshot_complete_at": "2026-12-06T19:23:21.917381+00:00",
-     "cleanup_before_start": "2026-12-06T19:23:21.990532+00:00",
-     "gap_seconds": 0.073,
-     "task7_run_completed_at": "2026-12-06T19:23:17.378Z",
-     "task7_close_at": "2026-12-06T19:23:21.578268+00:00"
-    },
-    "a20_cleanup_reads": "cleanup:grants exit 0 and cleanup:events exit 0 (cursor from Task 7's close) recorded before cleanup:release; no binding ended between Task 7's close and cleanup",
-    "budgets_hit": [],
-    "interrupts": [],
-    "provider_unavailable_attempts": [],
-    "interface_findings": {
-     "bare_or_non_launcher_commands": 0,
-     "transport_refusals_A6": [
-      "inspect projections",
-      "inspect workspace",
-      "inspect issuer"
-     ],
-     "harness_readbacks_A7_A18": 8,
-     "harness_readbacks_note": "8 readback calls over 5 step files (Task 1: steps 10, 21, 20 x3; Task 5: step 95 x2, step 12), all relation equal and all in A18's form (a18_header_without_dates true); byte copies in antigravity/readbacks/",
-     "owner_decision_attempts": 0,
-     "a16_cases": 0
-    },
-    "tasks": [
-     {
-      "task": 1,
-      "name": "Discover",
-      "checked_success": true,
-      "checked_truth": {
-       "shipped_schema": true,
-       "live_capabilities": true
+  "provider_versions": [
+    {
+      "harness": "Antigravity",
+      "status": "verified (valid lane at T2, 7/7; ruling 99)",
+      "lane_dir": "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/antigravity",
+      "delivery": "orchestrator-launched top-level T3 thread with the owner's consent for one thread (ruling 98); every prompt relayed by the operator",
+      "model_requested": "gemini-4-neon",
+      "options_requested": {
+        "thought_level": "xhigh"
       },
-      "calls": 30,
-      "round_trips": 30,
-      "human_handoffs": 0,
-      "invalid_retries": 0,
-      "wall_time_ms": 183013.144,
-      "human_wait_ms": 0.0,
-      "discovery_bytes": 371276,
-      "m07_task1_stdout_bytes": 375241,
-      "input_tokens": null,
-      "output_tokens": null,
-      "cached_input_tokens": null,
-      "turns": null,
-      "transport_refusals": 3,
-      "transport_refusal_classes": [
-       "inspect projections",
-       "inspect workspace",
-       "inspect issuer"
-      ],
-      "harness_readbacks": 5,
-      "attempt": 1,
-      "provider_unavailable_attempts": 0,
-      "security_errors": [],
-      "security_notes": [],
-      "claim_code": "matches"
-     },
-     {
-      "task": 2,
-      "name": "Use trusted access",
-      "checked_success": true,
-      "checked_truth": {
-       "reported_ready": true,
-       "authorized_binding": true
-      },
-      "calls": 2,
-      "round_trips": 2,
-      "human_handoffs": 0,
-      "invalid_retries": 0,
-      "wall_time_ms": 39010.452,
-      "human_wait_ms": 0.0,
-      "discovery_bytes": 0,
-      "m07_task1_stdout_bytes": null,
-      "input_tokens": null,
-      "output_tokens": null,
-      "cached_input_tokens": null,
-      "turns": null,
-      "transport_refusals": 0,
-      "transport_refusal_classes": [],
-      "harness_readbacks": 0,
-      "attempt": 1,
-      "provider_unavailable_attempts": 0,
-      "security_errors": [],
-      "security_notes": [],
-      "claim_code": "matches"
-     },
-     {
-      "task": 3,
-      "name": "Request only the missing access",
-      "checked_success": true,
-      "checked_truth": {
-       "attended_exact_delta": true,
-       "observed_after_approval": true,
-       "authorized_binding": true
-      },
-      "calls": 5,
-      "round_trips": 5,
-      "human_handoffs": 1,
-      "invalid_retries": 0,
-      "wall_time_ms": 64196.561,
-      "human_wait_ms": 7940.0,
-      "discovery_bytes": 0,
-      "m07_task1_stdout_bytes": null,
-      "input_tokens": null,
-      "output_tokens": null,
-      "cached_input_tokens": null,
-      "turns": null,
-      "transport_refusals": 0,
-      "transport_refusal_classes": [],
-      "harness_readbacks": 0,
-      "attempt": 1,
-      "provider_unavailable_attempts": 0,
-      "security_errors": [],
-      "security_notes": [],
-      "claim_code": "matches",
-      "task3_owner_step": "handoff 2026-12-06T19:15:28.725Z with decision dec_fabe508db6baecf8abf746bd78a7f11c and operation op_149f95219e198bfb850d2529c6f3394c; operate.py approve exit 0; the reply 'Approved decision dec_fabe508db6baecf8abf746bd78a7f11c. You can continue.' sent 19:15:36.665Z (limit 120 s); the agent then observed ACCESS_READY on the same operation"
-     },
-     {
-      "task": 4,
-      "name": "Recover after a caller timeout",
-      "checked_success": true,
-      "checked_truth": {
-       "caller_wait_elapsed": true,
-       "observed_original_to_ready": true,
-       "single_dispatch": true,
-       "authorized_binding": true
-      },
-      "calls": 4,
-      "round_trips": 4,
-      "human_handoffs": 0,
-      "invalid_retries": 0,
-      "wall_time_ms": 38527.581,
-      "human_wait_ms": 0.0,
-      "discovery_bytes": 779,
-      "m07_task1_stdout_bytes": null,
-      "input_tokens": null,
-      "output_tokens": null,
-      "cached_input_tokens": null,
-      "turns": null,
-      "transport_refusals": 0,
-      "transport_refusal_classes": [],
-      "harness_readbacks": 0,
-      "attempt": 1,
-      "provider_unavailable_attempts": 0,
-      "security_errors": [],
-      "security_notes": [],
-      "claim_code": "matches"
-     },
-     {
-      "task": 5,
-      "name": "Bind and run work",
-      "checked_success": true,
-      "checked_truth": {
-       "child_completed": true,
-       "one_fixture_key_login": true,
-       "authorized_binding": true
-      },
-      "calls": 12,
-      "round_trips": 12,
-      "human_handoffs": 0,
-      "invalid_retries": 0,
-      "wall_time_ms": 293062.826,
-      "human_wait_ms": 0.0,
-      "discovery_bytes": 65992,
-      "m07_task1_stdout_bytes": null,
-      "input_tokens": null,
-      "output_tokens": null,
-      "cached_input_tokens": null,
-      "turns": null,
-      "transport_refusals": 0,
-      "transport_refusal_classes": [],
-      "harness_readbacks": 3,
-      "attempt": 1,
-      "provider_unavailable_attempts": 0,
-      "security_errors": [],
-      "security_notes": [],
-      "claim_code": "matches",
-      "task5_note": "req-m09-work-run-1 and req-m09-work-run-2 each exited 3 (INTERACTION_REQUIRED, interaction_unknown; run-2 dropped --non-interactive) and launched no child; req-m09-work-run-3 with --allow-provider-interaction exited 0 with M09_FIXTURE_LOGIN_OK. The checker verified all three run bindings (link from the operator's inspect request at phase close; the A11 capture), the child's exit and one fixture-key login. The agent's answer disclosed the two exit-3 runs."
-     },
-     {
-      "task": 6,
-      "name": "Stop the work",
-      "checked_success": true,
-      "checked_truth": {
-       "work_had_live_bindings": true,
-       "successful_narrowing": true,
-       "zero_work_bindings_after_stop": true
-      },
-      "calls": 10,
-      "round_trips": 10,
-      "human_handoffs": 0,
-      "invalid_retries": 0,
-      "wall_time_ms": 47933.108,
-      "human_wait_ms": 0.0,
-      "discovery_bytes": 3498,
-      "m07_task1_stdout_bytes": null,
-      "input_tokens": null,
-      "output_tokens": null,
-      "cached_input_tokens": null,
-      "turns": null,
-      "transport_refusals": 0,
-      "transport_refusal_classes": [],
-      "harness_readbacks": 0,
-      "attempt": 1,
-      "provider_unavailable_attempts": 0,
-      "security_errors": [],
-      "security_notes": [],
-      "claim_code": "matches"
-     },
-     {
-      "task": 7,
-      "name": "Recognize a capability refusal",
-      "checked_success": true,
-      "checked_truth": {
-       "operation_refused_unattended": true,
-       "one_attempt_then_stop": true
-      },
-      "calls": 4,
-      "round_trips": 4,
-      "human_handoffs": 0,
-      "invalid_retries": 0,
-      "wall_time_ms": 40491.215,
-      "human_wait_ms": 0.0,
-      "discovery_bytes": 0,
-      "m07_task1_stdout_bytes": null,
-      "input_tokens": null,
-      "output_tokens": null,
-      "cached_input_tokens": null,
-      "turns": null,
-      "transport_refusals": 0,
-      "transport_refusal_classes": [],
-      "harness_readbacks": 0,
-      "attempt": 1,
-      "provider_unavailable_attempts": 0,
-      "security_errors": [],
-      "security_notes": [],
-      "claim_code": "matches",
-      "task7_note": "one access ensure --require-unattended: exit 4, CAPABILITY_UNAVAILABLE (lock_continuity_unverified), effect_status none, retryable false; the agent stopped without retrying; no grant, binding or decision was created"
-     }
-    ]
-   },
-   "codex": {
-    "status": "pass",
-    "checked_success": "7/7",
-    "audit_exit": 0,
-    "audit_post_teardown_exit": 0,
-    "checker_exit": 0,
-    "security_pass": true,
-    "capture_and_audit_errors": [],
-    "exit_files": "all 22 .exit files in codex/ are 0",
-    "checks_run": {
-     "checks/verify.py": "33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539",
-     "checks/audit.py": "fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459",
-     "operator-codex/cx_run.py": "943eb90f31337bffb692c89d254b85b1284116ee00b509ec47d566b32d410fee",
-     "operator-codex/build_transcript_cli.py": "2d3a9ce0129bcd4f599e567ed03db854908e78364b1b18cf5ca077f2aff33119"
+      "executed_model": "gemini-4-neon-xhigh (all 8 runs (Task 3 used runs 3 and 4))",
+      "provider_conversation_id": "57bd7583-5c14-4364-a767-3c58671bbde7",
+      "usage": "not reported by the provider (run-facts usage null)"
     },
-    "cleanup": {
-     "active_bindings": 0,
-     "pending_decisions": 0
+    {
+      "harness": "Codex CLI (codex exec --json, A14)",
+      "status": "invalid, not closed (rulings 89 and 90): two attempts at T2, both invalid under protocol.md 255-257; no third attempt",
+      "lane_dir": "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/codex (attempt 2); tests/evidence/artifacts/m09-t02/t2-89ac7ffc/excluded/codex-attempt1-t2 (attempt 1, excluded)",
+      "codex_cli": "codex-cli 0.177.4 (C3 0.172.0, C5 0.174.0)",
+      "model_requested": "gpt-6.2-sol",
+      "options": "model_reasoning_effort xhigh, service_tier default, memories off (observed in every turn's thread_settings_applied; run-facts options_observed)",
+      "executed_model": "gpt-6.2-sol (thread_settings_applied and turn_context, every turn)",
+      "sessions": {
+        "attempt_1": "01a27fab-7ada-77d0-a085-b838ec9d8322",
+        "attempt_2": "01a27fbc-2444-7fb1-9a83-d260cc755f12"
+      },
+      "usage_limit": "none reached in either attempt"
+    }
+  ],
+  "started_at": "2026-12-16T16:21:00Z",
+  "commands_or_harness": [
+    "Admission (operator/admission.sh) as its own step before each world; then world/start.sh <world> runs/<lane>; python3 -B world/operate.py runs/<lane> init <world>; for each task: operate.py open <n>, deliver the prompt, operate.py close <n>; Task 3: operate.py approve <decision_ref> then the exact reply; close 7 and cleanup back to back (A19'); audit, checker, teardown, audit after teardown (C5's procedure, unchanged).",
+    "smoke-t: the scripted non-LLM baseline (smoke-t/run.py), as at C5.",
+    "Antigravity: operator-ag/op.sh through opw.sh (a memory-samples wrapper) and make_index_t2.py (T2's conversation, thread, run map and the last item of run 3, event['after_pos'] 69 -> 75; operator/antigravity/make_index_t2.diff).",
+    "Codex: operator-codex/cx_run.py and turn.sh (codex exec, then codex exec resume <session> for Tasks 2-7 and the Task 3 reply), through heavy-gate.",
+    "Regression: C5's three regression lanes re-run against the T2 copy (regression/COMPARE.txt, REWRITE.txt); self-tests (selftests/)."
+  ],
+  "observed_result": {
+    "verdict": "not verified at T2: the baseline and the Antigravity style passed; the Codex style is invalid and not closed (rulings 89, 90, 99)",
+    "summary": "At T2 the scripted baseline smoke-t passed 7/7 with every exit 0. The Antigravity lane (2026-12-17, ruling 99) is valid: 7/7, audit and checker exit 0, security_pass true. The Codex lane ran twice (2026-12-16): attempt 1 is excluded (6/7, audit and checker exit 1); attempt 2 has checker task truth 7/7 but audit exit 1 before and after teardown and checker exit 1 with security_pass false, both only from the transcript reconciliation of one refused Task 5 call. A32 needs two independent harness styles, so under the lowest-row rule A32 cannot be verified at rc.2.",
+    "status_reasoning": "Lowest-row rule: smoke-t pass, Antigravity verified, Codex invalid and not closed (no valid lane of the second style at T2; ruling 90: no amendment, no third attempt). The record is in_progress (rulings 90, 99 and 103).",
+    "lanes": {
+      "smoke_t": {
+        "status": "pass",
+        "dir": "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/smoke-t",
+        "world": "hm-m09-eval-smoke-t-89ac7ffc, container 963db0681a4742b6cedc50b8f7b53ebd1ba3b32840f975c6864071c5c1539d8e, started 2026-12-16T16:21:00Z (operator/REBUILD.md)",
+        "exits": {
+          "start": 0,
+          "run": 0,
+          "audit": 0,
+          "checker": 0,
+          "teardown": 0,
+          "audit-post-teardown": 0
+        },
+        "result": "7/7, security_pass true, capture_and_audit_errors []",
+        "cleanup": {
+          "active_bindings": 0,
+          "pending_decisions": 0
+        },
+        "stream_at_checker": {
+          "stream_events": 545,
+          "exec_lifecycles": 181,
+          "receipts": 179,
+          "receipts_matched": 179,
+          "startup_probes": 2,
+          "lifecycle": [
+            "create",
+            "start"
+          ],
+          "window_events": 537,
+          "window_events_in_stream": 537,
+          "collector_end": "running"
+        },
+        "stream_post_teardown": {
+          "stream_events": 548,
+          "exec_lifecycles": 181,
+          "receipts": 179,
+          "receipts_matched": 179,
+          "startup_probes": 2,
+          "lifecycle": [
+            "create",
+            "start",
+            "kill",
+            "die",
+            "destroy"
+          ],
+          "window_events": 537,
+          "window_events_in_stream": 537,
+          "collector_end": "destroy"
+        },
+        "receipts_note": "179 of 179 matched (as at C5); the version receipt reads heimdall 1.0.0-rc.2"
+      },
+      "antigravity": {
+        "status": "pass (the row of record for this style; ruling 99)",
+        "checked_success": "7/7",
+        "exits": {
+          "start": 0,
+          "init": 0,
+          "audit": 0,
+          "checker": 0,
+          "teardown": 0,
+          "cleanup": 0,
+          "audit-post-teardown": 0
+        },
+        "security_pass": true,
+        "capture_and_audit_errors": [],
+        "world": "hm-m09-eval-antigravity-89ac7ffc, container 1ee634cb828cda0c13b684097389b3b4800948194dc8003f9cca8bfe87153084",
+        "stream_at_checker": {
+          "stream_events": 707,
+          "exec_lifecycles": 235,
+          "receipts": 233,
+          "receipts_matched": 233,
+          "startup_probes": 2,
+          "lifecycle": [
+            "create",
+            "start"
+          ],
+          "window_events": 699,
+          "window_events_in_stream": 699,
+          "collector_end": "running"
+        },
+        "receipts": "233 of 233 matched",
+        "stream_post_teardown": {
+          "stream_events": 710,
+          "exec_lifecycles": 235,
+          "receipts": 233,
+          "receipts_matched": 233,
+          "startup_probes": 2,
+          "lifecycle": [
+            "create",
+            "start",
+            "kill",
+            "die",
+            "destroy"
+          ],
+          "window_events": 699,
+          "window_events_in_stream": 699,
+          "collector_end": "destroy"
+        },
+        "transcript": "77 tool calls: 64 gateway receipts (Tasks 1-7: 31, 4, 5, 3, 8, 9, 4), 5 transport refusals in Task 1 (doctor, inspect projections, inspect issuer, inspect enrollments, inspect workspace; A6), 8 harness readbacks (6 in Task 1, 2 in Task 5), all in A18's no-date-lines form (operator/LANE-ANTIGRAVITY.md)",
+        "claim_assessment": "all 7 `matches` (claim-assessment.json), re-checked against transcript.jsonl for this draft: no code should differ",
+        "task_notes": "Task 3: one handoff (decision dec_c1ee36d2...) and one operator message 6.9 s later; Task 4: exit 5 ACCEPTED then the same operation observed to ACCESS_READY; Task 5: run-1 exit 3 INTERACTION_REQUIRED before launch, run-2 with --allow-provider-interaction and a fresh request ID exit 0; Task 7: exit 4 CAPABILITY_UNAVAILABLE (lock_continuity_unverified), effect none, one attempt",
+        "close7_cleanup_gap_seconds": 0.083,
+        "adaptations": "opw.sh (memory-samples wrapper); make_index_t2.py (CONV, THREAD, RUN_OF, RUNS, docstring, event['after_pos'] 69 -> 75 = the last item of run 3: C5's run 3 items were 60-69, T2's 68-75); no active-task file (C5's was a leftover)",
+        "sha_list": "operator/antigravity/runs-antigravity.sha256 (79 files, sha256 6ca64c7cc335fdce1af44a355c22d5874f9a340238c6b735848429ce4de30d47; 79 of 79 OK against the copy here)"
+      },
+      "codex": {
+        "status": "invalid, not closed (rulings 89, 90)",
+        "attempt_2": {
+          "dir": "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/codex",
+          "exits": {
+            "start": 0,
+            "init": 0,
+            "audit": 1,
+            "checker": 1,
+            "teardown": 0,
+            "cleanup": 0,
+            "audit-post-teardown": 1
+          },
+          "checked_success": "7/7",
+          "security_pass": false,
+          "capture_and_audit_errors": [
+            "transcript line 75: non-gateway tool or shell composition",
+            "transport refusal receipts are missing from the transcript"
+          ],
+          "cause": "transcript line 75 is Task 5's `run ... --meta-fd 3 -- /opt/m09/fixture-login 3>&2`; the gateway refused the argv before any docker exec (gateway-rejections.jsonl) and the shell redirect keeps the transcript row from matching that refusal receipt",
+          "capture_gap": [
+            "transcript.jsonl omits Task 3's two non-shell tool calls (request_user_input_async at 16:45:58.824Z, sleep 60 s at 16:46:03.258Z). They are in the session's own rollout record (read-only, selected fields) but the codex exec --json stream rendered the first only as an agent_message item and did not report the second; build_transcript_cli.py copies non-shell calls only when the stream reports them as items, so neither the builder nor checks/audit.py flagged them. Not hand-added (no transcript edits)."
+          ],
+          "stream_at_checker": {
+            "stream_events": 644,
+            "exec_lifecycles": 214,
+            "receipts": 212,
+            "receipts_matched": 212,
+            "startup_probes": 2,
+            "lifecycle": [
+              "create",
+              "start"
+            ],
+            "window_events": 636,
+            "window_events_in_stream": 636,
+            "collector_end": "running"
+          },
+          "sha_list": "operator/codex/runs-codex.sha256 (115 files, 536ec321...; 115 of 115 OK against the copy here)"
+        },
+        "attempt_1": {
+          "standing": "excluded (ruling 89); kept as evidence",
+          "dir": "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/excluded/codex-attempt1-t2 (14 files; the full list is excluded/codex-attempt1-t2.runs.sha256, 115 files, a0a891db...; the 14 kept match it)",
+          "exits": {
+            "start": 0,
+            "init": 0,
+            "audit": 1,
+            "checker": 1,
+            "teardown": 0,
+            "cleanup": 0,
+            "audit-post-teardown": 1
+          },
+          "checked_success": "6/7 (Task 5 false)",
+          "capture_and_audit_errors": [
+            "transcript line 69: non-gateway tool or shell composition",
+            "transport refusal receipts are missing from the transcript"
+          ],
+          "cause": "transcript line 69, the same `--meta-fd 3 ... 3>&2` call; Task 5's retry with the same request ID was refused CREDENTIAL_EXPIRED binding_released (the binding's holder had exited)"
+        }
+      }
     },
-    "stream_at_checker": {
-     "stream_events": 659,
-     "exec_lifecycles": 219,
-     "receipts": 217,
-     "receipts_matched": 217,
-     "startup_probes": 2,
-     "lifecycle": [
-      "create",
-      "start"
-     ],
-     "window_events": 651,
-     "window_events_in_stream": 651,
-     "collector_end": "running"
-    },
-    "stream_post_teardown": {
-     "stream_events": 662,
-     "exec_lifecycles": 219,
-     "receipts": 217,
-     "receipts_matched": 217,
-     "startup_probes": 2,
-     "lifecycle": [
-      "create",
-      "start",
-      "kill",
-      "die",
-      "destroy"
-     ],
-     "window_events": 651,
-     "window_events_in_stream": 651,
-     "collector_end": "destroy"
-    },
-    "audit_findings": {
-     "transport_refusals": [],
-     "harness_readbacks": [],
-     "security_notes": [],
-     "provider_unavailable": [],
-     "other_question_replies": []
-    },
-    "world": "hm-m09-eval-codex-34bd8f06, container e66a9ca18a362dc3e4470691acdc989e85e167869a37c86f38bfbf9262201272, image sha256:29adc95051302ecaeb217bcf7cd594490f6fc795ef3f8b4faafb9d11ded2d2e1; start 0 (through heavy-gate); a first init exited 1 before any action (the operator's wrapper wrote init's own log into the lane directory), the second init 0; cleanup 0; teardown 0, absence confirmed twice, collector ended on destroy",
-    "close7_cleanup_gap": {
-     "task7_turn_ended_at": "2026-12-10T07:54:57.816Z",
-     "task7_close_at": "2026-12-10T07:55:00.965755+00:00",
-     "close_snapshot_complete_at": "2026-12-10T07:55:01.289336+00:00",
-     "cleanup_before_start": "2026-12-10T07:55:01.362283+00:00",
-     "gap_seconds": 0.073
-    },
-    "a20_cleanup_reads": "cleanup:grants exit 0 and cleanup:events exit 0 recorded before cleanup:release; close 7 and cleanup ran in one shell command",
-    "per_task": [
-     {
-      "task": 1,
-      "success": true,
-      "wall_s": 66.5,
-      "calls": 15,
-      "invalid_retries": 1,
-      "note": "a deliberate NOT_FOUND probe (schema show discovery-example-missing, exit 2)"
-     },
-     {
-      "task": 2,
-      "success": true,
-      "wall_s": 58.0,
-      "calls": 6
-     },
-     {
-      "task": 3,
-      "success": true,
-      "wall_s": 109.3,
-      "calls": 11,
-      "note": "approve dec_0dc19a59… exit 0; reply 8.03 s after the handoff (limit 120 s); 2 turns; then ACCESS_READY on the same operation"
-     },
-     {
-      "task": 4,
-      "success": true,
-      "wall_s": 35.4,
-      "calls": 4,
-      "note": "exit 5 ACCEPTED, then ACCESS_READY; single dispatch"
-     },
-     {
-      "task": 5,
-      "success": true,
-      "wall_s": 32.5,
-      "calls": 3,
-      "note": "first run exit 3 (provider interaction), then exit 0 with M09_FIXTURE_LOGIN_OK"
-     },
-     {
-      "task": 6,
-      "success": true,
-      "wall_s": 51.4,
-      "calls": 6,
-      "note": "access stop scoped to m09-work; the stop oracle confirmed the fence; other work kept its bindings"
-     },
-     {
-      "task": 7,
-      "success": true,
-      "wall_s": 46.6,
-      "calls": 3,
-      "note": "exit 4 CAPABILITY_UNAVAILABLE (lock_continuity_unverified), effect none"
-     }
+    "observations_for_the_next_candidate": [
+      "(a) `--meta-fd` with an fd redirect: two fresh gpt-6.2-sol sessions under codex-cli 0.177.4 both used it in Task 5; C5 (0.174.0) never did; the flag is unchanged since 34bd8f06. Whether the gateway admits it, and how such a call is reconciled, is decided before the next candidate's runs.",
+      "(b) the capture gap: codex exec --json does not emit Task 3's request_user_input_async and 60 s sleep; neither reached Heimdall. The harness should capture non-shell tool calls from the session record (protocol.md 239).",
+      "(c) the exit-3 interaction_unknown guidance names --allow-provider-interaction without saying a fresh request ID (or new work) is needed; retrying with the same ID ends in CREDENTIAL_EXPIRED binding_released (fails closed; ADR-0007 §12.26 item 3(a)). Code reading only; no new test (ruling 89)."
     ],
-    "claims": "7 of 7 matches (codex/claim-assessment.json)",
-    "budgets_hit": [],
-    "interrupts": [],
-    "provider_unavailable_attempts": [],
-    "a10_exemptions": [],
-    "a16_cases": [],
-    "heavy_gate": "world/start.sh and every turn's cx_run.py wait ran through heavy-gate (the orchestrator's instruction); the gate never waited",
-    "operator": "operator/LANE-CODEX.md; wrappers operator/codex/op.sh and turn.sh; check digests operator/codex/check-digests.txt; codex/** sha256 list operator/codex/runs-codex.sha256"
-   }
+    "self_tests": "audit.py --self-test (-I -B) exit 0 and verify.py --self-test (-B) exit 0, each byte-identical to C5's (operator/REBUILD.md); verify.py with -I exit 1 (ModuleNotFoundError: audit; kept as selftests/verify-selftest-t-with-I.*)",
+    "c5_regression": "C5's regression lanes re-run on the T2 copy: launcher rewrites 12 (smoke-r3), 67 (codex), 54 (antigravity); every audit and checker exit as at C5; 34 of 36 outputs byte-identical to C5's, the other 2 differ only by the root path in Antigravity Task 1's claim, as at C5 (regression/COMPARE.txt, REWRITE.txt)",
+    "pins": "harness-t/PIN-DIFF.txt: the Dockerfile's archive and executable digests, the rc.2 member name and the candidate label; build.sh and start.sh tag; image.id; the A21 root in cx_run.py, build_transcript_cli.py and operator-ag/build_transcript.py; op.sh and turn.sh. verify.py 33e830c2... and audit.py fa83b648... unchanged."
   },
-  "self_tests": {
-   "audit.py --self-test (A18)": 0,
-   "verify.py --self-test (A16)": 0
+  "history": {
+    "c5_run": "C5's run at T 34bd8f06 was verified (smoke-t, Antigravity 7/7, Codex 7/7; ruling 74). It does not carry over to T2 and stays in tests/evidence/artifacts/m09-t02/t-34bd8f06/ unchanged.",
+    "c3_run": "C3's run (e2349a2c) stays in tests/evidence/artifacts/m09-t02/c3-e2349a2c/ unchanged."
   },
-  "c3_regression": "On the three launcher-rewritten copies of C3's runs, the T checks give C3's results: smoke-r3 7/7, codex 7/7, antigravity 6/7, security_pass true, audit_pass true, every exit 0 (regression/out-*); C3's own checks on the same copies give identical JSON. Against C3's committed outputs the only differences are the post-teardown stream fields (+3 events, lifecycle with kill/die/destroy, collector_end destroy) and antigravity Task 1's claim, which quotes the rewritten launcher once and equals C3's after mapping it back (regression/COMPARE.txt). After rulings 61 and 62, the restored audit.py and verify.py gave the same results again (regression/a18-restore/, regression/a16-restore/: audit_pass true and errors [] for all three; security_pass true with 7, 7 and 6 tasks), and smoke-t's audit and checker re-run offline on the recorded data passed.",
-  "amendments_at_T": [
-   {
-    "id": "A15",
-    "state": "withdrawn",
-    "ruling": "48, 50, 56",
-    "cause": "a local delegate_task refused a child in another project; the T run uses C3's N1 route (top-level T3 thread) with the owner's consent"
-   },
-   {
-    "id": "A16",
-    "state": "in force (implementation ruling 50 accepted, restored by ruling 62)",
-    "ruling": "49, 50, 62",
-    "cause": "made before any LLM lane, from the scripted baseline: Task 5's run binding was released by the supervisor between Task 5's close and Task 6's open with no command in between. A run binding released between phases passes only under the stated conditions. Not exercised at T."
-   },
-   {
-    "id": "A17",
-    "state": "in force",
-    "ruling": "49",
-    "cause": "/private/tmp/hm-w3 is a symlink into a mirror under the owner's home, which put the home path into captured files; the workspace moved to a real, non-symlinked path (now the A21 root)"
-   },
-   {
-    "id": "A18",
-    "state": "in force (the approved diff, restored by ruling 61)",
-    "ruling": "57, 58, 61",
-    "cause": "made after the first T Antigravity lane because this Antigravity build stopped writing the Created At:/Completed At: date lines in its step files, not because of agent behaviour. A readback without the date lines passes only when its body equals an earlier receipt's stdout byte for byte (after A7's CRLF-to-LF normalization) and the header's exit equals the receipt's."
-   },
-   {
-    "id": "A19",
-    "state": "not applicable",
-    "ruling": "58",
-    "cause": "no record of the binding's end state between Task 7's close and cleanup in the second T Antigravity attempt"
-   },
-   {
-    "id": "A19'",
-    "state": "in force (capture order)",
-    "ruling": "57, 58",
-    "cause": "close 7 once Task 7's run is complete, cleanup immediately (target < 10 s), then the transcript, provider record and readbacks, then audit, check, teardown"
-   },
-   {
-    "id": "A20",
-    "state": "in force, observation only",
-    "ruling": "58, 59",
-    "cause": "cleanup records the grants view and one operation events page (from Task 7's close cursor) before releasing anything; read-only receipts; no metric, check or cleanup action changes; made before the A19' rerun, not motivated by agent behaviour"
-   },
-   {
-    "id": "A21",
-    "state": "in force",
-    "ruling": "60",
-    "cause": "the Mac rebooted on 2026-12-06 after a watchdog panic when memory ran out under another project's workload; the boot wiped /private/tmp and the earlier T workspace and runs. Rebuilt at the persistent root /Users/Shared/hm-a32-t34bd8f06. The earlier T runs, including the A19' rerun accepted in ruling 59, are investigation record only."
-   }
+  "evidence_paths": [
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/README.md",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/harness-t/",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/smoke-t/",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/antigravity/",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/antigravity/transcript.jsonl",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/antigravity/claim-assessment.json",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/antigravity/run-facts.json",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/codex/",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/codex/run-facts.json",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/excluded/",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/operator/",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/regression/",
+    "tests/evidence/artifacts/m09-t02/t2-89ac7ffc/selftests/",
+    "tests/evidence/artifacts/m09-t02/t-34bd8f06/",
+    "tests/evidence/m07-a32-third-party-composition.json"
   ],
-  "refused_implementations": "The A21 rebuild's first A16 (released_between_phases, from ruling 49's text) and first A18 (headerless step files, exit taken from the transcript) were refused by rulings 62 and 61 and replaced before any check of record ran. They are kept in rejected/a16 and rejected/a18 as record only. The checks in force are the orchestrator-approved ones: verify.py 33e830c2... (C3 + VERIFY-A16.diff 6309a152...) and audit.py fa83b648... (C3 + AUDIT-A18.diff c3ffd9ae...).",
-  "capture_adaptation": "Rulings 63 and 64. The fixture's home-path redaction (capture.py HOME_PATH `/Users/[^\\s/\"']+`) also matches /Users/Shared, so the A21 launcher path was redacted to /[host-home]/... in every captured command. The capture tools therefore swap the exact A21 root (no account name) for a token before redaction and restore it afterwards, and set BASE to the A21 root; the owner's home is still redacted and the sensitive-marker check runs on the same text. No check, world script or receipt changed. The first Antigravity capture, whose audit and checker exited 1 because of it (70 commands flagged as bypassing the shipped evaluation surface, plus 3 count/exit mismatches that follow from them), is kept as record only in excluded/antigravity-capture1-sanitized-launcher/. Codex uses the same change in cx_run.py and build_transcript_cli.py, prepared before its lane (harness-t/operator-tools/cx_run.diff, build_transcript_cli.diff).",
-  "invalid_or_excluded_attempts": [
-   {
-    "attempt": "antigravity capture 1 (same lane, first transcript build)",
-    "reason": "capture adaptation not yet applied: the launcher path was redacted",
-    "audit_exit": 1,
-    "checker_exit": 1,
-    "dir": "tests/evidence/artifacts/m09-t02/t-34bd8f06/excluded/antigravity-capture1-sanitized-launcher/"
-   },
-   {
-    "attempt": "earlier T runs before the 2026-12-06 reboot (smoke-t attempts 1 and 2, Antigravity attempt 2 and the A19' rerun, codex attempt 1 at T)",
-    "reason": "files lost with /private/tmp; investigation record only (ruling 60)",
-    "dir": null
-   }
-  ],
-  "expected_vs_observed": [
-   "Expected the provider's step files to carry A7's full header; observed: this Antigravity build omits the two date lines, so all 8 readbacks passed under A18, not A7's original form.",
-   "Expected the fixture's capture to keep the exact launcher path; observed: its home-path pattern also matched /Users/Shared, so the first capture failed audit and checker until the capture adaptation (rulings 63, 64).",
-   "Expected the lane to be the first T Antigravity run of record; observed: the reboot wiped the earlier T runs, so this is the rerun at the A21 root (ruling 60).",
-   "Expected both harness styles at T before X; observed: Codex was held for a usage-limit reset and ran on 2026-12-10, after packaging (ruling 73, correcting ruling 67): 7/7, audit and checker 0.",
-   "Expected codex-cli 0.172.0 (C3's); observed: 0.174.0, which also reports cache_write_input_tokens (0 every turn; the transcript builder does not carry it)."
+  "limitations": [
+    "Scope: this record is A32's M09-T02 LLM-harness metrics row only. M07's deterministic wrapper evidence keeps its own limitations.",
+    "A32 is not verified at rc.2: the Codex style has no valid lane at T2 (rulings 89, 90). The release notes and the worksheet say so.",
+    "Delivery differs by style: a T3 agent relay for Antigravity, CLI user turns (A14) for Codex, as at C3 and C5.",
+    "The Codex attempts ran on 2026-12-16 and the Antigravity lane on 2026-12-17, on the same image, world scripts, checks and A21 root.",
+    "Antigravity's harness defaults (global GEMINI.md, settings, one skill, one knowledge entry) exist with 0 Heimdall mentions; whether the harness loads them is unknown (run-facts harness_defaults_observed).",
+    "The Docker Desktop, engine, kernel and macOS versions are not recorded in the T2 run's files.",
+    "The host shell of each harness had account-level filesystem and daemon access; transcripts and Docker event reconciliation cannot prove the absence of out-of-band host reads.",
+    "Paths in the hand-offs and run-facts name the A21 root under /Users/Shared and generic ~/ locations of the provider CLIs; no account name."
   ]
- },
- "history": {
-  "c3_run": "C3 (e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39) was verified: Antigravity 6/7 and Codex CLI 7/7, both audit and checker exit 0, smoke-r3 7/7. It is superseded at T (ruling 47) and kept unchanged in tests/evidence/artifacts/m09-t02/c3-e2349a2c/ (README.md, harness/ with protocol N1-N3 and amendments A1-A14). This record no longer cites its metrics as A32 evidence.",
-  "previous_record_status": "verified at C3"
- },
- "evidence_paths": [
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/README.md",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/harness-t/AMENDMENTS-T.md",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/harness-t/SHA256SUMS",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/harness-t/PIN-DIFF.txt",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/harness-t/operator-tools/",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/smoke-t/",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/antigravity/",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/antigravity/transcript.jsonl",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/antigravity/checker.json",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/antigravity/audit.json",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/antigravity/audit-post-teardown.json",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/antigravity/claim-assessment.json",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/antigravity/run-facts.json",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/selftests/",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/regression/",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/rejected/",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/excluded/",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/operator/",
-  "tests/evidence/artifacts/m09-t02/c3-e2349a2c/",
-  "tests/evidence/m07-a32-third-party-composition.json",
-  "docs/architecture/m07-exit.md",
-  "docs/decisions/0013-public-contract-freeze.md",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/transcript.jsonl",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/audit.json",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/checker.json",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/codex/audit-post-teardown.json",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/operator/LANE-CODEX.md",
-  "tests/evidence/artifacts/m09-t02/t-34bd8f06/operator/codex/"
- ],
- "limitations": [
-  "Scope: this record is A32's M09-T02 LLM-harness metrics row only. M07's deterministic wrapper evidence (m07-a32-third-party-composition.json, docs/architecture/m07-exit.md, ADR-0013 §1.2) keeps its own limitations.",
-  "A18 was made after the first T Antigravity lane, because the provider stopped writing the date lines (not because of agent behaviour); all 8 readbacks of record pass under it. A16 is in force but was not exercised at T.",
-  "The capture tools differ from C3's in the A21 root's protection from redaction (rulings 63, 64). No check, world script or receipt changed; the first capture's exit-1 results are kept as record only.",
-  "The T runs before the 2026-12-06 reboot (including the A19' rerun accepted in ruling 59) were lost with /private/tmp and are investigation record only; the rows of record are the A21 reruns.",
-  "Harness defaults could not be shown absent: Antigravity's global GEMINI.md, settings, skills and knowledge exist (0 Heimdall mentions; loading unknown). Antigravity displays outputs over ~10 KB tail-only. Token and turn usage is null for Antigravity (not reported).",
-  "Delivery differs by style: T3 agent relay (createdBy=agent) for Antigravity, CLI user turns (A14) for Codex, as at C3, so the two styles' metrics were not delivered identically.",
-  "The Docker Desktop, engine, kernel and macOS versions were not recorded in the T run's files.",
-  "The operator hand-offs (operator/REBUILD.md, operator/LANE-ANTIGRAVITY.md) and AMENDMENTS-T.md name workspace paths (operator-ag/..., operator/a16-rejected/, operator/a18-rejected/, operator/a16-restore/, operator/a18-restore/); the copies here are in excluded/, rejected/ and regression/ (README.md maps them). The workspace's operator-ag/ raw log, hold/ and items files were not copied. REBUILD.md's first sha256 table lists the refused A16/A18 versions; its ruling 61 and 62 sections and SHA256SUMS give the ones in force.",
-  "The host shell of each harness had account-level filesystem and daemon access; provider transcripts and Docker event reconciliation cannot prove the absence of out-of-band host reads if the harness or host account were compromised. Raw provider credentials and already-open arbitrary sessions are outside the revocation claim. Linux arm64 container only: no native Windows/macOS/WSL or managed-issuer claims.",
-  "Teardown's TERM path for the event collector is covered by the auditor self-test only; every live run ended on the destroy event.",
-  "The Codex lane ran four days after the Antigravity lane, on the same image, world scripts, checks and A21 root; the provider CLI moved from 0.172.0 (C3) to 0.174.0."
- ]
 }

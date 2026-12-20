@@ -1,0 +1,19 @@
+C6-T2 fuzz run record (GMKtec NucBox K10). Written 2026-12-20T07:47:12Z, written after the run from the phase records
+(records/pids.txt, logs/chain.log, logs/guard.log, logs/guard-soak.log, logs/fuzz-phase1.exit, logs/fuzz-phase2.exit).
+Times: UTC; lstart values are the distro's local clock, PST (UTC-8), with UTC in brackets.
+Checkout: H fda98c542fd9f84605ab4719f8b5d3903bb559bf (drift T2..H: tools/benchmarks/m08/Dockerfile.secret-service only). Volume hm-m08-fuzz-c6t2, build c527f0ece3d2f478.
+
+Setup: HM_FUZZ_VOLUME=hm-m08-fuzz-c6t2 bash fuzz/run-campaign.sh setup   (07:29:37Z-07:47:49Z, exit 0, built 24 of 24); build-id show exit 0 (equals the recorded identity); fuzz/check-lock.sh exit 0.
+Phase 1 command: HM_FUZZ_VOLUME=hm-m08-fuzz-c6t2 HM_FUZZ_CPUS=3 setsid nohup bash -c 'nice -n 10 bash fuzz/run-campaign.sh campaign sshconf_eval registry_script registry_hm1; echo exit record > logs/fuzz-phase1.exit'
+  wrapper pid 521205 lstart Wed Dec 16 23:48:24 2026 PST [2026-12-17T07:48:24Z]; campaign pid 521211 (ppid 521205, nice 10) same lstart
+  end: exit=0 end=2026-12-17T15:49:20Z
+Phase 2 command (started by the chain): HM_FUZZ_VOLUME=hm-m08-fuzz-c6t2 HM_FUZZ_CPUS=3 setsid nohup bash -c 'nice -n 10 bash fuzz/run-campaign.sh run 1800 <the 21 targets>; echo exit record > logs/fuzz-phase2.exit'
+  wrapper pid 575544 lstart Thu Dec 17 07:49:40 2026 PST [2026-12-17T15:49:40Z]; campaign pid 575547 (ppid 575544) same lstart
+  end: exit=0 end=2026-12-17T19:19:54Z
+Chain: helpers/fuzz-chain.sh sha256 cd9edeb64db9a4424cbaf7be287aaabc75f27edaba8633b2332bd00fe7e61888; pid 521676 lstart Wed Dec 16 23:48:37 2026 PST [07:48:37Z]; done 2026-12-17T15:49:44Z
+Guards (guard2.sh sha256 c98ea9429f2f75d6e38e169bc82b5fbd81bc2f8e83f1dfe02a144760239c3afb; guard-soak.sh sha256 19edb652dc5ece3928b4601ca596434135c66cb94e3033361ee285a60d275b98):
+  guard2 phase 1     pid 521502 lstart Wed Dec 16 23:48:25 2026 PST [2026-12-17T07:48:25Z]; exited on its own 2026-12-17T15:58:44Z (campaign 521211 ended)
+  guard-soak phase 1 pid 521555 lstart Wed Dec 16 23:48:27 2026 PST [2026-12-17T07:48:27Z]; stopped by the chain (SIGTERM, exact pid, lstart re-checked) 2026-12-17T15:49:44Z
+  guard2 phase 2     pid 575755 lstart Thu Dec 17 07:49:41 2026 PST [2026-12-17T15:49:41Z]; exited on its own 2026-12-17T19:29:52Z (campaign 575547 ended)
+  guard-soak phase 2 pid 575796 lstart Thu Dec 17 07:49:42 2026 PST [2026-12-17T15:49:42Z]; exited on its own 2026-12-20T07:34:18Z (soak container exited)
+  All guards ran with WSL_INTEROP set to the keep-alive session's interop socket. guard.log holds both guard2 instances; guard-soak.log here is evid's copy of 2026-12-18T07:43Z (the full log is in soak-c6-89ac7ffc/).

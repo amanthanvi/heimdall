@@ -1,0 +1,4 @@
+2026-12-17T07:32:07Z CREATED by fuzz/run-campaign.sh setup (H): volume hm-m08-fuzz-c6t2; image hm-m08-fuzz-c6t2-image:9c13111ebbcd sha256:45b50376c03d24119174b5e29f43a20f6823b4c9b0304f0632846992930eb951; step containers hm-m08-fuzz-c6t2-<pid>-<n> are --rm
+2026-12-17T07:48:46Z CREATED by run-campaign.sh campaign (phase 1): container hm-m08-fuzz-c6t2-521211-1 7150538d8f11a0b2a03c2e4d9c240d5dd6c2a94009dd4edaa936c6bd538096e8 (--rm)
+2026-12-18T07:39:33Z CREATED (ruling 110 copy-out): container hm-m08-fuzz-c6t2-evid (--rm, :ro volume) from image sha256:45b50376c03d24119174b5e29f43a20f6823b4c9b0304f0632846992930eb951
+2026-12-18T07:43:23Z CREATED (ruling 111): containers hm-m08-fuzz-c6t2-evid-report and hm-m08-fuzz-c6t2-evid-extract (--rm, :ro volume) from image sha256:45b50376...; output dir bundles/fuzz-c6t2-c5form

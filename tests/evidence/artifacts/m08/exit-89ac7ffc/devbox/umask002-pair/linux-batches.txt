@@ -1,0 +1,6 @@
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch adversarial_alias_collision: 6788760 KiB free (floor 3145728 KiB)
+exit 0: HM_ONLY=<the 1 targets of batch adversarial_alias_collision> HM_EXTRA_REMOTE=<umask 002> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-adversarial_alias_collision <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch adversarial_alias_collision: 6788612 KiB free (start 6788760 KiB)
+exit 0: ssh -n <linuxhost> df -Pk $HOME before batch integration_testkit_m03: 6788612 KiB free (floor 3145728 KiB)
+exit 0: HM_ONLY=<the 1 targets of batch integration_testkit_m03> HM_EXTRA_REMOTE=<umask 002> HM_STAGE_MAX_KB=1258291 tests/native/m08/run-linux.sh <artifacts_root>/linux-integration_testkit_m03 <linuxhost>
+exit 0: ssh -n <linuxhost> df -Pk $HOME after batch integration_testkit_m03: 6788572 KiB free (start 6788612 KiB)

@@ -1,0 +1,4 @@
+Codex lane at T2, attempt 1: INVALID, excluded from the valid comparison (ruling 89; protocol.md 217-219, 255-257; no amendment).
+Reason: audit/checker exit 1: transcript line 69 non-gateway shell composition (`3>&2`) on a refused Task 5 call; transport refusal receipts unreconciled.
+Moved unchanged (2026-12-16, by the C6 lead): runs/codex -> runs/codex-attempt1-t2; operator-codex/{check-digests.txt,hold,lane.log,operator-events.jsonl,prompts,runs-codex.sha256,streams} -> operator-codex/attempt1-t2/; LANE-CODEX.md -> LANE-CODEX-attempt1-t2.md; DONE-CODEX -> DONE-CODEX-attempt1-t2.
+Sha list: operator-codex/attempt1-t2/runs-codex.sha256 (115 files, paths written as runs/codex/...; sha256 a0a891dbff029904d55f9fabe1497e8ebbdb456c4b596221d141e9121ee011da).

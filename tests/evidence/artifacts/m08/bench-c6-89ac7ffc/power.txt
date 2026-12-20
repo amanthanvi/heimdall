@@ -1,0 +1,1 @@
+time=2026-12-17T07:11:34Z PowerLineStatus=Online BatteryChargeStatus=NoSystemBattery Win32_Battery_count=0

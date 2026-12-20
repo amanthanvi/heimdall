@@ -1,0 +1,10 @@
+image-tag=hm-m08-soak:1 (the journeys' and A33H's image, as at C3 and C5) = sha256:f937cb22fd56b2b8f905b016142b94bef78dfa84d2e421c2809a52838f722751, created 2026-12-16T11:42:33Z by the C6 A6 rehearsal's run-bench build-if-absent; the soak Dockerfile is unchanged since C5 (C5's image was 880a9260...)
+container-platform=linux/arm64 in Docker Desktop on the Mac (server version 29.9.3, NCPU 8, MemTotal 10379169792)
+container-product=--init, 2 CPUs, 2 GiB, 512 processes, Docker's default capabilities, not privileged, no published port; journeys --network none
+harness-commit=H fda98c542fd9f84605ab4719f8b5d3903bb559bf (the harness checkout's head at the session start, porcelain 0); build commit T2 89ac7ffc23052fd560471ab88340e43fc613a676; T2..H changes only tools/benchmarks/m08/Dockerfile.secret-service, which is not an input of this row (ruling 102)
+archive-old=heimdall-0.1.0-m01-aarch64-unknown-linux-gnu.tar.gz (3716ae1f) sha256 09336a4a6b47a75874514b9da7c9c5d1b65b989d0212be88135d0d6fc436e3df, executable sha256 c547026e253660b5d7138e2e200f6d12ef2448eeb8aa0e2d2aa1d3f375fafbed
+archive-new=heimdall-1.0.0-rc.2-aarch64-unknown-linux-gnu.tar.gz (T2 89ac7ffc) sha256 925459208009eb4427b969aaf415731a4a94302b067fee91e6d2e83e167836ce, executable sha256 2be4262ac0ee035f92610f3591cbff89c8e54a4a7bbb5f002658b8c966f9ab1a
+archive-scanned=the T2 archives aarch64-apple-darwin 1e289fe0, aarch64-unknown-linux-gnu 92545920, x86_64-unknown-linux-gnu a14b9762, x86_64-pc-windows-msvc 82c17a11 (PC job C6-T), and the older 09336a4a
+install-ps1-output=PC job C6-T s3a (Windows PowerShell 5.1) and s3b (pwsh 7) install-selftest.ps1 outputs
+admission=2026-12-17T13:38:26Z load5 4.12 (<= 36), memory free 92 % (>= 25), disk 532 GiB (>= 100)
+session=2026-12-17T13:38:28Z to 13:39:14Z (journeys 13:38:28-13:38:44Z and the defaults audit 13:38:44-13:39:14Z); artifact scans 13:39:24-13:39:29Z; Docker already running before the session and left running; no hm-a33 container, network or volume before, and none at two absence checks after (13:39:14Z, 13:39:24Z)

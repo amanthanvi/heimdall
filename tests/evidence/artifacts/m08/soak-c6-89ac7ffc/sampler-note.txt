@@ -1,0 +1,1 @@
+host-load sampler: run-soak.sh's own sampler wrote c6-89ac7ffc-72h/host-load.ndjson for the whole run (no gap over 60 s; longest 35 s at the 48 h check); soak-sampler.sh was not needed and never started.

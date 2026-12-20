@@ -713,6 +713,8 @@
           "a29_only_an_interactive_session_may_attend",
           "a29_request_fields_never_widen_the_resolved_scope",
           "a29_the_same_request_id_from_another_owner_is_a_distinct_key",
+          "a_committed_cancel_wakes_observers_even_if_its_client_disconnects",
+          "an_idle_observer_only_reads_on_entry_and_timeout",
           "bind_materializes_an_existing_binding_without_a_new_effect",
           "delegate_creates_a_narrower_child_and_refuses_a_wider_or_longer_one",
           "fault_commit_failing_after_commit_is_replayed_by_the_retry",
@@ -845,6 +847,7 @@
           "r139_3_a_pending_remote_effect_completes_in_a_later_pass_without_a_second_report",
           "r139_3_the_scheduler_pass_completes_an_interrupted_withdrawal_once",
           "r139_props::r139_1_under_uncertain_time_only_the_continuous_budget_ends_a_grant",
+          "reading_the_catalog_does_not_commit_or_wake_observers",
           "recheck3_released_holder_must_not_continue_retry_under_new_fence",
           "release_is_idempotent_and_the_last_reference_releases_without_revoking",
           "restart_never_changes_environment_identity_or_revives_a_pause",
@@ -2004,6 +2007,7 @@
           "native_sh::bootstrap_missing_parent_exit_33_refused",
           "native_sh::bootstrap_refuses_symlink_or_foreign_owner",
           "native_sh::busy_lock_changes_nothing_exit_40",
+          "native_sh::directory_acl_behind_an_attribute_refused",
           "native_sh::failing_write_back_refuses_never_acknowledges",
           "native_sh::fence_decision_ignores_diagnostics_uses_exit_status",
           "native_sh::first_script_survives_timeout_resumes_after_reconcile_no_duplicate_no_loss",
@@ -2027,6 +2031,8 @@
           "native_sh::not_after_passed_changes_nothing_exit_41",
           "native_sh::other_enrollments_lock_is_busy_never_broken",
           "native_sh::procstat_fixtures_rust_and_awk_agree",
+          "native_sh::provenance_only_registry_is_rewritten",
+          "native_sh::provenance_with_another_attribute_or_an_acl_refused",
           "native_sh::registry_dir_bootstrap_journaled_shown_in_plan_then_locked",
           "native_sh::registry_protocol_on_target_shell",
           "native_sh::registry_too_large_refused",
@@ -2418,6 +2424,7 @@
       "tests": {
         "heimdall_store-unit": [
           "grant_live_tests::ending_a_grant_updates_both_live_reads_in_the_same_transaction",
+          "grant_live_tests::grant_and_binding_pages_ignore_terminal_history",
           "grant_live_tests::live_and_due_grant_read_work_ignores_terminal_history_and_future_deadlines",
           "grant_live_tests::schema_15_backfills_grants_after_adopting_a_flat_v14_store",
           "grant_live_tests::schema_15_backfills_grants_in_an_existing_v14_generation"
@@ -2863,6 +2870,7 @@
     "M01-A07": {
       "tests": {
         "heimdall_app-unit": [
+          "operations::access_views::tests::remote_views_combine_whatever_the_record_order",
           "operations::tests::an_applied_effect_rearms_a_covering_record_at_most_once_per_effect",
           "operations::tests::applied_effect_is_the_latest_attempt_and_whether_it_was_confirmed",
           "operations::tests::r1318_4_a_pending_answer_to_a_bounded_call_is_tracked",
@@ -2872,8 +2880,7 @@
           "operations::tests::r1318_the_default_round_cap_is_the_default_backoffs",
           "operations::tests::r1319_1_a_record_written_before_claim_seq_is_claimed_and_completed_by_sequence",
           "operations::tests::r1319_1_an_explicit_revokes_rearm_never_resets_the_claim_sequence",
-          "operations::tests::r1319_2_the_settlement_records_who_makes_the_call_after_the_effect",
-          "operations::tests::remote_views_combine_whatever_the_record_order"
+          "operations::tests::r1319_2_the_settlement_records_who_makes_the_call_after_the_effect"
         ],
         "heimdall_domain-unit": [
           "grant::tests::an_origin_without_its_preparing_adapter_reads_unchanged",
@@ -3763,6 +3770,7 @@
           "eval::tests::env_names_lists_every_variable",
           "eval::tests::patterns_follow_openssh",
           "eval::tests::three_valued_slot_keeps_every_candidate_that_may_apply",
+          "include::tests::a_batch_reuses_parses_but_reads_each_alias_afresh",
           "include::tests::glob_match_basics",
           "include::tests::mem_source_symlink_and_kinds",
           "include::tests::remote_include_patterns_do_not_call_the_filesystem",
@@ -5085,6 +5093,7 @@
           "native_sh::bootstrap_missing_parent_exit_33_refused",
           "native_sh::bootstrap_refuses_symlink_or_foreign_owner",
           "native_sh::busy_lock_changes_nothing_exit_40",
+          "native_sh::directory_acl_behind_an_attribute_refused",
           "native_sh::failing_write_back_refuses_never_acknowledges",
           "native_sh::fence_decision_ignores_diagnostics_uses_exit_status",
           "native_sh::first_script_survives_timeout_resumes_after_reconcile_no_duplicate_no_loss",
@@ -5108,6 +5117,8 @@
           "native_sh::not_after_passed_changes_nothing_exit_41",
           "native_sh::other_enrollments_lock_is_busy_never_broken",
           "native_sh::procstat_fixtures_rust_and_awk_agree",
+          "native_sh::provenance_only_registry_is_rewritten",
+          "native_sh::provenance_with_another_attribute_or_an_acl_refused",
           "native_sh::registry_dir_bootstrap_journaled_shown_in_plan_then_locked",
           "native_sh::registry_protocol_on_target_shell",
           "native_sh::registry_too_large_refused",
@@ -9623,6 +9634,9 @@
       "linux",
       "macos"
     ],
+    "integration_enroll_registry::native_sh::directory_acl_behind_an_attribute_refused": [
+      "macos"
+    ],
     "integration_enroll_registry::native_sh::failing_write_back_refuses_never_acknowledges": [
       "linux",
       "macos"
@@ -9717,6 +9731,12 @@
     ],
     "integration_enroll_registry::native_sh::procstat_live_comm_fixtures_per_linux_shell": [
       "linux"
+    ],
+    "integration_enroll_registry::native_sh::provenance_only_registry_is_rewritten": [
+      "macos"
+    ],
+    "integration_enroll_registry::native_sh::provenance_with_another_attribute_or_an_acl_refused": [
+      "macos"
     ],
     "integration_enroll_registry::native_sh::registry_dir_bootstrap_journaled_shown_in_plan_then_locked": [
       "linux",
@@ -10393,5 +10413,5 @@
     "linux",
     "windows"
   ],
-  "sources_sha256": "dde124fa72658fd77cc5fbc9ab8abef7acd689524a0cb16c5ff9af4e506f2974"
+  "sources_sha256": "9651e0b60699aa7b084dc66ac0d709d3c2595dabb146bca80134644e30204960"
 }

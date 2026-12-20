@@ -1,0 +1,5 @@
+### m08-windows-exact
+test remote_env::ssh::tests::the_windows_inbox_client_preflight_from_a_pseudoconsole ... ok
+test remote_env::ssh::tests::the_windows_inbox_client_accepts_the_preflight_options ... ok
+test routes::legs::tests::a_jump_leg_without_program_data_is_filled_or_starts_nothing ... ok
+test routes::verify::tests::a_route_check_without_program_data_is_filled_or_starts_nothing ... ok

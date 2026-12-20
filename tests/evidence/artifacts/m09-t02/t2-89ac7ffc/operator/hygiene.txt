@@ -1,0 +1,13 @@
+hygiene runs/smoke-t: home paths other than /Users/Shared=0 account-name=0 HEIMDALL_CANARY=0 private-key markers=0
+hygiene regression: home paths other than /Users/Shared=0 account-name=0 HEIMDALL_CANARY=0 private-key markers=0
+codex lane hygiene 2026-12-16T16:38:04Z over runs/codex:
+home paths other than /Users/Shared: 0
+account name: 0
+HEIMDALL_CANARY: 0
+private-key markers: 0
+codex lane attempt 2 (ruling 89) hygiene 2026-12-16T16:54:08Z runs/codex:
+home paths other than /Users/Shared: 0
+account name: 0
+HEIMDALL_CANARY: 0
+private-key markers: 0
+2026-12-17T13:27:29Z antigravity T2 runs/antigravity: non-Shared /Users paths 0, account-name hits 0, HEIMDALL_CANARY 0, private-key markers 0

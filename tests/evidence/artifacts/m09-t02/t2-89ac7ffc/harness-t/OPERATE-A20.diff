@@ -1,0 +1,15 @@
+--- c3-reference/world/operate.py	2026-12-04 08:10:42
++++ world/operate.py	2026-12-06 13:57:34
+@@ -277,6 +277,12 @@
+     if (directory / "active-task").exists():
+         raise SystemExit("close the task before cleanup")
+     state = cli_ok(directory, "inspect", "bindings", purpose="cleanup:before")["data"]["bindings"]
++    # A20 (T rerun only, observation only): record grant states and an event page before anything is released.
++    cli_ok(directory, "inspect", "grants", purpose="cleanup:grants")
++    # The page starts at the last phase snapshot's event cursor, so it holds the events since the final close.
++    snapshots = read_rows(directory / "snapshots.jsonl")
++    since = ["--cursor", snapshots[-1]["events"]["snapshot"]["cursor"]] if snapshots else []
++    cli_ok(directory, "operation", "events", *since, "--limit", "200", purpose="cleanup:events")
+     for binding in state:
+         if binding["state"] == "active":
+             cli_ok(directory, "access", "release", binding["binding_id"], purpose="cleanup:release")

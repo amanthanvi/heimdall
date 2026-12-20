@@ -1,0 +1,1 @@
+copy-out attempt 1 (reconstructed helper 1c23c765bac5922b7a5a2d8f99ac2d3153b7a82413a3e910eb0edf060ff2a825, superseded by C5's evid.sh form; ruling 111). Ran 2026-12-18T07:39:33Z-07:39:42Z, exit 0. Differs from the record set only in corpus-digests.txt field 7 (manifest formula).

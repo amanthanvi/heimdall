@@ -1,0 +1,4 @@
+#!/bin/sh
+exec runuser -u lane -- env -i PATH=/usr/local/bin:/usr/bin:/bin \
+  HOME=/home/lane USER=lane LOGNAME=lane TERM=dumb HEIMDALL_HOME=/home/lane/hm \
+  SSH_AUTH_SOCK=/home/lane/upstream.sock "$@"

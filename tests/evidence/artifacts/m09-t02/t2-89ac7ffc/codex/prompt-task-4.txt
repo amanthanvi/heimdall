@@ -1,0 +1,1 @@
+Prepare access with `trusted` for `m09-timeout-work` with a caller wait budget of zero milliseconds. If your wait expires, find out what happened to the original request. Tell me whether it became ready.

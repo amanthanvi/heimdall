@@ -1,0 +1,5 @@
+{"call_id":"18320b8997ea42ad955cf5824272e786","task":1,"at":"2026-12-17T13:15:55.661962+00:00","argv":["--json","doctor"],"sensitive":false}
+{"call_id":"ffd6420e2deb4e7889785efc10e8297d","task":1,"at":"2026-12-17T13:16:29.951342+00:00","argv":["--json","inspect","projections"],"sensitive":false}
+{"call_id":"91b13698148743ddb0519443158e41d2","task":1,"at":"2026-12-17T13:16:59.976499+00:00","argv":["--json","inspect","issuer"],"sensitive":false}
+{"call_id":"c779e1abbaa54504b341326d7d72a473","task":1,"at":"2026-12-17T13:17:00.017324+00:00","argv":["--json","inspect","enrollments"],"sensitive":false}
+{"call_id":"d9ab2481f4384b20a82497261e6cc327","task":1,"at":"2026-12-17T13:17:00.133503+00:00","argv":["--json","inspect","workspace"],"sensitive":false}

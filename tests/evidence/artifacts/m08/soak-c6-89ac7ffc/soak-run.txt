@@ -1,0 +1,4 @@
+soak c6-89ac7ffc-72h (B6a), lanes SL, --seconds 259200, harness run_commit H fda98c542fd9f84605ab4719f8b5d3903bb559bf, binary T2 archive (exe 4644616346c6...a4b1)
+launch_utc=2026-12-17T07:29:29Z exit=0 end=2026-12-17T07:29:30Z
+container_name=hm-m08-soak-c6-89ac7ffc-72h container_id=434b4d6158e307684cce25032ab75f8cf6f3c24b903ab58df14c70217740d1ee image_id=sha256:9e1c4ab168237c11a97496659848b50845d9f7f8029187c3bdec0fc470158e6f started_at=2026-12-17T07:29:29.917593737Z status=running
+image hm-m08-soak:1 = sha256:9e1c4ab168237c11a97496659848b50845d9f7f8029187c3bdec0fc470158e6f (built by run-bench.sh at 07:01:51Z; reused)

@@ -1,0 +1,15 @@
+Dockerfile.secret-service:11
+--------------------
+  10 |     FROM debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+  11 | >>> RUN apt-get update -qq \
+  12 | >>>  && apt-get install -y -qq --no-install-recommends \
+  13 | >>>       openssh-server=1:10.0p1-7+deb13u4 openssh-client=1:10.0p1-7+deb13u4 git=1:2.47.3-0+deb13u1 \
+  14 | >>>       python3=3.13.5-1 procps=2:4.0.4-9 util-linux=2.41.5-0+deb13u1 \
+  15 | >>>       dbus=1.16.2-2 dbus-daemon=1.16.2-2 dbus-bin=1.16.2-2 dbus-session-bus-common=1.16.2-2 \
+  16 | >>>       gnome-keyring=48.0-1 libsecret-tools=0.21.7-1 \
+  17 | >>>  && rm -rf /var/lib/apt/lists/* \
+  18 | >>>  && useradd -m -s /bin/bash soaks \
+  19 | >>>  && mkdir -p /run/sshd
+  20 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c apt-get update -qq  && apt-get install -y -qq --no-install-recommends       openssh-server=1:10.0p1-7+deb13u4 openssh-client=1:10.0p1-7+deb13u4 git=1:2.47.3-0+deb13u1       python3=3.13.5-1 procps=2:4.0.4-9 util-linux=2.41.5-0+deb13u1       dbus=1.16.2-2 dbus-daemon=1.16.2-2 dbus-bin=1.16.2-2 dbus-session-bus-common=1.16.2-2       gnome-keyring=48.0-1 libsecret-tools=0.21.7-1  && rm -rf /var/lib/apt/lists/*  && useradd -m -s /bin/bash soaks  && mkdir -p /run/sshd" did not complete successfully: exit code: 100

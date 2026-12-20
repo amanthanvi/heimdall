@@ -1,0 +1,78 @@
+{
+ "background_unlocks": {
+  "count": 4,
+  "errors": [],
+  "min_ms": 1802.08,
+  "p50_ms": 1802.27,
+  "succeeded": 4,
+  "what": "issuer unlock calls in the background (latency includes the CLI's process start)"
+ },
+ "destinations": 1,
+ "finished_at": "2026-12-17T06:47:23Z",
+ "key_to_first_byte_quiet": {
+  "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; no background work (for comparison)",
+  "errors": 0,
+  "max_ms": 0.82,
+  "min_ms": 0.28,
+  "p50_ms": 0.38,
+  "p95_ms": 0.49,
+  "samples": 200
+ },
+ "key_to_first_byte_slow_store": {
+  "conditions": "key handling while the runtime's issuer child reloads its CA from a slow Secret Service (50 ms per bus request)",
+  "errors": 0,
+  "max_ms": 1.94,
+  "min_ms": 0.27,
+  "p50_ms": 0.36,
+  "p95_ms": 0.46,
+  "samples": 200
+ },
+ "key_to_frame_quiet": {
+  "conditions": "one TUI on a 120x40 pty, view keys 2 and 1 in turn; no background work (for comparison); timed only once the reconstructed screen shows the selected view's title, absent before the key; the frame ends at the last byte before 20 ms of quiet",
+  "errors": 0,
+  "max_ms": 1.1,
+  "min_ms": 0.46,
+  "missed": {
+   "no_effect_within_2s": 0,
+   "title_already_shown": 0
+  },
+  "p50_ms": 0.57,
+  "p95_ms": 0.71,
+  "samples": 200
+ },
+ "key_to_frame_slow_store": {
+  "conditions": "key handling while the runtime's issuer child reloads its CA from a slow Secret Service (50 ms per bus request)",
+  "control": {
+   "baseline_ms": 36.71,
+   "baseline_samples_ms": [
+    36.293,
+    37.565,
+    36.71
+   ],
+   "clock": "time.perf_counter",
+   "delay_ms": 50,
+   "requests_after": 202,
+   "requests_before": 142,
+   "requests_delta": 60,
+   "successful_unlock_ms": [
+    1802.2689420031384,
+    1802.0831929752603
+   ],
+   "successful_unlocks": 2
+  },
+  "errors": 0,
+  "max_ms": 2.13,
+  "min_ms": 0.48,
+  "missed": {
+   "no_effect_within_2s": 0,
+   "title_already_shown": 0
+  },
+  "p50_ms": 0.55,
+  "p95_ms": 0.67,
+  "samples": 200,
+  "slow_provider": true
+ },
+ "sample_floor": 200,
+ "schema": "heimdall-m08-bench/1",
+ "started_at": "2026-12-17T06:47:11Z"
+}

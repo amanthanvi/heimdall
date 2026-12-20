@@ -1,0 +1,11 @@
+tag=start time=11:14:24 pwsh=7.6.11 edition=Core
+elevated=False
+cfree_gb=281.6
+dwm pid=2268 ws_mb=251.5
+cm=178 heimdall_like=0
+cm_method=job 83 method (cmdkey /list Target: lines), as jobs C5-h7 to C6-CL; heimdall_like = those matching heimdall (case-insensitive)
+owner_cpu_pct=5 (60 s: total 5.2 minus this job 0)
+ssh_gitconfig_digest=26:929d0bb8720a1a03151fcb51
+hkcu_heimdalltest=False
+localappdata_heimdall=False
+default_temp_entries=2815

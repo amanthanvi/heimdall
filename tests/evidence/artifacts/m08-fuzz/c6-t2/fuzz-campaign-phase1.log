@@ -1,0 +1,86 @@
+check-lock: 230 shared names, 245 entries checked, 0 not equal to the root lock; fuzz-only names (4): heimdall-fuzz arbitrary libfuzzer-sys jobserver
+2026-12-17T07:48:25Z campaign start: build c527f0ece3d2f478, corpus kept for: none, schedule 7200:1800:28800 s, ASAN_OPTIONS by target: remote_join=quarantine_size_mb=0, targets: sshconf_eval registry_script registry_hm1
+2026-12-17T07:48:25Z registry_hm1: run 7200s (counted 0s)
+2026-12-17T07:48:25Z sshconf_eval: run 7200s (counted 0s)
+run-campaign: registry_hm1: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: sshconf_eval: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: sshconf_eval: corpus origin: seed
+run-campaign: registry_hm1: corpus origin: seed
+2026-12-17T07:48:25Z registry_script: run 7200s (counted 0s)
+run-campaign: registry_script: build c527f0ece3d2f478: no corpus of this build; it starts from the seeds
+run-campaign: registry_script: corpus origin: seed
+2026-12-17T09:48:27Z registry_script: run ended: exit 0, corpus=seed, cov 43 -> 416
+2026-12-17T09:48:27Z registry_script: run 1800s (counted 7200s)
+run-campaign: registry_script: corpus origin: seed
+2026-12-17T09:48:27Z registry_hm1: run ended: exit 0, corpus=seed, cov 77 -> 554
+2026-12-17T09:48:27Z registry_hm1: run 1800s (counted 7200s)
+run-campaign: registry_hm1: corpus origin: seed
+2026-12-17T09:48:27Z sshconf_eval: run ended: exit 0, corpus=seed, cov 660 -> 1599
+2026-12-17T09:48:27Z sshconf_eval: run 1800s (counted 7200s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T10:18:29Z registry_hm1: run ended: exit 0, corpus=seed, cov 554 -> 554
+2026-12-17T10:18:29Z registry_hm1: stopping rule met: 9000s counted; last run 1800s, cov 554 -> 554
+2026-12-17T10:18:29Z registry_script: run ended: exit 0, corpus=seed, cov 416 -> 416
+2026-12-17T10:18:29Z registry_script: stopping rule met: 9000s counted; last run 1800s, cov 416 -> 416
+2026-12-17T10:18:29Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1595 -> 1599
+2026-12-17T10:18:29Z sshconf_eval: run 1800s (counted 9000s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T10:48:35Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1595 -> 1599
+2026-12-17T10:48:35Z sshconf_eval: run 1800s (counted 10800s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T11:18:40Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1596 -> 1601
+2026-12-17T11:18:40Z sshconf_eval: run 1800s (counted 12600s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T11:48:47Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1596 -> 1600
+2026-12-17T11:48:47Z sshconf_eval: run 1800s (counted 14400s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T12:18:48Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1599 -> 1601
+2026-12-17T12:18:48Z sshconf_eval: run 1800s (counted 16200s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T12:48:53Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1598 -> 1600
+2026-12-17T12:48:53Z sshconf_eval: run 1800s (counted 18000s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T13:18:54Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1598 -> 1601
+2026-12-17T13:18:54Z sshconf_eval: run 1800s (counted 19800s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T13:49:07Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1598 -> 1602
+2026-12-17T13:49:07Z sshconf_eval: run 1800s (counted 21600s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T14:19:11Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1598 -> 1603
+2026-12-17T14:19:11Z sshconf_eval: run 1800s (counted 23400s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T14:49:13Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1600 -> 1603
+2026-12-17T14:49:13Z sshconf_eval: run 1800s (counted 25200s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T15:19:14Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1599 -> 1603
+2026-12-17T15:19:14Z sshconf_eval: run 1800s (counted 27000s)
+run-campaign: sshconf_eval: corpus origin: seed
+2026-12-17T15:49:19Z sshconf_eval: run ended: exit 0, corpus=seed, cov 1600 -> 1603
+2026-12-17T15:49:19Z sshconf_eval: ceiling: 28800s counted; last run cov 1600 -> 1603; stopping rule not met (a residual)
+2026-12-17T15:49:19Z campaign end: registry_hm1=met registry_script=met sshconf_eval=ceiling 
+sshconf_parse: not run
+gitedit_scan: not run
+agent_reply: not run
+control_frame: not run
+signing_request: not run
+userauth_request: not run
+registry_hm1: exit 0 2026-12-17T10:18:29Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 554 ft: 1436 corp: 506/100Kb | execs 85753539 | last new input at #85675759 | last run cov 554 -> 554, ft 1423 -> 1436, new units 1372 | findings 0 | stopping rule: met
+project_manifest: not run
+runtime_config: not run
+sshconf_eval: exit 0 2026-12-17T15:49:19Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 28800s (this build 28800s, declared earlier 0s; all runs 28800s) | cov: 1603 ft: 6680 corp: 1146/412Kb | execs 100464 | last new input at #99979 | last run cov 1600 -> 1603, ft 6668 -> 6680, new units 84 | findings 0 | stopping rule: not met
+frame_codec: not run
+registry_line: not run
+issuer_protocol: not run
+issuer_backup: not run
+known_hosts_match: not run
+runtime_instance: not run
+registry_script: exit 0 2026-12-17T10:18:29Z secs=1800 corpus=seed build=c527f0ece3d2f478 | counted 9000s (this build 9000s, declared earlier 0s; all runs 9000s) | cov: 416 ft: 1277 corp: 481/98Kb | execs 275971957 | last new input at #275750027 | last run cov 416 -> 416, ft 1276 -> 1277, new units 1202 | findings 0 | stopping rule: met
+remote_bridge: not run
+remote_join: not run
+sshd_policy: not run
+route_preident: not run
+iroh_policy: not run
+page_select: not run
+route_ssh_g: not run
+fuzz lock sha256: f37e340be930d0e93a81b001c94981f24fe772bf725ce6518b6607460846a8fe
+build: c527f0ece3d2f478 linked-crates=crates/adapters,crates/app,crates/contract,crates/credential,crates/domain,crates/enroll,crates/ipc,crates/issuer,crates/localenv,crates/project,crates/registry,crates/remote,crates/runtime,crates/sshconf,crates/stategen,crates/store,crates/transport-iroh,crates/wsl toolchain-file=product-rust-toolchain.toml image=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 nightly=nightly-2026-11-15 rustc=rustc_1.102.0-nightly_(5f4effd57_2026-11-13) cargo-fuzz=0.13.2 rustflags=-Clink-arg=-fuse-ld=lld fuzz-image=sha256:45b50376c03d24119174b5e29f43a20f6823b4c9b0304f0632846992930eb951

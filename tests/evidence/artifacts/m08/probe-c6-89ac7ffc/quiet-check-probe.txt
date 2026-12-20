@@ -1,0 +1,20 @@
+# quiet-sample.sh check (ruling 91) start 2026-12-17T06:35:10Z; limits: not_ours avg<=15%, each 1-min <=40%; owner CPU (total) 1-min <=60%; DWM <=600 MB; no hm-m08 container before the step
+# limitation: non-container WSL work of other projects counts as not_ours via total; ours = hm-m08-* container cgroups only
+2026-12-17T06:35:10Z containers of ours running: []
+2026-12-17T06:36:10Z total=1.0% ours=0.0% not_ours=1.0% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.1,T3 Code (Nightly):7460:0.0,T3 Code (Nightly):16720:0.0,claude:6324:0.0,T3 Code (Nightly):14612:0.0]
+2026-12-17T06:37:11Z total=1.4% ours=0.0% not_ours=1.4% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.1,T3 Code (Nightly):16720:0.0,powershell:12844:0.0,claude:6324:0.0,T3 Code (Nightly):14612:0.0]
+2026-12-17T06:38:11Z total=0.7% ours=0.0% not_ours=0.7% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.0,T3 Code (Nightly):16720:0.0,powershell:7692:0.0,T3 Code (Nightly):7460:0.0,claude:6324:0.0]
+2026-12-17T06:39:12Z total=0.6% ours=0.0% not_ours=0.6% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.1,powershell:18964:0.0,T3 Code (Nightly):14612:0.0,T3 Code (Nightly):16720:0.0,T3 Code (Nightly):7460:0.0]
+2026-12-17T06:40:12Z total=1.0% ours=0.0% not_ours=1.0% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.1,T3 Code (Nightly):16720:0.0,powershell:1232:0.0,T3 Code (Nightly):14612:0.0,T3 Code (Nightly):7460:0.0]
+2026-12-17T06:41:13Z total=1.0% ours=0.0% not_ours=1.0% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.1,sihost:4252:0.0,T3 Code (Nightly):14612:0.0,powershell:3320:0.0,T3 Code (Nightly):16720:0.0]
+2026-12-17T06:42:13Z total=1.0% ours=0.0% not_ours=1.0% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.1,T3 Code (Nightly):16720:0.0,T3 Code (Nightly):7460:0.0,rex-server:12076:0.0,T3 Code (Nightly):14612:0.0]
+2026-12-17T06:43:14Z total=1.6% ours=0.0% not_ours=1.6% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.0,T3 Code (Nightly):16720:0.0,T3 Code (Nightly):14612:0.0,rex:11976:0.0,powershell:8076:0.0]
+2026-12-17T06:44:14Z total=1.3% ours=0.0% not_ours=1.3% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.1,T3 Code (Nightly):16720:0.0,T3 Code (Nightly):7460:0.0,powershell:8244:0.0,T3 Code (Nightly):14612:0.0]
+2026-12-17T06:45:15Z total=1.3% ours=0.0% not_ours=1.3% dwm=217MB ncpu=20 top5=[T3 Code (Nightly):1356:0.0,T3 Code (Nightly):16720:0.0,claude:6324:0.0,T3 Code (Nightly):7460:0.0,powershell:8984:0.0]
+2026-12-17T06:45:15Z RESULT quiet avg_not_ours=1.1% max_1min=1.6%
+# quiet-sample.sh watch (ruling 91) start 2026-12-17T06:46:04Z; limits: not_ours avg<=15%, each 1-min <=40%; owner CPU (total) 1-min <=60%; DWM <=600 MB; no hm-m08 container before the step
+# limitation: non-container WSL work of other projects counts as not_ours via total; ours = hm-m08-* container cgroups only
+2026-12-17T06:46:04Z watching pid 497480 start 'Wed Dec 16 22:46:03 2026'
+2026-12-17T06:48:34Z total=unread% ours=unread% not_ours=unread% dwm=unreadMB ncpu=0 top5=[]
+2026-12-17T06:48:34Z unreadable window (not counted)
+2026-12-17T06:52:34Z RESULT UNMEASURED windows=0 unreadable=1 (counts as noisy; ruling 93)

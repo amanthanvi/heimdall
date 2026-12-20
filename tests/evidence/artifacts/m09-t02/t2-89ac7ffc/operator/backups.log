@@ -1,0 +1,13 @@
+backup 1 (after rebuild and image, step 4): rsync -a exit 0, completed 2026-12-16T16:19:24Z
+backup 2 (end, after REBUILD.md and DONE-REBUILD): rsync -a exit 0, completed 2026-12-16T16:22:24Z
+log sync (records backup 2's line and REBUILD.md's backup line): rsync -a exit 0, completed 2026-12-16T16:22:24Z
+backup 3 (codex lane, after the lane outputs, before LANE-CODEX.md): rsync -a exit 0, completed 2026-12-16T16:38:08Z
+backup 4 (codex lane, after LANE-CODEX.md, runs-codex.sha256 and DONE-CODEX): rsync -a exit 0, completed 2026-12-16T16:39:29Z
+LANE-CODEX.md start-time correction re-sync: rsync -a exit 0, completed 2026-12-16T16:39:33Z
+backup mirror fix (codex attempt 2): the backup still held attempt 1 under its pre-rename names; verified byte-identical (diff -rq/cmp) to the root's renamed copies and renamed in the backup to mirror the lead's root renames before backup 5, 2026-12-16T16:54:33Z
+backup 5 (codex lane attempt 2 (ruling 89), after the lane outputs, before LANE-CODEX.md): rsync -a exit 0, completed 2026-12-16T16:54:33Z
+backup 6 (codex lane attempt 2 (ruling 89), after LANE-CODEX.md, runs-codex.sha256 and DONE-CODEX): rsync -a exit 0, completed 2026-12-16T16:56:03Z
+log sync (attempt-1 check correction in operator-codex/lane.log): rsync -a exit 0, completed 2026-12-16T16:56:11Z
+backup 7 (antigravity lane T2, ruling 98, after the lane outputs, before LANE-ANTIGRAVITY.md): rsync -a exit 0, completed 2026-12-17T13:27:34Z
+backup 8 (antigravity lane T2, ruling 98, after LANE-ANTIGRAVITY.md, runs-antigravity.sha256 and DONE-ANTIGRAVITY): rsync -a exit 0, completed 2026-12-17T13:28:43Z
+log sync (records backup 8's line): rsync -a exit 0, completed 2026-12-17T13:28:43Z

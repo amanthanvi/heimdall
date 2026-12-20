@@ -1,0 +1,12 @@
+# x86_64-unknown-linux-gnu (t2block/archive-x86.log)
+start 2026-12-16T15:19:59Z head 89ac7ffc23052fd560471ab88340e43fc613a676
+end 2026-12-16T15:25:16Z exit 0 dirty        0
+# aarch64-unknown-linux-gnu (t2block/archive-arm64.log)
+start 2026-12-16T16:13:02Z head 89ac7ffc23052fd560471ab88340e43fc613a676
+end 2026-12-16T16:16:11Z exit 0 dirty 0
+# aarch64-apple-darwin (a33-t2/darwin.log; built in the lead worktree detached at T2, then returned to H)
+before: head fda98c542fd9f84605ab4719f8b5d3903bb559bf branch m09/c6 porcelain 0 2026-12-17T13:35:02Z
+detached: head 89ac7ffc23052fd560471ab88340e43fc613a676 porcelain 0 2026-12-17T13:35:02Z
+build start 2026-12-17T13:35:02Z load { 3.17 3.87 3.63 }
+build end 2026-12-17T13:38:06Z exit 0 head 89ac7ffc23052fd560471ab88340e43fc613a676 porcelain 0
+after: head fda98c542fd9f84605ab4719f8b5d3903bb559bf branch m09/c6 porcelain 0 2026-12-17T13:38:06Z

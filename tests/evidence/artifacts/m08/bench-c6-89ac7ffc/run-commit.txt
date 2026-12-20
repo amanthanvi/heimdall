@@ -1,0 +1,2 @@
+harness run_commit=H fda98c542fd9f84605ab4719f8b5d3903bb559bf; drift T2..H: tools/benchmarks/m08/Dockerfile.secret-service only; binary: T2 archive (exe 4644616346c6...a4b1)
+host_power: "unknown" (as at C5); time=2026-12-17T07:11:34Z PowerLineStatus=Online BatteryChargeStatus=NoSystemBattery Win32_Battery_count=0

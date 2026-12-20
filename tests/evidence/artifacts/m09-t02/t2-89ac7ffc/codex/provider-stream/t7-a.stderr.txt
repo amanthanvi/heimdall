@@ -1,0 +1,1 @@
+2026-12-16T16:51:12.373812Z  WARN codex_mcp_startup: MCP server unavailable server_name="openai-api-credit-promo" reason="startup still pending; omitted from this turn"

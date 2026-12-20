@@ -1,0 +1,15 @@
+Status: exited
+Running: False
+Paused: False
+Restarting: False
+OOMKilled: False
+Dead: False
+Pid: 0
+ExitCode: 0
+Error: 
+StartedAt: 2026-12-17T07:29:29.917593737Z
+FinishedAt: 2026-12-20T07:29:32.324198577Z
+Name: /hm-m08-soak-c6-89ac7ffc-72h
+Id: 434b4d6158e307684cce25032ab75f8cf6f3c24b903ab58df14c70217740d1ee
+Image: sha256:9e1c4ab168237c11a97496659848b50845d9f7f8029187c3bdec0fc470158e6f
+RestartCount: 0

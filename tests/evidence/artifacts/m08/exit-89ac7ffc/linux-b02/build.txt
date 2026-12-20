@@ -1,0 +1,93 @@
+warning: function `provenance_only_registry_is_rewritten` is never used
+    --> crates/enroll/../../tests/integration/enroll_registry.rs:2334:12
+     |
+2334 |     pub fn provenance_only_registry_is_rewritten(t: &Target) {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `provenance_with_another_attribute_or_an_acl_refused` is never used
+    --> crates/enroll/../../tests/integration/enroll_registry.rs:2376:12
+     |
+2376 |     pub fn provenance_with_another_attribute_or_an_acl_refused(t: &Target) {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `directory_acl_behind_an_attribute_refused` is never used
+    --> crates/enroll/../../tests/integration/enroll_registry.rs:2406:12
+     |
+2406 |     pub fn directory_acl_behind_an_attribute_refused(t: &Target) {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `heimdall-enroll` (test "integration_enroll_registry") generated 3 warnings
+    Finished `native-test` profile [unoptimized] target(s) in 0.41s
+== cargo test -p heimdall --features iroh --test e2e_exit_m06_iroh --no-run (exit 0)
+warning: unreachable expression
+  --> third_party/netdev-0.47.0/src/net/ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+    Finished `native-test` profile [unoptimized] target(s) in 0.33s
+== cargo test -p heimdall-runtime --features iroh --test integration_transport_supervise_m06 --no-run (exit 0)
+warning: unreachable expression
+  --> third_party/netdev-0.47.0/src/net/ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+    Finished `native-test` profile [unoptimized] target(s) in 0.20s
+== cargo test -p heimdall-transport-iroh --features iroh --lib --no-run (exit 0)
+warning: unreachable expression
+  --> third_party/netdev-0.47.0/src/net/ip.rs:71:5
+   |
+67 |           return None;
+   |           ----------- any code following this expression is unreachable
+...
+71 | /     if let Some(addr) = try_ipv4() {
+72 | |         Some(addr)
+73 | |     } else {
+74 | |         try_ipv6()
+75 | |     }
+   | |_____^ unreachable expression
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `netdev` (lib) generated 1 warning
+    Finished `native-test` profile [unoptimized] target(s) in 0.18s
+heimdall_app-unit sha256: 340559f594c3f980ee7dcf1f14f86c55cc5e9440e0e0a338514a79eade3533a4
+heimdall_contract-unit sha256: 45c4bfc3551c76634ac6bea00b557186c9ee1f1522dd9dd8fc156abee573feea
+heimdall_credential-unit sha256: caff18ea79b78b2f9e33ac5d10a358665bcf86b38734affb75818315ed32859d
+heimdall_domain-unit sha256: b6585200f829cda3be3fb982275fe9a87e65057bd5fd37cc777f717dd498ed00
+heimdall_enroll-unit sha256: 7caa98579f4741b5f508deeef8964fa3bb640bb9b3386dfbf737a88cf0fa4e80
+heimdall_ipc-unit sha256: a6947d0698f09cbdfbab0bfd7eace1c0b340be3d8a3f8bbf6248d8c20c7e00e7
+heimdall_issuer-unit sha256: 596bdb6a9b4d6c81751bc5d76243a022beaa92c0f3bcec373820eeec42c0c477
+heimdall_launch-unit sha256: b3e5ca9cb30abd727e1f5b41237daa5e203cd36ee174fa63cac27e4704b483d3
+heimdall_localenv-unit sha256: 554f5688d3af382a8bd5e7d781d799236bbf13e5c863ff76eb47592b748499e3
+heimdall_registry-unit sha256: 83a83b10f1ed509945d13763385de6f07710e900d2a6363a02ae0846404deb3b
+heimdall_remote-unit sha256: d0429efe1efe40456636cc16a9d4a2914e16aef6d68327194573e7c25f5899a6
+heimdall_runtime-unit sha256: b0c891f417c862c29ea69cbdf54662dc00025ca4d1adcaf3fe102cfc38a05331
+heimdall (CLI for the e2e suites, HEIMDALL_E2E_BIN) sha256: 4292559804917c73c68e183eec8572546f8bb30195c42fb2d99097ed071f29e0
+hm-fixture-hook (HM_FIXTURE_HOOK) sha256: 8e3d2686b1a0b4837029a602d47b7bb27ed12bd49fdecdb25947bae5bc5911b9
+hm-pinned-ssh (the debug pinned-client wrapper) sha256: 49c357eba5ffb44d95e7310d8acbe9198a1e1c403c8c592d86da03a44938ec39
+heimdall (iroh feature; HEIMDALL_E2E_BIN for the targets that require it) sha256: 1dbb4bc97ece618bf690f550b767bf4d3993d035ce68cdfe276448e3c0933d40
+toolchain: rustc 1.99.1 (58cf8f9c3 2026-10-13); zig 0.17.1; target x86_64-unknown-linux-gnu (glibc floor 2.31)

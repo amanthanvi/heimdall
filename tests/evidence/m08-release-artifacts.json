@@ -7,138 +7,123 @@
     "R-DI-03",
     "R-DI-05"
   ],
-  "build_commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
-  "artifact_digest": "aca505e1cada2567066e6e3585164418e1d54058231ad974d053b5f89ddc6025",
+  "build_commit": "89ac7ffc23052fd560471ab88340e43fc613a676",
+  "artifact_digest": "2bd422e4a1c42e101bb9529a1093686b60998a7b587b544371e3effa09aa371b",
   "environment": {
-    "tested_commit": "T 34bd8f061f64fccc4d158eafaee02a196c829e66 ((h7)), version 1.0.0-rc.1; T replaced (h3) 148bbf47 under ruling 42, and every row source ran at T (ruling 44)",
-    "mac_builds": "tools/packaging/build-release.sh on the Mac (macOS 27.2.1 arm64), one target at a time through the lead's heavy-gate wrapper, in a clean T worktree; rustc 1.99.1, cargo 1.99.1, zig 0.17.1",
-    "windows_build": "tools/packaging/build-release.ps1 on the PC (PC job C5-T, step s2c), in one checkout at T; rustc 1.99.1, cargo 1.99.1",
-    "artifact_digest_is": "the sha256 of the release's external index at X+1 (tests/evidence/artifacts/m08-archives-x1-9a1609ad/SHA256SUMS: four candidate archives, four build records, four SBOMs). T's indexes stay in observed_result.sha256sums: the Mac's 9335694d3ba6d26506b6c5e08f36c750995f94687735faac73b17b23da0aea5d and the Windows c684d0b3352a0db3304ba2d0080cd2920b8fee762ce8eae74e9fbd2704ca34e1",
-    "candidate_commits": "X+1 9a1609adff4d130e5f272851c150067b43d94e3b (the archive commit: X plus matrix.py --write --candidate T only), X e4b782d0729e61d7fd3be02d9d92ad3535c21fbc (the release base; check A from T empty), T 34bd8f061f64fccc4d158eafaee02a196c829e66 (ruling 73)",
-    "candidate_builds": "the Mac: tools/packaging/build-release.sh <target> --candidate in a clean X+1 worktree through heavy-gate (rustc 1.99.1, zig for Linux); the PC: job C5-X1 s2c, build-release.ps1 -Candidate in one clone at X+1 (rustc 1.99.1), no test and no heimdall.exe run"
+    "tested_commit": "T2 89ac7ffc23052fd560471ab88340e43fc613a676, version 1.0.0-rc.2 (rulings 84 and 86)",
+    "mac_builds": "tools/packaging/build-release.sh on the Mac (macOS arm64), one target at a time through the lead's heavy-gate wrapper, each in a checkout at T2 with 0 dirty paths (archives-run.log: darwin 2026-12-17 13:35:02Z-13:38:06Z; arm64 2026-12-16 16:13:02Z-16:16:11Z; x86_64 2026-12-16 15:19:59Z-15:25:16Z)",
+    "windows_build": "tools/packaging/build-release.ps1 on the PC (PC job C6-T, step s2c), in one checkout at T2",
+    "artifact_digest_is": "the sha256 of the Mac's T2 index (tests/evidence/artifacts/m08-archives-t2-89ac7ffc/SHA256SUMS); X+1 replaces it with the X+1 index, as C5's b4e0cda6 did. The Windows index stays in observed_result.sha256sums",
+    "build_record_tested_commit_field": "each build record's tested_commit field reads 34bd8f06 (rc.1's T): the field is set from the last committed records, not the build commit; every build record's commit is T2 (ruling 102)"
   },
   "provider_versions": [],
-  "started_at": "2026-12-06T07:10:07Z",
+  "started_at": "2026-12-16T15:19:59Z",
   "commands_or_harness": [
-    "for t in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin: bash tools/packaging/build-release.sh $t (the Mac, clean T worktree, 2026-12-06 07:10:07Z to 07:21:05Z; each exit 0, each executable equal to (h3)'s; archives-run.log)",
-    "the candidate flow for x86_64-unknown-linux-gnu at T (07:21:05Z): exit 1, the expected refusal (the compatibility matrix is a placeholder, the release notes a skeleton; ruling 32(a)); PC C5-T s2b: exit 2, the same refusal",
-    "bash tools/packaging/rebuild-compare.sh <target> for the three Mac targets (2026-12-06 07:21:12Z to 07:42:04Z; each identical, the tool's record verified)",
-    "powershell -NoProfile -ExecutionPolicy Bypass -File tools\\packaging\\build-release.ps1 -LinuxArchive <T's x86_64 Linux archive d9240172…> -LinuxIndex <its SHA256SUMS> (PC job C5-T s2c, exit 0, verify_artifact: PASS twice); s2e verify_artifact over the zip: PASS, exit 0; s2d the record and helper facts",
-    "python3 -I tests/native/m08/a33/artifact-scan.py --archive <the four T archives> --archive <the old archive> --journey <each kept journey directory> --install-ps1-output <C5-T s3a> --install-ps1-output <C5-T s3b>, once per journey: each exit 0 (tests/evidence/artifacts/m08/exit-34bd8f06/release-container/a33-artifact-scan.txt)",
-    "at X, read-only on the Mac: each archive's bytes and sha256, its SBOM component count from the sidecar .cdx.json, the packed .cdx.json against the sidecar, THIRD-PARTY-NOTICES.txt's sha256 and size, and the presence of LICENSE and SECURITY.md (python3 -I tarfile/zipfile, nothing extracted to disk)",
-    "at X+1, for t in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin: bash tools/packaging/build-release.sh $t --candidate (the Mac, clean X+1 worktree, 2026-12-09 11:42:44Z to 11:51:29Z; each exit 0, verify_artifact PASS twice; the build record's commit X+1, tested_commit T, tree_clean true and outputs[] equal T's record, checked after each build)",
-    "PC job C5-X1 (2026-12-09 11:47Z to 12:05Z): powershell -NoProfile -ExecutionPolicy Bypass -File tools\\packaging\\build-release.ps1 -LinuxArchive <X+1's Linux x86-64 archive 7a0d7b9c…> -LinuxIndex <its SHA256SUMS> -Candidate (s2c exit 0, PASS twice); s2d executables_equal_t=True; s2e verify_artifact --candidate --index, exit 0",
-    "python3 -I tools/packaging/provenance.py index --dir <the twelve release files> (the final SHA256SUMS); shasum -a 256 -c: 12 of 12 OK",
-    "python3 -I tools/packaging/verify_artifact.py <archive> --target <target> --candidate --index <final SHA256SUMS> --forbid-file <scratch> --allow-exact <label> --allow-exact <repository URL>, on the Mac from a clean X+1 checkout, for each of the four archives: each exit 0, PASS (0 failure(s))",
-    "bash tools/packaging/rebuild-compare.sh <target> --commit 9a1609ad… --candidate for the three Mac targets (2026-12-09 11:51:38Z to 12:11:19Z): each exit 0, the tool's record verified"
+    "for t in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin: bash tools/packaging/build-release.sh $t (the Mac, clean T2 checkout; each exit 0; verify_artifact PASS twice per build, build-logs/)",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File tools\\packaging\\build-release.ps1 (PC job C6-T s2c, exit 0); s2e verify_artifact over the zip: PASS",
+    "bash tools/packaging/rebuild-compare.sh <target> --commit 89ac7ffc23052fd560471ab88340e43fc613a676 for the three Mac targets (2026-12-17 14:50:22Z to 15:10:31Z; each identical, the tool's record verified; rebuild/)",
+    "python3 -I tests/native/m08/a33/artifact-scan.py over the four T2 archives, the old archive and the PC's install.ps1 outputs, once per kept journey directory (A33 at T2, ruling 102): each exit 0",
+    "at X, read-only on the Mac: each archive's bytes and sha256, its SBOM component count from the sidecar .cdx.json, the packed .cdx.json against the sidecar, THIRD-PARTY-NOTICES.txt's sha256 and size, and the presence of LICENSE and SECURITY.md (python3 -I tarfile/zipfile, nothing extracted to disk)"
   ],
   "observed_result": {
     "archives": {
       "aarch64-apple-darwin": {
-        "archive": "heimdall-1.0.0-rc.1-aarch64-apple-darwin.tar.gz",
-        "archive_sha256": "306197840c91eefee90beebd64ba2e4602cc6bbcb360d01de39660e687c7d74b",
-        "archive_bytes": 10757449,
+        "archive": "heimdall-1.0.0-rc.2-aarch64-apple-darwin.tar.gz",
+        "archive_sha256": "1e289fe094776c22e2e42a43fcf42548dfef1484135417f7620b1a59942f2624",
+        "archive_bytes": 10683865,
         "executables": {
-          "heimdall": "126b8a25288d98de9c62ac08373e1e31e8a8c0266142188d545eccb9aa65ec21"
+          "heimdall": "48c063f0be458666f84ac7a6bd1e1d66bdc07b9156fbf39f4247cd529fb59a9d"
         },
-        "build_record_sha256": "b8046f12698b19158cf98d290575faa3655ee96b4332fa009ed801294050ad12",
-        "sbom_sha256": "7334a22f5c48f4e5f0dc08be7b92fc77b7389660e06028b796801c25651d2ef1",
+        "build_record_sha256": "8bfb134f3b7e4ad350e0c6cf42ddb3e9d1820df253ea541f48a0b2b34bf38df4",
+        "sbom_sha256": "e05b3c4d1c1c14fecff174c09bea42d1563549fbe01900a9e8a0c65683212f7c",
         "sbom_components": 214,
         "packed_sbom_equals_sidecar": true,
-        "notices_sha256": "c03bffa0d056e0fc6f4ab653ebd42de71f8e174170e0255da06450cc3f27656c",
+        "notices_sha256": "e0dd1de3a054531d41e8d4e0a217a66cf25b35b9c2ef5e1fa4de8c64a01804e8",
         "notices_bytes": 410600,
         "license_and_security_packaged": true,
-        "signature": "ad-hoc (linker-signed); not notarized (the build record's statement; codesign not re-run at T)",
-        "built_on": "the Mac (macOS 27.2.1 arm64)",
-        "index": "SHA256SUMS"
+        "signature": "ad-hoc (linker-signed); not notarized",
+        "tested_commit_field": "34bd8f061f64fccc4d158eafaee02a196c829e66"
       },
       "aarch64-unknown-linux-gnu": {
-        "archive": "heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz",
-        "archive_sha256": "ce463b1530fab8e70dc91a965cfd590824571cadc96e76f81f96058345249219",
-        "archive_bytes": 12465963,
+        "archive": "heimdall-1.0.0-rc.2-aarch64-unknown-linux-gnu.tar.gz",
+        "archive_sha256": "925459208009eb4427b969aaf415731a4a94302b067fee91e6d2e83e167836ce",
+        "archive_bytes": 12394247,
         "executables": {
-          "heimdall": "30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873"
+          "heimdall": "2be4262ac0ee035f92610f3591cbff89c8e54a4a7bbb5f002658b8c966f9ab1a"
         },
-        "build_record_sha256": "4856ae7e75147f7fa0e3547b226ada4e1242318f57628dfb3386a986da5f5612",
-        "sbom_sha256": "37c2899885103599abbb01c750317ede4642ddba6e553c01cfcbd2f8583513a7",
+        "build_record_sha256": "10d661239ef5c607e8f69ebd4778f6e3ac549af516cfbd4700c664b9a1ab1bd2",
+        "sbom_sha256": "61d43e7b469a41d74ef39dd7973de7bc8b5d6ea47c3a1e26648714843824310e",
         "sbom_components": 260,
         "packed_sbom_equals_sidecar": true,
-        "notices_sha256": "47c9a2192fcfb5bc49d6a17d68257d3344c33cce2eed1bcd00a85ff68d10f88e",
+        "notices_sha256": "65554f4d3a64a336119d6e591412ddcbbddac067b1cf371d7e31796ec9ae6249",
         "notices_bytes": 485272,
         "license_and_security_packaged": true,
         "signature": "none",
-        "built_on": "the Mac (zig)",
-        "index": "SHA256SUMS"
+        "tested_commit_field": "34bd8f061f64fccc4d158eafaee02a196c829e66"
       },
       "x86_64-unknown-linux-gnu": {
-        "archive": "heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.tar.gz",
-        "archive_sha256": "d92401723df3413c8b0c90db44a2c5c4522113658da11fc4459004682ec67307",
-        "archive_bytes": 12705912,
+        "archive": "heimdall-1.0.0-rc.2-x86_64-unknown-linux-gnu.tar.gz",
+        "archive_sha256": "a14b976265c1c411ddbee4a2e8c7ec60077eb8b6f9984b2978e2f88fce7caeff",
+        "archive_bytes": 12649309,
         "executables": {
-          "heimdall": "e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018"
+          "heimdall": "4644616346c610e607fbd7ddefce3c062e8507c55388f485b5692e524bb5a4b1"
         },
-        "build_record_sha256": "1a28b9919c9fd367771854d6f25888ef438b7945dd7b0fd7cdae56c17fa85111",
-        "sbom_sha256": "f035a1a93b7bb4fdbf7957162e52fc7a5829ef92838ed784558a75543233e226",
+        "build_record_sha256": "138112cb9368c655628cf626351c2b6032a334ee5c9375f33c9f2c13927681c3",
+        "sbom_sha256": "1c5541017907a6aa24de9bc4b04a01942a69cc69981f6aafa32f2b8e36fde2d2",
         "sbom_components": 261,
         "packed_sbom_equals_sidecar": true,
-        "notices_sha256": "0d9bc442b51d12ec38e281e8b6eb74f7e3c4e55995fd1879e22d2f8f47954bf9",
+        "notices_sha256": "5f8e89f37fe1096940bfc49bb6cd990556ad1331453d3b6da94976ac6d31dc1a",
         "notices_bytes": 485471,
         "license_and_security_packaged": true,
         "signature": "none",
-        "built_on": "the Mac (zig)",
-        "index": "SHA256SUMS"
+        "tested_commit_field": "34bd8f061f64fccc4d158eafaee02a196c829e66"
       },
       "x86_64-pc-windows-msvc": {
-        "archive": "heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.zip",
-        "archive_sha256": "b5cd9c0d7bae7a535a59bfe1af0d29ed0e958add29e6394ce76ded5f45dd2ac6",
-        "archive_bytes": 25391633,
+        "archive": "heimdall-1.0.0-rc.2-x86_64-pc-windows-msvc.zip",
+        "archive_sha256": "82c17a11ef54f1cf0f777fb1f5770a2e5dfcb9b17ecdeeb1e4dc239886bd2bf9",
+        "archive_bytes": 25192498,
         "executables": {
-          "heimdall.exe": "ef5e2ec993d171dd57fd472dc8ff15a844d3d1c89a84fc916e55fefa50c94e46",
-          "linux-x86_64/heimdall (the WSL helper, from the x86_64 Linux archive above)": "e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018"
+          "heimdall.exe": "2d0b9895ac2ada34d10b3659384e97a0082768e2667824c91e73b7326690790e",
+          "linux-x86_64/heimdall": "4644616346c610e607fbd7ddefce3c062e8507c55388f485b5692e524bb5a4b1"
         },
-        "build_record_sha256": "089882e230a0a94c0ab3f60cc043a42c57fb43575ae29d489434ffe6430ec70b",
-        "sbom_sha256": "7eb23cdf99da3f7b0840adfdea453d79e063fcf54718c74b4769cc0d3a94d163",
+        "build_record_sha256": "858792f70f2b02cacd290d8fbc1f000cd0c25137a09e9b82a5cdf35147973107",
+        "sbom_sha256": "b48347684b38d3939c5428362cc968197ddf2d4f5db9b1a129daeb9b758d04f2",
         "sbom_components": 210,
         "packed_sbom_equals_sidecar": true,
-        "notices_sha256": "900bcde4feff8227b9578b6b51499eece29d6f3eda0cdcd60a1901b28d173b6d",
+        "notices_sha256": "eef88b039df48aeeebd52588c69807ac500773bec5b9b3a3eace754ff0be41be",
         "notices_bytes": 404492,
         "license_and_security_packaged": true,
-        "signature": "none (unsigned) (its build record)",
-        "built_on": "the PC (PC job C5-T s2c)",
-        "index": "SHA256SUMS.x86_64-pc-windows-msvc"
+        "signature": "none (unsigned)",
+        "tested_commit_field": "34bd8f061f64fccc4d158eafaee02a196c829e66"
       }
     },
-    "executables_equal_h3": "every executable equals (h3) 148bbf47's build of the same target (the Mac's 'executables equal: yes' per target; C5-T s2d executables_equal_h3=True); nothing compiled into a release build changed from (h3) to T (check A from T is empty)",
+    "build_record_outputs": "each archive's executables are the outputs its build record names (observed_result.archives.*.executables)",
     "sha256sums": {
-      "mac": "tests/evidence/artifacts/m08-archives-t-34bd8f06/SHA256SUMS (the three archives, their SBOMs and build records)",
-      "windows": "tests/evidence/artifacts/m08-archives-t-34bd8f06/SHA256SUMS.x86_64-pc-windows-msvc (C5-T)"
+      "mac": "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/SHA256SUMS (the three archives, their SBOMs and build records)",
+      "windows": "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/SHA256SUMS.x86_64-pc-windows-msvc (C6-T)"
     },
-    "build_records": "tests/evidence/artifacts/m08-archives-t-34bd8f06/<target>.BUILD-RECORD.json: each names commit 34bd8f061f64fccc4d158eafaee02a196c829e66, tree_clean true, profile release, --no-default-features",
-    "sbom": "CycloneDX 1.5, one per archive; the packed and sidecar copies are byte-identical in all four",
-    "notices": "THIRD-PARTY-NOTICES.txt in each archive; each digest equals C3's for the same target",
-    "licence_and_security": "LICENSE (MIT OR Apache-2.0) and SECURITY.md are members of all four archives (the owner's B17 and B18 decisions of 2026-12-03, 4f86ce65)",
-    "verify_artifact": "PASS (0 failures) twice per build on the four targets (the Mac's three: build-logs/; Windows: C5-T s2c), and C5-T s2e on the zip: PASS",
-    "archive_scan": "A33H's artifact scan over the four T archives and the old archive, once per kept journey directory, with C5-T's install.ps1 outputs: each exit 0 (tests/evidence/artifacts/m08/exit-34bd8f06/release-container/a33-artifact-scan.txt)",
+    "build_records": "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/<target>.BUILD-RECORD.json: each names commit 89ac7ffc23052fd560471ab88340e43fc613a676, profile release, --no-default-features",
+    "sbom": "CycloneDX 1.5, one per archive; packed and sidecar copies compared byte for byte (observed_result.archives.*.packed_sbom_equals_sidecar)",
+    "notices": "THIRD-PARTY-NOTICES.txt in each archive (digests in observed_result.archives)",
+    "licence_and_security": "LICENSE and SECURITY.md membership per archive in observed_result.archives.*.license_and_security_packaged",
+    "verify_artifact": "PASS (0 failures) twice per build on the three Mac targets (build-logs/), and on the Windows zip in C6-T s2c and s2e",
+    "archive_scan": "A33 at T2 (ruling 102): artifact-scan.py over the four T2 archives and the old archive, once per kept journey directory, with the PC's install.ps1 outputs: 10/10 x2, each exit 0 (tests/evidence/artifacts/m08/exit-89ac7ffc/release-container/)",
     "reproducibility": {
-      "aarch64-apple-darwin": "identical across two checkout paths on the Mac (30619784…)",
-      "aarch64-unknown-linux-gnu": "identical across two checkout paths on the Mac (ce463b15…)",
-      "x86_64-unknown-linux-gnu": "identical across two checkout paths on the Mac (d9240172…)",
-      "x86_64-pc-windows-msvc": "not repeated at T (one build in C5-T); its executables equal (h3)'s; C3's two-checkout comparison is in tests/evidence/artifacts/m08-archives-c3/windows-job81/",
-      "evidence": "tests/evidence/artifacts/m08-archives-t-34bd8f06/README.md, tests/evidence/artifacts/m08-archives-t-34bd8f06/rebuild/"
+      "aarch64-apple-darwin": "identical across two checkout paths on the Mac (1e289fe0…), equal to the T2 archive",
+      "aarch64-unknown-linux-gnu": "identical across two checkout paths on the Mac (92545920…), equal to the T2 archive",
+      "x86_64-unknown-linux-gnu": "identical across two checkout paths on the Mac (a14b9762…), equal to the T2 archive",
+      "x86_64-pc-windows-msvc": "not repeated on the Mac: one build in PC job C6-T s2c; reproducibility at C6 is the PC X+1 zip reproducing windows_exe_t2 2d0b9895… (ruling 107); C3's comparison (tests/evidence/artifacts/m08-archives-c3/windows-job81/) is history only",
+      "evidence": "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/README.md (Reproducibility at T2), tests/evidence/artifacts/m08-archives-t2-89ac7ffc/rebuild/"
     },
     "signature_status_as_produced": {
-      "aarch64-apple-darwin": "ad-hoc (linker-signed); not notarized: the build record's statement (codesign was run on C3's executable at C4, not again at T)",
-      "x86_64-pc-windows-msvc": "none (unsigned) (its build record)",
-      "linux": "none (their build records)",
+      "aarch64-apple-darwin": "ad-hoc (linker-signed); not notarized",
+      "x86_64-pc-windows-msvc": "none (unsigned)",
+      "linux": "none / none (their build records)",
       "SHA256SUMS": "unsigned"
     },
     "rows": [
       {
-        "platform": "the four T archives (built, verified statically, Mac targets reproducible on one host)",
-        "status": "verified"
-      },
-      {
-        "platform": "the four candidate archives at X+1 (built with --candidate; check B equal to T's builds; verify_artifact --candidate; the Mac targets reproducible on one host)",
+        "platform": "the four T2 archives (built, verified statically, Mac targets reproducible on one host)",
         "status": "verified"
       },
       {
@@ -160,124 +145,42 @@
         "blocked_on": "B16: a signing key"
       }
     ],
-    "not_repeated_at_t": [
-      "the Windows two-checkout reproducibility comparison (C3: job 81)",
-      "CycloneDX schema validation of the SBOMs (C3: c4-checks; at T the component counts and packed-equals-sidecar were read, not schema-validated)",
-      "codesign on the macOS executable (C3 at C4)",
-      "reproducibility across hosts",
-      "at X+1 as at T: the Windows two-checkout comparison, SBOM schema validation, codesign, reproducibility across hosts"
+    "not_repeated_at_t2": [
+      "the Windows two-checkout comparison on the Mac (the PC X+1 zip is C6's Windows reproducibility; C3's job 81 is history)",
+      "CycloneDX schema validation of the SBOMs (component counts and packed-equals-sidecar were read, not schema-validated)",
+      "codesign on the macOS executable",
+      "reproducibility across hosts"
     ],
     "earlier_builds": [
       {
-        "build": "C3 e2349a2c",
-        "artifacts": "tests/evidence/artifacts/m08-archives-c3/README.md",
-        "standing": "the C3 record of record until X; superseded by T (rulings 42 and 44); check B reads only T's records"
+        "build": "C5 T 34bd8f06 (1.0.0-rc.1)",
+        "artifacts": "tests/evidence/artifacts/m08-archives-t-34bd8f06/README.md",
+        "standing": "the rc.1 record; superseded by T2 at X (rulings 84, 86); check B reads only T2's records"
       }
     ],
-    "supplementary_pre_candidate": [
-      {
-        "what": "the release-set dry run at 76595543 (M08 W2-5): three of four archives built and verified on the Mac, Windows from PC job 47 part B at 2bcf4dc0",
-        "artifacts": "tests/evidence/artifacts/m08/release-dryrun/76595543/README.md",
-        "standing": "supplementary, pre-candidate: sets no status of this record"
-      }
-    ],
-    "status_and_digest": "status blocked on B13 and B16 (B17 and B18 closed by the owner's decisions of 2026-12-03); artifact_digest is the release's final external index at X+1 (ruling 73); T's indexes are kept under sha256sums",
-    "candidate_archives_x1": {
-      "archive_commit": "9a1609adff4d130e5f272851c150067b43d94e3b",
-      "release_base": "e4b782d0729e61d7fd3be02d9d92ad3535c21fbc",
-      "tested_commit": "34bd8f061f64fccc4d158eafaee02a196c829e66",
-      "index": {
-        "path": "tests/evidence/artifacts/m08-archives-x1-9a1609ad/SHA256SUMS",
-        "sha256": "aca505e1cada2567066e6e3585164418e1d54058231ad974d053b5f89ddc6025",
-        "lines": 12,
-        "shasum_c": "12 of 12 OK"
-      },
-      "archives": {
-        "aarch64-apple-darwin": {
-          "sha256": "6d9c01e3db566f0562beee394dcd0cc357ec15142fa18ff14cbc7a6dec10796a",
-          "bytes": 10755776,
-          "build_record_sha256": "877c0373bffee072b1ab6fdefa310b2d314728169bfb6b50442aead67fb50d02",
-          "sbom_sha256": "3f029165b1d9c149edb2042f420541b7717bc1ebfc04633a671fa3dbb21a089e",
-          "outputs": {
-            "heimdall": "126b8a25288d98de9c62ac08373e1e31e8a8c0266142188d545eccb9aa65ec21"
-          }
-        },
-        "aarch64-unknown-linux-gnu": {
-          "sha256": "5106126fa1321f310cb31aa4c7aac5c09ef32ed85c6ded37979842abaadb5793",
-          "bytes": 12464194,
-          "build_record_sha256": "79ff1aa5237da13fb2f289a6cf69e8ba09ae3471133ed86c47e2f8004bb4279c",
-          "sbom_sha256": "4fe95bd120b50082b3da0636458c4e9fbbc290e440d30d60865e7be974641590",
-          "outputs": {
-            "heimdall": "30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873"
-          }
-        },
-        "x86_64-unknown-linux-gnu": {
-          "sha256": "7a0d7b9c6b50403671751ece83d2891db88c3522240d0f0faab7e6fe673bef96",
-          "bytes": 12704236,
-          "build_record_sha256": "f177b2cf7b1a539a0a9f7ffaebf9f5be702fcc77512701fb0802d1ffb15bd720",
-          "sbom_sha256": "ea05b3b4694c8c14b19f8ccccb311de8ed9b179d7a9a49812fa121323bfa4de0",
-          "outputs": {
-            "heimdall": "e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018"
-          }
-        },
-        "x86_64-pc-windows-msvc": {
-          "sha256": "616944eaf4071ae18f95886d1efda5e2266f6b90bf5a546c30e7545823f32ffb",
-          "bytes": 25389872,
-          "build_record_sha256": "80846627850f3f6872506a8c5dd433401fb648286ef1af5210deaa1568daedd7",
-          "sbom_sha256": "532566171a3e6bf96981df342cab929971e0610c2d462225adb1f499e15b9696",
-          "outputs": {
-            "heimdall.exe": "ef5e2ec993d171dd57fd472dc8ff15a844d3d1c89a84fc916e55fefa50c94e46",
-            "linux-x86_64/heimdall": "e18447f21d75d0d60da42aef505945d71192fd532a6b1a9747796c090a29b018"
-          }
-        }
-      },
-      "check_b": "each build record names commit X+1, tested_commit T and tree_clean true, and its outputs[] equal T's committed build record (tests/evidence/artifacts/m08-archives-t-34bd8f06/<target>.BUILD-RECORD.json): all four",
-      "verify_artifact_candidate": "exit 0, PASS (0 failure(s)) for each of the four archives against the final index; the Windows zip also against the PC's own index; the builds' own verifies PASS twice each",
-      "reproducibility": "rebuild-compare --candidate at X+1: x86_64 Linux, aarch64 Linux and aarch64 macOS each verified (identical archives from two clean checkouts on the Mac); Windows not repeated at X+1 (its executables equal T's build)"
-    }
+    "status_and_digest": "status blocked on B13 and B16; artifact_digest the Mac SHA256SUMS digest at X, replaced at X+1"
   },
   "evidence_paths": [
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/README.md",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/SHA256SUMS",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/SHA256SUMS.x86_64-pc-windows-msvc",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/aarch64-apple-darwin.BUILD-RECORD.json",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/aarch64-unknown-linux-gnu.BUILD-RECORD.json",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/x86_64-unknown-linux-gnu.BUILD-RECORD.json",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/x86_64-pc-windows-msvc.BUILD-RECORD.json",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/rebuild/aarch64-apple-darwin-34bd8f061f64fccc4d158eafaee02a196c829e66.json",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/rebuild/aarch64-unknown-linux-gnu-34bd8f061f64fccc4d158eafaee02a196c829e66.json",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/rebuild/x86_64-unknown-linux-gnu-34bd8f061f64fccc4d158eafaee02a196c829e66.json",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/rebuild/run.log",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/archives-run.log",
-    "tests/evidence/artifacts/m08-archives-t-34bd8f06/build-logs/",
-    "tests/evidence/artifacts/m08/exit-34bd8f06/windows-steps/s2c-build-release.txt",
-    "tests/evidence/artifacts/m08/exit-34bd8f06/windows-steps/s2d-facts.txt",
-    "tests/evidence/artifacts/m08/exit-34bd8f06/windows-steps/s2e-verify.txt",
-    "tests/evidence/artifacts/m08/exit-34bd8f06/release-container/a33-artifact-scan.txt",
-    "tests/evidence/artifacts/m08-archives-c3/README.md",
-    "docs/release/name-and-licence-check.md",
-    "tools/packaging/build-release.sh",
-    "tools/packaging/build-release.ps1",
-    "tools/packaging/verify_artifact.py",
-    "LICENSE",
-    "SECURITY.md",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/README.md",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/SHA256SUMS",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/run.log",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/build-logs/",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/rebuild/",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/verify/",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/windows/",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/heimdall-1.0.0-rc.1-aarch64-apple-darwin.build-record.json",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.build-record.json",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/heimdall-1.0.0-rc.1-x86_64-unknown-linux-gnu.build-record.json",
-    "tests/evidence/artifacts/m08-archives-x1-9a1609ad/heimdall-1.0.0-rc.1-x86_64-pc-windows-msvc.build-record.json"
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/README.md",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/SHA256SUMS",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/SHA256SUMS.x86_64-pc-windows-msvc",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/aarch64-apple-darwin.BUILD-RECORD.json",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/aarch64-unknown-linux-gnu.BUILD-RECORD.json",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/x86_64-unknown-linux-gnu.BUILD-RECORD.json",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/x86_64-pc-windows-msvc.BUILD-RECORD.json",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/rebuild/aarch64-apple-darwin-89ac7ffc23052fd560471ab88340e43fc613a676.json",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/rebuild/aarch64-unknown-linux-gnu-89ac7ffc23052fd560471ab88340e43fc613a676.json",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/rebuild/x86_64-unknown-linux-gnu-89ac7ffc23052fd560471ab88340e43fc613a676.json",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/rebuild/run.log",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/archives-run.log",
+    "tests/evidence/artifacts/m08-archives-t2-89ac7ffc/build-logs/"
   ],
   "limitations": [
     "Signatures are stated exactly as produced (macOS ad-hoc; Windows unsigned; Linux none; SHA256SUMS unsigned): B13 and B16 change them (m08-plan §12).",
     "The Windows archive is built natively on the PC; the others are built on the Mac (Linux with zig).",
-    "Reproducibility: the three Mac targets across two checkout paths on one host, at T and at X+1; the Windows zip was built once at T and once at X+1 (its executables equal (h3)'s and T's); none across hosts.",
-    "The SBOMs were not schema-validated again at T, and codesign was not re-run at T (both were at C3, C4)."
+    "Reproducibility: the three Mac targets across two checkout paths on one host; the Windows zip was built once at T2 on the PC (its reproduction is the X+1 zip); none across hosts.",
+    "The SBOMs were not schema-validated again at T2, and codesign was not re-run at T2.",
+    "Each build record's tested_commit field reads 34bd8f06 (the last committed records' T); the build commit is T2 (ruling 102)."
   ],
   "blocked_on": "B13: Apple Developer membership (macOS signature beyond ad-hoc); B16: a signing key (Windows, SHA256SUMS)"
 }

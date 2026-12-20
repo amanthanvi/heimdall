@@ -1,0 +1,3 @@
+image build: heavy-gate bash world/build.sh <T2 arm64 archive> exit 0 at 2026-12-16T16:18:46Z..16:18:48Z (log operator/build.log)
+hm-m09-eval-t:89ac7ffc Id=sha256:29af10a3c92686409f69863589d57d1ff99ef1c9a91923bc0ce8b81c90357241 equals world/image.id; label org.heimdall.eval.candidate=89ac7ffc23052fd560471ab88340e43fc613a676 (T2)
+before build: docker image inspect hm-m09-eval-t:89ac7ffc exit 1 (no such tag); docker ps -a --filter name=hm-m09 empty; docker info exit 0 at 2026-12-16T16:18:24Z (already running, not started by this operator)

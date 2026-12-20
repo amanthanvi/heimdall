@@ -1,0 +1,163 @@
+# PIN-DIFF: C6 T2 (89ac7ffc23052fd560471ab88340e43fc613a676, 1.0.0-rc.2) against the C5 backup (~/.cache/hm-lead/a32-t-backup/)
+
+--- ~/.cache/hm-lead/a32-t-backup/world/Dockerfile	2026-12-06 13:57:28
++++ world/Dockerfile	2026-12-16 11:18:39
+@@ -6,11 +6,11 @@
+  && useradd -m -s /bin/sh fixture \
+  && passwd -d fixture \
+  && mkdir -p /run/sshd /opt/m09
+-RUN --mount=type=bind,source=archive.tar.gz,target=/tmp/c3.tar.gz,readonly echo 'ce463b1530fab8e70dc91a965cfd590824571cadc96e76f81f96058345249219  /tmp/c3.tar.gz' | sha256sum --check \
+- && tar -xzf /tmp/c3.tar.gz -O heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu/heimdall > /usr/local/bin/heimdall \
+- && echo '30b79d7fc66653b5e3074efc9b0839f3456eeee23980132f78c422c30fd56873  /usr/local/bin/heimdall' | sha256sum --check \
++RUN --mount=type=bind,source=archive.tar.gz,target=/tmp/c3.tar.gz,readonly echo '925459208009eb4427b969aaf415731a4a94302b067fee91e6d2e83e167836ce  /tmp/c3.tar.gz' | sha256sum --check \
++ && tar -xzf /tmp/c3.tar.gz -O heimdall-1.0.0-rc.2-aarch64-unknown-linux-gnu/heimdall > /usr/local/bin/heimdall \
++ && echo '2be4262ac0ee035f92610f3591cbff89c8e54a4a7bbb5f002658b8c966f9ab1a  /usr/local/bin/heimdall' | sha256sum --check \
+  && chmod 755 /usr/local/bin/heimdall
+ COPY container/ /opt/m09/
+ RUN chmod 755 /opt/m09/entry /opt/m09/lane /opt/m09/fixture-login
+-LABEL org.heimdall.eval.candidate=34bd8f061f64fccc4d158eafaee02a196c829e66
++LABEL org.heimdall.eval.candidate=89ac7ffc23052fd560471ab88340e43fc613a676
+ ENTRYPOINT ["/opt/m09/entry"]
+--- ~/.cache/hm-lead/a32-t-backup/world/build.sh	2026-12-06 13:57:28
++++ world/build.sh	2026-12-16 11:18:39
+@@ -3,8 +3,8 @@
+ umask 077
+ cd "$(dirname "$0")"
+ archive=${1:?absolute C3 archive path required}
+-digest=ce463b1530fab8e70dc91a965cfd590824571cadc96e76f81f96058345249219
+-tag=hm-m09-eval-t:34bd8f06
++digest=925459208009eb4427b969aaf415731a4a94302b067fee91e6d2e83e167836ce
++tag=hm-m09-eval-t:89ac7ffc
+ test "$(shasum -a 256 < "$archive" | cut -d' ' -f1)" = "$digest"
+ if docker image inspect "$tag" >/dev/null 2>&1; then
+     echo 'Refusing to replace an existing image tag.' >&2
+--- ~/.cache/hm-lead/a32-t-backup/world/start.sh	2026-12-06 13:57:28
++++ world/start.sh	2026-12-16 11:18:39
+@@ -8,7 +8,7 @@
+ case "$name" in *[!a-z0-9-]*|*-memory) exit 2 ;; esac
+ test -f "$here/image.id"
+ image=$(cat "$here/image.id")
+-test "$(docker image inspect hm-m09-eval-t:34bd8f06 --format '{{.Id}}')" = "$image"
++test "$(docker image inspect hm-m09-eval-t:89ac7ffc --format '{{.Id}}')" = "$image"
+ if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
+ # A5: the evidence directory is new and inside the evaluation workspace.
+ workspace=$(cd "$here/.." && pwd -P)
+--- ~/.cache/hm-lead/a32-t-backup/world/image.id	2026-12-06 13:57:28
++++ world/image.id	2026-12-16 11:18:48
+@@ -1 +1 @@
+-sha256:29adc95051302ecaeb217bcf7cd594490f6fc795ef3f8b4faafb9d11ded2d2e1
++sha256:29af10a3c92686409f69863589d57d1ff99ef1c9a91923bc0ce8b81c90357241
+--- ~/.cache/hm-lead/a32-t-backup/operator-codex/cx_run.py	2026-12-06 14:33:04
++++ operator-codex/cx_run.py	2026-12-16 11:18:39
+@@ -23,7 +23,7 @@
+ from datetime import datetime, timezone
+ from pathlib import Path
+ 
+-BASE = Path("/Users/Shared/hm-a32-t34bd8f06")  # T rerun: A21 root
++BASE = Path("/Users/Shared/hm-a32-t89ac7ffc")  # T rerun: A21 root
+ OPS = BASE / "operator-codex"
+ STREAMS = OPS / "streams"
+ WORKSPACE = BASE / "agent-workspaces/codex"
+--- ~/.cache/hm-lead/a32-t-backup/operator-codex/build_transcript_cli.py	2026-12-06 14:33:04
++++ operator-codex/build_transcript_cli.py	2026-12-16 11:18:39
+@@ -20,7 +20,7 @@
+ import sys
+ from pathlib import Path
+ 
+-BASE = Path("/Users/Shared/hm-a32-t34bd8f06")  # T rerun: A21 root
++BASE = Path("/Users/Shared/hm-a32-t89ac7ffc")  # T rerun: A21 root
+ sys.path.insert(0, str(BASE / "world"))
+ from capture import read_rows, sanitize as _fixture_sanitize  # noqa: E402
+ 
+--- ~/.cache/hm-lead/a32-t-backup/operator-ag/build_transcript.py	2026-12-06 14:25:47
++++ operator-ag/build_transcript.py	2026-12-16 11:18:39
+@@ -22,7 +22,7 @@
+ import sys
+ from pathlib import Path
+ 
+-BASE = Path("/Users/Shared/hm-a32-t34bd8f06")  # T rerun: A21 root
++BASE = Path("/Users/Shared/hm-a32-t89ac7ffc")  # T rerun: A21 root
+ sys.path.insert(0, str(BASE / "world"))
+ from capture import read_rows, sanitize  # noqa: E402
+ 
+@@ -33,7 +33,7 @@
+ 
+ 
+ def clean(value):
+-    # T rerun: the A21 root /Users/Shared/hm-a32-t34bd8f06 holds no account name, but sanitize()'s home-path
++    # T rerun: the A21 root /Users/Shared/hm-a32-t89ac7ffc holds no account name, but sanitize()'s home-path
+     # pattern matches /Users/Shared. Keep that exact root literal so the launcher stays exact; everything else
+     # (the owner's home in step-file paths) is still redacted.
+     raw = json.dumps(value, ensure_ascii=False).replace(str(BASE), ROOT_TOKEN)
+--- ~/.cache/hm-lead/a32-t-backup/operator-ag/op.sh	2026-12-06 14:10:37
++++ operator-ag/op.sh	2026-12-16 11:18:39
+@@ -1,6 +1,6 @@
+ #!/bin/sh
+ # op.sh <label> <operate.py args...>: run operate.py, keep its exit and log, and record memory free.
+-cd /Users/Shared/hm-a32-t34bd8f06 || exit 9
++cd /Users/Shared/hm-a32-t89ac7ffc || exit 9
+ label=$1; shift
+ run=runs/antigravity
+ mem() { memory_pressure -Q | sed -n 's/^System-wide memory free percentage: \([0-9]*\)%$/\1/p'; }
+--- ~/.cache/hm-lead/a32-t-backup/operator-codex/op.sh	2026-12-10 02:47:42
++++ operator-codex/op.sh	2026-12-16 11:18:39
+@@ -1,6 +1,6 @@
+ #!/bin/sh
+ # op.sh <label> <operate.py args...>: run operate.py for the codex lane, keep its exit and log, and record memory free.
+-cd /Users/Shared/hm-a32-t34bd8f06 || exit 9
++cd /Users/Shared/hm-a32-t89ac7ffc || exit 9
+ label=$1; shift
+ run=runs/codex
+ mem() { memory_pressure -Q | sed -n 's/^System-wide memory free percentage: \([0-9]*\)%$/\1/p'; }
+--- ~/.cache/hm-lead/a32-t-backup/operator-codex/turn.sh	2026-12-10 02:49:23
++++ operator-codex/turn.sh	2026-12-16 11:18:39
+@@ -1,7 +1,7 @@
+ #!/bin/sh
+ # turn.sh <label> <task> <prompt-file> <session>: start one resume turn with a deadline 900 s after the task's open
+ # (last open row in task-clock.jsonl), then wait for it through heavy-gate.
+-cd /Users/Shared/hm-a32-t34bd8f06 || exit 9
++cd /Users/Shared/hm-a32-t89ac7ffc || exit 9
+ label=$1 task=$2 prompt=$3 session=$4
+ dl=$(python3 -c "
+ import json,datetime,sys
+
+## Note: three files outside the brief's named list
+operator-ag/op.sh, operator-codex/op.sh and operator-codex/turn.sh are lane helper scripts (written by C5's lane operators,
+2026-12-06/2026-12-10) that cd into the A21 root. The brief names only cx_run.py, build_transcript_cli.py and
+build_transcript.py for the root constant, but also says executable pins must not remain. The same root-constant
+substitution was applied to these three; nothing else in them changed. Flagged to the lead for ruling.
+
+## Remaining 34bd8f06 / rc.1 hits (grep -rn of the new root, excluding c3-reference/ and this file), and why they stay
+./VERIFY-A16.diff:1:--- /Users/Shared/hm-a32-t34bd8f06/c3-reference/checks/verify.py	2026-12-04 08:10:42
+./operator-codex/build_transcript_cli.diff:8:+BASE = Path("/Users/Shared/hm-a32-t34bd8f06")  # T rerun: A21 root
+./operator-codex/cx_run.diff:8:+BASE = Path("/Users/Shared/hm-a32-t34bd8f06")  # T rerun: A21 root
+./AMENDMENTS-T.md:1:# M09-T02 protocol amendments for the T rerun (`34bd8f06`)
+./AMENDMENTS-T.md:7:The Dockerfile pins the T archive (`ce463b1530fab8e70dc91a965cfd590824571cadc96e76f81f96058345249219`) and executable (`30b79d7fc66653b5e307
+./AMENDMENTS-T.md:47:A21. **The persistent root.** The T workspace's root is `/Users/Shared/hm-a32-t34bd8f06` (mode 0700; `realpath` resolves it to itself). It 
+./protocol.md:24:- C3 is `e2349a2ca7c8e5d3ed42caeb8a1b5a49048bef39`, version `1.0.0-rc.1`.
+./protocol.md:25:  The archive is `target/release-artifacts/heimdall-1.0.0-rc.1-aarch64-unknown-linux-gnu.tar.gz`
+
+- VERIFY-A16.diff:1 : the diff header names C5's c3-reference path; the diff is the approved A16 record (sha256 pinned in SHA256SUMS); changing it would change its digest. Documentation.
+- AMENDMENTS-T.md:1,7,47 : the amendments text describes the C5 T rerun (its pins and A21 root). Documentation of C5.
+- operator-codex/build_transcript_cli.diff:8, operator-codex/cx_run.diff:8 : C5's record diffs of those tools vs operator-tools/; documentation, not executed.
+- protocol.md:24,25 : C3's candidate (e2349a2c, 1.0.0-rc.1) and archive name; protocol text describing C3. Documentation.
+No executable pin to 34bd8f06 or rc.1 remains.
+
+## sha256 after the pins
+f79b532d44c9bc8cbee71fed5b12785c00b34019d50d917ccaf6778a9cf4c32b  world/Dockerfile
+aadc0287f0f1d42722f7c6ad3bd666de1e7acb47eeb339a2808123a128eb6776  world/build.sh
+f6b40d9187322ff3d25a211d5e89fe097ee0525f82f960d64caf366ee65792fc  world/start.sh
+2764cc9040f2b4fe1ac3a28b944edd54a60dd81b2f85f51f99c0983414d10700  world/image.id
+fb87b146a1f0193caadf7e863dea57255e1b9e76144d8aa03b545bd4c0d7f927  operator-codex/cx_run.py
+d85a742487f222f4b165cb00feba15869f0d27400f1027b70a689919f3801aad  operator-codex/build_transcript_cli.py
+ef8ffa1c61a99a8d6f1769faa571bdf607bfb6f668941de8f89fbb3550656b03  operator-ag/build_transcript.py
+95ffda4f0e3c27e81e8d02085fed4d78325806a22e0e8b33333ee3769b14b38a  operator-ag/op.sh
+bd71c0f609aeb3f0cabff14106da3a07ff8705fbffe1fe7b6d5e7878c4ab3049  operator-codex/op.sh
+40057412654e90a8505e269b097ab8f1e88a551da066bb58709b78525d9f3ae6  operator-codex/turn.sh
+33e830c2d5aa7c60e824fa228c476cf5b18ab5647151094ffa8adb58eee01539  checks/verify.py
+fa83b648885fd8318418e1cd656acdacae6db21d8f6fa3dee35a913b85783459  checks/audit.py
+
+checks/verify.py and checks/audit.py are unchanged (33e830c2...01539, fa83b648...83459).
+
+--- Tool version (not a file pin; recorded per the orchestrator's point 3, C6 T2)
+codex-cli: C5 Codex lane 0.174.0 -> T2 Codex lane 0.177.4 (observed `codex --version` and session_meta.cli_version). Model gpt-6.2-sol, effort xhigh, service_tier default: unchanged.

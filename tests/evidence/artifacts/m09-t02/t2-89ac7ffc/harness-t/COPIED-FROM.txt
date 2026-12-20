@@ -1,0 +1,14 @@
+Copied 2026-12-16T16:18Z from the C5 backup ~/.cache/hm-lead/a32-t-backup/ (rsync -a / cp -p; byte-identical, checked with cmp before the pins):
+- world/ (Dockerfile, build.sh, capture.py, collector.py, container/{entry,fixture-login,lane}, entrypoint.py, gateway.py, image.id, operate.py, start.sh, teardown.sh); excluded world/*.cid, world/*.collector, __pycache__
+- checks/ (audit.py, verify.py); excluded __pycache__
+- operator/admission.sh only (fresh logs)
+- operator-ag/ build_transcript.py, make_index.py, op.sh
+- operator-codex/ build_transcript_cli.py, build_transcript_cli.diff, cx_run.py, cx_run.diff, op.sh, turn.sh; excluded __pycache__
+- operator-tools/ (all four files), c3-reference/ (checks/, world/)
+- protocol.md, amendments.md, AMENDMENTS-T.md, VERIFY-A16.diff, AUDIT-A18.diff, OPERATE-A20.diff, SHA256SUMS (SHA256SUMS then extended, see PIN-DIFF.txt)
+Not copied: runs/, regression/, selftests/, LANE-*.md, DONE-*, IMAGE-CHECK.txt, REBUILD.md, PIN-DIFF.txt, REALPATH.txt (all rewritten fresh),
+operator/{a16-*,a18-*,*.log}, operator-ag/{lane.log,hold/,items-*,provider/,operator-events.jsonl,check-digests.txt,prompt-task-*.txt,capture1-sanitized-launcher/},
+operator-codex/{lane.log,hold/,prompts/,streams/,operator-events.jsonl,runs-codex.sha256,check-digests.txt}.
+operator-ag/capture1-sanitized-launcher/ is not in the brief's exclusion list; it holds C5 lane outputs (audit/checker/transcript of a capture), so it was treated as a lane output and not copied.
+Created empty: runs/, agent-workspaces/antigravity, agent-workspaces/codex (ls -A: 0 entries each).
+Changed after copy: see PIN-DIFF.txt.

@@ -1,0 +1,1 @@
+{"host_started_at":"2026-12-17T07:29:29Z","container":"hm-m08-soak-c6-89ac7ffc-72h","image":"hm-m08-soak:1","limits":"network none, 2 CPUs, 2 GiB, 512 pids","host_os":"Linux x86_64"}
