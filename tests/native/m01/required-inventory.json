@@ -249,6 +249,7 @@
     "A07": {
       "tests": {
         "heimdall_app-unit": [
+          "operations::access_views::tests::remote_views_combine_whatever_the_record_order",
           "operations::tests::an_applied_effect_rearms_a_covering_record_at_most_once_per_effect",
           "operations::tests::applied_effect_is_the_latest_attempt_and_whether_it_was_confirmed",
           "operations::tests::r1318_4_a_pending_answer_to_a_bounded_call_is_tracked",
@@ -258,8 +259,7 @@
           "operations::tests::r1318_the_default_round_cap_is_the_default_backoffs",
           "operations::tests::r1319_1_a_record_written_before_claim_seq_is_claimed_and_completed_by_sequence",
           "operations::tests::r1319_1_an_explicit_revokes_rearm_never_resets_the_claim_sequence",
-          "operations::tests::r1319_2_the_settlement_records_who_makes_the_call_after_the_effect",
-          "operations::tests::remote_views_combine_whatever_the_record_order"
+          "operations::tests::r1319_2_the_settlement_records_who_makes_the_call_after_the_effect"
         ],
         "heimdall_domain-unit": [
           "grant::tests::an_origin_without_its_preparing_adapter_reads_unchanged",
