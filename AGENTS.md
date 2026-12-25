@@ -35,6 +35,9 @@ Before planning, reviewing, testing or recording a wave, read
 - **Tests:** a new test covers behaviour that no existing test covers. Revert proofs are for fixes
   that block a merge.
 - **Gates:** focused crate tests while iterating, and `tools/validation/check.sh` once per commit.
+- **Heavy commands:** wrap `check.sh`, `linux-xcheck.sh`, whole-workspace builds and tests,
+  native-harness builds and release builds in `bash tools/validation/heavy-gate.sh <command>`. It
+  allows two at once per machine and waits while the machine is overloaded.
 - **Long commands:** the agent that starts one blocks on it in the same turn. Workers finish by
   writing a `DONE` file.
 
