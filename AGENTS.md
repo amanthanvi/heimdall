@@ -37,6 +37,11 @@ Before planning, reviewing, testing or recording a wave, read
 - **Gates:** focused crate tests while iterating, and `tools/validation/check.sh` once per commit.
 - **Long commands:** the agent that starts one blocks on it in the same turn. Workers finish by
   writing a `DONE` file.
+- **Waiting:** when a command may outlast one tool call, start it with
+  `bash tools/validation/job.sh start <name> <command>` and block on `job.sh wait <name>`, one waiter
+  per job. It returns within a second of the end, with the exit code, and reports a job that died.
+  Do not write `sleep N; tail log` or a marker loop of your own. A background command that your
+  tool reports on when it ends needs no waiter.
 
 ## Boundaries
 
