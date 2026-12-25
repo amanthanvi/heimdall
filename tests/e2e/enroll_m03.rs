@@ -985,6 +985,10 @@ mod fx {
         /// Seconds the destination's clock runs ahead of this host's in what this world
         /// reports to the runtime ([`World::pass_not_after`]).
         pub remote_ahead: AtomicI64,
+        /// The latest `remote_now` reading reported to the runtime.
+        pub reported_now: AtomicI64,
+        /// The not-after of the step [`World::uncertain_append`] left uncertain.
+        pub uncertain_not_after: AtomicI64,
         pub sshd: LoopbackSshd,
         pub agent: FakeAgent,
         pub target: Arc<TestTarget>,
@@ -1817,6 +1821,8 @@ mod fx {
                 store,
                 clock,
                 remote_ahead: AtomicI64::new(0),
+                reported_now: AtomicI64::new(0),
+                uncertain_not_after: AtomicI64::new(0),
                 sshd,
                 agent,
                 target,
@@ -2082,6 +2088,9 @@ mod fx {
         pub async fn run_and_report(&self, op: &OperationId, step: &RemoteStep) -> StepRecorded {
             let report = run_step(&self.home, step).await;
             let stdout = clock_ahead(&report.1, self.remote_ahead.load(Ordering::SeqCst));
+            if let Some(now) = reported_clock(&stdout) {
+                self.reported_now.store(now, Ordering::SeqCst);
+            }
             let c = self
                 .result(op, &step.step_token, report.0, &stdout, &report.2)
                 .await
@@ -2091,8 +2100,9 @@ mod fx {
 
         /// Move the destination's clock and this host's past the uncertain step's not-after
         /// ([`super::PAST_NOT_AFTER`]) together, as that much waiting does: their offset, which the
-        /// runtime also measures, stays the same. The runtime reads the destination's clock
-        /// only from the `remote_now` line of a step's report, which this world relays.
+        /// runtime also measures, stays the same. Outside the verification logins, the runtime
+        /// reads the destination's clock from the `remote_now` line of a step's report, which
+        /// this world relays.
         ///
         /// The server's own clock does not move, so this is for tests in which no later
         /// step appends a line or signs a certificate for a login.
@@ -2102,6 +2112,18 @@ mod fx {
             self.remote_ahead.fetch_add(
                 i64::try_from(super::PAST_NOT_AFTER.as_secs()).unwrap(),
                 Ordering::SeqCst,
+            );
+        }
+
+        /// Asserts that the last step's report told the runtime a time past the uncertain
+        /// step's not-after, for a test whose outcome alone would not show it.
+        pub fn assert_reported_past_not_after(&self) {
+            let reported = self.reported_now.load(Ordering::SeqCst);
+            let not_after = self.uncertain_not_after.load(Ordering::SeqCst);
+            assert!(not_after > 0, "control: an append was left uncertain");
+            assert!(
+                reported > not_after,
+                "reported {reported}, not-after {not_after}"
             );
         }
 
@@ -2419,6 +2441,10 @@ mod fx {
                 panic!("append");
             };
             assert_eq!(step.stage, RemoteStage::Append);
+            self.uncertain_not_after.store(
+                step.not_after_remote.expect("an append has a not-after"),
+                Ordering::SeqCst,
+            );
             if ran {
                 let _ = run_step(&self.home, &step).await;
             }
@@ -3433,20 +3459,29 @@ mod fx {
         Timestamp::now().as_second()
     }
 
+    const REMOTE_NOW_KEY: &str = "HM1 remote_now=";
+
+    /// The `HM1 remote_now=` reading of a step's output, if it has one.
+    pub fn reported_clock(stdout: &str) -> Option<i64> {
+        stdout
+            .lines()
+            .find_map(|line| line.strip_prefix(REMOTE_NOW_KEY))
+            .map(|now| now.trim_end().parse().expect("a decimal clock reading"))
+    }
+
     /// A step's output with its `HM1 remote_now=` reading `ahead` seconds later; every other
     /// byte is the script's.
     pub fn clock_ahead(stdout: &str, ahead: i64) -> String {
-        const KEY: &str = "HM1 remote_now=";
         if ahead == 0 {
             return stdout.to_owned();
         }
         stdout
             .split_inclusive('\n')
-            .map(|line| match line.strip_prefix(KEY) {
+            .map(|line| match line.strip_prefix(REMOTE_NOW_KEY) {
                 Some(rest) => {
                     let digits = rest.trim_end();
                     let now: i64 = digits.parse().expect("a decimal clock reading");
-                    format!("{KEY}{}{}", now + ahead, &rest[digits.len()..])
+                    format!("{REMOTE_NOW_KEY}{}{}", now + ahead, &rest[digits.len()..])
                 }
                 None => line.to_owned(),
             })
@@ -5389,6 +5424,7 @@ async fn reconcile_redispatch_requires_attended_session() {
     w.pass_not_after();
     w.reconcile(&unattended(), &op, false).await.unwrap();
     let _ = w.drive(&op).await;
+    w.assert_reported_past_not_after();
     assert_eq!(
         w.records().pop().unwrap().state,
         EnrollmentState::OutcomeUnknown
