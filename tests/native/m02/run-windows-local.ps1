@@ -7,7 +7,8 @@ on the Windows 11 x64 PC, launched there by an agent, and hand back one redacted
 .DESCRIPTION
 Runs ON the PC (there is no remote route into WSL; §12.32 item 15). Its steps:
   1. Clone the public repository at the exit commit into a fresh scratch directory
-     <ScratchRoot>\hm-m02-local-<random> (created exclusively; a reparse point is refused).
+     <ScratchRoot>\hm-m02-local-<random> (created exclusively; a reparse point is refused),
+     without tests/evidence/artifacts in the work tree (no build or test reads it).
   2. Install the pinned toolchain (rust-toolchain.toml of that commit) into the scratch
      directory: RUSTUP_HOME and CARGO_HOME point there, rustup-init runs with --no-modify-path,
      so the owner's rustup, PATH and registry are never touched.
@@ -1056,6 +1057,11 @@ try {
         Add-Command $r.Code "git config --local $($kv[0]) $($kv[1]) (the clone's own configuration)"
         if ($r.Code -ne 0) { throw "git config $($kv[0]) failed" }
     }
+    # tests/evidence/artifacts is about 96% of the tracked files and no build or test reads it:
+    # it stays out of the work tree, which makes the checkout here and its removal at the end short.
+    $r = Invoke-Bounded $git @('-C', $src, 'sparse-checkout', 'set', '--no-cone', '/*', '!/tests/evidence/artifacts/') $gitEnv $run 600
+    Add-Command $r.Code 'git sparse-checkout: everything except tests/evidence/artifacts'
+    if ($r.Code -ne 0) { throw 'sparse-checkout failed' }
     $r = Invoke-Bounded $git @('-C', $src, 'checkout', '--quiet', '--detach', $Commit) $gitEnv $run 600
     Add-Command $r.Code 'git checkout --detach <exit commit>'
     if ($r.Code -ne 0) { throw 'checkout failed' }
