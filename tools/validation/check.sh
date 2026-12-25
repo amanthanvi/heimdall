@@ -170,6 +170,12 @@ run_step schema  schema_check
 # Each invocation is guarded by a hard timeout (see the script header).
 run_step release-gate bash tools/validation/release-gate.sh
 
+# Native-harness self-test (reviews B01, B03): the Windows harnesses' scratch
+# ownership and exit reporting, against stub ssh/scp/cargo and a fake host tree in
+# a mktemp directory. Reaches no host and builds nothing. It runs after the test step because
+# its scenario checks (S10-S23) use the debug binary that step builds, and skip without it.
+run_step native-harness-selftest bash tools/validation/native-harness-selftest.sh
+
 # ⟨M07 U4⟩ m07-plan §5: the optional agent skill names only commands the CLI has (the
 # debug binary the test step built answers `<path> --help`, in a scratch home), and never
 # an approval, a boundary escape or real data. Self-checks against a known-bad skill first.

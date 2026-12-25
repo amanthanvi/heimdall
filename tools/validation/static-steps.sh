@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The gate steps that compile nothing and need no built binary. Sourced by check.sh, from
 # the repository root, after it defines run_step. They run first: a stale record or a
-# formatting slip shows up in the first minutes, not after the whole build and test run.
+# formatting slip shows up in the first minute, not after the whole build and test run.
 
 run_step fmt     cargo fmt --all --check
 # M03 (m03-plan U0, section 0.6; ADR-0008 sections 13 D12 and 18): the workspace crate
@@ -16,10 +16,6 @@ run_step unsafe-inventory env PYTHONDONTWRITEBYTECODE=1 \
     python3 -I tools/validation/unsafe_inventory.py --check
 run_step claims-table env PYTHONDONTWRITEBYTECODE=1 \
     python3 -I tools/validation/claims_table.py
-# Native-harness self-test (reviews B01, B03): the Windows harnesses' scratch
-# ownership and exit reporting, against stub ssh/scp/cargo and a fake host tree in
-# a mktemp directory. Reaches no host and builds nothing.
-run_step native-harness-selftest bash tools/validation/native-harness-selftest.sh
 
 # Evidence-generator self-test (reviews C02, C03): required tests come from the
 # committed inventory, nonzero required exits and incomplete logs never verify.
