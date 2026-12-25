@@ -31,6 +31,12 @@ Runs ON the PC (there is no remote route into WSL; §12.32 item 15). Its steps:
      recorded (PID, parent PID, creation time, role) and stopped by its exact PID, its
      creation time re-checked first: the only processes this script stops that it did not
      start itself. What was read is kept either way.
+     The binaries run -Jobs at a time (default 1), each job with fixture sshds of its own, so no test shares
+     a server, a registry or an authorized-keys file with a test of another job. The targets in
+     $ShardTargets are split by test name, one shard per job. The targets in $SerialTargets run
+     alone after the others. A leftover sweep runs only while no other binary does. tests.txt
+     keeps one section per target, sorted by name, whatever order they ended in; host.txt
+     records test-jobs and test-seconds, and the slowest targets as test-seconds-<target>.
   6. Record `ssh -V` (Windows in-box, Windows PATH-first, WSL), `git --version` (Windows, WSL;
      scratch HOME, GIT_CONFIG_NOSYSTEM=1), the toolchain and the OS.
   7. Redact <winuser>, <winhost> (whole words), <winhome>, the WSL user (also exported as
@@ -61,6 +67,12 @@ The exit commit (40 hexadecimal digits). The clone is checked out detached at ex
 
 .PARAMETER ScratchRoot
 An existing directory (not a reparse point) under which the run directory is created.
+
+.PARAMETER Jobs
+How many test binaries run at a time (1 to 8). 1, the default, runs them one after another: use it
+for exit evidence. More is for a quick check while iterating: on a busy PC, tests with short bounds
+can fail beside others and pass alone, so run a failure again with -Jobs 1 before acting on it.
+0 picks a quarter of the logical processors, at least 1 and at most 6.
 
 .PARAMETER SelfTest
 Run no network, toolchain, build or WSL step: exercise the redaction, masking, results and
@@ -99,6 +111,7 @@ param(
     # the default-feature build's, which holds almost none of them. A package that does not
     # build is blocked as a feature target is, and its default-feature binary is not run.
     [ValidatePattern('^[a-z0-9,-]*$')][string]$FeatureUnit = '',
+    [ValidateRange(0, 8)][int]$Jobs = 1,
     [switch]$SelfTest,
     [string]$Out = ''
 )
@@ -556,6 +569,157 @@ function Format-Leftover($L) {
     return "pid $($L.Pid) parent $($L.Ppid) created $($L.Created.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) $($L.Role) $($L.Outcome)"
 }
 
+# Start a program (no shell) with an environment; returns the handle the functions below take.
+function Start-Bounded([string]$File, [string[]]$Arguments, [hashtable]$Environment, [string]$Cwd, [int]$Seconds, [string]$StdIn = $null) {
+    $psi = [System.Diagnostics.ProcessStartInfo]::new($File)
+    foreach ($a in $Arguments) { $psi.ArgumentList.Add($a) }
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.RedirectStandardInput = $true
+    $psi.WorkingDirectory = $Cwd
+    if ($null -ne $Environment) {
+        $psi.Environment.Clear()
+        foreach ($k in $Environment.Keys) { $psi.Environment[$k] = $Environment[$k] }
+    }
+    $began = [DateTime]::UtcNow
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $o = Start-PipeCopy $p.StandardOutput.BaseStream
+    $e = Start-PipeCopy $p.StandardError.BaseStream
+    if ($null -ne $StdIn) { $p.StandardInput.Write(($StdIn -replace "`r`n", "`n")) }
+    $p.StandardInput.Close()
+    return [pscustomobject]@{ P = $p; O = $o; E = $e; Seconds = $Seconds; Began = $began; EndBy = $began.AddSeconds($Seconds); TimedOut = $false; DrainBy = $null }
+}
+
+# Whether the program ended and its pipes are drained, without waiting for either. At its timeout
+# the process tree it started is killed through its own handle. ⟨M03 E5⟩ The drain is bounded: a
+# process the child started may still hold the pipes.
+function Test-BoundedReady($Handle) {
+    if ($null -eq $Handle.DrainBy) {
+        if (-not $Handle.P.HasExited) {
+            if ([DateTime]::UtcNow -lt $Handle.EndBy) { return $false }
+            $Handle.TimedOut = $true
+            $Handle.P.Kill($true)
+            [void]$Handle.P.WaitForExit(30000)
+        }
+        $Handle.DrainBy = [DateTime]::UtcNow.AddSeconds($script:DrainSeconds)
+    }
+    return (($Handle.O.Task.IsCompleted -and $Handle.E.Task.IsCompleted) -or [DateTime]::UtcNow -ge $Handle.DrainBy)
+}
+
+# Whether an ended program calls for a leftover sweep: it timed out, or something still holds its pipes.
+function Test-BoundedNeedsSweep($Handle) {
+    return ($Handle.TimedOut -or -not ($Handle.O.Task.IsCompleted -and $Handle.E.Task.IsCompleted))
+}
+
+# The result of a program Test-BoundedReady reported ended: exit code and output. With
+# LEFTOVERROOT, a program that needs it gets the leftover sweep and one more bounded drain.
+function Receive-Bounded($Handle, [string]$LeftoverRoot = $null) {
+    $o = $Handle.O
+    $e = $Handle.E
+    $p = $Handle.P
+    $drained = $o.Task.IsCompleted -and $e.Task.IsCompleted
+    $leftovers = @()
+    if ($LeftoverRoot -and (Test-BoundedNeedsSweep $Handle)) {
+        $leftovers = @(Stop-LeftoverHeimdall (Get-LeftoverHeimdall $LeftoverRoot))
+        if (-not $drained) {
+            $deadline = [DateTime]::UtcNow.AddSeconds($script:DrainSeconds)
+            $drained = (Wait-PipeCopy $o $deadline) -and (Wait-PipeCopy $e $deadline)
+        }
+    }
+    $code = if ($Handle.TimedOut -or -not $p.HasExited) { 124 } else { $p.ExitCode }
+    $text = (Close-PipeCopy $o) + (Close-PipeCopy $e)
+    if ($Handle.TimedOut) { $text += "`n(timed out after $($Handle.Seconds) s; the process tree this run started was stopped)`n" }
+    if (-not $drained) { $text += "`n(its output pipes were still open $($script:DrainSeconds) s after it ended: a process it started outlived it; what was read is kept)`n" }
+    foreach ($l in $leftovers) { $text += "(leftover: $(Format-Leftover $l))`n" }
+    $p.Dispose()
+    return [pscustomobject]@{ Code = $code; Output = $text; TimedOut = $Handle.TimedOut; Drained = $drained; Leftovers = $leftovers }
+}
+
+# Run a program (no shell) with an environment and a timeout, and wait for it.
+function Invoke-Bounded([string]$File, [string[]]$Arguments, [hashtable]$Environment, [string]$Cwd, [int]$Seconds, [string]$StdIn = $null, [string]$LeftoverRoot = $null) {
+    $h = Start-Bounded $File $Arguments $Environment $Cwd $Seconds $StdIn
+    [void]$h.P.WaitForExit($Seconds * 1000)
+    if (-not (Test-BoundedReady $h)) {
+        [void]((Wait-PipeCopy $h.O $h.DrainBy) -and (Wait-PipeCopy $h.E $h.DrainBy))
+    }
+    return Receive-Bounded $h $LeftoverRoot
+}
+
+# Parallel test jobs
+# ---------------------------------------------------------------------------------------------
+# Every test of these holds its job's harness sshd (its registry) for its whole run, some for
+# over a minute: one thread per process keeps every wait for the harness lease short of
+# LoopbackSshd's 600 s bound (M03 wave 4, W4-N01; M05 W4), and the tests are split into one
+# process per job instead.
+$ShardTargets = @('e2e_enroll_m03', 'e2e_exit_m05')
+# These run alone. Their tests assert that something took under 1 to 3 seconds, or (integration_doctor
+# and e2e_m07_powershell_hook) failed beside other targets on a busy PC and passed alone.
+$SerialTargets = @('adversarial_agent_frames', 'integration_doctor', 'e2e_m07_powershell_hook', 'heimdall-unit', 'heimdall_ipc-unit', 'heimdall_localenv-unit',
+    'heimdall_runtime-unit', 'heimdall_transport_iroh-unit')
+# The slowest targets, slowest first (m08/exit-89ac7ffc): started first, so none is left to run
+# alone at the end. An unlisted or missing name changes the order only.
+$SlowTargets = @('e2e_exit_m05', 'e2e_exit_m03', 'e2e_enroll_m03', 'integration_managed_signer', 'integration_projection_git',
+    'model_operations', 'integration_issuer_child', 'model_revocation', 'integration_store')
+
+function Get-JobCount([int]$Requested, [int]$Processors) {
+    if ($Requested -gt 0) { return $Requested }
+    return [Math]::Max(1, [Math]::Min(6, [Math]::Floor($Processors / 4)))
+}
+
+# The test names of `<binary> --list --format terse` ("<name>: test"), in its order.
+function Get-ListedTests([string]$Output) {
+    return @($Output -split "`r?`n" | ForEach-Object { if ($_ -cmatch '^(\S+): test$') { $Matches[1] } })
+}
+
+# How many tests libtest said it was starting, over every `running N tests` line of OUTPUT.
+function Get-StartedTestCount([string]$Output) {
+    $n = 0
+    foreach ($m in [regex]::Matches($Output, '(?m)^running (\d+) tests?\r?$')) { $n += [int]$m.Groups[1].Value }
+    return $n
+}
+
+# NAMES dealt round-robin into at most COUNT lists, none empty: every name in exactly one.
+function Split-Shards([string[]]$Names, [int]$Count) {
+    $n = [Math]::Max(1, [Math]::Min($Count, $Names.Count))
+    $shards = @(for ($i = 0; $i -lt $n; $i++) { , [System.Collections.Generic.List[string]]::new() })
+    for ($i = 0; $i -lt $Names.Count; $i++) { $shards[$i % $n].Add($Names[$i]) }
+    return , $shards
+}
+
+# Run every unit, at most one per slot, each started as soon as a slot is free. START gets
+# (unit, slot index) and returns its handle; READY gets a handle and says without blocking
+# whether it ended; FINISH gets (unit, handle). A handle for which NEEDSQUIET is true is
+# finished only once nothing else runs, and nothing new starts before that.
+function Invoke-UnitPool($Units, [int]$Slots, [scriptblock]$Start, [scriptblock]$Ready, [scriptblock]$NeedsQuiet, [scriptblock]$Finish) {
+    $queue = [System.Collections.Generic.Queue[object]]::new()
+    foreach ($u in $Units) { $queue.Enqueue($u) }
+    $running = [object[]]::new($Slots)
+    $held = [System.Collections.Generic.List[object]]::new()
+    while ($true) {
+        $busy = 0
+        for ($i = 0; $i -lt $Slots; $i++) {
+            if ($null -ne $running[$i] -and (& $Ready $running[$i].Handle)) {
+                $e = $running[$i]
+                $running[$i] = $null
+                if (& $NeedsQuiet $e.Handle) { $held.Add($e) } else { & $Finish $e.Unit $e.Handle }
+            }
+            if ($null -eq $running[$i] -and $held.Count -eq 0 -and $queue.Count -gt 0) {
+                $u = $queue.Dequeue()
+                $running[$i] = [pscustomobject]@{ Unit = $u; Handle = (& $Start $u $i) }
+            }
+            if ($null -ne $running[$i]) { $busy++ }
+        }
+        if ($busy -eq 0) {
+            foreach ($e in $held) { & $Finish $e.Unit $e.Handle }
+            $held.Clear()
+            if ($queue.Count -eq 0) { return }
+            continue
+        }
+        Start-Sleep -Milliseconds 50
+    }
+}
+
 # ⟨M06 W5⟩ -Feature helpers
 # ---------------------------------------------------------------------------------------------
 
@@ -838,6 +1002,47 @@ function Invoke-SelfTest([string]$OutDir) {
         $plain = & $drain 'echo all; exit 0' 10
         Check 'D02 a child with no leftover drains to the end of its pipes' ($plain.Drained -and $plain.Text -eq "all`n" -and $plain.Waited -lt 5)
     }
+    # The bounded runner, on this PowerShell itself.
+    $me = (Get-Process -Id $PID).Path
+    $r = Invoke-Bounded $me @('-NoProfile', '-NonInteractive', '-Command', "'said'; exit 3") $null ([System.IO.Path]::GetTempPath()) 60
+    Check 'J01 a bounded program returns its real exit code and its output' ($r.Code -eq 3 -and $r.Output.Trim() -eq 'said' -and -not $r.TimedOut -and $r.Drained)
+    $t0 = [DateTime]::UtcNow
+    $r = Invoke-Bounded $me @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep 60') $null ([System.IO.Path]::GetTempPath()) 2
+    Check 'J02 a bounded program is stopped at its timeout with exit 124' ($r.Code -eq 124 -and $r.TimedOut -and $r.Output.Contains('timed out after 2 s') -and ([DateTime]::UtcNow - $t0).TotalSeconds -lt 40)
+    # The test jobs.
+    Check 'J03 the automatic job count is a quarter of the processors within 1 to 6; a given one is kept' (
+        (Get-JobCount 0 2) -eq 1 -and (Get-JobCount 0 16) -eq 4 -and (Get-JobCount 0 64) -eq 6 -and (Get-JobCount 8 4) -eq 8)
+    $listed = Get-ListedTests "a::one: test`r`nb: test`nbench: benchmark`n`n2 tests, 1 benchmark`n"
+    Check 'J04 the listed tests are the test lines only' (($listed -join ',') -eq 'a::one,b')
+    $many = @(1..86 | ForEach-Object { "t$_" })
+    $shards = Split-Shards $many 6
+    Check 'J05 shards hold every name exactly once, and none is empty' (
+        $shards.Count -eq 6 -and ((@($shards | ForEach-Object { $_ }) | Sort-Object) -join ',') -eq (($many | Sort-Object) -join ',') -and
+        @($shards | Where-Object { $_.Count -lt 14 }).Count -eq 0 -and (Split-Shards @('x', 'y') 6).Count -eq 2)
+    Check 'J06 the started tests are summed over the shards' ((Get-StartedTestCount "running 3 tests`r`ntest a ... ok`nrunning 1 test`nnot running 9 tests`n") -eq 4)
+    $trace = [pscustomobject]@{ Now = 0; Peak = 0; Slots = @{}; Clash = $false; Done = [System.Collections.Generic.List[string]]::new(); QuietWith = -1; AfterQuiet = 0 }
+    $poolUnits = @(1..9 | ForEach-Object { [pscustomobject]@{ Name = "u$_"; Polls = $_ % 4; Quiet = ($_ -eq 3) } })
+    Invoke-UnitPool $poolUnits 3 {
+        param($Unit, $Slot)
+        $trace.Now++
+        $trace.Peak = [Math]::Max($trace.Peak, $trace.Now)
+        if ($trace.Slots[$Slot]) { $trace.Clash = $true }
+        $trace.Slots[$Slot] = $true
+        [pscustomobject]@{ Unit = $Unit; Slot = $Slot; Left = $Unit.Polls }
+    } {
+        param($Handle)
+        if ($Handle.Left-- -gt 0) { return $false }
+        $trace.Slots[$Handle.Slot] = $false
+        $trace.Now--
+        $true
+    } { param($Handle) $Handle.Unit.Quiet } {
+        param($Unit, $Handle)
+        if ($Unit.Quiet) { $trace.QuietWith = $trace.Now }
+        $trace.Done.Add($Unit.Name)
+    }
+    Check 'J07 the pool runs every unit once, fills its slots, and never shares one' (
+        ((@($trace.Done) | Sort-Object) -join ',') -eq 'u1,u2,u3,u4,u5,u6,u7,u8,u9' -and $trace.Peak -eq 3 -and -not $trace.Clash)
+    Check 'J08 a unit that needs a leftover sweep is finished only when nothing else runs' ($trace.QuietWith -eq 0)
     # ⟨M06 W5⟩ The feature targets and the blocked reason.
     $md = '{"packages":[{"name":"pkg-b","targets":[{"name":"t_plain","kind":["test"],"required-features":[]},{"name":"t_iroh_2","kind":["test"],"required-features":["iroh"]},{"name":"t_iroh_1","kind":["test"],"required-features":["other","iroh"]},{"name":"a_bin","kind":["bin"],"required-features":["iroh"]}]},{"name":"pkg-a","targets":[{"name":"t_none","kind":["test"]},{"name":"t_a","kind":["test"],"required-features":["iroh"]}]},{"name":"pkg-c","targets":[{"name":"lib","kind":["lib"]}]}]}'
     $ft = Get-FeatureTargets $md 'iroh'
@@ -929,8 +1134,7 @@ $build = [System.Text.StringBuilder]::new()
 $skipped = [System.Text.StringBuilder]::new()
 $overall = 0
 $wslDir = ''
-$sshdProc = $null
-$sshdErr = $null
+$fixtures = [System.Collections.Generic.List[object]]::new()
 $wv = @{}
 $fx = @{}
 $remoteLib = ''
@@ -951,52 +1155,48 @@ function New-ChildEnvironment([hashtable]$Set) {
     return $envs
 }
 
-# Run a program (no shell) with an environment and a timeout; returns exit code and output.
-# On a timeout the process tree this call started is killed through its own handle.
-function Invoke-Bounded([string]$File, [string[]]$Arguments, [hashtable]$Environment, [string]$Cwd, [int]$Seconds, [string]$StdIn = $null, [string]$LeftoverRoot = $null) {
-    $psi = [System.Diagnostics.ProcessStartInfo]::new($File)
-    foreach ($a in $Arguments) { $psi.ArgumentList.Add($a) }
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.RedirectStandardInput = $true
-    $psi.WorkingDirectory = $Cwd
-    if ($null -ne $Environment) {
-        $psi.Environment.Clear()
-        foreach ($k in $Environment.Keys) { $psi.Environment[$k] = $Environment[$k] }
-    }
-    $p = [System.Diagnostics.Process]::Start($psi)
-    $o = Start-PipeCopy $p.StandardOutput.BaseStream
-    $e = Start-PipeCopy $p.StandardError.BaseStream
-    if ($null -ne $StdIn) { $p.StandardInput.Write(($StdIn -replace "`r`n", "`n")) }
-    $p.StandardInput.Close()
-    $timedOut = -not $p.WaitForExit($Seconds * 1000)
-    if ($timedOut) { $p.Kill($true); [void]$p.WaitForExit(30000) }
-    # ⟨M03 E5⟩ The pipes, bounded: a process the child started may still hold them.
-    $deadline = [DateTime]::UtcNow.AddSeconds($script:DrainSeconds)
-    $drained = (Wait-PipeCopy $o $deadline) -and (Wait-PipeCopy $e $deadline)
-    $leftovers = @()
-    if ($LeftoverRoot -and ($timedOut -or -not $drained)) {
-        $leftovers = @(Stop-LeftoverHeimdall (Get-LeftoverHeimdall $LeftoverRoot))
-        if (-not $drained) {
-            $deadline = [DateTime]::UtcNow.AddSeconds($script:DrainSeconds)
-            $drained = (Wait-PipeCopy $o $deadline) -and (Wait-PipeCopy $e $deadline)
-        }
-    }
-    $code = if ($timedOut -or -not $p.HasExited) { 124 } else { $p.ExitCode }
-    $text = (Close-PipeCopy $o) + (Close-PipeCopy $e)
-    if ($timedOut) { $text += "`n(timed out after $Seconds s; the process tree this run started was stopped)`n" }
-    if (-not $drained) { $text += "`n(its output pipes were still open $($script:DrainSeconds) s after it ended: a process it started outlived it; what was read is kept)`n" }
-    foreach ($l in $leftovers) { $text += "(leftover: $(Format-Leftover $l))`n" }
-    $p.Dispose()
-    return [pscustomobject]@{ Code = $code; Output = $text; TimedOut = $timedOut; Drained = $drained; Leftovers = $leftovers }
-}
-
 function Invoke-Wsl([string]$Script, [string[]]$ScriptArgs, [int]$Seconds = 300) {
     $a = @()
     if ($WslDistro) { $a += @('-d', $WslDistro) }
     $a += @('-e', 'bash', '-s', '--') + $ScriptArgs
     return Invoke-Bounded $wsl $a $null $run $Seconds $Script
+}
+
+# Start one job's fixture sshds (default and strict) with their files under DIR in WSL (existing,
+# owner-only) and KEYDIR on Windows, and read what the start script reports for up to 60 s.
+function Start-JobFixture([string]$Dir, [string]$KeyDir) {
+    $f = [pscustomobject]@{
+        Dir = $Dir; Proc = $null; Err = $null; Fx = @{}
+        Ak = (Join-Path $KeyDir 'authorized_keys'); Log = (Join-Path $KeyDir 'sshd.log')
+        AkStrict = (Join-Path $KeyDir 'authorized_keys_strict'); LogStrict = (Join-Path $KeyDir 'sshd_strict.log')
+    }
+    [System.IO.File]::WriteAllText($f.Ak, '')
+    [System.IO.File]::WriteAllText($f.AkStrict, '')
+    $start = $remoteLib + "`n" + (Get-SshdStartScript)
+    $psi = [System.Diagnostics.ProcessStartInfo]::new($wsl)
+    if ($WslDistro) { $psi.ArgumentList.Add('-d'); $psi.ArgumentList.Add($WslDistro) }
+    foreach ($a in @('-e', 'bash', '-s', '--', $f.Dir, $f.Ak, $f.Log, $f.AkStrict, $f.LogStrict)) { $psi.ArgumentList.Add($a) }
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $f.Proc = [System.Diagnostics.Process]::Start($psi)
+    # stderr is drained so a chatty sshd never blocks on a full pipe.
+    $f.Err = $f.Proc.StandardError.ReadToEndAsync()
+    $f.Proc.StandardInput.Write(($start -replace "`r`n", "`n"))
+    $f.Proc.StandardInput.Close()
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    $pending = $null
+    while ([DateTime]::UtcNow -lt $deadline -and -not ($f.Fx.ContainsKey('ready') -or $f.Fx.ContainsKey('why'))) {
+        # One outstanding read at a time: a read that is still pending is waited on again.
+        if ($null -eq $pending) { $pending = $f.Proc.StandardOutput.ReadLineAsync() }
+        if (-not $pending.Wait(5000)) { continue }
+        $line = $pending.Result
+        $pending = $null
+        if ($null -eq $line) { break }
+        if ($line -match '^([a-z]+)=(.*)$') { $f.Fx[$Matches[1]] = $Matches[2].Trim() }
+    }
+    return $f
 }
 
 $gitEnv = New-ChildEnvironment @{ GIT_CONFIG_NOSYSTEM = '1'; GIT_CONFIG_GLOBAL = $emptyGitConfig; GIT_TERMINAL_PROMPT = '0'; HOME = (Join-Path $run 'githome') }
@@ -1231,37 +1431,9 @@ try {
     Add-Fact 'ssh-V-wsl' $wv['wsl-ssh-V']
     Add-Fact 'sshd-V-wsl' $wv['wsl-sshd-V']
     Add-Fact 'git-version-wsl' $wv['wsl-git-version']
-    $ak = Join-Path $sshdDir 'authorized_keys'
-    $slog = Join-Path $sshdDir 'sshd.log'
-    $akStrict = Join-Path $sshdDir 'authorized_keys_strict'
-    $slogStrict = Join-Path $sshdDir 'sshd_strict.log'
-    [System.IO.File]::WriteAllText($ak, '')
-    [System.IO.File]::WriteAllText($akStrict, '')
-    $start = $remoteLib + "`n" + (Get-SshdStartScript)
-    $psi = [System.Diagnostics.ProcessStartInfo]::new($wsl)
-    if ($WslDistro) { $psi.ArgumentList.Add('-d'); $psi.ArgumentList.Add($WslDistro) }
-    foreach ($a in @('-e', 'bash', '-s', '--', $wslDir, $ak, $slog, $akStrict, $slogStrict)) { $psi.ArgumentList.Add($a) }
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardInput = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $sshdProc = [System.Diagnostics.Process]::Start($psi)
-    # stderr is drained so a chatty sshd never blocks on a full pipe.
-    $sshdErr = $sshdProc.StandardError.ReadToEndAsync()
-    $sshdProc.StandardInput.Write(($start -replace "`r`n", "`n"))
-    $sshdProc.StandardInput.Close()
-    $fx = @{}
-    $deadline = [DateTime]::UtcNow.AddSeconds(60)
-    $pending = $null
-    while ([DateTime]::UtcNow -lt $deadline -and -not ($fx.ContainsKey('ready') -or $fx.ContainsKey('why'))) {
-        # One outstanding read at a time: a read that is still pending is waited on again.
-        if ($null -eq $pending) { $pending = $sshdProc.StandardOutput.ReadLineAsync() }
-        if (-not $pending.Wait(5000)) { continue }
-        $line = $pending.Result
-        $pending = $null
-        if ($null -eq $line) { break }
-        if ($line -match '^([a-z]+)=(.*)$') { $fx[$Matches[1]] = $Matches[2].Trim() }
-    }
+    $fixture = Start-JobFixture $wslDir $sshdDir
+    $fixtures.Add($fixture)
+    $fx = $fixture.Fx
     $fixtureEnv = @{}
     # Whether Windows reads an SSH banner from 127.0.0.1:<port> (WSL localhost forwarding).
     $bannerOk = {
@@ -1301,9 +1473,9 @@ try {
                 Add-Command 1 'HM_FIXTURE_SSHD_USER exported from the WSL account'
             }
             # M05 W4: the logs on the WSL file system when the start script named them (log=).
-            $logs = Select-SshdLogs $fx $slog $slogStrict
+            $logs = Select-SshdLogs $fx $fixture.Log $fixture.LogStrict
             Add-Fact 'fixture-sshd-log' $logs.Fact
-            $fixtureEnv = Get-FixtureEnvironment $fx $true $strictOk $ak $logs.Log $akStrict $logs.Strict $wv['wsluser']
+            $fixtureEnv = Get-FixtureEnvironment $fx $true $strictOk $fixture.Ak $logs.Log $fixture.AkStrict $logs.Strict $wv['wsluser']
             # ⟨M03 wave 4, W4-N01⟩ The enrollment registry on the WSL file system.
             if ($fixtureEnv.ContainsKey('HM_FIXTURE_SSHD_REGISTRY')) {
                 Add-Fact 'fixture-sshd-registry' 'exported as HM_FIXTURE_SSHD_REGISTRY and HM_FIXTURE_SSHD_REGISTRY_REMOTE (owner-only, WSL scratch)'
@@ -1322,34 +1494,106 @@ try {
     }
 
     # 5. Every test binary, natively, with a timeout and its real exit code.
-    $testEnv = New-ChildEnvironment (@{
-            HEIMDALL_E2E_BIN = $cli; HM_FIXTURE_HOOK = $hook; HM_REPO_ROOT = $src; TEMP = $wtmp; TMP = $wtmp
-        } + $fixtureEnv)
-    # The in-box OpenSSH first (the E6 baseline), as the remote harness does.
-    $testEnv['PATH'] = (Join-Path $sys32 'OpenSSH') + ';' + $testEnv['PATH']
+    # Each job has fixture sshds of its own; a job whose fixtures do not answer as the first
+    # job's do is not used, and the run goes on with the jobs before it.
+    $wanted = Get-JobCount $Jobs ([Environment]::ProcessorCount)
+    $jobFixtureEnvs = [System.Collections.Generic.List[hashtable]]::new()
+    $jobFixtureEnvs.Add($fixtureEnv)
+    for ($j = 1; $j -lt $wanted; $j++) {
+        if ($fixtureEnv.Count -eq 0) { $jobFixtureEnvs.Add(@{}); continue }
+        $jobDir = "$wslDir/job$j"
+        if ((Invoke-Wsl 'mkdir -m 700 -- "$1"' @($jobDir) 60).Code -ne 0) { break }
+        $jf = Start-JobFixture $jobDir ([System.IO.Directory]::CreateDirectory((Join-Path $sshdDir "job$j")).FullName)
+        $fixtures.Add($jf)
+        if (-not ($jf.Fx.ContainsKey('ready') -and (& $bannerOk $jf.Fx['port']))) { break }
+        $jobStrict = $jf.Fx.ContainsKey('strictport') -and (& $bannerOk $jf.Fx['strictport'])
+        $jobLogs = Select-SshdLogs $jf.Fx $jf.Log $jf.LogStrict
+        $jobFixture = Get-FixtureEnvironment $jf.Fx $true $jobStrict $jf.Ak $jobLogs.Log $jf.AkStrict $jobLogs.Strict $wv['wsluser']
+        if ((@($jobFixture.Keys | Sort-Object) -join ',') -ne (@($fixtureEnv.Keys | Sort-Object) -join ',')) { break }
+        $jobFixtureEnvs.Add($jobFixture)
+    }
+    $jobCount = $jobFixtureEnvs.Count
+    Add-Fact 'test-jobs' $(if ($jobCount -eq $wanted) { "$jobCount" } else { "$jobCount (of ${wanted}: the next job's fixture sshds did not answer)" })
+    $jobEnvs = @(foreach ($je in $jobFixtureEnvs) {
+            $te = New-ChildEnvironment (@{
+                    HEIMDALL_E2E_BIN = $cli; HM_FIXTURE_HOOK = $hook; HM_REPO_ROOT = $src; TEMP = $wtmp; TMP = $wtmp
+                } + $je)
+            # The in-box OpenSSH first (the E6 baseline), as the remote harness does.
+            $te['PATH'] = (Join-Path $sys32 'OpenSSH') + ';' + $te['PATH']
+            $te
+        })
+    $testEnv = $jobEnvs[0]
     Add-Fact 'ssh-V-tests' ((Invoke-Bounded (Join-Path $sys32 'cmd.exe') @('/d', '/c', 'ssh -V') $testEnv $run 30).Output.Trim() + ' (what the tests resolve)')
     $pipes = { @([System.IO.Directory]::GetFiles('\\.\pipe\') | Where-Object { $_ -like '*\heimdall-hmtest-*' }).Count }
     Add-Fact 'test-pipes-before' (& $pipes)
     $arc = 0
+    $work = [System.Collections.Generic.List[object]]::new()
+    $sharded = @{}
     foreach ($b in $bins) {
         $sk = $skips[$b.Name]
         if ($sk -and $sk -contains '*') { [void]$skipped.Append("$($b.Name): not run on windows (build_host_paths)`n"); continue }
         $a = @()
         if ($sk) { $a += '--exact'; foreach ($n in $sk) { $a += @('--skip', $n) } }
-        # ⟨M03 wave 4, W4-N01⟩ Every e2e_enroll_m03 test holds the one harness sshd (its
-        # registry) for its whole run, some for over a minute; one thread keeps every wait for
-        # the harness lease short of LoopbackSshd's 600 s bound.
-        # ⟨M05 W4⟩ e2e_exit_m05 the same way: its A02 week holds the lease for about 3 minutes.
-        if ($b.Name -eq 'e2e_enroll_m03' -or $b.Name -eq 'e2e_exit_m05') { $a += '--test-threads=1' }
-        $a += '--show-output'
+        if ($ShardTargets -contains $b.Name) {
+            $a += '--test-threads=1'
+            $names = @()
+            if ($jobCount -gt 1) {
+                $names = @(Get-ListedTests (Invoke-Bounded $b.Exe @('--list', '--format', 'terse') $testEnv $b.Cwd 120).Output | Where-Object { $sk -notcontains $_ })
+            }
+            if ($names.Count -gt 1) {
+                $sharded[$b.Name] = $names.Count
+                foreach ($shard in (Split-Shards $names $jobCount)) {
+                    $work.Add([pscustomobject]@{ Bin = $b; Args = @('--exact') + @($shard) + @('--test-threads=1', '--show-output'); Result = $null; Seconds = 0.0 })
+                }
+                continue
+            }
+        }
+        $work.Add([pscustomobject]@{ Bin = $b; Args = $a + @('--show-output'); Result = $null; Seconds = 0.0 })
+    }
+    $startUnit = {
+        param($Unit, $Slot)
         # ⟨M06 W5⟩ A target that requires -Feature runs against that build's own CLI.
-        $benv = $testEnv
-        if ($featureCli -and $featureNames.ContainsKey($b.Name)) { $benv = $testEnv.Clone(); $benv['HEIMDALL_E2E_BIN'] = $featureCli }
-        $r = Invoke-Bounded $b.Exe $a $benv $b.Cwd $TimeoutSeconds -LeftoverRoot $run
-        [void]$tests.Append((Format-TargetOutput $b.Name $r.Output $r.Code))
-        if ($r.Code -ne 0) { $arc = $r.Code }
+        $unitEnv = $jobEnvs[$Slot]
+        if ($featureCli -and $featureNames.ContainsKey($Unit.Bin.Name)) { $unitEnv = $unitEnv.Clone(); $unitEnv['HEIMDALL_E2E_BIN'] = $featureCli }
+        Start-Bounded $Unit.Bin.Exe $Unit.Args $unitEnv $Unit.Bin.Cwd $TimeoutSeconds
+    }
+    $finishUnit = {
+        param($Unit, $Handle)
+        $Unit.Seconds = ([DateTime]::UtcNow - $Handle.Began).TotalSeconds
+        $Unit.Result = Receive-Bounded $Handle $run
+    }
+    $rank = { $at = [Array]::IndexOf($SlowTargets, $_.Bin.Name); if ($at -lt 0) { $SlowTargets.Count } else { $at } }
+    $together = @($work | Where-Object { $SerialTargets -notcontains $_.Bin.Name } | Sort-Object -Stable -Property $rank)
+    $alone = @($work | Where-Object { $SerialTargets -contains $_.Bin.Name })
+    $testsBegan = [DateTime]::UtcNow
+    Invoke-UnitPool $together $jobCount $startUnit ${function:Test-BoundedReady} ${function:Test-BoundedNeedsSweep} $finishUnit
+    Invoke-UnitPool $alone 1 $startUnit ${function:Test-BoundedReady} ${function:Test-BoundedNeedsSweep} $finishUnit
+    Add-Fact 'test-seconds' ([Math]::Round(([DateTime]::UtcNow - $testsBegan).TotalSeconds))
+    foreach ($g in @($work | Group-Object { $_.Bin.Name } | Sort-Object -Descending { ($_.Group | Measure-Object Seconds -Sum).Sum } | Select-Object -First 10)) {
+        Add-Fact "test-seconds-$($g.Name)" ("{0:0} in {1} process(es), longest {2:0}" -f ($g.Group | Measure-Object Seconds -Sum).Sum, $g.Count, ($g.Group | Measure-Object Seconds -Maximum).Maximum)
+    }
+    foreach ($b in $bins) {
+        $mine = @($work | Where-Object { $_.Bin.Name -eq $b.Name })
+        if ($mine.Count -eq 0) { continue }
+        $text = ''
+        $code = 0
+        foreach ($u in $mine) {
+            $text += $u.Result.Output
+            if ($text.Length -gt 0 -and -not $text.EndsWith("`n")) { $text += "`n" }
+            if ($u.Result.Code -ne 0) { $code = $u.Result.Code }
+        }
+        [void]$tests.Append((Format-TargetOutput $b.Name $text $code))
+        if ($code -ne 0) { $arc = $code }
+        # Shards together run exactly the listed tests: a name lost between --list and the runs is a failure.
+        if ($sharded.ContainsKey($b.Name)) {
+            $ran = Get-StartedTestCount $text
+            if ($ran -ne $sharded[$b.Name]) {
+                Add-Command 1 "$($b.Name): its $($mine.Count) shards ran $ran of the $($sharded[$b.Name]) listed tests"
+                $overall = 1
+            }
+        }
         # ⟨M03 E5⟩ A binary that left a process holding its pipes, or leftovers a timeout found.
-        if (-not $r.Drained -or $r.Leftovers.Count -gt 0) {
+        foreach ($r in @($mine | ForEach-Object { $_.Result } | Where-Object { -not $_.Drained -or $_.Leftovers.Count -gt 0 })) {
             Add-Command 1 "$($b.Name): output pipes $(if ($r.Drained) { 'drained' } else { 'still open' }) after it ended; leftover heimdall processes under the run directory with their parent gone: $($r.Leftovers.Count)"
             foreach ($l in $r.Leftovers) { Add-Fact "leftover-$($b.Name)-$($l.Pid)" (Format-Leftover $l) }
             $overall = 1
@@ -1423,10 +1667,21 @@ try {
             Add-Command $(if ($endedStrict) { 0 } else { 1 }) 'wsl.exe: the recorded strict fixture sshd is stopped (or already gone, or never started) at the end of the run'
             if (-not $endedStrict) { $overall = 1 }
         }
-        if ($null -ne $sshdProc) {
-            if (-not $sshdProc.WaitForExit(30000)) { $sshdProc.Kill($true); $sshdProc.WaitForExit() }
-            if ($null -ne $sshdErr) { [void]$sshdErr.Wait(5000) }
-            $sshdProc.Dispose()
+        $jobsEnded = $true
+        foreach ($f in @($fixtures | Select-Object -Skip 1)) {
+            $r = Invoke-Wsl ($remoteLib + "`n" + (Get-SshdStopScript) + "`n") @($f.Dir) 120
+            $okDefault = Test-StrictSshdAtEndOk (Get-SshdAtEnd $r.Output) $f.Fx.ContainsKey('port')
+            $okStrict = Test-StrictSshdAtEndOk (Get-SshdAtEnd $r.Output 'stopstrict') $f.Fx.ContainsKey('strictport')
+            if (-not ($okDefault -and $okStrict)) { $jobsEnded = $false }
+        }
+        if ($fixtures.Count -gt 1) {
+            Add-Command $(if ($jobsEnded) { 0 } else { 1 }) 'wsl.exe: the recorded fixture sshds of the further test jobs are stopped (or already gone, or never started) at the end of the run'
+            if (-not $jobsEnded) { $overall = 1 }
+        }
+        foreach ($f in $fixtures) {
+            if (-not $f.Proc.WaitForExit(30000)) { $f.Proc.Kill($true); $f.Proc.WaitForExit() }
+            [void]$f.Err.Wait(5000)
+            $f.Proc.Dispose()
         }
     } catch { Add-Command 1 "stopping the fixture sshd: $($_.Exception.Message)"; $overall = 1 }
     # 9. Remove the build, the toolchain and the WSL scratch; keep the bundle.

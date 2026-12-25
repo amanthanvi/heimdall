@@ -22,6 +22,7 @@ param(
     [string]$WslDistro = '',
     [string]$ArgvDump = '',
     [string]$Label = 'windows-11-x86_64 (native msvc, local mode)',
+    [ValidateRange(0, 8)][int]$Jobs = 1,
     [switch]$SelfTest,
     [string]$Out = ''
 )
