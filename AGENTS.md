@@ -15,6 +15,9 @@ See `progress.md` for task status.
 ## Evidence discipline
 
 - A command not executed has no output. Never present expected output as observed.
+- `tests/evidence/artifacts/` is about 96% of the tracked files, so tree-wide searches skip it
+  (`.ignore`; for `git grep`, add `-- ':!tests/evidence/artifacts'`). When the evidence is what you
+  need, name the directory in the search. An empty result from the root says nothing about it.
 - Statuses: `not_started`, `in_progress`, `blocked`, `implemented_unverified`,
   `verified`, `deferred_with_decision`. Nothing else.
 - A test skipped for lack of a platform is `blocked` with the exact missing
