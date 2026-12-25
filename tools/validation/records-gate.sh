@@ -4,9 +4,9 @@
 #   bash tools/validation/records-gate.sh <base>     (e.g. origin/main, or HEAD~1)
 #
 # check.sh compiles and tests the whole workspace, which such a commit cannot affect. This
-# runs check.sh's static steps (static-steps.sh, the same file check.sh runs) and the Rust
-# tests that read the changed documents. It compares <base>'s merge base with the working
-# tree: committed, staged, unstaged and untracked files all count.
+# runs check.sh's static steps (static-steps.sh, the same file check.sh runs), the harness
+# self-test and the Rust tests that read the changed documents. It compares <base>'s merge
+# base with the working tree: committed, staged, unstaged and untracked files all count.
 #
 # It refuses (exit 3, nothing run) when any changed path is outside the list below, and
 # then the commit needs check.sh. Exit 0: every step passed; 1: a step failed; 2: usage.
@@ -66,8 +66,9 @@ run_step() {
 # above. Comments do not count.
 document_readers() {
     local unknown
-    unknown="$(git grep -hE '"docs/[^"]*"' -- 'crates/*.rs' 'tests/*.rs' 'fuzz/*.rs' |
-        grep -vE '^[[:space:]]*//' | grep -oE '"docs/[^"]*"' | tr -d '"' | LC_ALL=C sort -u |
+    unknown="$(git grep -hE '"([^"]*/)?docs/[^"]*"' -- 'crates/*.rs' 'tests/*.rs' 'fuzz/*.rs' |
+        grep -vE '^[[:space:]]*//' | grep -oE '"([^"]*/)?docs/[^"]*"' | tr -d '"' |
+        sed 's|^.*/docs/|docs/|' | LC_ALL=C sort -u |
         grep -vE '^docs/(decisions(/.*)?|architecture/m03-plan\.md)$')"
     [ -z "${unknown}" ] && return 0
     echo "a Rust file names documents records-gate.sh does not map to a test:"
@@ -78,6 +79,12 @@ run_step document-readers document_readers
 
 # shellcheck source=tools/validation/static-steps.sh
 . tools/validation/static-steps.sh
+
+# The harness self-test reads the plans, case indexes and claim ledger, so a document change can
+# break it. Its scenario checks (S10-S23) only drive the debug binary, which such a commit does
+# not change: off here, so a stale target/debug/heimdall is never tested.
+run_step native-harness-selftest env HM_SELFTEST_SCENARIO=0 \
+    bash tools/validation/native-harness-selftest.sh
 
 if [ "${decisions}" = 1 ]; then
     run_step adr-claims cargo test --locked -p heimdall-domain --lib claims::
