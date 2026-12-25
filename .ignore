@@ -1,0 +1,5 @@
+# Read by ripgrep and the tools built on it (agent search tools, editors), not by git.
+# tests/evidence/artifacts holds over 54,000 tracked files, about 96% of the tree. Searches from
+# the repository root skip it. To search it, name it (`rg PATTERN tests/evidence/artifacts`)
+# or pass --no-ignore-dot.
+/tests/evidence/artifacts/
