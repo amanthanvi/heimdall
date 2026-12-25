@@ -31,7 +31,7 @@ Runs ON the PC (there is no remote route into WSL; §12.32 item 15). Its steps:
      recorded (PID, parent PID, creation time, role) and stopped by its exact PID, its
      creation time re-checked first: the only processes this script stops that it did not
      start itself. What was read is kept either way.
-     The binaries run -Jobs at a time, each job with fixture sshds of its own, so no test shares
+     The binaries run -Jobs at a time (default 1), each job with fixture sshds of its own, so no test shares
      a server, a registry or an authorized-keys file with a test of another job. The targets in
      $ShardTargets are split by test name, one shard per job. The targets in $SerialTargets run
      alone after the others. A leftover sweep runs only while no other binary does. tests.txt
@@ -69,8 +69,10 @@ The exit commit (40 hexadecimal digits). The clone is checked out detached at ex
 An existing directory (not a reparse point) under which the run directory is created.
 
 .PARAMETER Jobs
-How many test binaries run at a time (1 to 8). 0, the default, is a quarter of the logical
-processors, at least 1 and at most 6. 1 runs them one after another, as before M09.
+How many test binaries run at a time (1 to 8). 1, the default, runs them one after another: use it
+for exit evidence. More is for a quick check while iterating: on a busy PC, tests with short bounds
+can fail beside others and pass alone, so run a failure again with -Jobs 1 before acting on it.
+0 picks a quarter of the logical processors, at least 1 and at most 6.
 
 .PARAMETER SelfTest
 Run no network, toolchain, build or WSL step: exercise the redaction, masking, results and
@@ -109,7 +111,7 @@ param(
     # the default-feature build's, which holds almost none of them. A package that does not
     # build is blocked as a feature target is, and its default-feature binary is not run.
     [ValidatePattern('^[a-z0-9,-]*$')][string]$FeatureUnit = '',
-    [ValidateRange(0, 8)][int]$Jobs = 0,
+    [ValidateRange(0, 8)][int]$Jobs = 1,
     [switch]$SelfTest,
     [string]$Out = ''
 )
@@ -651,8 +653,9 @@ function Invoke-Bounded([string]$File, [string[]]$Arguments, [hashtable]$Environ
 # LoopbackSshd's 600 s bound (M03 wave 4, W4-N01; M05 W4), and the tests are split into one
 # process per job instead.
 $ShardTargets = @('e2e_enroll_m03', 'e2e_exit_m05')
-# Targets whose tests assert that something took under 1 to 3 seconds: they run alone.
-$SerialTargets = @('adversarial_agent_frames', 'heimdall-unit', 'heimdall_ipc-unit', 'heimdall_localenv-unit',
+# These run alone. Their tests assert that something took under 1 to 3 seconds, or (integration_doctor
+# and e2e_m07_powershell_hook) failed beside other targets on a busy PC and passed alone.
+$SerialTargets = @('adversarial_agent_frames', 'integration_doctor', 'e2e_m07_powershell_hook', 'heimdall-unit', 'heimdall_ipc-unit', 'heimdall_localenv-unit',
     'heimdall_runtime-unit', 'heimdall_transport_iroh-unit')
 # The slowest targets, slowest first (m08/exit-89ac7ffc): started first, so none is left to run
 # alone at the end. An unlisted or missing name changes the order only.
@@ -1007,7 +1010,7 @@ function Invoke-SelfTest([string]$OutDir) {
     $r = Invoke-Bounded $me @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep 60') $null ([System.IO.Path]::GetTempPath()) 2
     Check 'J02 a bounded program is stopped at its timeout with exit 124' ($r.Code -eq 124 -and $r.TimedOut -and $r.Output.Contains('timed out after 2 s') -and ([DateTime]::UtcNow - $t0).TotalSeconds -lt 40)
     # The test jobs.
-    Check 'J03 the default job count is a quarter of the processors within 1 to 6; a given one is kept' (
+    Check 'J03 the automatic job count is a quarter of the processors within 1 to 6; a given one is kept' (
         (Get-JobCount 0 2) -eq 1 -and (Get-JobCount 0 16) -eq 4 -and (Get-JobCount 0 64) -eq 6 -and (Get-JobCount 8 4) -eq 8)
     $listed = Get-ListedTests "a::one: test`r`nb: test`nbench: benchmark`n`n2 tests, 1 benchmark`n"
     Check 'J04 the listed tests are the test lines only' (($listed -join ',') -eq 'a::one,b')
