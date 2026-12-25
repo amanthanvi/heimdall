@@ -982,6 +982,9 @@ mod fx {
         pub ops: Operations,
         pub store: Arc<Store>,
         pub clock: Arc<TestClock>,
+        /// Seconds the destination's clock runs ahead of this host's in what this world
+        /// reports to the runtime ([`World::pass_not_after`]).
+        pub remote_ahead: AtomicI64,
         pub sshd: LoopbackSshd,
         pub agent: FakeAgent,
         pub target: Arc<TestTarget>,
@@ -1813,6 +1816,7 @@ mod fx {
                 ops,
                 store,
                 clock,
+                remote_ahead: AtomicI64::new(0),
                 sshd,
                 agent,
                 target,
@@ -2077,11 +2081,33 @@ mod fx {
         /// Run `step` as the CLI does and report its result.
         pub async fn run_and_report(&self, op: &OperationId, step: &RemoteStep) -> StepRecorded {
             let report = run_step(&self.home, step).await;
+            let stdout = clock_ahead(&report.1, self.remote_ahead.load(Ordering::SeqCst));
             let c = self
-                .result(op, &step.step_token, report.0, &report.1, &report.2)
+                .result(op, &step.step_token, report.0, &stdout, &report.2)
                 .await
                 .unwrap_or_else(|e| panic!("step result: {e:?}"));
             serde_json::from_value(c.data).unwrap()
+        }
+
+        /// Move the destination's clock and this host's past the uncertain step's not-after
+        /// ([`super::PAST_NOT_AFTER`]) together, as that much waiting does: their offset, which the
+        /// runtime also measures, stays the same. The runtime reads the destination's clock
+        /// only from the `remote_now` line of a step's report, which this world relays.
+        ///
+        /// The server's own clock does not move, so this is for tests in which no later
+        /// step appends a line or signs a certificate for a login.
+        /// `enroll_reconcile_not_applied_within_validity` does both, and waits for real.
+        pub fn pass_not_after(&self) {
+            self.clock.advance(super::PAST_NOT_AFTER);
+            self.remote_ahead.fetch_add(
+                i64::try_from(super::PAST_NOT_AFTER.as_secs()).unwrap(),
+                Ordering::SeqCst,
+            );
+        }
+
+        /// The destination's clock as the runtime sees it.
+        pub fn remote_now(&self) -> i64 {
+            remote_now() + self.remote_ahead.load(Ordering::SeqCst)
         }
 
         /// The test-local CLI loop (R10): steps until the runtime needs none.
@@ -3405,6 +3431,26 @@ mod fx {
     /// This host's remote clock (the fixture sshd is local): epoch seconds.
     pub fn remote_now() -> i64 {
         Timestamp::now().as_second()
+    }
+
+    /// A step's output with its `HM1 remote_now=` reading `ahead` seconds later; every other
+    /// byte is the script's.
+    pub fn clock_ahead(stdout: &str, ahead: i64) -> String {
+        const KEY: &str = "HM1 remote_now=";
+        if ahead == 0 {
+            return stdout.to_owned();
+        }
+        stdout
+            .split_inclusive('\n')
+            .map(|line| match line.strip_prefix(KEY) {
+                Some(rest) => {
+                    let digits = rest.trim_end();
+                    let now: i64 = digits.parse().expect("a decimal clock reading");
+                    format!("{KEY}{}{}", now + ahead, &rest[digits.len()..])
+                }
+                None => line.to_owned(),
+            })
+            .collect()
     }
 
     pub fn rand32() -> [u8; 32] {
@@ -5263,12 +5309,17 @@ async fn system_form_cancel_from_manual_pending_keeps_entry_until_absence_verifi
     assert_eq!(res.state, EnrollmentState::Withdrawn);
 }
 
-/// Waits until the remote clock (this host's) is past the uncertain step's not-after
-/// (the step timeout is [`SHORT_STEP`] here, so the not-after is the inspect's reading +
-/// [`SHORT_STEP`] + ~60 s).
+/// Past the uncertain step's not-after: the step timeout is [`SHORT_STEP`] here, so the
+/// not-after is the inspect's reading + [`SHORT_STEP`] + 60 s.
+#[cfg(any(unix, windows))]
+const PAST_NOT_AFTER: std::time::Duration =
+    std::time::Duration::from_secs(SHORT_STEP.as_secs() + 64);
+
+/// Waits [`PAST_NOT_AFTER`] in real time. One test does, so the not-after is also passed on the
+/// server's own clock; the others use [`World::pass_not_after`].
 #[cfg(any(unix, windows))]
 async fn past_not_after() {
-    tokio::time::sleep(SHORT_STEP + std::time::Duration::from_secs(64)).await;
+    tokio::time::sleep(PAST_NOT_AFTER).await;
 }
 
 /// ⟨M03 E7⟩ The step bound of [`short_steps`]: short, so a not-after passes within the
@@ -5280,7 +5331,7 @@ async fn past_not_after() {
 /// `verification_failed` once, in a macOS gate that another build slowed to about 2.5 h.
 /// Its focused reruns took 74.8 s, of which 74 s is [`past_not_after`]'s wait, so every
 /// step together took under a second. 30 s leaves headroom under that load. The not-after
-/// moves with the bound, and so does that wait, so each test that waits takes 20 s longer.
+/// moves with the bound, and so does that wait.
 #[cfg(any(unix, windows))]
 const SHORT_STEP: std::time::Duration = std::time::Duration::from_secs(30);
 
@@ -5335,7 +5386,7 @@ async fn reconcile_redispatch_requires_attended_session() {
     let w = World::with(short_steps()).await;
     let op = w.approved(&w.spec(), "req_rd").await;
     w.uncertain_append(&op, false).await;
-    past_not_after().await;
+    w.pass_not_after();
     w.reconcile(&unattended(), &op, false).await.unwrap();
     let _ = w.drive(&op).await;
     assert_eq!(
@@ -5353,7 +5404,7 @@ async fn enroll_reconcile_approval_lapsed() {
     let w = World::with(short_steps()).await;
     let op = w.approved(&w.spec(), "req_rl").await;
     w.uncertain_append(&op, false).await;
-    past_not_after().await;
+    w.pass_not_after();
     w.clock.advance(std::time::Duration::from_secs(25 * 3600));
     w.reconcile(&attended(), &op, false).await.unwrap();
     let e = w.drive(&op).await.unwrap_err();
@@ -5370,7 +5421,7 @@ async fn uncertain_append_left_for_withdrawn_keeps_late_write_residual() {
     let w = World::with(short_steps()).await;
     let op = w.approved(&w.spec(), "req_lw").await;
     w.uncertain_append(&op, false).await;
-    past_not_after().await;
+    w.pass_not_after();
     w.clock.advance(std::time::Duration::from_secs(25 * 3600));
     w.reconcile(&attended(), &op, false).await.unwrap();
     let _ = w.drive(&op).await;
@@ -5484,8 +5535,8 @@ async fn absence_verify_before_not_after_keeps_late_write() {
 async fn absence_verify_after_not_after_observing_absence_clears_late_write() {
     let w = World::with(short_steps()).await;
     let r = abandoned_with_late_write(&w, "req_lwa", false).await;
-    past_not_after().await;
-    assert!(r.late_write.as_ref().unwrap().not_after_remote < remote_now());
+    w.pass_not_after();
+    assert!(r.late_write.as_ref().unwrap().not_after_remote < w.remote_now());
     let (op, out) = late_write_check(&w, &r.id, "req_lwa_abs").await;
     let res = out.unwrap_or_else(|e| panic!("cleared: {e:?}"));
     assert_eq!(res.state, EnrollmentState::Abandoned);
@@ -5511,7 +5562,7 @@ async fn absence_verify_observing_line_present_keeps_late_write() {
     let w = World::with(short_steps()).await;
     let r = abandoned_with_late_write(&w, "req_lwp", true).await;
     assert_eq!(w.marker_lines(), 1, "the append landed");
-    past_not_after().await;
+    w.pass_not_after();
     let (_, out) = late_write_check(&w, &r.id, "req_lwp_abs").await;
     let e = out.expect_err("kept");
     assert!(e.message.contains("marker line"), "{e:?}");
@@ -5833,8 +5884,8 @@ async fn abandoned_with_late_write_removed_after_not_after_clears_residual() {
     let w = World::with(short_steps()).await;
     let r = abandoned_with_late_write(&w, "req_ablw_a", true).await;
     assert_eq!(w.marker_lines(), 1, "the late write landed");
-    past_not_after().await;
-    assert!(r.late_write.as_ref().unwrap().not_after_remote < remote_now());
+    w.pass_not_after();
+    assert!(r.late_write.as_ref().unwrap().not_after_remote < w.remote_now());
     assert!(!w.lock_present(), "no lock");
     remove_to_removed(&w, &r.id, "req_ablw_a_rm").await;
     assert_eq!(w.marker_lines(), 0, "the line removed");
