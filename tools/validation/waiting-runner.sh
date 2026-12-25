@@ -25,13 +25,19 @@ esac
 
 previous=$(cat "$dir/last" 2>/dev/null)
 echo "$name" >"$dir/last"
-(
-    child=""
-    trap '[ -n "$child" ] && kill -TERM "$child" 2>/dev/null; exit 143' TERM
-    while [ -n "$previous" ] && [ ! -f "$dir/$previous.rc" ]; do sleep 0.2; done
-    "$@" &
-    child=$!
-    wait "$child"
-    echo "$?" >"$dir/$name.rc.new" && mv "$dir/$name.rc.new" "$dir/$name.rc"
-) >"$dir/$name.out" 2>&1 </dev/null &
+# Bash starts a background job with SIGINT and SIGQUIT ignored, and everything the test binary
+# starts would inherit that: Ctrl-C would leave its servers running. So python3 restores the
+# defaults, as in a foreground run, before the job starts.
+# shellcheck disable=SC2016  # the job is a single-quoted body for bash -c
+python3 -I -c '
+import os, signal, sys
+for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGPIPE):
+    signal.signal(s, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])' bash -c '
+dir=$1 name=$2 previous=$3
+shift 3
+while [ -n "$previous" ] && [ ! -f "$dir/$previous.rc" ]; do sleep 0.2; done
+"$@"
+echo "$?" >"$dir/$name.rc.new" && mv "$dir/$name.rc.new" "$dir/$name.rc"
+' waiting-job "$dir" "$name" "$previous" "$@" >"$dir/$name.out" 2>&1 </dev/null &
 echo "$!" >"$dir/$name.pid"

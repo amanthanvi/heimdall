@@ -22,18 +22,23 @@ run_step() {
 
 test_log="$(mktemp)" || exit 2
 waiting_dir="$(mktemp -d)" || exit 2
-# The waiting binaries outlive cargo, so an interrupted gate stops the ones it started.
+descendants() {
+    local child
+    for child in $(pgrep -P "$1"); do echo "${child}"; descendants "${child}"; done
+}
+# The waiting binaries outlive cargo. Ctrl-C reaches them directly; when only this script is
+# stopped, it stops the ones it started, with everything they started.
 cleanup() {
-    local f name
+    local f pid
     for f in "${waiting_dir}"/*.pid; do
-        name="${f%.pid}"
-        [ -f "${f}" ] && [ ! -f "${name}.rc" ] && kill -TERM "$(cat "${f}")" 2>/dev/null
+        [ -f "${f}" ] && [ ! -f "${f%.pid}.rc" ] || continue
+        pid="$(cat "${f}")"
+        # shellcheck disable=SC2046  # one argument per PID
+        kill -TERM "${pid}" $(descendants "${pid}") 2>/dev/null
     done
     rm -rf "${test_log}" "${waiting_dir}"
 }
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
 
 # Test binaries that mostly wait on real time (certificate windows, deadlines): about 6 of
 # the test step's 25 minutes, and the same on an idle and a loaded host. They run beside the
