@@ -65,6 +65,7 @@ case "$verb" in
     wait)
         limit=${1:-540}
         case "$limit" in '' | *[!0-9]*) usage ;; esac
+        limit=$((10#$limit)) # a leading zero is not octal
         n=$(latest)
         [ -n "$n" ] || { echo "job.sh: no job named $name" >&2; exit 2; }
         dir=$jobs/$n
