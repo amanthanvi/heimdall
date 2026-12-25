@@ -31,7 +31,8 @@ Before planning, reviewing, testing or recording a wave, read
 - **Reviews:** one independent review and one scoped re-check per wave. ADR-0009 §2.1 says which
   findings block.
 - **Native runs:** Windows and the devbox run at each merge candidate, plus targeted runs for
-  platform-specific changes.
+  platform-specific changes. A merge candidate's `check.sh` runs with
+  `HM_RELEASE_GATE_PROFILE=release`, which tests the release binary as shipped.
 - **Tests:** a new test covers behaviour that no existing test covers. Revert proofs are for fixes
   that block a merge.
 - **Gates:** focused crate tests while iterating, and `tools/validation/check.sh` once per commit.

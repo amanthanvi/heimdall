@@ -198,10 +198,12 @@ mkdir -m 700 "$scratch/tmp"
 # The tests that read repository files read this checkout (heimdall_testkit::repo).
 export HM_REPO_ROOT="$repo"
 set +e
-TMPDIR="$scratch/tmp" bash "$repo/tools/validation/check.sh" >"$scratch/check.raw" 2>&1
+# A native run is evidence for a candidate, so the release-gate step tests the binary as shipped.
+HM_RELEASE_GATE_PROFILE=release TMPDIR="$scratch/tmp" \
+    bash "$repo/tools/validation/check.sh" >"$scratch/check.raw" 2>&1
 rc=$?
 set -e
-m02_record "$commands" "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; inherited agent, Git and Heimdall variables unset)" "$rc"
+m02_record "$commands" "bash tools/validation/check.sh (TMPDIR in scratch under /tmp; HM_REPO_ROOT at the checkout; HM_RELEASE_GATE_PROFILE=release; inherited agent, Git and Heimdall variables unset)" "$rc"
 
 # check.sh's own run discards what passing tests print. The targets whose tests print
 # `observation` lines (case-index.json observation_targets: the settled ADR-0007 facts) run
