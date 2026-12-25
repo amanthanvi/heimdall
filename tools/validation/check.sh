@@ -21,15 +21,64 @@ run_step() {
 }
 
 test_log="$(mktemp)" || exit 2
-trap 'rm -f "${test_log}"' EXIT
+waiting_dir="$(mktemp -d)" || exit 2
+# The waiting binaries outlive cargo, so an interrupted gate stops the ones it started.
+cleanup() {
+    local f name
+    for f in "${waiting_dir}"/*.pid; do
+        name="${f%.pid}"
+        [ -f "${f}" ] && [ ! -f "${name}.rc" ] && kill -TERM "$(cat "${f}")" 2>/dev/null
+    done
+    rm -rf "${test_log}" "${waiting_dir}"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Test binaries that mostly wait on real time (certificate windows, deadlines): about 6 of
+# the test step's 25 minutes, and the same on an idle and a loaded host. They run beside the
+# other binaries (waiting-runner.sh). HM_CHECK_SERIAL=1 runs everything one after another.
+waiting_tests="e2e_exit_m03 e2e_exit_m05 e2e_exit_m06 e2e_route_m04 e2e_platform_m04"
+[ "${HM_CHECK_SERIAL:-0}" = 1 ] && waiting_tests=""
 
 # `cargo test`, with its combined output (cargo's `Running` lines are on stderr, the
 # harness's `running N tests` lines on stdout) shown and also kept for discovery.
 # `--no-fail-fast`: a failing target never hides the targets after it (the step still
 # exits nonzero when any test fails).
+# A waiting binary's `Running` line is held back and printed with its output, once the others
+# are done, so the log reads as if every binary had run in turn.
 test_step() {
-    cargo test --workspace --locked --no-fail-fast "$@" 2>&1 | tee "${test_log}"
-    return "${PIPESTATUS[0]}"
+    local host var rc header name bin_rc
+    host="$(rustc -vV | sed -n 's/^host: //p')"
+    var="CARGO_TARGET_$(printf '%s' "${host}" | tr 'a-z-' 'A-Z_')_RUNNER"
+    : >"${waiting_dir}/headers"
+    env "${var}=bash $(pwd)/tools/validation/waiting-runner.sh" HM_RUNNER_VAR="${var}" \
+        HM_WAITING_DIR="${waiting_dir}" HM_WAITING_TESTS="${waiting_tests}" \
+        cargo test --workspace --locked --no-fail-fast "$@" 2>&1 |
+        awk -v names="${waiting_tests}" -v held="${waiting_dir}/headers" '
+            BEGIN { n = split(names, a, " "); for (i = 1; i <= n; i++) waiting[a[i]] = 1 }
+            /^[[:space:]]*Running .*\)$/ {
+                bin = $0; sub(/\)$/, "", bin); sub(/^.*[\/\\(]/, "", bin); sub(/\.exe$/, "", bin)
+                name = bin; sub(/-[0-9a-f]+$/, "", name)
+                if (name in waiting) { print bin "\t" $0 >held; fflush(held); next }
+            }
+            { print; fflush() }' | tee "${test_log}"
+    rc="${PIPESTATUS[0]}"
+    while IFS="$(printf '\t')" read -r name header; do
+        if [ ! -f "${waiting_dir}/${name}.pid" ]; then
+            bin_rc="not started"
+        else
+            while [ ! -f "${waiting_dir}/${name}.rc" ] &&
+                kill -0 "$(cat "${waiting_dir}/${name}.pid")" 2>/dev/null; do sleep 0.5; done
+            bin_rc="$(cat "${waiting_dir}/${name}.rc" 2>/dev/null || echo "no exit code")"
+        fi
+        { printf '%s\n' "${header}"; cat "${waiting_dir}/${name}.out"; } 2>&1 | tee -a "${test_log}"
+        if [ "${bin_rc}" != 0 ]; then
+            echo "error: test binary ${name} failed (${bin_rc})"
+            [ "${rc}" -ne 0 ] || rc=101
+        fi
+    done <"${waiting_dir}/headers"
+    return "${rc}"
 }
 
 # Test discovery (review F09): a test target that runs zero tests is a failure, not
