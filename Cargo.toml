@@ -223,6 +223,25 @@ todo = "deny"
 [patch.crates-io]
 netdev = { path = "third_party/netdev-0.47.0" }
 
+# Dev and test builds. Line tables instead of full debug information: a cold test build does
+# 28% less compiler work and target/debug is 23% smaller. Backtraces keep files, lines and the
+# symbol table's function names. To see variables in a debugger, set CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+# The dependencies the tests spend most of their CPU time in (SQLite, key derivation, signatures,
+# hashing, test-case generation), optimized once per target directory. Our own crates stay at
+# opt-level 0. Debug assertions and overflow checks stay on everywhere: `opt-level` does not
+# change them. `native-test` inherits these overrides.
+[profile.dev.package]
+bcrypt-pbkdf = { opt-level = 2 }
+blowfish = { opt-level = 2 }
+curve25519-dalek = { opt-level = 2 }
+ed25519-dalek = { opt-level = 2 }
+libsqlite3-sys = { opt-level = 2 }
+proptest = { opt-level = 2 }
+sha2 = { opt-level = 2 }
+
 [profile.release]
 opt-level = "z"
 lto = true

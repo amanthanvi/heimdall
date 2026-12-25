@@ -4645,6 +4645,7 @@ mutation-checked the regression.
 2. **The native Windows test build keeps line tables only.** With full debug info, the MSVC program database of `heimdall-runtime`'s `model_operations` test binary exceeded the linker's limit (LNK1140). This happened in the native dry run at 3fe6119f.
    - **Scope:** the local runner sets `CARGO_PROFILE_DEV_DEBUG` and `CARGO_PROFILE_TEST_DEBUG` to `line-tables-only` for its own build. It records this as the host fact `build-debuginfo`, and its self-test checks it (E03).
    - **Not workspace-wide:** a workspace-wide `[profile.dev]` setting was tried first (5111a09f) and reverted. It removed the v0 test-function names from the debug info of the Windows cross build, and `refresh-inventory.sh`'s `platform-tests.py` reads those names, so the inventory could no longer resolve `e2e_run_m02::windows_holder_*`. The cross builds and every other build keep full debug info.
+   - **Workspace-wide since 2026-12-25:** the cross builds no longer use the dev profile. They build with `native-test` (ADR-0009 §2.7), which sets its own debug level, and the Windows one keeps function names (`tests/native/m02/lib.sh`). So `[profile.dev]` now keeps line tables only, and the inventory scan is not affected.
    - **Release builds:** unchanged.
 3. **Product defects fixed, each with a native regression:**
    - **Rooted Windows `IdentityFile`:** a rooted path (`/…`, no drive) is absolute, as Win32-OpenSSH treats it (`sshconf::relevant`).
