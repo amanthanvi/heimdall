@@ -132,6 +132,9 @@ write there and nothing prunes it. It is gitignored, so `git status` never shows
   Also prunable: `target/nograce`, `target/tmp`, `target/round*-dist`.
 - Remove scratch outputs, logs, and fixture runtime material you created before
   finishing. Never leave multi-GB artifacts behind.
+- Run `bash tools/validation/slim-checkout.sh` once in each host's main checkout. It leaves the
+  closed G02 run artifacts (47,000 of 56,600 tracked files) in git only, and every worktree added
+  from that checkout starts slim. `--full` brings them back for G02 or `prototypes/` work.
 - Git worktrees: when the task is done, delete `target/`, `node_modules/`, and
   `dist/` in the worktree, or remove the worktree (`git worktree remove`) once
   its changes are integrated and it has no uncommitted work. Delete only inside
