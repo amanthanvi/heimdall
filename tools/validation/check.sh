@@ -92,7 +92,7 @@ test_discovery() {
 # pass, so it stops here and spends no build or test time. HM_CHECK_KEEP_GOING=1 runs the
 # rest anyway, for a complete list of failures.
 # shellcheck source=tools/validation/static-steps.sh
-. tools/validation/static-steps.sh
+. tools/validation/static-steps.sh || exit 2
 
 # RustSec audit of the whole Cargo.lock (ADR-0012 section 1 item 4; M06-W0-R01/R04 and the
 # orchestrator rulings of 2026-11-21): tools/validation/audit_gate.py runs its self-tests,
