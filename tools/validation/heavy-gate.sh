@@ -11,14 +11,16 @@
 # session), waits up to 30 minutes for the 5-minute load average to fall to twice the core
 # count, then runs the command with bounded test threads and build jobs, unless
 # RUST_TEST_THREADS or CARGO_BUILD_JOBS is already set. It never stops another process. A
-# slot whose holder is gone is cleared. Exit code: the command's own; 2 for a usage error.
+# slot whose holder is gone is cleared. Interrupt the foreground group with Ctrl-C. A signal
+# to the wrapper alone during a build is deferred until the build ends so its slot stays held.
+# Exit code: the command's own; 2 for a usage error.
 #
 #   HM_GATE_SLOTS       how many slots to use, 1 or 2 (default 2)
 #   HM_GATE_LOAD_WAIT   longest wait for the load to fall, in seconds (default 1800; 0: none)
 
 set -u
 
-cores() { getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu; }
+cores() { getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || nproc; }
 
 load5() {
     if [ -r /proc/loadavg ]; then cut -d' ' -f2 /proc/loadavg; else sysctl -n vm.loadavg | awk '{ print $3 }'; fi |
@@ -31,7 +33,10 @@ older_than_a_minute() { [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]; 
 stale() {
     local pid
     pid=$(cat "$1/pid" 2>/dev/null)
-    if [ -n "$pid" ]; then ! kill -0 "$pid" 2>/dev/null; else older_than_a_minute "$1"; fi
+    case "$pid" in
+        '' | *[!0-9]*) older_than_a_minute "$1" ;;
+        *) ! kill -0 "$pid" 2>/dev/null && ! ps -p "$pid" >/dev/null 2>&1 ;;
+    esac
 }
 
 free_slot() { rm -f -- "$1/pid" && rmdir -- "$1" 2>/dev/null; }
@@ -47,7 +52,7 @@ clear_stale() {
         return 0
     fi
     stale "$1" && free_slot "$1"
-    rmdir -- "$1.clearing"
+    rmdir -- "$1.clearing" 2>/dev/null
 }
 
 # One function, called on the last line: bash has read the whole script before it waits, so
@@ -69,7 +74,7 @@ main() {
         *[!0-9]*) echo "heavy-gate: HM_GATE_LOAD_WAIT must be seconds" >&2; exit 2 ;;
     esac
     [ -w "$(dirname "$base")" ] || { echo "heavy-gate: no writable lock directory" >&2; exit 2; }
-    n=$(cores)
+    n=$(cores) || { echo "heavy-gate: cannot determine CPU count" >&2; exit 2; }
     limit=$((n * 2))
 
     while :; do
