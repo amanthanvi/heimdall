@@ -84,7 +84,9 @@ main() {
                 echo "$$" >"$s/pid" || exit 2
                 break 2
             fi
-            [ -d "$s" ] && [ ! -L "$s" ] || { [ ! -e "$s" ] && continue; exit 2; }
+            # Only a disappearing slot can be retried. A dangling link also fails -e.
+            [ ! -L "$s" ] || { echo "heavy-gate: lock path is a symlink" >&2; exit 2; }
+            [ -d "$s" ] || { [ ! -e "$s" ] && continue; exit 2; }
             clear_stale "$s"
         done
         [ $((waited % 300)) -ne 0 ] || echo "heavy-gate: every slot is busy (${waited} s so far)" >&2
