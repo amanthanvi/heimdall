@@ -58,6 +58,10 @@ tests during development, and full suites at integration points; this ADR applie
    - **Residuals:** a residual's probe points at an existing test.
 4. **Gates at commit points.** While iterating, run the affected crates' tests. `check.sh`,
    `linux-xcheck --workspace` and the umask-002 targets run once per commit that goes to a branch.
+   - **Documents and records (2026-12-25):** a commit that changes only documents or evidence
+     records runs `tools/validation/records-gate.sh <base>` instead. That script runs the checks
+     and tests that read those files, and refuses a commit that changes anything else. A merge
+     candidate always runs `check.sh`.
 5. **Lean records.**
    - **ADR sections:** an ADR section records authority, contract, threat-model or residual
      decisions, one section per review cycle.

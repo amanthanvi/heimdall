@@ -35,6 +35,8 @@ Before planning, reviewing, testing or recording a wave, read
 - **Tests:** a new test covers behaviour that no existing test covers. Revert proofs are for fixes
   that block a merge.
 - **Gates:** focused crate tests while iterating, and `tools/validation/check.sh` once per commit.
+  For a commit that changes only documents or evidence records, run
+  `tools/validation/records-gate.sh <base>` instead. It refuses any other change (exit 3).
 - **Long commands:** the agent that starts one blocks on it in the same turn. Workers finish by
   writing a `DONE` file.
 
