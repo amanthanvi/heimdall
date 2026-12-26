@@ -226,7 +226,7 @@ vars_out="$(read_vars)" || { echo "release-gate: cannot read the test variables 
 # with the release feature set, which has no edge to the test kit.
 echo "release-gate: cargo build --profile ${PROFILE} --locked --no-default-features -p heimdall"
 if ! cargo build --profile "${PROFILE}" --locked --no-default-features -p heimdall; then
-    echo "release-gate: release build FAILED"
+    echo "release-gate: ${PROFILE} build FAILED"
     exit 1
 fi
 [ -x "${BIN}" ] || { echo "release-gate: ${BIN} missing after the build"; exit 1; }
