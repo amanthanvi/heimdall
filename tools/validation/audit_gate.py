@@ -91,9 +91,28 @@ def locate_tool(candidates, env, out=print):
     return 3
 
 
+def tool_candidates(repo, common_dir):
+    """Where cargo-audit may be: this checkout's target/tools, the main checkout's (a new git
+    worktree has none of its own), then PATH. locate_tool checks the version of each."""
+    roots = [repo]
+    if common_dir and os.path.basename(os.path.normpath(common_dir)) == ".git":
+        main = os.path.dirname(os.path.normpath(os.path.join(repo, common_dir)))
+        if main != repo:
+            roots.append(main)
+    return [[os.path.join(r, "target", "tools", "bin", "cargo-audit"), "audit"] for r in roots] + [["cargo", "audit"]]
+
+
+def git_common_dir(repo):
+    try:
+        r = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=repo,
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
 def run_audit():
-    local = os.path.join(REPO, "target", "tools", "bin", "cargo-audit")
-    tool = locate_tool([[local, "audit"], ["cargo", "audit"]], os.environ)
+    tool = locate_tool(tool_candidates(REPO, git_common_dir(REPO)), os.environ)
     if isinstance(tool, int):
         return tool
     scratch_home = tempfile.mkdtemp(prefix="hm-audit-cargo-home-")
@@ -139,6 +158,11 @@ def self_test():
          locate_tool([["/nonexistent/hm-cargo-audit", "audit"]], {}, quiet) == 3),
         ("audit_gate_missing_tool_skip_is_explicit",
          locate_tool([["/nonexistent/hm-cargo-audit", "audit"]], {"HM_SKIP_AUDIT": "1"}, quiet) == 0),
+        ("audit_gate_worktree_uses_main_checkout_tool",
+         [c[0] for c in tool_candidates(os.path.join(os.sep, "wt"), os.path.join(os.sep, "main", ".git"))]
+         == [os.path.join(os.sep, r, "target", "tools", "bin", "cargo-audit") for r in ("wt", "main")] + ["cargo"]),
+        ("audit_gate_main_checkout_adds_no_second_path",
+         len(tool_candidates(os.path.join(os.sep, "main"), ".git")) == 2),
         ("audit_gate_ignore_file_lists_exactly_the_accepted_residuals",
          sorted(load_ignores(IGNORE_FILE)) == ["RUSTSEC-2023-0071", "RUSTSEC-2026-0387", "RUSTSEC-2026-0620"]),
     ]
