@@ -297,7 +297,11 @@ overflow behaviour:
 ## 6. Storage model (spec §13.3, P08; plan §4.3)
 
 SQLite via `rusqlite` with the bundled engine: WAL, `synchronous=FULL`, foreign
-keys, `STRICT` tables, `integrity_check` at open. One connection behind a mutex in
+keys, `STRICT` tables. Service startup and ordinary store opens run full integrity
+and foreign-key checks. The read-only installation-kind lookup before launch
+checks `meta`, `environments` and their indexes in the same snapshot as the read.
+It retains the schema and restore-epoch checks on current stores. Unrelated data
+damage can go undetected during a warm launch. One connection behind a mutex in
 the service process (current-thread runtime; all store calls run on the blocking
 pool). Schema in `crates/store/migrations/NNNN_*.sql`, applied transactionally after a
 file backup; a newer `user_version` than `migrations::SCHEMA_VERSION` is

@@ -253,11 +253,11 @@ pub(crate) fn fire(hook: &dyn FaultHook, point: FaultPoint) -> Result<()> {
     }
 }
 
-/// Tables the current schema must contain; a versioned file missing one is corrupt.
 /// ⟨M07 W10⟩ The tables [`Store::read_self_environment_record`] reads, unchanged since
 /// `0001_init.sql`.
 const KIND_READ_TABLES: &[&str] = &["meta", "environments"];
 
+/// Tables the current schema must contain; a versioned file missing one is corrupt.
 const REQUIRED_TABLES: &[&str] = &[
     "meta",
     "operations",
@@ -520,24 +520,21 @@ impl Store {
     /// timeout; no platform-specific step on either side) and keeps every refusal of the
     /// version check: a newer schema is [`StoreError::NewerSchema`], a fenced adoption
     /// [`StoreError::AdoptionFenced`], a version-0 file with schema objects
-    /// [`StoreError::Corrupt`]. At this schema it is [`Store::open_read_only`] (the full schema
-    /// check). At an older one it runs the integrity check, sets `query_only`, `foreign_keys`
-    /// and `trusted_schema=OFF`, requires the two tables, and makes exactly the two reads; the
-    /// older-schema store never leaves this function. A store at version 0 (empty) is
-    /// [`StoreError::OlderSchema`]. `Ok(None)`: no self environment, or no record for it.
+    /// [`StoreError::Corrupt`]. The current schema still gets the full schema check, including
+    /// the restore epoch. An older schema must have both tables. At either version the read
+    /// checks the integrity of those two tables and their indexes in its own snapshot. Neither
+    /// table has foreign keys. Damage elsewhere can go undetected here. Service startup and
+    /// ordinary store opens still check the entire database and all foreign keys.
+    /// A store at version 0 (empty) is [`StoreError::OlderSchema`]. `Ok(None)` means no self
+    /// environment or no record for it.
     ///
     /// # Errors
-    /// As above; a damaged file or record is [`StoreError::Corrupt`].
+    /// As above. An integrity finding is [`StoreError::Corrupt`]. Read and decode errors
+    /// propagate to the caller.
     pub fn read_self_environment_record(
         path: &Path,
         faults: Arc<dyn FaultHook>,
     ) -> Result<Option<heimdall_domain::environment::EnvironmentRecord>> {
-        let read = |tx: &mut Txn<'_>| {
-            let Some(id) = tx.self_environment()? else {
-                return Ok(None);
-            };
-            tx.environment(&id)
-        };
         let conn = rusqlite::Connection::open_with_flags(
             path,
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -545,43 +542,40 @@ impl Store {
         .map_err(codec::classify)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))
             .map_err(codec::classify)?;
-        let current = migrations::check_version(&conn, migrations::MIGRATIONS)?;
-        if current == SCHEMA_VERSION {
-            return Self::read_only_from(conn, faults)?.transaction(read);
-        }
-        if current == 0 {
-            return Err(StoreError::OlderSchema {
-                found: current,
-                supported: SCHEMA_VERSION,
-            });
-        }
-        integrity_check(&conn)?;
         conn.pragma_update(None, "query_only", "ON")
             .map_err(codec::classify)?;
         conn.pragma_update(None, "foreign_keys", "ON")
             .map_err(codec::classify)?;
         conn.pragma_update(None, "trusted_schema", "OFF")
             .map_err(codec::classify)?;
-        for table in KIND_READ_TABLES {
-            let present: bool = conn
-                .query_row(
-                    "SELECT count(*) > 0 FROM sqlite_schema WHERE type = 'table' AND name = ?1",
-                    [table],
-                    |r| r.get(0),
-                )
-                .map_err(codec::classify)?;
-            if !present {
-                return Err(StoreError::Corrupt(format!(
-                    "required table {table} is missing"
-                )));
-            }
-        }
-        let older = Self {
+        let store = Self {
             conn: std::sync::Mutex::new(conn),
             faults,
             read_only: true,
         };
-        older.transaction(read)
+        store.transaction(|tx| {
+            let current = migrations::check_version(&tx.tx, migrations::MIGRATIONS)?;
+            if current == 0 {
+                return Err(StoreError::OlderSchema {
+                    found: current,
+                    supported: SCHEMA_VERSION,
+                });
+            }
+            if current == SCHEMA_VERSION {
+                verify_schema(&tx.tx)?;
+            } else {
+                verify_tables(&tx.tx, KIND_READ_TABLES)?;
+            }
+            // A missing index entry could otherwise make a runner look like an
+            // installation with no self environment. Check before either lookup.
+            for table in KIND_READ_TABLES {
+                check_integrity_result(&tx.tx, &format!("PRAGMA integrity_check('{table}')"))?;
+            }
+            let Some(id) = tx.self_environment()? else {
+                return Ok(None);
+            };
+            tx.environment(&id)
+        })
     }
 
     /// ⟨ADR-0008 §17.36 item 1 (audit E3)⟩ [`Store::open_read_only`] that writes **no**
@@ -955,20 +949,7 @@ fn configure(conn: &rusqlite::Connection, file_backed: bool) -> Result<()> {
 /// `PRAGMA integrity_check` and `PRAGMA foreign_key_check`; any finding is
 /// [`StoreError::Corrupt`] (the finding text names pages and tables, never values).
 fn integrity_check(conn: &rusqlite::Connection) -> Result<()> {
-    let mut stmt = conn
-        .prepare("PRAGMA integrity_check")
-        .map_err(codec::classify)?;
-    let findings: Vec<String> = stmt
-        .query_map([], |r| r.get::<_, String>(0))
-        .map_err(codec::classify)?
-        .collect::<std::result::Result<_, _>>()
-        .map_err(codec::classify)?;
-    if findings.len() != 1 || findings[0] != "ok" {
-        return Err(StoreError::Corrupt(format!(
-            "integrity_check reported {} finding(s)",
-            findings.len()
-        )));
-    }
+    check_integrity_result(conn, "PRAGMA integrity_check")?;
     let fk_violation = conn
         .prepare("PRAGMA foreign_key_check")
         .and_then(|mut s| s.exists([]))
@@ -981,10 +962,25 @@ fn integrity_check(conn: &rusqlite::Connection) -> Result<()> {
     Ok(())
 }
 
-/// Every table of the current schema exists.
-fn verify_schema(conn: &rusqlite::Connection) -> Result<()> {
-    use rusqlite::OptionalExtension as _;
-    for table in REQUIRED_TABLES {
+/// A full or table-specific integrity check must return exactly one `ok` row.
+fn check_integrity_result(conn: &rusqlite::Connection, sql: &str) -> Result<()> {
+    let mut stmt = conn.prepare(sql).map_err(codec::classify)?;
+    let findings: Vec<String> = stmt
+        .query_map([], |r| r.get::<_, String>(0))
+        .map_err(codec::classify)?
+        .collect::<std::result::Result<_, _>>()
+        .map_err(codec::classify)?;
+    if findings.len() != 1 || findings[0] != "ok" {
+        return Err(StoreError::Corrupt(format!(
+            "integrity_check reported {} finding(s)",
+            findings.len()
+        )));
+    }
+    Ok(())
+}
+
+fn verify_tables(conn: &rusqlite::Connection, tables: &[&str]) -> Result<()> {
+    for table in tables {
         let present: bool = conn
             .query_row(
                 "SELECT count(*) > 0 FROM sqlite_schema WHERE type = 'table' AND name = ?1",
@@ -998,6 +994,13 @@ fn verify_schema(conn: &rusqlite::Connection) -> Result<()> {
             )));
         }
     }
+    Ok(())
+}
+
+/// Every table and required column of the current schema exists.
+fn verify_schema(conn: &rusqlite::Connection) -> Result<()> {
+    use rusqlite::OptionalExtension as _;
+    verify_tables(conn, REQUIRED_TABLES)?;
     // ⟨rev7; review U0-R06⟩ A lost restore epoch must not read as epoch 0.
     let epoch: Option<String> = conn
         .query_row(
@@ -3655,6 +3658,13 @@ mod tests {
                 ),
                 "{label}, read-only"
             );
+            assert!(
+                matches!(
+                    Store::read_self_environment_record(&db, Arc::new(NoFaults)),
+                    Err(StoreError::Corrupt(_))
+                ),
+                "{label}, installation kind"
+            );
         }
     }
 
@@ -3724,23 +3734,114 @@ mod tests {
         }
     }
 
+    fn runner_record() -> heimdall_domain::environment::EnvironmentRecord {
+        use heimdall_domain::environment::{
+            EnvironmentKind, EnvironmentPermissions, EnvironmentRecord,
+        };
+        EnvironmentRecord {
+            id: EnvironmentId::from_random_bytes([7; 16]),
+            device: heimdall_contract::ids::DeviceId::from_random_bytes([8; 16]),
+            kind: EnvironmentKind::RemoteRunner,
+            label: None,
+            permissions: EnvironmentPermissions::default(),
+        }
+    }
+
+    /// A stale primary-key index can silently hide the runner marker. Roll back just
+    /// one index page to its contents before the marker was written. The same
+    /// damage in an unrelated index is left to the normal store open.
+    #[test]
+    fn the_kind_read_checks_both_lookup_indexes_and_skips_unrelated_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let record = runner_record();
+        for version in [14, SCHEMA_VERSION] {
+            let db = dir.path().join(format!("state-{version}.db"));
+            let open = || Store::open_at_schema_version(&db, Arc::new(NoFaults), version).unwrap();
+            drop(open());
+            let before = std::fs::read(&db).unwrap();
+            let store = open();
+            store
+                .transaction(|tx| {
+                    tx.init_self_environment(&record.id)?;
+                    tx.upsert_environment(&record)
+                })
+                .unwrap();
+            let conn = store.lock();
+            conn.execute("INSERT INTO profiles VALUES ('fixture', 1, '{}', '')", [])
+                .unwrap();
+            let page_size: u32 = conn
+                .query_row("PRAGMA page_size", [], |r| r.get(0))
+                .unwrap();
+            let index_pages = ["meta", "environments", "profiles"].map(|table| {
+                let page: u32 = conn
+                    .query_row(
+                        "SELECT rootpage FROM sqlite_schema WHERE type = 'index' AND tbl_name = ?1",
+                        [table],
+                        |r| r.get(0),
+                    )
+                    .unwrap();
+                let end = usize::try_from(page * page_size).unwrap();
+                (table, end - usize::try_from(page_size).unwrap()..end)
+            });
+            drop(conn);
+            drop(store);
+            let after = std::fs::read(&db).unwrap();
+            for (table, page) in index_pages {
+                let mut damaged = after.clone();
+                damaged[page.clone()].copy_from_slice(&before[page]);
+                let copy = dir.path().join(format!("{table}-{version}.db"));
+                std::fs::write(&copy, damaged).unwrap();
+                let read = Store::read_self_environment_record(&copy, Arc::new(NoFaults));
+                if table == "profiles" {
+                    assert_eq!(read.unwrap().as_ref(), Some(&record));
+                } else {
+                    assert!(
+                        matches!(read, Err(StoreError::Corrupt(_))),
+                        "{table} at schema {version}"
+                    );
+                }
+                assert!(matches!(
+                    Store::open(&copy, Arc::new(NoFaults)),
+                    Err(StoreError::Corrupt(_))
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_kind_read_skips_unrelated_foreign_key_violations() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.db");
+        drop(Store::open(&db, Arc::new(NoFaults)).unwrap());
+        rusqlite::Connection::open(&db)
+            .unwrap()
+            .execute_batch(
+                "PRAGMA foreign_keys = OFF;
+                 INSERT INTO binding_holders VALUES ('missing', '{}');",
+            )
+            .unwrap();
+        assert_eq!(
+            Store::read_self_environment_record(&db, Arc::new(NoFaults)).unwrap(),
+            None
+        );
+        assert!(matches!(
+            Store::open_read_only(&db, Arc::new(NoFaults)),
+            Err(StoreError::Corrupt(_))
+        ));
+        assert!(matches!(
+            Store::open(&db, Arc::new(NoFaults)),
+            Err(StoreError::Corrupt(_))
+        ));
+    }
+
     /// ⟨M07 W10⟩ The kind read accepts this schema and every older one back to 14 (the oldest
     /// a released update starts from) and SCHEMA_VERSION - 1, where [`Store::open_read_only`]
     /// refuses an older one; it still refuses a newer store and a file that is not a store.
     #[test]
     fn the_self_environment_record_reads_older_schemas_and_refuses_newer() {
-        use heimdall_contract::ids::DeviceId;
-        use heimdall_domain::environment::{
-            EnvironmentKind, EnvironmentPermissions, EnvironmentRecord,
-        };
-        let id = EnvironmentId::from_random_bytes([7; 16]);
-        let record = EnvironmentRecord {
-            id: id.clone(),
-            device: DeviceId::from_random_bytes([8; 16]),
-            kind: EnvironmentKind::RemoteRunner,
-            label: None,
-            permissions: EnvironmentPermissions::default(),
-        };
+        use heimdall_domain::environment::EnvironmentKind;
+        let record = runner_record();
+        let id = record.id.clone();
         for version in [14, SCHEMA_VERSION - 1, SCHEMA_VERSION] {
             let dir = tempfile::tempdir().unwrap();
             let db = dir.path().join("state.db");
