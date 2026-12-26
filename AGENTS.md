@@ -130,10 +130,12 @@ write there and nothing prunes it. It is gitignored, so `git status` never shows
   `target/tools/bin/cargo-zigbuild` (not auto-downloaded; reinstall command is in
   `build.sh` header); `cargo clean` removes it, so use targeted `rm -rf` instead.
   Also prunable: `target/nograce`, `target/tmp`, `target/round*-dist`.
-- Nothing prunes the workspace `target/` either: single worktrees reached 160 to 342 GB. When
-  `du -sh target` in your worktree passes 60 GB and no build is running there, run
-  `cargo clean --profile dev` and `rm -rf target/x86_64-*`. Never run `cargo clean` alone or with
-  `--target`: both delete all of `target/`, with the pinned tools in `target/tools`.
+- Single worktrees reached 160 to 342 GB. If `du -sh target` passes 60 GB, wait until no
+  build or test uses that worktree, then inspect `du -sh target/*`. Clean the dev cache with
+  `cargo clean --profile dev` and recheck. If still over budget, prune only unused build
+  outputs under verified target triples (including non-x86 targets), `target/native-test`
+  or `target/gate` where present. Preserve `target/tools`, shims, job logs and release output.
+  Never use unqualified `cargo clean` or rely on `--target` alone to scope deletion.
 - Remove scratch outputs, logs, and fixture runtime material you created before
   finishing. Never leave multi-GB artifacts behind.
 - Git worktrees: when the task is done, delete `target/`, `node_modules/`, and
