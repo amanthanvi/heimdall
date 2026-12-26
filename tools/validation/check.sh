@@ -88,7 +88,30 @@ test_discovery() {
     return "${rc}"
 }
 
-run_step fmt     cargo fmt --all --check
+# The steps that compile nothing, first (static-steps.sh, then audit). When one fails, the gate cannot
+# pass, so it stops here and spends no build or test time. HM_CHECK_KEEP_GOING=1 runs the
+# rest anyway, for a complete list of failures.
+# shellcheck source=tools/validation/static-steps.sh
+. tools/validation/static-steps.sh || exit 2
+
+# RustSec audit of the whole Cargo.lock (ADR-0012 section 1 item 4; M06-W0-R01/R04 and the
+# orchestrator rulings of 2026-11-21): tools/validation/audit_gate.py runs its self-tests,
+# then cargo-audit 0.22.1 with the checked-in .cargo/audit.toml and an empty scratch
+# CARGO_HOME (no ambient configuration). Any vulnerability fails unless listed in
+# tools/validation/audit-ignore.txt; a missing or unreadable database, a tool error or an
+# invalid report fails closed; a missing tool fails (exit 3) unless HM_SKIP_AUDIT=1, which
+# prints "SKIPPED (not merge evidence)". The database fetch needs the network.
+audit_step() {
+    PYTHONDONTWRITEBYTECODE=1 python3 -I tools/validation/audit_gate.py
+}
+run_step audit audit_step
+
+if [ "${status}" -ne 0 ] && [ "${HM_CHECK_KEEP_GOING:-0}" != 1 ]; then
+    echo "== stopped: a step above failed; no build or test step ran (HM_CHECK_KEEP_GOING=1 runs them)"
+    echo "== overall: exit ${status}"
+    exit "${status}"
+fi
+
 run_step clippy  cargo clippy --workspace --all-targets --locked -- -D warnings
 # Windows-target clippy (gap G16): cfg(windows) paths must pass -D warnings too.
 # A missing prerequisite (exit 3) fails the step unless explicitly skipped.
@@ -102,16 +125,6 @@ clippy_windows() {
     return "${rc}"
 }
 run_step clippy-windows clippy_windows
-# M03 (m03-plan U0, section 0.6; ADR-0008 sections 13 D12 and 18): the workspace crate
-# graph (no production cycle; app, ipc and registry edge rules; its mutant self-tests) and
-# the claim table (every entry's record verified for its platform row, release-profile
-# product-store rule for custody claims). Cheap, so before the tests.
-run_step crate-graph env PYTHONDONTWRITEBYTECODE=1 \
-    python3 -I tools/validation/crate_graph.py
-# M08 U1b (m08-plan U1b; for M09-T03's review): every module that allows `unsafe` is listed in
-# docs/security/unsafe-inventory.md with its reason, and nothing else is. Cheap.
-run_step unsafe-inventory env PYTHONDONTWRITEBYTECODE=1 \
-    python3 -I tools/validation/unsafe_inventory.py --check
 # M06 (m06-plan U0; ADR-0012 sections 1 and 13): the feature-gated iroh build and the vendored
 # netdev patch (third_party/netdev-0.47.0, [patch.crates-io]) must keep compiling, so neither
 # rots between the milestones that exercise them. Compile check only: nothing is bound.
@@ -123,19 +136,6 @@ iroh_check() {
         cargo test --locked -p heimdall-transport-iroh --features iroh
 }
 run_step iroh-check iroh_check
-# RustSec audit of the whole Cargo.lock (ADR-0012 section 1 item 4; M06-W0-R01/R04 and the
-# orchestrator rulings of 2026-11-21): tools/validation/audit_gate.py runs its self-tests,
-# then cargo-audit 0.22.1 with the checked-in .cargo/audit.toml and an empty scratch
-# CARGO_HOME (no ambient configuration). Any vulnerability fails unless listed in
-# tools/validation/audit-ignore.txt; a missing or unreadable database, a tool error or an
-# invalid report fails closed; a missing tool fails (exit 3) unless HM_SKIP_AUDIT=1, which
-# prints "SKIPPED (not merge evidence)". The database fetch needs the network.
-audit_step() {
-    PYTHONDONTWRITEBYTECODE=1 python3 -I tools/validation/audit_gate.py
-}
-run_step audit audit_step
-run_step claims-table env PYTHONDONTWRITEBYTECODE=1 \
-    python3 -I tools/validation/claims_table.py
 run_step test    test_step
 run_step test-discovery test_discovery
 
@@ -172,30 +172,9 @@ run_step release-gate bash tools/validation/release-gate.sh
 
 # Native-harness self-test (reviews B01, B03): the Windows harnesses' scratch
 # ownership and exit reporting, against stub ssh/scp/cargo and a fake host tree in
-# a mktemp directory. Reaches no host and builds nothing.
+# a mktemp directory. Reaches no host and builds nothing. It runs after the test step because
+# its scenario checks (S10-S23) use the debug binary that step builds, and skip without it.
 run_step native-harness-selftest bash tools/validation/native-harness-selftest.sh
-
-# Evidence-generator self-test (reviews C02, C03): required tests come from the
-# committed inventory, nonzero required exits and incomplete logs never verify.
-# Writes nothing outside its own temp directories.
-run_step evidence-selftest env PYTHONDONTWRITEBYTECODE=1 \
-    python3 -I tests/native/m01/test_m01_evidence.py
-
-# Every evidence record validates against record.schema.json (plan §6.6).
-# minischema.validate returns its errors instead of raising, so the script checks
-# the returned list and self-checks that a bad record is rejected.
-run_step evidence-records env PYTHONDONTWRITEBYTECODE=1 \
-    python3 -I tools/validation/validate-records.py
-
-# M08 U7b: the generated compatibility rows cite schema-valid evidence records.
-run_step matrix_rows_cite_existing_records env PYTHONDONTWRITEBYTECODE=1 \
-    python3 -I -B tools/release/matrix.py --check
-
-# ⟨rev7⟩ U0 (ADR-0013 §1.3): the replay corpus driver (tests/contracts/replay_journey.py)
-# refuses a store dump that holds a home path, the account's user name, a canary or key armor.
-# Self-test only: it calls the refusal on built strings and runs no binary.
-run_step replay-driver-selftest env PYTHONDONTWRITEBYTECODE=1 \
-    python3 -I -B -m unittest discover -s tests/contracts -p "test_replay_journey.py"
 
 # ⟨M07 U4⟩ m07-plan §5: the optional agent skill names only commands the CLI has (the
 # debug binary the test step built answers `<path> --help`, in a scratch home), and never
@@ -223,19 +202,6 @@ run_step harness-h1-tests env PYTHONDONTWRITEBYTECODE=1 \
 run_step harness-h2-tests env PYTHONDONTWRITEBYTECODE=1 \
     HEIMDALL_HARNESS_SMOKE_BIN="$(pwd)/target/debug/heimdall" \
     python3 -I -B -m unittest discover -s examples/harnesses/goal-loop/tests
-
-# ⟨M07 U6⟩ m07-plan U6: the user-facing adapter page claims nothing beyond the claims table
-# and the compatibility matrix (self-checks against over-claiming pages first).
-# ⟨W-RC1, ruling (a) on Q4⟩ The labels are compared with the evidence of the latest candidate
-# whose records are committed (C6's tested commit T2 since its records commit X; C5's T and C3 before).
-run_step adapter-page env PYTHONDONTWRITEBYTECODE=1 \
-    python3 -I -B tools/validation/adapter_page_check.py --candidate 89ac7ffc23052fd560471ab88340e43fc613a676
-
-# ⟨M08⟩ m08-plan U7a: every `heimdall <command> [<subcommand>]` named in the user runbooks,
-# the security docs, the compatibility policy and the release notes is on the CLI's help
-# goldens (its self-test first, then the default file set).
-run_step docs-commands env PYTHONDONTWRITEBYTECODE=1 sh -c \
-    'python3 -I -B tools/validation/docs_commands_check.py --self-test && python3 -I -B tools/validation/docs_commands_check.py'
 
 echo "== overall: exit ${status}"
 exit "${status}"
