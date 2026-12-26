@@ -40,6 +40,7 @@ free_slot() { rm -f -- "$1/pid" && rmdir -- "$1" 2>/dev/null; }
 # clear a slot that one of them has just taken. The guard is held for milliseconds, so one
 # that is a minute old was left by a killed waiter and is removed.
 clear_stale() {
+    [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] || return 0
     stale "$1" || return 0
     if ! mkdir "$1.clearing" 2>/dev/null; then
         older_than_a_minute "$1.clearing" && rmdir -- "$1.clearing" 2>/dev/null
@@ -58,14 +59,27 @@ main() {
     trap '[ -z "$mine" ] || free_slot "$mine"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    slots=$base
-    [ "${HM_GATE_SLOTS:-2}" = 1 ] || slots="$base ${base}2"
+    slots=("$base")
+    case "${HM_GATE_SLOTS:-2}" in
+        1) ;;
+        2) slots+=("${base}2") ;;
+        *) echo "heavy-gate: HM_GATE_SLOTS must be 1 or 2" >&2; exit 2 ;;
+    esac
+    case "${HM_GATE_LOAD_WAIT:-1800}" in
+        *[!0-9]*) echo "heavy-gate: HM_GATE_LOAD_WAIT must be seconds" >&2; exit 2 ;;
+    esac
+    [ -w "$(dirname "$base")" ] || { echo "heavy-gate: no writable lock directory" >&2; exit 2; }
     n=$(cores)
     limit=$((n * 2))
 
     while :; do
-        for s in $slots; do
-            if mkdir "$s" 2>/dev/null; then mine=$s; echo "$$" >"$s/pid"; break 2; fi
+        for s in "${slots[@]}"; do
+            if mkdir -m 700 "$s" 2>/dev/null; then
+                mine=$s
+                echo "$$" >"$s/pid" || exit 2
+                break 2
+            fi
+            [ -d "$s" ] && [ ! -L "$s" ] || { [ ! -e "$s" ] && continue; exit 2; }
             clear_stale "$s"
         done
         [ $((waited % 300)) -ne 0 ] || echo "heavy-gate: every slot is busy (${waited} s so far)" >&2

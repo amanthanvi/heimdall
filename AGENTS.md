@@ -28,6 +28,10 @@ See `progress.md` for task status.
 
 Before planning, reviewing, testing or recording a wave, read
 `docs/decisions/0009-delivery-economy.md`. In short:
+- **Heavy commands:** wrap `check.sh`, `linux-xcheck.sh`, whole-workspace builds and tests,
+  native-harness builds and release builds in `bash tools/validation/heavy-gate.sh <command>`.
+  It queues jobs in two slots per machine. Once admitted, a job waits up to 30 minutes for
+  high load to subside.
 - **Reviews:** one independent review and one scoped re-check per wave. ADR-0009 §2.1 says which
   findings block.
 - **Native runs:** Windows and the devbox run at each merge candidate, plus targeted runs for
@@ -37,10 +41,6 @@ Before planning, reviewing, testing or recording a wave, read
 - **Gates:** focused crate tests while iterating, and `tools/validation/check.sh` once per commit.
 - **Long commands:** the agent that starts one blocks on it in the same turn. Workers finish by
   writing a `DONE` file.
-- **Heavy commands:** wrap `check.sh`, `linux-xcheck.sh`, whole-workspace builds and tests,
-  native-harness builds and release builds in `bash tools/validation/heavy-gate.sh <command>`. It
-  allows two at once per machine and waits up to 30 minutes while the machine is
-  overloaded.
 
 ## Boundaries
 
