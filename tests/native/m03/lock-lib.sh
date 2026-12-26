@@ -130,8 +130,9 @@ lock_runtime_stop() {
     src=$?
     case "$pid" in '' | *[!0-9]*)
         echo "heimdall service stop in the driver's scratch Heimdall home (fallback; exit $src; no advertised PID)"
-        [ "$src" = 0 ] || [ "$src" = 5 ]
-        return ;;
+        # A bare return inside an EXIT trap can inherit the driver's failure status.
+        # The cleanup record must reflect the service stop itself.
+        case "$src" in 0 | 5) return 0 ;; *) return 1 ;; esac ;;
     esac
     i=0
     while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 10 ]; do sleep 1; i=$((i + 1)); done

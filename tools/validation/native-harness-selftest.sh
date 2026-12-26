@@ -418,12 +418,26 @@ if [ -f "$m02_dir/selftest.sh" ]; then
 else
     check "M02 selftest: tests/native/m02/selftest.sh exists" false
 fi
+# Only the two bundle-writer checks require PowerShell 7. The whole Python suite
+# must exit successfully, and an unrelated skip must still fail this step.
+m02_python_result() {
+    local rc=$1 log=$2 test
+    [ "$rc" = 0 ] && [ "${py_n:-0}" -gt 0 ] || return 1
+    grep -qx 'OK' "$log" && return 0
+    command -v pwsh >/dev/null 2>&1 && return 1
+    grep -qx 'OK (skipped=2)' "$log" || return 1
+    for test in test_the_m05_wsl_hook_harness_selftest_bundle_imports test_the_powershell_runner_selftest_bundle_imports; do
+        grep -q "^$test .* skipped 'pwsh is not installed on this host'$" "$log" || return 1
+    done
+    echo "blocked M02 and M05 bundle-writer imports: PowerShell 7 (pwsh) is unavailable"
+}
 if [ -f "$m02_dir/test_m02_evidence.py" ]; then
     PYTHONDONTWRITEBYTECODE=1 python3 -I "$m02_dir/test_m02_evidence.py" >"$T/m02-py.out" 2>&1
+    py_rc=$?
     py_n=$(sed -n 's/^Ran \([0-9]*\) tests.*/\1/p' "$T/m02-py.out" | tail -1)
-    check "M02 evidence generator, platform scan and pty driver unit tests (${py_n:-0} tests)" \
-        grep -q '^OK$' "$T/m02-py.out"
-    if ! grep -q '^OK$' "$T/m02-py.out"; then
+    check "M02 evidence generator, platform scan and pty driver unit tests (${py_n:-0} tests discovered)" \
+        m02_python_result "$py_rc" "$T/m02-py.out"
+    if [ "$py_rc" != 0 ]; then
         grep -E '^(FAIL|ERROR):' "$T/m02-py.out" | head -20
     fi
 else
