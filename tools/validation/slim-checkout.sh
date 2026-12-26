@@ -18,12 +18,12 @@
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 
-case "${1:-}" in
-    '')
+case "$#:${1:-}" in
+    0:)
         git sparse-checkout set --no-cone '/*' \
             '!/tests/evidence/artifacts/g02-*' \
             '!/tests/evidence/artifacts/review-g02-*' || exit ;;
-    --full) git sparse-checkout disable || exit ;;
+    1:--full) git sparse-checkout disable || exit ;;
     *) echo "usage: $0 [--full]" >&2; exit 2 ;;
 esac
 git ls-files -t | awk '$1 == "S" { s++ } END { printf "slim-checkout: %d files here, %d in git only\n", NR - s, s }'
