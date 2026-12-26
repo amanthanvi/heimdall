@@ -1055,6 +1055,7 @@ echo "running 1 test"
 echo "test a::b ... ok"
 echo "env tmpdir_in_scratch=$(printf '%s' "${TMPDIR:-}" | grep -q 'hm-m02-macos\.' && echo yes || echo no)"
 echo "check-tmpdir ${TMPDIR:-}" >>"$HM_ST_LOG"
+echo "env release_profile=${HM_RELEASE_GATE_PROFILE:-unset}"
 echo "env repo_root=$([ "${HM_REPO_ROOT:-}" = "$(cd "$(dirname "$0")/../.." && pwd)" ] && echo checkout || echo other)"
 echo "env ssh_auth_sock=${SSH_AUTH_SOCK:-unset}"
 echo "env fixture_port=${HM_FIXTURE_SSHD_PORT:-unset}"
@@ -1107,12 +1108,12 @@ check "M02 macos build-only: the scratch directory is removed, recorded with exi
 
 new_world mac-pass
 make_fake_root "$S/repo"
-extra_env=(SSH_AUTH_SOCK=/nonexistent/hm-selftest-agent)
+extra_env=(SSH_AUTH_SOCK=/nonexistent/hm-selftest-agent HM_RELEASE_GATE_PROFILE=gate)
 harness "$S/repo" run-macos.sh "$O"
 check "M03 macos: a passing check.sh -> exit 0; its real exit code is recorded" \
     bash -c '[ "$1" = 0 ] && grep -q "^exit 0: bash tools/validation/check.sh" "$2"' _ "$rc" "$O/commands.txt"
-check "M04 macos: check.sh ran with TMPDIR inside the scratch directory and the inherited agent unset" \
-    bash -c 'grep -q "^env tmpdir_in_scratch=yes$" "$1" && grep -q "^env ssh_auth_sock=unset$" "$1"' _ "$O/check.txt"
+check "M04 macos: check.sh uses the shipping profile, scratch TMPDIR and no inherited agent" \
+    bash -c 'grep -q "^env tmpdir_in_scratch=yes$" "$1" && grep -q "^env ssh_auth_sock=unset$" "$1" && grep -q "^env release_profile=release$" "$1"' _ "$O/check.txt"
 check "M05 macos: the cargo log lines are kept for the evidence generator" grep_q "Running unittests src/lib.rs (target/debug/deps/heimdall_x-0123abcd)" "$O/check.txt"
 check "M06 macos: the sshd preflight ran on 127.0.0.1 (no Docker) and the fixture facts are recorded" \
     bash -c 'grep -q "^fixture-sshd-preflight=listening on 127.0.0.1" "$1" && ! grep -q "^down" "$2" && grep -q "^env fixture_port=unset$" "$3"' _ "$O/host.txt" "$L" "$O/check.txt"

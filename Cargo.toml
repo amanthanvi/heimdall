@@ -244,3 +244,13 @@ panic = "unwind"
 inherits = "dev"
 debug = false
 strip = "none"
+
+# Opt-in for repeated local release-gate probes. Trade size optimization and whole-program
+# LTO for incremental builds with more codegen units. Inherit release's debug assertions,
+# overflow checks and panic behavior. Never ship this profile or use it for release evidence.
+[profile.gate]
+inherits = "release"
+opt-level = 1
+lto = false
+codegen-units = 16
+incremental = true

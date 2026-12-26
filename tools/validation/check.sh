@@ -167,7 +167,8 @@ run_step schema  schema_check
 # Release-build test-gate refusal (m03-plan U0b row 16, `release_build_refuses_m03_test_gates`):
 # builds the release binary once in the single ./target, then every HEIMDALL_TEST_* variable
 # (M01/M02 from testcfg.rs and the four M03 ones) must make it exit 2 before anything else.
-# Each invocation is guarded by a hard timeout (see the script header).
+# Each invocation is guarded by a hard timeout (see the script header). For local iteration
+# only, HM_RELEASE_GATE_PROFILE=gate opts into an incremental build. Candidates use release.
 run_step release-gate bash tools/validation/release-gate.sh
 
 # Native-harness self-test (reviews B01, B03): the Windows harnesses' scratch

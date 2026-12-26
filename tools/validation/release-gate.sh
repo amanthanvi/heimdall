@@ -6,9 +6,13 @@
 # Exit code: 0 only when every probe below passes; 1 on any failed probe or a failed build;
 # 2 when the script cannot set up (no testcfg.rs, no python3, no scratch).
 #
-# Builds the release binary once (`cargo build --release --locked --no-default-features -p heimdall`, the single
-# ./target dir), then runs it once per HEIMDALL_TEST_* variable and asserts that the build
-# refuses with exit code 2 before anything else happens:
+# HM_RELEASE_GATE_PROFILE picks the build: `release` (default), the binary as shipped, or `gate`
+# (Cargo.toml), an incremental build with a different optimization level, LTO and codegen
+# settings. Use `gate` only during local iteration. Merge candidates must use `release`.
+#
+# Builds that binary once (`cargo build --profile <profile> --locked --no-default-features
+# -p heimdall`, the single ./target dir), then runs it once per HEIMDALL_TEST_* variable and
+# asserts that the build refuses with exit code 2 before anything else happens:
 #   * the M01/M02 variables are read from crates/heimdall/src/testcfg.rs (`ALL_ENV`:
 #     `heimdall service run`; `LAUNCH_ENV`: `heimdall run -- true` and `heimdall connect x`);
 #   * the M03 variables (`HEIMDALL_TEST_SECRET_STORE=scratch`, `HEIMDALL_TEST_KEY_SEED=00`,
@@ -60,7 +64,13 @@ unset CARGO_TARGET_DIR
 TIMEOUT_TENTHS=100        # 10 s
 KILL_GRACE_TENTHS=20      # 2 s between TERM and KILL
 TESTCFG=crates/heimdall/src/testcfg.rs
-BIN=target/release/heimdall
+PROFILE="${HM_RELEASE_GATE_PROFILE:-release}"
+case "${PROFILE}" in
+    release) ;;
+    gate) echo "release-gate: incremental local checks only. Ineligible for merge or release evidence." ;;
+    *) echo "release-gate: HM_RELEASE_GATE_PROFILE must be release or gate"; exit 2 ;;
+esac
+BIN="target/${PROFILE}/heimdall"
 
 scratch_dirs=()
 scratch_files=()
@@ -214,9 +224,9 @@ vars_out="$(read_vars)" || { echo "release-gate: cannot read the test variables 
 
 # --no-default-features, as the release scripts build it (M08 U3c): the gate tests the binary
 # with the release feature set, which has no edge to the test kit.
-echo "release-gate: cargo build --release --locked --no-default-features -p heimdall"
-if ! cargo build --release --locked --no-default-features -p heimdall; then
-    echo "release-gate: release build FAILED"
+echo "release-gate: cargo build --profile ${PROFILE} --locked --no-default-features -p heimdall"
+if ! cargo build --profile "${PROFILE}" --locked --no-default-features -p heimdall; then
+    echo "release-gate: ${PROFILE} build FAILED"
     exit 1
 fi
 [ -x "${BIN}" ] || { echo "release-gate: ${BIN} missing after the build"; exit 1; }
@@ -443,8 +453,8 @@ fi
 
 echo "release-gate: ${probe_count} probes, ${fail_count} failed"
 if [ "${status}" -eq 0 ]; then
-    echo "release-gate: release_build_refuses_m03_test_gates: PASS"
+    echo "release-gate: ${PROFILE}_build_refuses_m03_test_gates: PASS"
 else
-    echo "release-gate: release_build_refuses_m03_test_gates: FAIL"
+    echo "release-gate: ${PROFILE}_build_refuses_m03_test_gates: FAIL"
 fi
 exit "${status}"
