@@ -245,11 +245,9 @@ inherits = "dev"
 debug = false
 strip = "none"
 
-# check.sh's release-gate step on ordinary commits (tools/validation/release-gate.sh). The
-# release profile without link-time optimization, built incrementally in target/gate: after a
-# source change it rebuilds with about 13 CPU seconds instead of 330, and 0.8 GB of memory
-# instead of 7.2. Everything else, debug assertions included, is inherited from `release`.
-# Never ship it.
+# Opt-in for repeated local release-gate probes. Trade size optimization and whole-program
+# LTO for incremental builds with more codegen units. Inherit release's debug assertions,
+# overflow checks and panic behavior. Never ship this profile or use it for release evidence.
 [profile.gate]
 inherits = "release"
 opt-level = 1

@@ -7,8 +7,8 @@
 # 2 when the script cannot set up (no testcfg.rs, no python3, no scratch).
 #
 # HM_RELEASE_GATE_PROFILE picks the build: `release` (default), the binary as shipped, or `gate`
-# (Cargo.toml), the same configuration without link-time optimization, which rebuilds in
-# seconds. check.sh uses `gate`; a merge candidate, and the native macOS run, use `release`.
+# (Cargo.toml), an incremental build with a different optimization level, LTO and codegen
+# settings. Use `gate` only during local iteration. Merge candidates must use `release`.
 #
 # Builds that binary once (`cargo build --profile <profile> --locked --no-default-features
 # -p heimdall`, the single ./target dir), then runs it once per HEIMDALL_TEST_* variable and
@@ -66,7 +66,8 @@ KILL_GRACE_TENTHS=20      # 2 s between TERM and KILL
 TESTCFG=crates/heimdall/src/testcfg.rs
 PROFILE="${HM_RELEASE_GATE_PROFILE:-release}"
 case "${PROFILE}" in
-    release | gate) ;;
+    release) ;;
+    gate) echo "release-gate: incremental local checks only. Ineligible for merge or release evidence." ;;
     *) echo "release-gate: HM_RELEASE_GATE_PROFILE must be release or gate"; exit 2 ;;
 esac
 BIN="target/${PROFILE}/heimdall"
@@ -452,8 +453,8 @@ fi
 
 echo "release-gate: ${probe_count} probes, ${fail_count} failed"
 if [ "${status}" -eq 0 ]; then
-    echo "release-gate: release_build_refuses_m03_test_gates: PASS"
+    echo "release-gate: ${PROFILE}_build_refuses_m03_test_gates: PASS"
 else
-    echo "release-gate: release_build_refuses_m03_test_gates: FAIL"
+    echo "release-gate: ${PROFILE}_build_refuses_m03_test_gates: FAIL"
 fi
 exit "${status}"
