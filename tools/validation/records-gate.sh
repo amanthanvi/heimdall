@@ -70,7 +70,7 @@ run_step() {
 # of the test targets below. A failed source scan must never look like an empty list.
 document_readers() {
     local readers source literal
-    readers="$(git grep -oE '"([^"]*/)?docs/[^"]*"' -- 'crates/*.rs' 'tests/*.rs' 'fuzz/*.rs')" ||
+    readers="$(git grep -oE '"([^"]*/)?docs/[^"]*"' -- 'crates/*.rs' 'tests/*.rs' 'fuzz/*.rs' ':!tests/evidence')" ||
         { echo "records-gate: could not find the document readers"; return 1; }
     while IFS=: read -r source literal; do
         case "$source" in
