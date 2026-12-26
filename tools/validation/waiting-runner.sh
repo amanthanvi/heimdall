@@ -23,21 +23,19 @@ case "$list" in
     *) exec "$@" ;;
 esac
 
-previous=$(cat "$dir/last" 2>/dev/null)
-echo "$name" >"$dir/last"
-# Bash starts a background job with SIGINT and SIGQUIT ignored, and everything the test binary
-# starts would inherit that: Ctrl-C would leave its servers running. So python3 restores the
-# defaults, as in a foreground run, before the job starts.
-# shellcheck disable=SC2016  # the job is a single-quoted body for bash -c
+# A kernel lock serializes just this lane and is released even if the previous worker died
+# without writing its result. Restore the foreground signal defaults before starting tests.
 python3 -I -c '
-import os, signal, sys
+import fcntl, os, signal, subprocess, sys
 for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGPIPE):
     signal.signal(s, signal.SIG_DFL)
-os.execvp(sys.argv[1], sys.argv[1:])' bash -c '
-dir=$1 name=$2 previous=$3
-shift 3
-while [ -n "$previous" ] && [ ! -f "$dir/$previous.rc" ]; do sleep 0.2; done
-"$@"
-echo "$?" >"$dir/$name.rc.new" && mv "$dir/$name.rc.new" "$dir/$name.rc"
-' waiting-job "$dir" "$name" "$previous" "$@" >"$dir/$name.out" 2>&1 </dev/null &
+directory, name = sys.argv[1:3]
+result = os.path.join(directory, name + ".rc")
+with open(os.path.join(directory, "lane.lock"), "a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    rc = subprocess.run(sys.argv[3:]).returncode
+    with open(result + ".new", "w") as f:
+        print(rc, file=f)
+    os.replace(result + ".new", result)
+' "$dir" "$name" "$@" >"$dir/$name.out" 2>&1 </dev/null &
 echo "$!" >"$dir/$name.pid"

@@ -21,7 +21,7 @@ run_step() {
 }
 
 test_log="$(mktemp)" || exit 2
-waiting_dir="$(mktemp -d)" || exit 2
+waiting_dir="$(mktemp -d)" || { rm -f "${test_log}"; exit 2; }
 descendants() {
     local child
     for child in $(pgrep -P "$1"); do echo "${child}"; descendants "${child}"; done
@@ -44,7 +44,6 @@ trap cleanup EXIT
 # the test step's 25 minutes, and the same on an idle and a loaded host. They run beside the
 # other binaries (waiting-runner.sh). HM_CHECK_SERIAL=1 runs everything one after another.
 waiting_tests="e2e_exit_m03 e2e_exit_m05 e2e_exit_m06 e2e_route_m04 e2e_platform_m04"
-[ "${HM_CHECK_SERIAL:-0}" = 1 ] && waiting_tests=""
 
 # `cargo test`, with its combined output (cargo's `Running` lines are on stderr, the
 # harness's `running N tests` lines on stdout) shown and also kept for discovery.
@@ -53,11 +52,19 @@ waiting_tests="e2e_exit_m03 e2e_exit_m05 e2e_exit_m06 e2e_route_m04 e2e_platform
 # A waiting binary's `Running` line is held back and printed with its output, once the others
 # are done, so the log reads as if every binary had run in turn.
 test_step() {
-    local host var rc header name bin_rc
+    local host var rc header name bin_rc job
     host="$(rustc -vV | sed -n 's/^host: //p')"
     var="CARGO_TARGET_$(printf '%s' "${host}" | tr 'a-z-' 'A-Z_')_RUNNER"
-    : >"${waiting_dir}/headers"
-    env "${var}=bash $(pwd)/tools/validation/waiting-runner.sh" HM_RUNNER_VAR="${var}" \
+    # Cargo splits a runner on whitespace. Preserve the original path on Windows, in
+    # spaced checkouts, when the caller supplies a runner, or with HM_CHECK_SERIAL=1.
+    if [ "${HM_CHECK_SERIAL:-0}" = 1 ] || [[ "$host" == *windows* || "$PWD" == *[[:space:]]* ]] ||
+        [ -z "$host" ] || [ -n "${!var:-}" ]; then
+        (set -o pipefail; cargo test --workspace --locked --no-fail-fast "$@" 2>&1 | tee "${test_log}")
+        return $?
+    fi
+    : >"${waiting_dir}/headers" || return 1
+    (set -o pipefail
+    env "${var}=bash $(pwd)/tools/validation/waiting-runner.sh" HM_RUNNER_VAR="${var}" CARGO_TERM_COLOR=never \
         HM_WAITING_DIR="${waiting_dir}" HM_WAITING_TESTS="${waiting_tests}" \
         cargo test --workspace --locked --no-fail-fast "$@" 2>&1 |
         awk -v names="${waiting_tests}" -v held="${waiting_dir}/headers" '
@@ -67,8 +74,8 @@ test_step() {
                 name = bin; sub(/-[0-9a-f]+$/, "", name)
                 if (name in waiting) { print bin "\t" $0 >held; fflush(held); next }
             }
-            { print; fflush() }' | tee "${test_log}"
-    rc="${PIPESTATUS[0]}"
+            { print; fflush() }' | tee "${test_log}")
+    rc=$?
     while IFS="$(printf '\t')" read -r name header; do
         if [ ! -f "${waiting_dir}/${name}.pid" ]; then
             bin_rc="not started"
@@ -77,12 +84,21 @@ test_step() {
                 kill -0 "$(cat "${waiting_dir}/${name}.pid")" 2>/dev/null; do sleep 0.5; done
             bin_rc="$(cat "${waiting_dir}/${name}.rc" 2>/dev/null || echo "no exit code")"
         fi
-        { printf '%s\n' "${header}"; cat "${waiting_dir}/${name}.out"; } 2>&1 | tee -a "${test_log}"
+        (set -o pipefail
+        { printf '%s\n' "${header}"; cat "${waiting_dir}/${name}.out"; } 2>&1 | tee -a "${test_log}") || rc=1
+        : >"${waiting_dir}/${name}.reported" || return 1
         if [ "${bin_rc}" != 0 ]; then
             echo "error: test binary ${name} failed (${bin_rc})"
             [ "${rc}" -ne 0 ] || rc=101
         fi
     done <"${waiting_dir}/headers"
+    # Cross-check the runner's actual jobs. A Cargo output format change must never turn
+    # a missing header (and therefore a missing test result) into a successful gate.
+    for job in "${waiting_dir}"/*.pid; do
+        [ -f "$job" ] && [ ! -f "${job%.pid}.reported" ] || continue
+        echo "error: waiting test has no Cargo header: ${job##*/}"
+        rc=101
+    done
     return "${rc}"
 }
 
