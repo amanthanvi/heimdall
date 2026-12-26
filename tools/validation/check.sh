@@ -24,7 +24,7 @@ test_log="$(mktemp)" || exit 2
 waiting_dir="$(mktemp -d)" || { rm -f "${test_log}"; exit 2; }
 descendants() {
     local child
-    for child in $(pgrep -P "$1"); do echo "${child}"; descendants "${child}"; done
+    for child in $(pgrep -P "$1" 2>/dev/null); do echo "${child}"; descendants "${child}"; done
 }
 # The waiting binaries outlive cargo. Ctrl-C reaches them directly; when only this script is
 # stopped, it stops the ones it started, with everything they started.
@@ -58,7 +58,7 @@ test_step() {
     # Cargo splits a runner on whitespace. Preserve the original path on Windows, in
     # spaced checkouts, when the caller supplies a runner, or with HM_CHECK_SERIAL=1.
     if [ "${HM_CHECK_SERIAL:-0}" = 1 ] || [[ "$host" == *windows* || "$PWD" == *[[:space:]]* ]] ||
-        [ -z "$host" ] || [ -n "${!var:-}" ]; then
+        [ -z "$host" ] || [ -n "${!var:-}" ] || ! command -v pgrep >/dev/null; then
         (set -o pipefail; cargo test --workspace --locked --no-fail-fast "$@" 2>&1 | tee "${test_log}")
         return $?
     fi
@@ -69,6 +69,7 @@ test_step() {
         cargo test --workspace --locked --no-fail-fast "$@" 2>&1 |
         awk -v names="${waiting_tests}" -v held="${waiting_dir}/headers" '
             BEGIN { n = split(names, a, " "); for (i = 1; i <= n; i++) waiting[a[i]] = 1 }
+            { gsub(/\033\[[0-9;]*[A-Za-z]/, ""); sub(/\r$/, "") }
             /^[[:space:]]*Running .*\)$/ {
                 bin = $0; sub(/\)$/, "", bin); sub(/^.*[\/\\(]/, "", bin); sub(/\.exe$/, "", bin)
                 name = bin; sub(/-[0-9a-f]+$/, "", name)
@@ -80,15 +81,19 @@ test_step() {
         if [ ! -f "${waiting_dir}/${name}.pid" ]; then
             bin_rc="not started"
         else
-            while [ ! -f "${waiting_dir}/${name}.rc" ] &&
-                kill -0 "$(cat "${waiting_dir}/${name}.pid")" 2>/dev/null; do sleep 0.5; done
+            job="$(cat "${waiting_dir}/${name}.pid")" || return 1
+            while [ ! -f "${waiting_dir}/${name}.rc" ] && kill -0 "$job" 2>/dev/null; do
+                # An unreaped worker still answers kill -0, but can never publish a result.
+                case "$(ps -p "$job" -o stat=)" in *Z* | '') break ;; esac
+                sleep 0.5
+            done
             bin_rc="$(cat "${waiting_dir}/${name}.rc" 2>/dev/null || echo "no exit code")"
         fi
         (set -o pipefail
         { printf '%s\n' "${header}"; cat "${waiting_dir}/${name}.out"; } 2>&1 | tee -a "${test_log}") || rc=1
         : >"${waiting_dir}/${name}.reported" || return 1
         if [ "${bin_rc}" != 0 ]; then
-            echo "error: test binary ${name} failed (${bin_rc})"
+            echo "error: test binary ${name} failed (${bin_rc})" | tee -a "${test_log}"
             [ "${rc}" -ne 0 ] || rc=101
         fi
     done <"${waiting_dir}/headers"
